@@ -18,6 +18,7 @@ BODIES = {
     "p644": (0x4F3AD0, 0x4F3B3D, "a9b596f1a4187c50e3b6d930ef4dab14d5f4581d9d6eebcec9f5901097793989"),
     "p6a0": (0x4F43E0, 0x4F4413, "93fc790d2d3bfb3bc2c50f5a7c450bcb367df344d04238aac07ad6ee4caccb32"),
     "p6a4": (0x4F4420, 0x4F44F0, "6bc9bc9ec8bbf69e38c067ea2795ddb3f556fc826297d002162aae5b8e7ce4e0"),
+    "p6d4": (0x4F4CE0, 0x4F4DB6, "68f05ca8628d51b56ccbad77f4bffc7cee357c1a8122ae53d1bbbd416fea88e7"),
     "p6d8": (0x4F4DC0, 0x4F4E96, "a4974105832280f7a225ed1e8498628ebaa524f2440dfea125852fffac1a1712"),
     "p530": (0x524570, 0x524683, "9201501734476cdf97cdae2e384daa26d859f271089de000b274111331d28fe5"),
 }
@@ -59,8 +60,8 @@ class NativePlanBatchAEvidenceTests(unittest.TestCase):
 
     def test_pet_entry_helpers_enter_their_states(self):
         for table in (0x5B7E28, 0x5B88C0, 0x5B92D8):
-            self.assertEqual([self.dword(table + slot) for slot in (0x644, 0x6A0, 0x6A4, 0x6D8, 0x530, 0x52C, 0x74C)],
-                             [0x4F3AD0, 0x4F43E0, 0x4F4420, 0x4F4DC0, 0x524570, 0x524690, 0x4F5E80])
+            self.assertEqual([self.dword(table + slot) for slot in (0x644, 0x6A0, 0x6A4, 0x6D4, 0x6D8, 0x530, 0x52C, 0x74C)],
+                             [0x4F3AD0, 0x4F43E0, 0x4F4420, 0x4F4CE0, 0x4F4DC0, 0x524570, 0x524690, 0x4F5E80])
         for start, state in ((0x4F3B2F, 0x42), (0x4F4406, 0x2B), (0x4F44D4, 0x2B), (0x4F4E88, 1)):
             self.assertEqual(self.read(start, 2), bytes([0x6A, state]))
         self.assertEqual(list(self.disassembler.disasm(self.read(0x490A30, 0x2B), 0x490A30))[3].op_str, "ecx, 3")

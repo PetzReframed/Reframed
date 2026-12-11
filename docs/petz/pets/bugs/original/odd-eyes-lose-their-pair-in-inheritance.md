@@ -19,9 +19,12 @@ blue/nonblue dominance rule. `native-eye-pair-inheritance.js` transfers that
 parent's pair after ordinary appearance mixing, using each appearance's own
 iris indices and clearing stale saved text. Each symmetric phase retains the
 original result, including mutation. Asymmetric phases keep their complete
-pair instead of the scalar mutation result. Original random draws still occur;
-no extra draw, gene, saved metadata or file-format extension is added. Custom
-breed appearance overrides remain authoritative.
+pair instead of the scalar mutation result. This pair transfer adds no random
+draw. When both phases instead remain symmetric, the separate
+[heterochromia mutation](../../breeding-and-litters.md#the-litters-lnz-genes)
+can change one eye. It adds one chance draw and, on success, side and colour
+draws. No gene, saved metadata or file-format extension is added. Custom breed
+appearance overrides remain authoritative.
 
 `tests/petz/native-eye-pair-inheritance.test.mjs` covers both species, parent choices,
 dominance, different iris indices, unchanged parents, symmetric mutation,

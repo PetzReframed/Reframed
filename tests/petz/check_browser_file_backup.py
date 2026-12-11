@@ -14,6 +14,7 @@ from server.petz.mods import ModsConfig
 from server.petz.rehoming import RehomingConfig
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import PetzHTTPServer, handler_for
+if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
 
 PAGE = "/tests/petz/backup-transactions"

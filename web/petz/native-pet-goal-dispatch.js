@@ -209,6 +209,7 @@ export function createNativePetGoalDispatch(world) {
   function ownerVirtual(owner, table, slot, ...args) {
     if((slot===0x260||slot===0x26c)&&world.callNativePetGoalOwnerVirtual===undefined)return createNativeGoalTargetTypes(world).invoke(owner,table,slot,...args);
     if(known(table)&&world.callNativePetGoalOwnerVirtual===undefined){
+      if(slot===0x6d4||slot===0x6d8)return createNativePlanRunAround(world).ownerVirtual(owner,table,slot,...args);
       if(slot===0x930)return owner.execution.flag3e14;
       if(slot===0x35c)return createNativePetTargetGate(world).invoke(owner,table,slot,...args);
       if(slot===0x358)return createNativePetAreaExit(world).invoke(owner,owner,table,slot,...args);
@@ -264,6 +265,7 @@ export function createNativePetGoalDispatch(world) {
       if(slot===0x6bc){const captured=owner.execution.field0;owner.execution.field4b30=args[0];ownerVirtual(owner,captured,0x84,0,5);yield* createNativePetState(owner,world).newStateTask(35);return;}
       if(world.callNativePetGoalOwnerVirtual===undefined){
         if(slot===0x690){ownerVirtual(owner,owner.execution.field0,0x84,0,5);return yield* createNativePetState(owner,world).newStateTask(11);}
+        if(slot===0x6d4||slot===0x6d8)return yield* createNativePlanRunAround(world).ownerVirtualTask(owner,table,slot,...args);
         if(slot===0x6e0)return yield* createNativePetActionRequest(world).invokeTask(owner,table,slot,...args);
       }
     }

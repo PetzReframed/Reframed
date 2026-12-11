@@ -34,7 +34,7 @@ from server.petz.voice_engine_files import VOICE_ENGINE_FILES
 
 VOICE_ROOT = Path(__file__).resolve().parents[2] / "resources" / "petz" / "voice"
 MOONSHINE_NOTICES = VOICE_ROOT / "notices" / "moonshine-third-party.txt"
-MOONSHINE_NOTICES_SHA256 = "c112eb933a39db96f81768dd5bb27c83a459ee929f2051c28e6a5f79b36ba9bc"
+MOONSHINE_NOTICES_SHA256 = "3014700a37f2741890a129447d181c074a063500e26a29338a098cd34a2509ea"
 MOONSHINE_LICENSE_FILES = ("LICENSE", "THIRD_PARTY_NOTICES.txt")
 PACKAGE = {
     "name": "@moonshine-ai/moonshine-wasm",

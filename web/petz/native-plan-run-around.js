@@ -22,14 +22,15 @@ export function createNativePlanRunAround(world){
  function shellField(value,offset){const heap=nativeRuntimeMemoryFor(value);if(heap){const b=heap.bytes(value,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}if(typeof value.field2ac==='object')return value.field2ac[['left','top','right','bottom'][(offset-0x2ac)/4]]|0;return value['field'+offset.toString(16)]|0;}
  // Pet+6c0 4f4a30 look; utility sprite+38 is the Alpo draw point.
  function route(a,t,slot,args){if(slot===0x38&&!known(t))return{value:createNativePetStateVirtuals(world).target(a,slot,...args)};if(!known(t))return null;if(slot===0x6c0)return{value:createNativePetAlertActions(world).invoke(a,t,slot,...args)};return null;}
- // Pet+6d8 4f4dc0: flag +4b88, +84(0,5), clear +4b30, retarget +4b10/+4b20, +8c4(action), state1.
- function* actionTask(a,action,flag,first,second){
+ // Pet+6d4 4f4ce0 and +6d8 4f4dc0 differ only in the cat/dog action selector (+8c0/+8c4).
+ // Store flag +4b88, reset +84(0,5), clear +4b30, retarget +4b10/+4b20, select action, enter state1.
+ function* actionTask(a,slot,action,flag,first,second){
   const s=a.execution,links=createNativeReferenceLink(world);s.flag4b88=Number(flag)&255;owner(a,s.field0,0x84,0,5);s.field4b30=0;
   links.assign(s.field4b10,first===0?null:first);links.assign(s.field4b20,second===0?null:second);
-  createNativePetStateLedgeEntry(world).invoke(a,s.field0,0x8c4,action);return yield* createNativePetState(a,world).newStateTask(1);
+  createNativePetStateLedgeEntry(world).invoke(a,s.field0,slot===0x6d4?0x8c0:0x8c4,action);return yield* createNativePetState(a,world).newStateTask(1);
  }
- function owner(a,t,slot,...args){if(world.invokeNativeRunAroundPlanVirtual!==undefined)return call('invokeNativeRunAroundPlanVirtual',a,t,slot,...args);if(known(t)&&slot===0x6d8)return runNativeSynchronousTask(actionTask(a,...args));const r=route(a,t,slot,args);if(r)return r.value;return base.ownerVirtual(a,t,slot,...args);}
- function* ownerTask(a,t,slot,...args){if(world.invokeNativeRunAroundPlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeRunAroundPlanVirtual',a,t,slot,...args));if(known(t)&&slot===0x6d8)return yield* actionTask(a,...args);const r=route(a,t,slot,args);if(r)return r.value;return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
+ function owner(a,t,slot,...args){if(world.invokeNativeRunAroundPlanVirtual!==undefined)return call('invokeNativeRunAroundPlanVirtual',a,t,slot,...args);if(known(t)&&(slot===0x6d4||slot===0x6d8))return runNativeSynchronousTask(actionTask(a,slot,...args));const r=route(a,t,slot,args);if(r)return r.value;return base.ownerVirtual(a,t,slot,...args);}
+ function* ownerTask(a,t,slot,...args){if(world.invokeNativeRunAroundPlanVirtual!==undefined)return yield* resolveNativeTaskResultTask(call('invokeNativeRunAroundPlanVirtual',a,t,slot,...args));if(known(t)&&(slot===0x6d4||slot===0x6d8))return yield* actionTask(a,slot,...args);const r=route(a,t,slot,args);if(r)return r.value;return yield* resolveNativeTaskResultTask(base.ownerVirtualTask(a,t,slot,...args));}
  function region(index){const area=world.global66a820,table=area.field0;return world.invokeNativeRunAroundWorldVirtual===undefined?createNativeAreaPermissions(world).invoke(area,table,0xb0,index):call('invokeNativeRunAroundWorldVirtual',area,table,0xb0,index);}
  function count(r){const modifier=r.field2c;return nil(modifier)?r.field4:createNativeAreaPermissions(world).modifier(modifier,modifier.field0,8,r.field30);}
  function rectangle(r,index){

@@ -24,6 +24,48 @@ function fakePage({width=844,height=390,touch=true}={}){
   frame(){for(const callback of frames.splice(0))callback(0);}};
 }
 const layoutOf=p=>createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
+// Rendered popup boxes include the workspace crop and scale, independently of
+// their native positions. CSS max sizes exclude the classic menu's 8px frame.
+function popupIn(p,{x=1100,y=420,width=180,height=720,scale=1,crop=0}={}){
+ const popup={style:{},dataset:{nativePopup:'true'},scrollTop:0,
+  get offsetWidth(){return Math.min(width,parseFloat(this.style.maxWidth)||Infinity)+8;},
+  get offsetHeight(){return Math.min(height,parseFloat(this.style.maxHeight)||Infinity)+8;},
+  getBoundingClientRect(){
+   let dx=0,dy=0;for(const m of (this.style.transform||'').matchAll(/translate\(([-\d.]+)px,([-\d.]+)px\)/g)){dx+=Number(m[1]);dy+=Number(m[2]);}
+   const left=(x-crop+dx)*scale,top=(y+dy)*scale,w=this.offsetWidth*scale,h=this.offsetHeight*scale;
+   return{left,top,width:w,height:h,right:left+w,bottom:top+h};
+  }};
+ p.view.getComputedStyle=node=>({boxSizing:'content-box',width:String(node.offsetWidth-8),height:String(node.offsetHeight-8)});
+ return popup;
+}
+test('cropped rooms fit colour and Go To menus, including submenus and resize',()=>{
+ for(const scale of [1,0.75]){
+  const p=fakePage({width:1280,height:500,touch:false});
+  const paint=popupIn(p,{scale,crop:320}),goTo=popupIn(p,{x:200,y:420,height:400,scale,crop:320});
+  goTo.dataset={nativeSubmenuPanel:'true'};
+  p.workspace.querySelectorAll=selector=>selector==='[data-native-popup],[data-native-submenu-panel]'?[paint,goTo]:[];
+  const layout=createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar,
+   extendedRoom:{arrange:()=>({mobile:p.view.innerWidth<1056,scale})}});
+  const inside=()=>{const frame=p.viewport.getBoundingClientRect();for(const popup of [paint,goTo]){
+   const box=popup.getBoundingClientRect();assert.ok(box.left>=frame.left-0.01&&box.right<=frame.right+0.01,JSON.stringify(box));
+   assert.ok(box.top>=frame.top-0.01&&box.bottom<=frame.bottom+0.01,JSON.stringify(box));
+  }};
+  try{
+   inside();assert.ok(paint.offsetHeight<728,'the long list scrolls instead of losing rows');
+   paint.scrollTop=120;p.resize(700,300);p.fire();p.frame();inside();assert.equal(paint.scrollTop,120);
+   p.resize(1600,1000);p.fire();p.frame();inside();assert.equal(paint.offsetHeight,728,'the list can grow again');
+  }finally{layout.dispose();}
+ }
+});
+test('desktop page fits popups after worker row layout completes',()=>{
+ const p=fakePage({width:1280,height:500,touch:false}),popup=popupIn(p);let notify,ready=false;
+ p.viewport.querySelectorAll=selector=>selector==='[role=menubar]'?[{getBoundingClientRect:()=>({top:8,bottom:30,height:22})}]:[];
+ p.view.MutationObserver=class{constructor(callback){notify=callback;}observe(_,options){assert.ok(options.attributeFilter.includes('data-native-popup-layout'));}disconnect(){}};
+ p.workspace.querySelectorAll=selector=>ready&&selector==='[data-native-popup],[data-native-submenu-panel]'?[popup]:[];
+ const layout=layoutOf(p);
+ try{ready=true;notify();p.frame();const box=popup.getBoundingClientRect();assert.ok(box.bottom<=492);assert.ok(box.top>=30,'the menu bar remains accessible');assert.equal(popup.style.overflow,'auto');}
+ finally{layout.dispose();}
+});
 test('a saved hidden menu crops the room on first layout and only resizes the packaged room',()=>{
  for(const [packaged,resizeCapable] of [[false,false],[true,false],[true,true]]){
   const p=fakePage({width:packaged?1024:1280,height:742,touch:false}),requests=[];
@@ -33,7 +75,7 @@ test('a saved hidden menu crops the room on first layout and only resizes the pa
   let notify;
   p.view.MutationObserver=class{
    constructor(callback){notify=callback;}
-   observe(_,options){assert.ok(options.attributes&&options.subtree);assert.deepEqual(options.attributeFilter,['data-room-menu-hidden']);}
+   observe(_,options){assert.ok(options.attributes&&options.subtree);assert.deepEqual(options.attributeFilter,['data-room-menu-hidden','data-native-popup-layout']);}
    disconnect(){}
   };
   let hidden=true;

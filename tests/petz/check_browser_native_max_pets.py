@@ -28,12 +28,14 @@ from tests.petz.check_browser_native_goto import AREA, BUTTON, travel, SNAPSHOT
 from tests.petz.built_pets import names
 
 ROLES = ('adopted', 'secondAdopted', 'thirdAdopted', 'fourthAdopted')  # the pets adopted here (tests/petz/test-pets.js ADOPTION_NAMES)
+# transform maps a point of the game's desktop to the page. A wide room's client area is wider than the desktop and
+# shows it from the camera's offset (Shell +2bc/+2c0, 448 columns in a 1920-wide room), so the offset is part of it.
 STATE = r"""R=>{const {world:w,heap:h,windows,manager}=R.owners,sh=w.getShlGlobals(),client=windows.clientElement(sh.field540),b=client.getBoundingClientRect(),c=w.global66ab54,s=c?.execution,slots=w.nativeCaseSlots;
  const rect=o=>{const d=new DataView(h.bytes(c).buffer,h.bytes(c).byteOffset);return[0,4,8,12].map(k=>d.getInt32(o+k,true));};
  const id=p=>p?p.execution.field3694&65535:null,count=slots?slots.max:2,area=x=>{if(!x)return null;const t=x.field32a;return String.fromCharCode(...t.slice(0,t.indexOf(0)));};
  const roster=Array.from({length:w.global66aa04},(_,i)=>{const b=h.bytes(w.global66aa00,i*0x430,0x430);return new DataView(b.buffer,b.byteOffset).getUint16(0,true);});
  const pets=manager.actors.slice(0,manager.actorCount).filter(a=>a&&roster.includes(a.execution.field3694&65535)).map(a=>({id:a.execution.field3694&65535,state:a.execution.field3d04}));
- return{tick:sh.field368,area:area(w.global66a820),size:s?.field3c60,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},
+ return{tick:sh.field368,area:area(w.global66a820),size:s?.field3c60,transform:{left:b.left+sh.field2bc*b.width/client.clientWidth,top:b.top+sh.field2c0*b.height/client.clientHeight,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},
   slots:s?Array.from({length:count},(_,k)=>id(slots?slots.target(s,k):k?s.field3da8.fieldc:s.field3d98.fieldc)):null,indices:s?Array.from({length:count},(_,k)=>slots?slots.index(s,k):k?s.field3dbc:s.field3db8):null,
   length:slots&&s?slots.length(s):2,page:slots&&s?slots.page(s):0,buttons:s?[rect(0x3c74),rect(0x3c84)]:null,size5:s?rect(0x3cc4):null,
   arrows:slots&&s?[-1,1].map(k=>{const r=slots.arrow(s,k);return{rect:[r.field0,r.field4,r.field8,r.fieldc],enabled:slots.enabled(s,k)};}):null,roster,pets};}"""

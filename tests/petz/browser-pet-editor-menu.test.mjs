@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserApplicationMenuPlatform,BROWSER_PET_EDITOR_COMMAND,browserPetEditorKeys,browserPetEditorState} from '../../web/shared/browser-application-menu-platform.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
 // Tools > Editor: the Tools menu's second row and its keys (browser-application-menu-platform.js), and the wiring from
@@ -53,7 +53,7 @@ test('the Editor\'s own keys hide or disable it; the Save keys it depends on dis
 });
 
 test('the Editor is wired: the page\'s gate and services, the game\'s service, the worker commands and the routes; the page loads no game code for it',()=>{
- const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),server=readFileSync(new URL('../../server/shared/server.py',import.meta.url),'utf8');
+ const page=source('petz/native-application-page.js'),app=source('petz/browser-native-application.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js');
  assert.match(page,/kind==='editor'\?!browserPetEditorState\(availability\)\.allowed:/);
  assert.match(page,/editor:\{snapshot:\(\)=>application\.petEditor\.snapshot\(\),open:request=>openPetEditor\(request\)\}/);
  assert.match(page,/createBrowserPetEditorSession\(\{application:\(\)=>application,save:\(\)=>savePets\(\),/);
@@ -71,8 +71,10 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  // puts the copy back through the session (Put back into the game).
  assert.match(page,/mountPetEditor\(\{document:doc,name,bytes,t,download:downloadFile,onBack,preview:request=>application\.petEditor\.preview\(request\),kind:source,putBack:onPutBack\}\)/);
  assert.match(page,/close:\(\)=>closeGame\(null,\{reset:true\}\),storage:\(\)=>openBrowserNativePetStorage\(\),download:downloadFile,/);
+ // The source server answers every file of web/petz and of its editor folder at the address of its own path (web_files
+ // in server/shared/server.py).
  for(const name of ['browser-pet-editor-options.js','browser-pet-editor-tool.js','browser-pet-editor-panel.js','browser-pet-editor-session.js','editor/pet-editor.js','editor/pet-editor-markup.js','editor/pet-editor-style.js','editor/visual-editor.js','editor/ball-editor.js','editor/lnz-fields.js','editor/lnz-text.js','editor/pet-editor-refusal.js','editor/view-basis.js','editor/preview-model.js'])
-  assert.ok(server.includes(`"/petz/${name}": ("petz/${name}", "text/javascript; charset=utf-8")`),name);
+  assert.ok(existsSync(new URL('../../web/petz/'+name,import.meta.url)),name);
  for(const name of ['browser-pet-editor-panel.js','browser-pet-editor-options.js','browser-pet-editor-session.js'])assert.doesNotMatch(source('petz/'+name),/browser-pet-editor-tool\.js'|native-/,name);
  assert.doesNotMatch(source('oddballz/app.js'),/editor:\s*\(\)\s*=>/);
 });

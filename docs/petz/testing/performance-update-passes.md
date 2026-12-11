@@ -216,6 +216,15 @@ See [Ballz drawing bookkeeping](../performance/ballz-drawing.md#bookkeeping-arou
   another thrown in the Adoption Center stays at least half the idle rate (see
   [Fast weather](../world/weather.md#fast-weather-port-addition-deliberate-deviation)).
 
+## Update cost, token table checks
+
+- `tests/shared/native-int-key-table.test.mjs` compares `nativeIntKeyTable` with a `Map` over int32 keys: entries
+  added, replaced and removed across growth and at both ends of the range, 6,000 short-lived keys beside lasting
+  ones (the pattern of temporaries), and 20,000 random operations on keys that share their home slots.
+- The heap's own suites (`native-runtime-memory.test.mjs`, the alignment and replica-option suites, and the
+  thirteenth, fourteenth and nineteenth differentials against their reference copies, which keep the Map) pass
+  unchanged.
+
 ## Update cost, nineteenth pass checks
 
 - `native-heap-nineteenth-fast.test.mjs` runs the memory layer and actor

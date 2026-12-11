@@ -52,7 +52,7 @@ RESTORED_WIDESCREEN_FILES = frozenset(
 )
 
 # Fixture crops accompany the matching room variants in both editions.
-OPTIONAL_WIDESCREEN_FILES = RESTORED_WIDESCREEN_FILES | {'wide-kitchen-fridge-door.jxl', 'wide-p4-kitchen-fridge-door.jxl', 'wide-p4-kitchenn-fridge-door.jxl', 'wide-p4-snowscene-smoke.jxl', 'wide-p4-snowscenen-fixtures.jxl', 'wide-p4-wildwestn-lighting.jxl'} | {
+OPTIONAL_WIDESCREEN_FILES = RESTORED_WIDESCREEN_FILES | {'wide-kitchen-fridge-door.jxl', 'wide-p4-kitchen-fridge-door.jxl', 'wide-p4-kitchenn-fridge-door.jxl', 'wide-p4-snowscene-smoke.jxl', 'wide-p4-snowscenen-fixtures.jxl', 'wide-p4-wildwestn-lighting.jxl', 'wide-p4-circus-fixtures.jxl'} | {
     f'wide-{edition}familyroom{suffix}-window.jxl'
     for edition in ('','p4-') for suffix in ('','n','r')
 } | {

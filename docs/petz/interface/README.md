@@ -24,6 +24,8 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
+
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): Recover with the default skin when the saved selection cannot be found.
 
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).
@@ -58,6 +60,7 @@ For defects across all Petz 5 systems, see the [original-game bug index](../orig
 describes how room cropping follows the available browser or desktop window.
 
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md)
+- [The Moonshine engine fetch rejected its own notices file](bugs/port/moonshine-engine-fetch-rejected-its-notices.md)
 - [Options panels outside the visible game area](bugs/port/options-panels-outside-visible-area.md)
 - [Debug room outlines were offset from the displayed scene](bugs/port/debug-room-geometry-offset.md)
 - [Debug room labels overlapped](bugs/port/debug-room-labels-overlap.md)

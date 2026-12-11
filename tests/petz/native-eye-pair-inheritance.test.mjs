@@ -34,7 +34,7 @@ function fixture(species=1){
   buildNativeLnzAppearanceDescriptor:(_b,s)=>{lastSelector=s;s.field30=selection.combineValue(s,12,...genes);},
   doNativeLnzMate:(adult,juvenile,s)=>{for(const lnz of[adult,juvenile]){colors(lnz,[1,2]);if(outputIndices)[lnz.field8a8,lnz.field8ac]=outputIndices;helpers.invoke(lnz,{address:0x5aa99c},0x84,helpers.getInt(s,12));if(stale){reader.construct(lnz);world.writeNativeLnzOutputStream(lnz.field8b4,Uint8Array.of(88,0),2);}}},
   prepareNativeOffspringLnzLibraries:()=>events.push(['prepare'])});
- function generate(m=mother,f=father,choice=chosen,mutate=99){draws=[40,choice*4,mutate*4];if(mutate<20)draws.push(10*4);const out=object();out.field5a760={};createNativeLnzOffspringAppearance(world).generate(out,m,f,new Uint8Array(1),{});assert.equal(draws.length,0);assert.equal(heap.stackDiagnostics().frames,0);return out;}
+ function generate(m=mother,f=father,choice=chosen,mutate=99,extra=[]){draws=[40,choice*4,mutate*4];if(mutate<20)draws.push(10*4);draws.push(...extra);const out=object();out.field5a760={};createNativeLnzOffspringAppearance(world).generate(out,m,f,new Uint8Array(1),{});assert.equal(draws.length,0);assert.equal(heap.stackDiagnostics().frames,0);return out;}
  function roundtrip(lnz){const parts=[];writer.writeLnz(lnz,parts);const bytes=Uint8Array.from(parts.flatMap(p=>[...p])),target=object().field1e274,input=createNativePetSaveInput(bytes);reader.read(target,input);assert.equal(input.failed,false);assert.equal(input.position,bytes.length);const text=new TextDecoder().decode(platform.text(target.field8b4)),lines=text.split('[Ballz Info]\n')[1].split('\n').filter(Boolean).slice(0,lnz.field8);let i=0;colors(target,[0,0]);world.getNativeLnzParserLocale=()=> 'C';const eyes=text.split('[Eyes]\n')[1].split('\n').slice(0,2).map(line=>Uint8Array.from([...line+'\0'].map(c=>c.charCodeAt(0)))),section={field17c:{field10:{field4:eyes,field8:2},field14:0}},loading=createNativeLnzLoading(world),cell=key=>({set value(v){target[key]=v;}});loading.readPair(section,cell('field8a0'),cell('field8a4'));loading.readPair(section,cell('field8a8'),cell('field8ac'));createNativeLnzBallInfo(world,{nextLine:()=>i<lines.length?Uint8Array.from([...lines[i++]+'\0'].map(c=>c.charCodeAt(0))):null,availableGroups:()=>{},fixTextures:()=>{}}).loadBallInfo(target,{});return target;}
  return{heap,world,mother,father,parent,appearance,generate,roundtrip,reader,events,selector:()=>lastSelector,outputIndices:p=>outputIndices=p,setGenes:a=>genes=a,stale:()=>stale=true};
 }
@@ -51,7 +51,25 @@ for(const species of[1,2])for(const [choice,adult,juvenile]of[[0,[20,120],[21,12
 });
 test('symmetric parents retain original mutation and streams unchanged',()=>{
  const f=fixture();f.mother.execution.field4b64.field1414=f.appearance([20,20],[21,21]);f.father.execution.field4b64.field1414=f.appearance([110,110],[111,111]);f.stale();
- const out=f.generate(undefined,undefined,0,0);assert.deepEqual(pair(out.field1e274),[25,25]);assert.ok(out.field1e274.field8b4);assert.deepEqual(f.events.slice(0,4),[['random',40],['random',0],['random',0],['random',40]]);
+ const out=f.generate(undefined,undefined,0,0,[4]);assert.deepEqual(pair(out.field1e274),[25,25]);assert.ok(out.field1e274.field8b4);assert.deepEqual(f.events.slice(0,4),[['random',40],['random',0],['random',0],['random',40]]);
+});
+for(const species of[1,2])for(const side of[0,1])test(`matching-eyed species${species} can mutate eye${side}, save it and pass it to a descendant`,()=>{
+ const f=fixture(species);
+ f.mother.execution.field4b64.field1414=f.appearance([20,20],[21,21]);
+ f.father.execution.field4b64.field1414=f.appearance([110,110],[111,111]);
+ const beforeMother=f.heap.bytes(f.mother.execution.field4b64.field1414).slice(),beforeFather=f.heap.bytes(f.father.execution.field4b64.field1414).slice();
+ f.stale();f.outputIndices([4,7]);
+ const child=f.generate(undefined,undefined,0,0,[0,side*4,0]),expected=side===0?[75,25]:[25,75];
+ for(const field of['field1e274','field3c4e8']){assert.deepEqual(pair(child[field]),expected);assert.ok(!child[field].field8b4);assert.ok(child[field].fieldd7d4.every(v=>v===0));assert.ok(child[field].fielddfd4.every(v=>v===0));}
+ assert.deepEqual(f.heap.bytes(f.mother.execution.field4b64.field1414),beforeMother);assert.deepEqual(f.heap.bytes(f.father.execution.field4b64.field1414),beforeFather);
+ const saved={field1e274:f.roundtrip(child.field1e274),field3c4e8:f.roundtrip(child.field3c4e8)};
+ for(const phase of Object.values(saved))assert.deepEqual(pair(phase),expected);
+ f.outputIndices([1,6]);const descendant=f.generate(f.parent(saved),f.father,0);
+ assert.deepEqual(pair(descendant.field1e274),expected);assert.deepEqual(pair(descendant.field3c4e8),expected);
+});
+test('heterochromia chooses a different palette color even when the inherited color is the first candidate',()=>{
+ const f=fixture();f.setGenes([0,0]);f.mother.execution.field4b64.field1414=f.appearance([75,75],[75,75]);
+ const out=f.generate(undefined,undefined,0,99,[0,0,0]);assert.deepEqual(pair(out.field1e274),[20,75]);assert.deepEqual(pair(out.field3c4e8),[20,75]);
 });
 test('existing blue/nonblue dominance chooses the corresponding complete parent pair',()=>{
  const f=fixture();f.setGenes([1,83]);const out=f.generate(undefined,undefined,0);assert.deepEqual(pair(out.field1e274),[110,130]);assert.deepEqual(pair(out.field3c4e8),[111,131]);

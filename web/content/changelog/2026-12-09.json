@@ -11,6 +11,10 @@
     {
       "type": "fix",
       "message": "A tip at the bottom of the screen no longer slows the game down while it rains or snows."
+    },
+    {
+      "type": "tweak",
+      "message": "Movement stays smooth on screen when the game is busy, such as with many pets out or in rain and snow. Before, it turned choppy as the game slowed down."
     }
   ]
 }

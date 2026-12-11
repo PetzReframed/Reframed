@@ -5,7 +5,7 @@
 // one window at a time, and opening it at once for Debug Options. Then how each game uses it, read from its source.
 // The page is a small model: elements with children and listeners. Oddballz's row and page are
 // tests/oddballz/oddballz-backup-page.test.mjs; Petz 5's Debug Options button is tests/petz/browser-options-panels.test.mjs.
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import test from 'node:test';import assert from 'node:assert/strict';import {existsSync,readFileSync} from 'node:fs';
 import {BACKUP_REMINDER_MINUTES,BACKUP_REMINDER_DEFAULT_MINUTES,BACKUP_REMINDER_SETTLE_MS,createBackupReminderInterval,createBackupReminderClock,createBrowserBackupReminder} from '../../web/shared/browser-backup-reminder.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {BROWSER_GAME_TOP} from '../../web/shared/browser-game-area.js';
@@ -298,8 +298,9 @@ test('both games show this one window, the hourly notice is gone, and the module
  for(const key of ['backup.reminder','backup.reminder.title','backup.reminder.again','backup.reminder.never','oddballz.backup.reminder','debug.backupReminder','general.backupReminders'])assert.equal(typeof english[key],'string',key);
  assert.deepEqual([english['backup.reminder.title'],english['backup.reminder.never'],english['debug.backupReminder']],['Backup reminder','Don\'t show this again','Show Backup Reminder Now']);
  assert.notEqual(english['oddballz.backup.reminder'],english['backup.reminder']);assert.match(english['oddballz.backup.reminder'],/Download/);
- // Served by the source server.
- assert.match(source('server/shared/server.py'),/"\/shared\/browser-backup-reminder\.js": \("shared\/browser-backup-reminder\.js", "text\/javascript; charset=utf-8"\),/);
+ // Served by the source server, which answers every file of web/shared at the address of its own path (web_files in
+ // server/shared/server.py).
+ assert.ok(existsSync(new URL('../../web/shared/browser-backup-reminder.js',import.meta.url)));
 });
 
 test('a narrow packaged desktop requires a coarse pointer for touch-sized reminder controls',()=>{

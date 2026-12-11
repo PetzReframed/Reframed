@@ -12,13 +12,15 @@
 // and its next use of the slot waits until the page has taken it. The page
 // handles it outside any worker call, so page code it runs cannot call the
 // worker synchronously.
-// SHARED_WORD: one Int32 the page writes for the worker to read without a call
-// (createBrowserRemoteSharedWord).
+// SHARED_WORD: Int32 cells the page writes for the worker to read without a call
+// (createBrowserRemoteSharedWord): BROWSER_REMOTE_AUDIO_WORD holds the AudioContext
+// state, BROWSER_REMOTE_FOCUS_WORD a count of focus changes.
 const TURN=0,LENGTH=1,PAGE_ACTIVE=2,EVENT_DONE=3,PAGE_WAITING=4,SHARED_WORD=5,SLOT_BYTES=1<<24,HEADER=16;
 const IDLE=0,WORKER=1,PAGE=2;
 export function createBrowserRemoteChannelBuffer(){return new SharedArrayBuffer(HEADER*4+SLOT_BYTES);}
 export function browserRemoteChannelAvailable(scope=globalThis){return scope.crossOriginIsolated===true&&typeof SharedArrayBuffer==='function'&&typeof Atomics?.wait==='function';}
-export function createBrowserRemoteSharedWord(buffer){const control=new Int32Array(buffer,0,HEADER);return {read:()=>Atomics.load(control,SHARED_WORD),write:value=>{Atomics.store(control,SHARED_WORD,value);}};}
+export const BROWSER_REMOTE_AUDIO_WORD=0,BROWSER_REMOTE_FOCUS_WORD=1;
+export function createBrowserRemoteSharedWord(buffer,word=BROWSER_REMOTE_AUDIO_WORD){const control=new Int32Array(buffer,0,HEADER),at=SHARED_WORD+word;return {read:()=>Atomics.load(control,at),write:value=>{Atomics.store(control,at,value);}};}
 
 function slot(buffer){
  const control=new Int32Array(buffer,0,HEADER),bytes=new Uint8Array(buffer,HEADER*4,SLOT_BYTES),encoder=new TextEncoder(),decoder=new TextDecoder();

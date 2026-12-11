@@ -216,6 +216,98 @@ frame time 27 to 28 ms with ten pets and in rain, 16.7 ms with two pets).
 `tests/petz/browser-worker-canvas.test.mjs` checks that the context is created with the option and keeps the
 caller's own options.
 
+### Frames sent as their writes
+
+In the worker runtime a frame travelled to the page as a snapshot of the game's whole display canvas
+(`createImageBitmap`). The browser shares the canvas's pixels with such a snapshot, so the first write of the next
+update copied the whole canvas inside the update: 5.9 MB in a wide room and 3.1 MB in an ordinary one, whatever the
+size of the writes. With eight pets in the Family Room an update makes about five display writes of about 158,000
+pixels together, a fifth of an ordinary screen.
+
+A frame now travels as the pixels the game wrote since the frame before
+([`browser-frame-writes.js`](../../../web/petz/browser-frame-writes.js)). The worker canvas records each
+`putImageData` call as a copy of its pixels, the frame carries those copies, and the page repeats the writes on a
+canvas of its own that the frame presenter then shows as it showed the bitmap. The page's canvas equals the worker's
+while every change of the worker canvas is a recorded write. The next frame is a snapshot again after a drawing call
+that is not `putImageData`, a new canvas size, an image that cannot be repeated as it is, and while an earlier
+snapshot is still on its way. The first frame of a window is always a snapshot. Only a canvas whose context is the
+browser's own takes part, and the main-thread runtime and canvases inserted in the page keep their snapshots. Nothing
+the game computes or draws changes.
+
+Writes pay only while an update writes a small part of the canvas. The worker copies the writes and the page repeats
+them, where a snapshot costs the worker one copy of the canvas. Rain and snow rewrite most of the screen in every
+update. A frame whose writes pass half the canvas's bytes therefore ends the record: from that frame on each frame is
+a snapshot that the page shows from its bitmap, exactly as before this transport, and the writes are counted but not
+copied. After twenty frames in a row under that bound (one second of updates) the next frame is a snapshot the page
+keeps, and the frames after it travel as writes again. The second lets a room that is busy now and then stay on one
+path instead of paying a kept snapshot each time.
+
+What it costs and saves:
+
+| Measure | Snapshot of the canvas | Writes |
+| --- | --- | --- |
+| Five writes of 158,000 pixels into a 1920 by 768 canvas, headless Chromium without a GPU | 1.1 ms | 0.2 ms |
+| The same into a 1024 by 768 canvas | 0.6 ms | 0.1 ms |
+| `putImageData` and the copy of the writes in a hosted worker profile, eight pets, Family Room, 60 FPS | 456 ms of 6.1 s (7.4%) | 65 ms of 6.0 s (1.1%): 13 ms and 52 ms |
+| The same in a local worker profile | not measured | about 0.3 ms per update |
+
+The hosted figures are the two revisions in one run of the room measurement workflow, on one runner with one
+household. The whole-update medians of that run do not resolve the change: with eight pets the worker lanes gave
+45.1 to 52.0, 48.6 to 46.7 and 49.5 to 46.0 ms, and the main-thread lanes, whose code did not change, moved as much
+(38.7 to 50.7 ms in one).
+
+Back Yard rain was measured the same way before the half-canvas rule existed, so every rain frame travelled as its
+writes. The worker profile with eight pets shows no saving: `putImageData` was 164 ms of 8.7 s with snapshots, and
+with writes it was 36 ms beside 131 ms for the copy of the writes, of 9.4 s. All nine worker lanes of that run had
+longer update medians with writes, by 3 to 13 ms, while the main-thread lanes moved both ways. In the profiled lane
+the difference lies in pet logic and motion capture, which differ between any two runs. For the other lanes the cause
+is not established. The page repeats almost a whole screen of writes for every rain frame, on a runner with four
+processors. The half-canvas rule answers this without deciding it: a rain frame now takes the path it took before.
+In a local profile of Back Yard rain with four pets the copy of the writes is absent and `putImageData` is 111 ms of
+10.8 s. In one of the Family Room with eight pets `putImageData` is 9 ms and the copy 18 ms of 9.2 s.
+
+A second hosted run of Back Yard rain compared the same base with the rule. The copy of the writes is absent from
+the worker profile with eight pets, and `putImageData` is 170 ms where the base has 181 ms. The worker lanes no
+longer move one way: the update median fell in six of them (by 1 to 11 ms) and rose in two (by 2 and 3 ms), as the
+main-thread lanes do between two runs of the same code.
+
+Three more hosted runs of the Family Room measured the release build, the bundled modules a player loads. Their
+base is a revision without this transport, which also lacks the rule of
+[Frames that come late](#frames-that-come-late) and the heap's token table, so the lanes compare all of that
+together. In the worker profile with eight pets `putImageData` fell from 381 ms to 3 ms beside 18 ms for the copy of
+the writes, of 5.8 s, in the first run. In the second it fell from 423 ms of 6.4 s to 21 ms beside 38 ms of 6.0 s,
+and in the third from 441 ms of 6.3 s to 16 ms beside 40 ms of 6.1 s. With 60 FPS selected the worker runtime showed
+more new pictures a second in all nine pairs:
+
+| Pets | First run | Second run | Third run |
+| --- | --- | --- | --- |
+| 2 | 54.5 to 56.7 | 54.8 to 56.4 | 53.8 to 56.4 |
+| 4 | 53.7 to 55.9 | 53.8 to 56.1 | 55.3 to 58.1 |
+| 8 | 54.0 to 54.6 | 51.8 to 55.9 | 48.9 to 53.2 |
+
+At 60 FPS the worker's update median fell in seven of the nine pairs (by 1.3 to 4.4 ms), stayed in one and rose by
+0.1 ms in one. At 20 and 40 FPS the medians do not rank the revisions: they rose in eleven of the eighteen pairs (by
+0.1 to 4.4 ms) and fell in seven (by 0.2 to 7.6 ms), and one lane of the unchanged base gave 40.4, 46.9 and 47.6 ms
+in the three runs. The main-thread lanes swapped direction between runs: with eight pets at 60 FPS they showed 25.4
+to 18.2 pictures a second in the first, 17.1 to 19.7 in the second and 21.0 to 19.1 in the third. The main-thread
+profile's time in the actors' storage module, which the two revisions share unchanged, moved with them in the first
+two runs: 674 to 958 ms, then 917 to 578 ms.
+
+Two hosted fixed replays in the release build (one recorded session of two pets, each build measured twice in the
+order first, second, second, first) do not rank the builds either. The mean update of the two builds differed by 0.9
+to 2.1 ms, and the two measurements of one build differed by 0.1 to 5.2 ms.
+
+The page now copies its canvas once more for each frame, on the page thread, which the worker runtime leaves mostly
+idle. That cost was not measured, and neither was the page with a GPU.
+
+`tests/petz/browser-frame-writes.test.mjs` checks the copy of a write against `putImageData`'s own cutting rule, the
+rules above for when a frame is a snapshot and of which kind, that a page canvas equals the worker canvas over sixty
+frames that leave the writes path and return to it, and the worker presenter with a canvas whose writes are the
+browser's own. In the browser, with the game paused, the visible canvas equalled the game's display canvas in sixteen
+comparisons with four and eight pets out at 60 FPS (the comparison of `tests/petz/check_browser_gpu_drawing.py`, made
+by hand inside the many-pets measurement). Those comparisons were made before the half-canvas rule. The return from
+snapshots to writes has been checked only in the Node test, not in a browser.
+
 ## Why frame publication stays inside the update
 
 Frame publication cannot be skipped when an update is late, or moved to another thread:
@@ -327,6 +419,98 @@ in which a pet's anchor moved. Walking steps are a few pixels per update, so eac
 positions. The capture only observes native output; it does not advance animation, simulation, ownership or the
 random generator. The Menorah keeps its original flame animation while its stationary body does not slide with the
 changing flame crop.
+
+### Frames that come late
+
+The phases of a frame were fixed by the selected frame rate and the game speed: two in-between phases and the
+frame itself at 60 FPS. That is one phase per display frame only while updates come every 50 ms. A busy game
+publishes further apart. With ten pets out an update took about 100 ms, each phase then stayed for two display
+frames, and the screen showed 26 to 28 new pictures a second. The page thread was idle for about 90% of that time.
+
+The presenter now gives a frame as many phases as the selected rate has display frames in the time the frame is
+expected to stay (`browserFrameSteps` in `web/petz/browser-frame-motion.js`), and never fewer than the usual
+ones. A frame expected to stay 100 ms is shown in six phases at 60 FPS and four at 40 FPS. Only the page changes: the game thread captures and sends the
+same motion patch, and the simulation is untouched.
+
+A frame whose pet poses are drawn keeps its usual phases, because those poses are rendered for them. The
+producer plans poses only while an update leaves room in its interval, so a frame that comes late has none and
+its pets slide between their two published pictures as other actors do.
+
+Measured with the worker runtime at 60 FPS over 200 updates, single runs on a machine with other load:
+
+| Scene | New pictures a second | Median time between them | Updates a second |
+| --- | --- | --- | --- |
+| Ten pets, Family Room, before | 26.0 to 27.9 | 33.3 to 37.5 ms | 8.7 to 9.4 |
+| Ten pets, Family Room, after | 57.6 | 16.7 ms | 9.3 |
+| Four pets, Back Yard in rain, before | 32.7 | 29.2 ms | 11.2 |
+| Four pets, Back Yard in rain, after | 56.5 | 16.7 ms | 11.6 |
+
+The expected stay is taken from the canvas's last gaps between frames, five at most: the smaller of their median and
+their mean, between 16 and 250 ms. The mean guards a run of gaps whose median lies above their average. The smaller of
+the two is used because a frame planned for too short a time rests at its end, while one planned for too long is cut
+short by the next frame. The gap before the frame alone was a poor guess while updates vary: after one long update the next frame was
+planned for the same long time, the frame after it came early, and the moving actors jumped the rest of their way.
+The two estimates were scored on the frame arrival times of one run each, so both saw the same frames:
+
+| Scene | Estimate | Mean error | Frames cut short by over a quarter | Frames held over two display frames |
+| --- | --- | --- | --- | --- |
+| Ten pets, Family Room, 357 frames | Gap before the frame | 14.3 ms | 21 | 18 |
+| Ten pets, Family Room, 357 frames | Median of five gaps | 11.4 ms | 2 | 16 |
+| Four pets, Back Yard in rain, 456 frames | Gap before the frame | 13.2 ms | 29 | 20 |
+| Four pets, Back Yard in rain, 456 frames | Median of five gaps | 11.8 ms | 16 | 29 |
+
+A frame is cut short when the next one comes before its last phase, and held when the next one comes after it. The
+median removes most of the cut frames. It follows a lasting change of the update time two frames later than the last
+gap does, which is where the added held frames in rain come from. A median of three or seven gaps and a trimmed
+mean of five scored within a few frames of it. New pictures a second did not change (55.8 in one ten-pet run each).
+
+An unfinished slide cannot be continued into the next frame on the page alone: the motion patch the game thread
+sends covers exactly the planned travel of its actors, so an actor drawn further back would fall outside it.
+
+The phases need a page thread that is free between frames. On the main-thread runtime the game runs on the page
+thread, and with ten pets in the Family Room it showed 11.3 pictures a second, one for each update of about 80 ms,
+against 54 to 58 in the worker runtime with updates of 85 to 93 ms (single runs).
+
+**Hosted comparison.** The room measurement workflow (`.github/workflows/petz-room-performance.yml`) ran the Family
+Room on a GitHub runner with one household on both revisions. Each figure is one run of 120 updates. The revision
+before these changes ran three times, the median alone once, and the smaller of median and mean twice. New pictures a
+second:
+
+| Runtime, selected rate, pets | Before | Median alone | Smaller of median and mean |
+| --- | --- | --- | --- |
+| Worker, 40 FPS, 8 | 31.4, 33.4, 33.7 | 37.3 | 39.6, 36.8 |
+| Worker, 60 FPS, 8 | 51.1, 53.3, 54.3 | 55.3 | 56.4, 54.8 |
+| Worker, 60 FPS, 4 | 55.7, 55.0, 54.4 | 56.0 | 57.2, 57.3 |
+| Worker, 60 FPS, 2 | 55.3, 54.9, 53.0 | 58.2 | 57.2, 56.1 |
+| Main, 40 FPS, 2 | 38.7, 38.7, 42.6 | 48.2 | 34.1, 38.5 |
+| Main, 60 FPS, 2 | 51.3, 47.8, 50.9 | 42.1 | 51.2, 52.5 |
+| Main, 60 FPS, 4 | 39.8, 45.1, 36.1 | 37.5 | 46.6, 43.4 |
+
+In the worker runtime every lane showed more pictures in every run. With eight pets at 20 FPS the median update fell
+from 53.6 to 42.4 ms and from 52.2 to 49.9 ms in the first two pairs, and the game came closer to its 20 updates a
+second (17.4 to 19.9 and 18.1 to 18.7).
+
+The main-thread rows do not rank the rules. One lane of the unchanged revision gave 36.1, 39.8 and 45.1 pictures a
+second in its three runs, and another gave 42.6 at the 40 FPS setting, so the rows differ between runs of one revision
+as much as between revisions. The reasons are in how that runtime shows a frame:
+
+- The update runs on the page thread, so animation callbacks wait for it. The callback that runs right after an update
+  carries a timestamp from before the frame arrived (12 to 28 ms earlier in a local recording), and the frame starts
+  at its first phase.
+- A later phase is shown only if a callback comes in the time left before the next update starts. Fifty
+  milliseconds are three refreshes of a 60 Hz display, so the timer keeps one offset from the refreshes for a whole
+  run, and that offset decides how often the last phase fits.
+- A pose that reaches its frame after the frame was shown repaints it, which also counts as a new picture. That is
+  how a lane can count more pictures than the selected rate.
+
+A model of that timing (an update that blocks the page, callbacks at 60 Hz) gave the same count within 0.05 pictures
+per update for the gap before the frame, the median, the mean and the smaller of the two, and a spread of about 0.4
+per update over the timer's offset. In a local recording of 120 arrivals on the main-thread runtime the gaps lay
+between 38 and 61 ms (5th to 95th percentile) with a median of 49.5 and a mean of 50.0 ms.
+
+`tests/petz/browser-frame-presenter-late-frames.test.mjs` covers the phase count, the pose exception, the
+20 FPS selection, the median and frames in an uneven rhythm at the usual rate. The pictures were not compared by eye
+in a browser.
 
 ## Pose-level in-between frames
 

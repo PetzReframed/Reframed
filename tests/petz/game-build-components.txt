@@ -410,6 +410,7 @@ tests/petz/native-shell-media-retirement.test.mjs
 tests/petz/native-shell-menu-bitmap.test.mjs
 tests/petz/native-shell-progress.test.mjs
 tests/petz/native-shell-startup-media.test.mjs
+tests/petz/native-snow-scene-watch-snowman-no-plan.test.mjs
 tests/petz/native-snow-selected-slide-call-oracle.test.mjs
 tests/petz/native-snow-selected-slide-launch-cue.test.mjs
 tests/petz/native-snow-selected-slide-observer.test.mjs
@@ -804,4 +805,8 @@ tests/petz/browser-backyard-ant-asset-wait.test.mjs
 tests/petz/browser-wide-room.test.mjs
 tests/petz/native-application-main-window.test.mjs
 tests/petz/native-wide-room-input.test.mjs
+tests/petz/browser-foreground-window-cache.test.mjs
+tests/petz/browser-frame-presenter-late-frames.test.mjs
+tests/shared/native-int-key-table.test.mjs
+tests/petz/browser-frame-writes.test.mjs
 tests/babyz/render-songs.test.mjs

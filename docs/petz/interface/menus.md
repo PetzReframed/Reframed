@@ -1306,12 +1306,15 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
+
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): A saved skin path could bypass the default-skin fallback after its file disappeared.
 - [Colour swatches shifted between rows](bugs/port/color-swatches-shifted-between-rows.md) (port): Two-digit colour labels moved their swatches out of alignment.
 - [Go To menus and More Scenes lists leak icon bitmaps](bugs/original/go-to-menus-leak-icon-bitmaps.md) (original game): The Go To menus and the More Scenes list lose their scene icon bitmaps in four paths.
 - [Go To put the home scenes above their separator](bugs/port/go-to-put-the-home-scenes-above-their-separator.md) (port): The scene rows were inserted at fixed places instead of after the first separator.
 - [Every toy word made a pet fetch a shell (Petz 4 voice commands)](bugs/original/every-toy-word-fetches-a-shell.md) (original game): Petz 4 answers every toy word with a search for a shell.
 - [One loud sound made Petz 4 pets react to "a sound" forever](bugs/original/one-loud-sound-is-heard-forever.md) (original game): After one unrecognized sound, Petz 4 pets react to "a sound" on every update.
+- [The Moonshine engine fetch rejected its own notices file](bugs/port/moonshine-engine-fetch-rejected-its-notices.md) (port): The pinned hash of the tracked notices did not follow a change of their text.
 - [A right-click menu leaves the right button "down"](bugs/original/right-click-menu-leaves-the-button-down.md) (original game): The right button stays recorded as held after a right-click menu.
 - [A Bunny cat or Pig dog stopped the game where its icon is shown](bugs/port/bunny-cat-or-pig-dog-icon-stopped-the-game.md) (port): LoadBitmapA served only the executable's bitmaps.
 - [Page menu clicks were lost while the game held the mouse capture](bugs/port/page-menu-clicks-lost-while-the-game-held-the-capture.md) (port): Clicks on the page's menus went to the window holding the capture.

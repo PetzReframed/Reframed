@@ -21,6 +21,7 @@ test('Pick A Pet shows a saved portrait backdrop as transparent and leaves the b
  container.appendChild(panel);
  for(const [id,itemData] of [[3000,4],[3001,0]])panel.appendChild(look.row({id,itemData,text:'Cat',state:0,type:0,checkedBitmap:'shared'}));
  look.layout(panel);
+ assert.equal(panel.dataset.nativePopupLayout,'1');look.layout(panel);assert.equal(panel.dataset.nativePopupLayout,'2');
  for(const [row,alpha] of [[panel.children[0],0],[panel.children[1],255]]){
   row.fire('pointerenter');const shot=row.children.find(c=>c.dataset.menuPicture).image;
   assert.equal(shot.data[3],alpha);assert.deepEqual([...shot.data.slice(16,20)],[0,20,128,255]);

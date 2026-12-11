@@ -1,14 +1,16 @@
 // Worker side of the page bridge: synchronous proxies of the page roots
 // (container, option storage, viewport, AudioContext), worker canvases and the
 // frame presenter. See browser-native-application-host.js for the page side.
-import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord} from './browser-remote-channel.js';
+import {createBrowserRemoteWorkerChannel,createBrowserRemoteSharedWord,BROWSER_REMOTE_FOCUS_WORD} from './browser-remote-channel.js';
 import {createBrowserRemoteWorkerObjects} from './browser-remote-objects.js';
 import {createBrowserWorkerCanvases} from './browser-worker-canvas.js';
+import {browserFrameWriteTransfers} from './browser-frame-writes.js';
 import {createBrowserRemoteAudioContext} from './browser-remote-audio.js';
 
-// Motion payload arrays are owned by this published frame.
-export function browserFrameTransfers(bitmap,motion){
- const transfers=[bitmap];
+// Motion payload arrays are owned by this published frame. A frame sent as its writes (an array, with no bitmap)
+// transfers their pixels.
+export function browserFrameTransfers(bitmap,motion,writes){
+ const transfers=Array.isArray(writes)?browserFrameWriteTransfers(writes):[bitmap];
  if(!motion)return transfers;
  // A bitmap, base, owner plane and one moving layer need at most six entries.
  // Use the transfer list itself for these frames. Index larger lists once.
@@ -75,6 +77,18 @@ function cachedOptionStorage(remote,view){
   setItem(key,value){key=String(key);value=String(value);remote.setItem(key,value);cache.set(key,value);},
   removeItem(key){key=String(key);remote.removeItem(key);cache.set(key,null);},
  });
+}
+// Which window is in front is asked every update. The page counts its focus changes in a shared word
+// (mirrorBrowserFocus), and the answer is kept while that count and the list of windows stay the same, so an
+// update does not wait for the page. The count is read before the page is asked, so a change during the call
+// asks again.
+export function cachedForegroundWindowIndex(remote,focus){
+ let elements=null,count=0,index=-1;
+ return list=>{
+  const now=focus.read();
+  if(elements===null||now!==count||list.length!==elements.length||list.some((element,i)=>element!==elements[i])){index=remote(list);elements=list.slice();count=now;}
+  return index;
+ };
 }
 export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[])=>self.postMessage(message,transfer),packFrameTransfers=false}){
  let objects=null;
@@ -150,7 +164,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
   if(pets)message.p={...header,pets};
   post(message,transfer);
  }
- const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay)},browserFrameTransfers(bitmap,motion)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
+ const canvases=createBrowserWorkerCanvases({send:(canvas,bitmap,motion,frame,overlays,expectsPoses,writes)=>post({k:'frame',expectsPoses,i:objects.handleOf(canvas),b:bitmap,m:motion,f:frame,o:overlays&&overlays.map(overlay),...(writes===undefined?null:{w:writes})},browserFrameTransfers(bitmap,motion,writes)),sendPoses,sendPose:(_canvas,pose,planes)=>post({k:'pose',p:pose},planes),sendRetire:canvas=>post({k:'frameRetired',i:objects.handleOf(canvas)})});
  // Queued writes and later() calls left at the end of a task are posted. Releases of page objects are posted as the
  // frames are: the page serves the shared slot as soon as it is written, ahead of frames still queued for it, so a
  // release sent there could free a canvas before the page had taken the last frame that named it.
@@ -158,7 +172,7 @@ export function connectBrowserWorkerPage({buffer,roots,post=(message,transfer=[]
  const root=(name,info)=>roots[name]===undefined?undefined:objects.proxy(roots[name],info);
  return {
   objects,
-  container:root('container'),foregroundWindowIndex:root('foregroundWindowIndex',{f:1}),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
+  container:root('container'),foregroundWindowIndex:roots.foregroundWindowIndex===undefined?undefined:cachedForegroundWindowIndex(root('foregroundWindowIndex',{f:1}),createBrowserRemoteSharedWord(buffer,BROWSER_REMOTE_FOCUS_WORD)),optionStorage:roots.optionStorage===undefined?undefined:cachedOptionStorage(root('optionStorage'),roots.view===undefined?null:root('view')),viewport:root('viewport',{f:1}),
   audioContext:roots.audioContext===undefined?undefined:createBrowserRemoteAudioContext(root('audioContext'),root('audioSound'),{later:objects.later,flush:objects.flush,state:createBrowserRemoteSharedWord(buffer)}),
   presenter:options=>canvases.presenter({...options,clipMotionToBitmap:true,packMotionLayers:packFrameTransfers?packBrowserWorkerMotionLayers:null}),
   flush:()=>objects.flush(),

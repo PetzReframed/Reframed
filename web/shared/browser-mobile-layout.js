@@ -1,10 +1,10 @@
-import {BROWSER_GAME_TOP} from './browser-game-area.js';
+import {BROWSER_GAME_AREA,BROWSER_GAME_TOP} from './browser-game-area.js';
 import {browserStageLayout} from './browser-stage-layout.js';
 import {fillBrowserGamePage} from './browser-game-page.js';
 // Rooms keep a 1024 by 768 logical desktop. Crop the caption and, when hidden, the 22-pixel menu.
 // stageWidth: the logical desktop's width, which only the Petz Playpen changes (browserPlaypenLayout).
-const SHOWN_HEIGHT=768-BROWSER_GAME_TOP;
-export function browserMobileFit(width,height,shownHeight=SHOWN_HEIGHT,stageWidth=1024){
+const SHOWN_HEIGHT=BROWSER_GAME_AREA.height-BROWSER_GAME_TOP;
+export function browserMobileFit(width,height,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width){
  const w=Math.max(1,Number(width)||1),h=Math.max(1,Number(height)||1);
  const scale=Math.min(1,w/stageWidth,h/shownHeight);
  return{scale,width:stageWidth*scale,height:shownHeight*scale};
@@ -20,11 +20,15 @@ export function browserPlaypenLayout(width,height,top=BROWSER_GAME_TOP){
  const layout=browserStageLayout(width,height,{minimum:{width:BROWSER_PLAYPEN_MINIMUM.width,height:BROWSER_PLAYPEN_MINIMUM.height-top},widthStep:4});
  return{...layout,desktop:{width:layout.stage.width,height:layout.stage.height+top}};
 }
+// A phone panel is a dialog laid out as one column on a small screen (port design). It is at most 480 pixels wide and
+// keeps a margin of 8 pixels on every side of the space the page gives it, and it is never made lower than 80 pixels.
+const PHONE_PANEL_WIDTH=480,PHONE_PANEL_MARGIN=8,PHONE_PANEL_LEAST_HEIGHT=80;
+const phonePanelWidth=space=>Math.min(PHONE_PANEL_WIDTH,space-2*PHONE_PANEL_MARGIN),phonePanelHeight=space=>Math.max(PHONE_PANEL_LEAST_HEIGHT,space-2*PHONE_PANEL_MARGIN);
 // Where the fitted game leaves room for the touch bar. Below the game the page always keeps 64 pixels
 // (one row of 44-pixel buttons and its margins). On a device that can show the bar, a column beside the
 // game is used instead when that makes the game larger: a phone held sideways, where height is scarce.
 export const BROWSER_TOUCH_COLUMN=148;
-export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT,stageWidth=1024}={}){
+export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width}={}){
  const under=Math.max(120,height-64),below={...browserMobileFit(width,under,shownHeight,stageWidth),side:false,availableHeight:under};
  if(!bar||width-BROWSER_TOUCH_COLUMN-8<1)return below;
  const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full,shownHeight,stageWidth);
@@ -63,7 +67,7 @@ function browserOptions(overlay,width,height,menuRow,scale,style){
  style(overlay,{transformOrigin:'0 0',transform:`scale(${1/scale})`,top:BROWSER_GAME_TOP+menuRow/scale+'px',width:width+'px',height:height+'px',right:'auto',bottom:'auto',padding:'8px'});
  const dialog=overlay.querySelector('[role=dialog]');if(!dialog)return;
  const body=dialog.querySelector(':scope > .nd-scroll'),caption=dialog.querySelector('.nd-caption');
- style(dialog,{width:Math.min(480,width-16)+'px',maxHeight:`min(${Math.max(80,height-16)}px, var(--nd-options-height, 100%))`,fontSize:'16px',lineHeight:'22px'});
+ style(dialog,{width:phonePanelWidth(width)+'px',maxHeight:`min(${phonePanelHeight(height)}px, var(--nd-options-height, 100%))`,fontSize:'16px',lineHeight:'22px'});
  if(caption)style(caption,{height:'48px',lineHeight:'48px',fontSize:'16px',paddingRight:'50px'});
  const close=dialog.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'18px 18px'});
  if(!body)return;
@@ -98,7 +102,7 @@ function generalOptions(dialog,width,height,menuRow,scale,style,scroll){
  const nodes=[...client.children,...(extension?.children??[])].filter(visible),groups=nodes.filter(n=>n.classList.contains('nd-group')).map(rect),buttons=nodes.filter(n=>['1','2','9'].includes(n.dataset.nativeControlId));
  const rows=nodes.filter(n=>!n.classList.contains('nd-group')&&!buttons.includes(n)&&(n.dataset.nativeControlId||n.tagName==='LABEL'||n.dataset.optionsRow==='true')).map(rect);
  groups.sort((a,b)=>a.x-b.x||a.y-b.y);
- const panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),innerWidth=panelWidth-16;
+ const panelWidth=phonePanelWidth(width),panelHeight=phonePanelHeight(height),innerWidth=panelWidth-16;
  style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'36px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'30px',lineHeight:'30px',fontSize:'16px'});
@@ -133,7 +137,7 @@ function petProfile(dialog,width,height,menuRow,scale,style,scroll){
  const client=picture.parentElement,canvas=client.querySelector(':scope > canvas'),rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),original=rect(picture);
  const labels=[...client.querySelectorAll('.nd-static')].filter(n=>n!==picture&&n!==name&&n.textContent.trim());
  const labelFor=edit=>{const r=rect(edit);return labels.filter(n=>{const l=rect(n);return Math.abs(l.x-r.x)<8&&l.y<r.y;}).sort((a,b)=>rect(b).y-rect(a).y)[0];};
- const infoLabel=labelFor(info),commentLabel=labelFor(comments),panelWidth=Math.min(480,width-16),panelHeight=Math.max(80,height-16),inner=panelWidth-28;
+ const infoLabel=labelFor(info),commentLabel=labelFor(comments),panelWidth=phonePanelWidth(width),panelHeight=phonePanelHeight(height),inner=panelWidth-28;
  style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
@@ -165,8 +169,8 @@ function namingDialog(dialog,width,height,menuRow,scale,style,scroll){
  const client=pet.parentElement,statics=[...client.querySelectorAll(':scope > .nd-static')],top=node=>parseFloat(node.style.top)||0;
  const labelFor=edit=>statics.filter(n=>n!==title&&n!==control(1104)).sort((a,b)=>Math.abs(top(a)-top(edit))-Math.abs(top(b)-top(edit)))[0];
  const petLabel=labelFor(pet),ownerLabel=labelFor(owner),notes=statics.filter(n=>![title,petLabel,ownerLabel].includes(n));
- const panelWidth=Math.min(480,width-16),inner=panelWidth-28,dice=dialog.querySelector('[data-adoption-name-suggestion] button');
- style(dialog,{width:panelWidth+'px',height:Math.min(540,Math.max(80,height-16))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ const panelWidth=phonePanelWidth(width),inner=panelWidth-28,dice=dialog.querySelector('[data-adoption-name-suggestion] button');
+ style(dialog,{width:panelWidth+'px',height:Math.min(540,phonePanelHeight(height))+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'8px',overflow:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  let y=8;
  const text=node=>{if(!node)return;style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'24px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;};
@@ -177,7 +181,7 @@ function namingDialog(dialog,width,height,menuRow,scale,style,scroll){
   y+=56;
  }
  const bw=(inner-8)/2;for(const [i,id]of [1,2].entries())style(control(id),{left:(8+i*(bw+8))+'px',top:y+'px',width:bw+'px',height:'44px',fontSize:'16px'});
- style(dialog,{height:Math.min(y+64,Math.max(80,height-16))+'px'});restoreFocusedScroll(client,scroll);return true;
+ style(dialog,{height:Math.min(y+64,phonePanelHeight(height))+'px'});restoreFocusedScroll(client,scroll);return true;
 }
 // The pledge is painted by native GDI, including its hidden text controls.
 // Enlarge the existing paint surface without changing bitmap or logical rects.
@@ -187,7 +191,7 @@ function pledgeDialog(dialog,width,height,menuRow,scale,style,scroll){
  if(dialog.dataset.nativeDialogId!=='164')return false;
  const accept=dialog.querySelector('[data-native-control-id="1"]'),cancel=dialog.querySelector('[data-native-control-id="2"]'),client=accept?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!accept||!cancel||!canvas)return false;
- const panelWidth=Math.min(480,width-16),panelHeight=Math.min(canvas.height*1.5+84,Math.max(120,height-16)),buttonWidth=(panelWidth-32)/2;
+ const panelWidth=phonePanelWidth(width),panelHeight=Math.min(canvas.height*1.5+84,Math.max(120,height-2*PHONE_PANEL_MARGIN)),buttonWidth=(panelWidth-32)/2;
  style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'6px',bottom:'64px',overflow:'auto',touchAction:'pan-x pan-y pinch-zoom',overscrollBehavior:'contain'});
  style(canvas,{left:'0',top:'0',width:canvas.width*1.5+'px',height:canvas.height*1.5+'px'});
@@ -211,8 +215,8 @@ function introPage(dialog,width,height,menuRow,scale,style,scroll){
  const rect=node=>({x:parseFloat(node.style.left)||0,y:parseFloat(node.style.top)||0,w:parseFloat(node.style.width)||0,h:parseFloat(node.style.height)||0}),shown=node=>!node.hidden&&node.style.display!=='none'&&node.style.visibility!=='hidden';
  const picture=control(6000),buttons=[...client.querySelectorAll(':scope > button[data-native-control-id]')].filter(shown),texts=[...client.querySelectorAll(':scope > .nd-static')].filter(n=>n!==picture&&shown(n)),link=client.querySelector('a[data-intro-discord]'),files=client.querySelector('button[data-intro-files]'),games=client.querySelector('a[data-intro-games]'),notes=client.querySelector('[data-intro-changelog]'),logoScale=Number(client.querySelector('[data-intro-welcome]')?.dataset.introLogoScale)||1;
  for(const extra of [files,link,games].filter(Boolean)){const at=extra===games?buttons.indexOf(link):extra===link&&files?buttons.indexOf(files):buttons.findIndex(b=>b.dataset.nativeControlId==='10002');buttons.splice(at<0?buttons.length:at+1,0,extra);} //Play, Files, Discord, Games
- const panelWidth=Math.min(480,width-16),inner=panelWidth-28;
- style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ const panelWidth=phonePanelWidth(width),inner=panelWidth-28;
+ style(dialog,{width:panelWidth+'px',height:phonePanelHeight(height)+'px',fontSize:'16px',lineHeight:'22px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
  const caption=dialog.querySelector('.nd-caption');if(caption)style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px'});
  // A phone held sideways has little height: a smaller logo and the buttons four to a row leave room for the text.
@@ -223,11 +227,11 @@ function introPage(dialog,width,height,menuRow,scale,style,scroll){
   if(!node.textContent.trim()){style(node,{display:'none'});continue;}
   style(node,{left:'8px',top:y+'px',width:inner+'px',height:'auto',minHeight:'22px',fontSize:'16px',lineHeight:'22px',whiteSpace:'pre-wrap',overflowWrap:'anywhere',textAlign:'left',overflow:'visible'});y+=node.offsetHeight+8;
  }
- if(notes){const room=Math.max(80,height-16)-68-y-Math.ceil(buttons.length/columns)*52-8;style(notes,{left:'8px',top:y+'px',width:inner+'px',height:'auto',fontSize:'16px',lineHeight:'22px'});
+ if(notes){const room=phonePanelHeight(height)-68-y-Math.ceil(buttons.length/columns)*52-8;style(notes,{left:'8px',top:y+'px',width:inner+'px',height:'auto',fontSize:'16px',lineHeight:'22px'});
   style(notes,{height:Math.min(notes.scrollHeight+2,Math.max(3*22+8,room))+'px'});y+=notes.offsetHeight+8;} //the box takes the room left above the buttons, at least three lines
  const half=(inner-8*(columns-1))/columns;
  for(const [i,button]of buttons.entries()){style(button,{left:(8+(i%columns)*(half+8))+'px',top:y+'px',width:(columns===2&&i===buttons.length-1&&i%2===0?inner:half)+'px',height:'44px',fontSize:'16px',lineHeight:'20px',whiteSpace:'normal',padding:'4px'});if(i%columns===columns-1||i===buttons.length-1)y+=52;}
- style(dialog,{height:Math.min(y+68,Math.max(80,height-16))+'px'});client.scrollTop=scroll?.top??0;return true;
+ style(dialog,{height:Math.min(y+68,phonePanelHeight(height))+'px'});client.scrollTop=scroll?.top??0;return true;
 }
 // Petz Photo (dialog 135) becomes one column: the size line, the photo (the native paint surface cropped to
 // the photo box at 1:1, as the profile picture is; the camera icon is left out), the Take and Postcards
@@ -260,7 +264,7 @@ function closetFilter(workspace,scale,style){
 // place(left, top)}: the photo's box and how the game puts it there), buttons (the Take buttons and Postcards, two to a
 // row), background (a native check box, placed as a button is, or a port label), toys, transparent, nameTags, format
 // and gallery (the port's controls). A part that is absent takes no row. Returns the height the panel needs.
-export const browserPhotoPhoneWidth=room=>Math.min(480,room-16);
+export const browserPhotoPhoneWidth=phonePanelWidth;
 export function browserPhotoPhoneColumn(style,width,{client,caption=null,close=null,note=null,icon=null,picture=null,buttons=[],background=null,toys=null,transparent=null,nameTags=null,format=null,gallery=null}){
  const inner=width-28,half=(inner-8)/2;
  style(client,{left:'6px',right:'6px',top:'52px',bottom:'8px',overflowX:'hidden',overflowY:'auto',touchAction:'pan-y pinch-zoom',overscrollBehavior:'contain'});
@@ -284,12 +288,12 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
  const control=id=>dialog.querySelector(`[data-native-control-id="${id}"]`),picture=control(1110),client=picture?.parentElement,canvas=client?.querySelector(':scope > canvas');
  if(!picture||!canvas)return false;
  const box={x:parseFloat(picture.style.left)||0,y:parseFloat(picture.style.top)||0,w:parseFloat(picture.style.width)||0,h:parseFloat(picture.style.height)||0},panelWidth=browserPhotoPhoneWidth(width),port=name=>dialog.querySelector(`[data-port-photo-format] [data-photo-control="${name}"]`);
- style(dialog,{width:panelWidth+'px',height:Math.max(80,height-16)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ style(dialog,{width:panelWidth+'px',height:phonePanelHeight(height)+'px',fontSize:'16px',lineHeight:'20px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
  // The photo is the native paint surface cropped to the photo box at 1:1.
  const needed=browserPhotoPhoneColumn(style,panelWidth,{client,caption:dialog.querySelector('.nd-caption'),close:dialog.querySelector('.nd-close'),note:control(1109),icon:control(1310),
   picture:{width:box.w,height:box.h,place(left,top){style(picture,{left:left+'px',top:top+'px'});style(canvas,{left:left+'px',top:top+'px',width:box.w+'px',height:box.h+'px',objectFit:'none',objectPosition:`${-box.x}px ${-box.y}px`});}},
   buttons:[control(1052),control(1053),control(1054),control(1267)],background:control(1055),toys:port('toys'),transparent:port('transparent'),nameTags:port('nameTags'),format:port('format'),gallery:port('gallery')});
- style(dialog,{height:Math.min(needed,Math.max(80,height-16))+'px'});return true;
+ style(dialog,{height:Math.min(needed,phonePanelHeight(height))+'px'});return true;
 }
 // Phone mode, for a fitted game on a device that can show the touch bar: below the game the bar is held at
 // the bottom of the screen, under the thumb, and the page does not answer a downward swipe by reloading.
@@ -409,8 +413,34 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  doc.addEventListener('lostpointercapture',lost,true);
  doc.addEventListener('pointerdown',down,true);doc.addEventListener('pointermove',move,true);for(const type of ['pointerup','pointercancel'])doc.addEventListener(type,up,true);view.addEventListener('blur',releaseGesture);
  view.addEventListener('pagehide',releaseGesture);doc.addEventListener('visibilitychange',visibilityChanged);
+ // Native popup coordinates belong to the full workspace. A cropped room can
+ // hide either end of that workspace, so fit the rendered menu to the visible
+ // viewport after every layout, including the wide-room and desktop branches.
+ function fitPopups(){
+  const popups=workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]');if(!popups.length)return;
+  const frame=viewport.getBoundingClientRect(),visual=view.visualViewport;
+  const left=Math.max(frame.left,visual?.offsetLeft||0);let top=Math.max(frame.top,visual?.offsetTop||0);
+  for(const bar of viewport.querySelectorAll('[role=menubar]')){const box=bar.getBoundingClientRect();if(box.height>0&&box.top<=frame.top+1)top=Math.max(top,box.bottom);}
+  const right=Math.min(frame.right,(visual?.offsetLeft||0)+(visual?.width??view.innerWidth));
+  const bottom=Math.min(frame.bottom,(visual?.offsetTop||0)+(visual?.height??view.innerHeight));
+  if(right<=left||bottom<=top)return;
+  for(const popup of popups){
+   let box=popup.getBoundingClientRect();
+   if(!(box.width>0&&box.height>0&&popup.offsetWidth>0&&popup.offsetHeight>0))continue;
+   const sx=box.width/popup.offsetWidth,sy=box.height/popup.offsetHeight,computed=view.getComputedStyle(popup);
+   const extraX=computed.boxSizing==='border-box'?0:popup.offsetWidth-parseFloat(computed.width);
+   const extraY=computed.boxSizing==='border-box'?0:popup.offsetHeight-parseFloat(computed.height);
+   style(popup,{maxWidth:Math.max(0,(right-left)/sx-extraX)+'px',maxHeight:Math.max(0,(bottom-top)/sy-extraY)+'px',overflow:'auto'});
+   box=popup.getBoundingClientRect();
+   const x=Math.max(left,Math.min(box.left,right-box.width))-box.left;
+   const y=Math.max(top,Math.min(box.top,bottom-box.height))-box.top;
+   if(x||y){const transform=popup.style.transform;style(popup,{transform:(transform&&transform!=='none'?transform+' ':'')+`translate(${x/sx}px,${y/sy}px)`});}
+  }
+ }
  function refresh(){
-  if(disposed)return;if(refreshing){queue();return state;}refreshing=true;try{return arrange();}finally{refreshing=false;}
+  if(disposed)return;if(refreshing){queue();return state;}refreshing=true;
+  const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
+  try{const result=arrange();fitPopups();for(const [popup,top]of popupScroll)popup.scrollTop=top;return result;}finally{refreshing=false;}
  }
  function arrange(){
   const {width,height,pinched}=browserMobileViewport(view);
@@ -445,7 +475,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    askStage();settleStage();
    return state;
   }
-  const shownHeight=(playpen?playpen.height:768)-gameTop,stageWidth=playpen?playpen.width:1024;
+  const shownHeight=(playpen?playpen.height:BROWSER_GAME_AREA.height)-gameTop,stageWidth=playpen?playpen.width:BROWSER_GAME_AREA.width;
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_MENU_RESIZE__===true&&
      view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden&&!playpen){
    hostMenuHidden=roomMenuHidden;
@@ -458,25 +488,23 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   }
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
-   const scale=Math.min(width/1024,height/shownHeight);
+   const scale=Math.min(width/BROWSER_GAME_AREA.width,height/shownHeight);
    if(state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
    restore();
    style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
-   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:1024*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});
+   style(viewport,{position:'absolute',inset:'0',margin:'auto',width:BROWSER_GAME_AREA.width*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});
    style(workspace,{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
-   state={desktop:true,roomMenuHidden,mobile:false,scale,width:1024*scale,height:shownHeight*scale};return state;
+   state={desktop:true,roomMenuHidden,mobile:false,scale,width:BROWSER_GAME_AREA.width*scale,height:shownHeight*scale};return state;
   }
   const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
   // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
   const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
-  // A scrolled popup too: restore() gives it its desktop height, where its whole list shows and its scroll is lost.
-  const popupScroll=new Map([...workspace.querySelectorAll('[data-native-popup],[data-native-submenu-panel]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]));
   restore();
   if(width>=1056&&!(view.__REFRAMED_DESKTOP_PETZ__===true&&phone)){
    if(roomMenuHidden)style(workspace,{marginTop:-gameTop+'px'});
-   state={mobile:false,scale:1,width:1024,height:768};
+   state={mobile:false,scale:1,...BROWSER_GAME_AREA};
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);return state;
   }
   // In phone mode the page is a flex box from one arrangement to the next: a column while it is measured (the places a
@@ -560,7 +588,6 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    style(popup,{transformOrigin:'0 0',transform:`translate(${x/fit.scale-popup.offsetLeft}px,${y/fit.scale+gameTop-popup.offsetTop}px) scale(${k/fit.scale})`,maxWidth:fit.width/k+'px',maxHeight:frameHeight/k+'px',overflow:'auto'});
    // The limit is the list's own height: the menu's frame around it (its border and padding) has to fit in the frame too.
    const over=popup.offsetHeight-frameHeight/k;if(over>0)style(popup,{maxHeight:Math.max(0,frameHeight/k-over)+'px'});
-   if(popupScroll.has(popup))popup.scrollTop=popupScroll.get(popup);
   }
   report(geometry?zoom.scale>1:null);
   if(playpen){askStage();settleStage();}
@@ -572,7 +599,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // scroll bar comes and goes meanwhile, which the browser reports on the next frame as a resize of the visual viewport.
  // Answered by arranging again, the page would arrange itself on every frame.
  let arranged=null;const resized=()=>{const now=browserMobileViewport(view);if(arranged&&now.width===arranged.width&&now.height===arranged.height&&now.pinched===arranged.pinched)return;queue();};
- const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden']});
+ const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden','data-native-popup-layout']});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
  return{refresh,setDesktopScene(active,bounds){desktopScene=active?{width:bounds.right-bounds.left,height:bounds.bottom-bounds.top}:null;refresh();},

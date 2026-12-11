@@ -148,6 +148,9 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   element.style.width=`${width}px`;
   state.rows.forEach((r,i)=>{r.height=sizes[i].height;r.el.style.width=`${width}px`;r.el.style.height=`${sizes[i].height}px`;if(r.kind!=='separator')render(state,r,i===state.selected);});
   if(state.kind==='custom'){const p=placeCustomMenu({x:state.x,y:state.y,width,height:Math.min(sizes.reduce((n,s)=>n+s.height,0),state.container.clientHeight-2*state.frame),right:state.container.clientWidth,bottom:state.container.clientHeight});state.x=p.x;state.y=p.y;element.style.left=`${p.x}px`;element.style.top=`${p.y}px`;}
+  // The page fits the final worker-owned dimensions, not the empty panel that
+  // was inserted before its rows were measured. Pet portraits can resize it too.
+  state.revision=(state.revision??0)+1;element.dataset.nativePopupLayout=String(state.revision);
  }
 
  function part(r,name,make){return r.parts[name]??=(()=>{const el=make();r.el.appendChild(el);return el;})();}

@@ -307,6 +307,25 @@ then returns to its exact allocation/stack baseline.
 
 ## The litter's LnZ genes
 
+Reframed adds a rare heterochromia mutation to normal offspring appearance.
+When the selected parent's juvenile and adult eyes are both matching pairs,
+and normal mixing produces matching eyes, each offspring has a 1% chance to
+receive a different colour in one eye. The side and new colour stay the same
+in both age phases. The other eye keeps its normal inherited or mutated colour.
+The new colour comes from the game's eye-colour palette and differs from the
+unchanged eye in both phases.
+
+Existing odd-eyed pairs remain inherited from the parent chosen by the eye
+trait. Custom breed appearance overrides are unchanged. The mutation uses
+ordinary saved iris-outline colours, so it survives save/reload and can be
+inherited in later generations without changing the pet file format. It does
+not recolour iris fill, paint or textures. The implementation is in
+[native-eye-pair-inheritance.js](../../../web/petz/native-eye-pair-inheritance.js).
+Focused [inheritance tests](../../../tests/petz/native-eye-pair-inheritance.test.mjs)
+cover cats and dogs, both eye sides, unchanged parents and native save/parser
+round trips into a descendant. Browser breeding acceptance for the random
+mutation remains unrun.
+
 The offspring look `4c7a30` reads the litter's chromosome 2 (the LnZ genes) from both sides of the genome the pregnant
 pet keeps (PetzInfo `+5bb90`). For each child its mutation `4c80f0`
 ([native-lnz-appearance-inheritance.js](../../../web/petz/native-lnz-appearance-inheritance.js) `mutate`) takes each

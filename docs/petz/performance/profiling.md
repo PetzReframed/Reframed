@@ -486,28 +486,106 @@ profile estimated a few microseconds per factory. There is no new whole-update t
 
 ### A flat renderer for pet drawing
 
+[Where a busy update's time goes](#where-a-busy-updates-time-goes) shows that the pets' Ballz draws are the largest
+single part of a slow update and that no routine inside the draw stands out. What would lower the pet draw
+substantially is a second renderer that reads a pet's balls, lines, paint balls and textures once into flat arrays,
+rasterizes them in a tight loop (WebAssembly is available, see [WebAssembly pixel kernels](wasm-kernels.md)) and
+then makes the draw's stores: the drawn flags, the line flags, the texture recolour fields and the clothes callbacks
+at their places in the draw order. It needs a pixel comparison against the present kernel over every breed and
+clothes resource before it can replace it. It was not built.
+
+### In-between poses while the game is busy
+
+The producer plans pet poses only while an update leaves room in its 50 ms interval, so a busy game shows none. Its
+pets slide between their published pictures at the display rate
+([frames that come late](presentation.md#frames-that-come-late)), and their poses change once per update. Poses for
+every phase of a late frame need more renders than one pose drawing worker finishes in time: ten pets and five
+in-between phases are about fifty pet draws for each update. It would take several pose workers, each keeping its own
+copies of the pets it draws, and pose phases that follow the frame's time as the presenter's do. The capture also
+adds time to an update that is already late. It was not built.
+
+### Pets drawn on helper threads
+
+A pet's draw has to finish before the next sprite in scene order paints over it, so the game thread draws ten pets
+one after another. With the [flat renderer](#a-flat-renderer-for-pet-drawing) a pet's draw splits in two: collecting
+its inputs and making the draw's stores on the game thread, and rasterizing from flat arrays, which reads no game
+record. The second part could run on helper threads that share memory with the game thread, each pet into a private
+picture with a mask of the pixels it wrote. The game thread would copy the finished pictures into the frame in scene
+order, and wait for them before a sprite that is not deferred paints inside their bounds and before the frame is
+shown. It needs draw modes that do not read the pixels under them, the random numbers of a growing fuzz table
+(`global6634a0`) taken while collecting, and the presenter's capture around each draw moved to the copy. It was not
+built.
+
+### No picture for an update that runs late
+
+With ten pets, publication is half of an update that takes about twice its 50 ms interval, so the game runs at about
+half speed. Leaving out the picture of every second late update would bring the speed closer to the original's at the
+price of fewer distinct pictures. Publication is part of the original update (`48e350`): it adds each actor's old
+rectangle to its regions, runs every actor's draw and after-draw, and clears the regions. A skipped picture would
+still have to make all of those stores and keep its changed rectangles for the next picture, which again needs the
+flat renderer's split between a draw's stores and its pixels, and the same for every other kind of sprite. It also
+changes what the player sees, so it is a design decision and not an invisible saving. The project shows the
+picture of every update, also when updates run late, so it was not built.
+
+## Where a busy update's time goes
+
 Worker profiles of the production page with ten pets in the Family Room and with four pets in forced Back Yard rain
 (headless Edge, 60 FPS presentation, 200 updates, `tests.petz.check_browser_many_pets --measure` with
-`--profile-worker`, single runs on a machine with other load) show where a slow update's time goes after the
-changes of these pages:
+`--profile-worker`). They are single runs on a machine with other load, so the shares are more reliable than the
+times. Samples that follow a sampling gap of more than 2.5 ms are left out.
 
-- Ten pets: a median update of 76 to 79 ms, 11.5 updates a second. Frame publication is 57% of the update and the
-  pets' Ballz draws alone 46%, about 3.7 ms for each pet in each update. The simulation of all sprites is 40%.
-- Four pets in rain: a median update of 58 to 61 ms. Publication is 57%, of which the pets' draws are 19% of the
-  update and the raindrops' draws about 8%.
-- Each pet is painted once per update: a census of the actor draw (`48f780`) counted 2,031 paints for 2,031 draws of
-  moving pets. No pet was drawn twice in the same pose: a hash of the frame's ball positions, sizes and ball state
-  repeated in 0 of 2,233 draws, so a drawn pet cannot be kept and reused.
-- Inside the draw no routine stands out. The largest self times are a few percent each (the record getter 5%, the
-  heap's `word` 3%, `pointerToken` 3%), and lines are half of the pet draw.
-- The longest updates (97 to 158 ms against a median of 77) carry 14 to 18 ms of goal planning and a collection
-  pause.
+| Part of an update | Ten pets, Family Room | Four pets, Back Yard in rain |
+| --- | --- | --- |
+| Frame publication | 51% | 52% |
+| Pets' Ballz draws | 41%, about 4.2 ms for each pet | 17% |
+| Raindrops' draws | none | 8% |
+| Publication outside the actor draws (changed rectangles, display copy) | 5% | 12%, about 13 ms |
+| Simulation of all sprites | 41% | 38% |
+| Pets' updates | 32%, about 3.3 ms for each pet | 19% |
+| Weather update | none | 6% |
+| Outside the update (collection, checkpoint, frame hand-over) | 6% | 6% |
 
-What would lower the pet draw substantially is a second renderer that reads a pet's balls, lines, paint balls and
-textures once into flat arrays, rasterizes them in a tight loop (WebAssembly is available, see
-[WebAssembly pixel kernels](wasm-kernels.md)) and then makes the draw's stores: the drawn flags, the line flags, the
-texture recolour fields and the clothes callbacks at their places in the draw order. It needs a pixel comparison
-against the present kernel over every breed and clothes resource before it can replace it. It was not built.
+- **No pet is drawn twice.** A census of the actor draw (`48f780`) counted 2,031 paints for 2,031 draws of moving
+  pets. A hash of the frame's ball positions, sizes and ball state repeated in 0 of 2,233 draws, so a drawn pet
+  cannot be kept and reused.
+- **Inside the pet draw** lines are 38%, circles 29% and the fuzzy surface 26% (inclusive, they overlap). The pixel
+  loops are a small part. The largest self times in the drawing kernel are 1 to 2% of the update each.
+- **Record access is spread over everything.** The two modules that read and write native records
+  (`native-actor-storage.js` and `native-runtime-memory.js`) hold 23% of the ten-pet update's self time and 32% of the
+  rain update's. The record getter alone is 5% and 8%. Its callers are hundreds of routines of a few milliseconds
+  each. Building service objects during an update is 2%.
+- **Smaller parts with ten pets:** pose geometry 7%, social awareness 5%, footprints 6% (each step constructs a
+  script sprite and later destroys it), the pets' Case ordering 2%, the Case's own draw 2.5%, the display copy 2%.
+- **Smaller parts in rain** (420 actors): adding changed rectangles to the regions 5%, ordering the scene 4%, the
+  display copy 2%.
+- **The page thread** is idle for about 90% of the time with ten pets. Showing a frame costs it about 9 ms.
+- **The longest updates** (97 to 158 ms against a median of 77) carry 14 to 18 ms of goal planning and a collection
+  pause. Collection is 2% of the game thread's time.
+
+Two costs found by these profiles were removed: the wait for the page at the start of every update
+([worker runtime](../engine/worker-runtime.md#worker-runtime)) and the fixed number of phases of a late frame
+([frames that come late](presentation.md#frames-that-come-late)).
+
+### Small routines examined after the survey
+
+Each routine below was read against the ten-pet and rain profiles for an exact saving. None was changed. The times
+are inclusive shares of the update.
+
+| Routine | Share | What it consists of | Why it stays |
+| --- | --- | --- | --- |
+| Shelf check (`4b5910`, `native-pet-startup-world-references.js`) | 2%, ten pets | Two temporary Case references, each linked into the Case's ring and retired. More than half is reached from the relative rectangle of social awareness. | Its tests read the linked temporaries from inside the attachment read and the cast, so the links cannot be skipped. |
+| Footsteps (`native-download-area-footstep.js`) | 3%, ten pets | Constructing the footprint sprite 36%, initializing it 29%, the sound 12%, the unique ID snapshot 12%. | The construction and the ID snapshot already carry a footprint pass. Each part is about 1% of the update or less. |
+| Pose geometry on a cache miss (`computeCartesianPoseGeometry`) | 4.5%, ten pets | Acquiring the raw frame 32%, applying the pose 21%, dynamic ball sizes 17%, initial sizing 9%. | The misses are the original cache's own. No part stands out. |
+| Region adds (`47b240`) | 5.4%, rain | A scan of the region's rows for each added rectangle. | The reads are already limited to values that can have changed. The two shell reads of each add are observed by its tests. |
+| Capture around each actor draw (`browser-frame-motion.js`) | 2%, ten pets. 4%, rain | The copy of the pixels before the draw and the comparison after it. | It already has separate paths for narrow rain clips and full rows. |
+| Building service objects | 2.6% | Hundreds of call sites. The largest is 0.4%. | No call site is worth a cache of its own. |
+| Task plumbing (`native-runtime-continuation.js` and every task function) | 3.1% self | Generator delegation between the native routines that can wait for the platform. | It is spread over every task function. |
+
+The eight longest of 256 ten-pet updates (149 to 247 ms against a median of 96) carry 81 ms more than the mean
+update. Publication takes 30 ms of it with every part of the pet draw longer in proportion, goal planning 14 ms and
+collection 10 ms. In the four longest updates goal planning is 27 ms against under 1 ms in the mean update. Each
+goal filter runs its own scene query (gift 52%, fetch 17%, eat 10% of the enumeration), and none of
+them is slow by itself.
 
 ## Measurements on a quiet machine
 

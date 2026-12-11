@@ -1463,4 +1463,5 @@ Findings of the survey about single modules:
 - [Plan 24 had no docking route for the Wild West trough](bugs/port/wild-west-trough-drinking-dock.md)
 
 - [WatchSnowman rejects both coal and carrots](bugs/original/watchsnowman-rejects-coal-and-carrots.md) (original game): The Snow Scene's WatchSnowman goal requires a target that is coal and carrot at once.
+- [WatchSnowman waits without a plan](bugs/original/watchsnowman-waits-without-a-plan.md) (original game): After its approach the goal can be left with no plan and nothing that ends it.
 - [Snow Scene selects an unrelated animation instead of sliding](bugs/original/snow-slide-plays-an-unrelated-animation.md) (original game): RunAndSlide passes a generic action as a species action, so the pet does not slide.
