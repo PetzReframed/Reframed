@@ -40,7 +40,3 @@ Cats eat fish from bowls is off by default. When enabled, hungry, very lively ca
 Extra Options, below the tabs, has the browser version's rules for every kind of Petz. Click on the ? at the end of a line to see what it does.
 
 Your changes take effect immediately. Choose Cancel to restore the settings you opened the window with. Use the X in the title bar or press Esc to keep your changes.
-
-## Mutations
-
-Use the Mutations tab to set the chance of each mutation from 0% to 100% for future litters, including kittens and puppies generated with the Breed tool. Select **?** beside a percentage to see what changes and its usual chance. A color reroll can select the existing color. Setting heterochromia to 0% still lets a kitten or puppy inherit two different eye colors from a parent.

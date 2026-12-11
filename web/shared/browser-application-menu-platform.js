@@ -197,7 +197,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function optionsRows(parent,path,anchor){
    if(path!=='menu.options'||!optionsPanels)return;
-   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
+   for(const [kind,id,text] of [['sound',61200,'Sound Options...'],['keybind',61206,'Keybind Options...'],['debug',61201,'Debug Options...'],['cheat',61202,'Cheat Options...'],['voice',61203,'Voice Commands...'],['hosts',61204,'Hosts Options...'],['behavior',61207,'Behavior Options...'],['mutation',61211,'Mutation Options...'],['mods',61205,'Mods...'],['online',61210,'Online Options...']]){
     const key=menuControlKey(path,text),command='command.'+id;
     if(kind==='online'&&(originalOrder||editorFileMenu))continue;
     const keys=kind==='online'?[path,key,...onlineKeys]:[path,key,command];
@@ -248,7 +248,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    if(path!=='menu.options'||originalOrder)return;
    const items=[...parent.children].filter(node=>node.dataset.uiControl),placed=new Set();
    const groups=[
-    ['general_options','hosts_options','sound_options','voice_commands','behavior_options','keybind_options','online_options'],
+    ['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','keybind_options','online_options'],
     ['screen_saver_options'],
     ['mods','cheat_options','debug_options'],
     ['cleanup','cleanup_toy_closet','cleanup_clothes_closet'],

@@ -200,10 +200,11 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 
 ## Options menu organization
 
-The menu groups General Options, Sound Options, Keybind Options and Voice
-Commands together. Hosts Options, Behavior Options and Cleanup
-follow in a second group. Mods has its own group when available; Cheat Options and Debug Options
-are last. Separators appear only between groups that contain visible rows.
+The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
+Behavior Options, Mutation Options, Keybind Options and Online Options together, in that order. Screen Saver
+Options has its own group, Mods, Cheat Options and Debug Options follow, and Cleanup is last
+(`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
+contain visible rows.
 This ordering affects presentation only: native menu positions, command IDs,
 callbacks and deployment visibility/disable keys remain intact.
 
@@ -404,15 +405,17 @@ under the pointer changes, and the wheel does not scroll the page. These
 controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
 
 **Leaving an options panel: X and Escape keep**. In every panel
-built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Cheat and Debug Options;
-both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a Cancel
-button puts it back (the panel's `dismiss`), and Sound, Keybind and Behavior Options have one. What that means in each panel:
+built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Mutation, Cheat and Debug
+Options; both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a
+Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior and Mutation Options have one. What
+that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
   preview write that failed is tried again and the panel stays open with the error if it fails again.
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
 - [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- [Mutation Options](options-windows.md#mutation-options) applies each number when its box is left or Enter is pressed. Cancel restores the chances the window opened with. X, Escape and opening another panel keep the changes, a number typed and not yet entered too.
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
   still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).

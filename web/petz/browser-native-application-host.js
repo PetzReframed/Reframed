@@ -217,6 +217,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   keybindOptions:{snapshot:()=>command('keybindSnapshot'),apply:value=>command('keybindApply',value)},
   hostOptions:{snapshot:()=>command('hostSnapshot'),apply:value=>command('hostApply',value)},
   behaviorOptions:{snapshot:()=>command('behaviorSnapshot'),apply:value=>command('behaviorApply',value)},
+  mutationOptions:{snapshot:()=>command('mutationSnapshot'),apply:value=>command('mutationApply',value)},
   cheatOptions:{snapshot:()=>command('cheatSnapshot'),apply:value=>command('cheatApply',value),hostStatus:()=>command('cheatHostStatus')},
   breedOptions:{snapshot:()=>command('breedSnapshot'),apply:value=>command('breedApply',value)},
   petEditor:{snapshot:()=>command('petEditorSnapshot'),template:value=>command('petEditorTemplate',value),preview:value=>command('petEditorPreview',value),adopt:value=>command('petEditorAdopt',value),replace:value=>command('petEditorReplace',value)},

@@ -6,7 +6,7 @@
     },
     {
       "type": "add",
-      "message": "Set individual breeding mutation chances in Options → Behavior Options → Mutations. The same percentages apply to natural litters and Tools → Breed."
+      "message": "Set individual breeding mutation chances in Options → Mutation Options. The same percentages apply to natural litters and Tools → Breed."
     },
     {
       "type": "add",

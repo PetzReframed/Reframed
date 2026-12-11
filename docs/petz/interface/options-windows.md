@@ -3,8 +3,8 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 The rows of the Options menu that open a window or act at once: the original's General Options, Screen Saver
-Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options and Keybind
-Options; and how the keyboard, the wheel and the middle button reach the game.
+Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options
+and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
 
 English settings labels, section titles, buttons and choices capitalize each word.
 Acronyms, product names, keyboard mnemonics and substituted names retain their
@@ -1063,6 +1063,75 @@ unknown and other-kind goals in a stored record are ignored.
 Limits: the window, its tabs, its switches, its writes and its "?" boxes are covered by Node tests with a stand-in
 page (`tests/petz/browser-behavior-panel.test.mjs`); no browser run of the "?" boxes is recorded yet. The window has
 no search box.
+
+## Mutation Options
+
+**Mutation Options...** (command 61211; port addition) is the row after Behavior Options. It opens a port panel like
+Behavior Options that sets the chance of each mutation a kitten or puppy can get when it is born, the same chances for
+natural litters and for Tools > Breed ([the litter's LnZ genes](../pets/breeding-and-litters.md#the-litters-lnz-genes)).
+Changes apply while the game keeps running. **Cancel** restores the chances the window opened with. Escape and the
+title-bar X keep the changes, a number typed into a box and not yet entered too. The window keeps one note ("Each
+number is the chance, for every kitten or puppy born, that this part may come out different from its parents."); its
+**Help** button, after Cancel on its row, opens the window's Help page, Mutation Options ([Help buttons of the port's
+windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
+
+Below the note is one group box, **Mutation Chances**, with a line for each mutation of
+[native-mutation-rates.js](../../../web/petz/native-mutation-rates.js), in its order:
+
+| Line | What the chance is for | Default |
+| --- | --- | --- |
+| Eye Color | gene 12, which the litter's mutation `4c80f0` writes into the mother's side of the litter's genome | 10 |
+| Eyelid Color | gene 13, the same way | 10 |
+| Coat Color 1 to 4 | genes 14 to 17, the coat colours of the four colour areas, the same way | 10 each |
+| Markings | gene 19, the share of the marking groups `DoMixSpot` keeps, the same way | 10 |
+| Spots | gene 20, the share of the spots `DoMixSpot` keeps, the same way | 10 |
+| Eye Shade | the shift of the chosen eye colour by up to five places in the eye colour list | 20 |
+| Odd Eyes (Reframed) | one eye of another colour ([native-eye-pair-inheritance.js](../../../web/petz/native-eye-pair-inheritance.js)) | 1 |
+
+The first nine are the original game's chances, and Odd Eyes is the port's own. Each line is the mutation's name, a
+number box from 0 to 100, "%", for Odd Eyes the "(Reframed)" mark (its box names the mark as its description), and a
+"?" that shows under the line what can come out different and the default chance, in the ToolTip colours of Behavior
+Options' "?" boxes. The lines are one CSS grid of five columns (name, box, "%", mark, "?"), so the boxes, the "%" signs,
+the mark and the "?" buttons each stand in a column whatever the length of a name. The mark's column takes the room
+left, so every "?" ends its line. The window has no fixed height: it is as tall as its lines.
+
+**The number boxes.** A box is the classic sunken edit box of the port's other number fields (Tools > Breed's): the
+classes `nd-edit nd-sunken`, 21 pixels high and 60 wide, in the window's 11-pixel font. The page's own stylesheet
+(`web/petz/style.css`) gives every input `box-sizing: border-box`, 10 pixels of padding and a 1-pixel border rounded by
+8 pixels, and its classic rule for the port panels covers only their buttons and drop-down lists. A number box without
+the classic classes is therefore a tall, rounded white box, and at a width of 4em (44 pixels) the padding, the border
+and the browser's spin buttons leave about 7 pixels for the digits: "10" shows as "1". The classic rule
+(`.nd-window .nd-edit` in `web/shared/browser-classic-dialog-style.js`) takes that padding, border and rounding back: 3
+pixels of padding a side, no border, the sunken frame drawn as an inset shadow. 60 pixels then leave 54 for "100" and
+the spin buttons, which the style of the classic page dialogs (`web/shared/browser-classic-dialog-layout.js`) hides once
+one of those dialogs has been opened.
+
+**How a change reaches the game.** A box's number applies when the box is left or Enter is pressed, and each step of
+its spin buttons applies. A box left with anything but a whole number from 0 to 100 shows its chance again. Each change
+sends all ten chances through the application's `mutationOptions` (the worker's `mutationSnapshot` and `mutationApply`
+commands in the worker runtime), one write at a time with the newest waiting, as Behavior Options' writes are
+(`browserLatestWrites`). The game reads the chances as `world.nativeMutationRates`, through `mutationRate`, which
+`browser-native-application.js` sets from the record
+([browser-mutation-options.js](../../../web/petz/browser-mutation-options.js)) at start and after each change. Cancel
+sends the opening chances through the same queue, and the window stays open with the error if that fails, so Cancel
+can be tried again.
+
+The chances are kept per browser in one record, `petz-port.mutation-options`
+(`{"version": 1, "rates": {"12": 10, ..., "eyeShade": 20, "heterochromia": 1}}`). A record that cannot be read, or of
+another version, counts as the defaults, and a rate that is not a whole number from 0 to 100 as its default. Like the
+other `petz-port.` settings it is in Backup and Restore and is cleared by Reset rooms and settings. A deployment hides or
+disables the window by `menu.options.mutation_options` or `command.61211`; see
+[deployment settings](../../setup/deployment-settings.md).
+
+On a phone (`web/shared/browser-mobile-layout.js`) every label and box of the window gets the phone's 44-pixel rows and
+every button at least 96 pixels, as in the other port panels. The labels hold only their text (the box is named by
+`for`), and the phone layout restyles labels, boxes and buttons in place, so the grid keeps its five columns there.
+
+Limits: the window, its boxes, its writes, its "?" boxes, the record and the wiring are covered by Node tests with a
+stand-in page ([browser-mutation-panel.test.mjs](../../../tests/petz/browser-mutation-panel.test.mjs)). The browser
+check of the classic panels (`tests/petz/check_browser_classic_panels.py`) measures the window's Help row, the size,
+rounding and column of its number boxes, the room "100" has in them and the column of its "?" buttons, on a desktop
+page in Edge. No run of that check with this window, and no phone run, is recorded yet.
 
 ## Options > Keybind Options
 

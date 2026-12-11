@@ -60,7 +60,7 @@ test('Affinity Goals is a group on every tab right after Goals, in a scrolling l
   assert.ok(f.under(group).filter(e=>e.tag==='button').every(b=>b.dataset.behaviorInfo==='true'),species);
  }
  // The groups in their order: Goals and Affinity Goals on the tab, then Extra Options below the tabs.
- const fieldsets=f.every().filter(e=>e.tag==='fieldset').map(e=>e.children[0].textContent);assert.deepEqual([...new Set(fieldsets)],['Goals','Affinity Goals','Mutation Chances','Extra Options']);assert.equal(fieldsets.at(-1),'Extra Options');
+ const fieldsets=f.every().filter(e=>e.tag==='fieldset').map(e=>e.children[0].textContent);assert.deepEqual([...new Set(fieldsets)],['Goals','Affinity Goals','Extra Options']);assert.equal(fieldsets.at(-1),'Extra Options');
  assert.equal(f.every().filter(e=>e.dataset.behaviorAll).length,8,'the four Goals pairs only');
  assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorGoal).length,84+83+87+75,'the Goals lists are as they were');
  assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityRule).length,4*20);assert.equal(f.every().filter(e=>e.tag==='input'&&e.dataset.behaviorAffinityGoal).length,4,'one goal line a tab');
@@ -103,7 +103,7 @@ test('the window opens 690 pixels tall and never past its room, on every tab; on
   // The tab's two groups are its whole column: a tab's switch is a line of its Goals list.
   assert.deepEqual(f.panel(species).children.filter(e=>e.tag==='fieldset'),[goals.parentElement,affinity.parentElement],species);
  }
- f.tab('mutations').fire('keydown',{key:'ArrowLeft'});assert.deepEqual(flex(f.panel('bunnyz')),['flex','column','1 1 0'],'a tab chosen by the keyboard too');
+ f.tab('dogz').fire('keydown',{key:'End'});assert.deepEqual(flex(f.panel('bunnyz')),['flex','column','1 1 0'],'a tab chosen by the keyboard too');
  // A "?" box stands in its list, so it scrolls with the list and makes the window no taller.
  const button=f.friend('catz').parentElement.children.at(-1);button.fire('click');
  assert.equal(f.list('catz').children.find(e=>e.id===button.getAttribute('aria-controls')).hidden,false);
@@ -317,7 +317,7 @@ test('every text of the group is in the catalog in its order, and every one is u
 
 test('a game value without affinity draws no group and sends none, and the window is as it was',async()=>{
  const f=fixture({affinity:false});await f.api.open('behavior');
- assert.equal(f.every().some(e=>e.dataset.behaviorAffinity||e.dataset.behaviorAffinityList),false);assert.equal(f.every().filter(e=>e.tag==='fieldset').length,6,'the four Goals boxes, Mutation Chances and Extra Options');
+ assert.equal(f.every().some(e=>e.dataset.behaviorAffinity||e.dataset.behaviorAffinityList),false);assert.equal(f.every().filter(e=>e.tag==='fieldset').length,5,'the four Goals boxes and Extra Options');
  f.flip(f.goal('catz',20015),false);await settle();assert.equal('affinity' in f.applied.at(-1),false);assert.deepEqual(f.settings.affinity(),NONE);assert.deepEqual(f.settings.snapshot().off.catz,[20015]);f.api.dispose();
 });
 

@@ -54,6 +54,12 @@ HELP_ROW = """s=>{const d=document.querySelector(s),body=d.querySelector(':scope
  const r=row.getBoundingClientRect(),boxes=[...row.children].map(e=>e.getBoundingClientRect()),tall=body.scrollHeight;help.style.display='none';const without=body.scrollHeight;help.style.display='';
  return{buttons:[...row.children].map((e,i)=>[e.textContent,boxes[i].width,boxes[i].height]),gaps:boxes.slice(1).map((b,i)=>b.left-boxes[i].right),line:Math.max(...boxes.map(b=>b.top))-Math.min(...boxes.map(b=>b.top)),
   right:r.right-boxes.at(-1).right,left:boxes[0].left-r.left,added:tall-without,scroll:[body.scrollHeight,body.clientHeight]};}"""
+# Mutation Options' number boxes: each box's left edge, size, corner rounding and padding, the room its text has beside
+# the spin buttons (its inner width less 17 pixels, more than Chromium's spin buttons take) and the width of "100" in
+# its font; and the left edge of each line's "?".
+MUTATION_BOXES = """()=>{const d=document.querySelector('[data-browser-options="mutation"] [role=dialog]'),r=e=>e.getBoundingClientRect(),c=document.createElement('canvas').getContext('2d');
+ const boxes=[...d.querySelectorAll('input[type=number]')].map(b=>{const s=getComputedStyle(b),k=r(b);c.font=s.font;return{left:k.left,width:k.width,height:k.height,radius:s.borderTopLeftRadius,padding:s.paddingLeft,room:b.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)-17,digits:c.measureText('100').width};});
+ return{boxes,info:[...d.querySelectorAll('[data-mutation-info]')].map(b=>r(b).left)};}"""
 
 
 def help_row(page, kind, first, fits=True):
@@ -221,23 +227,34 @@ def run(browser, origin, runtime):
             out[kind]['centre'] = centred(page, f'[data-browser-options="{kind}"] [role=dialog]', kind)
             game_shot(page, f'{kind}-options-{runtime}.png')
             node.get_by_role('button', name='Close window', exact=True).click(); node.wait_for(state='detached')
-        # The windows with a Help button, as each opens (Behavior Options is loaded once its Enable all is enabled);
-        # Cheat Options on each tab: the Help button adds no height to any of them.
+        # The windows with a Help button, as each opens (Behavior Options is loaded once its Enable all is enabled,
+        # Mutation Options once its number boxes are); Cheat Options on each tab: the Help button adds no height to any
+        # of them.
         def tools(item):
             page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
             page.get_by_role('menuitem', name=re.compile(item)).click()
         out['helpRows'] = rows = {}
         for kind, open_window, first in (('keybind', lambda: menu(page, '^Keybind Options'), 'Cancel'), ('behavior', lambda: menu(page, '^Behavior Options'), 'Cancel'),
+                                         ('mutation', lambda: menu(page, '^Mutation Options'), 'Cancel'),
                                          ('cheat', lambda: menu(page, '^Cheat Options'), 'Refresh'), ('breed', lambda: tools('^Breed'), 'Refresh'), ('editor', lambda: tools('^Editor'), 'Refresh')):
             open_window(); node = page.locator(f'[data-browser-options="{kind}"]'); node.wait_for(state='visible', timeout=60000)
             if kind == 'behavior':
                 node.locator('[data-behavior-all="on"]:not([disabled])').first.wait_for(state='visible', timeout=60000)
+            elif kind == 'mutation':
+                node.locator('input[type=number]:not([disabled])').first.wait_for(state='visible', timeout=60000)
             else:
                 poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
             page.wait_for_timeout(300)
             # Cheat Options' sections are taller than the window with or without Help, so it scrolls on its own; Help
             # must still add no height there.
             rows[kind] = help_row(page, kind, first, fits=kind != 'cheat')
+            if kind == 'mutation':
+                # The classic number boxes, 60 by 21 pixels and unrounded, in one column with room for "100", and the
+                # "?" of every line in one column too.
+                out['mutationBoxes'] = boxes = page.evaluate(MUTATION_BOXES)
+                lefts = [b['left'] for b in boxes['boxes']]
+                assert len(lefts) == 10 and len(boxes['info']) == 10 and max(lefts) - min(lefts) <= .5 and max(boxes['info']) - min(boxes['info']) <= .5, boxes
+                assert all(abs(b['width'] - 60) <= .5 and abs(b['height'] - 21) <= .5 and b['radius'] == '0px' and b['padding'] == '3px' and b['digits'] <= b['room'] for b in boxes['boxes']), boxes
             if kind == 'cheat':
                 for tab in ('Toys', 'Rooms'):
                     node.get_by_role('tab', name=tab, exact=True).click(); page.wait_for_timeout(300)

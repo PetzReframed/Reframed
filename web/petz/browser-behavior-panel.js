@@ -1,4 +1,3 @@
-import {MUTATION_DEFAULTS} from './native-mutation-rates.js';
 import {classicTabs,classicReframedMark} from '../shared/browser-classic-dialog-style.js';
 import {NATIVE_BEHAVIOR_SPECIES,nativeBehaviorGoals,nativeAffinityGoal} from './native-behavior-options.js';
 import {nativeAffinityRulesOf} from './native-affinity-rules.js';
@@ -48,13 +47,11 @@ const inLines=(style,property,pixels)=>{style[property]=pixels+'px';style[proper
 const SWITCHES=Object.freeze([['catsEatMice',BROWSER_CATS_EAT_MICE_CONTROL,'general.catsEatMice','catz',true],['catsEatFish',BROWSER_CATS_EAT_FISH_CONTROL,'general.catsEatFish','catz',true],['neglectPutAway',BROWSER_NEGLECT_PUT_AWAY_CONTROL,'general.neglectPutAway',null,true],['neglectOffline',BROWSER_NEGLECT_OFFLINE_CONTROL,'general.neglectOffline',null,true],['growWhileAway',BROWSER_GROW_WHILE_AWAY_CONTROL,'general.growWhileAway',null,true]].map(Object.freeze));
 export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,close}){
  const {t}=i18n;let initial=null,edited=false,cancel=false;
- const mutationInputs=new Map();
  const goals={},switches={},locked=new Set();
  // Affinity Goals: friends[species] {id, box}, the tab's goal; rules name -> [{species, rule, box}], one entry a tab.
  const friends={},rules=new Map();
  const affinityValue=()=>{const value={...Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[]])),pairs:[]};for(const [name,entries] of rules){if(entries[0].rule.kinds){if(entries[0].box.checked)value.pairs.push(name);}else for(const entry of entries)if(entry.box.checked)value[entry.species].push(name);}return value;};
- const mutationValues=()=>Object.fromEntries([...mutationInputs].map(([key,input])=>[key,Number(input.dataset.rate)]));
- const values=()=>({...(initial.mutations?{mutations:mutationValues()}:{}),off:Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[...[...goals[species]].filter(([,box])=>!box.checked).map(([id])=>id),...(friends[species]&&!friends[species].box.checked?[friends[species].id]:[])]])),switches:{...initial.switches,...Object.fromEntries(Object.entries(switches).map(([name,box])=>[name,box.checked]))},...(rules.size?{affinity:affinityValue()}:{})});
+ const values=()=>({off:Object.fromEntries(NATIVE_BEHAVIOR_SPECIES.map(species=>[species,[...[...goals[species]].filter(([,box])=>!box.checked).map(([id])=>id),...(friends[species]&&!friends[species].box.checked?[friends[species].id]:[])]])),switches:{...initial.switches,...Object.fromEntries(Object.entries(switches).map(([name,box])=>[name,box.checked]))},...(rules.size?{affinity:affinityValue()}:{})});
  // A rule's tick reaches its other tab, and the rules that need it are greyed or not, before the change is sent.
  const entryOf=(species,name)=>rules.get(name).find(entry=>entry.species===species);
  const ticked=other=>other!==undefined&&other.box.checked&&needed(other);
@@ -96,19 +93,14 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
  const section=(parent,label)=>{const e=node('fieldset');e.style.margin='0 0 8px';e.appendChild(node('legend',label));parent.appendChild(e);return e;};
  const gate=key=>behavior.control?.(key)??{hidden:false,allowed:true};
  const note=p.body.appendChild(node('p',t('behavior.note')));
- const {tabs,panels,buttons,select}=classicTabs(node,p.body,{name:'behavior',label:t('behavior.kinds'),keys:[...NATIVE_BEHAVIOR_SPECIES,'mutations'],text:key=>t('behavior.tab.'+key)});
+ const {tabs,panels,buttons,select}=classicTabs(node,p.body,{name:'behavior',label:t('behavior.kinds'),keys:NATIVE_BEHAVIOR_SPECIES,text:key=>t('behavior.tab.'+key)});
  // The column (above): the window's height, its text a column of parts that keep their height, and the shown tab a
  // column whose groups give the room to the two lists. classicTabs shows a tab as a block, so the shown one is made a
  // column again after each choice. The tab row's top margin goes: the note's margin below it is the gap, as before.
  inLines(p.dialog.style,'height',WINDOW_HEIGHT);Object.assign(p.body.style,{display:'flex',flexDirection:'column'});
- tabs.style.flexWrap='wrap';
  note.style.flex='none';Object.assign(tabs.style,{flex:'none',marginTop:'0'});Object.assign(p.error.style,{flex:'none',margin:'0'});
- const column=()=>{
-  note.hidden=below.hidden=!panels.mutations.hidden;
-  for(const key of NATIVE_BEHAVIOR_SPECIES)if(!panels[key].hidden)panels[key].style.display='flex';
- };
- for(const key of NATIVE_BEHAVIOR_SPECIES)Object.assign(panels[key].style,{flexDirection:'column',flex:'1 1 0'});
- for(const button of Object.values(buttons))for(const type of ['click','keydown'])button.addEventListener(type,column);
+ const column=()=>{for(const key of NATIVE_BEHAVIOR_SPECIES)if(!panels[key].hidden)panels[key].style.display='flex';};
+ for(const key of NATIVE_BEHAVIOR_SPECIES){Object.assign(panels[key].style,{flexDirection:'column',flex:'1 1 0'});for(const type of ['click','keydown'])buttons[key].addEventListener(type,column);}
  // A list that stretches, down to four lines (its "?" boxes in it).
  const stretch=(group,list)=>{Object.assign(group.style,{display:'flex',flexDirection:'column',flex:'1 1 0'});Object.assign(list.style,{flex:'1 1 0',overflowY:'auto'});inLines(list.style,'minHeight',LIST_LEAST);};
  // A switch's line (SWITCHES) where it is drawn: its box, mark and "?"; tabSwitches, the lines in a tab's Goals list,
@@ -144,29 +136,6 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
  // The game's value: Affinity Goals (after Goals on each tab), the switches of the tabs' lists ticked or taken out,
  // then Extra Options.
  const show=value=>{
-  const group=section(panels.mutations,t('mutation.chances'));
-  const rates=value.mutations??MUTATION_DEFAULTS;
-  for(const [key,standard] of Object.entries(MUTATION_DEFAULTS)){
-   const name=t('mutation.'+key),row=node('div'),label=node('label',name),input=node('input');
-   Object.assign(row.style,{display:'flex',alignItems:'center',gap:'4px',margin:'4px 0'});
-   input.id='mutation-rate-'+key;label.setAttribute('for',input.id);
-   input.type='number';input.min='0';input.max='100';input.step='1';input.value=String(rates[key]);
-   input.style.width='4em';mutationInputs.set(key,input);
-   row.appendChild(label);row.appendChild(input);row.appendChild(node('span','%'));
-   if(key==='heterochromia'){
-    const mark=classicReframedMark(node,t('dialog.reframed'),'mutation-reframed');
-    row.appendChild(mark);row.dataset.reframed='true';input.setAttribute('aria-describedby',mark.id);
-   }
-   group.appendChild(row);
-   info(row,group,name,[t('mutation.info.'+key),t('mutation.default',{rate:standard})]);
-   input.dataset.rate=input.value;
-   input.addEventListener('change',()=>{
-    const rate=Number(input.value);
-    if(input.value===''||!Number.isInteger(rate)||rate<0||rate>100){input.value=input.dataset.rate;return;}
-    input.dataset.rate=input.value;changed(input);
-   });
-   p.controls.push({element:input,allowed:()=>initial!==null});
-  }
   const affinity=value.affinity;if(affinity&&typeof affinity==='object')for(const species of NATIVE_BEHAVIOR_SPECIES)showAffinity(species,value,affinity);
   for(const line of tabSwitches){if(typeof value.switches?.[line.name]==='boolean'){line.box.checked=value.switches[line.name];continue;}line.row.remove();line.about.remove();delete switches[line.name];}
   for(const entry of SWITCHES){
@@ -199,7 +168,7 @@ export async function buildBrowserBehaviorPanel(p,{node,behavior,isActive,i18n,c
    if(!rules.has(rule.name))rules.set(rule.name,[]);rules.get(rule.name).push(entry);p.controls.push({element:box,allowed:()=>initial!==null&&needed(entry)});
   }
  }
- const enable=on=>{for(const input of mutationInputs.values())input.disabled=!on;for(const boxes of Object.values(goals))for(const box of boxes.values())box.disabled=!on||locked.has(box);for(const [box,allowed] of rows)box.disabled=!on||!allowed;for(const b of bulk)b.disabled=!on;
+ const enable=on=>{for(const boxes of Object.values(goals))for(const box of boxes.values())box.disabled=!on||locked.has(box);for(const [box,allowed] of rows)box.disabled=!on||!allowed;for(const b of bulk)b.disabled=!on;
   for(const {box} of Object.values(friends))box.disabled=!on;for(const list of rules.values())for(const entry of list)entry.box.disabled=!on||!needed(entry);};
  select(NATIVE_BEHAVIOR_SPECIES[0]);column();
  // The same queue carries previews and the rollback, including changes still crossing the worker boundary.

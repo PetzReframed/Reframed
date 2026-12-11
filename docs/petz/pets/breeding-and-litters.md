@@ -307,12 +307,20 @@ then returns to its exact allocation/stack baseline.
 
 ## The litter's LnZ genes
 
-**Options → Behavior Options → Mutations** sets the whole-percent chance of each mutation from 0 to 100. These settings apply to ordinary offspring and Tools → Breed when their appearance is generated. Each row explains the trait and its default. A successful gene roll can select the same value again. Cancel restores the settings from when the window opened.
+**Options > Mutation Options** ([its window](../interface/options-windows.md#mutation-options)) sets the chance of
+each mutation below in whole percent, from 0 to 100: genes 12 to 17, 19 and 20 (10 each, the original's), the eye
+shade (20, the original's) and odd eyes (1, the port's own). The chances apply to natural litters and to Tools > Breed,
+whenever offspring appearance is generated, and the game reads them through `mutationRate`
+([native-mutation-rates.js](../../../web/petz/native-mutation-rates.js)). A mutation that happens can still pick the
+value a parent has. The eye shade is the colour selection's own mutation (`4768c0`,
+[native-lnz-appearance-selection.js](../../../web/petz/native-lnz-appearance-selection.js)): with its chance, the chosen
+eye colour (gene 12) moves by a draw from -5 to 5 places in the eye colour list, kept within 0 to 92. A draw of 0, or a
+sum of exactly 0, leaves it as it is.
 
 With the default settings, Reframed adds a rare heterochromia mutation to normal offspring appearance.
 When the selected parent's juvenile and adult eyes are both matching pairs,
-and normal mixing produces matching eyes, each offspring has a 1% chance to
-receive a different colour in one eye. The side and new colour stay the same
+and normal mixing produces matching eyes, each offspring has a 1% chance (Odd Eyes
+in Mutation Options) to receive a different colour in one eye. The side and new colour stay the same
 in both age phases. The other eye keeps its normal inherited or mutated colour.
 The new colour comes from the game's eye-colour palette and differs from the
 unchanged eye in both phases.
@@ -331,7 +339,8 @@ mutation remains unrun.
 The offspring look `4c7a30` reads the litter's chromosome 2 (the LnZ genes) from both sides of the genome the pregnant
 pet keeps (PetzInfo `+5bb90`). For each child its mutation `4c80f0`
 ([native-lnz-appearance-inheritance.js](../../../web/petz/native-lnz-appearance-inheritance.js) `mutate`) takes each
-of genes 12 to 17, 19 and 20 with 10 in 100 and writes a value of that gene's range
+of genes 12 to 17, 19 and 20 with 10 in 100 (the original's chance, which Mutation Options can change for each gene)
+and writes a value of that gene's range
 ([native-lnz-appearance-selection.js](../../../web/petz/native-lnz-appearance-selection.js)) into the maternal
 chromosome 2 of that genome itself. Gene 12 is the eye colour (0 to 92) and 13 the eyelid colour (a palette choice, 0
 to 17). Genes 14 to 17 run from 0 to 9, and 19 and 20 from 0 to 100. So the litter's genome, and the genome of each

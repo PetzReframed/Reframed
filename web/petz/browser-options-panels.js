@@ -1,24 +1,26 @@
 // Petz 5's browser-owned settings panels; native General Options remains a separate dialog.
 // Presentation FPS is in General Options (browser-general-options-extension.js).
 // The panel window and Sound Options are web/shared/browser-options-panels.js's, which Oddballz uses too; this
-// module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Cheat and Debug Options,
-// and the Tools menu's Breed and Editor windows. help(page, dialog): the page's Help; Keybind, Behavior, Cheat, Breed
-// and Editor have a Help button that opens their own page of it (web/content/help/keybind-options.md,
-// behavior-options.md, cheat-options.md, breed-tool.md and pet-editor.md), where their explanations are.
+// module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Mutation, Cheat and Debug
+// Options, and the Tools menu's Breed and Editor windows. help(page, dialog): the page's Help; Keybind, Behavior,
+// Mutation, Cheat, Breed and Editor have a Help button that opens their own page of it
+// (web/content/help/keybind-options.md, behavior-options.md, mutation-options.md, cheat-options.md, breed-tool.md and
+// pet-editor.md), where their explanations are.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
 import {BROWSER_SOUND_CHANNELS} from './browser-sound-options.js';
 import {buildBrowserCheatPanel} from './browser-cheat-panel.js';
 import {buildBrowserBehaviorPanel} from './browser-behavior-panel.js';
+import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
 import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
 import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,mutations,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
  const {t}=i18n;let keybindWrites=Promise.resolve();
- // Hosts and Behavior Options apply each change at once, through the game's command boundary (the worker's, in the
- // worker runtime): one write at a time, the newest waiting, so the game ends with the last change.
- const hostWrites=browserLatestWrites(value=>hosts.apply(value)),behaviorWrites=browserLatestWrites(value=>behavior.apply(value));
+ // Hosts, Behavior and Mutation Options apply each change at once, through the game's command boundary (the worker's,
+ // in the worker runtime): one write at a time, the newest waiting, so the game ends with the last change.
+ const hostWrites=browserLatestWrites(value=>hosts.apply(value)),behaviorWrites=browserLatestWrites(value=>behavior.apply(value)),mutationWrites=browserLatestWrites(value=>mutations.apply(value));
  const panels={
   keybind:{title:()=>t('keybinds.title'),async build(p,{node,button,run,enabled,footer,close,isActive}){
    let initial=null,values=null,restoring=null;const fields={};
@@ -83,6 +85,11 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){
    const service={control:behavior.control,flush:behaviorWrites.flush,snapshot:async()=>{await behaviorWrites.flush();return behavior.snapshot();},apply:behaviorWrites.write};
    const loading=buildBrowserBehaviorPanel(p,{node,behavior:service,isActive,i18n,close});footer(p,{cancel:true,cancelLabel:t('behavior.cancel'),help:'behavior-options'});await loading;
+  }},
+  // Mutation Options (browser-mutation-panel.js): written as Behavior Options' choices are, and Cancel as its Cancel.
+  mutation:{title:()=>t('mutation.title'),async build(p,{node,footer,isActive,close}){
+   const service={flush:mutationWrites.flush,snapshot:async()=>{await mutationWrites.flush();return mutations.snapshot();},apply:mutationWrites.write};
+   const loading=buildBrowserMutationPanel(p,{node,mutations:service,isActive,i18n,close});footer(p,{cancel:true,cancelLabel:t('mutation.cancel'),help:'mutation-options'});await loading;
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){
