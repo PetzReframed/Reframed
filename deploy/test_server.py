@@ -84,7 +84,8 @@ class DeploymentTests(unittest.TestCase):
             (root / 'assets' / f'{digest}.flac').write_bytes(song)
             (root / 'index.html').write_bytes(f'<g data-record="0" data-audio="./assets/{digest}.flac"></g>'.encode())
             routes = load_babyz_nursery(root)
-            self.assertEqual(routes[f'/babyz/assets/{digest}.flac'], (song, 'audio/flac', f'"{digest}"'))
+            self.assertEqual(routes[f'/babyz/assets/{digest}.flac'],
+                             (song, 'audio/flac', f'"{digest}"', root.resolve() / 'assets' / f'{digest}.flac'))
             # An audio element may ask for a part of the song, which Safari requires the server to answer.
             base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), root/'audio', root/'textures',
                                font_packet_path=root/'fonts.json', runtime_config={},

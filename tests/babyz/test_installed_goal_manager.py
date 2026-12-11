@@ -11,8 +11,8 @@ import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.entry_animation import (BABBLE_ACTIONS, FOLLOW_UP_GROUPS, FOLLOW_UPS, IDLE_GROUPS, VOCAL_ACTIONS,
-                                         chair_frames, follow_up_groups, metascripts, transition_action,
+from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, FOLLOW_UP_GROUPS, FOLLOW_UPS, IDLE_GROUPS,
+                                         VOCAL_ACTIONS, chair_frames, follow_up_groups, metascripts, transition_action,
                                          vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
@@ -20,6 +20,7 @@ from tools.babyz.nursery_inventory import sound_paths
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
 BABY_VTABLE = 0x6ce744
+CURSOR_VTABLE = 0x6d034c
 GOAL_MANAGER_VTABLE = 0x6c9b30
 
 
@@ -285,6 +286,17 @@ class InstalledGoalManagerTests(unittest.TestCase):
         for address, expected in HEARD_CODE:
             self.assertEqual(self.at(address), [expected], hex(address))
 
+    def test_a_no_starts_a_cry_and_the_crying_voice_and_soothing(self):
+        for offset, target in CRY_SLOTS:
+            self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
+        # The cursor answers its word concept with AlpoSprite::GetWordConceptIndex, whose field its constructor, through
+        # AlpoSprite's, sets to -1.
+        self.assertEqual(self.slot(CURSOR_VTABLE, 0x240), 0x40f570)
+        self.assertEqual(self.at(0x40f57a), [("mov", "eax, dword ptr [eax + 0x3e08]")])
+        self.assertEqual(self.at(0x5dcb01), [("call", "0x63ec5c")])
+        for address, expected in CRY_CODE:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
     def test_the_vocal_actions_their_recordings_and_the_entry_s_follow_ups(self):
         game = Path(GAME_DIR)
         module = PeFile(game / "Resource/BabyzRez.dll")
@@ -299,7 +311,9 @@ class InstalledGoalManagerTests(unittest.TestCase):
             for count, sounds in scripts:
                 self.assertGreater(count, 0)
                 self.assertEqual([len(slots) for _, slots in sounds], [1], action)
-        self.assertEqual(sum(map(len, vocal.values())), 342)
+        self.assertEqual(sum(map(len, vocal.values())), 377)
+        # The crying sounds hold 12, 13 and 10 scripts.
+        self.assertEqual([len(vocal[str(action)]) for action in CRY_ACTIONS], [12, 13, 10])
         # No recording name is in two of the five sound libraries, and every vocal recording is in Babyz4Snd.dll.
         libraries = {}
         for library in SOUND_LIBRARIES:
@@ -558,6 +572,69 @@ HEARD_CODE = (
     (0x4d8955, ("mov", "dword ptr [edx + ecx*4 + 0x3428], eax")),
     (0x4d8965, ("mov", "dword ptr [edx + ecx*4 + 0x3414], eax")), (0x4d8b56, ("call", "dword ptr [eax + 0xbc]")),
     (0x4d9e87, ("call", "0x4f4569")),
+)
+# The crying (babyz/autonomous-play.md#the-crying-stage): HandleRewarded, HandleDisciplined, LearnByReinforcement,
+# SetCryingStage, IncrementSoothed, DecrementSoothed, HandleCrying, ShedTears, TearsWellUp and IsThisSpriteComforting.
+CRY_SLOTS = ((0x8dc, 0x5cf0e8), (0x8e0, 0x5cf52d), (0x8e4, 0x5cfd9e), (0x878, 0x52ec68), (0x87c, 0x52f68f),
+             (0x880, 0x52f6ce), (0x5e4, 0x52efbe), (0x5f0, 0x52f71e), (0x5f4, 0x52f857), (0x9d0, 0x52fc6e))
+CRY_CODE = (
+    # ReactToVoiceInterpretation: praise calls HandleRewarded(cursor, empty sprite, false, true), and a no
+    # HandleDisciplined(cursor, empty sprite, false). HandleRewarded's third argument false soothes once.
+    (0x59a12d, ("push", "1")), (0x59a12f, ("push", "0")), (0x59a138, ("mov", "eax, dword ptr [0x7c71a0]")),
+    (0x59a14c, ("call", "dword ptr [edx + 0x8dc]")), (0x59a157, ("push", "0")),
+    (0x59a15f, ("mov", "ecx, dword ptr [0x7c71a0]")), (0x59a174, ("call", "dword ptr [eax + 0x8e0]")),
+    (0x5cf118, ("push", "1")), (0x5cf128, ("call", "dword ptr [edx + 0x87c]")),
+    # HandleDisciplined: DecrementSoothed(3), the count of times told no, percentChance(90) up to the second and
+    # percentChance(10) for rand2(3, 5), percentChance(75) for SetCryingStage(0, the cursor's concept or -1), else
+    # percentChance(50) for rand2(2, 4) or rand2(3, 10). LearnByReinforcement returns at once.
+    (0x5cf58d, ("push", "3")), (0x5cf59d, ("call", "dword ptr [edx + 0x880]")),
+    (0x5cf5b8, ("mov", "dword ptr [edx + 0x7448], ecx")), (0x5cf8b4, ("cmp", "dword ptr [ecx + 0x7448], 2")),
+    (0x5cf8bd, ("push", "0x5a")), (0x5cf8dc, ("push", "0xa")), (0x5cf903, ("push", "5")), (0x5cf905, ("push", "3")),
+    (0x5cf907, ("call", "0x4f9165")), (0x5cfa3b, ("push", "0x4b")), (0x5cfa63, ("cmp", "eax, dword ptr [0x7c8c10]")),
+    (0x5cfa73, ("call", "dword ptr [edx + 0x240]")), (0x5cfa8a, ("call", "dword ptr [edx + 0x878]")),
+    (0x5cfa92, ("push", "-1")), (0x5cfaa4, ("call", "dword ptr [edx + 0x878]")), (0x5cfaaf, ("push", "0x32")),
+    (0x5cface, ("push", "4")), (0x5cfad0, ("push", "2")), (0x5cfae2, ("push", "0xa")), (0x5cfae4, ("push", "3")),
+    (0x5cfda8, ("ret", "0x10")),
+    # IncrementSoothed keeps the frame, DecrementSoothed floors the count at 0 and clears the frame, and InitBabySprite
+    # sets the stage to -1 and clears the counts and frames. The AlpoSprite constructor sets the word concept to -1.
+    (0x52f6c2, ("mov", "dword ptr [eax + 0x7450], edx")), (0x52f701, ("mov", "dword ptr [ecx + 0x744c], 0")),
+    (0x52f70e, ("mov", "dword ptr [edx + 0x7450], 0")), (0x585645, ("mov", "dword ptr [eax + 0x7448], 0")),
+    (0x585655, ("mov", "dword ptr [ecx + 0x744c], 0")), (0x585665, ("mov", "dword ptr [edx + 0x7450], 0")),
+    (0x585675, ("mov", "dword ptr [eax + 0x7454], 0")), (0x5854a3, ("mov", "dword ptr [eax + 0x5490], 0xffffffff")),
+    (0x63f187, ("mov", "dword ptr [edx + 0x3e08], 0xffffffff")),
+    # SetCryingStage starts a cry only without one, with a sound chance of 100 and the soothed count at 0.
+    (0x52ed01, ("cmp", "dword ptr [ecx + 0x5490], -1")), (0x52ed4b, ("mov", "dword ptr [ecx + 0x54a4], 0x64")),
+    (0x52edcb, ("mov", "dword ptr [eax + 0x744c], 0")),
+    # HandleCrying: sub-stage 4 above 9 soothings, the tears' percentChance(2), no layered frame left, the sound
+    # chance, 3 seconds since the word, a touch within 2 seconds.
+    (0x52efca, ("cmp", "dword ptr [eax + 0x744c], 0xa")), (0x52f031, ("push", "2")),
+    (0x52f0cf, ("call", "dword ptr [edx + 0xa8]")), (0x52f10e, ("call", "dword ptr [edx + 0x394]")),
+    (0x52f139, ("cmp", "eax, 3")), (0x52f16a, ("cmp", "eax, 2")),
+    # Sub-stage 0: action 112 once, then 1 after 4 seconds. Sub-stage 1: chance 10, percentChance(50) for 2 with 105.
+    (0x52f1a3, ("push", "0x70")), (0x52f1f6, ("cmp", "eax, dword ptr [ebp - 0x10]")),
+    (0x52f230, ("mov", "dword ptr [eax + 0x54a4], 0xa")), (0x52f246, ("push", "0x32")),
+    (0x52f27c, ("mov", "dword ptr [eax + 0x54a8], 0x69")),
+    # Sub-stage 2: 105 or 107 to 106 at 75, 105 or 107 at 80 after a percentChance(50), else 106 or 112 at 80, chance
+    # 25, a soothing in the last 3 seconds to 3, else percentChance(5) for 3 or 1 at 50, from 20 seconds 4 at 5.
+    (0x52f2c7, ("push", "0x4b")), (0x52f2e3, ("mov", "dword ptr [eax + 0x54a8], 0x6a")), (0x52f312, ("push", "0x32")),
+    (0x52f337, ("push", "0x50")), (0x52f352, ("add", "eax, 0x6b")), (0x52f3aa, ("push", "0x50")),
+    (0x52f3c3, ("and", "al, 0xfa")), (0x52f3c5, ("add", "eax, 0x70")),
+    (0x52f3e0, ("mov", "dword ptr [ecx + 0x54a4], 0x19")), (0x52f411, ("jg", "0x52f42f")),
+    (0x52f416, ("mov", "dword ptr [ecx + 0x5494], 3")), (0x52f42f, ("push", "5")), (0x52f448, ("push", "0x32")),
+    (0x52f495, ("cmp", "eax, 0x14")), (0x52f49a, ("push", "5")),
+    # Sub-stage 3: percentChance(1), then 2 at 75. Sub-stage 4: chance 15, the end at 30, or at 90 above 9 soothings.
+    (0x52f4c5, ("push", "1")), (0x52f4ea, ("push", "0x4b")), (0x52f52d, ("mov", "dword ptr [eax + 0x54a4], 0xf")),
+    (0x52f537, ("push", "0x1e")), (0x52f553, ("cmp", "dword ptr [eax + 0x744c], 0xa")), (0x52f55c, ("push", "0x5a")),
+    (0x52f581, ("call", "dword ptr [edx + 0x878]")),
+    # The word of a concept at percentChance(20), else the sound on the layer, and the eyes' draw.
+    (0x52f5be, ("cmp", "dword ptr [edx + 0x54b0], -1")), (0x52f5c7, ("push", "0x14")),
+    (0x52f641, ("call", "dword ptr [edx + 0x8ec]")), (0x52f671, ("mov", "byte ptr [ecx + 0x54d0], al")),
+    # HandleVocalization cries in place of its vocalizations; Babble's and LookAroundAtToys' filters, the offer test
+    # and the held baby's shake and sleep rise test the crying stage.
+    (0x43417d, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x43418b, ("mov", "dl, byte ptr [ecx + 0x54b8]")),
+    (0x43419d, ("call", "dword ptr [edx + 0x5e4]")), (0x542d92, ("cmp", "dword ptr [ecx + 0x5490], -1")),
+    (0x547324, ("cmp", "dword ptr [ecx + 0x5490], -1")), (0x556954, ("cmp", "dword ptr [edx + 0x5490], -1")),
+    (0x53a770, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x53ba79, ("cmp", "dword ptr [eax + 0x5490], -1")),
 )
 
 

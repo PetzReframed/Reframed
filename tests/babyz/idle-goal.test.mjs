@@ -3,8 +3,8 @@
 // the reach and the idle goal's groups (babyz/autonomous-play.md#metascripts).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindBabyPicking, createBabyState, resolveRand, runMetascript, setJustOccurred, urgencyOfOccurring}
-  from "../../web/babyz/entry-playback.mjs";
+import {bindBabyPicking, createBabyState, resolveRand, runMetascript, searchGoals, setJustOccurred,
+  urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -177,7 +177,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(followUps ? {variants: VARIANTS} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
-    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE]) {
+    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107]) {
       nodes["layered-" + action] = {dataset: {frames: "2,2", voice: ""}, children: [
         {dataset: {layerFrame: "1", sound: action + "a", script: "0"}},
         {dataset: {layerFrame: "0", sound: action + "b", script: "1"}}]};
@@ -231,6 +231,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     },
     timers,
     resumes: () => events.filter(([type]) => type === "resume").map(([, goal]) => goal),
+    // The crying stages the page announced (babyz-crying-stage).
+    stages: () => events.filter(([type]) => type === "crying-stage").map(([, detail]) => detail.stage),
     // The sounds the baby's voice sent since the last call, and a heard word's concept as voice.mjs sends it.
     voices() {
       const sent = events.slice(voiced).filter(([type]) => type === "baby-voice").map(([, slots]) => slots);

@@ -1,10 +1,16 @@
 from base64 import b64encode
+import gzip
 import json
 from hashlib import sha256
+import os
 from pathlib import Path
 import re
+import shutil
+import stat
 import subprocess
 from tempfile import TemporaryDirectory
+from threading import Thread
+from types import SimpleNamespace
 import unittest
 from urllib.parse import urljoin
 from urllib.error import HTTPError
@@ -114,6 +120,50 @@ class HostedNurseryTests(unittest.TestCase):
             self.assertIn(f'<script type="module" src="./assets/{files[".mjs"].name}">', html)
             with self.assertRaises(FileExistsError):
                 write_hosted_nursery("", output)
+
+    def test_the_page_and_its_text_files_get_gzip_and_brotli_that_production_sends(self):
+        # The prepared directory carries them in http-compression/ (babyz/README.md#compression); its pictures and
+        # recordings stay plain.
+        from deploy.server import GameServer, babyz_compression, load_babyz_nursery, production_handler
+        from server.shared.crash_reports import CrashReportConfig
+        from server.shared.server import handler_for
+        script = "export const words = '" + "babble " * 400 + "';\n"
+        picture = b64encode(bytes(2000)).decode()
+        page = ("<style>" + ".scene { left: 0 }\n" * 200 + "</style>" + "<p>nursery</p>\n" * 400
+                + f'<img src="data:image/png;base64,{picture}">' + f'<script type="module">{script}</script>')
+        with TemporaryDirectory() as temp:
+            output = Path(temp) / "babyz"
+            write_hosted_nursery(page, output)
+            files = {path.suffix: path for path in (output / "assets").iterdir()}
+            self.assertEqual(set(files), {".css", ".mjs", ".png"})
+            manifest = json.loads((output / "http-compression/http-compression.json").read_text(encoding="utf-8"))
+            self.assertEqual(manifest["kind"], "babyz")
+            self.assertEqual(sorted(entry["path"] for entry in manifest["entries"]),
+                             sorted(["index.html", "assets/" + files[".css"].name, "assets/" + files[".mjs"].name]))
+            self.assertEqual({"br" in entry for entry in manifest["entries"]}, {shutil.which("node") is not None})
+            for entry in manifest["entries"]:
+                encoded = (output / "http-compression" / entry["gzip"]).read_bytes()
+                self.assertEqual(gzip.decompress(encoded), (output / entry["path"]).read_bytes())
+                if os.name == "posix":
+                    # The production image serves as another user than the one who prepared the directory.
+                    self.assertEqual(stat.S_IMODE((output / "http-compression" / entry["gzip"]).stat().st_mode) & 0o444, 0o444)
+            base = handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=output), runtime_config={}, web_root=output,
+                               crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
+            handler = production_handler(base, babyz_nursery=load_babyz_nursery(output), compression=babyz_compression(output))
+            with GameServer(("127.0.0.1", 0), handler) as server:
+                thread = Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    url = f"http://127.0.0.1:{server.server_port}/babyz/"
+                    for path, coded in (("", True), (f"assets/{files['.mjs'].name}", True), (f"assets/{files['.png'].name}", False)):
+                        with urlopen(Request(url + path, headers={"Accept-Encoding": "gzip"}), timeout=5) as response:
+                            body = response.read()
+                            self.assertEqual(response.headers.get("Content-Encoding"), "gzip" if coded else None, path)
+                        raw = (output / (path or "index.html")).read_bytes()
+                        self.assertEqual(gzip.decompress(body) if coded else body, raw, path)
+                finally:
+                    server.shutdown()
+                    thread.join()
 
     def test_a_rendered_song_becomes_a_flac_file_that_its_record_names(self):
         # The Family Room's records carry their songs as attribute values (babyz/songs.md#the-prepared-family-room).

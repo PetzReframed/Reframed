@@ -20,8 +20,12 @@ on:
       - 'tools/petz/assets/__init__.py'
       - 'tools/petz/assets/kinds/__init__.py'
       - 'tools/petz/assets/kinds/surface_maps.py'
-      # The sound banks' FLAC choice (babyz/README.md#sounds-of-the-prepared-pages).
+      # The sound banks' FLAC choice and its Node bridge (babyz/README.md#sounds-of-the-prepared-pages).
       - 'tools/petz/assets/sounds_flac.py'
+      - 'tools/petz/sound_flac.mjs'
+      # The prepared page's gzip and brotli (babyz/README.md#compression).
+      - 'tools/shared/prepare_http_compression.py'
+      - 'tools/shared/http_brotli.mjs'
       - 'tests/babyz/__init__.py'
       - 'tests/babyz/check_browser_authored_nursery.py'
       - 'tests/babyz/test_hosted_nursery.py'
@@ -69,6 +73,9 @@ jobs:
             /tools/petz/assets/__init__.py
             /tools/petz/assets/kinds/
             /tools/petz/assets/sounds_flac.py
+            /tools/petz/sound_flac.mjs
+            /tools/shared/prepare_http_compression.py
+            /tools/shared/http_brotli.mjs
             /web/babyz/
             /web/shared/
             /web/vendor/
@@ -81,6 +88,15 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
+      # The pages carry their recordings as FLAC when PETZ_FLAC_TOOLS names the reference encoder's folder
+      # (babyz/README.md#sounds-of-the-prepared-pages). Ubuntu's package is not the FLAC 1.5.0 of the Petz 5 asset tree:
+      # a page keeps whatever stream it writes once the project's decoder gives back the same samples.
+      - name: Install the reference FLAC encoder
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flac
+          flac --version
+          echo "PETZ_FLAC_TOOLS=$(dirname "$(command -v flac)")" >> "$GITHUB_ENV"
       - name: Check the hosted Nursery and exported save
         run: python -m unittest tests.babyz.test_hosted_nursery
       - name: Install Chromium for the authored Nursery

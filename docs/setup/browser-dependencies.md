@@ -105,8 +105,8 @@ The tree was encoded with the official Windows release `jxl-x64-windows-static.z
 `3025d7e308390796d20492322e606bc92decaee7b6bc99d3f7547870ae5db7de` (`cjxl v0.12.0 4128790`).
 
 [FLAC 1.5.0](https://xiph.org/flac/) (the `flac` program is GPL-2.0-or-later, the library BSD-3-Clause), the
-reference encoder, is a development tool in the same position: not in the repository, not shipped, not run by a build
-or by CI, and none of its code is in the project (the project's FLAC decoder and small encoder,
+reference encoder, is a development tool in the same position: not in the repository, not shipped, not run by a build,
+and none of its code is in the project (the project's FLAC decoder and small encoder,
 `web/shared/browser-sound-flac.js`, are written from RFC 9639). `PETZ_FLAC_TOOLS` or `--flac-tools DIR` names its folder.
 It is needed, as `cjxl` is for pictures, to store a PCM sound in the asset tree: `extract`, `python -m
 tools.petz.assets sounds` (the conversion), `accept` of a FLAC sound and adding a legacy download that holds PCM sounds
@@ -115,6 +115,8 @@ the project's own encoder is never taken in its place (only a test asks for it, 
 tree needs only Node.js: the build and `verify` decode the tree's `.flac` files with the project's decoder through
 `tools/petz/sound_flac.mjs`. The streams hold the encoder's vendor string, so the tree's files are those of FLAC
 1.5.0; another version writes other bytes for the same sound (still decoded to the same samples).
+One workflow runs it: the Babyz workflow installs Ubuntu's `flac` package, another version, for the recordings of the
+authored pages it prepares, which hold no tree file ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)).
 `tools/petz/sound_flac_reference.mjs` also uses it: it checks the project's decoder against the
 reference encoder's streams, the project's encoder with `flac -t`, and the tree's `.flac` files against the streams
 this program writes

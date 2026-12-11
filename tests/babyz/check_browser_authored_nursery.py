@@ -17,7 +17,7 @@ import time
 from types import SimpleNamespace
 from zipfile import ZipFile
 
-from deploy.server import GameServer, load_babyz_nursery, production_handler
+from deploy.server import GameServer, babyz_compression, load_babyz_nursery, production_handler
 from server.shared.crash_reports import CrashReportConfig
 from server.shared.server import handler_for
 from server.petz.textures import png_image
@@ -254,7 +254,7 @@ def authored_nursery_server():
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=route,
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
-        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
         with GameServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -349,7 +349,7 @@ def authored_kitchen_server():
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=route,
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
-        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
         with GameServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -1104,7 +1104,7 @@ def authored_house_server(book=False, local_files=False):
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=root / "web",
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
-        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
         with GameServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()
@@ -1408,7 +1408,7 @@ def authored_closet_server():
         store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
         base = handler_for(store, runtime_config={}, web_root=root / "web",
                            crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
-        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
         with GameServer(("127.0.0.1", 0), handler) as server:
             thread = Thread(target=server.serve_forever, daemon=True)
             thread.start()

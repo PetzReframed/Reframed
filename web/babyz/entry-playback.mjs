@@ -230,13 +230,15 @@ export function ageCribList(list, ticks, now, rand15) {
 
 // The registered goals (RegisterDefaultGoals, Babyz.exe 0x5a516a) whose filters read only what the page
 // has, in registry order: BabyGoalBabble (0), BabyGoalIdle (14) and BabyGoalLookAroundAtToys (17).
-// The other filters are left out of the sum (babyz/autonomous-play.md).
+// The other filters are left out of the sum (babyz/autonomous-play.md), BabyGoalCry (5) among them, so a crying baby
+// draws only the idle goal.
 const LANDING_GOALS = [["babble", 200, true], ["idle", 50, false], ["lookAroundAtToys", 200, true]];
 
-export function searchGoals(rect, shell) {
-  // The Babble and LookAroundAtToys filters need the draw rectangle at least 100 pixels inside the
-  // shell's left, right and bottom edges (0x542db9-0x542e29, 0x54734b-0x5473b8).
-  const inside = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
+export function searchGoals(rect, shell, crying = false) {
+  // The Babble and LookAroundAtToys filters need a baby that does not cry (crying stage -1, 0x542d92, 0x547324) and the
+  // draw rectangle at least 100 pixels inside the shell's left, right and bottom edges (0x542db9-0x542e29,
+  // 0x54734b-0x5473b8).
+  const inside = !crying && rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   return LANDING_GOALS.filter(([, , inset]) => inside || !inset).map(([name, weight]) => ({name, weight}));
 }
 
@@ -652,9 +654,16 @@ export function createBabyState(doc, random, shown) {
   // (voice.mjs), `soundAt` the update of the last event 42, `heardSound` byte 0x51de, which event 42, a sound without
   // a word, sets (BabySprite::HandleEvents, VA 0x53061f), and `handled` tells the next update that a heard word was
   // handled. A heard word goes to `shown()`, the binding of the room the player is in.
+  //
+  // The baby's crying (babyz/autonomous-play.md#the-crying-stage): `cry` is null for crying stage -1 (field 0x5490) and
+  // keeps the cry's own fields while it cries, `soothed` and `soothedAt` are the soothed count and its last frame
+  // (0x744c, 0x7450), and `disciplined` counts the times the baby was told no (0x7448). InitBabySprite sets the stage
+  // to -1 and clears the three counts (0x5854a3, 0x585645-0x585665). A frame field the original clears to 0 lies far
+  // back by the time the page reads it, so the page keeps -Infinity there, as for `soundAt`.
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
-                          dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false} : null;
+                          dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
+                          cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0} : null;
   if (voice) {
     voice.said = babySound(random);
     doc.addEventListener("babyz-voice-word", event => {
@@ -792,7 +801,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // GenerateNewGoal over the goals the page has, at the filters' priority 75. The prepared room is the shell
       // rectangle at g_ShlGlobals + 0x5c0.
       const box = roomPose.ownerSVGElement.viewBox.baseVal;
-      const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height]), random);
+      const goal = drawGoal(searchGoals(drawRect(), [box.x, box.y, box.x + box.width, box.y + box.height],
+                                        Boolean(voice?.cry)), random);
       if (goal) manager.addGoal({id: GOAL_IDS[goal.name], priority: 75});
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep,
@@ -1036,12 +1046,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
   const canTalk = () => layerLeft() < 1 || !goals.free.talk;
   function vocalization() {
-    // The rest of HandleVocalization (0x434098) for a baby on the floor that is not crying, which the page's baby never
-    // is. A vocalization that waits at 0x7514 plays on the layer once no layered frame is left, with a count of 1
+    // The rest of HandleVocalization (0x434098) for a baby on the floor. A crying baby whose byte 0x54b8 is clear
+    // cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). The page's cries name no concept, so that byte,
+    // which only the word of a concept sets, stays clear (handleCrying).
+    if (!voice || seat.chews > 0 || seat.state !== "floor") return;
+    if (voice.cry) {
+      handleCrying();
+      return;
+    }
+    // Otherwise a vocalization that waits at 0x7514 plays on the layer once no layered frame is left, with a count of 1
     // (PushLayeredScript, slot +0x8ec), marks the drama variable it names (SetJustOccured, 0x43430c-0x434328), and
     // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
     // 0x4342ed-0x434387).
-    if (!voice || seat.chews > 0 || seat.state !== "floor") return;
     if (voice.token !== -1) {
       if (layerLeft() > 0) return;
       pushLayered(String(voice.token), 1);
@@ -1079,25 +1095,154 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, , right, bottom] = drawRect();
     const mayStart = ![8, 12, 15, 32].includes(goal.id) && goal.priority < 100 && left - box.x >= -20
       && right - (box.x + box.width) <= 20 && bottom - (box.y + box.height) <= 20;
-    // Positive feedback, concept 3: HandleRewarded, then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
+    // Positive feedback, concept 3: HandleRewarded(cursor, empty sprite, false, true) (0x59a12d-0x59a14c), which
+    // soothes the baby once (0x5cf118-0x5cf128), then, free to look around, a giggle, PickFrom4(24, 24, 24, 26)
     // (GetAGiggle, 0x435869), through RequestBabyVocalization(int, 1) (0x434cc7, 0x59a345-0x59a3c7). Negative
-    // feedback, concept 4: HandleDisciplined, then goal 28 where a goal may start, and otherwise, free to look
-    // around, sound type 20, action 112 (0x434d05, 0x59a3cf-0x59a3e1). The page leaves out HandleRewarded,
-    // HandleDisciplined, the look at the sprite at 0x53fc and goal 28, which turns and moves the baby.
+    // feedback, concept 4: HandleDisciplined (disciplined), then goal 28 where a goal may start, and otherwise, free to
+    // look around, sound type 20, action 112 (0x434d05, 0x59a3cf-0x59a3e1). The page leaves out goal 28, which turns
+    // and moves the baby.
     //
     // An unrecognized phrase, a general sound or another baby's name, concepts -2, 0 and 2: a percentChance(25) for
     // IncrementSoothed(1), then action 111 while drama variable 1's urgency is 100, and otherwise a curious sound,
     // PickFrom5(22, 22, 22, 22, 25) (GetACuriousSound, 0x43584c), which the baby asks for free to look around
-    // (0x59a030-0x59a109). Soothing, and the shh of concept 7 (IncrementSoothed(3), 0x59a3f2-0x59a402), matter only to
-    // a crying baby, which the page's never is, and the page leaves out the look at the sprite at 0x53fc.
+    // (0x59a030-0x59a109). The shh of concept 7 soothes the baby three times (IncrementSoothed(3), 0x59a3f2-0x59a402).
+    // The page leaves out the look at the sprite at 0x53fc (SetDivertedAttentionToSprite) and its draws.
     if (concept === -2 || concept === 0 || concept === 2) {
-      random();
+      if (percentChance(25)) soothe(1);
       const urgency = urgencyOfOccurring(voice.dramaOne, baby.ticks, DRAMA_ONE.period, DRAMA_ONE.low, DRAMA_ONE.high,
                                          random);
       const action = urgency === 100 ? 111 : [22, 22, 22, 22, 25][(random() >> 2) % 5];
       if (goals.free.look) requestSound(action);
-    } else if (concept === 3 && goals.free.look) requestSound([24, 24, 24, 26][(random() >> 2) % 4]);
-    else if (concept === 4 && !mayStart && goals.free.look) requestSound(112);
+    } else if (concept === 3) {
+      soothe(1);
+      if (goals.free.look) requestSound([24, 24, 24, 26][(random() >> 2) % 4]);
+    } else if (concept === 4) {
+      disciplined();
+      if (!mayStart && goals.free.look) requestSound(112);
+    } else if (concept === 7) soothe(3);
+  }
+  // AlpoSprite::percentChance (0x4113d0), and GetSecondsSinceFrame, which counts 14 shell frames a second (0x5d69f0).
+  const percentChance = value => (random() >> 2) % 100 < value;
+  const secondsSince = frame => Math.trunc((baby.ticks - frame) / 14);
+  function soothe(count) {
+    // IncrementSoothed (slot +0x87c, 0x52f68f) adds to the soothed count and keeps the frame.
+    voice.soothed += count;
+    voice.soothedAt = baby.ticks;
+  }
+  function disciplined() {
+    // HandleDisciplined(cursor, empty sprite, false) (slot +0x8e0, 0x5cf52d, called at 0x59a174) for a no.
+    // DecrementSoothed(3) takes three from the soothed count, at least 0, and clears its frame (0x52f6ce), and the
+    // count of times told no rises (0x5cf5b8), which only InitBabySprite clears (0x585645). LearnByReinforcement, which
+    // it calls twice, does nothing (0x5cfd9e). Up to the second no at a percentChance(90), and at any no at a
+    // percentChance(10), the baby only draws rand2(3, 5) for an emotion (0x5cf8b4-0x5cf907). Otherwise a
+    // percentChance(75) starts a cry about the cursor's concept, which the AlpoSprite constructor sets to -1 and no
+    // routine changes for the cursor (0x5cfa3b-0x5cfa8a, 0x63f187), and else it draws rand2(2, 4) at a
+    // percentChance(50) or rand2(3, 10) for an emotion (0x5cfaaf-0x5cfae6). The page keeps no emotions, and leaves
+    // out the look at the sprite at 0x53fc after the first emotion and its draws.
+    voice.soothed = Math.max(0, voice.soothed - 3);
+    voice.soothedAt = -Infinity;
+    voice.disciplined++;
+    if ((voice.disciplined <= 2 && percentChance(90)) || percentChance(10)) rand2(3, 5, random);
+    else if (percentChance(75)) setCryingStage(0);
+    else if (percentChance(50)) rand2(2, 4, random);
+    else rand2(3, 10, random);
+  }
+  function setCryingStage(stage) {
+    // SetCryingStage (slot +0x878, 0x52ec68) for stage 0 about no concept, or -1. The shell's byte 0x2b, which the page
+    // treats as clear, or an asleep baby would set -1 (0x52eca7, 0x52ecd3); the page starts a cry only for a baby
+    // awake on the floor. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from this frame, a sound
+    // chance of 100, no sound and no play, the tears and the eyes cleared, the frame of its last word at 0 and the
+    // soothed count at 0 (0x52ed01-0x52edcb). Stage 0 also adds emotion 1 at strength 50 (0x52ee62) and stage -1
+    // removes it (0x52efab), which the page leaves out. The page sends babyz-crying-stage when the stage changes.
+    if (stage === 0 && !voice.cry) {
+      voice.cry = {sub: 0, start: baby.ticks, chance: 100, sound: -1, plays: 0, wordAt: -Infinity, shed: false,
+                   up: false, tears: 0, level: 0, closed: false};
+      voice.soothed = 0;
+    } else if (stage === -1 && voice.cry) voice.cry = null;
+    else return;
+    onFeeding?.("crying-stage", {stage});
+  }
+  function tearsWellUp(cry, on) {
+    // TearsWellUp (slot +0x5f4, 0x52f857): the tears aim at 100 or 0 and their level moves 10 toward it at each call.
+    // Tears that start to well up are up (byte 0x54c5) until their level is back at 0. The page draws no tears.
+    const welling = on && cry.tears === 0;
+    if (welling) cry.tears = 100;
+    else if (!on && cry.tears === 100) cry.tears = 0;
+    cry.level += Math.sign(cry.tears - cry.level) * 10;
+    if (welling) cry.up = true;
+    else if (cry.level === 0) cry.up = false;
+  }
+  function handleCrying() {
+    // HandleCrying (slot +0x5e4, 0x52efbe), in each update of a crying baby
+    // (babyz/autonomous-play.md#a-crying-babys-voice). A soothed count above 9 moves the cry to sub-stage 4. Tears that
+    // are up and not shed (ShedTears, slot +0x5f0, byte 0x54c4) dry at a percentChance(2), and otherwise follow their
+    // aim. The eyes then close or turn sad by the last draw of the sound choice (slots +0x114, +0x11c), which the page
+    // does not draw.
+    const cry = voice.cry;
+    if (voice.soothed > 9 && cry.sub !== 4) cry.sub = 4;
+    if (cry.up) tearsWellUp(cry, !cry.shed && percentChance(2) ? false : cry.tears === 100);
+    // The sound waits until no layered frame is left (0x52f0cf), which stops the tears' shedding, a percentChance of
+    // the sound chance passes and the last word lies at least 3 seconds back (0x52f10e-0x52f13c). A touch of the hand
+    // in the last 2 seconds (field 0x7454, 0x52f16a) would hurry the sub-stages; the page has no touch.
+    if (layerLeft() > 0) return;
+    cry.shed = false;
+    if (!percentChance(cry.chance) || secondsSince(cry.wordAt) < 3) return;
+    let sound = -1, eyes = 25;
+    if (cry.sub === 0) {
+      // Action 112 once, and sub-stage 1 after 4 seconds (0x52f1a3-0x52f217).
+      if (cry.plays === 0) {
+        pushLayered("112", 1);
+        cry.plays++;
+      }
+      if (secondsSince(cry.start) >= 4) Object.assign(cry, {sub: 1, plays: 0});
+    } else if (cry.sub === 1) {
+      // Action 112 at a chance of 10, and after more than one play a percentChance(50) moves to sub-stage 2 with sound
+      // 105 and the tears welling up (0x52f230-0x52f2a4).
+      sound = 112;
+      cry.chance = 10;
+      if (cry.plays > 1 && percentChance(50)) {
+        Object.assign(cry, {sub: 2, sound: 105, plays: 0});
+        eyes = 100;
+        tearsWellUp(cry, true);
+      }
+    } else if (cry.sub === 2) {
+      // Sound 105 or 107 becomes 106 at a percentChance(75). Otherwise, after more than one play, a percentChance(50)
+      // makes it 105 at a percentChance(80) and else 107, with tears shed and welling up. A sound that is then neither
+      // 105 nor 107 becomes 106 at a percentChance(80) and else 112 (0x52f2b2-0x52f3cb). The chance is 25. Soothing in
+      // the last 3 seconds moves to sub-stage 3, and otherwise a percentChance(5) to 3 or 1 at a percentChance(50).
+      // From 20 seconds into the cry a percentChance(5) moves to sub-stage 4 (0x52f3e0-0x52f4b6).
+      if ((cry.sound === 105 || cry.sound === 107) && percentChance(75)) {
+        Object.assign(cry, {sound: 106, plays: 0});
+        eyes = 50;
+      } else if (cry.plays > 1 && percentChance(50)) {
+        Object.assign(cry, {sound: percentChance(80) ? 105 : 107, plays: 0, shed: true});
+        eyes = 100;
+        tearsWellUp(cry, true);
+      }
+      if (cry.sound !== 105 && cry.sound !== 107) cry.sound = percentChance(80) ? 106 : 112;
+      sound = cry.sound;
+      cry.chance = 25;
+      if (voice.soothed > 0 && secondsSince(voice.soothedAt) <= 3) Object.assign(cry, {sub: 3, plays: 0});
+      else if (percentChance(5)) Object.assign(cry, {sub: percentChance(50) ? 3 : 1, plays: 0});
+      if (secondsSince(cry.start) > 19 && percentChance(5)) cry.sub = 4;
+    } else if (cry.sub === 3) {
+      // No sound, and at a percentChance(1) sub-stage 2 at a percentChance(75), else 1 (0x52f4c5-0x52f514).
+      if (percentChance(1)) Object.assign(cry, {sub: percentChance(75) ? 2 : 1, plays: 0});
+    } else {
+      // Action 112 at a chance of 15, and the cry ends at a percentChance(30), or at a percentChance(90) once the
+      // soothed count is above 9 (0x52f52d-0x52f581). Its tears then stop welling up, which the page does not draw.
+      sound = 112;
+      cry.chance = 15;
+      if (percentChance(30) || (voice.soothed > 9 && percentChance(90))) setCryingStage(-1);
+    }
+    // A cry about a concept says the concept's word at a percentChance(20) unless its sound is 105 or 107
+    // (0x52f5a6-0x52f622); the page's cries name no concept. The sound goes on the layer with a count of 1 and counts
+    // as a play (0x52f641), and a percentChance of the eyes' value decides how they look (0x52f668).
+    if (sound !== -1) {
+      pushLayered(String(sound), 1);
+      cry.plays++;
+    }
+    cry.closed = percentChance(eyes);
   }
   function requestSound(action) {
     // RequestBabyVocalization(int, 1) and (BabySoundType, 1) (0x434cc7, 0x434d05) set the action and drama variable 1
@@ -1698,13 +1843,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function testOffer(toy) {
     // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 (0x5566e3-0x556710).
-    // The page's baby has no want, crying stage, eating goal or custom listening context, and its movable toys are
-    // neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is only percentChance(75)
-    // remains (0x556a39). Otherwise every goal is deleted for goal 26 at priority 99 with the toy (0x556be6-0x556ce5),
-    // or for goal 23 for a toy of size 100, which the page does not play and leaves the goals as they are, and the
-    // offer is cleared (0x556b8d-0x556e6d).
+    // The page's baby has no want, eating goal or custom listening context, and its movable toys are neither edible
+    // nor a spoon or a bottle, so of the tests that leave the offer as it is percentChance(75) remains (0x556a39), and
+    // a crying baby's (0x556954). A crying baby keeps the offer when the toy is not what it cries for, which a cry
+    // about no concept never names, and does not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the
+    // comfort test out, with its draws and the toys' Comforting adjective, so its crying baby always keeps the offer.
+    // Otherwise every goal is deleted for goal 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for
+    // a toy of size 100, which the page does not play and leaves the goals as they are, and the offer is cleared
+    // (0x556b8d-0x556e6d).
     if (goals.active().id === 26 || !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)))) return;
-    if ((random() >> 2) % 100 < 75) return;
+    if ((random() >> 2) % 100 < 75 || voice?.cry) return;
     seat.offered = null;
     if (Number(toy.dataset.toySize) === 100) return;
     goals.deleteAll(-1);
@@ -1958,7 +2106,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         let tired = 100 - energy();
         if (tired > 75) heldSleep.level = Math.max(heldSleep.level, 70);
         if (rocked) tired = Math.max(tired, 20);
-        if (heldSleep.level < 100 && (random() >> 2) % 100 < Math.trunc(tired / 2)) {
+        if (heldSleep.level < 100 && !voice?.cry && (random() >> 2) % 100 < Math.trunc(tired / 2)) {
           heldSleep.level += 10;
           if (heldSleep.level > 99) heldSleep.level = 100;
         } else if (heldSleep.level === 100) {
@@ -1971,7 +2119,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // 20, below sleep level 50 or else at a 10 percent chance, a hand that moved more than 100 pixels since the
         // last update starts the count at 35 and wakes a baby held asleep (VA 0x53a711-0x53a960).
         heldSleep.shake = Math.max(0, heldSleep.shake - 1);
-        if (heldSleep.shake || brain3() >= 20 || (heldSleep.level >= 50 && (random() >> 2) % 100 >= 10)) return;
+        if (heldSleep.shake || voice?.cry || brain3() >= 20 || (heldSleep.level >= 50 && (random() >> 2) % 100 >= 10)) {
+          return;
+        }
         const [previous, last] = history.slice(-2);
         if (last && previous && Math.round(Math.hypot(last.x - previous.x, last.y - previous.y)) > 100) {
           if (heldSleep.level === 100) heldSleep.level = 0;

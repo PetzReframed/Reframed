@@ -148,10 +148,12 @@ LIFT_STATES = {10: 2, 29: 2}
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
 # ReactToVoiceInterpretation, RequestBabyVocalization and action 66 name (VA 0x43582f, 0x43584c, 0x435869, 0x59a088,
-# 0x434d05), and the babble's actions, which MapPhonemeToScript gives a word of one phoneme at tone 5, phoneme by
-# phoneme (jump table at VA 0x4362cc).
+# 0x434d05), the babble's actions, which MapPhonemeToScript gives a word of one phoneme at tone 5, phoneme by
+# phoneme (jump table at VA 0x4362cc), and the crying sounds 105, 106 and 107 that HandleCrying sets (VA 0x52f27c,
+# 0x52f2e3, 0x52f358, 0x52f3cb, babyz/autonomous-play.md#a-crying-babys-voice).
 BABBLE_ACTIONS = (27, 120, 28, 29, 126, 132, 30, 138, 33, 144, 150, 156, 31, 162, 168, 174, 180, 186, 192, 198, 204, 210)
-VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS)
+CRY_ACTIONS = (105, 106, 107)
+VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS, *CRY_ACTIONS)
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
 # through the metascripts 566, 572 to 575, 577 and 628, whose first scripts play them (VA 0x5c7fff, 0x5649c3, 0x53e9c8).
