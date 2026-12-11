@@ -513,12 +513,14 @@ def phone(browser, origin, runtime, out):
             g.edit.tap(); page.keyboard.press('Escape'); g.settle(lambda s: s['filter']['view'] is None, 'Escape on a phone'); u = g.ui(); assert u['bar']['rect'] and u['edit']['value'] == '' and u['select']['value'] == '', u
             if (width, height) == (390, 844):
                 # The phone zoom magnifies the picture and the strip with it: the same share of the cabinet, larger targets.
-                whole = u['bar']['rect']; zoom = page.get_by_role('button', name='Zoom', exact=True); zoom.tap(); page.wait_for_timeout(600); g.wait(4)
+                whole = u['bar']['rect']; zoom = page.get_by_role('button', name='Zoom In', exact=True)
+                for _ in range(3): zoom.tap()
+                page.wait_for_timeout(600); g.wait(4)
                 factor = float(page.evaluate("()=>document.querySelector('[data-view-zoom]').dataset.viewZoom").split()[0]); u = g.ui(); z = u['bar']['rect']; e, k = u['edit']['rect'], u['select']['rect']  # the view: its scale first
                 assert u['viewport'] == [width, height] and factor > 1.5 and abs((z[2] - z[0]) - (whole[2] - whole[0]) * factor) <= 2 and abs((z[3] - z[1]) - 52 * factor) <= 2, (factor, whole, z, u['viewport'])
                 assert e[3] - e[1] >= 43.5 and k[2] - k[0] >= 43.5 and k[3] - k[1] >= 43.5, (e, k)
                 page.screenshot(path=str(out / f'phone-zoom-{runtime}.png')); result['zoom'] = {'factor': factor, 'bar': [round(v, 1) for v in z]}
-                zoom.tap(); page.wait_for_timeout(600); g.wait(4); z = g.ui()['bar']['rect']; assert all(abs(x - y) <= 1 for x, y in zip(z, whole)), (z, whole)
+                page.get_by_role('button', name='Reset Zoom', exact=True).tap(); page.wait_for_timeout(600); g.wait(4); z = g.ui()['bar']['rect']; assert all(abs(x - y) <= 1 for x, y in zip(z, whole)), (z, whole)
         assert not g.errors, g.errors
         result['passed'] = True; return result
     finally:

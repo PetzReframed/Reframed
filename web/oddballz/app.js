@@ -34,6 +34,7 @@ import {enableLegacyShelfButton,refreshOddballzShelfFlavor,refreshOddballzShelfL
 import {oddballzShelfWithGear} from './shelf-gear.js';
 import {resetOddballzPaint} from './ballz.js';
 import {createOddballzPlaypen,createOddballzSurface,oddballzStageLayout,oddballzPackedPalette,updateOddballzShownPicture} from './playpen.js';
+import {createOddballzPhoneView} from './phone-view.js';
 import {oddballzStartupSeed} from './raster.js';
 import {browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createOddballzGameSpeed} from './game-speed.js';
@@ -135,7 +136,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
    return {clientX,clientY,x:Math.floor((clientX-r.left)*w.width/width),y:Math.floor((clientY-r.top)*w.height/height),
     left:r.left,top:r.top,pixelWidth:width/w.width,pixelHeight:height/w.height};
   };
-  const p=playpen.pointer;let mouse=null,screenMouse=null,touchPoint=null;
+  const p=playpen.pointer;let mouse=null,screenMouse=null,touchPoint=null,cancelViewGesture=()=>{};
   // Menus, dialogs and the Sound Options panel can cover an interactive part of the stage. None of them stops the
   // playpen (no menu or window stops the game; the original's timer runs under its dialogs
   // too): what is pressed, moved or lifted over one of them is its own, and everything beside them is the playpen's.
@@ -434,6 +435,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
     p.leftDouble=0;p.rightDouble=0;p.shift=false;
     screenMouse=null;forgetMouse();
    };
+   cancelViewGesture=cancelPageGesture;
    // The pointer is active while the browser window has the focus and the page is shown: the hand's word alone (the
    // held buttons, the pending double clicks and the touch are let go when the focus is lost, the cursor is not
    // changed meanwhile, and a button is taken up again only by a mouse report after the focus is back). It no longer
@@ -460,7 +462,7 @@ export function bindOddballzPlaypenPointer({canvas,playpen,doc,win,onPhysicalMov
   if(!signal?.aborted)listen();
   if(!signal?.aborted)on(win,'scroll',sampleLayout,true);
   const displaced=()=>!!mouse&&p.active&&(p.x!==mouse.x||p.y!==mouse.y)&&mouse.x>=0&&mouse.y>=0&&mouse.x<playpen.world.stage.width&&mouse.y<playpen.world.stage.height;
-  displaced.sampleWindowMove=sampleWindowMove;displaced.sampleLayout=sampleLayout;return displaced;
+  displaced.sampleWindowMove=sampleWindowMove;displaced.sampleLayout=sampleLayout;displaced.cancelGesture=()=>cancelViewGesture();return displaced;
 }
 // Keep only the fields of an unfinished save that a later write does not replace.
 // New egg registration writes slider row 137 in each of its named slots.
@@ -1724,7 +1726,7 @@ export function createOddballzBackgroundTicker(win,onTick,{Worker=win?.Worker,pe
 export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=globalThis.fetch,search=globalThis.location?.search??'',open=openOddballzBundle,ImageData=globalThis.ImageData,ResizeObserver=globalThis.ResizeObserver,
  requestFrame=globalThis.requestAnimationFrame?.bind(globalThis),win=globalThis.window??null,URL=globalThis.URL,openStorage=openOddballzStorage,
  onProgress=null,onFailure=null,gesture=null,now=()=>globalThis.performance.now(),createTicker=createOddballzBackgroundTicker,gameSpeed=oddballzGameSpeedOf(doc,win),nameTags=oddballzNameTagsOf(doc,win),
- rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null}={}){
+ rateOverlay=oddballzRateOverlayOf(doc,win),creatures=win?.__REFRAMED_DESKTOP__===true?ODDBALLZ_UNITS_LIMIT:ODDBALLZ_UNITS_DEFAULT,toyCopies=false,recovered=null,phoneView=null}={}){
  const canvas=doc.getElementById('oddballz-playpen'),note=doc.getElementById('oddballz-playpen-note'),box=doc.getElementById('oddballz-stage');
  const bundleStatus=doc.getElementById('oddballz-bundle-status');
  const params=new URLSearchParams(search);
@@ -1740,6 +1742,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   stopped=true;
   lifetime.abort();
   resizeObserver?.disconnect?.();
+  phoneView?.dispose();
   waveOutput?.dispose();
   oddballzBackupPlaypen(doc,null);
   releaseProfiles?.();
@@ -1904,7 +1907,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    // the box is the browser window below the menu bar (shared/browser-game-page.js's fill), so a resized browser
    // window is a resized playpen.
    const r=box.getBoundingClientRect(),left=Math.ceil(r.left),top=Math.ceil(r.top),width=Math.max(0,Math.floor(r.right)-left),height=Math.max(0,Math.floor(r.bottom)-top);
-   const layout=oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
+   const layout=phoneView?.layout(width,height)??oddballzStageLayout(width,height),{stage}=layout,size=`${stage.width}x${stage.height}`;
    if(!playpen){
     // Port addition (units.js): several creatures may be out together, as many as the page was started with
     // (a number, or a function asked now, when the playpen is made).
@@ -1916,6 +1919,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    canvas.dataset.zoom=String(layout.zoom);
    canvas.style.width=layout.css.width+'px';canvas.style.height=layout.css.height+'px';
    canvas.style.left=(left-r.left+Math.floor((width-layout.css.width)/2))+'px';canvas.style.top=(top-r.top+Math.floor((height-layout.css.height)/2))+'px';
+   phoneView?.place(layout,width,height);
    mouseDisplaced?.sampleLayout();
    if(size!==drawn){
     indexedSurface=createOddballzSurface(stage.width,stage.height);
@@ -1929,6 +1933,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   bindOddballzMenubar(doc,t,win);
   // On a page with the bar, the Shelf's button 3 is its gear (bindOddballzMenuBarCommand): the Shelf is made with the
   // gear's pictures (shelf-gear.js).
+  phoneView?.connect(whilePlaying(show),()=>mouseDisplaced?.cancelGesture());
   const menuBar=oddballzMenuBarOf(doc);
   if(menuBar)scene.shelf=oddballzShelfWithGear(scene.shelf);
   show();
@@ -2133,11 +2138,12 @@ export function manageOddballzDialogs(doc){
 function createOddballzPageFrame(doc,t,win,{fetch,phase}={}){
  const frame=createBrowserGameFrame(doc,{t,gameLabel:t('oddballz.windowTitle.empty'),icon:'/oddballz/icons/icon-192.png',fill:true}),game=doc.getElementById('oddballz-window');
  frame.workspace.append(game);game.hidden=false;frame.page.append(frame.viewport);doc.body.prepend(frame.page);
+ const phoneView=createOddballzPhoneView({doc,win,game,box:doc.getElementById('oddballz-stage'),canvas:doc.getElementById('oddballz-playpen'),storage:oddballzPreferenceStorage(win),t});
  const notices=createBrowserGameStatus({status:doc.createElement('p'),viewport:frame.viewport});notices.hide();
  const reports=createOddballzReports(doc,{t,win,storage:oddballzPreferenceStorage(win),area:frame.workspace,fetch,phase,notice:notices.show});
  const rows=bindOddballzReportRows(doc,reports,{changed:()=>syncOddballzMenubar(doc)});
  frame.start.addEventListener('click',()=>reports.breadcrumb('run'));
- return{...frame,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing};
+ return{...frame,phoneView,notice:notices.show,recovered:reports.recovered,fail:reports.fail,playing:rows.playing};
 }
 // The page's plain text of a failure, where no failure window can be made (showOddballzPlainFailure): the game, the
 // time, the browser, the page, and the error with its message, its stack and what caused it. Firefox's stack holds no
@@ -2217,7 +2223,7 @@ export async function mountOddballzPage(doc,options={}){
   if(!desktop)oddballzMostCreatures(options.fetch).then(value=>{most=value;});
   try{
    // toyCopies (toy-copies.js): the page's Shelf hands a toy out again while that toy is out.
-   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,
+   await mountOddballzPlaypen(doc,{...options,t,win,gesture:event??null,creatures:()=>most,toyCopies:true,recovered:frame.recovered,phoneView:frame.phoneView,
     onProgress:({files,bytes})=>{if(phase==='loading')showProgress(t('oddballz.progress.load',{done:files.done,count:files.count,loaded:(bytes.loaded/1048576).toFixed(1)}));},
     onFailure});
   }catch(error){

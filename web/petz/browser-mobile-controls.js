@@ -1,8 +1,9 @@
+import {createBrowserPhoneViewControls} from '../shared/browser-phone-view.js';
 // Page-owned touch controls; gameplay keeps its native left/right button semantics.
 // The bar sits outside the game (browser-mobile-layout.js places it below or beside it), so it never covers
 // the play area. Its labels cannot be selected, and a selected button and a held arrow are shown filled.
 const PRESSED={background:'#285b60',color:'#fff'},RELEASED={background:'',color:''};
-export function createBrowserMobileControls({container,controls,i18n,onArrow=null,onChange=null,onZoom=null,onSave=null,onBackUp=null}){
+export function createBrowserMobileControls({container,controls,i18n,onArrow=null,onChange=null,onZoom=null,onRoomMode=null,onZoomLevel=null,onSave=null,onBackUp=null}){
  const t=(key,fallback)=>i18n?.t(key)??fallback;
  const doc=container.ownerDocument,view=doc.defaultView,group=doc.createElement('div');let mode='interact';
  const press=(button,on)=>{button.setAttribute('aria-pressed',String(on));Object.assign(button.style,on?PRESSED:RELEASED);};
@@ -20,6 +21,7 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  let zoom=null;const zoomButton=onZoom?make(t('mobile.zoom','Zoom')):null;
  if(zoomButton){show(zoomButton,false);press(zoomButton,false);zoomButton.addEventListener('click',()=>onZoom());}
  function setZoom(value){value=value===null?null:Boolean(value);if(!zoomButton||value===zoom)return;const resized=(value===null)!==(zoom===null);zoom=value;show(zoomButton,zoom!==null);press(zoomButton,zoom===true);if(resized)onChange?.();}
+ const {setPhoneView}=createBrowserPhoneViewControls({parent:group,t,onRoomMode,onZoomLevel,onChange});
  // The menu bar's download and save icons (browser-back-up-now.js) are, in phone mode, these two 44-pixel buttons in that
  // order, each a picture span, on a line of their own ([data-mobile-files]) 12 pixels apart: a finger meant for one does
  // not press the other, and the two never wrap apart. They start hidden; the page names them, shows them and keeps their
@@ -93,5 +95,5 @@ export function createBrowserMobileControls({container,controls,i18n,onArrow=nul
  doc.addEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.addEventListener?.(type,finish,{capture:true});
  view?.addEventListener?.('blur',blur);view?.addEventListener?.('pagehide',blur);media?.addEventListener?.('change',visibility);
  controls.appendChild(group);setMode('interact');visibility();
- return{setMode,releaseArrows,setArrows,setZoom,setVisible,save,backUp,showFiles,get mode(){return mode;},get visible(){return shown();},get capable(){return capable();},dispose(){releaseArrows();view?.removeEventListener?.('blur',blur);view?.removeEventListener?.('pagehide',blur);doc.removeEventListener?.('visibilitychange',visibilityChanged);doc.removeEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.removeEventListener?.(type,finish,{capture:true});if(full)doc.removeEventListener('fullscreenchange',fullChanged);media?.removeEventListener?.('change',visibility);group.remove();container.removeAttribute('data-touch-mode');}};
+ return{setMode,releaseArrows,setArrows,setZoom,setPhoneView,setVisible,save,backUp,showFiles,get mode(){return mode;},get visible(){return shown();},get capable(){return capable();},dispose(){releaseArrows();view?.removeEventListener?.('blur',blur);view?.removeEventListener?.('pagehide',blur);doc.removeEventListener?.('visibilitychange',visibilityChanged);doc.removeEventListener?.('pointerdown',observe,{capture:true});for(const type of ['pointerup','pointercancel'])doc.removeEventListener?.(type,finish,{capture:true});if(full)doc.removeEventListener('fullscreenchange',fullChanged);media?.removeEventListener?.('change',visibility);group.remove();container.removeAttribute('data-touch-mode');}};
 }
