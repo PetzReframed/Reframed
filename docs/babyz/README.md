@@ -1,6 +1,6 @@
 # Babyz Nursery
 
-The Babyz tools prepare the Nursery, the Kitchen and the house's other five rooms from a locally supplied installation, each on its own page or all seven on one page that the player travels through. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount.
+The Babyz tools prepare the Nursery, the Kitchen and the house's other five rooms from a locally supplied installation, each on its own page or all seven on one page that the player travels through. The browser can animate and pick up one baby, keep the baby and the rooms' settings, back them up and restore them, and export a renamed save. A prepared room can also be served at `/babyz/` through an opt-in production mount. The [game chooser](../interface/page-and-windows.md#the-game-chooser) shows Babyz Reframed as a greyed Coming soon card, with no link or downloads, until the game is ready for public testing.
 
 - [Nursery resources, furnishings and toys](nursery.md) covers the inventory, filmstrips, placement records, sound, prop behavior, and how balls, lines, paint and textures are drawn.
 - [Baby poses, actions and saves](poses-and-saves.md) covers pickup, landing, appearance, identity and native save fields.

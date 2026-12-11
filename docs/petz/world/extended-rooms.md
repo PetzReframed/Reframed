@@ -8,6 +8,11 @@ The widescreen playfield measures 1920 × 1080 pixels. The original 1024 × 768 
 
 A desktop window that fits the original room shows it pixel for pixel. As the window gets smaller, it shows less of the two side extensions and the extra floor. Windows too small for the original room scale it down to fit. Phones fit the whole widescreen playfield when the option is enabled.
 
+The phone touch bar's **Scale to Screen** mode fits that complete playfield.
+**Native Room** temporarily uses the small-room layout and adapts its visible
+boundaries to the available screen area, without changing the saved widescreen
+preference. See [phone room views and zoom](../interface/touch-and-phone.md#phone-mode).
+
 ## Artwork and lighting
 
 The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms other than the Nursery and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Nursery and the Petz 4 Adoption Center, Circus, Snow Scene and Wild West, together with the Circus, Snow, Wild West and South Seas travel scenes, use complete paintings across the whole widescreen view, including their centers, so their surfaces remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.

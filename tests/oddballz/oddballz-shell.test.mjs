@@ -180,6 +180,7 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'local-files-runtime.js ../shared/browser-local-files-store-core.js','local-files-runtime.js ../shared/browser-local-files-core.js','local-files-runtime.js ../shared/browser-picture-keep.js',
    'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
    'name-tags.js ../shared/browser-name-tags.js','original-files.js ../shared/browser-game-files.js','original-files.js ../shared/browser-i18n.js',
+   'phone-view.js ../shared/browser-phone-view.js','phone-view.js ../shared/browser-stage-layout.js',
    'photo-gallery-data.js ../shared/browser-game-photo-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
    'photo-gallery-data.js ../shared/browser-picture-jxl.js','photo-gallery-data.js ../shared/browser-photo-encoding.js',
    'photo-library.js ../shared/browser-photo-library.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',

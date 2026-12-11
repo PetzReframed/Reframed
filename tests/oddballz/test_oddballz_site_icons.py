@@ -1,4 +1,5 @@
-"""The Oddballz page icons (web/oddballz/icons), made from the game's icon by tools/oddballz/make_site_icons.py.
+"""The Oddballz page icons (web/oddballz/icons), made from the game's icon by tools/oddballz/make_site_icons.py: the
+icon in the frame of the Petz Reframed site icon at 192 and 512 pixels, the icon alone at 32.
 
 The committed files are checked as they are (no assets needed). With the named asset tree present they are also made
 again from resources/oddballz/loader/icons/1.ico and compared pixel for pixel; without it that test is skipped.
@@ -8,7 +9,7 @@ import struct
 import unittest
 import zlib
 
-from tools.oddballz.make_site_icons import SOURCE, enlarged, icon_pixels, site_icons
+from tools.oddballz.make_site_icons import FRAME, SOURCE, framed, icon_pixels, site_icons
 
 ROOT = Path(__file__).resolve().parents[2]
 ICONS = ROOT / 'web' / 'oddballz' / 'icons'
@@ -52,19 +53,28 @@ class SiteIconTests(unittest.TestCase):
             self.assertEqual(rgba[4 * (32 * y + x):4 * (32 * y + x) + 4], bytes((4 * index, 8 * index, 16 * index, 255)), (x, y))
         for y in range(32):
             self.assertEqual(rgba[4 * (32 * y + 31 - y):4 * (32 * y + 31 - y) + 4], bytes(4), y)
-        self.assertEqual(enlarged(rgba, 1), rgba)
-        big = enlarged(rgba, 3)
-        self.assertEqual(len(big), 96 * 96 * 4)
-        self.assertEqual(big[4 * (96 * 17 + 14):4 * (96 * 17 + 14) + 4], rgba[4 * (32 * 5 + 4):4 * (32 * 5 + 4) + 4])
+        # In the frame: the icon's pixels in their own places, one clear pixel inside the frame's ring, the ring's outer
+        # black edge; enlarged, each pixel a whole square, the frame centred.
+        at = lambda data, width, x, y: data[4 * (width * y + x):4 * (width * y + x) + 4]
+        whole = framed(rgba, FRAME, 1)
+        self.assertEqual(len(whole), FRAME * FRAME * 4)
+        for x in range(32):
+            for y in range(32):
+                self.assertEqual(at(whole, FRAME, 6 + x, 6 + y), at(rgba, 32, x, y), (x, y))
+        self.assertEqual((at(whole, FRAME, 22, 0), at(whole, FRAME, 5, 22), at(whole, FRAME, 0, 0)), (bytes((0, 0, 0, 255)), bytes(4), bytes(4)))
+        big = framed(rgba, 192, 4)
+        self.assertEqual(len(big), 192 * 192 * 4)
+        self.assertEqual(at(big, 192, 8 + 4 * (6 + 4) + 3, 8 + 4 * (6 + 5) + 1), at(rgba, 32, 4, 5))
+        self.assertEqual(at(big, 192, 7, 96), bytes(4))
         for damaged in (b'', one_icon(lambda x, y: (0, 0))[:-1], one_icon(lambda x, y: (0, 0)).replace(struct.pack('<iiHH', 32, 64, 1, 4), struct.pack('<iiHH', 32, 64, 1, 8))):
             with self.assertRaises(ValueError):
                 icon_pixels(damaged)
 
-    def test_the_committed_icons_are_one_picture_at_two_sizes(self):
+    def test_the_committed_icons_are_one_picture_framed_and_alone(self):
         width, height, small = png_pixels((ICONS / 'icon-32.png').read_bytes())
         self.assertEqual((width, height), (32, 32))
-        self.assertEqual(png_pixels((ICONS / 'icon-192.png').read_bytes()), (192, 192, enlarged(small, 6)))
-        self.assertEqual(png_pixels((ICONS / 'icon-512.png').read_bytes()), (512, 512, enlarged(small, 16)))
+        self.assertEqual(png_pixels((ICONS / 'icon-192.png').read_bytes()), (192, 192, framed(small, 192, 4)))
+        self.assertEqual(png_pixels((ICONS / 'icon-512.png').read_bytes()), (512, 512, framed(small, 512, 11)))
         # Every pixel is one of the 16 colours, opaque, or clear; the picture has both.
         pixels = {small[i:i + 4] for i in range(0, len(small), 4)}
         self.assertTrue(bytes(4) in pixels and 2 < len(pixels) <= 17 and all(p[3] == 255 for p in pixels - {bytes(4)}))

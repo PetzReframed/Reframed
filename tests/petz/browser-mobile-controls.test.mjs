@@ -3,6 +3,20 @@ import {createBrowserMobileControls} from '../../web/petz/browser-mobile-control
 function dom(view){const doc=new EventTarget();Object.assign(doc,{defaultView:view,createElement(){const e=new EventTarget();Object.assign(e,{ownerDocument:doc,style:{},dataset:{},attrs:new Map(),children:[],setAttribute(k,v){this.attrs.set(k,v);},removeAttribute(k){this.attrs.delete(k);},appendChild(child){this.children.push(child);child.parent=this;},remove(){this.parent.children=this.parent.children.filter(c=>c!==this);},contains(node){return node===this||this.children.some(c=>c.contains(node));},closest(){return null;}});return e;}});return{doc,container:doc.createElement(),controls:doc.createElement()};}
 const fire=(doc,type,values={})=>{const e=new Event(type);const {target,...fields}=values;if(target)Object.defineProperty(e,'target',{value:target});Object.assign(e,fields);doc.dispatchEvent(e);};
 const press=(doc,pointerType)=>fire(doc,'pointerdown',{pointerType});
+
+test('phone room mode and zoom buttons show current state and offer bounded levels',()=>{
+ const p=dom(),modes=[],levels=[],api=createBrowserMobileControls({...p,onRoomMode:value=>modes.push(value),onZoomLevel:value=>levels.push(value)});
+ const group=p.controls.children[0],mode=group.children.find(e=>e.dataset.phoneRoomMode),row=group.children.find(e=>e.dataset.phoneZoom),[out,reset,up]=row.children;
+ assert.equal(mode.hidden,true);api.setPhoneView({mode:'fit',zoom:1});
+ assert.equal(mode.textContent,'Scale to Screen');assert.equal(out.disabled,true);assert.equal(reset.textContent,'100%');
+ mode.dispatchEvent(new Event('click'));up.dispatchEvent(new Event('click'));
+ api.setPhoneView({mode:'native',zoom:1.5});assert.equal(mode.attrs.get('aria-pressed'),'true');assert.equal(reset.textContent,'150%');
+ out.dispatchEvent(new Event('click'));up.dispatchEvent(new Event('click'));reset.dispatchEvent(new Event('click'));mode.dispatchEvent(new Event('click'));
+ assert.deepEqual(modes,['native','fit']);assert.deepEqual(levels,[1.25,1.25,2,1]);
+ api.setPhoneView({mode:'native',zoom:4});assert.equal(up.disabled,true);
+ api.setPhoneView({mode:'native',zoom:1,room:false});assert.equal(mode.hidden,true);assert.equal(row.hidden,false,'Playpen retains zoom controls');
+ api.setPhoneView(null);assert.equal(row.hidden,true);api.dispose();
+});
 test('the one Lift button arms and disarms the right button with a visible and accessible pressed state; disposal is reversible',()=>{
  const {container,controls}=dom();
  const api=createBrowserMobileControls({container,controls}),group=controls.children[0],[lift]=group.children;

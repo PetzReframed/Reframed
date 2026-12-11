@@ -28,8 +28,8 @@ const phonePanelWidth=space=>Math.min(PHONE_PANEL_WIDTH,space-2*PHONE_PANEL_MARG
 // (one row of 44-pixel buttons and its margins). On a device that can show the bar, a column beside the
 // game is used instead when that makes the game larger: a phone held sideways, where height is scarce.
 export const BROWSER_TOUCH_COLUMN=148;
-export function browserMobilePlacement(width,height,{bar=false,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width}={}){
- const under=Math.max(120,height-64),below={...browserMobileFit(width,under,shownHeight,stageWidth),side:false,availableHeight:under};
+export function browserMobilePlacement(width,height,{bar=false,barHeight=64,shownHeight=SHOWN_HEIGHT,stageWidth=BROWSER_GAME_AREA.width}={}){
+ const under=Math.max(120,height-barHeight),below={...browserMobileFit(width,under,shownHeight,stageWidth),side:false,availableHeight:under};
  if(!bar||width-BROWSER_TOUCH_COLUMN-8<1)return below;
  const full=Math.max(120,height-8),beside=browserMobileFit(width-BROWSER_TOUCH_COLUMN-8,full,shownHeight,stageWidth);
  return beside.scale>below.scale?{...beside,side:true,availableHeight:full}:below;
@@ -305,11 +305,11 @@ function photoDialog(dialog,width,height,menuRow,scale,style){
 // be magnified and whether it is.
 const MAIN_CLIENT='[data-native-window-class] > [role=menubar] + div',EDGE=28,EDGE_STEP=8;
 // onStage (the Petz Playpen): the space the page has for the stage may now ask for another stage than the game's.
-export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,onStage=null,extendedRoom=null}){
+export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null,onZoom=null,onRoomView=null,roomView=null,onStage=null,extendedRoom=null}){
  const doc=page.ownerDocument,view=doc.defaultView,saved=new Map();let gameTop=BROWSER_GAME_TOP,hostMenuHidden=false,desktopScene=null,disposed=false,scheduled=false,refreshing=false,state,zoom={scale:1,x:0,y:0},geometry=null,reported;
  // The Playpen's stage as the game applied it (the whole logical desktop), and a phone's space for the game as the last
  // phone arrangement measured it (width, and height below the viewport's top).
- let playpen=null,phoneArea=null,asked=null,observedBar=null,recheck=0;
+ let playpen=null,phoneArea=null,asked=null,observedBar=null,recheck=0,roomBasis=null,zoomLevel=1;
  // The game window's menu bar (its switch keeps data-room-menu-hidden on it, browser-application-window-platform.js).
  // In the Playpen its rows count as hidden only when the switch says so and the bar has no box: a bar that shows, with a
  // box of any height, never gives the stage its rows, whatever the switch's state says (so a stage never takes in the
@@ -342,7 +342,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  const remember=(node,key)=>{let values=saved.get(node);if(!values)saved.set(node,values=new Map());if(!values.has(key))values.set(key,node.style[key]);};
  const style=(node,values)=>{for(const [key,value]of Object.entries(values)){remember(node,key);node.style[key]=value;}};
  function restore(){for(const [node,values]of saved)for(const [key,value]of values)node.style[key]=value;saved.clear();}
- const report=value=>{if(value===reported)return;reported=value;onZoom?.(value);};
+ const report=value=>{if(value===null){roomBasis=null;zoomLevel=1;}onRoomView?.(value===null?null:{mode:roomView?.mode??'fit',room:!playpen,zoom:state?.zoomLevel??zoom.scale});if(value===reported)return;reported=value;onZoom?.(value);};
  // Magnified, the client becomes the window: its box is the shown part of the picture, scaled up about its
  // corner, and the picture inside it is scrolled to the shown part. Its on-screen rectangle is then exactly
  // the window, so nothing spills over the page, and the game's mapping of a pointer (the client rectangle,
@@ -358,12 +358,15 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    style(g.client,{right:'auto',bottom:'auto',width:shown.width/z+'px',height:shown.height/z+'px',transformOrigin:'0 0',transform:`scale(${z})`});
    g.client.scrollLeft=-shown.x/z;g.client.scrollTop=-shown.y/z;zoom={scale:z,x:-g.client.scrollLeft*z,y:-g.client.scrollTop*z};
    published=true;workspace.setAttribute('data-view-zoom',[z,zoom.x,zoom.y,g.left/state.scale,g.top/state.scale+gameTop,shown.width,shown.height].join(' '));
-  }else{for(const node of [g.client,...pictures])revert(node);zoom={scale:1,x:0,y:0};unpublish();}
-  state.zoom=z;if(g.arranged&&(g.arranged[0]!==shown.width||g.arranged[1]!==shown.height))queue();
+  }else{for(const node of [g.client,...pictures])revert(node);g.client.scrollLeft=0;g.client.scrollTop=0;zoom={scale:1,x:0,y:0};unpublish();}
+  state.zoom=z;state.zoomLevel=z/(g.base??1);zoomLevel=state.zoomLevel;
+  report(z>1);
+  if(g.arranged&&(g.arranged[0]!==shown.width||g.arranged[1]!==shown.height))queue();
  }
  // The unmagnified client's corner on screen now; the page may have scrolled since the last refresh.
  const corner=()=>{const v=viewport.getBoundingClientRect();return{left:v.left+geometry.left,top:v.top+geometry.top};};
- function zoomAt(scale,clientX,clientY){if(!geometry)return;const c=corner(),px=(clientX-c.left)/state.scale,py=(clientY-c.top)/state.scale,k=Math.min(geometry.max,Math.max(1,scale))/zoom.scale;zoom={scale:zoom.scale*k,x:px-(px-zoom.x)*k,y:py-(py-zoom.y)*k};applyZoom();report(zoom.scale>1);}
+ function zoomAt(scale,clientX,clientY){if(!geometry)return;const c=corner(),px=(clientX-c.left)/state.scale,py=(clientY-c.top)/state.scale,k=Math.min(geometry.max,Math.max(geometry.base??1,scale))/zoom.scale;zoom={scale:zoom.scale*k,x:px-(px-zoom.x)*k,y:py-(py-zoom.y)*k};applyZoom();report(zoom.scale>1);}
+ function setZoomLevel(value){if(!geometry||!Number.isFinite(value))return;const c=corner();zoomAt(Math.max(1,Math.min(4,value))*(geometry.base??1),c.left+geometry.width*state.scale/2,c.top+geometry.height*state.scale/2);}
  function panBy(dx,dy){if(!geometry)return false;const before=zoom;zoom={...zoom,x:zoom.x+dx/state.scale,y:zoom.y+dy/state.scale};applyZoom();return zoom.x!==before.x||zoom.y!==before.y;}
  function toggleZoom(){if(!geometry)return;if(zoom.scale>1){zoom={scale:1,x:0,y:0};applyZoom();report(false);return;}const c=corner();zoomAt(BROWSER_MOBILE_ZOOM_STEP,c.left+geometry.cw*state.scale/2,c.top+geometry.ch*state.scale/2);}
  // Two fingers on the picture belong to the view. The first finger's native press is cancelled with a pointercancel
@@ -395,7 +398,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // If a third contact replaces a pinch finger, start measuring the new
   // pair at its current positions. Lifting a finger does not move the view.
   if(fingers.size>=2){pinch=span();return;}
-  pinch=null;if(zoom.scale<1.05){zoom={scale:1,x:0,y:0};applyZoom();report(false);}
+  pinch=null;if(zoom.scale<(geometry?.base??1)*1.05)setZoomLevel(1);
  };
  function releaseGesture(){
   fingers.clear();pinch=null;
@@ -448,6 +451,8 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(pinched&&state)return state;
   // The viewport this arrangement is for (resized, below). Phone mode is known before the desktop styles come back.
   arranged={width,height,pinched};const phone=touchBar?.capable()===true;
+  const phoneRoom=Boolean(roomView&&phone&&width<1056&&!desktopScene&&!playpen);
+  extendedRoom?.setPhoneNative?.(phoneRoom&&roomView.mode==='native');
   if(desktopScene){
    if(state?.desktopScene&&state.width===desktopScene.width&&state.height===desktopScene.height)return state;
    restore();
@@ -475,13 +480,14 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    askStage();settleStage();
    return state;
   }
-  const shownHeight=(playpen?playpen.height:BROWSER_GAME_AREA.height)-gameTop,stageWidth=playpen?playpen.width:BROWSER_GAME_AREA.width;
+  const roomDesktop=phoneRoom?extendedRoom?.phoneDimensions?.():null;
+  const shownHeight=(playpen?playpen.height:roomDesktop?.height??BROWSER_GAME_AREA.height)-gameTop,stageWidth=playpen?playpen.width:roomDesktop?.width??BROWSER_GAME_AREA.width;
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_MENU_RESIZE__===true&&
      view.__REFRAMED_PETZ_SAVER_WINDOW__!==true&&roomMenuHidden!==hostMenuHidden&&!playpen){
    hostMenuHidden=roomMenuHidden;
    view.location.assign('/__desktop/menu/'+(roomMenuHidden?'hidden':'visible'));
   }
-  if(!playpen&&extendedRoom){
+  if(!playpen&&extendedRoom&&!phoneRoom){
    restore();
    const fit=extendedRoom.arrange({width,height,phone,style});
    if(fit){geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);state=fit;return state;}
@@ -516,15 +522,16 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // raised by the difference (lift) into room kept above the game, where it covers none of the game's picture.
   const mainBar=phone?workspace.querySelector(MAIN_CLIENT)?.previousElementSibling:null,barHeight=mainBar?.offsetHeight||0;
   const top=Math.max(0,viewport.getBoundingClientRect().top-(parseFloat(viewport.style.marginTop)||0)),availableWidth=Math.max(1,viewport.clientWidth);
-  let place=browserMobilePlacement(availableWidth,height-top,{bar:phone,shownHeight,stageWidth}),lift=barHeight*(1-place.scale);
-  if(lift>0){place=browserMobilePlacement(availableWidth,height-top-lift,{bar:phone,shownHeight,stageWidth});lift=barHeight*(1-place.scale);}
+  const reservedBar=phoneRoom?Math.max(64,(touchBar.element.offsetHeight||0)+20):64;
+  let place=browserMobilePlacement(availableWidth,height-top,{bar:phone,barHeight:reservedBar,shownHeight,stageWidth}),lift=barHeight*(1-place.scale);
+  if(lift>0){place=browserMobilePlacement(availableWidth,height-top-lift,{bar:phone,barHeight:reservedBar,shownHeight,stageWidth});lift=barHeight*(1-place.scale);}
   const {availableHeight,side}=place,fit={scale:place.scale,width:place.width,height:place.height};
   // The workspace is scaled and raised by its unshown rows; the viewport clips them at its top edge and nowhere
   // else, since menus, popups and dialogs may reach past the fitted game. In the Playpen it is the stage's size, fitted
   // the same way into the phone's space for the game (browserPhonePlaypenStage), with the touch bar where it is in rooms.
-  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',marginTop:lift+'px',clipPath:`inset(${-lift}px -100vmax -100vmax)`});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-gameTop}px)`,marginTop:'0',overflow:'visible',...(playpen?{width:playpen.width+'px',height:playpen.height+'px'}:{})});
+  state={mobile:true,...fit,side,zoom:1};style(viewport,{height:fit.height+'px',width:fit.width+'px',flex:'none',overflow:'visible',marginTop:lift+'px',clipPath:`inset(${-lift}px -100vmax -100vmax)`});style(workspace,{transformOrigin:'0 0',transform:`scale(${fit.scale}) translateY(${-gameTop}px)`,marginTop:'0',overflow:'visible',...(playpen?{width:playpen.width+'px',height:playpen.height+'px'}:roomDesktop?{width:roomDesktop.width+'px',height:roomDesktop.height+'px'}:{})});
   if(phone)phoneArea={width:availableWidth,height:height-top};
-  if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none'});}
+  if(side){style(page,{display:'flex',flexDirection:'row',alignItems:'flex-end',gap:'8px'});style(viewport,{marginBottom:'0'});style(touchBar.element,{width:BROWSER_TOUCH_COLUMN+'px',flex:'none',...(phoneRoom?{maxHeight:Math.max(44,height-top-8)+'px',overflowY:'auto'}:{})});}
   else if(phone){style(page,{display:'flex',flexDirection:'column',boxSizing:'border-box',minHeight:Math.max(0,height-Math.max(0,page.getBoundingClientRect().top))+'px'});style(touchBar.element,{marginTop:'auto'});}
   if(phone)style(doc.documentElement,{overscrollBehavior:'none'});
   // The room the page has for the game: beside the bar's column, or above the bar, whose rows past its first take their
@@ -532,7 +539,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // room as well, so none of them reaches over the bar. Without the stage (no game window yet, or none any more) the
   // bar's column lies against the fitted game, so the room beside it is as wide as the fitted game.
   const client=phone?workspace.querySelector(MAIN_CLIENT):null,staged=client?.clientWidth>0&&client.clientHeight>0;geometry=null;
-  const bar=phone&&!side?Math.max(0,(touchBar.element.offsetHeight||0)+20-64):0;
+  const bar=phone&&!side?Math.max(0,(touchBar.element.offsetHeight||0)+20-reservedBar):0;
   const roomWidth=Math.max(fit.width,side?(staged?availableWidth-BROWSER_TOUCH_COLUMN-8:0):availableWidth),roomHeight=Math.max(fit.height,availableHeight-bar+(phone&&!side&&!(touchBar.element.offsetHeight>0)?56:0)); //no touch bar on the page (before Play): its row is the pages' too
   // The magnified view: what the client measures unmagnified, and the room the page has for its window.
   if(staged){
@@ -540,8 +547,26 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    // The stage: the viewport is all the room the game has, dark where the fitted game does not reach, so the
    // magnified picture, a tall menu, a popup or a dialog is always inside the game's own area and never over the page.
    style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#16181a'});
-   geometry={client,cw:client.clientWidth,ch:client.clientHeight,left:c.left-v.left,top:c.top-v.top,aw:(roomWidth-(fit.width-c.width))/fit.scale,ah:(roomHeight-(fit.height-c.height))/fit.scale,max:Math.max(BROWSER_MOBILE_ZOOM_STEP,1.5/fit.scale)};applyZoom();geometry.arranged=[geometry.width,geometry.height];
-  }else{zoom={scale:1,x:0,y:0};unpublish();
+   geometry={client,cw:client.clientWidth,ch:client.clientHeight,left:c.left-v.left,top:c.top-v.top,aw:(roomWidth-(fit.width-c.width))/fit.scale,ah:(roomHeight-(fit.height-c.height))/fit.scale,max:Math.max(BROWSER_MOBILE_ZOOM_STEP,1.5/fit.scale)};
+   if(phoneRoom){
+    const g=geometry;
+    // Match the small-room crop's minimum client. The original picture is not stretched.
+    g.base=roomView.mode==='native'?Math.max(1,Math.min(1,g.aw*fit.scale/556,g.ah*fit.scale/390)/fit.scale):1;
+    g.max=g.base*4;
+    // Zoom is a camera control. Only the unzoomed phone layout changes gameplay boundaries.
+    const baseView=browserMobileZoomView({scale:g.base},g.cw,g.ch,g.aw,g.ah,g.max);
+    const left=Math.floor((g.cw-baseView.width/g.base)/2);
+    extendedRoom?.phoneViewport?.(roomView.mode==='native'?{
+     left,top:0,right:left+Math.floor(baseView.width/g.base),bottom:Math.floor(baseView.height/g.base),
+    }:null,fit.scale*g.base);
+    const basis=[roomView.mode,fit.scale,g.cw,g.ch,g.aw,g.ah].join(',');
+    if(basis!==roomBasis){
+     const z=g.base*zoomLevel,shown=browserMobileZoomView({scale:z},g.cw,g.ch,g.aw,g.ah,g.max);
+     zoom={scale:z,x:(shown.width-g.cw*z)/2,y:0};roomBasis=basis;
+    }
+   }
+   applyZoom();geometry.arranged=[geometry.width,geometry.height];
+  }else{zoom={scale:1,x:0,y:0};unpublish();if(phoneRoom)extendedRoom?.phoneViewport?.(null);
    // A page of the game shown before play (Welcome, the Intro pages) is taller than the fitted game: the game's own
    // backdrop colour fills the room behind it, so the page does not hang out of a short box.
    if(phone&&workspace.querySelector('[data-native-dialog-id="2000"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"]'))style(viewport,{width:roomWidth+'px',height:roomHeight+'px',background:'#285b60'});
@@ -601,6 +626,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  let arranged=null;const resized=()=>{const now=browserMobileViewport(view);if(arranged&&now.width===arranged.width&&now.height===arranged.height&&now.pinched===arranged.pinched)return;queue();};
  const mutation=new view.MutationObserver(queue);mutation.observe(workspace,{childList:true,subtree:true,attributes:true,attributeFilter:['data-room-menu-hidden','data-native-popup-layout']});
  const resize=typeof view.ResizeObserver==='function'?new view.ResizeObserver(queue):null;resize?.observe(viewport);
+ const unsubscribeRoom=roomView?.subscribe(()=>{releaseGesture();roomBasis=null;zoomLevel=1;zoom={scale:1,x:0,y:0};refresh();});
  view.addEventListener('resize',resized);view.visualViewport?.addEventListener('resize',resized);refresh();
  return{refresh,setDesktopScene(active,bounds){desktopScene=active?{width:bounds.right-bounds.left,height:bounds.bottom-bounds.top}:null;refresh();},
   // The Playpen's stage the game applied ({width, height} of the logical desktop), or null in a room. The desktop app
@@ -615,5 +641,5 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    playpen=next;asked=null;refresh();
   },
   // The Playpen's stage the page's space asks for now (the game's readViewport('playpen')).
-  playpenStage(){const {width,height}=wantedPlaypen();return{left:0,top:0,right:width,bottom:height};},toggleZoom,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
+  playpenStage(){const {width,height}=wantedPlaypen();return{left:0,top:0,right:width,bottom:height};},toggleZoom,setZoomLevel,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;unsubscribeRoom?.();mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
 }

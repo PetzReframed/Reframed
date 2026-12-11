@@ -234,7 +234,8 @@ class RouteTableTests(unittest.TestCase):
             self.assertIsNone(listed_file(root, 'manifest.json'))
 
     def test_every_chooser_and_oddballz_file_has_its_route(self):
-        files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
+        # The Babyz card's icon is the one file of web/babyz the chooser serves.
+        files = {path.relative_to(WEB_ROOT).as_posix() for folder in ('games', 'oddballz', 'babyz/icons') for path in (WEB_ROOT / folder).rglob('*') if path.is_file()}
         # Oddballz's dated changelog files are not served one by one: the server combines them at one address
         # (server/shared/changelog.py), which is answered only with the chooser on, as the page is.
         notes = {path.relative_to(WEB_ROOT).as_posix() for path in game_root('oddballz').iterdir()}

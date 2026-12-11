@@ -4,6 +4,33 @@
 
 The game chooser, the Oddballz page with its dialogs and Welcome page, Local Files, backup and restore, what is kept between visits and browser support.
 
+## Phone room views
+
+The phone toolbar offers **Scale to Screen**, **Native Room**, and zoom levels
+from 100% to 400%, using the same controls and preference code as Petz in
+[`browser-phone-view.js`](../../web/shared/browser-phone-view.js).
+The choice is saved in Oddballz's own preferences.
+
+Scale to Screen fits a complete 640 by 480 playpen, leaving space above the Shelf
+for returning a held creature to the funnel.
+Native Room adapts the playpen boundaries to the available area, retaining the
+original minimum size on smaller screens. Rotation updates that layout.
+Zoom changes the displayed canvas size without resizing the simulation or
+allocating a larger game framebuffer.
+
+When zoomed in, **Move View** allows touch scrolling across the playpen.
+Turn it off to interact again. Oddballz retains its ordinary two-finger lift
+gesture. Changing the view releases held gameplay input before moving the
+canvas. The toolbar sits below the stage and is hidden on desktop layouts.
+
+Focused component checks cover modes, zoom, saved preferences, rotation,
+input cancellation and projection through a scrolled canvas in
+[`oddballz-phone-view.test.mjs`](../../tests/oddballz/oddballz-phone-view.test.mjs)
+and [`oddballz-page-input.test.mjs`](../../tests/oddballz/oddballz-page-input.test.mjs).
+Hosted browser checks also cover fitted-view geometry, touch lifting and funnel
+return, saved-profile reload, and menu bounds. Physical-phone acceptance and
+browser coverage of switching modes and zoom levels remain pending.
+
 ## Desktop egg profiles
 
 The desktop playpen reads and writes `Profiles/Oddballz.json` in its resource folder. It uses the same format as `Oddballz/Game/saved.json` inside a backup. One checkpoint can update several eggs, their learned behaviors, coats and the shared tray together. The desktop app replaces the file in a single write and checks its revision so a concurrent external edit is preserved. Close the game before making edits for the next visit.
@@ -248,11 +275,16 @@ page opens the database, writes its version record and reads it back. Petz 5's r
 names, and the Oddballz reset removes only them: see
 [Oddballz keeps its own data](#oddballz-keeps-its-own-data). The playpen saves creature profiles, tray state, Egg Info edits and camera photos in Oddballz browser storage.
 
-**Icons.** `web/oddballz/icons/` holds `icon-32.png`, `icon-192.png` and `favicon.ico`, written by
+**Icons.** `web/oddballz/icons/` holds `icon-32.png`, `icon-192.png`, `icon-512.png` and `favicon.ico`, written by
 `python tools/oddballz/make_site_icons.py` from `resources/oddballz/loader/icons/1.ico`, the icon of `ODDBALLZ.EXE`
-(32 by 32 pixels, 16 colours, with its transparency mask; the program's two icons are the same picture). Nothing is
-redrawn: the small file holds the icon's pixels, the large one the same pixels six times as large, the `.ico` the
-small PNG. They are committed web files, as Petz 5's site icons in `web/icons/` are (written by
+(32 by 32 pixels, 16 colours, with its transparency mask; the program's two icons are the same picture). Nothing of
+the icon is redrawn. The large files put it in the frame of Petz Reframed's site icon, so the chooser's icons are one
+family: the frame's function in `tools/petz/make_site_icons.py`, drawn 44 pixels wide where Petz's is 40 around its
+28-pixel paw (the same ring, one clear pixel, then the icon's 32 pixels in their own places), four times as large in
+`icon-192.png` and eleven times in `icon-512.png`, without smoothing. At 32 pixels the frame has no room around the
+icon at its own size, so `icon-32.png` holds the icon's pixels alone and the `.ico` that PNG. The desktop installers
+take `icon-512.png` and `favicon.ico` (`desktop/oddballz.conf.json`); `desktop/icons/oddballz.icns`, the macOS icon,
+is a file of its own that the tool does not write. They are committed web files, as Petz 5's site icons in `web/icons/` are (written by
 `tools/petz/make_site_icons.py`), because a browser needs PNG or ICO for a page icon and the asset tree is not in the
 image. The asset tree itself keeps icons as `.ico` files, not as JPEG XL.
 
@@ -1641,5 +1673,6 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 
 ## Bugs
 
+- [Fitted phone views need space above the funnel](bugs/port/fitted-phone-view-funnel-clearance.md)
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
 - [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)

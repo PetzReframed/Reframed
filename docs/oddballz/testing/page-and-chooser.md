@@ -31,6 +31,7 @@ only `web/`, the servers, the tools and the test files, nothing fails.
 | `python -m unittest tests.shared.test_game_chooser` | `web/` only |
 | `python -m unittest tests.oddballz.test_oddballz_bundle` | `resources/oddballz/` for all but the refusal case |
 | `python -m unittest tests.oddballz.test_oddballz_site_icons` | `resources/oddballz/` for the comparison with the game's icon |
+| `python -m unittest tests.babyz.test_babyz_site_icons` | `BABYZ_GAME_DIR` for the comparison with the icon of `Babyz.exe` |
 | `node --test tests/shared/game-chooser.test.mjs tests/oddballz/oddballz-shell.test.mjs` | `web/` only |
 | `node --test tests/oddballz/oddballz-playpen.test.mjs` | `resources/oddballz/` and the project's Python for the cases on the tree's bundle |
 | `node --test tests/oddballz/oddballz-ballz.test.mjs` | `resources/oddballz/` for the cases on the tree (one of them also the project's Python) |
@@ -96,11 +97,17 @@ The files have grown with the game since; the later cases are described with the
   a folder that is not a tree is refused with nothing written.
 - **`tests.oddballz.test_oddballz_site_icons`** decodes an icon made in the test (16
   colours, a diagonal of clear pixels) and refuses damaged ones; checks that the
-  committed files are one picture at two sizes with the small PNG inside the
-  `.ico`; and, with the tree, makes the files again from the game's icon and
-  compares the pixels.
+  icon in the frame keeps its pixels in their places inside the frame's ring and
+  clear pixel, at its own size and enlarged; checks that the committed large files
+  are the small one in the frame, with the small PNG inside the `.ico`; and, with
+  the tree, makes the files again from the game's icon and compares the pixels.
+  **`tests.babyz.test_babyz_site_icons`** does the same for `web/babyz/icons/`
+  with an icon of 256 colours made in the test, and compares with the icon of
+  `Babyz.exe` when `BABYZ_GAME_DIR` names an installation.
 - **`tests/shared/game-chooser.test.mjs`** reads the chooser's files: two links in
-  order with icon and name, a named navigation list, no control with a tab
+  order with icon and name, the greyed Babyz card after them (a group marked
+  `aria-disabled`, its icon, name and Coming soon label, no link, no download and
+  no play label), three columns in the style sheet, a named navigation list, no control with a tab
   index, no address outside the site, nothing inline, the focus ring and the
   wrapping rule in the style sheet, the same link-preview tags as Petz 5's
   page, the texts equal to the catalog's, and a query going on to the Petz 5
@@ -313,13 +320,17 @@ part runs at 1280 by 800 and as a phone (390 by 844, touch).
 
 Chooser on:
 
-- `/games/` shows the two tiles: cream squares (160 pixels at the desktop size,
-  140 on the phone) with rounded corners and a shadow on the teal page, side by
-  side, the 192-pixel icons loaded and centred, nothing to scroll in either
+- `/games/` shows the two tiles and the greyed Babyz card, in one row at the
+  desktop size and stacked on the phone, every name inside its card, the
+  192-pixel icons loaded and centred, nothing to scroll in either
   direction, the page cross-origin isolated, no console or script error (an
   inline style or script refused by the Content-Security-Policy would be one).
+- The Babyz card: a group named "Babyz Reframed Coming soon" with
+  `aria-disabled="true"`, its tile grey (`grayscale(1)`), its 192-pixel icon
+  loaded, no link, download or other control inside it, and no focus.
 - Desktop: Tab focuses the Petz 5 tile, then the Oddballz tile, each with the
-  3-pixel ring; Enter opens Oddballz. Phone: the tiles are tapped.
+  3-pixel ring, and one more Tab past the last installer does not reach the Babyz
+  card; Enter opens Oddballz. Phone: the tiles are tapped.
 - `/oddballz/`, titled "Oddballz Reframed", shows no development status (no "Oddballz is being built." and no
   milestone line) and marks its game window `data-storage="ready"`; the browser's own IndexedDB then holds
   `oddballz.game.v1` with the version record and no Petz 5 name.

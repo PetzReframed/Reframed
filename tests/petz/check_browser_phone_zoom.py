@@ -1,6 +1,6 @@
 """Phone mode: one Lift button, the bar at the bottom of the screen, and the magnified game view.
 
-On an upright phone (390x844, touch) during play: the bar holds Lift and Zoom
+On an upright phone (390x844, touch) during play: the bar holds Lift, room mode and zoom controls
 (and Full screen where the browser offers it), lies at the bottom of the screen
 and never over the game. The game's area (the stage) reaches from the top of
 the screen to the bar, dark below the fitted game, and the Go To popup opens
@@ -14,11 +14,11 @@ are. A tap in the magnified view reaches the game at the native point that is
 shown under the finger (computed here from the unmagnified client rectangle
 and the picture's scale and scroll offset, and compared with the cursor
 position the game is given).
-The Zoom button steps between the whole room and the magnified view. A finger
+Zoom In steps through magnification levels and Reset Zoom restores 100%. A finger
 held near the window's edge moves the view and the game's cursor with it. An
 armed Lift survives a pinch. Sideways (844x390) the window grows sideways and
 the bar's column stays on screen. On a wide desktop page with a touchscreen
-there is no Zoom button and two fingers do nothing to the picture.
+there are no room-view controls and two fingers do nothing to the picture.
 Chromium emulation with CDP touch events; no physical device.
 """
 import sys
@@ -72,10 +72,10 @@ def tapped(page,fingers,base,row,x,y):
 def phone(browser,origin,runtime,out,result):
  context=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True);page,errors,poll,tick=start(context,origin,runtime);fingers=Fingers(context,page)
  fingers.tap(2,2);page.wait_for_timeout(700);base=page.evaluate(VIEW);result['fitted']=base
- names=[b['text'] for b in base['buttons']];assert names[:2]==['Lift / right-click','Zoom'] and 'Interact' not in names and 'Arrow keys' not in names,names
+ names=[b['text'] for b in base['buttons']];assert names[:2]==['Lift / right-click','Scale to Screen'] and 'Interact' not in names and 'Arrow keys' not in names,names
  g,v=base['group'],base['viewport'];assert base['zoom']==1 and g[1]>=v[3] and 844-70<=g[3]<=844 and base['scroll']==[390,844] and base['overscroll']=='none',base
  # The stage: the game's area reaches from the top of the screen down to the bar, dark below the fitted game.
- assert v[3]-v[1]>700 and g[1]-v[3]<=24 and base['stage']=='rgb(22, 24, 26)',base
+ assert v[3]-v[1]>500 and g[1]-v[3]<=24 and base['stage']=='rgb(22, 24, 26)',base
  # A popup the game opens (the Go To list) lies wholly inside the stage, not over the page.
  c=base['client'];fingers.tap(c[0]+506*base['fit'],c[1]+300*base['fit']);popup=page.locator('[data-native-popup]').first;popup.wait_for(state='visible',timeout=5000);p=popup.bounding_box();result['popup']=p
  assert p['x']>=v[0]-0.5 and p['y']>=v[1]-0.5 and p['x']+p['width']<=v[2]+0.5 and p['y']+p['height']<=v[3]+0.5,[p,v];page.screenshot(path=str(out/'phone-popup.png'));page.keyboard.press('Escape');popup.wait_for(state='detached',timeout=5000)
@@ -100,7 +100,7 @@ def phone(browser,origin,runtime,out,result):
  fingers.send('touchStart',[(1,mid[0]-30,mid[1]),(2,mid[0]+30,mid[1])]);page.wait_for_timeout(150);result['pressAfterSecondFinger']=native(page,DOWN);assert result['pressAfterSecondFinger'] is False
  for i in range(1,7):fingers.send('touchMove',[(1,mid[0]-30-12*i,mid[1]),(2,mid[0]+30+12*i,mid[1])])
  fingers.send('touchEnd',[]);page.wait_for_timeout(300);row=page.evaluate(VIEW);result['pinched']=row
- assert row['zoom']>2 and row['buttons'][1]['pressed']=='true',row
+ assert row['zoom']>2,row
  g,v,c=row['group'],row['viewport'],row['client'];assert c[3]-c[1]>base['client'][3]-base['client'][1]+100 and c[3]<=v[3]+0.5 and row['viewport']==base['viewport'] and g[1]>=v[3]-0.5 and g[3]<=844 and row['scroll']==[390,844],row  # taller window inside the stage, bar still below it and on screen
  assert row['menubar']==base['menubar'],[row['menubar'],base['menubar']]  # the menu bar did not move
  page.screenshot(path=str(out/'phone-zoomed.png'))
@@ -113,23 +113,36 @@ def phone(browser,origin,runtime,out,result):
  # A finger holding near the window's right edge moves the view that way, and the game's cursor with it.
  before=page.evaluate(VIEW);v=before['viewport'];x,y=v[2]-10,v[1]+300;fingers.send('touchStart',[(1,x,y)]);fingers.send('touchMove',[(1,x+1,y)]);page.wait_for_timeout(1500);row=page.evaluate(VIEW);last=native(page,CURSOR);fingers.send('touchEnd',[]);page.wait_for_timeout(150);want=shown_native(base,row,x+1,y)
  result['edge']={'before':before['offset'],'after':row['offset'],'cursor':last,'want':want};assert row['offset'][0]<before['offset'][0]-20 and abs(last['x']-want[0]-origin_x)<=2 and abs(last['y']-want[1]-origin_y)<=2,result['edge']
- # The Zoom button returns to the whole room and magnifies again.
- zoom=page.get_by_role('button',name='Zoom',exact=True);zoom.tap();page.wait_for_timeout(200);row=page.evaluate(VIEW);assert row['zoom']==1 and row['viewport']==base['viewport'] and row['buttons'][1]['pressed']=='false',row
+ # Reset returns to the whole room; three positive steps select 200%.
+ reset=page.get_by_role('button',name='Reset Zoom',exact=True);zoom=page.get_by_role('button',name='Zoom In',exact=True);reset.tap();page.wait_for_timeout(200);row=page.evaluate(VIEW);assert row['zoom']==1 and row['viewport']==base['viewport'],row
  agrees(tapped(page,fingers,base,row,mid[0]+10,mid[1]+10))
- zoom.tap();page.wait_for_timeout(200);row=page.evaluate(VIEW);result['buttonZoom']=row;assert row['zoom']==2 and row['buttons'][1]['pressed']=='true',row
+ for _ in range(3):zoom.tap()
+ page.wait_for_timeout(200);row=page.evaluate(VIEW);result['buttonZoom']=row;assert row['zoom']==2,row
  # An armed Lift is not used up by a pinch.
  lift.tap();fingers.pinch((180,300),(240,300),(170,300),(250,300));row=page.evaluate(VIEW);assert row['mode']=='lift',row;lift.tap()
  # A menu still opens from the unmoved menu bar, with 44-pixel rows.
  page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).tap();page.get_by_role('menu').last.wait_for(state='visible');page.screenshot(path=str(out/'phone-zoomed-menu.png'));page.keyboard.press('Escape')
  # Sideways: the window grows sideways, the column stays on screen.
- zoom.tap();page.set_viewport_size({'width':844,'height':390});page.wait_for_timeout(500);wide=page.evaluate(VIEW);assert wide['zoom']==1,wide
- zoom.tap();page.wait_for_timeout(300);row=page.evaluate(VIEW);result['sideways']=row;g,v=row['group'],row['viewport']
+ reset.tap();page.set_viewport_size({'width':844,'height':390});page.wait_for_timeout(500);wide=page.evaluate(VIEW);assert wide['zoom']==1,wide
+ for _ in range(3):zoom.tap()
+ page.wait_for_timeout(300);row=page.evaluate(VIEW);result['sideways']=row;g,v=row['group'],row['viewport']
  c=row['client'];assert row['zoom']==2 and c[2]-c[0]>wide['client'][2]-wide['client'][0]+50 and c[2]<=v[2]+0.5 and g[0]>=v[2]-0.5 and g[2]<=844 and g[3]<=390 and row['scroll'][0]<=844,row
- page.screenshot(path=str(out/'sideways-zoomed.png'));assert not errors,errors;context.close()
+ page.screenshot(path=str(out/'sideways-zoomed.png'))
+ # Native Room uses the small room's adaptive boundaries and resets the camera.
+ reset.tap();page.get_by_role('button',name='Scale to Screen',exact=True).tap();page.wait_for_timeout(600)
+ native_view=page.evaluate(VIEW);result['nativeLandscape']=native_view
+ assert page.get_by_role('button',name='Native Room',exact=True).get_attribute('aria-pressed')=='true'
+ page.set_viewport_size({'width':390,'height':844});page.wait_for_timeout(600);portrait=page.evaluate(VIEW);result['nativePortrait']=portrait
+ assert portrait['zoom']>1 and portrait['offset'][0]<0,portrait
+ assert portrait['group'][3]<=844 and portrait['scroll']==[390,844],portrait
+ page.screenshot(path=str(out/'native-portrait.png'))
+ page.get_by_role('button',name='Native Room',exact=True).tap();page.wait_for_timeout(600);restored=page.evaluate(VIEW)
+ assert restored['zoom']==1 and restored['offset']==[0,0],restored
+ assert not errors,errors;context.close()
 
 def desktop(browser,origin,runtime,out,result):
  context=browser.new_context(viewport={'width':1200,'height':900},has_touch=True);page,errors,poll,tick=start(context,origin,runtime);fingers=Fingers(context,page)
- fingers.tap(600,400);page.wait_for_timeout(700);base=page.evaluate(VIEW);names=[b['text'] for b in base['buttons']];assert 'Zoom' not in names and names[0]=='Lift / right-click',names
+ fingers.tap(600,400);page.wait_for_timeout(700);base=page.evaluate(VIEW);names=[b['text'] for b in base['buttons']];assert 'Scale to Screen' not in names and 'Native Room' not in names and names[0]=='Lift / right-click',names
  fingers.pinch((560,400),(640,400),(460,400),(740,400));row=page.evaluate(VIEW);result['desktopTouchscreen']=row
  assert row['zoom']==1 and row['client']==base['client'] and row['viewport']==base['viewport'] and row['overscroll']!='none',row
  assert not errors,errors;context.close()

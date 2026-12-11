@@ -146,7 +146,7 @@ def game_picture(page,fingers,size,out):
  for i in range(1,7):fingers.send('touchMove',[(1,mid[0]-30-10*i,mid[1]),(2,mid[0]+30+10*i,mid[1])]);page.wait_for_timeout(40)
  fingers.send('touchEnd',[]);page.wait_for_timeout(300);row['pinched']=zoom();page.screenshot(path=str(out/f"{size[0]}x{size[1]}-pinched.png"))
  assert row['pinched']>1.5,(size,'two fingers did not magnify the picture',row)
- page.get_by_role('button',name='Zoom',exact=True).tap();page.wait_for_timeout(300);row['unzoomed']=zoom();assert row['unzoomed']==1,row
+ page.get_by_role('button',name='Reset Zoom',exact=True).tap();page.wait_for_timeout(300);row['unzoomed']=zoom();assert row['unzoomed']==1,row
  # The wheel over the picture is the game's WM_MOUSEWHEEL and does not reach the page.
  seen=len(native(page,WHEEL_PROBE));page.evaluate("()=>{window.panelScroll.wheels.length=0;}")
  page.mouse.move(*mid);page.mouse.wheel(0,100);page.wait_for_timeout(500)

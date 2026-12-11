@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Reframed</title>
-  <meta name="description" content="Play Petz Reframed and Oddballz in your browser or download them for your desktop.">
+  <meta name="description" content="Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Reframed">
   <meta property="og:title" content="Reframed">
-  <meta property="og:description" content="Play Petz Reframed and Oddballz in your browser or download them for your desktop.">
+  <meta property="og:description" content="Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.">
   <meta property="og:image" content="/icons/icon-512.png">
   <meta property="og:image:type" content="image/png">
   <meta property="og:image:width" content="512">
@@ -40,7 +40,7 @@
           </div>
         </li>
         <li>
-          <a href="/oddballz/" data-game="oddballz"><span class="tile"><img src="/oddballz/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="oddballz-name">Oddballz</span><span class="play"><span data-i18n="chooser.play">Play in browser</span><span aria-hidden="true">&#8599;</span></span></span></a>
+          <a href="/oddballz/" data-game="oddballz"><span class="tile"><img src="/oddballz/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="oddballz-name">Oddballz Reframed</span><span class="play"><span data-i18n="chooser.play">Play in browser</span><span aria-hidden="true">&#8599;</span></span></span></a>
           <div class="downloads">
             <span id="oddballz-download" data-i18n="chooser.download">Download</span>
             <div class="platforms">
@@ -49,6 +49,14 @@
               <a id="oddballz-linux" aria-labelledby="oddballz-download oddballz-name oddballz-linux" href="https://github.com/PetzReframed/Reframed/releases/latest/download/Oddballz-Reframed-linux-x64.deb">Linux</a>
             </div>
           </div>
+        </li>
+        <!-- Babyz Reframed is greyed until the game is ready for public testing: no link and no downloads. To make it
+             playable, give it the form of the Oddballz card: the group becomes a link to /babyz/ that keeps data-game
+             (without role, aria-labelledby and aria-disabled), the Coming soon label becomes the chooser.play label
+             with its arrow, a downloads block follows with the Babyz-Reframed release files, and the card loses the
+             class soon. -->
+        <li class="soon">
+          <div data-game="babyz" role="group" aria-labelledby="babyz-name babyz-soon" aria-disabled="true"><span class="tile"><img src="/babyz/icons/icon-192.png" alt="" width="96" height="96"></span><span class="card-heading"><span class="name" id="babyz-name">Babyz Reframed</span><span class="soon-label" id="babyz-soon" data-i18n="chooser.soon">Coming soon</span></span></div>
         </li>
       </ul>
     </nav>
