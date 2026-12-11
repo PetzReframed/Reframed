@@ -194,9 +194,13 @@ function housePage({art = true, name = BABY} = {}) {
 }
 
 // Waits at least one turn of the event loop, so that the command before has ended, and until the page reaches a state.
+// The wait is bounded by time rather than by a count of turns: a page's photo is drawn after the picture keeper's
+// timer turns (setTimeout) and SHA-256 digests in Node's thread pool, which a busy machine delays past any fixed number
+// of turns while the turns themselves pass in a few milliseconds.
+const SETTLE_MS = 10000;
 const settle = async (until = () => true) => {
-  let turns = 0;
-  do await new Promise(resolve => setImmediate(resolve)); while (!until() && ++turns < 400);
+  const end = Date.now() + SETTLE_MS;
+  do await new Promise(resolve => setImmediate(resolve)); while (!until() && Date.now() < end);
   assert.ok(until(), "the page did not reach the state awaited");
 };
 // Pages with captions 1, 2, … and no photo.

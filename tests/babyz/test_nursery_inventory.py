@@ -25,8 +25,8 @@ from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_
                                         saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
-from tools.babyz.pose_preview import (added_ball, entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset,
-                                      moved_pose_balls)
+from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
+                                      entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
 from tools.babyz.pose_lines import PoseLine, base_polygons, room_primitives, room_shapes
 from tools.babyz.pose_tears import attached_position
@@ -1041,6 +1041,11 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(layered_actions(sources), {
             "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
             "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+        # The bite from the hand, action 344, comes with them when the scripts hold it.
+        actions[344] = Action(344, 1, 1, (), (1,))
+        self.assertEqual(layered_actions(sources)["hand-bite"],
+                         (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))))
+        del actions[344]
         # Another command, or a missing action, leaves all of them out.
         actions[341] = Action(341, 1, 1, (), (5,))
         self.assertEqual(layered_actions(sources), {})
@@ -1081,6 +1086,11 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(html.count('document.addEventListener("babyz-baby-voice", event => {\n  if (navigator.'
                                     'userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, '
                                     'event.detail);\n});'), 1)
+        # Its other soundPlay commands, the poop's farts among them, play from the same bank through its one listener,
+        # so a page that holds the pose view (the house page, the Kitchen, the Nursery, a room) plays each once.
+        self.assertEqual(html.count('document.addEventListener("babyz-script-sound", event => playFoley('
+                                    'heldSounds.script ?? {}, event.detail));'), 1)
+        self.assertEqual(html.count(SCRIPT_SOUND_LISTENER), 1)
 
     def test_baby_entry_pose_view_draws_source_frames_with_shared_bounds(self):
         self.write_entry_animation_fixture()
@@ -1088,6 +1098,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertIn('id="pose-play"', html)
         self.assertIn("bindEntryPlayback(document)", html)
         self.assertNotIn("babyz-baby-voice", html)
+        self.assertNotIn(SCRIPT_SOUND_LISTENER, html)
         svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
         self.assertEqual(svg.get("viewBox"), "-49 -4 49 16")
         first, second = list(svg)

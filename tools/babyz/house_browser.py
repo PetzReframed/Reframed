@@ -254,8 +254,8 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     one pose view and one set of storage controls. With `songs` the Family Room plays its records. With `voice` the
     page carries the game's voice words (voice_words.py)."""
     rooms = []
-    # The Kitchen comes first: its pose view also holds the high chair's frames and the Nursery's crib's, and every
-    # room shows that one.
+    # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
+    # Closet's changing table's, and every room shows that one.
     write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)

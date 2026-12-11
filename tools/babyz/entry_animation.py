@@ -165,6 +165,22 @@ POOP_METASCRIPTS = (360, 661, 362, 13)
 POOP_GROUPS = (("poop-sit-", (645, 662), 3), ("poop-642-", (642,), 2), ("poop-64-", (64,), 13))
 POOP_TRANSITION = 287
 POOP_LAYERED = (21, 109, 361)
+# The cry (babyz/autonomous-play.md#crying-on-the-pages). BabyPlanCry plays metascript 358 through PlayScript3, action
+# 390 or 391 while the crying sound is 105 or 107, and metascript 347 for an offered sprite (VA 0x56a04d,
+# 0x56a21b-0x56a245, 0x56a35a). Metascript 358 plays action 2 and, in its third script, action 691 from state 3 to 71
+# and action 692 in state 71, and metascript 347 actions 280 and 285 in state 3. Their metascripts 12, 50 and 348 only
+# aim fudgers. Each row gives an action, its states and the group of each of its scripts: the first two scripts of
+# action 280 show the same frames, and so do its third and fourth. BuildTransition takes the baby from state 71 back
+# to 3 with the transition of CRY_TRANSITION. Action 390's groups join where the follow-up's do not hold them. With
+# action 347 the plan asks for sound type PickFrom4(6, 21, 1, 8) (VA 0x56a08a), the vocal actions 108, 112, 118 and
+# 109 (RequestBabyVocalization, VA 0x434d05), of which 112 is the baby's voice already.
+CRY_METASCRIPTS = (358, 347, 50, 348)
+CRY_GROUPS = ((691, 3, 71, ("cry-691-",)), (692, 71, 71, ("cry-692-",)), (391, 3, 3, ("cry-391-",)),
+              (280, 3, 3, ("cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2-", "cry-280-4-")),
+              (285, 3, 3, ("cry-285-",)))
+CRY_SOBS = (390, 3, 3, ("cry-390-0-", "cry-390-1-"))
+CRY_TRANSITION = ("cry-71-3-", 71, 3)
+CRY_REQUESTS = (108, 118, 109)
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
 # through the metascripts 566, 572 to 575, 577 and 628, whose first scripts play them (VA 0x5c7fff, 0x5649c3, 0x53e9c8).
@@ -190,6 +206,18 @@ SLEEP_CUES = (0, 9, 24)
 # A frame of a crib group ending in one of these states is lifted with that lift, and any other with action 17.
 CRIB_LIFTS = {4: "crib-lift-sit-", 23: "crib-lift-back-", 49: "crib-lift-back-", 27: "crib-lift-tummy-",
               50: "crib-lift-tummy-"}
+# The Clothes Closet's changing table (babyz/clothing.md#the-changing-table), in the order of CHAIR_GROUPS:
+# BabyStateDroppedOntoTableCouch pushes the ledge's action 431, from the held state 6 to state 27, and
+# BabyStateChangingTable pushes 356 on entry, then 582, 356 or 428, and 441 as the diaper comes off or goes on
+# (VA 0x5c4a7b, 0x5c4a8e-0x5c4aeb, 0x5c4c71). Action 582 plays in state 58 behind the transitions from state 27 and back,
+# and has three scripts. GetNearestActionForCorePose lifts a baby in state 27 or 58 with action 429 (VA 0x5942ad). A row
+# that a crib group already plays is left out for it.
+TABLE_GROUPS = (
+    ("table-drop-", 431, 6, 27), ("table-stretch-", 356, 27, 27), ("table-428-", 428, 27, 27),
+    ("table-441-", 441, 27, 27), ("table-27-58-", None, 27, 58), ("table-582-0-", 582, 58, 58, 0),
+    ("table-582-1-", 582, 58, 58, 1), ("table-582-2-", 582, 58, 58, 2), ("table-58-27-", None, 58, 27),
+    ("table-lift-", 429, 27, 6),
+)
 
 
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
@@ -198,6 +226,9 @@ SPOON_GROUPS = (("spoon-bite-", 443, 42, 42),)
 # The actions the baby plays on its layer while it eats from the spoon: the bite (PushLayeredScript(343),
 # VA 0x5a01e2), each chew (341) and the swallow (342) (BabySprite::HandleVocalization, VA 0x434107-0x434129).
 LAYERED_ACTIONS = (("bite", 343), ("chew", 341), ("swallow", 342))
+# A bite of a treat from the hand pushes action 344 on the layer in place of 343 (PushLayeredScript(344),
+# VA 0x5a0311, babyz/feeding.md#a-treat-from-the-hand).
+HAND_BITE = ("hand-bite", 344)
 
 
 def layered_action(action_id, sources):
@@ -229,9 +260,14 @@ def script_layer(script):
 
 
 def layered_actions(sources):
-    """The spoon's layered actions by name, or nothing when one of them holds a command the page does not count."""
+    """The spoon's layered actions by name, or nothing when one of them holds a command the page does not count, and
+    with them the bite from the hand when the scripts hold it."""
     found = {name: layered_action(action_id, sources) for name, action_id in LAYERED_ACTIONS}
-    return found if all(found.values()) else {}
+    if not all(found.values()):
+        return {}
+    name, action_id = HAND_BITE
+    hand = layered_action(action_id, sources)
+    return {**found, name: hand} if hand else found
 
 
 def vocal_actions(sources, actions=VOCAL_ACTIONS):
@@ -303,12 +339,25 @@ def idle_groups(sources, master, crib_groups):
     return groups, actions, lifts
 
 
-def frame_events(action_id, sources, start_state, end_state, variant=0):
+def table_groups(sources, master, crib_groups):
+    """The changing table's groups as chair_frames gives them and the groups of each action's scripts by action ID, with
+    a crib group's prefix for a row that a crib group plays, or nothing when one of them stops before its end."""
+    crib = {tuple(row[1:]): row[0] for row in CRIB_GROUPS if row[0] in crib_groups}
+    groups = chair_frames(sources, master, [row for row in TABLE_GROUPS if tuple(row[1:]) not in crib])
+    actions = {}
+    for prefix, action_id, *rest in TABLE_GROUPS if groups else ():
+        if action_id is not None:
+            actions.setdefault(str(action_id), []).append(crib.get((action_id, *rest), prefix))
+    return groups, actions
+
+
+def frame_events(action_id, sources, start_state, end_state, variant=0, aims=False):
     """The frames of one script of an action, in the form held_motion_prefix gives them with `sounds`, and the commands
     between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
     command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
-    runs a frame's commands in the pop that shows it. Nothing when the action does not play between the states or the
-    script holds another command."""
+    runs a frame's commands in the pop that shows it. With `aims` the script may also hold lookForward0 and
+    setFudgerTarget2 with fixed arguments, which draw nothing and aim the head and the fudgers, which the page does not
+    draw. Nothing when the action does not play between the states or the script holds another command."""
     matches = [source for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return None
@@ -333,6 +382,9 @@ def frame_events(action_id, sources, start_state, end_state, variant=0):
                     return None
                 count = ("rand2", *count.arguments)
             events.append((len(frames), "vocal", op.arguments[0], count))
+        elif aims and (op.command == "lookForward0" or op.command == "setFudgerTarget2"
+                       and all(type(item) is int for item in op.arguments)):
+            continue
         elif op.command in ("frame", "sequence2"):
             for frame in motion_frames(replace(script, instructions=(op,))):
                 frames.append((frame, mask, False, ()))
@@ -369,6 +421,41 @@ def poop_groups(sources):
     return groups, frames, variants, events
 
 
+def cry_groups(sources, master, variants):
+    """The cry's groups as chair_frames gives them, the group of each action of one script by action ID, the groups of
+    each script of an action of several and the commands between each script's frames by "<action>-<script>", as
+    poop_groups gives them, or nothing when one of them holds a command the page does not play, scripts of one group
+    show other frames or the transition from state 71 is missing. `variants` holds the groups the page has for the
+    follow-up's actions."""
+    groups, frames, cry_variants, events = [], {}, {}, {}
+    rows = CRY_GROUPS if "390" in variants else (*CRY_GROUPS, CRY_SOBS)
+    for action_id, start, end, prefixes in rows:
+        matches = [source for _, source in sources if action_id in source.actions]
+        if len(matches) != 1 or len(matches[0].actions[action_id].scripts) != len(prefixes):
+            return [], {}, {}, {}
+        shown = {}
+        for variant, prefix in enumerate(prefixes):
+            found = frame_events(action_id, sources, start, end, variant, aims=True)
+            if found is None or not found[0] or shown.get(prefix, found[0]) != found[0]:
+                return [], {}, {}, {}
+            if prefix not in shown:
+                shown[prefix] = found[0]
+                groups.append((prefix, start, end, found[0]))
+            if found[1]:
+                events[f"{action_id}-{variant}"] = found[1]
+        if len(prefixes) == 1:
+            frames[str(action_id)] = prefixes[0]
+        else:
+            cry_variants[str(action_id)] = list(prefixes)
+    prefix, start, end = CRY_TRANSITION
+    action_id = transition_action(master, start, end)
+    found = frame_events(action_id, sources, start, end, aims=True) if action_id is not None else None
+    if found is None or not found[0] or found[1]:
+        return [], {}, {}, {}
+    groups.append((prefix, start, end, found[0]))
+    return groups, frames, cry_variants, events
+
+
 def follow_up_groups(sources, master, follow_up):
     """The groups of the actions a follow-up's scripts play, as chair_frames gives them, and the groups of each of those
     actions' scripts in order by action ID, or nothing when one of them stops before its end."""
@@ -383,7 +470,7 @@ def follow_up_groups(sources, master, follow_up):
 
 def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_type: int,
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
-                    include_crib: bool = False, include_reach: bool = False) -> dict:
+                    include_crib: bool = False, include_reach: bool = False, include_table: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -493,6 +580,22 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             sounds[len(held)] = sound
                                         ids.append(f"{prefix}{index}")
                                         held.append((frame, mask, scuffle))
+                            # The changing table's groups join only when all of them play. A frame is picked up by the
+                            # state its action starts in, and a lift's frames as the held ones.
+                            table, table_actions = (table_groups(sources, master, candidate.get("cribGroups", {}))
+                                                    if include_table and candidate.get("stateSixPickup") else ([], {}))
+                            if table:
+                                candidate["tableActions"] = table_actions
+                                candidate["tableGroups"] = {}
+                                six, lift = candidate["stateSixPickup"], table_actions["429"][0]
+                                for prefix, start, end, frames in table:
+                                    candidate["tableGroups"][prefix] = {"states": (start, end),
+                                                                        "pickup": six if 6 in (start, end) else lift}
+                                    for index, (frame, mask, scuffle, sound) in enumerate(frames):
+                                        if sound:
+                                            sounds[len(held)] = sound
+                                        ids.append(f"{prefix}{index}")
+                                        held.append((frame, mask, scuffle))
                             # The reach joins when every reach group plays and the frames of the landing's goal, which
                             # the reach starts from and a fumble returns to, are there. GetNearestActionForCorePose
                             # picks a baby up with action 17 in states 3, 24 and 30 (case table at VA 0x59450a). The
@@ -551,6 +654,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(poop_variants)
                                         candidate["frameEvents"] = events
                                         idle = idle + poop
+                                    # The cry joins where its metascripts, groups and the sounds its plan asks for are
+                                    # all there (babyz/autonomous-play.md#crying-on-the-pages).
+                                    cry, cry_frames, cry_variants, cry_events = cry_groups(sources, master, variants)
+                                    cry_scripts = metascripts(sources, CRY_METASCRIPTS) if cry else {}
+                                    cry_vocal = vocal_actions(sources, CRY_REQUESTS) if cry_scripts else {}
+                                    if cry_vocal:
+                                        scripts.update(cry_scripts)
+                                        vocal.update(cry_vocal)
+                                        sitting.update(cry_frames)
+                                        variants.update(cry_variants)
+                                        candidate.setdefault("frameEvents", {}).update(cry_events)
+                                        idle = idle + cry
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 for prefix, start, end, frames in idle:

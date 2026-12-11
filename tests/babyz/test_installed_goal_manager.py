@@ -11,10 +11,10 @@ import unittest
 
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
-from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, FOLLOW_UP_GROUPS, FOLLOW_UPS, IDLE_GROUPS,
-                                         POOP_LAYERED,POOP_METASCRIPTS, POOP_TRANSITION, VOCAL_ACTIONS,
-                                         chair_frames, follow_up_groups, metascripts, poop_groups, transition_action,
-                                         vocal_actions)
+from tools.babyz.entry_animation import (BABBLE_ACTIONS, CRY_ACTIONS, CRY_METASCRIPTS, CRY_REQUESTS, FOLLOW_UP_GROUPS,
+                                         FOLLOW_UPS, IDLE_GROUPS, POOP_LAYERED,POOP_METASCRIPTS, POOP_TRANSITION,
+                                         VOCAL_ACTIONS, chair_frames, cry_groups, follow_up_groups, metascripts,
+                                         poop_groups, transition_action, vocal_actions)
 from tools.babyz.nursery_browser import SOUND_LIBRARIES
 from tools.babyz.nursery_inventory import sound_paths
 
@@ -389,6 +389,56 @@ class InstalledGoalManagerTests(unittest.TestCase):
         # From state 24 BuildTransition reaches state 13 through state 3, and from state 13 state 24 the same way.
         self.assertEqual([transition_action(master, 24, 13), transition_action(master, 13, 24)], [None, None])
 
+    def test_the_cry_goal_its_plan_the_search_and_the_tears(self):
+        # SearchAndAddGoal, PlayScript3, ResetStack, RequestBabyVocalization(BabySoundType), TearsWellUp and
+        # IsThisWhatIAmCryingAbout.
+        self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, 0x3c), 0x5ad095)
+        for offset, target in ((0x814, 0x52cdf1), (0x98, 0x59129f), (0x5b8, 0x434d05), (0x5f4, 0x52f857),
+                               (0x5e8, 0x52fa05)):
+            self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
+        # BabyPlanCry's steps 0, 4, 5, 6 and 8 through the jump table at 0x56a510.
+        self.assertEqual(struct.unpack("<9I", self.read(0x56a510, 36)),
+                         (0x569f72, 0x56a490, 0x56a490, 0x56a490, 0x56a021, 0x56a0f1, 0x56a378, 0x56a490, 0x56a434))
+        for address, expected in CRY_GOAL_CODE:
+            self.assertEqual(self.at(address), [expected], hex(address))
+
+    def test_the_cry_s_metascripts_groups_and_sounds(self):
+        game = Path(GAME_DIR)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table((game / "Babyz.exe").read_bytes())
+        master = ScpFile(module.get("SCP", "BABY"), specs)
+        sources = [("BABY", master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+        scripts = metascripts(sources, CRY_METASCRIPTS)
+        self.assertEqual(sorted(scripts), sorted(map(str, CRY_METASCRIPTS)))
+        # Metascript 358 sits with action 2, or plays actions 691 and 692 between its sittings.
+        self.assertEqual(scripts["358"], [
+            [["lookForward0"], ["playAction2", 2, ["rand2", 2, 5]]],
+            [["lookAtUser0"], ["playAction2", 2, ["rand2", 2, 5]]],
+            [["lookForward0"], ["playAction2", 2, ["rand2", 0, 1]], ["playAction2", 12, 1], ["playAction2", 691, 1],
+             ["playAction2", 12, 1], ["playAction2", 692, ["rand2", 1, 2]], ["playAction2", 50, 1],
+             ["playAction2", 2, ["rand2", 0, 1]]]])
+        self.assertEqual([[op for op in script if op[0] == "playAction2"] for script in scripts["347"]],
+                         [[["playAction2", 280, 1]],
+                          [["playAction2", 12, 1], ["playAction2", 280, 1], ["playAction2", 348, 1]],
+                          [["playAction2", 12, 1], ["playAction2", 285, ["rand2", 1, 2]], ["playAction2", 348, 1],
+                           ["playAction2", 285, 1]]])
+        # BuildTransition from state 71 back to 3 plays action 693.
+        self.assertEqual(transition_action(master, 71, 3), 693)
+        for variants, sobs in (({"390": ["follow-390-0-", "follow-390-1-"]}, {}), ({}, CRY_SOB_FRAMES)):
+            groups, frames, cry_variants, events = cry_groups(sources, master, variants)
+            self.assertEqual({prefix: len(shown) for prefix, _, _, shown in groups}, {**CRY_FRAMES, **sobs})
+            self.assertEqual(frames, {"691": "cry-691-", "692": "cry-692-", "391": "cry-391-", "285": "cry-285-"})
+            self.assertEqual(cry_variants["280"], ["cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2-",
+                                                   "cry-280-4-"])
+            self.assertEqual(cry_variants.get("390"), list(sobs) or None)
+            self.assertEqual(events, {})
+        # The sounds the plan asks for with action 347: 108, 118 and 109 hold 12, 20 and 6 scripts, each with one
+        # recording.
+        vocal = vocal_actions(sources, CRY_REQUESTS)
+        self.assertEqual({action: len(scripts) for action, scripts in vocal.items()}, {"108": 12, "118": 20, "109": 6})
+        for scripts in vocal.values():
+            self.assertTrue(all(len(sounds) == 1 for _, sounds in scripts))
+
 
 CONTINUING_SLOTS = ((0xf4, 0x4db7c6), (0xf8, 0x4db896), (0xfc, 0x4db9f2), (0x13c, 0x4dae26), (0x410, 0x52fe98),
                     (0x488, 0x5d7043), (0x524, 0x5db168), (0x578, 0x588a4d), (0x5a8, 0x43530f), (0x5e0, 0x4358be),
@@ -739,6 +789,61 @@ POOP_EVENTS = {"645-0": [(8, "vocal", 109, 1)],
                "662-1": [(8, "sound", (162, 163, 164, 165)), (14, "vocal", 21, ("rand2", 0, 1))],
                "642-0": [(7, "sound", (158, 159, 160, 161)), (9, "vocal", 21, 1)],
                "642-1": [(7, "sound", (162, 163, 164, 165)), (9, "vocal", 21, 1)]}
+# The cry's goal and plan (babyz/autonomous-play.md#crying-on-the-pages).
+CRY_GOAL_CODE = (
+    # BabyGoalCry::Filter: the crying stage, AreWeAsleep and the inset of 100, the urgency of drama variable 3, context
+    # 3 below 100 with the cried-about test and a percent draw, at 100 a draw against 25, then priority 99 and weight
+    # 500.
+    (0x543e73, ("cmp", "dword ptr [ecx + 0x5490], -1")), (0x543e84, ("call", "dword ptr [eax + 0x418]")),
+    (0x543ea0, ("add", "ecx, 0x5c0")), (0x543eb9, ("add", "edx, 0x64")), (0x543ede, ("sub", "edx, 0x64")),
+    (0x543f04, ("sub", "edx, 0x64")), (0x543f1e, ("call", "0x453851")),
+    (0x543f26, ("cmp", "dword ptr [ebp - 0x18], 0x64")), (0x543f2c, ("cmp", "dword ptr [ebp + 0xc], 3")),
+    (0x543f86, ("call", "dword ptr [edx + 0x5e8]")), (0x543fa4, ("call", "dword ptr [0x6c842c]")),
+    (0x543fce, ("call", "dword ptr [0x6c842c]")), (0x543fe1, ("cmp", "edx, 0x19")),
+    (0x5442ae, ("mov", "dword ptr [eax], 0x63")), (0x5442b4, ("mov", "dword ptr [ebp - 0x14], 0x1f4")),
+    # BabyGoalCry::Execute marks byte 0x15c, deletes every goal after slot 0 and selects plan 6.
+    (0x544395, ("mov", "byte ptr [eax + 0x15c], 1")), (0x5443b4, ("call", "dword ptr [edx + 0x34]")),
+    (0x5443ba, ("mov", "dword ptr [eax + 0x44], 6")),
+    # BabyPlanCry: action 358 at the start, the turn below 60 to step 4, PlayScript3, the sound type
+    # PickFrom4(6, 21, 1, 8) with action 347 and no layered frame left, bytes +0x8e and +0x8f for 390 or 391.
+    (0x569f4b, ("mov", "dword ptr [eax + 0xd4], 0x166")), (0x569f9d, ("cmp", "dword ptr [ebp - 0x48], 0x3c")),
+    (0x569fa3, ("push", "4")), (0x56a04d, ("call", "dword ptr [eax + 0x814]")),
+    (0x56a060, ("cmp", "dword ptr [edx + 0xd4], 0x15b")), (0x56a076, ("call", "dword ptr [edx + 0xa8]")),
+    (0x56a082, ("push", "8")), (0x56a084, ("push", "1")), (0x56a086, ("push", "0x15")), (0x56a088, ("push", "6")),
+    (0x56a08a, ("call", "0x4f8fdc")), (0x56a09b, ("call", "dword ptr [edx + 0x5b8]")),
+    (0x56a0a4, ("cmp", "dword ptr [eax + 0xd4], 0x186")), (0x56a0b3, ("cmp", "dword ptr [ecx + 0xd4], 0x187")),
+    (0x56a0c2, ("mov", "byte ptr [edx + 0x8e], 1")), (0x56a0cc, ("mov", "byte ptr [eax + 0x8f], 1")),
+    (0x56a0d8, ("mov", "byte ptr [ecx + 0x8f], 0")), (0x56a0e2, ("mov", "dword ptr [edx + 0xd4], 0x166")),
+    # Step 5: the end of the cry to step 8, sounds 105 and 107, the draw of 390 or 391, every 28 frames action 347 for
+    # an offered sprite at a draw below 80 in script state 24 or 3, else 358.
+    (0x56a0f4, ("cmp", "dword ptr [eax + 0x5490], -1")), (0x56a109, ("call", "dword ptr [edx + 0x98]")),
+    (0x56a10f, ("push", "8")), (0x56a19d, ("cmp", "dword ptr [ecx + 0x54a8], 0x69")),
+    (0x56a1a9, ("cmp", "dword ptr [edx + 0x54a8], 0x6b")), (0x56a1e1, ("mov", "cl, byte ptr [eax + 0x8f]")),
+    (0x56a215, ("call", "dword ptr [edx + 0x98]")), (0x56a22e, ("cmp", "edx, 0x32")),
+    (0x56a23d, ("add", "eax, 0x187")), (0x56a28f, ("mov", "ecx, 0x1c")),
+    (0x56a2a1, ("cmp", "dword ptr [edx + 0xd4], 0x15b")), (0x56a2b4, ("mov", "ecx, dword ptr [eax + 0x5430]")),
+    (0x56a2da, ("cmp", "edx, 0x50")), (0x56a324, ("mov", "ecx, dword ptr [eax + 0x36c4]")),
+    (0x56a32d, ("cmp", "dword ptr [ebp - 0x2c], 0x18")), (0x56a33f, ("cmp", "dword ptr [ebp - 0x30], 3")),
+    (0x56a35a, ("mov", "dword ptr [eax + 0xd4], 0x15b")), (0x56a369, ("mov", "dword ptr [ecx + 0xd4], 0x166")),
+    # Step 6: drama variable 3 marked once, step 4 again until 390 or 391 has played, then at a draw below 90 for 347
+    # or 20, and step 8's reward.
+    (0x56a387, ("push", "3")), (0x56a392, ("call", "0x453870")), (0x56a3a6, ("mov", "al, byte ptr [edx + 0x8e]")),
+    (0x56a3ca, ("call", "dword ptr [eax + 0x68]")), (0x56a3db, ("sub", "edx, 0x15b")),
+    (0x56a3e5, ("and", "edx, 0xffffffba")), (0x56a3e8, ("add", "edx, 0x5a")),
+    (0x56a42a, ("call", "dword ptr [eax + 0x68]")), (0x56a471, ("call", "dword ptr [edx + 0x8dc]")),
+    # HandleMiscEnvironment: SearchAndAddGoal(3) every 70 frames while crying, and the tears dry without a cry.
+    (0x5572ea, ("cmp", "dword ptr [edx + 0x5490], -1")), (0x5572ff, ("mov", "ecx, 0x46")),
+    (0x55731b, ("push", "3")), (0x557337, ("call", "dword ptr [edx + 0x3c]")),
+    (0x557351, ("mov", "dl, byte ptr [ecx + 0x54c5]")), (0x55736b, ("call", "dword ptr [edx + 0x5f4]")),
+    # The end of a cry dries tears that aim at 100, and drama variable 3 has a period of 30 and the draw rand2(1, 2).
+    (0x52f58a, ("cmp", "dword ptr [eax + 0x54c8], 0x64")), (0x52f59d, ("call", "dword ptr [edx + 0x5f4]")),
+    (0x4539ea, ("mov", "dword ptr [edx + eax + 0x14], 0x1e")), (0x453a03, ("mov", "dword ptr [edx + eax + 0x18], 1")),
+    (0x453a1c, ("mov", "dword ptr [edx + eax + 0x1c], 2")),
+)
+# The frame count of each of the cry's groups, and of action 390's where the follow-up does not hold them.
+CRY_FRAMES = {"cry-691-": 12, "cry-692-": 15, "cry-391-": 14, "cry-280-0-": 24, "cry-280-2-": 24, "cry-280-4-": 21,
+              "cry-285-": 16, "cry-71-3-": 12}
+CRY_SOB_FRAMES = {"cry-390-0-": 16, "cry-390-1-": 13}
 
 
 if __name__ == "__main__":

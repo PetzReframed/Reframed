@@ -63,6 +63,28 @@ const POOP_SCRIPTS = {
 const POOP_FRAMES = {645: "poop-sit-", 64: "poop-64-", 287: "reach-24-3-"};
 const POOP_VARIANTS = {662: ["poop-sit-", "poop-sit-"], 642: ["poop-642-", "poop-642-"]};
 const POOP_GROUPS = {"poop-sit-": [2, "3,3"], "poop-642-": [2, "2,2"], "poop-64-": [1, "13,13"]};
+// The cry's metascripts 358, 347, 50 and 348 as the preparer reads them from the game's scripts, the groups of its
+// actions, one frame each here, and the transition from state 71 back to 3 (tools/babyz/entry_animation.py CRY_GROUPS,
+// babyz/autonomous-play.md#crying-on-the-pages).
+const CRY_SCRIPTS = {
+  358: [[["lookForward0"], ["playAction2", 2, ["rand2", 2, 5]]], [["lookAtUser0"], ["playAction2", 2, ["rand2", 2, 5]]],
+        [["lookForward0"], ["playAction2", 2, ["rand2", 0, 1]], ["playAction2", 12, 1], ["playAction2", 691, 1],
+         ["playAction2", 12, 1], ["playAction2", 692, ["rand2", 1, 2]], ["playAction2", 50, 1],
+         ["playAction2", 2, ["rand2", 0, 1]]]],
+  347: [[["playAction2", 280, 1]], [["playAction2", 12, 1], ["playAction2", 280, 1], ["playAction2", 348, 1]],
+        [["playAction2", 12, 1], ["lookForward0"], ["playAction2", 285, ["rand2", 1, 2]], ["playAction2", 348, 1],
+         ["lookAtUser0"], ["playAction2", 285, 1]]],
+  50: [[["setFudgerTarget2", 16, 44], ["setFudgerTarget2", 15, 44], ["setFudgerTarget2", 18, 46],
+        ["setFudgerTarget2", 17, 46]]],
+  348: [[["setFudgerTarget2", 16, 33], ["setFudgerTarget2", 15, 33], ["setFudgerTarget2", 18, -28],
+         ["setFudgerTarget2", 17, -28]]],
+};
+const CRY_FRAMES = {691: "cry-691-", 692: "cry-692-", 391: "cry-391-", 285: "cry-285-"};
+const CRY_VARIANTS = {280: ["cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2-", "cry-280-4-"],
+                      390: ["cry-390-0-", "cry-390-1-"]};
+const CRY_GROUPS = {"cry-691-": [1, "3,71"], "cry-692-": [1, "71,71"], "cry-71-3-": [1, "71,3"], "cry-391-": [1, "3,3"],
+                    "cry-280-0-": [1, "3,3"], "cry-280-2-": [1, "3,3"], "cry-280-4-": [1, "3,3"],
+                    "cry-285-": [1, "3,3"], "cry-390-0-": [1, "3,3"], "cry-390-1-": [1, "3,3"]};
 const program = ops => ({ops, pos: 0, loops: []});
 
 test("a script's rand2 always draws, and a low above the high draws from the high", () => {
@@ -199,10 +221,12 @@ const GROUPS = {
 // frames, the first with its sound "<action>a" after its first frame and the second with "<action>b" before it. With
 // `followUps` it holds all three scripts of follow-up 73 and the groups of the actions they play. With `poop` it holds
 // the poop, whose layered actions have one script of two frames with its sound "<action>a" after its first frame, and
-// the movement sounds' diaper status `diaper`. With `state` the room shares the baby's state with other rooms
+// the movement sounds' diaper status `diaper`. With `cry` it holds the cry's metascripts and groups and the vocal
+// actions its plan asks for, and with `tears` the set of tear overlays of each level, as the preparer writes them, and
+// the overlays the list names, each by "<frame>-<set>". With `state` the room shares the baby's state with other rooms
 // (createBabyState), as on the house page. `now` is the clock's Date.now().
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
-                   diaper = "0", now = () => 0, state} = {}) {
+                   cry = false, tears = null, diaper = "0", now = () => 0, state} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -216,8 +240,16 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   };
   const attributes = new Map([["href", "#entry-reference-0"], ["transform", "translate(500 300)"]]);
   const shown = [];
+  // The elements the page puts after the baby's, as the <use> of its tears.
+  const after = [];
+  const element = () => {
+    const own = new Map();
+    return {getAttribute: name => own.get(name) ?? null, setAttribute: (name, value) => own.set(name, String(value)),
+            removeAttribute: name => own.delete(name)};
+  };
   const room = {
     dataset: {floorCell: "1024", roomFloors: "600"}, closest: () => scene, ownerSVGElement: overlay,
+    namespaceURI: "http://www.w3.org/2000/svg", after: node => after.push(node),
     getAttribute: name => attributes.get(name) ?? null,
     setAttribute(name, value) {
       if (name === "href") shown.push(String(value).slice(1));
@@ -234,12 +266,18 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                      ...extra}});
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
-              ...(poop ? POOP_SCRIPTS : {})},
-    frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {})}, ...(voice ? {followUp: 73} : {}),
-    ...(followUps || poop ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {})}} : {})})}}};
+              ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {})},
+    frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {})},
+    ...(voice ? {followUp: 73} : {}),
+    ...(followUps || poop || cry ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
+                                               ...(cry ? CRY_VARIANTS : {})}} : {})})}}};
+  if (tears) {
+    nodes["baby-tears"] = {dataset: {levels: "-1,0,1,1,1,1,1,1,1,1,2"}};
+    for (const name of tears) nodes[`tears-${name}`] = {id: `tears-${name}`};
+  }
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
-    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107]) {
+    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, ...(cry ? [108, 118, 109] : [])]) {
       nodes["layered-" + action] = {dataset: {frames: "2,2", voice: ""}, children: [
         {dataset: {layerFrame: "1", sound: action + "a", script: "0"}},
         {dataset: {layerFrame: "0", sound: action + "b", script: "1"}}]};
@@ -257,7 +295,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
-                  ...(poop ? POOP_GROUPS : {})};
+                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
@@ -270,7 +308,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     Date: {now},
   };
   const events = [];
-  const doc = {getElementById: id => nodes[id] ?? null,
+  const doc = {getElementById: id => nodes[id] ?? null, createElementNS: element,
                addEventListener: (type, handler) => { docHandlers[type] = handler; }};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
@@ -318,6 +356,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
+    // The overlay the <use> after the baby's shows, or null while it shows none, and its transform.
+    tears() {
+      const use = after[0];
+      return use && use.getAttribute("display") !== "none" ? [use.getAttribute("href"), use.getAttribute("transform")]
+        : null;
+    },
   };
   return baby;
 }

@@ -10,8 +10,8 @@ import struct
 from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
 from server.petz.assets import _key_ball_references
 from tools.babyz.ball_raster import Material
-from tools.babyz.entry_animation import BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, entry_animation
-from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
+from tools.babyz.entry_animation import BABBLE_ACTIONS, CRIB_GROUPS, LANDING_STATES, PLANNER_STATES, entry_animation
+from tools.babyz.pose_lines import base_lines, base_polygons, room_overlay, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
@@ -24,6 +24,12 @@ BABY_VOICE_LISTENER = """<script>
 document.addEventListener("babyz-baby-voice", event => {
   if (navigator.userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, event.detail);
 });
+</script>"""
+# The pose view's other soundPlay commands, which entry playback sends as babyz-script-sound (the held frames', the
+# feeding's and the poop's farts, babyz/autonomous-play.md#poop-on-the-pages), play from the same bank on every such
+# page. A page holds one pose view, so the house page plays each sound once.
+SCRIPT_SOUND_LISTENER = """<script>
+document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {}, event.detail));
 </script>"""
 
 
@@ -139,11 +145,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
                     interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False, reach: bool = False) -> str:
+                    crib: bool = False, reach: bool = False, table: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
-                            include_reach=reach)
+                            include_reach=reach, include_table=table)
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -249,7 +255,44 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if lines and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
             raise AssetError("Missing or invalid BABYMASTER line draw order")
         draw_before = bool(lines and numbers(before[0])[0])
+        # The tears of a crying baby where the pose view holds the cry (babyz/autonomous-play.md#crying-on-the-pages).
+        # TearsWellUp sizes the six tear balls by its level, 10 to 100, and levels that give the balls the same drawn
+        # sizes share one overlay of each floor frame: tear_sets holds each set's balls with their half widths, and
+        # tear_map the set of each level from 0 to 100 in tens, -1 for none.
+        tear_sets, tear_map = [], [-1]
+        if interactive and not tear_level and "358" in candidate.get("scripts", {}).get("actions", {}):
+            by_level = None
+            for source in ([saved_sections] if "add ball" in saved_sections else []) + [appearance]:
+                with suppress(AssetError):
+                    by_level = [tear_balls(source, len(materials), colors, level) for level in range(10, 101, 10)]
+                    break
+            sizes = {}
+            for balls_at in by_level or ():
+                drawn_tears = []
+                for ball in balls_at:
+                    half = scaled_short(ball.diameter, scales["balls"], 9)
+                    half = 1 if small and half <= 0 and ball.diameter > 0 else half
+                    if half > 0 and ball.index not in omitted:
+                        drawn_tears.append((ball, half))
+                key = tuple((ball.index, half) for ball, half in drawn_tears)
+                if key and key not in sizes:
+                    sizes[key] = len(tear_sets)
+                    tear_sets.append(drawn_tears)
+                tear_map.append(sizes[key] if key else -1)
 
+    # The groups the baby plays on the floor, where a crying baby shows its tears: the entry's, the landing's and the
+    # frames of the goal drawn after them, the reach's and the idle goal's groups but their lifts, the crib's groups the
+    # idle goal plays and the crib's transitions between their states.
+    floor_groups = set()
+    if room_pose and tear_sets:
+        played = {prefix: group["states"] for prefix, group in {**candidate.get("reachGroups", {}),
+                                                                 **candidate.get("idleGroups", {})}.items()
+                  if 6 not in group["states"]}
+        floor_groups = {"entry-reference-", "landing-", "planner-", *played, *candidate["scripts"]["frames"].values(),
+                        *(prefix for prefixes in candidate["scripts"].get("variants", {}).values() for prefix in prefixes)}
+        states = {state for pair in played.values() for state in pair}
+        floor_groups |= {prefix for prefix, action_id, start, end, *_ in CRIB_GROUPS
+                         if action_id is None and {start, end} <= states and prefix in candidate.get("cribGroups", {})}
     bounds = []
     layers = []
     poses = list(zip(candidate["frames"], candidate["poses"], strict=True))
@@ -334,10 +377,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     ax, ay, _ = entry_point(moved[91]["position"], scales["points"], trig)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
-            # The high chair's, the crib's, the reach's and the idle goal's groups, by their prefix followed by the
-            # frame's number.
+            # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
+            # prefix followed by the frame's number.
             seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
-                           **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
+                           **candidate.get("tableGroups", {}), **candidate.get("reachGroups", {}),
+                           **candidate.get("idleGroups", {})}
             chair_group = next((prefix for prefix in seat_groups
                                 if pose_id.startswith(prefix) and pose_id[len(prefix):].isdigit()), None)
             if chair_group:
@@ -372,6 +416,20 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
                 hit_attribute += f' data-sound="{",".join(map(str, sound))}"'
             reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
+            # Each set of tear sizes lays the tears' visible pixels on a floor frame, as the frame drawn with them.
+            for number_of_set, drawn_tears in enumerate(tear_sets if pose_id.rstrip("0123456789") in floor_groups
+                                                        else ()):
+                with_tears = dict(reference)
+                for ball, half in drawn_tears:
+                    sx, sy, sz = entry_point(attached_position(moved[ball.parent], ball.offset), scales["points"], trig)
+                    with_tears[ball.index] = (-sz, sx, sy, min(64, half), ball.fill)
+                overlay = room_overlay(with_tears, {ball.index for ball, _ in drawn_tears}, lines, draw_before, colors,
+                                       cx, cy, polygons, eyes=eyes, frame=index, look_at_user=look_at_user,
+                                       gaze_offset=gaze_offset,
+                                       materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
+                                                          for ball in [*attachments, *(b for b, _ in drawn_tears)]})
+                if overlay:
+                    reference_frames.append(f'<g id="tears-{pose_id}-{number_of_set}">{overlay}</g>')
         if index >= entry_count:
             continue
         circles.sort(key=lambda item: item[0])
@@ -405,6 +463,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             f'<g data-at="{at}" data-layered-vocal="{rest[0]}" '
             f'data-count="{",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]}"></g>'
             for at, kind, *rest in events) + "</g>")
+    # The groups of each script of the changing table's actions (babyz/clothing.md#the-changing-table-on-the-pages).
+    if candidate.get("tableActions"):
+        reference_frames.append(f"<g id=\"table-actions\" data-actions='"
+                                f"{json.dumps(candidate['tableActions'], separators=(',', ':'))}'></g>")
+    # The set of tear overlays each TearsWellUp level from 0 to 100 in tens shows, -1 for none.
+    if room_pose and tear_sets:
+        reference_frames.append(f'<g id="baby-tears" data-levels="{",".join(map(str, tear_map))}"></g>')
     # The idle goal's metascripts and the groups of the actions they play (babyz/autonomous-play.md#metascripts).
     if candidate.get("scripts"):
         reference_frames.append(f"<g id=\"baby-scripts\" data-scripts='"
@@ -420,4 +485,4 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}</section>
-<script type="module">{playback}</script>{BABY_VOICE_LISTENER if room_pose and interactive else ""}"""
+<script type="module">{playback}</script>{BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER if room_pose and interactive else ""}"""

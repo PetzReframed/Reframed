@@ -11,6 +11,7 @@ from pathlib import Path
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, room_closets
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
@@ -35,6 +36,8 @@ RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly 
 CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
 CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
                            "back.")
+TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
+                      "lift the baby off the table to put a clean diaper on it.")
 
 
 def either(names: list[str]) -> str:
@@ -104,7 +107,11 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=bool(carried or models))
+                                    saved_appearance=saved_appearance, reach=bool(carried or models),
+                                    table=room == "Clothes Closet")
+    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
+    # (babyz/clothing.md#the-changing-table-on-the-pages).
+    table = table_attribute(room, pose_view)
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
@@ -134,10 +141,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOSET_INSTRUCTIONS
     if "data-takes=" in closets:
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if table:
+        instructions += TABLE_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
-    scene = f'<div class="scene" data-room="{room}">{content}</div>'
+    scene = f'<div class="scene" data-room="{room}"{table}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts), pose_view, held_sounds))

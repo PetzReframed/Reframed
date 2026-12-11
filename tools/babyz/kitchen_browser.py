@@ -16,15 +16,21 @@ from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottl
 from tools.babyz.kitchen_fridge import CABINET, food_models, fridge_scripts, fridge_view, layers_image
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
-from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
-                                         play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
-                                         saved_body_and_portraits, storage_panel)
+from tools.babyz.nursery_browser import (TREATS, HouseRoom, RoomParts, held_audio, image_source,
+                                         matching_saved_appearance, play_foley, room_page, room_toys,
+                                         saved_baby_identity, saved_baby_portrait, saved_body_and_portraits,
+                                         storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 
 SPONGE_INSTRUCTIONS = (" Drag the sponge out of the open food closet too, and release it slowly over the closet to put "
                        "it back.")
 RAG_INSTRUCTIONS = " Take the rag from the food closet too, and hold it over the baby to give the baby a wipe."
+CRACKER_INSTRUCTIONS = (" Press the top of the cracker box to take out a cracker. The box always has another one. "
+                        "Release a cracker slowly over the top of a box to put it back.")
+COOKIE_INSTRUCTIONS = (" Take the cookie jar from the food closet too. Press the top of the jar to open or shut its "
+                       "lid, and press just below the open lid to take out a cookie. Release a cookie slowly "
+                       "there to put it back.")
 FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and drag a food out of the open refrigerator. "
                        "Release it slowly over an empty place on a shelf to put it back.")
 
@@ -32,8 +38,8 @@ FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and dra
 def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
                        saved_baby: Path | None = None, house: list | None = None, crib: bool = False) -> None:
     """Write the Kitchen's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
-    Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep and the
-    reach for an offered toy, for a page that holds the Nursery too."""
+    Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep, the
+    reach for an offered toy and the Clothes Closet's changing table, for a page that holds those rooms too."""
     # A saved baby is named and drawn as the Nursery does it, and the two pages keep it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -57,7 +63,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
     seat = chair_seat(layers) if bottle else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib, reach=crib)
+                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib, reach=crib,
+                                table=crib)
     feeding = scene_attribute(seat, pose_view)
     # The spoon feeding needs the chair, the bite and layered actions in the pose view, the Spoon and the food closet
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
@@ -72,14 +79,20 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # The closet's toys the hand carries as the other rooms' toys come as hidden models of the closet's copies
     # (babyz/kitchen.md#the-food-closet).
     carried = [toy for toy in CARRIED if f'data-takes="{CARRIED[toy]}"' in closet]
-    toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", [], width, height, colors, language, carried)
+    # The first fill's Cracker Box is then the room's own box, carried at its point and left out of the image of the
+    # other toys, and the model of the closet's copies. The treats of each carried box come as hidden models
+    # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+    box = [("Cracker Box", dict(first_fill_points(larger))["Cracker Box"])] if "Cracker Box" in carried else []
+    hidden = ([toy for toy in carried if toy != "Cracker Box"] +
+              [treat for treat, (module, _) in TREATS.items() if module in carried])
+    toy_layer, toy_data, toy_lines = (room_toys(game_dir, "Kitchen", box, width, height, colors, language, hidden)
                                       if carried else ("", "", ""))
     backdrop = image_source(png_image(width, height, indices, colors))
     below = [None] * (width * height)
     draw_layers(below, width, height, [layer for layer in layers[:index] if not closet or layer is not closet_layer])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
-    draw_layers(foreground, width, height, toys)
+    draw_layers(foreground, width, height, [layer for layer in toys if layer["name"] not in carried])
     toy_image = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.
     content = "\n".join([
@@ -96,7 +109,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                     "Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (SPONGE_INSTRUCTIONS if "Sponge" in carried else "") +
-                    (RAG_INSTRUCTIONS if "Rag" in carried else ""))
+                    (RAG_INSTRUCTIONS if "Rag" in carried else "") +
+                    (CRACKER_INSTRUCTIONS if box else "") +
+                    (COOKIE_INSTRUCTIONS if "Cookie Jar" in carried else ""))
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))

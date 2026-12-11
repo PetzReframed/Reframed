@@ -2,8 +2,9 @@
 // Ball and Firetruck, the Family Room's Train and Plane, the Clothes Closet's Rubber Ducky and the Kitchen's Sponge
 // and Rag keep their places under their room's name, the Rag scrubs the baby it overlaps in the hand, a toy put back
 // in a closet and a closet's copy stay so after a reload, a
-// copy of a hidden model shows while the model stays hidden, a copy starts at rest whatever frame its model shows, and a
-// page that holds the module once per room binds each toy once.
+// copy of a hidden model shows while the model stays hidden, a copy starts at rest whatever frame its model shows, a
+// page that holds the module once per room binds each toy once, the Kitchen's Cracker Box gives the hand a cracker
+// and takes one back, and its Cookie Jar opens and shuts its lid and gives and takes its cookie only while open.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindMovableToys, bindNurseryToy, takeFromCloset} from "../../web/babyz/intercom.mjs";
@@ -539,4 +540,201 @@ test("the module's copies on one page bind each movable toy once", () => {
   bindMovableToys(doc, clock);
   bindMovableToys(doc, clock);
   assert.deepEqual(toys.map(toy => [toy.dataset.bound, toy.listeners.pointerdown]), [["", 1], ["", 1]]);
+});
+
+// A Kitchen whose Cracker Box rests at (100, 100) with the hidden models of its four crackers, and whose Cookie Jar
+// rests there too with the hidden model of its cookie, in page order. A toy's view clones as in playroomPage. An
+// event a toy raises runs the toy's own listener and bubbles to the room's scene, where a box listens for a treat let
+// go over it. The jar's RestingA, GrabbedA and DroppedA frames span (0, 34)-(36, 100), and its FloorLidOpen frame, the
+// raised lid, (0, 0)-(36, 100).
+function kitchenBoxPage(sounds) {
+  const toys = [], heard = {};
+  const doc = {addEventListener() {}, getElementById: id => toys.find(toy => toy.id === id) ?? null};
+  let scene;
+  function made(id, dataset) {
+    const toy = ballToy(id, dataset);
+    scene ??= Object.assign(toy.closest(), {
+      addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+      querySelectorAll(selector) {
+        const [, kind] = /data-toy-kind="([\w-]+)"/.exec(selector) ?? [];
+        return toys.filter(each => kind && each.dataset.toyKind === kind && !each.id.includes("-closet-"));
+      },
+    });
+    Object.assign(toy, {
+      ownerDocument: doc, closest: () => scene, removeAttribute(key) { delete this[key]; },
+      dispatchEvent(event) {
+        sounds.push(event.type);
+        if (typeof this[event.type] === "function") this[event.type](event);
+        for (const fn of heard[event.type] ?? []) fn(event);
+      },
+    });
+    Object.assign(toy.ownerSVGElement, {
+      querySelector: () => toy,
+      setAttribute(key, value) { this[key] = value; },
+      getAttribute(key) { return this[key]; },
+      removeAttribute(key) { delete this[key]; },
+      cloneNode() {
+        const {bound, ...rest} = toy.dataset;
+        return made(toy.id, rest).ownerSVGElement;
+      },
+      after(view) { toys.splice(toys.indexOf(toy) + 1, 0, view.querySelector()); },
+      remove() { toys.splice(toys.indexOf(toy), 1); },
+    });
+    return toy;
+  }
+  const box = made("kitchen-cracker-box", {toyKind: "cracker-box", room: "Kitchen"});
+  box.transform = "translate(100 100)";
+  const crackers = [1, 2, 3, 4].map(n => made("kitchen-cracker-" + n,
+                                             {toyKind: "cracker", room: "Kitchen", edible: "100"}));
+  for (const cracker of crackers) cracker.ownerSVGElement.display = "none";
+  const jar = made("kitchen-cookie-jar", {toyKind: "cookie-jar", room: "Kitchen"});
+  jar.transform = "translate(100 100)";
+  const jarFrames = [["RestingA", 34], ["GrabbedA", 34], ["DroppedA", 34], ["FloorLidOpen", 0]].map(([group, y]) => ({
+    group, attributes: {x: "0", y: String(y), width: "36", height: String(100 - y),
+                        ...(group === "RestingA" ? {} : {display: "none"})},
+    getAttribute(key) { return this.attributes[key] ?? null; },
+    setAttribute(key, value) { this.attributes[key] = String(value); },
+    removeAttribute(key) { delete this.attributes[key]; },
+  }));
+  jar.querySelectorAll = selector => jarFrames.filter(({group}) => selector === `[data-toy-frame="${group}"]`);
+  const lid = () => jarFrames.filter(({attributes}) => !("display" in attributes)).map(({group}) => group);
+  const cookie = made("kitchen-cookie", {toyKind: "cookie", room: "Kitchen", edible: "100"});
+  cookie.ownerSVGElement.display = "none";
+  toys.push(box, ...crackers, jar, cookie);
+  return {doc, box, crackers, jar, lid, cookie, scene};
+}
+
+test("a press on the Cracker Box's top gives the hand a cracker of the class it drew, and the box makes the next", () => {
+  const records = new Map(), sounds = [], draws = [];
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance} = clockWith(store, () => (draws.shift() ?? 0) / 32768);
+  const page = kitchenBoxPage(sounds);
+  for (const cracker of page.crackers) bindNurseryToy(cracker, clock);
+  // The box draws its friction, 28 + 1, and its bounce, 5 + 2, and then the class of its first treat: rand2(1, 4) with
+  // (8 >> 2) % 4 = 2 gives the third cracker.
+  draws.push(4, 8, 8);
+  bindNurseryToy(page.box, clock);
+  // Its band is the top 25 rows of (100, 100)-(136, 136). The copy draws its friction and bounce, and the box draws the
+  // class of the next treat, (4 >> 2) % 4 = 1, the second cracker.
+  draws.push(0, 0, 4);
+  page.box.pointerdown({...HAND, clientX: 110, clientY: 124});
+  const cracker = page.doc.getElementById("kitchen-cracker-3-closet-1");
+  // The hand holds the cracker by (300, 300), and the box stays where it is.
+  assert.deepEqual([page.scene.dataset.heldToy, cracker.transform, cracker.dataset.edible, page.box.transform],
+                   ["kitchen-cracker-3-closet-1", "translate(-190 -176)", "100", "translate(100 100)"]);
+  assert.notEqual(page.box["aria-pressed"], "true");
+  assert.deepEqual(sounds, ["babyz-closet-grab", "babyz-cracker-pickup", "babyz-cracker-box-drop"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toys")), {away: [], copies: ["kitchen-cracker-3-closet-1"]});
+  // Let go slowly away from the band, where the hand took it, the cracker stays in the room, clipped to its left top
+  // corner, with the friction and bounce it drew.
+  sounds.length = 0;
+  cracker.pointerup({...HAND, clientX: 110, clientY: 124});
+  assert.deepEqual(sounds, ["babyz-treat-drop", "babyz-cracker-drop"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:toy:kitchen-cracker-3-closet-1")),
+                   {rect: [0, 0, 36, 36], friction: 28, elasticity: 15});
+  advance();
+  // Let go slowly with its draw point, (118, 110), in the band, it goes inside: the box deletes it, and the room keeps
+  // neither the copy nor its place.
+  cracker.pointerdown({...HAND, clientX: 400, clientY: 392});
+  sounds.length = 0;
+  cracker.pointerup({...HAND, clientX: 400, clientY: 392});
+  assert.deepEqual(sounds, ["babyz-treat-drop", "babyz-cracker-drop"]);
+  assert.equal(page.doc.getElementById("kitchen-cracker-3-closet-1"), null);
+  assert.deepEqual([records.has("babyz:Kitchen:toys"), records.has("babyz:Kitchen:toy:kitchen-cracker-3-closet-1")],
+                   [false, false]);
+  // The next press on the band gives the second cracker.
+  page.box.pointerdown({...HAND, clientX: 135, clientY: 100});
+  assert.equal(page.scene.dataset.heldToy, "kitchen-cracker-2-closet-1");
+});
+
+test("a press on the Cracker Box below its top lifts the box by (300, 300) with the friction and bounce it drew", () => {
+  const records = new Map(), sounds = [], draws = [];
+  const {clock} = clockWith(keptIn(records), () => (draws.shift() ?? 0) / 32768);
+  const page = kitchenBoxPage(sounds);
+  for (const cracker of page.crackers) bindNurseryToy(cracker, clock);
+  draws.push(4, 8, 8);
+  bindNurseryToy(page.box, clock);
+  page.box.pointerdown({...HAND, clientX: 110, clientY: 125});
+  assert.deepEqual([page.scene.dataset.heldToy, page.box.transform], ["kitchen-cracker-box", "translate(-190 -175)"]);
+  page.box.pointerup({...HAND, clientX: 110, clientY: 125});
+  // A box is no treat: no box is asked to take it.
+  assert.deepEqual(sounds, ["babyz-cracker-box-pickup", "babyz-cracker-box-drop"]);
+  const {friction, elasticity} = JSON.parse(records.get("babyz:Kitchen:toy:kitchen-cracker-box"));
+  assert.deepEqual([friction, elasticity], [29, 7]);
+});
+
+// A slow release where the hand moved to: the release comes an update after the hand's last move there.
+function letGo(toy, x, y) {
+  toy.pointermove({...HAND, clientX: x, clientY: y});
+  toy.pointerup({...HAND, clientX: x, clientY: y, timeStamp: 31});
+}
+
+test("the Cookie Jar's top opens and shuts its lid, and only the open jar gives the hand its cookie", () => {
+  const records = new Map(), sounds = [], draws = [];
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock} = clockWith(store, () => (draws.shift() ?? 0) / 32768);
+  const page = kitchenBoxPage(sounds);
+  bindNurseryToy(page.cookie, clock);
+  // The jar draws its friction, 28 + 1, and its bounce, 5 + 2, and no class for its one cookie.
+  draws.push(4, 8, 12);
+  bindNurseryToy(page.jar, clock);
+  assert.deepEqual(draws, [12]);
+  draws.length = 0;
+  // Shut, the jar's draw rectangle is (100, 134)-(136, 200), and a press in its upper half, above row 167, opens the
+  // lid without a sound. Open, the rectangle is (100, 100)-(136, 200).
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 166});
+  assert.deepEqual([page.lid(), sounds, page.scene.dataset.heldToy], [["FloorLidOpen"], [], undefined]);
+  // Below the top third, from row 133 for 30 rows, a press takes the cookie out by its hold anchor (315, 308). The jar
+  // makes the next cookie with a drop's foley and keeps its lid open.
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 140});
+  const cookie = page.doc.getElementById("kitchen-cookie-closet-1");
+  assert.deepEqual([page.scene.dataset.heldToy, cookie.transform, page.lid()],
+                   ["kitchen-cookie-closet-1", "translate(-205 -168)", ["FloorLidOpen"]]);
+  assert.deepEqual(sounds, ["babyz-closet-grab", "babyz-cookie-pickup", "babyz-cookie-jar-drop"]);
+  // Let go slowly with its draw point, (118, 150), in the open jar's band, the cookie goes back in.
+  sounds.length = 0;
+  letGo(cookie, 415, 440);
+  assert.deepEqual(sounds, ["babyz-treat-drop", "babyz-cookie-drop"]);
+  assert.equal(page.doc.getElementById("kitchen-cookie-closet-1"), null);
+  assert.equal(records.has("babyz:Kitchen:toys"), false);
+  // The next cookie, let go where the hand took it, stays in the room at its left top corner.
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 140});
+  const second = page.doc.getElementById("kitchen-cookie-closet-1");
+  second.pointerup({...HAND, clientX: 110, clientY: 140});
+  assert.equal(second.transform, "translate(0 0)");
+  // A press in the top third shuts the lid without a sound, and a shut jar takes no treat: the cookie let go where the
+  // open jar took the first one stays in the room.
+  sounds.length = 0;
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 132});
+  assert.deepEqual([page.lid(), sounds], [["RestingA"], []]);
+  second.pointerdown({...HAND, clientX: 415, clientY: 440});
+  second.pointerup({...HAND, clientX: 415, clientY: 440});
+  assert.equal(page.doc.getElementById("kitchen-cookie-closet-1"), second);
+  assert.equal(second.transform, "translate(100 132)");
+});
+
+test("the Cookie Jar is lifted by its lower half while shut and anywhere below the lid's third while open", () => {
+  const sounds = [];
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const page = kitchenBoxPage(sounds);
+  bindNurseryToy(page.cookie, clock);
+  bindNurseryToy(page.jar, clock);
+  // Shut, the grab rectangle is the lower half, (100, 167)-(136, 200), so a press on row 167 lifts the jar by
+  // (300, 300).
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 167});
+  assert.deepEqual([page.scene.dataset.heldToy, page.jar.transform, page.lid()],
+                   ["kitchen-cookie-jar", "translate(-190 -133)", ["GrabbedA"]]);
+  page.jar.pointercancel({...HAND});
+  assert.deepEqual([page.scene.dataset.heldToy, page.jar.transform, page.lid()],
+                   [undefined, "translate(100 100)", ["RestingA"]]);
+  // Open, the grab rectangle is the whole draw rectangle: a press below the band, on row 170, lifts the jar. The jar
+  // in the hand has its lid shut, so it drops to RestingA.
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 166});
+  page.jar.pointerdown({...HAND, clientX: 110, clientY: 170});
+  assert.deepEqual([page.scene.dataset.heldToy, page.jar.transform, page.lid()],
+                   ["kitchen-cookie-jar", "translate(-190 -130)", ["GrabbedA"]]);
+  page.jar.pointerup({...HAND, clientX: 110, clientY: 170});
+  advance();
+  assert.deepEqual([page.lid(), sounds],
+                   [["RestingA"], ["babyz-cookie-jar-pickup", "babyz-cookie-jar-pickup", "babyz-cookie-jar-drop"]]);
 });

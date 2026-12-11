@@ -192,6 +192,17 @@ test("a ball beside the head is offered but never tested", () => {
   assert.deepEqual(baby.words, []);
 });
 
+test("a treat in the hand is not offered to a baby on the floor", () => {
+  // The ball of the first test, in front of the face, made edible as a cracker is: no update tests it, and Babble draws
+  // only its vocalization and, from update 42, its look (babyz/feeding.md#a-treat-from-the-hand).
+  const baby = floorBaby({words: [0, 0, ...talk(41 + 2 * 19)]});
+  baby.toy.dataset.edible = "100";
+  baby.land();
+  baby.hold();
+  assert.deepEqual(baby.updates(60), [["planner-1"], ...sitting(59)]);
+  assert.deepEqual([baby.words, baby.kinds("toy-fumble")], [[], []]);
+});
+
 test("a toy of size 100 passes the test but starts no reach", () => {
   // Update 21 clears the offer for goal 23, which the page does not play. Update 28 takes the toy as the offered sprite
   // again, and update 42 tests it, before Babble's vocalization and, in the third second, its look.

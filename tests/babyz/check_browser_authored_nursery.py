@@ -1,5 +1,6 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
-Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge and foods and the baby's voice over HTTP."""
+Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge and foods, the baby's voice and the changing table
+over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -516,6 +517,143 @@ def check_fridge(browser, url):
             "babyz-fridge-door", "babyz-fridge-food-pickup", "babyz-fridge-food-drop", "babyz-fridge-food-pickup",
             "babyz-fridge-food-drop", "babyz-fridge-door"], events
         assert [detail for _, detail in events][:2] == [{"open": True}, {"food": "banana-food-jar"}], events
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def table_frame(frame_id, fill, *, pickup="held-reference-", states=None):
+    """An authored frame whose ball 70, in front of ball 81, lies 5 below its center."""
+    extra = f' data-states="{states}"' if states else ""
+    return (f'<g id="{frame_id}" data-hit-balls="[[81,0,0,12],[70,0,5,6]]" data-grab-center="0,0" '
+            f'data-hold-center="0,0" data-landing-ball="0,5" data-frame-height="24" data-pickup-sequence="{pickup}"'
+            f'{extra}><circle r="12" fill="{fill}"/></g>')
+
+
+@contextmanager
+def authored_table_server():
+    """An authored Clothes Closet: a changing table whose bounds run to (140, 120) and whose sit point lies at (60, 80),
+    one or two frames of each of its groups and a baby in a dirty diaper, served through the production handler as the
+    Nursery is (babyz/clothing.md#the-changing-table-on-the-pages)."""
+    root = Path(__file__).resolve().parents[2]
+    lift = {"pickup": "table-lift-"}
+    frames = [table_frame("entry-reference-0", "teal"), table_frame("held-reference-0", "purple"),
+              table_frame("landing-0", "navy"), table_frame("landing-1", "green"),
+              table_frame("table-drop-0", "olive", states="6,27"), table_frame("table-drop-1", "maroon"),
+              table_frame("table-stretch-0", "orange", states="27,27", **lift),
+              table_frame("table-428-0", "brown", states="27,27", **lift),
+              table_frame("table-441-0", "pink", states="27,27", **lift), table_frame("table-441-1", "silver", **lift),
+              table_frame("table-27-58-0", "gold", states="27,58", **lift),
+              table_frame("table-582-0-0", "lime", states="58,58", **lift),
+              table_frame("table-582-1-0", "coral", states="58,58", **lift),
+              table_frame("table-582-2-0", "plum", states="58,58", **lift),
+              table_frame("table-58-27-0", "khaki", states="58,27", **lift),
+              table_frame("table-lift-0", "gray", states="27,6")]
+    actions = {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"], "441": ["table-441-"],
+               "582": ["table-582-0-", "table-582-1-", "table-582-2-"], "429": ["table-lift-"]}
+    playback = (root / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored changing table fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: 320px; touch-action: none }}
+  .scene svg {{ display: block; width: 320px; height: 160px }}
+</style>
+<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80">
+  <svg viewBox="0 0 320 160" aria-label="Clothes Closet"><rect width="320" height="160" fill="beige"/>
+    <rect width="140" height="120" fill="tan"/>
+    <defs>{"".join(frames)}<g id="table-actions" data-actions='{json.dumps(actions, separators=(",", ":"))}'></g></defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(200 120)" data-floor-cell="320"
+         data-room-floors="140"/></svg>
+</div>
+<output id="baby-touch"></output>
+<script type="application/json" id="held-audio" data-diaper-status="1">{{}}</script>
+<svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
+<output id="pose-number">0</output>
+<button id="pose-play">Play entry</button>
+<script type="module">{playback}</script>
+</html>
+"""
+    with TemporaryDirectory() as temp:
+        route = Path(temp) / "babyz"
+        write_hosted_nursery(page, route)
+        store = SimpleNamespace(breeds={}, scenes={}, resource_root=route)
+        base = handler_for(store, runtime_config={}, web_root=route,
+                           crash_report_config=CrashReportConfig(enabled=False, directory=Path(temp) / "reports"))
+        handler = production_handler(base, babyz_nursery=load_babyz_nursery(route), compression=babyz_compression(route))
+        with GameServer(("127.0.0.1", 0), handler) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                yield f"http://127.0.0.1:{server.server_port}/babyz/"
+            finally:
+                server.shutdown()
+                thread.join()
+
+
+def check_changing_table(browser, url):
+    """Lay the baby on the changing table, take its dirty diaper off, lift it off the table, which puts on a clean
+    diaper, and let it go on the floor."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose, audio = page.locator("#room-entry-pose"), page.locator("#held-audio")
+        page.evaluate("""() => {
+          window.changes = [];
+          for (const type of ['babyz-resume-after-held', 'babyz-diaper']) {
+            document.addEventListener(type, event => window.changes.push([type, event.detail ?? null]), true);
+          }
+          // Word 0 passes state 3's 5 percent chance of action 582 and takes its first script.
+          Math.random = () => 0;
+        }""")
+        # Ball 70 at (60, 65) lies within the table's bounds, so the release lays the baby there with action 431.
+        page.mouse.move(200, 120)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(60, 60)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#table-drop-0")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-drop-1")
+        # The update that finds action 431 finished starts state 3 with action 356 and ball 70 on the sit point.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-stretch-0")
+        expect(pose).to_have_attribute("transform", "translate(60 75)")
+        # Then action 582 behind the transition from state 27 to 58.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-27-58-0")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-582-0-0")
+        # A press 10 below ball 70 takes the diaper off. The next update plays action 441 behind the transition back to
+        # state 27 and sets status 2.
+        page.mouse.move(60, 90)
+        page.mouse.down()
+        page.mouse.up()
+        expect(page.locator("#baby-touch")).to_have_text("Diaper taken off.")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-58-27-0")
+        expect(audio).to_have_attribute("data-diaper-status", "2")
+        # A press above ball 70 lifts the baby with action 429, and leaving the table puts on a clean diaper.
+        page.mouse.move(60, 64)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#table-lift-0")
+        expect(audio).to_have_attribute("data-diaper-status", "0")
+        page.mouse.move(250, 135)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#landing-0")
+        changes = page.evaluate("window.changes")
+        assert changes == [["babyz-resume-after-held", {"goal": "changingTable"}], ["babyz-diaper", {"status": 2}],
+                           ["babyz-diaper", {"status": 0}]], changes
         assert not errors, errors
     finally:
         context.close()
@@ -2121,6 +2259,8 @@ def main():
                        help="Hear the baby's voice, its one reaction to a loud sound and its giggle at praise")
     group.add_argument("--foods-reload-only", action="store_true",
                        help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
+    group.add_argument("--changing-table-only", action="store_true",
+                       help="Lay the baby on the changing table, take its dirty diaper off and lift it off the table")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
@@ -2128,7 +2268,8 @@ def main():
             full = not (args.mobile_only or args.landing_only or args.picture_only or args.save_only or args.storage_only
                         or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
                         or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
-                        or args.sponge_only or args.baby_voice_only or args.foods_reload_only)
+                        or args.sponge_only or args.baby_voice_only or args.foods_reload_only
+                        or args.changing_table_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -2154,6 +2295,9 @@ def main():
                 with authored_kitchen_server() as kitchen:
                     check_kitchen(browser, kitchen)
                     check_fridge(browser, kitchen)
+            if full or args.changing_table_only:
+                with authored_table_server() as table:
+                    check_changing_table(browser, table)
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)

@@ -95,8 +95,9 @@ def line_raster(line: PoseLine, a, b, colors: list[str], cx: int, cy: int, mater
 
 def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
                     polygons=(), *, eyes=None, frame=0, look_at_user=False, gaze_offset=(0, 0), paints=None,
-                    materials=None) -> list:
-    """The drawn primitives in order: (data attribute, pixel colors) for each raster, or a vector iris's markup."""
+                    materials=None, after=None) -> list:
+    """The drawn primitives in order: (data attribute, pixel colors) for each raster, or a vector iris's markup. With
+    `after`, a set of balls, the primitives drawn before the first of those balls are left out."""
     eyes = eyes or {}
     # Each ball's paint balls (native rectangle, color and material) in drawing order.
     paints = paints or {}
@@ -125,12 +126,18 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
                 faces.setdefault(vertex, []).append(face_index)
     visits = [0] * len(polygons)
     items = []
+    first = min((ranks[ball] for ball in after if ball in ranks), default=len(order)) if after else 0
 
     def line_item(line):
         items.append((f'data-line="{line.start} {line.end}"',
                       line_raster(line, balls[line.start], balls[line.end], colors, cx, cy, materials)))
 
     for ball in order:
+        if ranks[ball] < first:
+            # A face whose last vertex comes earlier is drawn before the first of `after`.
+            for face_index in faces.get(ball, []):
+                visits[face_index] += 1
+            continue
         _, x, y, radius, fill = balls[ball]
         for line in under.get(ball, []):
             line_item(line)
@@ -181,3 +188,21 @@ def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[s
                                        attribute)
             covered.update(pixels)
     return "".join(items)
+
+
+def room_overlay(balls: dict, shown: set, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
+                 polygons=(), **options) -> str:
+    """SVG for the pixels of the balls `shown` that no later primitive draws over, in one primitive marked
+    `data-overlay`. Laid on room_shapes of the other balls, it gives the image of all of them, as only the primitives
+    drawn after a ball cover it."""
+    items = room_primitives(balls, lines, before, colors, cx, cy, polygons, after=shown, **options)
+    names = {f'data-ball="{ball}"' for ball in shown}
+    covered, visible = set(), {}
+    for item in reversed(items):
+        if not isinstance(item, tuple):
+            continue
+        attribute, pixels = item
+        if attribute in names:
+            visible.update((point, color) for point, color in pixels.items() if point not in covered)
+        covered.update(pixels)
+    return svg_runs(visible, 'data-overlay=""')

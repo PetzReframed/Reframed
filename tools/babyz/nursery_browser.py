@@ -263,7 +263,11 @@ NEW_TOY_GRAVITY = {"Beach Ball": 30}
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
 # movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
-                "Catz Plush": 100, "Sponge": 100}
+                "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100}
+# A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
+# (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
+# its size, which no rule of the pages reads, so the model has none.
+TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
 TURNING_TOYS = {"Rattle": ("rattle", -64)}
@@ -355,10 +359,23 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # (babyz/toys.md#the-sponge).
             "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             # The Rag's Scrubbing group plays while the hand rubs the baby with it (babyz/toys.md#the-rag).
-            "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing"))}
+            "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
+            "Cracker Box": ("cracker-box", "CRACKER_BOX_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            **{f"Cracker {n}": (f"cracker-{n}", f"CRACKER_X{n}", None, ("RestingA", "GrabbedA", "DroppedA"))
+               for n in range(1, 5)},
+            # The Cookie Jar shows FloorLidOpen while its lid is open
+            # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+            "Cookie Jar": ("cookie-jar", "COOKIE_JAR_X1", None, ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")),
+            "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA"))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
-    toy = PeFile(game_dir / "Resource/Toyz" / f"{toy_name}.toy")
+    module, kind = TREATS.get(toy_name, (toy_name, None))
+    if kind:
+        # A treat's InitToyExtraCode makes it edible, adjective 12 at 100, and leaves its flavor, adjective 7, at the -1
+        # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
+        # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+        settings += ' data-edible="100" data-flavor="-1"'
+    toy = PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
@@ -378,17 +395,19 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
-    return movable_toy_element(width, height, toy_name, toy_id, instance, room, settings, dx, dy, images, hidden)
+    # A treat's model is named for its kind, whatever its class.
+    return movable_toy_element(width, height, kind.capitalize() if kind else toy_name, toy_id, instance, room, settings,
+                               dx, dy, images, hidden, kind)
 
 
 def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, instance: str, room: str, settings: str,
-                        dx: int, dy: int, images: list[str], hidden: bool = False) -> str:
+                        dx: int, dy: int, images: list[str], hidden: bool = False, kind: str | None = None) -> str:
     element = f"{toy_id}{instance}"
     if room != "Nursery":
         element = f"{room.lower().replace(' ', '-')}-{element}"
         settings = f' data-room="{room}"' + settings
     shown = ' display="none"' if hidden else ""
-    return (f'<svg class="movable-toy"{shown} viewBox="0 0 {width} {height}"><g id="{element}" data-toy-kind="{toy_id}" tabindex="0" '
+    return (f'<svg class="movable-toy"{shown} viewBox="0 0 {width} {height}"><g id="{element}" data-toy-kind="{kind or toy_id}" tabindex="0" '
             f'role="button" aria-label="{toy_name}" aria-pressed="false"{settings} transform="translate({dx} {dy})">'
             + "".join(images) + "</g></svg>")
 
@@ -523,6 +542,30 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("rag-drop", 'playFoley(toySounds.rag, "own")'),
                   ("rag-scrub", 'playFoley(toySounds.rag, "wipe")'),
                   ("rag-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Cracker Box" in names:
+        # One of the box's two pickups for a pickup, and one of its four drops for a slow drop, a contact and the next
+        # treat it makes. The Kitchen's grounds are quiet, so the ground's contact before a drop plays nothing
+        # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+        box = PeFile(resources / "Toyz/Cracker Box.toy")
+        sounds["crackerBox"] = sound_bank(box, box, language, "SOUNDS_CRACKER_BOX_X1", CRACKER_BOX_SOUNDS)
+        calls += [("cracker-box-pickup", 'playFoley(toySounds.crackerBox, "pickup")'),
+                  ("cracker-box-drop", 'playFoley(toySounds.crackerBox, "drop")'),
+                  ("cracker-box-contact", 'playFoley(toySounds.crackerBox, "drop")')]
+    if "Cookie Jar" in names:
+        # The Cookie Jar's foley is the Cracker Box's with its own lists: one of its four pickups and one of its eight
+        # drops (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+        jar = PeFile(resources / "Toyz/Cookie Jar.toy")
+        sounds["cookieJar"] = sound_bank(jar, jar, language, "SOUNDS_COOKIE_JAR_X1", COOKIE_JAR_SOUNDS)
+        calls += [("cookie-jar-pickup", 'playFoley(toySounds.cookieJar, "pickup")'),
+                  ("cookie-jar-drop", 'playFoley(toySounds.cookieJar, "drop")'),
+                  ("cookie-jar-contact", 'playFoley(toySounds.cookieJar, "drop")')]
+    for kind in sorted({TREATS[name][1] for name in names if name in TREATS}):
+        # A treat keeps AlpoSprite::PlayFoleySound. Its flavor, adjective 7, keeps the -1 of AlpoSprite's constructor
+        # (VA 0x63f1b2) and takes the default case: global slot 26 or 27 for a pickup, a slow drop and a contact
+        # (VA 0x643791, babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+        sounds.setdefault("pickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                               {"pickup": STAR_BALL_PICKUP}) if shared else {})
+        calls += [(f"{kind}-{event}", 'playFoley(toySounds.pickup, "pickup")') for event in ("pickup", "drop", "contact")]
     if "Rattle" in names:
         rattle = PeFile(resources / "Toyz/Rattle.toy")
         sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
@@ -749,6 +792,13 @@ SPONGE_SOUNDS = {"own": range(5)}
 # The Rag's PlayFoleySound has the Sponge's bytes, and its update plays type 5 for each scrub (Rag RVA 0x1640-0x16d1,
 # 0x15db-0x15eb, babyz/toys.md#the-rag).
 RAG_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
+# The Cracker Box's PlayFoleySound plays slot 4 + (rand() >> 2) % 2 of its own list for foley type 0, a pickup, and
+# for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 4. It gives the
+# other types to AlpoSprite::PlayFoleySound (Cracker Box RVA 0x21a0-0x2244).
+CRACKER_BOX_SOUNDS = {"drop": range(4), "pickup": range(4, 6)}
+# The Cookie Jar's PlayFoleySound plays slot 8 + (rand() >> 2) % 4 for a pickup, and PlaySurfaceContactSound and then
+# slot (rand() >> 2) % 8 for a slow drop and a contact (Cookie Jar RVA 0x1bf0-0x1c94).
+COOKIE_JAR_SOUNDS = {"drop": range(8), "pickup": range(8, 12)}
 # PlaySurfaceContactSound plays global slot 77 + (rand() >> 2) % 7 on a wet ground and 70 + (rand() >> 2) % 7 on a
 # sandy one (VA 0x64402b-0x644080).
 GROUND_SOUNDS = {"wet": range(77, 84), "sandy": range(70, 77)}

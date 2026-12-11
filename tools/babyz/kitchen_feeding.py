@@ -124,8 +124,9 @@ def care_output(save: bytes | None = None) -> str:
 
 
 def feeding_scripts(game_dir: Path, language: str) -> str:
-    """The bottle's sounds, the listeners that play the feeding's sounds, and the bottle, spoon and meal modules. They
-    follow the page's script, whose playFoley and heldSounds they use."""
+    """The bottle's sounds, the listeners that play them, and the bottle, spoon and meal modules. They follow the page's
+    script, whose playFoley they use. The feeding's script sounds play through the pose view's listener
+    (pose_preview.py SCRIPT_SOUND_LISTENER)."""
     milk = PeFile(game_dir / "Resource/Toyz/Milk Bottle.toy")
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
     modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
@@ -133,7 +134,6 @@ def feeding_scripts(game_dir: Path, language: str) -> str:
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);
-document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {{}}, event.detail));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));

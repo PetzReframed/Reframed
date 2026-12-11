@@ -18,6 +18,7 @@ from tests.babyz.test_room_inventory import catalogue
 from tests.babyz.test_room_scenes import FAMILY_ROOM, pixel_filmstrip
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz import room_browser
+from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -707,11 +708,15 @@ class RoomToyTests(unittest.TestCase):
     def test_room_page_hands_the_pose_view_s_script_sounds_to_the_baby_s_sounds(self):
         # The baby's voice and the other soundPlay commands of the pose view play from the script bank
         # (tools/babyz/pose_preview.py), as on the Kitchen's page.
-        pose = '<section id="pose"><g data-sound="119"></g><g data-sound="2395,2396"></g></section>'
+        pose = '<section id="pose"><g data-sound="119"></g><g data-sound="2395,2396"></g></section>' + SCRIPT_SOUND_LISTENER
         with (patch("tools.babyz.room_browser.entry_pose_view", return_value=pose),
               patch("tools.babyz.room_browser.held_audio", return_value={}) as held):
             write_room_page(self.root, "Playroom", self.root / "playroom.html")
         self.assertEqual(held.call_args.kwargs["script_sounds"], [(119,), (2395, 2396)])
+        # The page plays babyz-script-sound, the poop's farts among them, through its pose view's one listener.
+        html = (self.root / "playroom.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('document.addEventListener("babyz-script-sound"'), 1)
+        self.assertIn(SCRIPT_SOUND_LISTENER, html)
 
     def test_room_without_a_first_fill_ball_or_its_module_draws_every_toy_in_its_image(self):
         (self.toys / "Rubber Star Ball.toy").unlink()

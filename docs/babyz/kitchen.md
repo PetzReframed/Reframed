@@ -233,7 +233,7 @@ These deviations follow from what the page has:
 - The page's room is 1024 pixels wide, so the door's shell test always passes, and the page does not model a narrower shell.
 - The page tests the cabinet's slots before the door's strips. In the original that order depends on the sprite list `Host::RunClicks` walks.
 - The page shows the stored Milk Bottle in slot 0, but the hand does not take it out, since the page carries the first-fill bottle only. A press on its slot does nothing.
-- The magnets and the first-fill toys other than the Milk Bottle are not interactive, so a press on one that lies over the refrigerator acts on the door.
+- The magnets and the first-fill toys other than the Milk Bottle and the Cracker Box are not interactive, so a press on one that lies over the refrigerator acts on the door.
 - The door starts shut on every page load, and the page does not keep the door's state.
 - The hand's move is measured from the pointer's last position in an earlier 30-millisecond tick, as for the Nursery's toys. A released food's fall, bounce and flight and its surface contact sound are not modelled, and the page draws a carried food above the baby.
 
@@ -248,11 +248,13 @@ A press on the Sponge's slot puts a new Sponge in the hand, a copy of a hidden m
 
 A press on the Rag's slot puts a new Rag in the hand in the same way, with the id `kitchen-rag-closet-<n>`. It draws its size, 10 to 20, and the hand holds it by (300, 300). Held over the baby, it shows its `Scrubbing` frames and plays one of its wipes ([the Rag](toys.md#the-rag)).
 
+The page carries the first fill's Cracker Box, and leaves it out of the image of the other toys. A press on the box's slot puts a copy of it in the hand, `kitchen-cracker-box-closet-<n>`, and a gentle release of a box over the open closet puts it back. A press on the top of a box gives the hand a cracker, and a cracker released gently over the top of a box goes back in ([the treat boxes on the pages](toys.md#the-treat-boxes-on-the-pages)). The Cookie Jar's slot puts a copy of a hidden jar in the hand, `kitchen-cookie-jar-closet-<n>`. A press on the top of a jar opens or shuts its lid, and a press just below the open lid gives the hand a cookie.
+
 The [refrigerator parts](../../tools/babyz/kitchen_fridge.py) give the models, and the [refrigerator module](../../web/babyz/kitchen-fridge.mjs) carries the foods and asks the closet's drop test. The [closet parts](../../tools/babyz/kitchen_closet.py) give the page the door's regions and take the slots, the toys and the buttons from the [shared closet preparer](../../tools/babyz/closet.py), and the [closet module](../../web/babyz/kitchen-closet.mjs) binds the door to the [shared closet module](../../web/babyz/closet.mjs). The closet then draws apart from the other props, none of which overlaps it. [The spoon in the browser](feeding.md#the-spoon-in-the-browser) describes the Spoon in the hand.
 
 These deviations follow from what the page has:
 
-- The page lets the hand take the Spoon, the Sponge, the Rag and the six foods. A press on the slot of the Milk Bottle, the Cracker Box or the Cookie Jar belongs to the closet but gives nothing and keeps the slot's count at 0, where the original gives that toy. The page carries one Milk Bottle, and not the two treat boxes' lids and treats ([the Cracker Box and the Cookie Jar](toys.md#the-cracker-box-and-the-cookie-jar)). The Sponge's update scrubs only stains, which the page does not have, and the baby does not answer the Rag's scrub ([the Rag](toys.md#the-rag)).
+- The page lets the hand take the Spoon, the Sponge, the Rag, the Cracker Box, the Cookie Jar and the six foods. A press on the slot of the Milk Bottle belongs to the closet but gives nothing and keeps the slot's count at 0, where the original gives that toy. The page carries one Milk Bottle. The Sponge's update scrubs only stains, which the page does not have, and the baby does not answer the Rag's scrub ([the Rag](toys.md#the-rag)).
 - The `NewLabel` frames, which no stock toy shows, and the door's sounds are not played. Which routine the door's slot `+0x384` holds was not checked.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
 - The Milk Bottle stays in the room when released over the open closet, where the original deletes it, because the page's closet does not give it out again. The Spoon puts itself away without a sound, as the page plays none of the Spoon's sounds.

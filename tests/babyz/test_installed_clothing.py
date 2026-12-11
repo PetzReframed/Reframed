@@ -17,6 +17,8 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
+from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
+from tools.babyz.entry_animation import table_groups, transition_action
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
 
@@ -640,9 +642,32 @@ CODE = (
                "f7f933c083fa050f9cc025ff00000085c0740f8b4dc4c7812054000046020000eb32ff152c846c00c1f80299b964000000f7"
                "f933c083fa4b0f9cc025ff000000f7d81bc024b805ac0100008b4dc48981205400008b55c48b028b4dc4ff90f00000008b4d"
                "c48b916075000089955cffffff6a016a018b855cffffff8b8880550000e8d8bfe7ff8b4dc488810c760000"),
+    # ... clears its count and its wish to get out and draws its wait, rand2(15, 60) seconds ...
+    (0x5c4b2c, "8b55c4c78264750000000000008b45c4c68068750000006a3c6a0fe81946f3ff83c4088b4dc4898118760000"),
     # ... and on leaving it gives a baby without a bubble suit a diaper if it needs one.
     (0x5c4b96, "6a018b45c48b108b4dc4ff92240500006a028b45c48b108b4dc4ff9214050000c78558ffffff000000008b45c48b88e45400"
                "0033d23b8d58ffffff0f94c281e2ff00000085d2740e8b45c48b108b4dc4ff92140a0000"),
+    # At a completed action a baby that does not want out yet wants out after its wait or within 30 seconds of its last
+    # cry, and keeps its action unless tickling gives it action 634 ...
+    (0x5c4e5b, "8b45f083e00185c00f84fe0400008b4dc433d28a916875000085d20f85a40000008b45c48b88187600006bc90e8b55c4398a"
+               "647500007f298b45c483b8b0510000007e278b4dc48b91b0510000528b45c48b108b4dc4ff924c04000083f81e7d0a8b45c4"
+               "c68068750000018b4dd081e1ff00000085c9740f8b55c4c782205400007a020000eb3e8b45c481b8205400007a020000752f"
+               "8b4dc4c78120540000640100008b1574857c00899550ffffff83bd50ffffff00750d6a008b0d10ef7b00e8f83fedff"),
+    # ... the emotion, at a 75 percent chance with a strength of rand2(1, 100) for an action other than 633 ...
+    (0x5c5043, "8b4dc48b911c760000528b45c48b88004600008b55c48b82004600008b10ff52188b45c433c981b820540000790200000f94"
+               "c1884dc08b55c081e2ff00000085d27526ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff00000085c00f"
+               "84830200008b4dc081e1ff00000085c974146a1e6a01e8a340f3ff83c408898534ffffffeb126a646a01e88f40f3ff83c408"
+               "898534ffffff8b55c081e2ff00000085d2742fff152c846c00c1f80299b964000000f7f933c083fa320f9cc025ff000000f7"
+               "d81bc0f7d883c001898530ffffffeb0ac78530ffffff00000000"),
+    # ... then pushes the action and pops it, and after each pop puts ball 70 (universal ball 17) on the ledge's sit
+    # point.
+    (0x5c532f, "8b55c48b8220540000508b4dc48b118b4dc4ff92e80800008d45f0508b4dc48b118b4dc4ff927805000025ff00000085c074"
+               "05e9d9000000"),
+    (0x5c5367, "8b45c48b8854540000898d44ffffff8b9544ffffff8b420c8b4a108945d4894dd86a118b55c48b028b4dc4ff905401000050"
+               "8d8d70ffffff518b55c48b028b4dc4ff906c0100008b088b5004894dc88955cc8b45c4508d8d60ffffff518b55c48b028b4d"
+               "c4ff90300400008b08894ddc8b50048955e08b4808894de48b500c8955e88b45d82b45cc89853cffffff8b4dd42b4dc8898d"
+               "40ffffff8b55dc039540ffffff8955dc8b45e003853cffffff8945e08b4de4038d40ffffff894de48b55e803953cffffff89"
+               "55e88d45dc508b4dc48b118b4dc4ff523c"),
     # BabyStateDroppedIntoChairTub::Execute treats a holder of toy type 3 as the tub ...
     (0x5c3d1c, "6a028b8d84fdffff8b118b8d84fdffffff923802000083f80375188b45e48b8844540000898de4fdffff8b95e4fdffff8955"
                "ec"),
@@ -822,6 +847,16 @@ CLOSET_CODE = (
              "c70650660010eb0233f681c790070000c7442420ffffffff8bcfe86b13000089308b176a408b02c7400c5000000083c00cc7"
              "4004bb0000008b078b08c741143c0000008b178b02c74018af0100008b0f8b11c7421c03000000"),
 )
+
+# The changing table's page groups (tools/babyz/entry_animation.py TABLE_GROUPS): the states each plays between and
+# its frame count. Action 582 has three scripts, and 581 and 583 are the transitions between states 27 and 58.
+TABLE_FRAMES = {"table-drop-": (6, 27, 17), "table-stretch-": (27, 27, 19), "table-428-": (27, 27, 17),
+                "table-441-": (27, 27, 17), "table-27-58-": (27, 58, 6), "table-582-0-": (58, 58, 10),
+                "table-582-1-": (58, 58, 15), "table-582-2-": (58, 58, 12), "table-58-27-": (58, 27, 7),
+                "table-lift-": (27, 6, 21)}
+TABLE_TRANSITIONS = {(27, 58): 581, (58, 27): 583}
+# The crib's groups that play actions 356 and 429, which a pose view holding both keeps for the changing table.
+CRIB_PLAYS = {"crib-stretch-tummy-": "table-stretch-", "crib-lift-tummy-": "table-lift-"}
 
 COPYRIGHT = "(c) 1999 PF.Magic, Inc."
 MODULE_STRINGS = [5, 1000, 1001, 1002]
@@ -1142,6 +1177,36 @@ class InstalledClothingTests(unittest.TestCase):
         closet = pefile.PE(str(GAME / CLOSET), fast_load=True)
         for rva, expected in CLOSET_CODE:
             self.assertEqual(closet.get_data(rva, len(expected) // 2).hex(), expected, f"{rva:#x}")
+
+    def test_changing_table_on_the_pages(self):
+        # The ledge the prepared scene names: RealInitArea's stores of its right and bottom edges, its sit point, turn,
+        # action and goal (CLOSET_CODE at RVA 0x26f4).
+        (_, _, right, bottom), (x, y) = CHANGING_TABLE
+        code = dict(CLOSET_CODE)[0x26f4]
+        number = lambda value: struct.pack("<I", value).hex()
+        for fragment in (f"b8{number(right)}894108", f"b8{number(bottom)}89410c",
+                         f"c7400c{number(x)}83c00cc74004{number(y)}", f"c74114{number(TABLE_TURN)}",
+                         f"c74018{number(TABLE_ACTION)}", f"c7421c{number(TABLE_GOAL)}"):
+            self.assertIn(fragment, code)
+        # Every group plays to its end, the table's actions name their groups, and a pose view with the crib's groups
+        # plays actions 356 and 429 with those.
+        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        groups, actions = table_groups([("BABY", master)], master, {})
+        self.assertEqual({prefix: (start, end, len(frames)) for prefix, start, end, frames in groups}, TABLE_FRAMES)
+        self.assertEqual(actions, {"431": ["table-drop-"], "356": ["table-stretch-"], "428": ["table-428-"],
+                                   "441": ["table-441-"], "582": ["table-582-0-", "table-582-1-", "table-582-2-"],
+                                   "429": ["table-lift-"]})
+        shared, actions = table_groups([("BABY", master)], master, dict.fromkeys(CRIB_PLAYS))
+        self.assertEqual([prefix for prefix, *_ in shared], [prefix for prefix in TABLE_FRAMES
+                                                              if prefix not in CRIB_PLAYS.values()])
+        self.assertEqual((actions["356"], actions["429"]), (["crib-stretch-tummy-"], ["crib-lift-tummy-"]))
+        for (start, end), action in TABLE_TRANSITIONS.items():
+            self.assertEqual(transition_action(master, start, end), action)
+        # Action 431 sends cue 24, the diaper sound, before its fifth and fourteenth frames and plays the scuffle's
+        # sounds before its tenth.
+        drop = next(frames for prefix, _, _, frames in groups if prefix == "table-drop-")
+        self.assertEqual([index for index, (_, mask, _, _) in enumerate(drop) if mask], [4, 13])
+        self.assertEqual([index for index, (_, _, scuffle, _) in enumerate(drop) if scuffle], [9])
 
     def test_reaction_and_changing_table_actions(self):
         master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))

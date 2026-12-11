@@ -438,10 +438,18 @@ function seatedBaby({words = [], fullness} = {}) {
   nodes["layered-bite"] = layer(0, [[0, "2430,2431"], [0, "2420"]]);
   nodes["layered-chew"] = layer(3, [[1, "2400"]]);
   nodes["layered-swallow"] = layer(2, [[0, "2440"]]);
+  nodes["layered-hand-bite"] = layer(0, [[0, "2420"]]);
   // The spoon: ball 4 lies 4 above its translation and its draw rectangle is centred on it.
   const spoon = {id: "spoon", transform: "translate(0 0)", dataset: {mouthBall: "0,-4", drawRect: "-5,-10,5,10", food: ""},
                  getAttribute() { return this.transform; }};
   nodes.spoon = spoon;
+  // A cracker from the Cracker Box: edible, of flavor -1, its resting frame (-5, -3)-(5, 3) about its translation.
+  const frameOf = {x: -5, y: -3, width: 10, height: 6};
+  const cracker = {id: "kitchen-cracker-1-closet-1", transform: "translate(0 0)",
+                   dataset: {toyKind: "cracker", edible: "100", flavor: "-1"},
+                   getAttribute(name) { return name === "transform" ? this.transform : null; },
+                   querySelectorAll: () => [{getAttribute: name => frameOf[name] ?? null}]};
+  nodes[cracker.id] = cracker;
   if (fullness !== undefined) nodes["baby-care"] = {dataset: {fullness: String(fullness)}};
   const screen = (left, top) => () => ({inverse: () => ({left, top})});
   const room = {
@@ -462,11 +470,12 @@ function seatedBaby({words = [], fullness} = {}) {
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, spoon, timers, words, events: []};
-  // The spoon module's part: the bite empties the spoon.
+  const baby = {room, scene, spoon, cracker, timers, words, events: []};
+  // The spoon module's part: the bite empties the spoon. The movable toy module's: an eaten treat leaves the hand.
   const onFeeding = (type, detail) => {
     baby.events.push([type, detail]);
     if (type === "spoon-bite") spoon.dataset.food = "";
+    if (type === "treat-eaten") delete scene.dataset.heldToy;
   };
   bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -488,6 +497,11 @@ function seatedBaby({words = [], fullness} = {}) {
     scene.dataset.heldToy = "spoon";
     spoon.transform = `translate(${point[0]} ${point[1] + 4})`;
     spoon.dataset.hand = `${point[0]},${point[1] + 4}`;
+  };
+  // The hand holds the cracker with its draw point at (x, y).
+  baby.feed = ([x, y]) => {
+    scene.dataset.heldToy = cracker.id;
+    cracker.transform = `translate(${x} ${y})`;
   };
   baby.of = type => baby.events.filter(([name]) => name === type).map(([, detail]) => detail);
   // Seat the baby: four updates show action 433's last frame on the seat, with its mouth at (150, 85).
@@ -531,6 +545,33 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
   assert.equal(baby.of("spoon-restore").length, 1);
+});
+
+test("a cracker held at the seated baby's mouth is bitten from the hand, leaves it and is swallowed as one meal", () => {
+  // The draws of the spoonful's test: state 25's, the chew count, the eyes, the repeats of action 433 and four chews,
+  // one at the completed action with the look's word before it.
+  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  baby.feed([150, 85]);
+  // The 7th update offers the cracker, edible 100, and state 25 ends after its third update.
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(baby.tick(), "chair-sit-1");
+  // State 23 measures from the cracker's draw point, 0 from the mouth, opens the mouth and bites at once: layered
+  // action 344 plays the chomp, and the cracker is deleted from the hand. The baby plays action 443, then 433 twice.
+  assert.equal(baby.tick(), "spoon-bite-0");
+  assert.deepEqual(baby.events, [["script-sound", "2420"], ["treat-eaten", {toy: "kitchen-cracker-1-closet-1"}]]);
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  assert.equal(baby.tick(), "spoon-bite-1");
+  assert.deepEqual(["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"].map(() => baby.tick()),
+                   ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]);
+  assert.deepEqual(baby.of("meal"), []);
+  // The last chew swallows the Food Blob, which took the cracker's flavor, -1.
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
+  assert.deepEqual(baby.words, []);
+  // With no spoon nothing is restored, and the empty hand offers nothing more.
+  baby.words.push(...Array(8).fill(0));
+  for (let update = 0; update < 8; update++) baby.tick();
+  assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
 });
 
 test("an open mouth with no spoon offered ends state 23 at the completed action", () => {

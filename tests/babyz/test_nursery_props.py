@@ -17,6 +17,7 @@ from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES
 from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_browser import SavedToyPlacement, movable_toy_view, write_browser_preview
 from tools.babyz.nursery_preview import draw_resting_toys, draw_shapes, first_fill_points, resting_3d_toy
+from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 
@@ -486,7 +487,8 @@ class NurseryPropTests(unittest.TestCase):
         room = self.root / "Resource/Area/Nursery.env"
         room.parent.mkdir(parents=True)
         room.write_bytes(resource_pe({("BMP", "NURSERY"): b"authored backdrop"})[0])
-        pose = '<section id="pose"><g data-sound="118"></g><g data-sound="2395,2396"></g><g data-sound="118"></g></section>'
+        pose = ('<section id="pose"><g data-sound="118"></g><g data-sound="2395,2396"></g><g data-sound="118"></g></section>'
+                + SCRIPT_SOUND_LISTENER)
         with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
               patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(40, 30, bytes(40 * 30), COLORS)),
               patch("tools.babyz.nursery_browser.png_image", return_value=b"png"),
@@ -499,6 +501,10 @@ class NurseryPropTests(unittest.TestCase):
               patch("tools.babyz.nursery_browser.held_audio", return_value={}) as held):
             write_browser_preview(self.root, self.root / "nursery.html", play_nursery=True)
         self.assertEqual(held.call_args.kwargs["script_sounds"], [(118,), (2395, 2396)])
+        # The page plays babyz-script-sound, the poop's farts among them, through its pose view's one listener.
+        html = (self.root / "nursery.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('document.addEventListener("babyz-script-sound"'), 1)
+        self.assertIn(SCRIPT_SOUND_LISTENER, html)
 
     def test_playable_first_fill_orders_toy_layers_and_exposes_prop_hit_rectangles(self):
         self.write_resting_2d_toys()

@@ -505,7 +505,9 @@ UNCARRIED_SLOTS = {
     "Cracker Box": {0x10005770: {0x2e8: 0x100025c0, 0x384: 0x100021a0, 0x3e8: 0x100020c0, 0x3f4: 0x10002080}},
     "Cookie Jar": {0x10003620: {0x268: 0x10001780, 0x2e8: 0x10001600, 0x384: 0x10001bf0, 0x3e8: 0x10001b10,
                                 0x3f4: 0x10001750},
-                   0x100035e8: {0x0: 0x10001930, 0x4: 0x10001660, 0x8: 0x10001730}}}
+                   0x100035e8: {0x0: 0x10001930, 0x4: 0x10001660, 0x8: 0x10001730},
+                   # The cookie's own hold anchor and InitToyExtraCode.
+                   0x10003a90: {0x2e8: 0x10001e90, 0x3e8: 0x100011f0}}}
 UNCARRIED_STRINGS = {"Rag": {0x100084c4: "GrabbedA", 0x100084d0: "Scrubbing"},
                      "Cracker Box": {0x1000a7b4: "\\Resource\\Toyz\\Cracker Box.toy"},
                      "Cookie Jar": {0x1000858c: "RestingA", 0x10008598: "FloorLidOpen",
@@ -601,6 +603,23 @@ UNCARRIED_CODE = {
                      "45000001ffd36685c07c146a0068988500108bcfffd3508bcfff156c3400108b166a018bceff52588b0da83400103b710c74"
                      "438b41043bc174158b51088950088b41088b510489500489490889490485f689710c74208b96300100008b018b52048d9432"
                      "3001000052ff50045f5e5bc3ff15903400105f5e5bc3"),
+        # GetHoldMagic answers (300, 300), and the cookie's (315, 308).
+        (0x10001600, "8b442404b92c0100008bd18908895004c20400"),
+        (0x10001e90, "8b442404b93b010000ba340100008908895004c20400"),
+        # InitToyExtraCode, for a new jar only: type 53, adjective 6 at 9 and the size, 8, at 100, then each its lowest
+        # value plus (rand() >> 2) % 11, but the friction's % 5: adjective 9 from 55, the friction, 10, from 28, 11
+        # from 90, 19 from 15 and the bounce, 26, from 5.
+        (0x10001b10, "8a4424045684c08bf10f84c20000008b0653576a356a02ff903c0200008b166a096a068bceff923c0200008b066a646a088b"
+                     "ceff903c0200008b3de43400108b1effd7c1f80299b90b000000f7f98bce83c237526a09ff933c0200008b1effd7c1f80299"
+                     "b905000000f7f98bce83c21c526a0aff933c0200008b1effd7c1f80299b90b000000f7f983c25a52518bceff933c0200008b"
+                     "1effd7c1f80299b90b000000f7f98bce83c20f526a13ff933c0200008b1effd7c1f80299b90b000000f7f98bce83c205526a"
+                     "1aff933c0200005f5b5ec20800"),
+        # PlayFoleySound: for types 1 and 4 PlaySurfaceContactSound (slot +0x388) and slot (rand() >> 2) % 8 of its
+        # own list, for type 0 slot 8 plus (rand() >> 2) % 4, and the others to AlpoSprite::PlayFoleySound.
+        (0x10001bf0, "83ec28568bf18b4c2430578bc183e800745d48741b83e80374168b44243850518bceff15ac3400105f5e83c428c208008b16"
+                     "8bceff92880300008b3e6a006a006a646a00ff15e4340010c1f802250700008079054883c8f840508d44241c508bceff9780"
+                     "0300005f5e83c428c208008b3e6a006a006a646a00ff15e4340010c1f802250300008079054883c8fc4083c0088d4c242c50"
+                     "518bceff97800300005f5e83c428c20800"),
     ),
 }
 
@@ -1068,6 +1087,16 @@ class InstalledClosetToyTests(unittest.TestCase):
         own = next(r for r in box.resources if (r.kind, r.name) == ("TXT", "SOUNDS_CRACKER_BOX_X1"))
         self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(box, own)[1]],
                          [*(f"ty_dropbox0{n}.wav" for n in range(1, 5)), "ty_pickbox01.wav", "ty_pickbox02.wav"])
+        # The Cookie Jar's own list: eight drops, then four pickups, and its groups and its cookie's.
+        jar = PeFile(game / "Resource/Toyz/Cookie Jar.toy")
+        own = next(r for r in jar.resources if (r.kind, r.name) == ("TXT", "SOUNDS_COOKIE_JAR_X1"))
+        self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(jar, own)[1]],
+                         [*(f"cjardrop{n}.wav" for n in range(1, 9)), *(f"cjarpick{n}.wav" for n in range(1, 5))])
+        for name, groups in (("COOKIE_JAR_X1", {"RestingA": 1, "GrabbedA": 1, "DroppedA": 10, "FloorLidOpen": 1}),
+                             ("COOKIE_X1", {"RestingA": 1, "GrabbedA": 1, "DroppedA": 13})):
+            frames = decode_legacy_filmstrip(jar.get("FLH", name), jar.get("FLM", name))["frames"]
+            self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group)))
+                              for group in groups}, groups, name)
 
     def test_rubber_ducky_by_its_own_code_and_on_the_clothes_closet_page(self):
         game = Path(GAME_DIR)

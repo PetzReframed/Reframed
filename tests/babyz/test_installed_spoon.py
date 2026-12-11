@@ -226,10 +226,11 @@ class InstalledSpoonTests(unittest.TestCase):
         self.assertEqual([(op.command, op.arguments) for op in script.instructions],
                          [("startPos", ()), ("playAction2", (433, Expression("rand2", (1, 3)))), ("endPos", ())])
         self.assertEqual(motion_frames(master.scripts[master.actions[433].scripts[0]]), list(range(2940, 2956)))
+        # A bite from the hand plays action 344, the chomp alone (babyz/feeding.md#a-treat-from-the-hand).
         self.assertEqual(layered_actions(sources), {
             "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
             "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)),
-            "swallow": (13, ((2, (2440,)),))})
+            "swallow": (13, ((2, (2440,)),)), "hand-bite": (0, ((0, (2420, 2421, 2422, 2423)),))})
 
     def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")

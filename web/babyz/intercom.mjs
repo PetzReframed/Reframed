@@ -141,6 +141,11 @@ const PIANO_KEY_HEIGHT = 44;
 // The updates that each recording of a plush's own list keeps it quiet for (Dogz and Catz Plush RVA 0x3548,
 // babyz/toys.md#the-dogz-and-catz-plush).
 const PLUSH_QUIET = {"dogz-plush": [65, 20, 35, 45, 15, 45], "catz-plush": [50, 30, 35, 35, 20, 20]};
+// The kind of treat each treat box makes (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+const BOX_TREATS = {"cracker-box": "cracker", "cookie-jar": "cookie"};
+// Sprite_TBox::FixRects makes the band along a box's top 25 pixels high, or 20 when the box's host is the case that
+// Sprite_Case::create_case_type_instance makes, which the pages do not have (VA 0x6aa29e, 0x680ddc).
+const TREAT_BAND = 25;
 
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
@@ -169,7 +174,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Rag keeps ToySprite's release and rest, and its own grab does ToySprite's twice. It has the Sponge's hold
   // anchor and foley, and its update scrubs a baby it overlaps in the hand (babyz/toys.md#the-rag).
   const rag = kind === "rag";
-  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag;
+  // The Cracker Box is a Sprite_TBox, a toy that keeps a treat inside, with ToySprite's grab, release and rest and its
+  // own hold anchor and foley. A treat is a Sprite_Trea of the box's module with ToySprite's slots but for its hold
+  // anchor (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+  const treatKind = BOX_TREATS[kind];
+  const box = treatKind !== undefined;
+  const treat = Object.values(BOX_TREATS).includes(kind);
+  // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
+  // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+  const jar = kind === "cookie-jar";
+  const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
+    box || treat;
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle).
@@ -185,6 +200,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
   const scrubbing = rag ? frames("Scrubbing") : [];
+  const lidOpen = jar ? frames("FloorLidOpen")[0] : null;
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
@@ -259,9 +275,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
     // draws friction 28 to 32 and elasticity 25 to 35 (Dogz and Catz Plush RVA 0x12a6-0x12bb, 0x1336-0x134b), and the
     // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
-    // 0x1379-0x1390, 0x13ed-0x1404).
-    const [low, bounce] = kind === "firetruck" || ducky ? [28, 15] : plush ? [28, 25] : sponge || rag ? [80, 10]
-      : [60, 50];
+    // 0x1379-0x1390, 0x13ed-0x1404). The Cracker Box's draws 28 to 32 and 5 to 15, and a cracker's 28 to 32 and 15 to
+    // 25 (Cracker Box RVA 0x20c0, 0x11f0), as the Cookie Jar's and the cookie's do (Cookie Jar RVA 0x1b10, 0x11f0).
+    const [low, bounce] = kind === "firetruck" || ducky || treat ? [28, 15] : plush ? [28, 25] : sponge || rag ? [80, 10]
+      : box ? [28, 5] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -402,8 +419,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (turning) return frame.getAttribute("data-hold").split(",").map(Number);
     // AlpoSprite's default GetHoldMagic is (128,90); Intercom overrides it with (300,300), and so do Sprite_Drum
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
-    // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0).
-    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag ? [128, 90] : [300, 300];
+    // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0), the Cracker Box's and
+    // its crackers' (module RVA 0x25c0, 0x2540-0x25a0) and the Cookie Jar's (module RVA 0x1600). The cookie's is
+    // (315, 308) (Cookie Jar RVA 0x1e90).
+    if (kind === "cookie") return [315, 308];
+    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -662,6 +682,43 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const [x, y] = translation(), {left, top, right, bottom} = frameBounds(current);
     return [x + left, y + top, x + right, y + bottom];
   }
+  // A treat box's band: its draw rectangle's top TREAT_BAND rows (Sprite_TBox::FixRects, VA 0x6aa29e). The Cookie
+  // Jar's FixRects then makes its own band, which the treat takes as its grab rectangle at the next FixRects of a jar
+  // that has not moved: while the lid is open, the part below the top third, 3/10 of the jar's height, and while it is
+  // shut, none (Cookie Jar RVA 0x1780-0x1921).
+  function band() {
+    const [left, top, right, bottom] = drawRect();
+    if (!jar) return [left, top, right, top + TREAT_BAND];
+    const below = top + Math.trunc((bottom - top) / 3);
+    return current === lidOpen ? [left, below, right, below + Math.trunc(3 * (bottom - top) / 10)] : [0, 0, 0, 0];
+  }
+  // The room's treats of the box's kind, one hidden model for each class, and the class of the treat the box keeps.
+  // GetNewTrea makes a treat when the box becomes a host and again when the hand takes it out, and the Cracker Box's
+  // slot +0x3f4 draws its class by rand2(1, 4) (Sprite_TBox VA 0x6aa062, 0x6aa25f, 0x6aa5c7, Cracker Box RVA 0x2080).
+  // The Cookie Jar's makes its one cookie without a draw (Cookie Jar RVA 0x1750). The treat inside is not drawn: the
+  // box's own frames show its treats. The page draws the class when it binds the box and keeps no record of it.
+  const treats = box ? Array.from(scene.querySelectorAll(
+    `.movable-toy [data-toy-kind="${treatKind}"]:not([id*="-closet-"])`)) : [];
+  const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
+  let treatClass = drawClass();
+  // AlpoSprite::RunClicks gives the treat to the hand and moves it into the room, and the empty box makes the next
+  // one, whose MoveAlpoInside is followed by the box's foley type 1, a slow drop (VA 0x64029f, 0x6aa5c7).
+  function takeTreat(press) {
+    const model = treats[treatClass];
+    if (!model) return false;
+    giveCopy(toy.ownerDocument, model, press, clock);
+    treatClass = drawClass();
+    toy.dispatchEvent(new Event("babyz-" + kind + "-drop", {bubbles: true}));
+    return true;
+  }
+  // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
+  // does a treat, and GetMoreRoom, which is always true for a box (VA 0x6aa08f, 0x67e920). The released treat then goes
+  // inside (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+  if (box) {
+    scene.addEventListener("babyz-treat-drop", event => {
+      if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
+    });
+  }
   function keyUnder(at) {
     const [left, top] = drawRect();
     return 1 + PIANO_KEYS.findIndex(([from, to]) => within(at, [left + from, top, left + to, top + PIANO_KEY_HEIGHT]));
@@ -904,6 +961,26 @@ export function bindNurseryToy(toy, clock = globalThis) {
         return;
       }
     }
+    if (box) {
+      // Host::RunClicks runs the treat inside before the box (VA 0x5e3873), and Sprite_TBox::FixRects gives the last
+      // treat the band as its grab rectangle (slot +0x300, VA 0x6aa29e). So a new press in the band while the hand
+      // holds nothing takes the treat out, and the box stays where it is.
+      const at = handPoint(event);
+      if (!at || pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]')) return;
+      const [left, top, right, bottom] = drawRect(), open = current === lidOpen;
+      // The Cookie Jar's clicks take a new press first: in the top third of an open jar it shuts the lid, pushing
+      // RestingA, and in the upper half of a shut jar it opens the lid, pushing FloorLidOpen, without a sound. Another
+      // press goes to AlpoSprite::RunClicks, which gives the hand the jar by its grab rectangle, its whole draw
+      // rectangle while the lid is open and its lower half while it is shut (Cookie Jar RVA 0x1930-0x1b07,
+      // 0x1780-0x1921, AlpoSprite::GetGrabRect VA 0x410920).
+      if (jar && within(at, [left, top, right, top + Math.trunc((bottom - top) / (open ? 3 : 2))])) {
+        cutFilmstrip();
+        show(open ? rest : lidOpen);
+        return;
+      }
+      if (within(at, band()) && takeTreat(event)) return;
+      if (jar && !open && !within(at, [left, bottom - Math.trunc((bottom - top) / 2), right, bottom])) return;
+    }
     if (!pick(event.pointerId)) return;
     if (key) {
       // The original leaves the key that lifts the piano playing, so after the drop a press on that key plays nothing.
@@ -944,8 +1021,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
-    if (slow && placed && scene.querySelector(".closet-contents[data-keeps]")) toy.dispatchEvent(ask);
-    if (ask.defaultPrevented) {
+    // A treat box takes a treat released in its band, and Sprite_TBox::MoveAlpoInside deletes a treat, type 55, that
+    // the hand brings (VA 0x6aa199), as a closet's copy goes.
+    const intoBox = new CustomEvent("babyz-treat-drop", {bubbles: true, cancelable: true, detail});
+    if (treat && slow && placed) toy.dispatchEvent(intoBox);
+    if (!intoBox.defaultPrevented && slow && placed && scene.querySelector(".closet-contents[data-keeps]")) {
+      toy.dispatchEvent(ask);
+    }
+    if (ask.defaultPrevented || intoBox.defaultPrevented) {
       away = true;
       release(event.pointerId, false, true);
       putAway();
@@ -998,6 +1081,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
     release(pointer, false);
     startToyMotion(lastFreePosition, 0, 0);
   });
+  // A baby that bites a treat from the hand deletes it, and the hand holds nothing (PossiblyChompDownOnFood,
+  // VA 0x5a04c1-0x5a051c, babyz/feeding.md#a-treat-from-the-hand). The treat goes with its record.
+  if (treat) {
+    toy.ownerDocument.addEventListener("babyz-treat-eaten", event => {
+      if (event.detail?.toy !== toy.id || away) return;
+      away = true;
+      if (pointer !== null) release(pointer, false);
+      putAway();
+    });
+  }
 }
 
 // A toy's room and the name its records are kept under in that room: its id, and the saved record it was prepared
@@ -1057,13 +1150,18 @@ function copyToy(model, id, clock) {
 export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
   const model = pointer?.target?.closest?.(".scene")?.querySelector(`.movable-toy [data-toy-kind="${kind}"]`);
   if (!model) return false;
+  giveCopy(doc, model, pointer, clock);
+  return true;
+}
+
+// The hand takes a new copy of `model`, which the room keeps among its copies: a closet's toy or a box's treat.
+function giveCopy(doc, model, pointer, clock) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
   const toy = copyToy(model, `${model.id}-closet-${copy}`, clock);
   const [room, entry] = toyEntry(toy);
   changeMembership(room, clock, kept => kept.copies.push(entry));
   toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
-  return true;
 }
 
 // A reload hides the rooms' own toys that went back in a closet and brings back the copies, each at the place it keeps.
