@@ -126,15 +126,15 @@ STATIC = {
     **{"/tests/" + name: (TEST_ROOT / (name + ".html"), HTML) for name in ("pet-save", "breed-file", "scripts", "renderer")},
 }
 # The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
-# Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/petz/" is
-# Petz 5's page either way.
+# Oddballz, the second game (web/oddballz/), with the icon of Babyz's card (web/babyz/icons/, tools/babyz/make_site_icons.py).
+# These routes are answered only when the chooser is on (do_GET); "/petz/" is Petz 5's page either way.
 CHOOSER_STATIC = {
     GAMES_PAGE: ("games/index.html", HTML), **web_files("games"),
     ODDBALLZ_PAGE: ("oddballz/index.html", HTML),
     **{route: file for route, file in ODDBALLZ_FILES.items() if route not in ODDBALLZ_DRAWING},
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
-    **web_files("oddballz/icons"),
+    **web_files("oddballz/icons"), **web_files("babyz/icons"),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only

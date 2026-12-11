@@ -7,6 +7,14 @@
     {
       "type": "add",
       "message": "Added phone zoom buttons with levels from 100% to 400%. Tap the percentage to reset, or use two fingers to zoom and move around the room."
+    },
+    {
+      "type": "add",
+      "message": "The games page now shows Babyz Reframed as coming soon. Its card stays greyed out until the game is ready for you to try."
+    },
+    {
+      "type": "tweak",
+      "message": "On the games page, Oddballz is now called Oddballz Reframed. Its icon now sits in the same yellow frame as the Petz Reframed paw, on the games page and on its own page."
     }
   ]
 }
