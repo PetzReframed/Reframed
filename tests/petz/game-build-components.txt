@@ -810,3 +810,4 @@ tests/petz/browser-frame-presenter-late-frames.test.mjs
 tests/shared/native-int-key-table.test.mjs
 tests/petz/browser-frame-writes.test.mjs
 tests/babyz/render-songs.test.mjs
+tests/babyz/babyz-installed-books.test.mjs

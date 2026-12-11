@@ -2,10 +2,9 @@
 // takes in, a camera photo written as the original's camera writes one, a .babybook file read and written as the
 // original reads and writes it, a book's ZIP, and the shared Local Files window with Babyz's folders on a model of the
 // page, with the photo store on a model of IndexedDB and the JPEG XL codec in Node
-// (babyz/photos-and-baby-book.md#local-files). With BABYZ_GAME_DIR set, the installation's books and photos are read.
+// (babyz/photos-and-baby-book.md#local-files). The installation's own books and photos are read by
+// babyz-installed-books.test.mjs.
 import assert from "node:assert/strict";
-import {readdirSync, readFileSync} from "node:fs";
-import {join} from "node:path";
 import test from "node:test";
 import {BOOK_PAGES, CAPTION_LIMIT, keepBook, loadBook} from "../../web/babyz/book-plan.mjs";
 import {bindBabyzLocalFiles} from "../../web/babyz/local-files.mjs";
@@ -203,45 +202,6 @@ test("a book goes out as a ZIP of its folder, every page naming a photo of the f
     {reference: OWN + `${BABY} - 2.bmp`, caption: "two"}]));
   assert.deepEqual(members[1][1], photo);
 });
-
-// The installation's own books and the camera's photos, where it keeps any.
-const GAME = process.env.BABYZ_GAME_DIR;
-function installedFiles() {
-  const list = (folder, pattern) => {
-    try {
-      return readdirSync(folder, {withFileTypes: true}).filter(entry => entry.isFile() && pattern.test(entry.name))
-        .map(entry => join(folder, entry.name));
-    } catch {
-      return [];
-    }
-  };
-  let books = [];
-  try {
-    books = readdirSync(join(GAME, "Baby Book"), {withFileTypes: true}).filter(entry => entry.isDirectory())
-      .flatMap(entry => list(join(GAME, "Baby Book", entry.name), /\.babybook$/i));
-  } catch {
-    // An installation without the folder keeps no book.
-  }
-  return {books, photos: list(join(GAME, "BabyPix"), /^babyz\d+\.bmp$/i)};
-}
-const installed = GAME ? installedFiles() : {books: [], photos: []};
-test("the installation's books are read and written back as they came, and its photos have the camera's form",
-  {skip: !GAME ? "Set BABYZ_GAME_DIR to read a Babyz installation's Baby Book and BabyPix files" :
-    !installed.books.length && !installed.photos.length ?
-      "The installation keeps no .babybook file in Baby Book and no camera photo in BabyPix" : false},
-  () => {
-    for (const path of installed.books) {
-      const bytes = new Uint8Array(readFileSync(path));
-      assert.deepEqual(writeBabyBook(readBabyBook(bytes)), bytes, path);
-    }
-    for (const path of installed.photos) {
-      const bytes = new Uint8Array(readFileSync(path)), {width, height, bits} = checkBitmap(bytes);
-      assert.equal(bits, 8, path);
-      const made = gameBitmap(width, height, new Uint8Array(width * height * 4), bytes.subarray(54, 1078));
-      assert.deepEqual(bytes.subarray(0, 54), made.subarray(0, 54), path);
-      assert.ok(bytes.subarray(bytes.length - PHOTO_TAIL).every(byte => byte === 0), path);
-    }
-  });
 
 // A browser's IndexedDB with named databases (as tests/babyz/babyz-camera.test.mjs models it).
 function browserDatabases() {
