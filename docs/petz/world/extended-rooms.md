@@ -1,6 +1,6 @@
 # Widescreen playrooms
 
-**Options → General Options → Gameplay → Widescreen playrooms** adds playable space on both sides of a room and extends its floor toward the player. At present the restored Petz 4 rooms and the Nursery, which both room sets share, open the wider view, with the artwork available for the current lighting. The 15 built-in Petz 5 rooms have widescreen artwork too. Apart from the Nursery the game keeps that artwork and the code that draws it, and shows those rooms in Classic. [`wideRoomOffered`](../../../web/petz/wide-room-art.js) names the rooms that open the wider view, and the [room compositor](../../../web/petz/native-wide-room.js) asks it when a room's picture is selected, so a room that is not offered is never announced to the page as a wide room. What this page says about the Petz 5 rooms describes that retained artwork and code. Computers start in widescreen, including desktop browsers. Phones start in Classic, and the game remembers the player's choice.
+**Options → General Options → Gameplay → Widescreen playrooms** adds playable space on both sides of a room and extends its floor toward the player. The restored Petz 4 rooms and all 15 built-in Petz 5 rooms offer the wider view, with the artwork available for the current lighting. [`wideRoomOffered`](../../../web/petz/wide-room-art.js) names the rooms that open the wider view, and the [room compositor](../../../web/petz/native-wide-room.js) asks it when a room's picture is selected. Custom playscenes keep their own dimensions. Computers start in widescreen, including desktop browsers. Phones start in Classic, and the game remembers the player's choice.
 
 ## Room layout
 
@@ -15,7 +15,9 @@ preference. See [phone room views and zoom](../interface/touch-and-phone.md#phon
 
 ## Artwork and lighting
 
-The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. In Petz 5 rooms other than the Nursery and most daytime Petz 4 rooms, the original room rectangle comes from the native bitmap. The Nursery and the Petz 4 Adoption Center, Circus, Snow Scene and Wild West, together with the Circus, Snow, Wild West and South Seas travel scenes, use complete paintings across the whole widescreen view, including their centers, so their surfaces remain continuous. Classic retains the original bitmap. Two Petz 5 rooms have visible frame edges inside the expanded view. Widescreen replaces the two black rows at the bottom of the Snow Scene and the discolored last row and rightmost column of South Seas Island. If the selected artwork is unavailable, the game uses Classic.
+The game selects the [widescreen artwork](../../../resources/shared/widescreen) for the current room set and lighting. All Petz 5 rooms use complete paintings across the whole widescreen view, including their centers. Most daytime Petz 4 rooms retain the native bitmap in the center. The Petz 4 Adoption Center, Circus, Snow Scene and Wild West, together with the Circus, Snow, Wild West and South Seas travel scenes, also use complete paintings. Classic retains the original bitmap. If the selected artwork is unavailable, the game uses Classic.
+
+The Petz 5 backgrounds include 33 lighting variants outside the shared Nursery. Native fixtures remain separate sprites with their existing interaction positions. Background composition checks do not establish that every moving fixture matches the painting or that browser gameplay has been accepted.
 
 The ten Petz 4 rooms with Petz 5 counterparts can use a relit widescreen picture at night. General Options controls the clock in both editions. Adoption Center, Back Yard, Beach, Family Room and South Seas Island can also use an overcast picture during daytime rain or snow. Precipitation continues over the night picture after dark. Each relit picture includes the original room rectangle in its new lighting. Fixtures, pets and precipitation are drawn over it. The two closets and five travel scenes use daytime artwork. Turning widescreen off restores the original Petz 4 daytime picture.
 
@@ -197,8 +199,7 @@ intro also uses one complete image. The compositor draws each prepared 1920 by 1
 picture throughout the center, side extensions and added foreground. The room no
 longer uses a last-column sky repair mask, and the intro no longer restores its
 original center over the prepared scene. Classic keeps both original bitmaps. The
-Petz 5 Snow Scene retains its separate rule that replaces only the two black bottom
-rows of its native center. See the [Snow artwork repair](bugs/port/widescreen-snow-artwork.md)
+Petz 5 Snow Scene also uses complete daytime and nighttime paintings. See the [Snow artwork repair](bugs/port/widescreen-snow-artwork.md)
 for the defects and verification limits.
 
 The restored Arabia room is extended from its own original picture as well. Its floor
@@ -227,12 +228,11 @@ on the added ground. The artwork also replaces the darker part of the original
 picture's last row and darker stretches of its first column, which would otherwise
 outline the old frame. The picture uses only colours of the original picture.
 
-The Petz 5 Family Room extends the original wall molding's bevels, highlights and
-fine grain along both sides. Each side uses its adjacent native rail pixels in
-daylight, at night and in overcast weather.
+The Petz 5 Family Room uses complete daylight, night and overcast paintings with
+wall molding and flooring across the full view.
 
-The Petz 5 Adoption Center's side extensions continue the original brick courses
-and stone cap. Each edge retains its original course heights and lighting.
+The Petz 5 Adoption Center paintings continue the brick wall, stone cap and lawn
+across the full view in daylight, at night and in overcast weather.
 
 The Petz 4 Adoption Center uses the complete painting in daylight, at night and
 in overcast weather. Its static facade and combined Dogz and Catz logo remain
@@ -243,9 +243,8 @@ their native behavior, and door animations adapt to the backdrop's lighting.
 Classic retains its original artwork and drawing behavior.
 
 The Petz 5 Kitchen's cream dishwasher has a silver handle panel and black timer panel.
-The yellow stove has four electric coils. These appliance pixels use the existing
-native-frame alpha overlay in both lighting versions. Other room pixels retain their
-current artwork.
+The yellow stove has four electric coils. Both appliances are part of the complete
+daylight and night paintings, without a native-center alpha mask.
 
 The restored Kitchen's dishwasher shows a deeper top and shaded right side. Its
 daytime painting crosses the native left edge through a small alpha-marked patch.
@@ -285,10 +284,10 @@ room set, and `--originals` supplies the native 1024 by 768 PNGs used for restor
 The packer checks all selected inputs and dimensions before encoding. It preserves
 prepared pixels through native-center masking and lossless JPEG XL checks, without
 generating texture, blending seams, registering geometry or deriving lighting and
-window states. The restored Adoption Center, Gypsy Circus and its travel scene,
+window states. All stock rooms and the restored Adoption Center, Gypsy Circus and its travel scene,
 Snow Scene and its travel scene, Wild West and its travel scene, and the South Seas Island travel scene
-are packed whole, without a native-center input or mask. For both
-Kitchens and the restored Beach, Toy Closet, Back Yard,
+are packed whole, without a native-center input or mask. For the restored
+Kitchen, Beach, Toy Closet, Back Yard,
 South Seas Island, Arabia and Arabia travel scene
 it keeps the prepared pixels that differ from the original picture and marks them with
 alpha. The restored Kitchen allows appliance edits only at native columns 0 to 36,

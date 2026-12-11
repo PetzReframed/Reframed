@@ -232,7 +232,7 @@ test('South Seas ship colours follow the installed backdrop while preserving nat
  assert.deepEqual(field8,source);assert.deepEqual(field18,bounds);assert.equal(film.field112,50);
  f.wide.end();assert.equal(shade(),film,'normal restored mode keeps its actual daytime backdrop and ship');
  f.world.restoredRoomSet={};f.select();
- assert.equal(f.notifications.at(-1)[0],null,'stock rooms are not offered a widescreen backdrop');
+ assert.equal(f.notifications.at(-1)[0],'southseas','stock rooms announce their own widescreen backdrop');
  assert.equal(f.world.wideRoomActive(),false);assert.deepEqual(f.canvas,{width:1024,height:768});
  assert.equal(shade(),film,'the Petz 5 room keeps its original ship colours');
  f.wide.dispose();assert.equal(f.heap.stackDiagnostics().frames,0);
