@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,webcrypto} from 'node:crypto';
-import {createBrowserVoiceEngineStore,BrowserVoiceEngineError,BROWSER_VOICE_ENGINE_CACHE} from '../../web/petz/browser-voice-engine-store.js';
+import {createBrowserVoiceEngineStore,BrowserVoiceEngineError,BROWSER_VOICE_ENGINE_CACHE} from '../../web/shared/browser-voice-engine-store.js';
 // The Voice Commands Engine store with a stand-in Cache Storage and server: nothing here needs the real 76 MB files.
 const ORIGIN='https://game.test',sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const body=(name,length)=>Uint8Array.from({length},(_,i)=>(name.length*31+i*7)&255);
@@ -140,14 +140,14 @@ test('the backup and the Local Files store do not know the cache',async()=>{
 });
 
 // The voice controller (browser-voice-capture.js) with a stand-in page, server and recognizer worker.
-const {createBrowserVoiceCommands}=await import('../../web/petz/browser-voice-capture.js');
-function controller({engines,install=null,stored=null,snapshot=()=>({words:[],names:[],focus:null})}){
- const values=new Map(stored?[['petz-port.voice',JSON.stringify(stored)]]:[]),workers=[],calls=[];
+const {createBrowserVoiceCommands}=await import('../../web/shared/browser-voice-capture.js');
+function controller({engines,install=null,stored=null,snapshot=()=>({words:[],names:[],focus:null}),storageKey,vocabularyPath}){
+ const values=new Map(stored?[['petz-port.voice',JSON.stringify(stored)]]:[]),workers=[],calls=[],fetched=[];
  class Worker{constructor(address,options){this.address=address;this.options=options;this.posted=[];this.terminated=false;workers.push(this);}postMessage(message){this.posted.push(message);}terminate(){this.terminated=true;}}
  const view={console:{error:reason=>calls.push(['console',String(reason)])},localStorage:{getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)},Worker,addEventListener(){},removeEventListener(){},setInterval:()=>0,clearInterval(){},
-  __REFRAMED_DESKTOP__:Boolean(install),fetch:async (path,options)=>path.startsWith('/__desktop/voice/')?install(path,options):path==='/api/voice-engine'?Response.json({engines}):path==='/api/voice-vocabulary'?Response.json({resources:[]}):new Response('',{status:404})};
- const application={voiceOptions:{enable:()=>{calls.push(['enable']);},disable:()=>{calls.push(['disable']);},snapshot,words(){}}};
- return{voice:createBrowserVoiceCommands({view,application}),workers,calls,option:()=>JSON.parse(values.get('petz-port.voice')??'null')};
+  __REFRAMED_DESKTOP__:Boolean(install),fetch:async (path,options)=>(fetched.push(path),path).startsWith('/__desktop/voice/')?install(path,options):path==='/api/voice-engine'?Response.json({engines}):path==='/api/voice-vocabulary'?Response.json({resources:[]}):new Response('',{status:404})};
+ const application={voiceOptions:{enable:value=>{calls.push(['enable']);fetched.push(value);},disable:()=>{calls.push(['disable']);},snapshot,words(){}}};
+ return{voice:createBrowserVoiceCommands({view,application,...(storageKey?{storageKey}:{}),...(vocabularyPath!==undefined?{vocabularyPath}:{})}),workers,calls,values,fetched,option:()=>JSON.parse(values.get('petz-port.voice')??'null')};
 }
 const settle=()=>new Promise(resolve=>setTimeout(resolve,0));
 const VOSK={vosk:{available:true,engine:'vosk-browser 0.0.8',model:'m',files:['am/final.mdl','README'],store:rows()},moonshine:{available:false,store:[]}};
@@ -159,6 +159,23 @@ test('turning Voice Commands on hands the worker the server\'s list, and the dow
  worker.onmessage({data:{type:'progress',phase:'download',fraction:0.25}});assert.deepEqual([c.voice.snapshot().progress,c.voice.snapshot().phase],[0.25,'download']);
  worker.onmessage({data:{type:'progress',fraction:0.5}});assert.deepEqual([c.voice.snapshot().progress,c.voice.snapshot().phase],[0.5,null]);
  worker.onmessage({data:{type:'ready'}});assert.deepEqual([c.voice.snapshot().engine,c.voice.snapshot().phase,c.voice.snapshot().errorCode],['ready',null,null]);
+});
+
+test('the option is kept under Petz 5\'s name unless the page names its own, and another game\'s leaves Petz 5\'s alone',async()=>{
+ const petz=controller({engines:VOSK});await petz.voice.enable();
+ assert.deepEqual([...petz.values.keys()],['petz-port.voice']);assert.deepEqual(petz.option(),{version:1,enabled:true,engine:'vosk'});
+ // Petz 5's option, on and with Moonshine chosen, neither chooses the other game's engine nor changes when that game turns its own on.
+ const other=controller({engines:VOSK,stored:{version:1,enabled:true,engine:'moonshine'},storageKey:'other-game.voice'});
+ assert.equal(other.voice.snapshot().speechEngine,null);await other.voice.enable();
+ assert.deepEqual(JSON.parse(other.values.get('other-game.voice')),{version:1,enabled:true,engine:'vosk'});
+ assert.deepEqual(other.option(),{version:1,enabled:true,engine:'moonshine'});
+});
+
+test('Petz 5 hands its game the vocabulary resources, and a page that carries its own words fetches none',async()=>{
+ const petz=controller({engines:VOSK});await petz.voice.enable();
+ assert.ok(petz.fetched.includes('/api/voice-vocabulary'));assert.deepEqual(petz.fetched.at(-1),{resources:[]});
+ const own=controller({engines:VOSK,vocabularyPath:null});const state=await own.voice.enable();
+ assert.equal(state.enabled,true);assert.ok(!own.fetched.includes('/api/voice-vocabulary'));assert.equal(own.fetched.at(-1).resources,undefined);
 });
 
 test('an engine that cannot be kept or fetched turns Voice Commands off again, with the reason, and it stays off',async()=>{

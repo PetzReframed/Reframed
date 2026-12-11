@@ -2,8 +2,8 @@
 // Babyz.exe VA 0x63d727). While the hand holds it, Sprite_Spoon::RunUpdate (VA 0x63c774) dips ball 18 into the food
 // container under it once at least 28 updates have passed since the last dip: an empty spoon takes a portion while the
 // container has one left, and a full spoon loses its food. The page has one Spoon, which the hand takes from the food
-// closet (kitchen-closet.mjs) and which the baby's bite empties (entry-playback.mjs). data-food names the food it
-// carries, data-hand gives the hand while it is held.
+// closet (kitchen-closet.mjs) and which the baby's bite empties (entry-playback.mjs). data-food names the kind of food
+// it carries, data-hand gives the hand while it is held.
 export function holdTranslation(hand, holdBall) {
   return [hand[0] - holdBall[0], hand[1] - holdBall[1]];
 }
@@ -41,6 +41,7 @@ export function bindSpoon(doc, clock = globalThis) {
   const floors = surface?.roomFloors?.split(",").map(Number);
   const cell = Number(surface?.floorCell);
   let pointer = null, previous = null, timer = null, ticks = 0, lastDip = -Infinity, bitten = false;
+  let hand = null, handTick = -1, previousHand = null;
   const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
   function pose() {
@@ -87,23 +88,33 @@ export function bindSpoon(doc, clock = globalThis) {
         if (result === "portion") {
           // SetFood with the container's color, flavor and textures, then on_grab_food counts the portion
           // (VA 0x63cad6-0x63cb2f).
-          spoon.dataset.food = food.id;
+          spoon.dataset.food = food.dataset.foodKind;
           food.dataset.taken = String(taken + 1);
         } else spoon.dataset.food = "";
         pose();
         lastDip = ticks;
         // The container plays its foley type 5 (VA 0x63cb69-0x63cb75).
         food.dispatchEvent(new CustomEvent("babyz-food-dip", {bubbles: true,
-                                                              detail: {food: food.id, portion: result === "portion"}}));
+                                                              detail: {food: food.dataset.foodKind,
+                                                                       portion: result === "portion"}}));
         if (result === "portion") break;
       }
     }
     if (pointer !== null) timer = clock.setTimeout(update, 30);
   }
+  function sample(event, point) {
+    // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
+    const tick = Math.floor(event.timeStamp / 30);
+    if (tick !== handTick) previousHand = hand ?? point;
+    handTick = tick;
+    hand = point;
+    return previousHand;
+  }
   function move(event) {
     if (event.pointerId !== pointer) return;
     const at = roomPoint(event);
     if (!at) return;
+    sample(event, at);
     spoon.dataset.hand = at.join(",");
     place(holdTranslation(at, holdBall));
   }
@@ -113,6 +124,9 @@ export function bindSpoon(doc, clock = globalThis) {
     spoon.dataset.held = "true";
     hit.setPointerCapture(event.pointerId);
     spoon.dataset.hand = point.join(",");
+    hand = null;
+    handTick = -1;
+    sample(event, point);
     place(holdTranslation(point, holdBall));
     clock.clearTimeout(timer);
     timer = clock.setTimeout(update, 30);
@@ -136,9 +150,22 @@ export function bindSpoon(doc, clock = globalThis) {
       else spoon.setAttribute("display", "none");
       return;
     }
+    const [x, y] = translationOf(spoon);
+    // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
+    // hand's move since the previous update below 30 (VA 0x640903-0x640914), and the draw point halves the sums of
+    // the drawn rectangle's edges toward zero (XSprite::GetDrawPoint, VA 0x42c6f7-0x42c718).
+    const at = roomPoint(event), prior = at && sample(event, at);
+    const detail = {kind: "spoon", point: [Math.trunc((2 * x + rect[0] + rect[2]) / 2),
+                                           Math.trunc((2 * y + rect[1] + rect[3]) / 2)], scene};
+    const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
+    if (prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30 &&
+        scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
+    if (ask.defaultPrevented) {
+      spoon.setAttribute("display", "none");
+      return;
+    }
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;
-    const [x, y] = translationOf(spoon);
     const clipped = [Math.max(-rect[0], Math.min(width - rect[2], x)), Math.max(-rect[1], Math.min(height - rect[3], y))];
     place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
   }

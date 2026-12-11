@@ -6,8 +6,8 @@ import test from "node:test";
 import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzEntries, decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby,
-  resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {babyRecord, babyzBabyKey, babyzDiaperKey, babyzEntries, babyzRoomStateKey, decodeBabySave, encodeBabySave,
+  keepBaby, keptBabies, readKeptBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
@@ -89,7 +89,7 @@ test("a kept baby is its whole save and its room, under its page's name and amon
   assert.deepEqual(babyzEntries(storage).map(([key]) => key),
     ["babyz:Nursery:window:NURSERY_L_WIND", babyzBabyKey(id), "babyz:baby:not-an-id"].sort());
   // Babyz's reset removes its own names; another game's and a look-alike stay.
-  assert.equal(resetBabyzStorage(storage), 3);
+  assert.equal(await resetBabyzStorage(storage), 3);
   assert.deepEqual([...storage.values.keys()], ["petz-port.language", "oddballz.sound-output", "babyz.other"]);
 });
 
@@ -108,7 +108,8 @@ function roomPage(room, save, id) {
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
-    travel: room => listeners["babyz-room-enter"]({detail: {room}})};
+    travel: room => listeners["babyz-room-enter"]({detail: {room}}),
+    diaper: status => listeners["babyz-diaper"]({detail: {status}})};
 }
 
 function bound(page, storage, options = {}) {
@@ -154,6 +155,32 @@ test("a reload puts the kept baby's care fields on the Kitchen's care line", asy
   bound(page, storage);
   assert.deepEqual({...page.nodes["baby-care"].dataset}, {fullness: "72", fatness: "55", lastMealTime: "1200000100"});
   assert.equal(page.nodes["baby-care"].textContent, "Fullness: 72");
+});
+
+// The poop's dirty diaper (entry-playback.mjs, babyz/autonomous-play.md#poop-on-the-pages) is kept for the baby, and
+// the next load puts it where the movement sounds and the poop read it.
+test("a dirty diaper is kept for the baby and starts the next load's diaper status", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage();
+  const open = (room, own = save) => {
+    const page = roomPage(room, own, id);
+    page.nodes["held-audio"] = {dataset: {diaperStatus: "0"}};
+    return bound(page, storage);
+  };
+  // Before any event the page keeps the status it was prepared with.
+  assert.equal(open("Nursery").nodes["held-audio"].dataset.diaperStatus, "0");
+  assert.equal(storage.getItem(babyzDiaperKey(id)), null);
+  open("Nursery").diaper(1);
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "1");
+  const kitchen = open("Kitchen");
+  assert.equal(kitchen.nodes["held-audio"].dataset.diaperStatus, "1");
+  kitchen.diaper(0);
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "0");
+  assert.equal(open("Kitchen").nodes["held-audio"].dataset.diaperStatus, "0");
+  // A page without a baby of its own keeps nothing, and the name is one of the rooms' states, which a backup carries.
+  open("Kitchen", null).diaper(1);
+  assert.equal(storage.getItem(babyzDiaperKey(id)), "0");
+  assert.equal(babyzRoomStateKey(babyzDiaperKey(id)), true);
 });
 
 test("the first visit keeps the prepared baby, a reload and the other room use the kept one", async () => {

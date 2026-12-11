@@ -26,13 +26,19 @@ FIRST_CONTENTS = ((0, "Milk Bottle"), (2, "Veggies Food Bowl"), (4, "Banana Food
 # counterpart load "<name>.flm" and "<name>_Away.flm" (VA 0x6791ac, 0x69d990), and the cabinet draws a stored toy from
 # the second.
 FILMSTRIPS = {"Milk Bottle": "MILK_X1", "Veggies Food Bowl": "FOODBOWL_X3", "Banana Food Jar": "JAR_X1",
-              "Carrot Food Jar": "JAR_X2"}
-# The foods the hand takes out are Sprite_Food_Container toys. Each module's PlayFoleySound plays a pickup (type 0)
-# and a drop (type 1) from these slots of its own list (module RVA 0x1450). Their flavor, adjective 7, is the
-# reference installation's saved one (babyz/feeding.md#what-a-meal-changes).
+              "Carrot Food Jar": "JAR_X2", "Peas Food Jar": "JAR_X3", "Bowl of Meat With Gravy": "FOODBOWL_X2",
+              "Oatmeal Food Bowl": "FOODBOWL_X1"}
+# The foods the hand takes out of the refrigerator or the food closet are Sprite_Food_Container toys. Each module's
+# PlayFoleySound plays a pickup (type 0) and a drop (type 1) from these slots of its own list (module RVA 0x1450).
+# Their flavor, adjective 7, is the one each module's InitToyExtraCode gives a new toy (module RVA 0x115d in the bowls,
+# 0x115e in the jars), which the reference installation's saved refrigerator also holds
+# (babyz/feeding.md#what-a-meal-changes).
 FOODS = {"Veggies Food Bowl": ({"pickup": range(8, 12), "drop": range(0, 8)}, 2),
          "Banana Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0),
-         "Carrot Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0)}
+         "Carrot Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0),
+         "Peas Food Jar": ({"pickup": range(6, 10), "drop": range(0, 6)}, 0),
+         "Bowl of Meat With Gravy": ({"pickup": range(8, 12), "drop": range(0, 8)}, 2),
+         "Oatmeal Food Bowl": ({"pickup": range(8, 12), "drop": range(0, 8)}, 2)}
 # Their GetHoldMagic gives (300, 300) (module RVA 0x16d0), the filmstrip point AlpoSprite::GetHoldPoint puts at the
 # hand (VA 0x642140).
 HOLD_MAGIC = (300, 300)
@@ -50,10 +56,12 @@ CAPACITY = 10
 # The spoon's dip requests foley type 5, which each module's PlayFoleySound plays from slot 10 + (rand >> 2) % 3 of a
 # jar's list or 12 + (rand >> 2) % 3 of the bowl's (module RVA 0x1484-0x14b0).
 FOOD_DIP_SOUNDS = {"Veggies Food Bowl": range(12, 15), "Banana Food Jar": range(10, 13),
-                   "Carrot Food Jar": range(10, 13)}
-# The palette index each module's InitToyExtraCode stores at 0x3da4 (module RVA 0x125b in the bowl, 0x1267 in the jars),
-# which SetFood gives the spoon's food balls.
-FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Jar": 209}
+                   "Carrot Food Jar": range(10, 13), "Peas Food Jar": range(10, 13),
+                   "Bowl of Meat With Gravy": range(12, 15), "Oatmeal Food Bowl": range(12, 15)}
+# The palette index each module's InitToyExtraCode stores at 0x3da4 (module RVA 0x125b in the bowls, 0x1267 in the
+# jars), which SetFood gives the spoon's food balls.
+FOOD_COLORS = {"Veggies Food Bowl": 138, "Banana Food Jar": 160, "Carrot Food Jar": 209, "Peas Food Jar": 152,
+               "Bowl of Meat With Gravy": 199, "Oatmeal Food Bowl": 192}
 # Sprite_Bi_State_Alpo::PlayFoleySound plays slot (rand >> 2) % 4 for type 0 and 4 + (rand >> 2) % 3 for type 1
 # (VA 0x659ab3). The door requests type 0 when it opens and type 1 when it shuts (Kitchen RVA 0x2540-0x2546,
 # 0x2435-0x243b).
@@ -155,8 +163,9 @@ def stored_toys(game_dir: Path, colors: list[str], slots: list[tuple[int, int, i
     return stored, foods
 
 
-def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int, height: int) -> str:
-    """A food out of the refrigerator: hidden until the hand takes it, then carried at its hold magic."""
+def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int, height: int, model: str = "") -> str:
+    """A food out of the refrigerator: hidden until the hand takes it, then carried at its hold magic. With `model`,
+    the markup of its stored frames, the food is a model the food closet copies (food_models)."""
     frames = frames_of(module, name)
     comments = {frame["name"] for frame in frames}
     groups = (*FOOD_GROUPS, *((group, comment) for group, comment in LEVEL_GROUPS if comment in comments))
@@ -165,12 +174,14 @@ def food_view(toy: str, module: PeFile, name: str, colors: list[str], width: int
                      for frame in filmstrip_group(frames, named_frame(frames, name, comment)))
     left, top, right, bottom = bounds(frames[named_frame(frames, name, "Resting0")])
     _, flavor = FOODS[toy]
+    marked = ' data-food-model=""' if model else ""
     # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="{slug(toy)}" role="img" '
             f'aria-label="{toy}" data-hold-magic="{HOLD_MAGIC[0]},{HOLD_MAGIC[1]}" data-flavor="{flavor}" '
-            f'data-capacity="{CAPACITY}" data-taken="0" display="none" transform="translate(0 0)">'
+            f'data-capacity="{CAPACITY}" data-taken="0" data-food-kind="{slug(toy)}"{marked} display="none" '
+            f'transform="translate(0 0)">'
             f'<rect x="{left}" y="{top}" width="{right - left}" '
-            f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g></svg>')
+            f'height="{bottom - top}" fill="none" pointer-events="all" cursor="grab"/>{images}</g>{model}</svg>')
 
 
 def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str,
@@ -200,9 +211,35 @@ def fridge_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
               "foods": {slug(toy): sound_bank(module, module, language, f"SOUNDS_{name}",
                                               {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
                         for toy, module, name in foods}}
+    # The colors of every installed food, those the food closet gives included.
     return {"images": shut + opened + contents, "sounds": sounds,
             "foods": "".join(food_view(toy, module, name, colors, width, height) for toy, module, name in foods),
-            "colors": {slug(toy): FOOD_COLORS[toy] for toy, _, _ in foods}}
+            "colors": {slug(toy): FOOD_COLORS[toy] for toy in FOODS
+                       if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()}}
+
+
+def food_models(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, language: str) -> dict:
+    """The foods the food closet gives that the refrigerator's first contents leave out: a hidden model of each,
+    which the refrigerator module copies into the hand with its stored frames, and their sounds. The closet copies the
+    refrigerator's own foods from the room's first food of their kind (web/babyz/kitchen-fridge.mjs)."""
+    frames = frames_of(room, CABINET)
+    slots = slot_rects(frames[named_frame(frames, CABINET, "EntireArea")])
+    views, sounds = [], {}
+    for toy in FOODS:
+        path = game_dir / "Resource/Toyz" / f"{toy}.toy"
+        if toy in dict(FIRST_CONTENTS).values() or not path.is_file():
+            continue
+        module, name = PeFile(path), FILMSTRIPS[toy]
+        away = frames_of(module, name + "_AWAY")
+        places = [away_place(away, index, rect) for index, rect in enumerate(slots)]
+        images = "".join(frame_image(away[index], colors, f'data-away-frame="{index}" display="none"')
+                         for index in sorted({index for index, _, _ in places}))
+        stored = (f'<g data-food="{slug(toy)}" data-places="{json.dumps(places, separators=(",", ":"))}" '
+                  f'display="none">{images}</g>')
+        views.append(food_view(toy, module, name, colors, width, height, stored))
+        sounds[slug(toy)] = sound_bank(module, module, language, f"SOUNDS_{name}",
+                                       {**FOODS[toy][0], "dip": FOOD_DIP_SOUNDS[toy]})
+    return {"foods": "".join(views), "sounds": sounds}
 
 
 def fridge_scripts(sounds: dict) -> str:

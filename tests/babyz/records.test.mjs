@@ -1,0 +1,312 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, rarestColor} from "../../web/babyz/records.mjs";
+
+test("a new song takes the rarest colour, and a draw picks among equally rare ones", () => {
+  assert.equal(rarestColor([], 3, 0), 0);
+  // Colours 1 and 2 are equally rare: the draw picks (draw >> 2) % 2 of them.
+  assert.equal(rarestColor([0], 3, 3), 1);
+  assert.equal(rarestColor([0], 3, 4), 2);
+  assert.equal(rarestColor([0, 1, 2, 0, 1], 3, 32767), 2);
+});
+
+test("the song table keeps each listed song's colour in its order and adds the songs it lacks", () => {
+  const files = ["One.mid", "Two.mid", "Three.mid"];
+  assert.deepEqual(colorTable(null, files, 3, () => 0), [[files[0], 0], [files[1], 1], [files[2], 2]]);
+  assert.deepEqual(colorTable({}, files, 3, () => 0), colorTable(null, files, 3, () => 0));
+  // An unlisted song, a repeated song, a colour out of range and malformed entries leave the table. The second song
+  // then takes colour 0 or 2, the rarest, and the draw 4 picks 2.
+  const saved = [[files[2], 1], ["Unlisted.mid", 0], [files[2], 0], [files[0], 3], [files[0], 1.5], "x", [files[0]],
+                 [files[0], 1]];
+  assert.deepEqual(colorTable(saved, files, 3, () => 4), [[files[2], 1], [files[0], 1], [files[1], 2]]);
+});
+
+class FakeNode {
+  constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
+    Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children,
+                         parent: null, listeners: {}});
+    for (const child of children) child.parent = this;
+  }
+  getAttribute(name) { return name in this.attributes ? this.attributes[name] : null; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  removeAttribute(name) { delete this.attributes[name]; }
+  addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
+  dispatchEvent(event) {
+    for (let node = this; node; node = event.bubbles ? node.parent : null) {
+      for (const listener of node.listeners[event.type] ?? []) listener(event);
+    }
+    return true;
+  }
+  descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
+  matches(selector) {
+    return selector.split(",").some(part => {
+      const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(part.trim());
+      if (data) {
+        const key = data[1].replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+        return key in this.dataset && (data[2] === undefined || this.dataset[key] === data[2]);
+      }
+      if (part.trim().startsWith(".")) return (this.attributes.class ?? "").split(" ").includes(part.trim().slice(1));
+      return this.tagName === part.trim().toUpperCase();
+    });
+  }
+  querySelectorAll(selector) { return this.descendants().filter(node => node.matches(selector)); }
+  querySelector(selector) { return this.querySelectorAll(selector)[0] ?? null; }
+  closest(selector) {
+    for (let node = this; node; node = node.parent) if (node.matches(selector)) return node;
+    return null;
+  }
+  setPointerCapture(pointerId) { this.captured = pointerId; }
+}
+
+const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
+
+// An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
+// (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
+// dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
+function familyRoom({stored = null, storage = null, random = 0} = {}) {
+  const files = ["One.mid", "Two.mid", "Three.mid"];
+  const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
+  const data = {
+    rects: {0: [290, 294, 20, 12], 1: [290, 295, 20, 10], 2: [290, 296, 20, 10], 3: [290, 296, 20, 8],
+            4: [289, 296, 22, 8], 5: [289, 296, 22, 8], 6: [289, 296, 22, 8]},
+    groups: {grabbed: [0], dropped: [1, 2], resting: [3]},
+    onPlayer: {resting: [[4, -245, -137]], play: [[5, -245, -137], [6, -245, -137]]},
+    needle: {resting: [[10, 30, -20]], playing: [[11, 31, -20], [12, 32, -20]]},
+    cabinet: [200, 0, 380, 100],
+    slots: [[210, 10, 240, 40], [250, 10, 280, 40], [210, 50, 240, 90], [250, 50, 280, 90]],
+    columns: 2, scroll: 0, player: [40, 150, 120, 210], holdMagic: [300, 300], colors: 3, songs};
+  const slots = data.slots.map((_, slot) =>
+    new FakeNode("g", {dataset: {slot: String(slot)}, attributes: {display: "none"}, children: withLabel()}));
+  const records = files.map((file, index) => new FakeNode("g", {
+    dataset: {record: String(index), audio: `data:audio/flac;base64,${Buffer.from(file).toString("base64")}`},
+    attributes: {display: "none", transform: "translate(0 0)"}, children: withLabel()}));
+  const needle = new FakeNode("g", {dataset: {needle: ""}, attributes: {transform: "translate(30 -20)"},
+                                    children: [new FakeNode("use", {attributes: {href: "#record-needle-10"}})]});
+  const svg = new FakeNode("svg", {id: "family-room-records", children: [
+    new FakeNode("g", {dataset: {cabinetRecords: ""}, children: slots}),
+    new FakeNode("g", {dataset: {records: ""}, children: records}), needle]});
+  svg.viewBox = {baseVal: {width: 400, height: 300}};
+  svg.getScreenCTM = () => ({inverse: () => ({})});
+  svg.createSVGPoint = () => ({matrixTransform() { return {x: this.x, y: this.y}; }});
+  const floors = new FakeNode("use", {dataset: {roomFloors: "250,250,250,250", floorCell: "100"}});
+  const carried = new FakeNode("svg", {attributes: {class: "movable-toy"}});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [floors, svg, carried]});
+  const source = Object.assign(new FakeNode("script", {id: "family-room-record-data"}),
+                               {textContent: JSON.stringify(data)});
+  const doc = new FakeNode("document", {children: [scene, source]});
+  doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
+  const pending = new Set(), audios = [], saves = [], events = [];
+  class Audio {
+    constructor(src) { Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const memory = new Map(stored === null ? [] : [[COLORS_KEY, JSON.stringify(stored)]]);
+  const clock = {
+    Audio, Math: {random: () => random},
+    localStorage: storage ?? {getItem: key => memory.get(key) ?? null,
+                              setItem(key, value) { saves.push(value); memory.set(key, value); }},
+    setTimeout(callback, delay) {
+      assert.equal(delay, 30);
+      const timer = {callback};
+      pending.add(timer);
+      return timer;
+    },
+    clearTimeout(timer) { pending.delete(timer); },
+  };
+  for (const type of ["pickup", "drop", "scratch", "cabinet"]) {
+    doc.addEventListener(`babyz-record-${type}`, () => events.push(type));
+  }
+  bindRecords(doc, clock);
+  const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = scene} = {}) => {
+    const event = {type, clientX, clientY, timeStamp, button, target, pointerId: 1, isPrimary: true, bubbles: true,
+                   prevented: false, preventDefault() { event.prevented = true; }};
+    target.dispatchEvent(event);
+    return event;
+  };
+  return {
+    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events,
+    press: (point, time) => pointer("pointerdown", point, time),
+    pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
+    rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
+    move: (point, time) => pointer("pointermove", point, time),
+    release: (point, time) => pointer("pointerup", point, time),
+    cancel: time => pointer("pointercancel", [0, 0], time),
+    contextMenu: point => pointer("contextmenu", point, 0),
+    // Each update runs the timers that were due, unless one before it cleared them.
+    update(count = 1) {
+      for (let step = 0; step < count; step++) {
+        for (const timer of [...pending]) if (pending.delete(timer)) timer.callback();
+      }
+    },
+    pending: () => pending.size,
+    href: node => node.querySelector("use").getAttribute("href"),
+    shown: node => node.getAttribute("display") === null,
+    title: node => node.querySelector("title").textContent,
+  };
+}
+
+test("the cabinet shows a record of each song in the colour that the stored table keeps", () => {
+  const room = familyRoom();
+  // Without a stored table the songs take the rarest colours in turn, and the table is stored.
+  assert.deepEqual(JSON.parse(room.memory.get(COLORS_KEY)), room.files.map((file, color) => [file, color]));
+  assert.deepEqual(room.slots.map(room.href), ["#record-away-0", "#record-away-1", "#record-away-2", null]);
+  assert.deepEqual(room.slots.map(room.shown), [true, true, true, false]);
+  assert.deepEqual(room.slots.map(room.title), [...room.songs.map(song => song.banner), ""]);
+  // A stored table keeps its order and colours, and a song it lacks takes the rarest colour.
+  const stored = [[room.files[2], 1], [room.files[0], 1]];
+  const kept = familyRoom({stored});
+  assert.deepEqual(kept.slots.map(kept.href), ["#record-away-1", "#record-away-1", "#record-away-0", null]);
+  assert.deepEqual(kept.slots.map(kept.title), [room.songs[2].banner, room.songs[0].banner, room.songs[1].banner, ""]);
+  assert.deepEqual(JSON.parse(kept.memory.get(COLORS_KEY)), [...stored, [room.files[1], 0]]);
+  // An unchanged table is not written again, and blocked storage only gives the visit new colours.
+  assert.deepEqual(familyRoom({stored: JSON.parse(kept.memory.get(COLORS_KEY))}).saves, []);
+  const blocked = () => { throw new Error("blocked"); };
+  const unkept = familyRoom({storage: {getItem: blocked, setItem: blocked}});
+  assert.deepEqual(unkept.slots.map(unkept.href), room.slots.map(room.href));
+});
+
+test("a press on a slot puts its record in the hand, and the slot stays empty while the record is out", () => {
+  const room = familyRoom();
+  // Slot 1, (250, 10)-(280, 40), shows the second song's record. The hand holds the record's point (300, 300).
+  room.press([260, 20], 1000);
+  const record = room.records[1];
+  assert.deepEqual([room.shown(record), room.href(record), record.getAttribute("transform")],
+                   [true, "#record-1-0", "translate(-40 -280)"]);
+  assert.deepEqual([record.dataset.held, room.scene.dataset.heldToy, room.scene.captured], ["true", "record", 1]);
+  assert.deepEqual([room.shown(room.slots[1]), room.title(record)], [false, ""]);
+  assert.deepEqual(room.events, ["pickup"]);
+  // Released gently away from the player and the cabinet, it lands with its resting bottom, 304, at y 251, plays
+  // DroppedS, rests and names its song.
+  room.move([150, 100], 1100);
+  room.release([150, 100], 1200);
+  assert.equal(record.getAttribute("transform"), "translate(-150 -53)");
+  assert.deepEqual([record.dataset.held, room.scene.dataset.heldToy], [undefined, undefined]);
+  assert.equal(room.title(record), room.songs[1].banner);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+  assert.equal(room.href(record), "#record-1-1");
+  room.update();
+  assert.equal(room.href(record), "#record-1-2");
+  room.update();
+  assert.equal(room.href(record), "#record-1-3");
+  // The slot's count, 14 at the press, falls by one each update, and the update that finds it at 1 plays the case
+  // sound. The slot stays empty while its record is out.
+  room.update(TAKEN_UPDATES - 3);
+  assert.deepEqual(room.events, ["pickup", "drop"]);
+  room.update();
+  assert.deepEqual(room.events, ["pickup", "drop", "cabinet"]);
+  assert.equal(room.pending(), 0);
+  assert.equal(room.shown(room.slots[1]), false);
+  // Taken from the floor and released gently with its draw point over the cabinet, it goes back into its slot.
+  room.press([150, 247], 3000);
+  assert.equal(room.href(record), "#record-1-0");
+  room.move([260, 50], 3100);
+  room.release([260, 50], 3200);
+  assert.deepEqual([room.shown(record), room.shown(room.slots[1]), room.title(room.slots[1])],
+                   [false, true, room.songs[1].banner]);
+  assert.deepEqual(room.events, ["pickup", "drop", "cabinet", "pickup", "drop"]);
+  assert.equal(room.pending(), 0);
+});
+
+test("a record released gently on the player plays its song, and a press on the record takes it off", () => {
+  const room = familyRoom();
+  const record = room.records[0];
+  // Released at (55, 163), the record's draw point lies on the player.
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  assert.deepEqual(room.events, ["pickup", "scratch"]);
+  assert.deepEqual(room.audios.map(audio => [audio.src, audio.paused]), [[record.dataset.audio, false]]);
+  // The record rests on the player for an update, then spins through Play, and the needle plays.
+  assert.deepEqual([room.href(record), record.getAttribute("transform"), room.title(record)],
+                   ["#record-0-4", "translate(-245 -137)", ""]);
+  assert.deepEqual([room.href(room.needle), room.needle.getAttribute("transform")],
+                   ["#record-needle-11", "translate(31 -20)"]);
+  room.update();
+  assert.deepEqual([room.href(record), room.href(room.needle)], ["#record-0-5", "#record-needle-12"]);
+  room.update();
+  assert.deepEqual([room.href(record), room.href(room.needle)], ["#record-0-6", "#record-needle-11"]);
+  room.update();
+  assert.deepEqual([room.href(record), room.href(room.needle)], ["#record-0-5", "#record-needle-12"]);
+  // Once the song has ended the needle keeps the last frame of Playing, and the record spins on: the slot's count
+  // and the record are the timers left.
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  room.update(4);
+  assert.deepEqual([room.href(record), room.href(room.needle), room.pending()],
+                   ["#record-0-5", "#record-needle-12", 2]);
+  // A right press on the player plays the song again from its start, and another one while it plays does nothing.
+  room.rightPress([100, 200]);
+  room.rightPress([100, 200]);
+  assert.deepEqual(room.audios.map(audio => audio.paused), [true, false]);
+  assert.equal(room.href(room.needle), "#record-needle-11");
+  // A press on the record takes it off: the song stops and the needle rests.
+  room.press([55, 163], 5000);
+  assert.deepEqual(room.audios.map(audio => audio.paused), [true, true]);
+  assert.deepEqual([room.href(room.needle), room.needle.getAttribute("transform")],
+                   ["#record-needle-10", "translate(30 -20)"]);
+  assert.deepEqual([room.href(record), record.dataset.held], ["#record-0-0", "true"]);
+  room.move([150, 100], 5100);
+  room.release([150, 100], 5200);
+  assert.deepEqual(room.events, ["pickup", "scratch", "scratch", "pickup", "drop"]);
+  // With no record on it, a right press on the player does nothing, and its context menu stays closed.
+  room.rightPress([100, 200]);
+  assert.equal(room.audios.length, 2);
+  assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
+});
+
+test("a player that holds a record takes no other, and a fast release sets a record down without the drop", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  // The second song's record released gently over the busy player lands on the floor in front of it.
+  const second = room.records[1];
+  room.press([260, 20], 2000);
+  room.move([80, 180], 2100);
+  room.release([80, 180], 2200);
+  assert.deepEqual([second.getAttribute("transform"), room.title(second)],
+                   ["translate(-220 -53)", room.songs[1].banner]);
+  assert.equal(room.audios.length, 1);
+  assert.deepEqual(room.events, ["pickup", "scratch", "pickup", "drop"]);
+  // Taken from the floor and released over the cabinet in the same update, the hand about 290 pixels from where it
+  // took the record, it is set down below the hand without the drop sound.
+  room.press([80, 247], 3000);
+  room.move([260, 20], 3001);
+  room.release([260, 20], 3002);
+  assert.deepEqual([room.shown(second), second.getAttribute("transform")], [true, "translate(-40 -53)"]);
+  assert.deepEqual(room.events, ["pickup", "scratch", "pickup", "drop", "pickup"]);
+  assert.equal(room.shown(room.slots[1]), false);
+});
+
+test("a cancelled hold puts the record back where the hand took it", () => {
+  const room = familyRoom();
+  const record = room.records[0];
+  room.press([220, 20], 1000);
+  room.cancel(1010);
+  assert.deepEqual([room.shown(record), room.scene.dataset.heldToy, room.events], [false, undefined, ["pickup"]]);
+  // The slot draws the record again once its count has run out.
+  assert.equal(room.shown(room.slots[0]), false);
+  room.update(TAKEN_UPDATES);
+  assert.deepEqual([room.shown(room.slots[0]), room.events, room.pending()], [true, ["pickup", "cabinet"], 0]);
+  // Taken off the player, it goes back on and plays from the start again.
+  room.press([220, 20], 2000);
+  room.move([55, 163], 2100);
+  room.release([55, 163], 2200);
+  room.press([55, 163], 3000);
+  room.cancel(3010);
+  assert.deepEqual(room.audios.map(audio => audio.paused), [true, false]);
+  assert.deepEqual([room.href(record), record.getAttribute("transform")], ["#record-0-4", "translate(-245 -137)"]);
+  assert.deepEqual(room.events.slice(2), ["pickup", "scratch", "pickup", "scratch"]);
+});
+
+test("the records leave a press alone while a toy is held, on a carried toy and on a slot without a record", () => {
+  const room = familyRoom();
+  room.scene.dataset.heldToy = "ball";
+  room.press([220, 20], 1000);
+  delete room.scene.dataset.heldToy;
+  room.pressOn(room.carried, [220, 20]);
+  // Slot 3 shows nothing: there are three songs.
+  room.press([260, 60], 1000);
+  assert.deepEqual([room.events, room.pending(), room.scene.dataset.heldToy], [[], 0, undefined]);
+  assert.deepEqual(room.slots.map(room.shown), [true, true, true, false]);
+});

@@ -17,9 +17,11 @@ SPECIFIER = re.compile(r"""(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(['"])(\.\.?/
 TYPES = {".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json"}
 SAVE_COPY_MODULE = WEB / "babyz/save-copy.mjs"
 STORAGE_MODULE = WEB / "babyz/storage-page.mjs"
-# The entries of a playable room's import map: the renaming form, the storage controls and the Back Up and Restore
-# that the controls load at their first use.
-ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs")
+# The category closets, which the Kitchen's food closet and the record cabinet also import (babyz/rooms.md#the-closets).
+CLOSET_MODULE = WEB / "babyz/closet.mjs"
+# The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
+# that the controls load at their first use, and the closets.
+ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE)
 # The house page's map adds the travel between its rooms (babyz/travel.md).
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
 HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE)
@@ -66,3 +68,12 @@ def import_map(entries, root: Path = WEB) -> str:
 def module_script(entry: Path, root: Path = WEB) -> str:
     """An inline module that runs one entry of the page's import map."""
     return f'<script type="module">import "{bare_name(entry, root)}";</script>'
+
+
+def inline_module(path: Path, root: Path = WEB) -> str:
+    """A module written into the page, whose relative imports name modules of the page's import map by their bare
+    names."""
+    path = Path(path).resolve()
+    text = SPECIFIER.sub(lambda match: match[1] + match[2] + bare_name((path.parent / match[3]).resolve(), root) +
+                         match[2], path.read_text(encoding="utf-8"))
+    return f'<script type="module">{text}</script>'

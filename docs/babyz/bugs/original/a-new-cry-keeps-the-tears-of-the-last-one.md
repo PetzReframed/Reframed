@@ -1,0 +1,15 @@
+# A new cry keeps the tears of the last one
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A cry that starts while the tears of an earlier cry are still drying clears the tears' level, but not the size of the tear balls. By the original's code the old tears then stay on the baby's face, unchanged, until the new cry's tears start to well up. This page gives what the code does, its evidence and what the port does.
+
+**Defect.** `BabySprite::TearsWellUp` (baby slot `+0x5f4`, VA `0x52f857`) moves the tears' level at field `0x54cc` by 10 toward the level they aim at, field `0x54c8`. It then writes the diameters of the six tear balls, slots 12 to 17, as that level's share of their full size ([the tears](../../poses-and-saves.md)). When the tears start to well up it sets the two tear groups' fudgers at fields `0x2958` and `0x2a10` to 100 and sets byte `0x54c5`. Once the level is 0 it sets the fudgers to 0 and clears the byte. `HandleMiscEnvironment` dries the tears of a baby that does not cry, one call to `TearsWellUp` an update while byte `0x54c5` is set (VA `0x557340–0x55736b`). `SetCryingStage` (baby slot `+0x878`, VA `0x52ec68`) with stage 0 starts a cry by clearing bytes `0x54c4` and `0x54c5` and fields `0x54c8` and `0x54cc` (VA `0x52ed7c–0x52ed9d`). It does not call `TearsWellUp`, so the diameters and the groups' fudgers keep the values of the last call.
+
+**Effect.** The tears of a cry dry over 10 updates after it ends, less than a second. A cry that starts in that time, after a no for example, finds the byte clear and the level at 0. `HandleMiscEnvironment` no longer dries the tears, because the baby cries, and `HandleCrying` moves them only while byte `0x54c5` is set ([a crying baby's voice](../../autonomous-play.md#a-crying-babys-voice)). The tears stay at the size they had when the new cry started, through its first sub-stages, until sub-stage 1 or 2 makes them well up from level 0 again. They then jump to the smallest size and grow.
+
+**Port.** The house page follows the code. [Entry playback](../../../../web/babyz/entry-playback.mjs) keeps the level the tear balls were last sized at apart from the level itself, and `setCryingStage` clears only the level, the aim and the byte, so the page draws the old tears until they well up again ([crying on the pages](../../autonomous-play.md#crying-on-the-pages)).
+
+**Check.** [`idle-goal.test.mjs`](../../../../tests/babyz/idle-goal.test.mjs) checks that the tears dry after a cry with the overlay of the frame shown. Run it with `node --test tests/babyz/idle-goal.test.mjs`. With `BABYZ_GAME_DIR` set, the [goal manager comparison](../../../../tests/babyz/test_installed_goal_manager.py) decodes the slot of `TearsWellUp`, the drying in `HandleMiscEnvironment` and at the end of a cry. Run it with `python -m unittest tests.babyz.test_installed_goal_manager`.
+
+**Limits.** `TearsWellUp` and the clears in `SetCryingStage` were read in the disassembly. No test decodes them, and no test plays a cry that starts while tears dry. The behaviour was not confirmed in the running original game.

@@ -5,8 +5,13 @@
 //   id is the SHA-256 of the save its page was prepared with, so each page finds its own baby. The save is kept whole,
 //   every byte the page does not change as it was.
 // - Every other babyz: name is a room's state, written by the module that draws it: the windows (window-state.mjs),
-//   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs) and, on the house
-//   page, the room the player is in (house-travel.mjs).
+//   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
+//   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
+//   whether a kept baby's diaper is dirty (storage-page.mjs) and, on the house page, the room the player is in
+//   (house-travel.mjs). The
+//   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
+//   them.
+// The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
 import {readBabySaveParts} from "./save-copy.mjs";
 
 export const BABYZ_STORAGE_PREFIX = "babyz:";
@@ -16,6 +21,12 @@ export const BABYZ_ROOMS = Object.freeze(["Nursery", "Kitchen", "Attic", "Back Y
 // The room the player is in on the house page, which a reload goes back to, as the original keeps it under
 // "Oberon's Area" (babyz/travel.md).
 export const BABYZ_AREA_KEY = BABYZ_STORAGE_PREFIX + "area";
+export const BABYZ_GALLERY_DATABASE = BABYZ_STORAGE_PREFIX + "gallery.v1";
+// Whether voice commands are on and with which speech engine, in the form browser-voice-capture.js keeps (voice.mjs).
+export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
+// Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag
+// beside the poop countdown (babyz/autonomous-play.md#poop-on-the-pages).
+export const babyzDiaperKey = id => BABYZ_STORAGE_PREFIX + "diaper:" + id;
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
@@ -103,8 +114,38 @@ export function keptBabies(storage) {
   return {babies, unreadable};
 }
 
-// Removes every Babyz name; another game's names stay. Answers how many were removed.
-export function resetBabyzStorage(storage) {
+// The Picture Gallery panel's choices (its sort, download format and details), each under its name after "babyz:".
+export const babyzPreferences = storage => ({get: key => storage.getItem(BABYZ_STORAGE_PREFIX + key),
+  set: (key, value) => storage.setItem(BABYZ_STORAGE_PREFIX + key, value)});
+
+// Whether this browser has Babyz's photo database, found without making it: the upgrade that would make a missing one
+// is aborted.
+export function babyzGalleryExists(indexedDB) {
+  return new Promise(resolve => {
+    const request = indexedDB.open(BABYZ_GALLERY_DATABASE);
+    request.onupgradeneeded = () => request.transaction.abort();
+    request.onsuccess = () => {
+      request.result.close();
+      resolve(true);
+    };
+    request.onerror = event => {
+      event?.preventDefault?.();
+      resolve(false);
+    };
+  });
+}
+
+// Removes Babyz's photo database and every Babyz name; another game's databases and names stay. A browser without
+// IndexedDB has no database to remove. Answers how many names were removed.
+export async function resetBabyzStorage(storage, {indexedDB = globalThis.indexedDB} = {}) {
+  if (indexedDB) {
+    await new Promise((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(BABYZ_GALLERY_DATABASE);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+      request.onblocked = () => reject(new Error("The Babyz photos are in use by another tab."));
+    });
+  }
   const entries = babyzEntries(storage);
   for (const [key] of entries) storage.removeItem(key);
   return entries.length;

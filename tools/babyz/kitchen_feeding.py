@@ -3,11 +3,11 @@ fullness the page shows, and their sounds and modules (babyz/feeding.md#the-feed
 
 import json
 from pathlib import Path
-import re
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.care_fields import read_care_fields
-from tools.babyz.nursery_browser import sound_bank
+# The Kitchen page reads the pose view's script sounds through this module.
+from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
 from tools.babyz.nursery_preview import resting_3d_toy
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
@@ -28,9 +28,9 @@ BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 
 FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
                 "it there to feed it. Lift the baby out to put it back on the floor.")
-SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon out of it. Dip the Spoon into a food "
-                      "from the refrigerator set down on the floor, then hold it at the seated baby's mouth until the "
-                      "baby bites.")
+SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon or a jar or bowl of food out of "
+                      "it. Release a food slowly over the open closet to put it away. Dip the Spoon into a food set "
+                      "down on the floor, then hold it at the seated baby's mouth until the baby bites.")
 # The Spoon: the hand holds ball 2 (Sprite_Spoon::GetHoldPoint, VA 0x63d727), GetToyDistFromChrzMouth
 # measures from ball 4 (Sprite_Spoon::Sprite_Spoon stores 4 at 0x4528, VA 0x63c5f8) and the dip tests ball 18
 # (Sprite_Spoon::RunUpdate, VA 0x63c774). SetFood morphs added-ball group 1, the four food balls 19 to 22, to 100 and
@@ -111,10 +111,6 @@ def scene_attribute(seat: tuple[int, int] | None, pose_view: str) -> str:
     return f' data-chair-sit="{seat[0]},{seat[1]}"' if seat and 'id="chair-drop-0"' in pose_view else ""
 
 
-def script_sounds(pose_view: str) -> list[tuple[int, ...]]:
-    """The slot lists of the soundPlay commands that the pose view's frames play."""
-    return sorted({tuple(map(int, slots.split(","))) for slots in re.findall(r' data-sound="([^"]+)"', pose_view)})
-
 
 def care_output(save: bytes | None = None) -> str:
     """The fullness, fatness and time of the last meal the meals start from, those of `save` when one is given."""
@@ -128,8 +124,9 @@ def care_output(save: bytes | None = None) -> str:
 
 
 def feeding_scripts(game_dir: Path, language: str) -> str:
-    """The bottle's sounds, the listeners that play the feeding's sounds, and the bottle, spoon and meal modules. They
-    follow the page's script, whose playFoley and heldSounds they use."""
+    """The bottle's sounds, the listeners that play them, and the bottle, spoon and meal modules. They follow the page's
+    script, whose playFoley they use. The feeding's script sounds play through the pose view's listener
+    (pose_preview.py SCRIPT_SOUND_LISTENER)."""
     milk = PeFile(game_dir / "Resource/Toyz/Milk Bottle.toy")
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
     modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
@@ -137,7 +134,6 @@ def feeding_scripts(game_dir: Path, language: str) -> str:
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);
-document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {{}}, event.detail));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));

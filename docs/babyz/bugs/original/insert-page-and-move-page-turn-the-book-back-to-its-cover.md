@@ -1,0 +1,11 @@
+# Insert Page and Move Page turn the book back to its cover
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+After Insert Page from a page of the Baby Book, or after Move Page, the book shows its cover instead of the page that was inserted or moved. This page gives the defect, its evidence and what the port does.
+
+**Defect.** `on_insert_baby_book_page` (VA `0x500d22`) inserts the new page before the page shown and then calls `goto_baby_book_page` with that page's number (VA `0x500e8c`). `on_move_baby_book_page` (VA `0x500adc`) works out where the moved page now is and calls the same routine (VA `0x500d19`). `goto_baby_book_page` (VA `0x4fd08f–0x4fd0d0`) stores the number as the page shown when the book has pages, then stores -1, the cover, with no condition, before it draws the book. Both items therefore leave the book at "Cover Page", and the player turns back to find the page. Insert Page from the cover inserts the first page and stays at the cover on purpose, without this routine. [Photos and the Baby Book](../../photos-and-baby-book.md#the-baby-book) describes the File menu.
+
+**Port.** The bug is not reproduced. The house page's book window shows the inserted or moved page, the page the code works out, with its page line (`insertPage` and `movePage` in [`book-plan.mjs`](../../../../web/babyz/book-plan.mjs), shown by [`book.mjs`](../../../../web/babyz/book.mjs), [the Baby Book on the pages](../../photos-and-baby-book.md#the-baby-book-on-the-pages)). Insert Page from the cover still stays at the cover.
+
+**Check.** With `BABYZ_GAME_DIR` set, the [media comparison](../../../../tests/babyz/test_installed_media.py) pins `goto_baby_book_page` and its two calls. Run it with `python -m unittest tests.babyz.test_installed_media`. The behaviour was read in the code, not reproduced in the running original game. [`babyz-book.test.mjs`](../../../../tests/babyz/babyz-book.test.mjs) checks the page that Insert Page and Move Page show, and [`babyz-book-window.test.mjs`](../../../../tests/babyz/babyz-book-window.test.mjs) the window's page line after each. Run them with `node --test tests/babyz/babyz-book.test.mjs tests/babyz/babyz-book-window.test.mjs`.

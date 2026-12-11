@@ -1,6 +1,7 @@
 """Compare the prepared Kitchen with a supplied Babyz installation (babyz/kitchen.md)."""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -313,7 +314,7 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], ",".join(map(str, horizon)))
         # The high chair's seat lies 50 above its draw point (583, 421), and the page holds the chair's actions,
         # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md).
-        self.assertIn('<div class="scene" data-chair-sit="583,371">', html)
+        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
                   "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
         for prefix, states in groups.items():
@@ -337,13 +338,106 @@ class InstalledKitchenTests(unittest.TestCase):
                       'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
         self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
-                         ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar"])
+                         ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
+                          "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl"])
         self.assertIn('id="kitchen-closet" viewBox="0 0 1024 768" data-open="false" data-opening="681,210,923,358" '
                       'data-closing="681,210,707,358;850,210,862,358;906,210,923,358" '
                       'data-slots="698,220,751,264;751,217,804,261;804,214,857,258;', html)
-        self.assertEqual(re.findall(r'<g data-closet-item="([\w-]+)" data-slot="(\d)"', html),
+        # The first position shows the first six of the twelve toys. The buttons move it a row at a time to the
+        # limit, three positions in all, and each toy is drawn in every slot one of them brings it to.
+        items = re.findall(r'<use data-closet-item="([\w-]+)" data-slot="(\d)" data-entry="(\d+)"', html)
+        self.assertEqual([(toy, slot) for toy, slot, entry in items if slot == entry],
                          [("spoon", "0"), ("sponge", "1"), ("rag", "2"), ("milk-bottle", "3"), ("peas-food-jar", "4"),
                           ("carrot-food-jar", "5")])
+        self.assertEqual(sorted({(int(entry), toy) for toy, _, entry in items})[6:],
+                         [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
+                          (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
+        self.assertEqual(len(items), 18)
+        # The Spoon's, the Sponge's, the Rag's, the two treat boxes' and the six foods' flags hold the closet's
+        # category: a gentle release over EntireArea puts them back. The slots give them, and the foods the refrigerator
+        # does not hold, the Sponge, the Rag and the Cookie Jar come as hidden models.
+        self.assertIn('data-columns="3" data-limit="3" data-keeps="banana-food-jar,bowl-of-meat-with-gravy,'
+                      'carrot-food-jar,cookie-jar,cracker-box,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
+                      'veggies-food-bowl" data-drop="681,210,923,358">', html)
+        self.assertEqual(sorted(set(re.findall(r'<use data-closet-item="[\w-]+" data-slot="\d" '
+                                                r'data-entry="\d+" data-takes="([\w-]+)"', html))),
+                         ["banana-food-jar", "bowl-of-meat-with-gravy", "carrot-food-jar", "cookie-jar", "cracker-box",
+                          "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
+        # The first fill's Cracker Box is carried at its saved rectangle, (805, 376)-(892, 438), with RestingA,
+        # GrabbedA and the 15 frames of DroppedA, and a new box's size. Its four crackers come as hidden models, each
+        # with RestingA, GrabbedA and the 11 frames of DroppedA and edible at 100
+        # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+        box = re.search(r'<svg class="movable-toy" viewBox="0 0 1024 768"><g id="kitchen-cracker-box" '
+                        r'data-toy-kind="cracker-box" tabindex="0" role="button" aria-label="Cracker Box" '
+                        r'aria-pressed="false" data-room="Kitchen" data-toy-size="100" '
+                        r'transform="translate\(563 107\)">(.*?)</g></svg>', html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', box)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 15])
+        crackers = re.findall(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cracker-'
+                              r'(\d)" data-toy-kind="cracker" tabindex="0" role="button" aria-label="Cracker" '
+                              r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" '
+                              r'transform="[^"]*">(.*?)</g></svg>', html)
+        self.assertEqual([number for number, _ in crackers], ["1", "2", "3", "4"])
+        for number, cracker in crackers:
+            with self.subTest(cracker=number):
+                frames = re.findall(r'data-toy-frame="(\w+)"', cracker)
+                self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 11])
+        # The box plays one of its two pickups, and one of its four drops for a slow drop, a contact and a new treat,
+        # and a cracker global slot 26 or 27 for each.
+        toy_sounds = json.loads(re.search(r'id="kitchen-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((toy_sounds["crackerBox"]["drop"], toy_sounds["crackerBox"]["pickup"],
+                          len(toy_sounds["crackerBox"]["clips"]), len(toy_sounds["pickup"]["clips"])),
+                         ([0, 1, 2, 3], [4, 5], 6, 2))
+        self.assertIn("Press the top of the cracker box to take out a cracker.", html)
+        # The Cookie Jar, which the first fill does not place, comes as a hidden model with RestingA, GrabbedA, the 10
+        # frames of DroppedA, FloorLidOpen and a new jar's size, and its cookie as a hidden model with RestingA,
+        # GrabbedA and the 13 frames of DroppedA, edible at 100. The jar plays one of its four pickups, and one of its
+        # eight drops for a slow drop, a contact and a new cookie.
+        jar = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cookie-jar" '
+                        r'data-toy-kind="cookie-jar" tabindex="0" role="button" aria-label="Cookie Jar" '
+                        r'aria-pressed="false" data-room="Kitchen" data-toy-size="100" '
+                        r'transform="[^"]*">(.*?)</g></svg>', html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', jar)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")],
+                         [1, 1, 10, 1])
+        cookie = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-cookie" '
+                           r'data-toy-kind="cookie" tabindex="0" role="button" aria-label="Cookie" '
+                           r'aria-pressed="false" data-room="Kitchen" data-edible="100" data-flavor="-1" '
+                           r'transform="[^"]*">(.*?)</g></svg>', html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', cookie)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 1, 13])
+        self.assertEqual((toy_sounds["cookieJar"]["drop"], toy_sounds["cookieJar"]["pickup"],
+                          len(toy_sounds["cookieJar"]["clips"])), (list(range(8)), [8, 9, 10, 11], 12))
+        self.assertIn("Press the top of the jar to open or shut its lid", html)
+        # The Sponge's model holds RestingA, the eight frames of GrabbedA and the 21 of DroppedA, with a new Sponge's
+        # size, and the page plays one of its five drops for a pickup and a slow drop and flavor 8's contact
+        # (babyz/toys.md#the-sponge).
+        sponge = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-sponge" '
+                           r'data-toy-kind="sponge" [^>]*data-room="Kitchen" data-toy-size="100" [^>]*>(.*?)</g></svg>',
+                           html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', sponge)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA")], [1, 8, 21])
+        self.assertEqual(len(frames), 30)
+        sounds = json.loads(re.search(r'id="kitchen-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((sounds["sponge"]["own"], len(sounds["sponge"]["clips"]), sounds["plastic"]["contact"]),
+                         ([0, 1, 2, 3, 4], 5, [0, 1, 2]))
+        # The Rag's model holds RestingA, GrabbedA, the ten frames of DroppedA and the ten of Scrubbing, without a size,
+        # which each copy draws. The page plays one of its five drops for a pickup and a slow drop, one of its six
+        # wipes for a scrub and flavor 8's contact (babyz/toys.md#the-rag).
+        rag = re.search(r'<svg class="movable-toy" display="none" viewBox="0 0 1024 768"><g id="kitchen-rag" '
+                        r'data-toy-kind="rag" [^>]*data-room="Kitchen" transform="[^"]*">(.*?)</g></svg>', html)[1]
+        frames = re.findall(r'data-toy-frame="(\w+)"', rag)
+        self.assertEqual([frames.count(group) for group in ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")],
+                         [1, 1, 10, 10])
+        self.assertEqual((sounds["rag"]["own"], sounds["rag"]["wipe"], len(sounds["rag"]["clips"])),
+                         ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], 11))
+        self.assertIn("hold it over the baby to give the baby a wipe.", html)
+        self.assertEqual(re.findall(r'data-food-kind="([\w-]+)" data-food-model=""', html),
+                         ["peas-food-jar", "bowl-of-meat-with-gravy", "oatmeal-food-bowl"])
+        self.assertEqual(len(re.findall(r'<g data-food="(?:peas-food-jar|bowl-of-meat-with-gravy|oatmeal-food-bowl)" '
+                                        r'data-places="\[\[1,', html)), 3)
+        self.assertEqual(html.count('<g data-closet-button="up" data-hit="872,246,902,279">'), 1)
+        self.assertEqual(html.count('<g data-closet-button="down" data-hit="872,281,902,315">'), 1)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,15 @@
+# A toy from a closet kept the frame the room's toy showed
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A toy that the Playroom's closet gave the hand could show a second frame for as long as it stayed in the room. This page gives the failure, its cause, the fix and the check that verifies it.
+
+On the Playroom's room page and the house page, the player rolls or drops the room's Rubber Star Ball, or beats its Drum, and then takes a ball or a drum from the toy closet. A ball that stops keeps its last rolling frame, a gentle drop leaves `DroppedA` showing, and a beat leaves the Drum's last `Beats` frame. The copy in the hand showed that frame beside its grabbed frame, and kept it through every frame it showed after, in the hand, after a drop and while it rolled. The baby's [offer test](../../toys.md#the-offer-test) measures the first frame of a held toy that is not hidden, so it could measure the stuck frame. A Rattle taken while the room's Rattle was still turning, or after the room's Rattle went back into the closet turned, took that roll as the roll it rests at and turned back to it.
+
+**Cause.** A closet's copy is a clone of the room's own toy of its kind ([the Playroom's closet](../../toys.md#the-prepared-pages)), which `copyToy` in the [movable toy module](../../../../web/babyz/intercom.mjs) made as that toy looked at the moment of the take. The copy's binding started it on its resting frame without showing that frame, and each later frame hides only the frame shown before it, so the frame that the clone brought along was never hidden. The Rattle's binding takes the roll it rests at from the frame it shows, which for a clone was the roll of the room's Rattle at that moment.
+
+**Fix.** The binding marks the frame that each toy rests on with `data-toy-rest`: the first `RestingA` frame, or the Rattle's frame of the roll that the page prepared. `copyToy` hides every frame of the clone and shows that frame alone before it binds the copy, so a copy starts at rest, as a new toy does. The copies that a reload brings back go through the same routine. The rest of the clone's state was already reset or belongs to the binding: `copyToy` clears the hand's mark and `aria-pressed`, the grab moves the copy into the hand, and the Floor Piano's playing key and the Drum's beat are kept by the binding of the room's toy, not on its element.
+
+**Check.** Two tests in [`room-toys.test.mjs`](../../../../tests/babyz/room-toys.test.mjs) clone authored stand-ins of the room's toys as a browser clones an element. The first leaves the room's ball on `DroppedA` with a gentle drop and the Drum on its last `Beats` frame with a beat, takes a copy of each and checks that the copy in the hand shows `GrabbedA` alone. The second lets go of the room's Rattle while it turns and checks that the copy shows the prepared resting roll, -64, and not the room's Rattle's roll. Run them with `node --test tests/babyz/room-toys.test.mjs`.
+
+**Limits.** The tests run the module on stand-ins for the page's elements. The fix was not watched in a browser.

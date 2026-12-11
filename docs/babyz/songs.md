@@ -1,0 +1,126 @@
+# Songs and the Record Player
+
+The Family Room's Record Player plays the songs of the game's `Resource\Songz` folder, one coloured record for each song, and a baby who hears it may dance, sing or listen. This page traces how `Babyz.exe` lists the songs and colours their records, how the record cabinet hands the records out, how the player plays them and how the baby hears them, then how the prepared Family Room renders the songs and plays them. The original's songs need DirectX 6.1's DirectMusic and a sound card.
+
+## The songs
+
+The installation's `Resource\Songz` folder holds fifteen MIDI files: `Bingo.mid`, `Brahms.mid`, `Good Fellow.mid`, `London Bridge.mid`, `Mary Had.mid`, `Minuet G.mid`, `Old MacDonald.mid`, `Polly Wolly.mid`, `Pop Goes.mid`, `Rockabye.mid`, `Row Row.mid`, `Skip To.mid`, `Sonatina.mid`, `This Old Man.mid` and `Twinkle.mid`. It holds no instrument set: DirectMusic supplies the instruments.
+
+`Oberon::InitOberon` (VA `0x5f1754`) builds the song table when the game starts (VA `0x5f2604–0x5f261a`):
+
+- `FUN_0067436a` (VA `0x67436a–0x6749dc`) reads `Record Color Table Number of Entries`, `Record Color Table Song Names`, 128 bytes for each song, and `Record Color Table Colors`, 4 bytes for each, from the game's data file. It keeps every song whose file is still in `Resource\Songz`.
+- `FUN_00674b7f` (VA `0x674b7f–0x675105`) then adds every `*.mid` file of `\Resource\Songz` whose name the table lacks (`FUN_006749dd`, VA `0x6749dd–0x674a3d`). Each new song gets the colour that the fewest songs of the table have, a random one among equally rare colours (`FUN_00674a3e`, VA `0x674a3e–0x674b7e`).
+
+`Oberon::KillOberon` (VA `0x5f275b`) writes the table back with `FUN_00675106` when the game ends (VA `0x5f276a–0x5f2779`, `0x675106–0x67521f`). A song therefore keeps its colour each time the game starts again. Only MIDI files join the table this way.
+
+The twenty colours are named by the suffixes `DB`, `LB`, `MB`, `Gy`, `DG`, `LG`, `MG`, `DO`, `LO`, `MO`, `P`, `DP`, `LP`, `MP`, `DR`, `MR`, `W`, `DY`, `LY` and `MY`, in that order (pointer table at VA `0x7a3930`). `Record.toy` holds a filmstrip of each colour and its `_AWAY` form. `Sprite_Record_X1::InitToyResources` (VA `0x63b018`) loads the one of the record's colour, `\Art\Sprites\Toyz\RECORD_X1\<colour>.flm`.
+
+## The records and the cabinet
+
+The Family Room's record cabinet holds one record for each song of the table (`SpriteRecordCloset::LoadToyzData`, VA `0x675cce`, [the closets](rooms.md#closets)). With the pointer over a record, the banner names its song without the file's extension, such as `Song: "Bingo"` (`SpriteRecordCloset::check_run_over_rect`, VA `0x675aaa`). A record out of the cabinet names its song the same way (`Sprite_Record_X1::update_banner_info`, VA `0x63aef5`).
+
+**The slots.** The cabinet's constructor passes ten slots to a scroll step and two steps shown to `SpriteRecordCloset` (VA `0x675220`), so its twenty slots are two rows of ten, slot 10 × row + column. Slot `n` shows the song of table entry `n` plus ten times the scroll step, and with the fifteen installed songs `LoadToyzData` starts at step 0, so the songs fill the first row and the first five slots of the second. The slots are the rectangles the Family Room passes ([the closets](rooms.md#closets)), which `SpriteContainer::FixRects` (VA `0x6650ae`), the cabinet's slot `+0x268`, adds to the top-left of the cabinet's `EntireArea` frame, as for the refrigerator ([the refrigerator](kitchen.md#the-refrigerator)).
+
+**Drawing.** `SpriteRecordCloset::Draw` (VA `0x676116`) draws a slot's record while the slot's count is 0, the song's file exists and `SpriteCloset::toy_can_be_instantiated` (VA `0x6605f7`) allows it. That routine leaves out a toy whose LoadInfo flags carry `0x20` while the room's host list holds a sprite of the same module with the same name, and the cabinet passes the song's file name as that name. `Record.toy`'s flags are `0x200a3`, which carry `0x20` and the cabinet's category bit `0x20000`, so a slot stays empty while its song's record is out. The record is drawn as the frame of `RECORD_X1_AWAY` that its colour names. `Draw` puts the frame's middle on the slot's middle across, both halved toward zero, and its bottom 7, 8 or 10 pixels above the slot's bottom, the value of a ten-entry table at VA `0x6dfbe8`, 7, 8 and then 10, read at the slot's number divided by the two steps shown (VA `0x67639e–0x6763cb`).
+
+**Taking a record.** With a free hand and a press that is new in this update inside a slot whose count is 0, `SpriteRecordCloset::RunClicks` (VA `0x675366`) asks the same two tests (VA `0x675562–0x6755b5`). It then makes a new record of the slot's song and colour, gives it to the hand, plays its pickup and sets the slot's count to 14 (VA `0x675757–0x675766`), and it marks the slot's place for drawing with the same table (VA `0x67594d–0x67595b`). As for the food closet, `SpriteCloset::RunAlways` (VA `0x660cd4`) lowers each count once an update and plays slot 1 of the closets' sound list, `CaseOpen01.wav`, when a count is 1 (VA `0x660e24–0x660e3e`, [the food closet](kitchen.md#the-food-closet)).
+
+**In the hand.** The new record shows `GrabbedS` (`Sprite_Record_X1::RunClicksGrabbed`, VA `0x63bb2e`, `0x63bbb1–0x63bbc7`). Its `GetHoldMagic` gives (300, 300) (VA `0x598b90–0x598ba0`), the point of its frame that `AlpoSprite::GetHoldPoint` (VA `0x642140`) puts at the hand.
+
+**A release.** The drop tests run only for a gentle release, as for the Kitchen's toys ([the refrigerator](kitchen.md#the-refrigerator)).
+
+- Over the Record Player while it holds no record, the player takes the record and plays its song ([the Record Player](#the-record-player)).
+- Over the cabinet, `SpriteCloset::GetDropTest` (VA `0x6618b3`) takes the record back and `SpriteCloset::MoveAlpoInside` (VA `0x6615c1`) removes it, and its slot draws it again.
+- Anywhere else the record stays in the room and falls. It shows `DroppedS` and then `RestingS` (`Sprite_Record_X1::RunClicksDropped`, VA `0x63b93d`, `0x63b9af–0x63b9c5`, `0x63ba79–0x63ba8f`).
+
+**Sounds.** A record's `InitToyExtraCode` sets its flavor, adjective 7, to 8 (VA `0x63bf1c–0x63bf28`), and its `PlayFoleySound` (VA `0x63bfb2`) hands every sound to `AlpoSprite::PlayFoleySound` (VA `0x643791`). A record therefore sounds like the other plastic toys: a pickup is one of global slots 42 to 44 and a drop one of slots 29 to 31 ([the Floor Piano](toys.md#the-floor-piano)). `Record.toy` also holds a sound list of its own, `SOUNDS_RECORD_X1`, with seven names from `b2.wav` to `b8.wav`, `b6.wav` twice, and one recording, `RECORD_DROP`. None of the traced routines plays them.
+
+A record without a colour reads its song and colour from `RECORD <number>'s Song File` of the game's data file when it is loaded, the number being the record's session ID, field `0x3e10` (`AlpoSprite::GetSessionID`, VA `0x40f240–0x40f254`). A record whose song file is missing marks itself for deletion (`SetShouldIBeDeleted`, slot `+0x7c`). The modules' banner texts read "Put this Record on the Record Player to hear some music." and "Put a Record on the Record Player and watch your Babyz dance!". The voice lists of both name the concept `record`, with the words "music", "record", "record player" and the baby's own "moo koo" ([the words](voice-recognition.md#the-words)).
+
+## The Record Player
+
+The Family Room puts the Record Player in the room on every entry ([the prepared rooms' toys](rooms.md#toys)). `Sprite_Record_Player_X1::InitToyExtraCode` (VA `0x639d9b`) gives it toy type 47 (VA `0x639db2–0x639dbe`), and the record's own gives a record type 48 (VA `0x63bef8–0x63bf04`). The player holds its needle as a sprite of its own (`post_init_toy_host_stuff`, VA `0x639e6c`).
+
+- **Putting a record on.** The player takes a song record dropped over its drop area while it holds none (`GetDropTest`, VA `0x6397cd`). `MoveAlpoInside` (VA `0x6398ef`) stops any song, keeps the record, marks it as on a player and starts playing.
+- **A right press.** A right press on the player that is new in this update, with the hand free, the player standing in a room and a record on it that does not play, starts playing again (`RunClicks`, VA `0x639b72`, `0x639b9b–0x639d01`).
+- **Taking the record off** stops the music (`Sprite_Record_X1::RemInHostExtraCode`, VA `0x63b595`), and so does putting the player into another sprite (`on_move_into_alpo_sprite`, VA `0x639169`).
+
+`PetzApp::DoWM_RBUTTONDOWN` (VA `0x50db01`) sets byte `0x21` of the application (VA `0x50db55–0x50db58`). Each update `PetzApp::PrepareDrawFrame` (VA `0x50ae26`) moves shell bytes `0x5ec` to `0x5f4` up one place (VA `0x50ae79–0x50ae90`) and copies byte `0x21` to `0x5ec` (VA `0x50af52–0x50af5e`). Shell byte `0x5ec` set and `0x5ed` clear is therefore a right press that is new in this update, as `0x5f6` and `0x5f7` are for the left button ([the refrigerator](kitchen.md#the-refrigerator)).
+
+`Sprite_Record_Player_X1::start_playing` (VA `0x6392f8–0x639632`) plays the record's song:
+
+- With the song's file in `Resource\Songz` (`Sprite_Record_X1::does_song_file_exist`, VA `0x63afb7`), the player plays its foley sound 5, `scratchyrecord01.wav` or `scratchyrecord02.wav` at random (`PlayFoleySound`, VA `0x639f7a`).
+- A song whose name ends in `wav` plays through Windows' `PlaySoundA` with `SND_FILENAME`, `SND_LOOP`, `SND_ASYNC`, `SND_NODEFAULT` and `SND_NOWAIT`, so it repeats until it is stopped.
+- Any other song goes to the game's DirectMusic engine, which loads it from `Resource\Songz` and plays it once (`DirectMusicEngine::load_music_file`, VA `0x452c9e`, `DirectMusicEngine::play`, VA `0x4527f9`).
+- The needle shows its `Playing` group, and the player pushes event 17 to every character.
+- Without the file, the record marks itself for deletion and leaves the player, and the player stops.
+
+`stop_playing` (VA `0x639633`) puts the needle back in `RestingA` and stops the sound. `RunAlways` (VA `0x639707`) repeats the needle's `Playing` group while the player plays. `GetPlaying` (VA `0x639f25`) answers yes for a WAV song at all times and asks DirectMusic about a MIDI song, so the needle stops repeating its `Playing` group when a MIDI song ends, and a right press plays the song again. While the player plays, its `RunUpdate` (VA `0x639af3`) pushes event 13 about itself to every character each time the shell counter at `0x67c` is a multiple of 98 (VA `0x639b14–0x639b4e`).
+
+**The record on the player.** Byte `0x4528` of a record marks it as on a player. There it shows `Resting` where it would show `GrabbedS` (VA `0x63b781–0x63b797`, `0x63bbb1–0x63bbc7`), and `RemInHostExtraCode` clears the byte when the record leaves a host of type 47 (VA `0x63b5db–0x63b5ea`). The record's `RunUpdate` (VA `0x63b3b3`) pushes `Play` each time the group ends while the byte is set, whether or not the song still plays (VA `0x63b4ca–0x63b56e`), and shows the record's banner only while it is not on a player. The player's `Draw` (VA `0x63a510`) puts the record's draw point 25 pixels left of and 17 above its own (VA `0x63a534–0x63a599`) and then draws the needle ([the prepared rooms' toys](rooms.md#toys)).
+
+`DirectMusicEngine::play` mutes the song while General Options' Babyz Sounds On is cleared. When the synthesizer does not start, `DirectMusicEngine::initialize_synthesizer` (VA `0x452878`) shows warning 0x60, "DirectMusic did not initialize properly." with the DirectX error. The Readme says that an incomplete DirectX 6.1 gives the error "Could not create DMusic loader" when Babyz starts, and that DirectX 6.1 should then be installed again from the Babyz disc.
+
+## What the baby hears
+
+`BabyGoalReactToMusic::Filter` (VA `0x54c61d`), goal 27, answers event 17 or 13 from a sprite of toy type 47 (VA `0x54c782–0x54c808`) with priority 99 and value 500 (VA `0x54c9e8–0x54c9ee`): the Record Player pushes event 17 when it starts a song and event 13 while it plays. The goal answers only in a copy of the game that has been bought, while the baby is fit to do things (`BabySprite::AmIOKToDoStuff`, slot `+0x8c8`) and when the event's sprite does not have adjective 0 at 4 or 5. The Floor Piano and the Drum push the same events with themselves as the event's sprite ([the Floor Piano](toys.md#the-floor-piano), [the Drum](toys.md#the-drum)), so they do not start this goal.
+
+The goal's plan, `BabyPlanDanceSingOrListen::Execute` (VA `0x56a592`), asks the player for its record and the record for its music style (`GetRecordOnPlayer` and `GetMusicStyle`, slot `+0x3f0` of each). `Sprite_Record_X1::GetMusicStyle` (VA `0x63bfcf–0x63c13b`) knows songs by their file names:
+
+| Style | Songs |
+| --- | --- |
+| 1 | Itsy Bitsy, London Bridge, Mary Had, Minuet G, Old MacDonald, Pop Goes, Row Row, Good Fellow |
+| 2 | Brahms, Hush, Rockabye, Twinkle |
+| 0 | every other song |
+
+`Itsy Bitsy.mid` and `Hush.mid` are not installed. The plan treats style 2, the lullabies, apart from the other two. In one of its steps it plays action 382 with the player, or action 663 for a baby named `Travolta` or a song whose file name starts with `disco` in any case (`BabySprite::PlayScript3`, slot `+0x814`, VA `0x56ab03–0x56ac78`).
+
+## Rendering the songs
+
+A browser has no MIDI synthesizer of its own: the Web MIDI API passes MIDI to a device and plays nothing itself. The project gives every original format a converted form, so each song is rendered to audio once, before a Family Room page is prepared.
+
+[`render_songs.mjs`](../../tools/babyz/render_songs.mjs) renders every `*.mid` file of the installation's `Resource\Songz` with [spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 and the [GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins. It writes `<song>.flac` for each `<song>.mid`, 16-bit stereo at 22,050 Hz, with the project's own FLAC encoder (`encodeBrowserFlac` in [`browser-sound-flac.js`](../../web/shared/browser-sound-flac.js)). A render starts at the file's start, as the original's playback does, so any silence before the first note stays, and it ends two seconds after the file's last event, for the last notes' release and the reverb.
+
+After `npm ci`, run `node tools/babyz/render_songs.mjs <folder>`. `BABYZ_SOUNDFONT` or `--soundfont` names `GeneralUser-GS.sf2`, which the tool accepts only with the SHA-256 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`, and `BABYZ_GAME_DIR` or `--game-dir` names the installation. Without either the tool stops with one sentence that names the variable. The instrument set is not in the repository and is not shipped, and the package is a development dependency ([browser dependencies](../setup/browser-dependencies.md#build-tools-development-only)). The rendered songs come from the installation, so they stay in local storage like the other files made from it.
+
+## The prepared Family Room
+
+Add `--songs <folder>`, the folder the songs were rendered into, to the room tool's Family Room or to the house tool ([preparing the rooms](README.md#prepare-and-open-the-other-rooms)). [`record_player.py`](../../tools/babyz/record_player.py) reads the cabinet's slots, the records' and the needle's frames, the sounds and the songs from the installation, and [`records.mjs`](../../web/babyz/records.mjs) plays them in the browser at the pages' nominal 30 ms update. The cabinet counts its slots and scrolls with its Up and Down buttons, (380, 65)–(399, 103), through the [shared closet module](../../web/babyz/closet.mjs), as every category closet does ([the closets](rooms.md#the-closets)). With the fifteen installed songs its limit is 1, so the buttons light and press but do not move it. Without `--songs` the page draws the cabinet without its records and the Record Player at rest ([what the prepared rooms leave out](rooms.md#what-the-prepared-rooms-leave-out)).
+
+- **The cabinet.** Each slot shows its song's record in the frame and the place that `SpriteRecordCloset::Draw` gives it, with the banner as the slot's tooltip. The page keeps the song table, each song's file and colour in the cabinet's order, under `babyz:Family Room:record-colors` ([Babyz browser storage](storage.md#what-the-browser-keeps)). A kept song keeps its colour, a song no longer installed leaves the table, and a new one takes the rarest colour, a random one among ties, as `FUN_00674a3e` picks it. The songs are listed in name order without regard to case, where the original takes the order in which Windows lists the folder.
+- **Taking a record.** A press on a slot puts a new record of its song in the hand, `GrabbedS` with its point (300, 300) under the pointer, and plays a plastic pickup. The slot stays empty while the record is out of the cabinet, and when its count of 14 updates runs out the cabinet plays `CaseOpen01.wav`.
+- **Playing a song.** Released gently over the Record Player while it holds no record, the record goes on. The player plays one of its two scratch recordings and the song from its start, the record shows `Resting` for an update and then spins through `Play`, and the needle repeats its `Playing` group while the song plays. Once the song has ended the needle keeps the group's last frame and the record keeps spinning. A right press on the player plays the song again once it has ended. A touch screen has no right press, so there the record is lifted off and put back on.
+- **Taking it off.** A press on the record on the player takes it into the hand, stops the song and rests the needle.
+- **Putting it back or down.** Released gently over the cabinet, the record goes back and its slot shows it again. Released anywhere else it shows `DroppedS` and then `RestingS` with its bottom on the floor below it, and the fall is not drawn. A gentle release plays a plastic drop. A cancelled drag puts the record back where the hand took it: into the cabinet, onto the floor, or onto the player, which plays the song from its start.
+- **Banners and drawing.** A record on the floor has its banner as its tooltip, and a record in the hand or on the player has none. The records draw above the room's image, which holds the props and the Record Player, the needle above the record on the player, and the baby above them all. The loose records draw in the order of the songs, where the original sorts sprites by the bottoms of their rectangles ([the prepared rooms' toys](rooms.md#toys)).
+- **Pages.** A page opened from disk holds every song as a data URL, so it grows by the size of the rendered songs. A hosted page stores each song as a `.flac` file named by its SHA-256, which the browser fetches when the song first plays, and the production server serves it as `audio/flac`. It answers a request for one byte range of a song with that part, which Safari requires before an audio element plays. This was not tried in Safari. On the house page a song keeps playing when the player goes to another room, until it ends.
+
+What the page leaves out:
+
+- Events 13 and 17, so no baby hears the songs and goal 27 never starts.
+- Carrying the Record Player.
+- Where the records lie. A reload puts every record back in the cabinet.
+
+## Checks
+
+- With `BABYZ_GAME_DIR` set, [`test_installed_media.py`](../../tests/babyz/test_installed_media.py) checks the routines cited on this page through the executable's export table and the baby's, the player's, the record's and the cabinet's vtables, compares the bytes of every range cited here, the lift table among them, and the calls and strings that the cited instructions name, and reads the colour table. It checks that `Resource\Songz` holds the fifteen songs and nothing else, each a MIDI file, the record's twenty colour filmstrips and their `_AWAY` forms, the record's string 1002, LoadInfo record, sound list and recording, the needle's filmstrip, the two scratch recordings, slot 1 of the closets' sound list, the banners, the voice lists of the record and the player, General Options' Babyz Sounds On box, the warning's text and the Readme's sentences on DirectX 6.1. Run it with `python -m unittest tests.babyz.test_installed_media`.
+- [`test_installed_closets.py`](../../tests/babyz/test_installed_closets.py) checks the cabinet's Up and Down buttons with the other closets' ([the closets](rooms.md#the-closets)).
+- Routines cited only by their start address were read in the decompiled reading aid. The comparison checks their addresses but does not decode them.
+- [`test_record_player.py`](../../tests/babyz/test_record_player.py) builds an authored record module, Record Player, Family Room and three songs. It checks the banners, the scroll step, the scroll limit, the slots, the order of the songs, the data and the drawing the page gets, the refusal of colour filmstrips that do not match, the player drawn without its needle, the page and the hosted page with their `.flac` files, and that only the Family Room takes `--songs`. Run it with `python -m unittest tests.babyz.test_record_player`.
+- [`records.test.mjs`](../../tests/babyz/records.test.mjs) runs `records.mjs` on a document model of the page: the colour pick and the song table, the kept colours, taking a record, setting it down, putting it on the player with its scratch, song and needle, the right press, taking it off, a busy player, a fast release, a cancelled drag, the presses it leaves to a held or carried toy and the context menu over the player. Run it with `node --test tests/babyz/records.test.mjs`.
+- [`render-songs.test.mjs`](../../tests/babyz/render-songs.test.mjs) checks the 16-bit samples, the order of the songs, the sentence without `BABYZ_SOUNDFONT` and the refusal of another instrument set. With `BABYZ_SOUNDFONT` set it also renders an authored one-note song and decodes its FLAC, and without it that case skips with the sentence. Run it with `node --test tests/babyz/render-songs.test.mjs`.
+- [`test_hosted_nursery.py`](../../tests/babyz/test_hosted_nursery.py) checks that a hosted page stores a record's song as a `.flac` file named by its SHA-256, and the server test [`deploy/test_server.py`](../../deploy/test_server.py) that the production server serves it as `audio/flac`. Run them with `python -m unittest tests.babyz.test_hosted_nursery deploy.test_server`.
+- No song was played in the running original game, and no browser played a rendered song: the page's checks run on a document model.
+
+## Not established
+
+- Where the game's data file keeps `Record Color Table` and `Song File` values. They are not in `baby.dat` or `Resource\Keys` as plain text.
+- When the game writes a record's `Song File` value.
+- What the flag at shell byte `0x2b` that the music goal tests means.
+- The steps of `BabyPlanDanceSingOrListen` and what actions 382 and 663 show.
+- How the game decides that it has been bought.
+- Whether the host list that `toy_can_be_instantiated` walks holds a record in the hand or on the player. The prepared page leaves a slot empty while its record is anywhere out of the cabinet.
+- Whether the Family Room's mask prop, `Record_Closet_Mask.flm`, draws above the cabinet's records, and which sound, if any, a record makes when it goes on the player.
+- Whether the song stops when the player leaves the Family Room.
+- Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
+- How close a rendered song sounds to the original's DirectMusic playback.

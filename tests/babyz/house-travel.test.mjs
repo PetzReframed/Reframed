@@ -33,7 +33,11 @@ function element({dataset = {}, hidden = false} = {}) {
   };
 }
 
-function housePage(entries = []) {
+// The camera button at (10, 729)-(45, 764), 13 right of and 43 below the top-left of the same bar, shown as camera.mjs
+// shows it where the page keeps photos.
+const CAMERA = "10,729,45,764";
+
+function housePage(entries = [], {camera = false} = {}) {
   const storage = memoryStorage(entries);
   const rooms = new Map(BUTTONS.map(([room]) => {
     const scene = element(), baby = element({dataset: {houseBaby: ""}}), section = element({dataset: {room}});
@@ -50,11 +54,13 @@ function housePage(entries = []) {
   }));
   const navButton = element({dataset: {rect: NAV}});
   const barImages = ["1", "2"].map(barState => element({dataset: {barState}, hidden: true}));
+  const cameraButton = camera ? element({dataset: {rect: CAMERA}}) : null;
+  const cameraImages = camera ? ["1", "2"].map(cameraState => element({dataset: {cameraState}, hidden: true})) : [];
   const bar = element();
-  bar.children.push(navButton, ...barImages);
+  bar.children.push(navButton, ...barImages, ...(camera ? [cameraButton, ...cameraImages] : []));
   bar.querySelectorAll = selector => {
-    assert.equal(selector, "img[data-bar-state]");
-    return barImages;
+    assert.ok(selector === "img[data-bar-state]" || selector === "img[data-camera-state]", selector);
+    return selector === "img[data-bar-state]" ? barImages : cameraImages;
   };
   const buttons = new Map(BUTTONS.map(([room, rect]) => [room, element({dataset: {room, rect}})]));
   const images = BUTTONS.flatMap(([room]) => ["1", "2"].map(houseState => element({dataset: {houseState, room}, hidden: true})));
@@ -68,7 +74,7 @@ function housePage(entries = []) {
   };
   const heading = element(), storageLine = element({dataset: {room: "Playroom"}});
   const ids = {"house-controls": controls, "house-room": heading, "babyz-storage": storageLine, "house-nav": house,
-    "house-nav-button": navButton};
+    "house-nav-button": navButton, ...(camera ? {"house-camera-button": cameraButton} : {})};
   const events = [];
   const doc = element();
   doc.getElementById = id => ids[id] ?? null;
@@ -104,7 +110,8 @@ function housePage(entries = []) {
   }
   return {
     storage, rooms, bar, barImages, house, images, buttons, navButton, controls, heading, storageLine, events, timers,
-    pointer,
+    pointer, cameraButton,
+    cameraState: () => cameraImages.find(image => !image.hidden)?.dataset.cameraState ?? "0",
     tick() {
       assert.equal(timers.length, 1);
       timers.shift()();
@@ -177,6 +184,34 @@ test("the bar's Nav button lights under the pointer, and a press on it plays the
   assert.equal(page.buttons.get("Playroom").getAttribute("aria-current"), "location");
   page.pointer("pointerup", page.bar, [50, 710]);
   assert.equal(page.barState(), "1");
+});
+
+test("the bar's camera button lights under the pointer and a press on it asks for a photo without a sound", () => {
+  const page = housePage([], {camera: true});
+  page.pointer("pointermove", page.bar, [20, 740]);
+  assert.equal(page.cameraState(), "1");
+  assert.equal(page.barState(), "0");
+  page.bar.fire("pointerleave", {});
+  assert.equal(page.cameraState(), "0");
+  const press = page.pointer("pointerdown", page.bar, [10, 729], page.cameraButton);
+  assert.equal(press.stopped, true);
+  assert.equal(page.cameraState(), "2");
+  // on_pic_button_pressed plays no sound: the press only asks for a photo, and the house stays closed.
+  assert.deepEqual(page.types(), ["babyz-house-camera-press"]);
+  assert.equal(page.house.hidden, true);
+  page.pointer("pointerup", page.bar, [100, 700]);
+  assert.equal(page.cameraState(), "0");
+  // Enter or Space on the button asks as well.
+  page.cameraButton.fire("click", {detail: 0});
+  assert.deepEqual(page.types(), ["babyz-house-camera-press", "babyz-house-camera-press"]);
+  // Where the page keeps no photos the button stays hidden: it neither lights nor takes a press.
+  const plain = housePage([], {camera: true});
+  plain.cameraButton.hidden = true;
+  plain.pointer("pointermove", plain.bar, [20, 740]);
+  plain.pointer("pointerdown", plain.bar, [20, 740], plain.cameraButton);
+  plain.cameraButton.fire("click", {detail: 0});
+  assert.equal(plain.cameraState(), "0");
+  assert.deepEqual(plain.types(), []);
 });
 
 test("a press on a room lights it pressed, plays the house's sound and moves the player two updates later", () => {
@@ -341,10 +376,10 @@ test("an arriving baby crawls in from the left at a drawn height, clipped to the
 });
 
 test("the arriving baby shows the entry action's last frame and appears where its crawl ends", () => {
-  // Five hidden updates, a height of 351 and an inset of 27.
-  const baby = arrivingBaby([8, 4, 400]);
+  // Five hidden updates, a height of 351 and an inset of 27. Word 0 then draws the goal after the arrival's.
+  const baby = arrivingBaby([8, 4, 400, 0]);
   baby.binding.arrive("Kitchen");
-  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.words, [0]);
   assert.equal(baby.attributes.get("href"), "#entry-reference-2");
   assert.equal(baby.attributes.get("transform"), "translate(-190 331)");
   assert.equal(baby.attributes.get("display"), "none");
@@ -355,6 +390,12 @@ test("the arriving baby shows the entry action's last frame and appears where it
   baby.timers.shift()();
   assert.equal(baby.attributes.get("transform"), "translate(38 331)");
   assert.equal(baby.attributes.has("display"), false);
+  // Goal 9's plan then ends in the next update, where its crawl would have ended, and the goal after it is drawn:
+  // the idle goal alone for a baby so near the room's left edge, whose action 10 the pose view does not hold.
+  assert.equal(baby.timers.length, 1);
+  baby.timers.shift()();
+  assert.deepEqual(baby.words, []);
+  assert.equal(baby.attributes.get("href"), "#entry-reference-2");
   assert.deepEqual(baby.timers, []);
   // Leaving before the baby shows cancels its arrival.
   const again = arrivingBaby([0, 0, 0]);
@@ -378,15 +419,88 @@ test("the pose view binds the baby of every room and moves it with the player's 
     addEventListener(type, handler) { listeners[type] = handler; },
     dispatchEvent() {},
   };
-  // Reduced motion keeps the entry from playing, so the only timers are the arrival's.
+  // Reduced motion keeps the entry from playing, so the timers are the update that starts the shown baby's goals and
+  // the arrival's.
   const clock = {...other.clock, matchMedia: () => ({matches: true})};
   bindEntryPlayback(doc, clock);
+  assert.equal(other.timers.length, 1);
   listeners["babyz-baby-arrive"]({detail: {baby: other.room, room: "Kitchen"}});
   assert.equal(other.attributes.get("transform"), "translate(-190 331)");
   assert.equal(first.attributes.get("transform"), "translate(500 400)");
-  assert.equal(other.timers.length, 1);
+  assert.equal(other.timers.length, 2);
+  // Leaving stops both.
   listeners["babyz-baby-leave"]({detail: {baby: other.room}});
   assert.deepEqual(other.timers, []);
+});
+
+test("the pose view gives the baby of every room one voice, which one listener of each kind feeds", () => {
+  const frames = [0, 1].map(frame => ({dataset: {frame}, setAttribute() {}, removeAttribute() {}}));
+  const listeners = {};
+  const first = arrivingBaby([]), other = arrivingBaby([]);
+  const control = () => ({addEventListener() {}});
+  const nodes = {...first.nodes, "pose-frame": control(), "pose-play": control(), "pose-number": {},
+    "room-entry-pose": first.room, "baby-voice": {dataset: {babble: "27"}}};
+  const doc = {
+    getElementById: id => nodes[id] ?? null,
+    querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? frames :
+      selector === "use[data-house-baby]" ? [first.room, other.room] : [],
+    addEventListener(type, handler) { (listeners[type] ??= []).push(handler); },
+    dispatchEvent() {},
+  };
+  // The voice draws its talk wait and the baby's own sound (words 0, 0 and 0) once, not once for each room.
+  first.words.push(0, 0, 0);
+  bindEntryPlayback(doc, {...first.clock, matchMedia: () => ({matches: true})});
+  assert.deepEqual(first.words, []);
+  assert.equal(listeners["babyz-voice-word"].length, 1);
+  assert.equal(listeners["babyz-voice-sound"].length, 1);
+});
+
+test("Play entry starts the shown baby over from its entry, and a frame the slider chooses stays until then", () => {
+  const frames = [0, 1].map(frame => ({dataset: {frame}, setAttribute() {}, removeAttribute() {}}));
+  const shown = arrivingBaby([]);
+  shown.attributes.delete("display");
+  const control = () => ({addEventListener(type, run) { this[type] = run; }});
+  const slider = control(), play = control();
+  const nodes = {...shown.nodes, "pose-frame": slider, "pose-play": play, "pose-number": {}, "room-entry-pose": shown.room};
+  const goals = [];
+  const doc = {
+    getElementById: id => nodes[id] ?? null,
+    querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? frames : [],
+    addEventListener() {},
+    dispatchEvent(event) { if (event.type === "babyz-resume-after-held") goals.push(event.detail.goal); },
+  };
+  const tick = () => {
+    assert.equal(shown.timers.length, 1);
+    shown.timers.shift()();
+  };
+  // The entry's two frames, then the update after them, which ends goal 8 and draws the next goal: the idle goal for
+  // word 804, whose action 10 the pose view does not hold.
+  bindEntryPlayback(doc, shown.clock);
+  shown.words.push(804);
+  tick();
+  tick();
+  assert.deepEqual(goals, ["idle"]);
+  assert.deepEqual(shown.words, []);
+  assert.deepEqual(shown.timers, []);
+  // The slider shows the frame it chooses and starts nothing.
+  slider.valueAsNumber = 0;
+  slider.input();
+  assert.equal(shown.attributes.get("href"), "#entry-reference-0");
+  assert.deepEqual(shown.timers, []);
+  // Play entry gives the baby goal 8 again, so the update after the entry draws its next goal as at the page's start.
+  play.click();
+  shown.words.push(804);
+  tick();
+  tick();
+  assert.deepEqual(goals, ["idle", "idle"]);
+  assert.deepEqual(shown.words, []);
+  // A room the baby is not in plays the entry and starts no baby.
+  shown.attributes.set("display", "none");
+  play.click();
+  tick();
+  tick();
+  assert.deepEqual(goals, ["idle", "idle"]);
+  assert.deepEqual(shown.timers, []);
 });
 
 test("the storage keeps the baby in the room the player arrives in", async () => {

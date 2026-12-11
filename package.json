@@ -11,6 +11,7 @@
     "acorn": "8.19.0",
     "assemblyscript": "^0.28.21",
     "esbuild": "0.28.2",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "spessasynth_core": "4.4.16"
   }
 }

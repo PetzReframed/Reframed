@@ -15,21 +15,23 @@
 import {validateBrowserVoiceAliases} from './browser-voice-matcher.js';
 export const BROWSER_VOICE_STORAGE_KEY='petz-port.voice';
 export const BROWSER_VOICE_ENGINES=Object.freeze([{id:'vosk',label:'Vosk (game words only)'},{id:'moonshine',label:'Moonshine (any speech)'}]);
-const stored=storage=>{try{const value=JSON.parse(storage?.getItem(BROWSER_VOICE_STORAGE_KEY)??'null');return value?.version===1?value:null;}catch{return null;}};
+const stored=(storage,key=BROWSER_VOICE_STORAGE_KEY)=>{try{const value=JSON.parse(storage?.getItem(key)??'null');return value?.version===1?value:null;}catch{return null;}};
 export function readBrowserVoicePreference(storage){return stored(storage)?.enabled===true;}
 // onHeard({transcript,matches,words}) sees each result sent to the game (the
 // in-game feedback, browser-voice-feedback.js); Practice results are not sent.
-export function createBrowserVoiceCommands({view,application,storage=view.localStorage,onHeard=null}){
+// storageKey names the option, so that each game keeps its own; Petz 5's is the default. vocabularyPath is where the
+// game's original vocabulary resources come from, handed to its enable; null for a game whose page carries its words.
+export function createBrowserVoiceCommands({view,application,storage=view.localStorage,storageKey=BROWSER_VOICE_STORAGE_KEY,vocabularyPath='/api/voice-vocabulary',onHeard=null}){
  // phase: 'download' while the engine's files are fetched, else loading. errorCode: a reason the panel has a
  // sentence for (voice.error.<code>, with errorDetail); any other error is its own text in error.
- const listeners=new Set(),state={enabled:false,engine:'unknown',speechEngine:BROWSER_VOICE_ENGINES.some(e=>e.id===stored(storage)?.engine)?stored(storage).engine:null,engines:[],progress:null,phase:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:'',errorCode:null,errorDetail:''};
+ const listeners=new Set(),state={enabled:false,engine:'unknown',speechEngine:BROWSER_VOICE_ENGINES.some(e=>e.id===stored(storage,storageKey)?.engine)?stored(storage,storageKey).engine:null,engines:[],progress:null,phase:null,mic:'off',level:0,transcript:'',matches:[],milliseconds:null,words:[],names:[],focus:null,practice:null,error:'',errorCode:null,errorDetail:''};
  let worker=null,ready=null,stream=null,context=null,node=null,loud=false,namesTimer=0,disposed=false,installed=null,aliases={};
  const emit=()=>{for(const listener of listeners)try{listener(snapshot());}catch(error){view.console.error(error);}};
  const set=values=>{Object.assign(state,'error' in values&&!('errorCode' in values)?{errorCode:null,errorDetail:''}:null,values);emit();};
  const snapshot=()=>JSON.parse(JSON.stringify(state));
  // Both runtimes: the worker host returns promises, the main-thread Application values.
  const game=(name,...args)=>Promise.resolve().then(()=>application.voiceOptions[name](...args));
- const persist=enabled=>{try{storage.setItem(BROWSER_VOICE_STORAGE_KEY,JSON.stringify({version:1,enabled,...(state.speechEngine?{engine:state.speechEngine}:{})}));}catch{}};
+ const persist=enabled=>{try{storage.setItem(storageKey,JSON.stringify({version:1,enabled,...(state.speechEngine?{engine:state.speechEngine}:{})}));}catch{}};
  async function json(path){const response=await view.fetch(path);if(!response.ok)throw Error(`${path}: HTTP ${response.status}`);return response.json();}
  async function refreshGame(){const value=await game('snapshot');set({words:value.words,names:value.names,focus:value.focus??null});worker?.postMessage({type:'vocabulary',words:value.words,names:value.names,aliases});return value;}
  async function loadAliases(){
@@ -37,7 +39,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   if(!response.ok)throw Error(`HTTP ${response.status}`);return validateBrowserVoiceAliases(await response.json());
  }
  function startWorker(engine,info){
-  worker=new view.Worker('/petz/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
+  worker=new view.Worker('/shared/browser-voice-recognizer-worker.js',{type:'module',name:'petz-voice'});
   ready=new Promise((resolve,reject)=>{
    worker.onmessage=({data})=>{
     if(data.type==='progress')set({progress:data.fraction,phase:data.phase==='download'?'download':null});
@@ -72,7 +74,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
    if(!speechEngine){set({engine:'missing',error:'',errorCode:'missing'});return snapshot();}
    await prepareDesktop(speechEngine);if(attempt!==activation)return snapshot();set({phase:null});
    try{aliases=await loadAliases();}catch(error){aliases={};set({error:'Voice aliases (web/content/voice-aliases.json) not used: '+String(error?.message??error)});}
-   const {resources}=await json('/api/voice-vocabulary');
+   const {resources}=vocabularyPath===null?{}:await json(vocabularyPath);
    if(attempt!==activation)return snapshot();await game('enable',{resources});if(attempt!==activation)return snapshot();
    set({speechEngine});startWorker(speechEngine,installed[speechEngine]);await refreshGame();if(!worker)return snapshot(); /*the engine's files were refused meanwhile*/set({enabled:true});persist(true);
   }catch(error){if(attempt===activation){if(state.phase==='install'){persist(false);set({engine:'error',phase:null,error:'',errorCode:'download',errorDetail:String(error?.message??error)});}else set({engine:state.engine==='loading'?'error':state.engine,error:String(error?.message??error)});}}
@@ -108,7 +110,7 @@ export function createBrowserVoiceCommands({view,application,storage=view.localS
   try{
    await ready;
    stream=await view.navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-   context=new view.AudioContext();await context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js');
+   context=new view.AudioContext();await context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js');
    const source=context.createMediaStreamSource(stream),mute=context.createGain();mute.gain.value=0;
    node=new view.AudioWorkletNode(context,'petz-voice-capture',{numberOfInputs:1,numberOfOutputs:1,channelCount:1});
    node.port.onmessage=({data})=>{if(data.type==='level'){if(data.level!==state.level)set({level:data.level});sendLevel(data.level);}else if(data.type==='segment')worker?.postMessage({type:'segment',audio:data.audio},[data.audio.buffer]);};

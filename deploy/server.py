@@ -199,18 +199,21 @@ def proxy_client(peer, headers, proxy_host, resolver=socket.getaddrinfo):
 
 def load_babyz_nursery(directory):
     """Load only files referenced by the privately prepared Nursery page."""
-    # A JSON module (the language catalog of the shared backup code, babyz/storage.md) needs its own media type.
+    # A JSON module (the language catalog of the shared backup code, babyz/storage.md) needs its own media type, and so
+    # does a rendered song of the Family Room (babyz/songs.md).
     types = {'js': 'text/javascript', 'mjs': 'text/javascript', 'css': 'text/css',
-             'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json'}
+             'png': 'image/png', 'wav': 'audio/wav', 'json': 'application/json', 'flac': 'audio/flac'}
     root = directory.resolve(strict=True)
     index = root / 'index.html'
     if index.resolve(strict=True) != index:
         raise ValueError('Linked Nursery index')
     page = index.read_bytes()
-    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"')}
+    # Each route: the body, its media type, its ETag and the file, by which the server finds its prepared gzip and
+    # brotli (babyz_compression).
+    routes = {'/babyz/': (page, 'text/html; charset=utf-8', f'"{hashlib.sha256(page).hexdigest()}"', index)}
     names = set(re.findall(r'"\./assets/([^"]+)"', page.decode('utf-8')))
     for name in names:
-        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json)', name):
+        if not re.fullmatch(r'[a-f0-9]{64}\.(?:js|mjs|css|png|wav|json|flac)', name):
             raise ValueError(f'Invalid Nursery resource name: {name}')
         path = root / 'assets' / name
         if path.resolve(strict=True) != path:
@@ -219,8 +222,31 @@ def load_babyz_nursery(directory):
         digest, extension = name.split('.')
         if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'Nursery resource hash mismatch: {name}')
-        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"')
+        routes[f'/babyz/assets/{name}'] = (body, types[extension], f'"{digest}"', path)
     return routes
+
+
+def babyz_compression(directory):
+    """The prepared gzip and brotli of the page and its text files, when the prepared directory has them in
+    http-compression/ (tools/babyz/hosted_nursery.py writes them there); () without them. Damaged ones stop the start,
+    as a damaged page does."""
+    sidecars = directory.resolve(strict=True) / 'http-compression'
+    if not (sidecars / 'http-compression.json').is_file():
+        return ()
+    return (CompressionIndex(directory, sidecars, 'babyz'),)
+
+
+def requested_part(header, size):
+    """The first and last byte a Range header asks for of a body of this size, or None for no header, several
+    ranges or one that cannot be met. The whole body is then the answer, which a server may always give."""
+    match = re.fullmatch(r'bytes=(\d*)-(\d*)', header or '')
+    if not match or not (match[1] or match[2]):
+        return None
+    if not match[1]:
+        start, end = max(0, size - int(match[2])), size - 1
+    else:
+        start, end = int(match[1]), min(int(match[2]), size - 1) if match[2] else size - 1
+    return (start, end) if start <= end else None
 
 
 def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None):
@@ -326,9 +352,10 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def response_cache(self, status, body, content_type):
             parsed = urlsplit(self.path)
-            if babyz_nursery and self.command == 'GET' and status == 200 and parsed.path in babyz_nursery:
+            if babyz_nursery and self.command == 'GET' and status in (200, 206) and parsed.path in babyz_nursery:
                 cache = 'no-cache' if parsed.path == '/babyz/' else 'public, max-age=31536000, immutable'
-                return cache, babyz_nursery[parsed.path][2]
+                # A prepared representation has its own validator (send_verified_file).
+                return cache, self.prepared_etag or babyz_nursery[parsed.path][2]
             release_file = releases is not None and releases.resolve(parsed.path) is not None
             if self.command != 'GET' or status != 200 or not (allowed_get(parsed.path) or release_file):
                 return 'no-store', None
@@ -383,8 +410,20 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                     self.send_page_redirect(308, '/babyz/')
                     return
                 if path in babyz_nursery:
-                    body, content_type, _ = babyz_nursery[path]
-                    self.send_data(200, body, content_type)
+                    body, content_type, _, file = babyz_nursery[path]
+                    # The page and its text files go as the bundle files do: brotli or gzip from the startup check
+                    # of the prepared directory's http-compression/, else plain.
+                    if any(index.codings(file) for index in compression):
+                        self.send_verified_file(file, content_type)
+                        return
+                    # Safari plays a song from an audio element only when the server answers its byte ranges.
+                    part = requested_part(self.headers.get('Range'), len(body)) if content_type.startswith('audio/') else None
+                    if part is None:
+                        self.send_data(200, body, content_type)
+                    else:
+                        start, end = part
+                        self.send_data(206, body[start:end + 1], content_type,
+                                       content_range=f'bytes {start}-{end}/{len(body)}')
                     return
             if releases is not None:
                 if path == PETZ_PAGE:
@@ -542,6 +581,8 @@ def main():
             oddballz_sidecars = args.asset_compression_dir / 'oddballz'
             if oddballz_sidecars.exists() and load_game_chooser():
                 compression.append(CompressionIndex(args.assets_dir / 'oddballz/bundle', oddballz_sidecars, 'oddballz'))
+        if args.babyz_nursery_dir:
+            compression.extend(babyz_compression(args.babyz_nursery_dir))
         voice_dir = load_voice_engine_dir() or (None if prepared is not None else args.assets_dir / 'voice')
         voice_index = voice_compression(voice_dir)
         if voice_index is not None:

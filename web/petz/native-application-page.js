@@ -395,7 +395,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  voiceFeedbackSetting.subscribe(on=>{if(!on)voiceFeedback?.hide();});
  async function voiceController(){
   const owner=application;
-  if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel},{createBrowserVoiceFeedback,browserVoiceFeedbackText}]=await Promise.all([import('./browser-voice-capture.js'),import('./browser-voice-panel.js'),import('./browser-voice-feedback.js')]);
+  if(!voice){const [{createBrowserVoiceCommands},{createBrowserVoicePanel},{createBrowserVoiceFeedback,browserVoiceFeedbackText}]=await Promise.all([import('../shared/browser-voice-capture.js'),import('../shared/browser-voice-panel.js'),import('./browser-voice-feedback.js')]);
    if(application!==owner||phase!=='playing')return null;
    voiceFeedback??=createBrowserVoiceFeedback({container:viewport});
    voice??=createBrowserVoiceCommands({view,application,onHeard:heard=>{if(voiceFeedbackShown())voiceFeedback.show(browserVoiceFeedbackText(heard,i18n));}});voicePanel??=createBrowserVoicePanel({container:workspace,voice,i18n});}
@@ -408,7 +408,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // the engine again.
  function voiceEngineFiles(){
   if(['menu.options','menu.options.voice_commands','command.61203'].some(availability.hidden))return null;
-  const kept=()=>import('./browser-voice-engine-store.js').then(m=>m.createBrowserVoiceEngineStore()),live=()=>voice&&phase==='playing'?voice:null;
+  const kept=()=>import('../shared/browser-voice-engine-store.js').then(m=>m.createBrowserVoiceEngineStore()),live=()=>voice&&phase==='playing'?voice:null;
   const stored=()=>{try{return JSON.parse(optionStorage?.getItem('petz-port.voice')??'null');}catch{return null;}};
   const desktop=view.__REFRAMED_DESKTOP__===true;
   async function nativeCache(method){const response=await view.fetch('/__desktop/voice',{method});if(!response.ok)throw Error('Voice cache: HTTP '+response.status);return response.status===204?null:response.json();}

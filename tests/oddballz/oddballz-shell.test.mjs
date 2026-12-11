@@ -7,7 +7,7 @@ import {mountOddballzShell,mountOddballzPlaypen,bindOddballzRestoreColors} from 
 import {ODDBALLZ_DATABASE,ODDBALLZ_STORAGE_FORMAT,ODDBALLZ_STORAGE_PREFIX,oddballzStorageName,openOddballzStorage,resetOddballzStorage} from '../../web/oddballz/storage.js';
 import {resetBrowserGame} from '../../web/petz/browser-game-reset.js';
 import {browserSettingsBackupKey} from '../../web/petz/browser-player-backup.js';
-import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/petz/browser-voice-engine-store.js';
+import {BROWSER_VOICE_ENGINE_CACHE} from '../../web/shared/browser-voice-engine-store.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {memoryOrigin} from './oddballz-origin-storage-model.mjs';
 
@@ -181,10 +181,9 @@ test('only storage.js touches browser storage in the Oddballz modules, and it na
    'local-files-types.js ../shared/browser-local-files-core.js','local-files-types.js ../shared/browser-palette-file.js',
    'name-tags.js ../shared/browser-name-tags.js','original-files.js ../shared/browser-game-files.js','original-files.js ../shared/browser-i18n.js',
    'phone-view.js ../shared/browser-phone-view.js','phone-view.js ../shared/browser-stage-layout.js',
-   'photo-gallery-data.js ../shared/browser-native-photo-storage.js',
-   'photo-gallery-data.js ../shared/browser-picture-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
-   'photo-gallery-data.js ../shared/browser-system-time.js','photo-gallery-data.js ../shared/browser-picture-jxl.js',
-   'photo-gallery-data.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
+   'photo-gallery-data.js ../shared/browser-game-photo-gallery.js','photo-gallery-data.js ../shared/browser-picture-keep.js',
+   'photo-gallery-data.js ../shared/browser-picture-jxl.js','photo-gallery-data.js ../shared/browser-photo-encoding.js',
+   'photo-library.js ../shared/browser-photo-library.js','photo-page.js ../shared/browser-photo-options.js','photo-page.js ../shared/browser-photo-encoding.js','photo-page.js ../shared/browser-postcards.js',
    // The stage rule both games' playpens share.
    'playpen.js ../shared/browser-stage-layout.js',
    'pop-box-jukebox.js ../shared/browser-music-box-controller.js','pop-box-jukebox.js ../shared/browser-music-box-jukebox.js',

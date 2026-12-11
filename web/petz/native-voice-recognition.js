@@ -13,7 +13,8 @@ import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeGoalManagerQueries} from './native-goal-manager-queries.js';
 import {randomSample} from './goal-selection.js';
 import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
-import {nativeVoiceWordConcept,nativeVoiceDictionaryHasConcept,NATIVE_VOICE_NAME_LIMIT} from './native-voice-vocabulary.js';
+import {nativeVoiceDictionaryHasConcept} from '../shared/native-voice-dictionary.js';
+import {nativeVoiceWordConcept,NATIVE_VOICE_NAME_LIMIT} from './native-voice-vocabulary.js';
 
 // Port of Petz 4's voice pipeline (Petz 4.exe 6f492e37...bdae) onto Petz 5's
 // native goals. Petz 5.exe has none of it; tests/petz/test_native_voice_evidence.py pins

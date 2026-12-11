@@ -11,7 +11,7 @@ verified by SHA-256; they are never committed. The server serves only the files
 listed here, from resources/petz/voice/, and only when the download completed.
 
 The Vosk files and the dictionary table are kept by the browser
-(web/petz/browser-voice-engine-store.js): it downloads them once, checks each
+(web/shared/browser-voice-engine-store.js): it downloads them once, checks each
 against server/petz/voice_engine_files.py and loads the engine from its own copy.
 The server offers them from one folder: PETZ_VOICE_ENGINE_DIR (Compose:
 /data/voice, outside the image), else the checkout's resources/petz/voice.

@@ -5,29 +5,53 @@ import argparse
 from html import escape
 import json
 import os
+import re
 from pathlib import Path
 
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.changing_table import table_attribute
+from tools.babyz.closet import closet_scripts, closet_toys, room_closets
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
-                                         play_foley, room_ball, room_page, saved_baby_identity, saved_baby_portrait,
-                                         saved_body_and_portraits, storage_panel)
+                                         play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
+                                         saved_body_and_portraits, script_sounds, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room_module
 
-# The first-fill toy these rooms let the hand carry: the Rubber Star Ball, one module whichever room places it, carried
-# as the Nursery's (babyz/toys.md#the-hand-and-a-toy).
-BALL = "Rubber Star Ball"
+# The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
+# Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
+CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattle": "the rattle",
+           "Floor Piano": "the piano", "Drum": "the drum", "Train": "the train", "Plane": "the plane",
+           "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball"}
+# The toys the pages carry only from a closet.
+CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush"}
+RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
+                       "song. Drag the record off the player to stop it, or right-click the player to play the song "
+                       "again once it has ended. Release a record slowly over the cabinet to put it back.")
+CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
+CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
+                           "back.")
+TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
+                      "lift the baby off the table to put a clean diaper on it.")
+
+
+def either(names: list[str]) -> str:
+    """The names as the instructions list them: "a, b or c"."""
+    *others, last = names
+    return f"{', '.join(others)} or {last}" if others else last
 
 
 def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
-                    saved_baby: Path | None = None, house: list | None = None, pose_view: str | None = None) -> None:
+                    saved_baby: Path | None = None, house: list | None = None, pose_view: str | None = None,
+                    songs: Path | None = None) -> None:
     """Write the room's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
-    room joins it instead, showing the house's `pose_view`."""
+    room joins it instead, showing the house's `pose_view`. With `songs`, the folder of the songs render_songs.mjs
+    rendered, the Family Room's records play on its Record Player (record_player.py)."""
     # A saved baby is named and drawn as the Nursery does it, and every room's page keeps it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -41,16 +65,35 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     width, height, indices, colors = indexed_bitmap(module.get("BMP", backdrop_name))
     larger = not smaller_layout and larger_layout(width, height)
     language = next(r.language for r in module.resources if (r.kind, r.name) == ("BMP", backdrop_name))
-    # A first-fill Rubber Star Ball is carried as the Nursery's. Host::InitFillToyz creates no toy whose module is
-    # missing (VA 0x5e3709).
-    ball = next((point for toy, point in first_fill_points(room, larger)
-                 if toy == BALL and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()), None)
+    # A first-fill toy of CARRIED is carried as the Nursery's ball.
+    # Host::InitFillToyz creates no toy whose module is missing (VA 0x5e3709). The carried toys keep the order
+    # Host::FixZOrder gives them (VA 0x5e61fc), above the room's image.
+    layers = room_layers(game_dir, room, module, colors, width, height, larger)
+    order = [layer["name"] for layer in layers]
+    carried = sorted(((toy, point) for toy, point in first_fill_points(room, larger)
+                      if toy in CARRIED and (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()),
+                     key=lambda toy: order.index(toy[0]))
+    # A toy that the room's closets give the hand and its first fill does not place comes as a hidden model of the
+    # closet's copies (babyz/rooms.md#the-closets).
+    held = closet_toys(game_dir, room, module)
+    models = [toy for toy in held if toy not in dict(carried)]
     toy_layer = toy_data = toy_lines = ""
-    if ball is not None:
-        toy_layer, toy_data, toy_lines = room_ball(game_dir, room, ball, width, height, colors, language)
+    if carried or models:
+        toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language, models)
+    # The records draw above the room's image and the needle above the record on the player, so with the songs the
+    # player's needle leaves that image.
+    record_layer = record_scripts = ""
+    if room == "Family Room" and songs is not None:
+        record_layer, record_scripts = records_view(
+            game_dir, module, songs, colors, width, height, language,
+            needleless_player(game_dir, colors, layers, room, larger, width, height))
+    # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
+    # carries (babyz/rooms.md#the-closets).
+    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models])
+    if closets:
+        record_scripts += closet_scripts(game_dir, language)
     # The other props and toys do not move, so they share one image above the backdrop.
-    layers = [layer for layer in room_layers(game_dir, room, module, colors, width, height, larger)
-              if ball is None or layer["name"] != BALL]
+    layers = [layer for layer in layers if layer["name"] not in dict(carried)]
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -59,25 +102,54 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">',
-        *([toy_layer] if toy_layer else []),
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([closets] if closets else []),
+        *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance)
-    held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}")
+                                    saved_appearance=saved_appearance, reach=bool(carried or models),
+                                    table=room == "Clothes Closet")
+    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
+    # (babyz/clothing.md#the-changing-table-on-the-pages).
+    table = table_attribute(room, pose_view)
+    # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
+    # (tools/babyz/pose_preview.py), as on the Kitchen's page.
+    held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
+                             script_sounds=script_sounds(pose_view))
     instructions = (f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window "
                     "layout. Press the baby near the neck and drag to carry it. Release to let go.")
-    if ball is not None:
-        instructions += (" Press the ball and drag to carry it. Let go to drop it, or let go while you move it to "
-                         "throw it.")
+    if carried:
+        # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
+        # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
+        # babyz/toys.md#the-drum).
+        names = [CARRIED[toy] for toy, _ in carried if toy not in ("Floor Piano", "Drum")]
+        if names:
+            instructions += (f" Press {either(names)} and drag to carry it. Let go to drop it, or let go while you move "
+                             "it to throw it.")
+        if "Rattle" in dict(carried):
+            instructions += " Move the rattle quickly while you carry it to shake it."
+        if "Floor Piano" in dict(carried):
+            instructions += (f" Press the keys of {CARRIED['Floor Piano']} to play them, and keep pressing while you "
+                             "slide along them to play one after another. Press its top edge and drag to carry it.")
+        if "Drum" in dict(carried):
+            instructions += (f" Press the top of {CARRIED['Drum']} to beat it. Press its lower part and drag to carry "
+                             "it.")
+    if record_layer:
+        instructions += RECORD_INSTRUCTIONS
+    # The arrows move a closet that holds more than it shows.
+    if any(int(limit) > 1 for limit in re.findall(r'data-limit="(-?\d+)"', closets)):
+        instructions += CLOSET_INSTRUCTIONS
+    if "data-takes=" in closets:
+        instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if table:
+        instructions += TABLE_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
-    scene = f'<div class="scene" data-room="{room}">{content}</div>'
+    scene = f'<div class="scene" data-room="{room}"{table}>{content}</div>'
     if house is not None:
-        house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines),
-                               pose_view, held_sounds))
+        house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
+                                         scripts=record_scripts), pose_view, held_sounds))
         return
     main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel(room, save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{pose_view}</main>"""
@@ -88,7 +160,7 @@ const heldSounds = JSON.parse(document.getElementById("held-audio").textContent)
 document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, event.detail.group, event.detail.slot));
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
-</script>"""
+</script>{record_scripts}"""
     page = room_page(f"Babyz {room}", width, main, tail, ROOM_MODULES)
     if hosted:
         write_hosted_nursery(page, output)
@@ -107,12 +179,16 @@ def main() -> None:
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Place the first fill of a shell no wider than 1000 or no taller than 680 pixels")
     parser.add_argument("--saved-baby", type=Path, help="Open the room with the name, appearance and child script of a local .baby")
+    parser.add_argument("--songs", type=Path,
+                        help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
     args = parser.parse_args()
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
+    if args.songs is not None and args.room != "Family Room":
+        parser.error("Only the Family Room plays songs")
     try:
         write_room_page(args.game_dir, args.room, args.output, smaller_layout=args.smaller_layout, hosted=args.hosted,
-                        saved_baby=args.saved_baby)
+                        saved_baby=args.saved_baby, songs=args.songs)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

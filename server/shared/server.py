@@ -57,7 +57,7 @@ from server.petz.native_voice_resources import native_voice_resources
 from server.petz.voice_engine import KEPT_ROUTES, VOICE_ROOT, kept_voice_file, load_voice_engine_dir, voice_engine_file, voice_engines
 
 # Worker scripts of the voice commands option (see send_data).
-VOICE_WORKER_SCRIPTS = frozenset({"/petz/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
+VOICE_WORKER_SCRIPTS = frozenset({"/shared/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
 
 WEB_ROOT = Path(__file__).resolve().parents[2] / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -454,7 +454,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             self.send_header('Content-Length', '0')
             self.end_headers()
 
-        def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
+        def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None,
+                      content_range=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
             if status == 200 and self.command == "GET" and etag is not None:
                 condition = ",".join(self.headers.get_all("If-None-Match", [])).strip()
@@ -483,6 +484,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_header("Vary", vary)
             if status not in (204, 304):
                 self.send_header("Content-Length", str(len(body)))
+            if content_range is not None:
+                self.send_header("Content-Range", content_range)
             self.send_header("Cache-Control", cache_control)
             shared = self.shared_cache(status)
             if shared is not None:
