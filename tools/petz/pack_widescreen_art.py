@@ -57,7 +57,8 @@ def prepared_inputs(args):
             if args.restored:
                 original = args.originals / (room + '.png') if not suffix and room not in ('ADOPTIONCENTER', 'CIRCUS', 'CIRCUSTRN', 'SNOWSCENE', 'SNOWSCENETRN', 'WILDWEST', 'WILDWESTTRN', 'SOUTHSEASTRN') else None
             else:
-                original = args.originals / (key + '.png')
+                # Stock backdrops are complete paintings, including their centers.
+                original = None
             add(args.outpaints / (key + '.png'), original, name)
             if room == 'FAMILYROOM':
                 add(args.outpaints / (key + '-window.png'), None,

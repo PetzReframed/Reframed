@@ -113,7 +113,7 @@ test('native DIB preserves every original byte and fills the adjacent wings and 
  for(const [x,y] of [[447,767],[1472,0],[448,768],[1471,1079]])assert.deepEqual(color(x,y),[173,173,173]);
 });
 
-test('Kitchen appliance paint can cross the native edge while transparent pixels retain the installed room',()=>{
+test('stock Kitchen paintings replace the center as well as the appliance extensions',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
  const art=new Uint8Array(1920*1080*4);
@@ -123,13 +123,13 @@ test('Kitchen appliance paint can cross the native edge while transparent pixels
  for(const key of ['kitchen','kitchenn']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(447,188),[11,39,72]);assert.deepEqual(pixel(448,188),[0,0,0]);
-  assert.deepEqual(pixel(449,188),[71,71,71]);assert.deepEqual(pixel(1468,182),[85,22,51]);
+  assert.deepEqual(pixel(449,188),[0,0,0]);assert.deepEqual(pixel(1468,182),[85,22,51]);
  }
  fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-familyroom');
  assert.deepEqual(pixel(1468,182),[71,71,71]);
- paint(448,0,[0,0,0,255]); // An older RGB-only Kitchen has an opaque, blank center.
+ paint(448,0,[0,0,0,255]);
  fillWideRoomPixels(out,stride,center,sourceStride,art,'kitchen');
- assert.deepEqual(pixel(448,188),[71,71,71]);
+ assert.deepEqual(pixel(448,188),[0,0,0]);
 });
 
 test('restored Kitchen appliance paint changes only marked native pixels while night and older opaque packs keep their composition',()=>{
@@ -327,9 +327,9 @@ test('restored South Seas Island artwork replaces marked border and stone or fol
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(700,400),[3,2,1]);assert.deepEqual(pixel(448,400),[116,156,181]);
  }
- // The Petz 5 South Seas keeps its native picture inside its own repaired borders.
+ // The Petz 5 South Seas uses its complete painting too.
  fillWideRoomPixels(out,stride,center,sourceStride,art,'southseas');
- assert.deepEqual(pixel(448,400),[71,71,71]);
+ assert.deepEqual(pixel(448,400),[116,156,181]);
  paint(448,0,[0,0,0,255]); // Older RGB-only packs have an opaque native center.
  fillWideRoomPixels(out,stride,center,sourceStride,art,'p4-southseas');
  assert.deepEqual(pixel(448,400),[71,71,71]);assert.deepEqual(pixel(1471,767),[71,71,71]);
@@ -467,7 +467,7 @@ test('disabling large rooms from a non-wide destination releases retained suppor
  assert.deepEqual(fetched,['/content/images/wide-p4-backyard.jxl','/content/images/wide-p4-backyard-twig.jxl']);
 });
 
-test('widescreen restores each native center up to its edition-specific repaired borders',()=>{
+test('restored widescreen centers and missing-art fallbacks keep their repaired borders',()=>{
  const stride=1920*3,classicStride=1024*3;
  const source=new Uint8Array(classicStride*768),art=new Uint8Array(1920*1080*4).fill(91);
  const wide=new Uint8Array(stride*1080);
@@ -491,7 +491,8 @@ test('widescreen restores each native center up to its edition-specific repaired
    unchanged.fill(value,0,nativeWidth*3);
    for(let y=0;y<768;y++){
     const i=(1079-y)*stride+448*3;
-    assert.deepEqual(wide.subarray(i,i+classicStride),y<nativeHeight?unchanged:corrected,key+' row '+y);
+    const complete=value===23&&!key.startsWith('p4-');
+    assert.deepEqual(wide.subarray(i,i+classicStride),!complete&&y<nativeHeight?unchanged:corrected,key+' row '+y);
    }
   }
  }
