@@ -181,11 +181,11 @@ test('restored Beach rope and last-column paint changes only masked native pixel
  }
  assert.deepEqual(pixel(1472,130),[18,35,61]);
  assert.equal(center.every(value=>value===71),true);
- for(const key of ['beach','p4-clothescloset',null]){
+ for(const key of ['p4-clothescloset',null]){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(1465,128),[71,71,71]);
  }
- for(const key of ['p4-beachn','p4-beachr']){
+ for(const key of ['beach','p4-beachn','p4-beachr']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(1465,128),[14,41,73]);assert.deepEqual(pixel(800,400),[0,0,0]);
  }
@@ -258,14 +258,14 @@ test('restored Circus uses complete interior and intro paintings without alterin
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
  const points=[[0,0],[447,400],[448,0],[448,178],[700,400],[1471,767],[1472,400],[700,768],[1919,1079]];
  points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
- for(const key of ['p4-circus','p4-circusn','p4-circustrn']){
+ for(const key of ['circus','circusn','p4-circus','p4-circusn','p4-circustrn']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
   assert.deepEqual(pixel(1000,500),[173,173,173]);
  }
  assert.equal(center.every(value=>value===71),true);
- // Missing widescreen art and the Petz 5 Circus still use the original center.
- for(const [key,picture] of [['p4-circus',null],['p4-circustrn',null],['circus',art]]){
+ // Missing widescreen art keeps the original center in both room sets.
+ for(const [key,picture] of [['p4-circus',null],['p4-circustrn',null],['circus',null]]){
   fillWideRoomPixels(out,stride,center,sourceStride,picture,key);
   for(let y=0;y<768;y++){
    const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
@@ -281,13 +281,13 @@ test('restored Wild West and South Seas intro draw complete paintings while Clas
  const pixel=(x,y)=>Array.from(out.subarray((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
  const points=[[0,0],[447,140],[448,0],[700,140],[1000,400],[1471,767],[1472,400],[448,768],[1919,1079]];
  points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
- for(const key of ['p4-wildwest','p4-wildwestn','p4-wildwesttrn','p4-southseastrn']){
+ for(const key of ['wildwest','wildwestn','p4-wildwest','p4-wildwestn','p4-wildwesttrn','p4-southseastrn']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
   assert.equal(out.includes(71),false,'no original center pixels are pasted over the complete painting');
  }
  assert.equal(center.every(value=>value===71),true,'the original bitmap remains unchanged');
- for(const [key,picture] of [['p4-wildwest',null],['p4-wildwesttrn',null],['p4-southseastrn',null],['wildwest',art]]){
+ for(const [key,picture] of [['p4-wildwest',null],['p4-wildwesttrn',null],['p4-southseastrn',null],['wildwest',null]]){
   fillWideRoomPixels(out,stride,center,sourceStride,picture,key);
   for(let y=0;y<768;y++){
    const at=(1079-y)*stride+448*3,src=(767-y)*sourceStride;
@@ -335,14 +335,14 @@ test('restored South Seas Island artwork replaces marked border and stone or fol
  assert.deepEqual(pixel(448,400),[71,71,71]);assert.deepEqual(pixel(1471,767),[71,71,71]);
 });
 
-test('restored Snow room and intro use complete backdrops while stock Snow keeps its native center and repaired bottom rows',()=>{
+test('both Snow room sets and the restored intro use complete backdrops',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
  const art=new Uint8Array(1920*1080*4).fill(173);
  const pixel=(x,y)=>Array.from(out.slice((1079-y)*stride+x*3,(1079-y)*stride+x*3+3));
  const points=[[0,0],[447,400],[448,0],[700,400],[1471,21],[1471,50],[1471,767],[1472,400],[700,768],[1919,1079]];
  points.forEach(([x,y],i)=>art.set([i+1,i+21,i+41,255],(y*1920+x)*4));
- for(const key of ['p4-snowscene','p4-snowscenen','p4-snowscenetrn']){
+ for(const key of ['snowscene','snowscenen','p4-snowscene','p4-snowscenen','p4-snowscenetrn']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   points.forEach(([x,y],i)=>assert.deepEqual(pixel(x,y),[i+41,i+21,i+1],key+' '+x+','+y));
   assert.deepEqual(pixel(1000,500),[173,173,173]);
@@ -356,7 +356,8 @@ test('restored Snow room and intro use complete backdrops while stock Snow keeps
  }
  for(const key of ['snowscene','snowscenen']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
-  for(const y of [0,21,50,400,765])assert.deepEqual(pixel(700,y),[71,71,71]);
+  for(const y of [0,21,50,765])assert.deepEqual(pixel(700,y),[173,173,173]);
+  assert.deepEqual(pixel(700,400),[44,24,4]);
   for(const y of [766,767])assert.deepEqual(pixel(700,y),[173,173,173]);
  }
  assert.equal(center.every(value=>value===71),true);
@@ -415,17 +416,17 @@ test('restored Arabia travel scene artwork replaces the marked pixels of its dar
  assert.deepEqual(pixel(448,241),[71,71,71]);assert.deepEqual(pixel(929,767),[71,71,71]);
 });
 
-test('restored Adoption Center uses its complete painting while other daytime rooms retain native artwork',()=>{
+test('both Adoption Centers use complete paintings while restored Back Yard retains its native center',()=>{
  const stride=1920*3,sourceStride=1024*3;
  const center=new Uint8Array(sourceStride*768).fill(71),out=new Uint8Array(stride*1080);
  const art=new Uint8Array(1920*1080*4).fill(173);
  art.set([12,34,56,255],(400*1920+800)*4);
  const at=(1079-400)*stride+800*3,pixel=()=>[...out.subarray(at,at+3)];
- for(const key of ['p4-adoptioncenter','p4-adoptioncentern','p4-adoptioncenterr']){
+ for(const key of ['adoptioncenter','adoptioncentern','adoptioncenterr','p4-adoptioncenter','p4-adoptioncentern','p4-adoptioncenterr']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(),[56,34,12]);
  }
- for(const key of ['adoptioncenter','p4-backyard']){
+ for(const key of ['p4-backyard']){
   fillWideRoomPixels(out,stride,center,sourceStride,art,key);
   assert.deepEqual(pixel(),[71,71,71]);
  }

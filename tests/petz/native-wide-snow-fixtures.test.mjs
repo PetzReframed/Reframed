@@ -166,7 +166,7 @@ test('Snow fixture stage hook follows installed lighting and restores original f
  const stock={};delete world.restoredRoomSet;
  world.rememberRoomBitmap(stock,new TextEncoder().encode('\\Art\\Sprites\\Area\\SnowScene\\SnowSceneN.bmp\0'),module.container);
  world.selectRoomBitmap(stock,source);assert.equal(wide.install('snowscenen',art),true,'stock Snow uses its own widescreen painting');
- assert.equal(world.wideRoomActive(),false);
+ assert.equal(world.wideRoomActive(),true);
  for(const goose of geese)assert.equal(world.shadeWideRoomFixture(goose,sourceFilm,0),sourceFilm,'stock Snow does not use the restored palette');
  wide.dispose();
  assert.equal(heap.stackDiagnostics().frames,0);

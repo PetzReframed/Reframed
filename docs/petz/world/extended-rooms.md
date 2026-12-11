@@ -279,10 +279,10 @@ room set, and `--originals` supplies the native 1024 by 768 PNGs used for restor
 The packer checks all selected inputs and dimensions before encoding. It preserves
 prepared pixels through native-center masking and lossless JPEG XL checks, without
 generating texture, blending seams, registering geometry or deriving lighting and
-window states. The restored Adoption Center, Gypsy Circus and its travel scene,
+window states. All stock rooms and the restored Adoption Center, Gypsy Circus and its travel scene,
 Snow Scene and its travel scene, Wild West and its travel scene, and the South Seas Island travel scene
-are packed whole, without a native-center input or mask. For both
-Kitchens and the restored Beach, Toy Closet, Back Yard,
+are packed whole, without a native-center input or mask. For the restored
+Kitchen, Beach, Toy Closet, Back Yard,
 South Seas Island, Arabia and Arabia travel scene
 it keeps the prepared pixels that differ from the original picture and marks them with
 alpha. The restored Kitchen allows appliance edits only at native columns 0 to 36,
