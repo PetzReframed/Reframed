@@ -420,8 +420,12 @@ brows and the extra head), the feet (hands and feet), the legs (legs and arms), 
 his look with even odds, drawn from the young's own seed (`4c7a30`, selector `+74`) with a NativeRandom of its own, so
 the adult and the young LnZ take the same parts and the game's random stream is not drawn. In a chosen part each coat
 ball (a colour group of 0 or more in both looks) takes the colour, the outline colour and the texture of its partner
-ball in his LnZ of the same age, and each added ball with a colour group on it takes the same. Helper `+4c` adds the
-texture to the young's list as CopyBall `486dd0` does. The eyes, irises, nose, nostrils and tongue have no colour group
+ball in his LnZ of the same age, and each added ball with a colour group on it takes the same. The numbers are taken
+as they are, one outside 0 to 255 too (an imported or edited pet can hold one), and the young keeps its own outline
+types, so an outline colour he never draws, on a ball of his without an outline, can be drawn on a ball the young
+outlines. The bodies draw it as the original does
+([A colour outside the colour table stopped the game](../engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md)).
+Helper `+4c` adds the texture to the young's list as CopyBall `486dd0` does. The eyes, irises, nose, nostrils and tongue have no colour group
 in the stock files and keep the young's own colours, and the LnZ's eye balls (`+8a8`, `+8ac`) never take a look at
 all, since their colour is the eye gene's (helper `+84`).
 
@@ -631,3 +635,7 @@ play, a whole chase or nap of two buddies in play and how it looks, how a courti
 flirting scripts and its Mate scene, how a male mother's nursing and mothering look, the birth of a litter of a pair
 that courts only through a rule, and how the original game shows a pet with a parent of another kind. The Pigz and Bunnyz lines have no effect while that animal's Local Files box is off, since no such pet is then
 in the game ([Pigs and bunnies](pigs-and-bunnies.md)).
+
+## Bugs
+
+- [A colour outside the colour table stopped the game](../engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md) (port): A young of two kinds with a colour outside 0 to 255 stopped the game at its birth. The bodies now read the bytes the original reads beside its colour table.

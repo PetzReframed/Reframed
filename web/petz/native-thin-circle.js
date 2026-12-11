@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtim
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeTextureSurfaceVirtuals} from './native-texture-surface-virtuals.js';
-import {fillNativePaletteSpan,copyNativeTextureSpan} from './native-palette-spans.js';
+import {fillNativePaletteSpan,copyNativeTextureSpan,nativeColorTableByte} from './native-palette-spans.js';
 import {nativeDrawRecordSpan,spanInt,spanByte,spanPointer} from './native-draw-spans.js';
 
 //465a70..465ff1: one edge pixel, on the left for mode0 and right for-2.
@@ -14,7 +14,7 @@ export function createNativeThinCircle(world){
  const data=raw=>nativeByteDataView(bytes(raw));
  const record=(raw,length,pointers=[])=>{const h=nativeRuntimeMemoryFor(raw);if(!h)fail('shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
- const map=index=>data(global('global663388','getNativeBitmapColorMap')).getUint8(index===255?244:index===0?245:index===8?7:index===9?248:index);
+ const map=index=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),index===255?244:index===0?245:index===8?7:index===9?248:index);
  const virtual=(surface,slot)=>{const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeThinCircleVirtual',surface,table,slot);};
  // draw's body over validated spans of the surface (0xac), pen (64, pointer
  // +10) and scratch: the same reads, calls and writes in the same order.

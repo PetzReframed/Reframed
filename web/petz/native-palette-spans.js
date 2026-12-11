@@ -12,6 +12,25 @@ const bufferCheck=()=>{let last=null,other=null,apart=false;return (pixels,sourc
 const paletteApart=bufferCheck(),textureApart=bufferCheck();
 const copySolidBytes=Uint8Array.prototype.copyWithin;
 
+// XDrawPort's colour table (663388, 256 bytes) as the circle bodies 4651e0,
+// 4657c0, 465a70, 466000 and 466920 and the line routine 4684a0 read it: after
+// the aliases of 255, 0, 8 and 9, the whole colour DWORD indexes the table with
+// no range check. map is the table's checked view, index the aliased colour.
+// An index outside 0..255 reads the original's storage beside the table instead
+// of failing. Below it lie the eight 12-byte vectors of
+// sCircleDeltaOffsetMemory (663328): a data pointer, then a count and a
+// capacity that 464870 sets to 0x20c1 (469730), bytes c1 20 00 00 in every run.
+// The pointers and what lies above the table (Vertex4List::s_vinfo at 663488: a
+// pointer, then a count and a capacity that follow the polygons drawn so far)
+// differ from run to run: the port reads 0 there and further out
+// (petz/engine/bugs/port/a-colour-outside-the-colour-table-stopped-the-game.md).
+const DELTA_VECTOR_COUNT=[0xc1,0x20,0,0];
+export function nativeColorTableByte(map,index){
+ if(index>=0&&index<256)return map.getUint8(index);
+ if(index>=-96&&index<0){const at=(index+96)%12;if(at>=4)return DELTA_VECTOR_COUNT[at&3];}
+ return 0;
+}
+
 // One private BGR edge after the caller has checked both surfaces, the
 // inclusive address range and its native Bresenham arithmetic.
 export function drawNativeBgrEdge(pixels,first,rowStep,xStep,dx,dy,blue,green,red){

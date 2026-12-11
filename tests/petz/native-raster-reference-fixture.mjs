@@ -1,7 +1,10 @@
 // Pre-optimization rasterizers, kept verbatim (only imports merged) as the
 // differential reference for tests/petz/native-ballz-raster-differential.test.mjs.
-// They write every pixel channel through checked DataView accessors.
+// They write every pixel channel through checked DataView accessors. Their
+// colour table reads are the current ones (nativeColorTableByte), which read
+// the original's bytes for an index outside 0..255.
 import {nativeSignedRound,nativeSignedRound as round} from '../../web/petz/color-state.js';
+import {nativeColorTableByte} from '../../web/petz/native-palette-spans.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
 import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
 import {nativeByteDataView,nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
@@ -82,7 +85,7 @@ export function createReferenceNativeFilledCircle(world){
   try{
    const size=((p.field28-p.field20)|0)-1|0;
    const initial=p.field4,mapped=initial===255?244:initial===0?245:initial===8?7:initial===9?248:initial;
-   const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
+   const color=nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),mapped);
    raw[0x20]=color; //The later texture-stride output reuses this color byte.
    const stride=surfaceVirtual(surface,0x10),height=s.field18,top=p.field24,originY=s.field10;
    let destination=(Math.imul((height-top-originY-size)|0,Math.trunc(stride/3)) + s.fieldc + p.field20)|0;
@@ -138,7 +141,7 @@ export function createReferenceNativeThinCircle(world){
  const data=raw=>nativeByteDataView(bytes(raw));
  const record=(raw,length,pointers=[])=>{const h=nativeRuntimeMemoryFor(raw);if(!h)fail('shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
- const map=index=>data(global('global663388','getNativeBitmapColorMap')).getUint8(index===255?244:index===0?245:index===8?7:index===9?248:index);
+ const map=index=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),index===255?244:index===0?245:index===8?7:index===9?248:index);
  const virtual=(surface,slot)=>{const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeThinCircleVirtual',surface,table,slot);};
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');
@@ -197,7 +200,7 @@ export function createReferenceNativeThickCircle(world){
  const data=raw=>nativeByteDataView(bytes(raw));
  const record=(raw,length,pointers=[])=>{const h=nativeRuntimeMemoryFor(raw);if(!h)fail('shared storage');const owner=h.owner(raw),offset=h.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
- const map=index=>data(global('global663388','getNativeBitmapColorMap')).getUint8(index===255?244:index===0?245:index===8?7:index===9?248:index);
+ const map=index=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),index===255?244:index===0?245:index===8?7:index===9?248:index);
  const virtual=(surface,slot)=>{const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeThickCircleVirtual',surface,table,slot);};
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');
@@ -276,7 +279,7 @@ export function createReferenceNativeClippedCircle(world){
  const data=raw=>{const b=bytes(raw);return new DataView(b.buffer,b.byteOffset,b.length);};
  const record=(raw,length,pointers=[])=>{const heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared receiver');const owner=heap.owner(raw),offset=heap.bytes(raw).byteOffset-owner.byteOffset;return nativePlainHeapRecord(heap,owner,offset,length,pointers);};
  const global=(name,service)=>world[name]===undefined?call(service):world[name];
- const mapped=n=>data(global('global663388','getNativeBitmapColorMap')).getUint8(n===255?244:n===0?245:n===8?7:n===9?248:n);
+ const mapped=n=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
  const nil=x=>x===null||x===0;
  function virtual(surface,slot){const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeClippedCircleVirtual',surface,table,slot);}
@@ -371,7 +374,7 @@ export function createReferenceNativeRotatedCircle(world){
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface),s=record(surface,0xac),p=record(pen,64);
   const size=(((p.field28-p.field20)|0)-1)|0,initial=p.field4,mapped=initial===255?244:initial===0?245:initial===8?7:initial===9?248:initial;
-  const color=data(global('global663388','getNativeBitmapColorMap')).getUint8(mapped);
+  const color=nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),mapped);
   const firstStride=virtual(surface,0x10);
   let rowBase=Math.imul((Math.imul((s.field18-p.field24-s.field10-size)|0,Math.trunc(firstStride/3))+s.fieldc+p.field20)|0,3);
   const pixels=data(virtual(surface,4));let destination=rowBase;
@@ -417,7 +420,7 @@ export function createReferenceNativeSurfaceLine(world){
   return call('invokeNativeSurfaceLineVirtual',receiver,table,slot,...args);
  }
  const scan=createNativeLineScanlines(world),global=(name,service)=>world[name]===undefined?call(service):world[name];
- const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return data(global('global663388','getNativeBitmapColorMap')).getUint8(index);};
+ const mapColor=color=>{const index=color===255?244:color===0?245:color===8?7:color===9?248:color;return nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),index);};
  function draw(surface,pen){
   const memory=nativeRuntimeMemoryFor(surface);if(!memory)fail('shared surface');const raw=call('getNativeSurfaceLineStackBytes',0x94);if(!(raw instanceof Uint8Array)||raw.length!==0x94)fail('explicit148-byte stack');
   const stack=memory.registerStackStorage(raw),views=createNativeHeapRecordViews(memory,stack),polygon=views.record(0x34,0x34),out=views.record(0x74,16),out2=views.record(0x84,16),s=record(surface,0x1c),p=record(pen,0x3c,[0x10]);
