@@ -851,3 +851,116 @@ test("the baby keeps its sound history from room to room, and a heard word goes 
   assert.deepEqual(second.voices(), ["22b"]);
   assert.deepEqual(second.words, []);
 });
+
+// The cry's goal, its plan and the tears (babyz/autonomous-play.md#crying-on-the-pages).
+test("the cry's goal comes first in a crying baby's draw, where its filter answers", () => {
+  const shell = [0, 0, 1024, 768];
+  const never = () => assert.fail("the cry's filter runs only for a crying baby inside the room");
+  assert.deepEqual(searchGoals([200, 200, 300, 300], shell, true, true, () => true),
+                   [{name: "cry", weight: 500}, {name: "idle", weight: 50}]);
+  assert.deepEqual(searchGoals([200, 200, 300, 300], shell, true, false, () => false), [{name: "idle", weight: 50}]);
+  assert.deepEqual(searchGoals([50, 200, 150, 300], shell, true, false, never), [{name: "idle", weight: 50}]);
+  assert.equal(searchGoals([200, 200, 300, 300], shell, false, false, never).length, 3);
+});
+
+// The baby's state with its voice crying as `cry` gives, in sub-stage 3 with sound 106 and a sound chance of 0 unless
+// it says otherwise, so that each update's HandleCrying makes one draw, which fails, and with its tears as `tears`
+// gives. Making the state draws as poopState says.
+function cryingState(cry, tears) {
+  const state = poopState(null);
+  if (cry) {
+    state.voice.cry = {sub: 3, start: 0, concept: -1, chance: 0, sound: 106, plays: 0, wordAt: -Infinity,
+                       shed: false, closed: false, ...cry};
+  }
+  if (tears) Object.assign(state.voice.tears, tears);
+  return state;
+}
+
+test("a crying baby's goal plays metascript 358, and action 390 or 391 while the crying sound is 105 or 107", () => {
+  // The entry's follow-up plays as in the test of the baby's voice (words 0, 0 and 0).
+  const state = cryingState({});
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", state, words: [0, 0, 0]});
+  assert.deepEqual(baby.entered(), ["idle-sit-0"]);
+  assert.deepEqual(baby.words, []);
+  // The update that finds the follow-up at its end draws the next goal. Drama variable 3 never occurred, so its urgency
+  // is 100 without a draw, and the cry's percent draw of 25 or more passes for word 100: the cry and the idle goal
+  // weigh 550, and word 0 draws the cry. Its plan plays metascript 358's third script (word 8): action 2 no time (word
+  // 0), action 12, which only aims fudgers, and action 691 behind the transition from state 24 to 3. HandleCrying
+  // fails the sound chance of 0 (word 0).
+  baby.words.push(100, 0, 8, 0, 0);
+  assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.resumes(), ["cry"]);
+  assert.deepEqual(baby.words, []);
+  // Action 691 to state 71, action 12 and action 692 once (word 0), then action 50 and action 2 once (word 4), from
+  // state 71 behind transition 693 and with transition 3 to 24 in the "planner-" frames. Each update's HandleCrying
+  // draws once (word 0).
+  baby.words.push(0, 0, 0, 4, 0, 0, 0);
+  assert.deepEqual(baby.updates(5), [["cry-691-0"], ["cry-692-0"], ["cry-71-3-0"], ["planner-0"], ["planner-1"]]);
+  assert.deepEqual(baby.words, []);
+  // The update that finds the metascript at its end ends the step. The first end marks drama variable 3, and as no
+  // action 390 or 391 has played, step 4 plays metascript 358 again: its first script (word 0) and action 2 twice
+  // (word 0).
+  baby.words.push(0, 0, 0);
+  assert.deepEqual(baby.update(), ["idle-sit-0"]);
+  assert.deepEqual(state.voice.dramaThree, [7]);
+  assert.deepEqual(baby.words, []);
+  // With sound 105 the plan keeps the rest of the shown action, which drops the second action 2, and draws action 391
+  // for word 200, a 50. The step ends in the same update, and step 4 plays action 391 behind the transition from state
+  // 24 to 3.
+  state.voice.cry.sound = 105;
+  baby.words.push(200, 0, 0);
+  assert.deepEqual(baby.updates(2), [["reach-24-3-0"], ["cry-391-0"]]);
+  assert.deepEqual(baby.words, []);
+  // Once action 391 has played, the step plays again at a percent draw below 20, word 400: metascript 358's first
+  // script (word 0) and action 2 twice (word 0), from state 3 in the "planner-" frames.
+  baby.words.push(400, 0, 0, 0);
+  assert.deepEqual(baby.update(), ["planner-0"]);
+  assert.deepEqual(baby.words, []);
+  // When the cry is over, step 5 keeps the rest of the shown action and goes to step 8, and the plan succeeds. The next
+  // goal, Babble (word 0, phoneme word 0), plays action 2 after it.
+  state.voice.cry = null;
+  baby.words.push(0, 0);
+  assert.deepEqual(baby.update(), ["planner-1"]);
+  assert.deepEqual(baby.resumes(), ["cry", "babble"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("every 70th update a crying baby searches for a goal, and the cry's goal takes the entry's place", () => {
+  // Action 2's 400 frames keep the entry's goal 8, which draws nothing. The follow-up plays as in the test of the
+  // baby's voice (words 0, 0 and 0), and each update's HandleCrying fails its sound chance of 0 (word 0).
+  const state = cryingState({});
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: [0, 0, 0]});
+  baby.entered();
+  baby.words.push(...Array(69).fill(0));
+  baby.updates(69);
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.resumes(), []);
+  // The 70th draws among the cry and the idle goal: the cry's draw passes for word 100, and word 0 draws the cry at
+  // priority 99, which replaces goal 8, whose byte 0x15c is set. Its plan keeps the rest of action 2 and queues
+  // metascript 358's second script (word 4) after it.
+  baby.words.push(100, 0, 4, 0);
+  assert.deepEqual(baby.update(), ["idle-sit-70"]);
+  assert.deepEqual(baby.resumes(), ["cry"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("tears dry after the cry, and the page lays the overlay of their size on the frame shown", () => {
+  // The tears aim at 100 at level 30 when the cry is over. Action 2's 400 frames keep the entry's goal 8, which keeps
+  // the baby from talking, and the follow-up plays as in the test of the baby's voice (words 0, 0 and 0).
+  const state = cryingState(null, {aim: 100, level: 30, drawn: 30, up: true});
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
+                         tears: ["idle-sit-1-1", "idle-sit-2-0"]});
+  baby.entered();
+  assert.equal(baby.tears(), null);
+  // Each update dries them by 10 without a draw: level 20 shows the second set's overlay of the frame, and level 10
+  // the first set's, where the baby is.
+  assert.deepEqual(baby.update(), ["idle-sit-1"]);
+  assert.deepEqual(baby.tears(), ["#tears-idle-sit-1-1", "translate(500 300)"]);
+  assert.deepEqual(baby.update(), ["idle-sit-2"]);
+  assert.deepEqual(baby.tears(), ["#tears-idle-sit-2-0", "translate(500 300)"]);
+  // At level 0 the tears are down, and the overlay is hidden.
+  baby.update();
+  assert.equal(baby.tears(), null);
+  assert.deepEqual(state.voice.tears, {aim: 0, level: 0, drawn: 0, up: false});
+  assert.deepEqual(baby.words, []);
+});

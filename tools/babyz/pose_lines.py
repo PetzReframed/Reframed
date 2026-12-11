@@ -192,11 +192,13 @@ def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[s
 
 def room_overlay(balls: dict, shown: set, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
                  polygons=(), **options) -> str:
-    """SVG for the pixels of the balls `shown` that no later primitive draws over, in one primitive marked
-    `data-overlay`. Laid on room_shapes of the other balls, it gives the image of all of them, as only the primitives
-    drawn after a ball cover it."""
+    """SVG for the pixels of the balls `shown`, with their paints and the lines and faces that need one of them, that
+    no later primitive draws over, in one primitive marked `data-overlay`. Laid on room_shapes of the other balls, it
+    gives the image of all of them, as only the primitives drawn after a ball cover it."""
     items = room_primitives(balls, lines, before, colors, cx, cy, polygons, after=shown, **options)
-    names = {f'data-ball="{ball}"' for ball in shown}
+    names = ({f'data-ball="{ball}"' for ball in shown} | {f'data-paint="{ball}"' for ball in shown}
+             | {f'data-line="{line.start} {line.end}"' for line in lines if {line.start, line.end} & shown}
+             | {f'data-face="{index}"' for index, face in enumerate(polygons) if set(face.vertices) & shown})
     covered, visible = set(), {}
     for item in reversed(items):
         if not isinstance(item, tuple):

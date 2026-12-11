@@ -411,7 +411,7 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 400 300" data-open="false" '
                       'data-opening="0,20,140,120" data-closing="0,20,15,120;98,20,105,120;130,20,140,120" '
                       'data-slots="17,30,70,74;70,27,123,71;123,24,176,68;15,94,68,139;68,91,121,136;121,88,174,133" '
-                      'data-columns="3" data-limit="0" data-keeps="sponge,spoon" data-drop="0,20,10,30">', view)
+                      'data-columns="3" data-limit="0" data-keeps="cookie-jar,sponge,spoon" data-drop="0,20,10,30">', view)
         self.assertIn('<clipPath id="closet-clip"><rect x="0" y="20" width="10" height="10"/></clipPath>', view)
         self.assertTrue(view.startswith('<img data-closet-shown="shut" style='))
         self.assertIn('<img data-closet-shown="open" hidden style=', view)

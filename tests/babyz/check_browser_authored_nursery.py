@@ -1,6 +1,6 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
-Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge and foods, the baby's voice and the changing table
-over HTTP."""
+Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
+from the hand, the baby's voice and the changing table over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -281,9 +281,12 @@ def kitchen_frame(frame_id, fill, *, pickup="held-reference-", states=None, soun
 
 @contextmanager
 def authored_kitchen_server():
-    """An authored Kitchen: the chair's seat at (150, 100), two frames of each high chair action, a bottle whose ball 3
-    lies at (4, -6) from the hand, and a refrigerator at (190, 5)-(260, 75) with six slots and a jar in slot 2, served
-    through the production handler as the Nursery is."""
+    """An authored Kitchen: the chair's seat at (150, 100), two frames of each high chair action and of the bite, a
+    bottle whose ball 3 lies at (4, -6) from the hand, and a refrigerator at (190, 5)-(260, 75) with six slots and a
+    jar in slot 2, served through the production handler as the Nursery is. A Cracker Box rests at (10, 70)-(40, 100)
+    with one hidden cracker, whose 12-pixel frames put its hold anchor, (300, 300), on their middle, and the page holds
+    the layered actions of a treat bitten from the hand, its chews and its swallow
+    (babyz/feeding.md#a-treat-from-the-hand)."""
     root = Path(__file__).resolve().parents[2]
     frames = [kitchen_frame("entry-reference-0", "teal"), kitchen_frame("held-reference-0", "purple"),
               kitchen_frame("landing-0", "navy"), kitchen_frame("landing-1", "green"),
@@ -296,9 +299,26 @@ def authored_kitchen_server():
               kitchen_frame("suckle-a-1", "gold", sound="2395,2396"),
               kitchen_frame("suckle-b-0", "lime", states="16,16"),
               kitchen_frame("suckle-end-0", "coral", pickup="chair-lift-", states="16,42"),
+              kitchen_frame("spoon-bite-0", "tan", pickup="chair-lift-", states="42,42"),
+              kitchen_frame("spoon-bite-1", "khaki", pickup="chair-lift-"),
               kitchen_frame("chair-lift-0", "plum", states="42,6")]
+    # The bite, a chew and the swallow, each with its sound, as the Node test's seated baby has them
+    # (tests/babyz/kitchen-spoon.test.mjs).
+    layered = "".join(f'<g id="layered-{name}" data-frames="{count}"><g data-layer-frame="{at}" data-sound="{sound}">'
+                      f'</g></g>' for name, count, at, sound in (("hand-bite", 0, 0, "2420"), ("chew", 3, 1, "2400"),
+                                                                  ("swallow", 2, 0, "2440")))
+    still_groups = ("RestingA", "GrabbedA", "DroppedA")
+    box = movable_toy_element(320, 160, "Cracker Box", "cracker-box", "", "Kitchen", "", -275, -210,
+                              toy_frames(still_groups, 285, 280, 30,
+                                         image_source(png_image(30, 30, bytes(900), ["#d09030"]))))
+    cracker = movable_toy_element(320, 160, "Cracker", "cracker-1", "", "Kitchen",
+                                  ' data-edible="100" data-flavor="-1"', 0, 0,
+                                  toy_frames(still_groups, 294, 294, 12,
+                                             image_source(png_image(12, 12, bytes(144), ["#e8c070"]))),
+                                  hidden=True, kind="cracker")
     scripts = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
-                      for name in ("entry-playback.mjs", "milk-bottle.mjs", "meals.mjs", "kitchen-fridge.mjs"))
+                      for name in ("entry-playback.mjs", "milk-bottle.mjs", "meals.mjs", "kitchen-fridge.mjs",
+                                   "intercom.mjs"))
     # The jar's away frames stand on the bottom of each slot's row, frame 1 in the first row and 2 in the second.
     places = [[1, 113, -75], [1, 128, -75], [1, 141, -75], [2, 113, -42], [2, 128, -42], [2, 141, -42]]
     page = f"""<!doctype html>
@@ -309,6 +329,7 @@ def authored_kitchen_server():
   .scene {{ position: relative; width: 320px; touch-action: none }}
   .scene svg {{ display: block; width: 320px; height: 160px }}
   .scene .movable-toy, .scene .fridge-contents {{ position: absolute; inset: 0; pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
 </style>
 <div class="scene" data-chair-sit="150,100">
   <svg viewBox="0 0 320 160" aria-label="Kitchen"><rect width="320" height="160" fill="beige"/>
@@ -338,10 +359,13 @@ def authored_kitchen_server():
     <rect data-food-frame="grabbed" display="none" x="291" y="285" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="dropped" display="none" x="290" y="288" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="resting" display="none" x="290" y="290" width="16" height="16" fill="gold"/></g></svg>
+  {box}
+  {cracker}
 </div>
 <output id="baby-touch"></output>
 <output id="baby-care" data-fullness="50" data-fatness="50" data-last-meal-time="0"></output>
 <svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<svg width="0" height="0" aria-hidden="true"><defs>{layered}</defs></svg>
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
 <output id="pose-number">0</output>
 <button id="pose-play">Play entry</button>
@@ -517,6 +541,135 @@ def check_fridge(browser, url):
             "babyz-fridge-door", "babyz-fridge-food-pickup", "babyz-fridge-food-drop", "babyz-fridge-food-pickup",
             "babyz-fridge-food-drop", "babyz-fridge-door"], events
         assert [detail for _, detail in events][:2] == [{"open": True}, {"food": "banana-food-jar"}], events
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+CRACKER = "kitchen-cracker-1-closet-1"
+
+
+def check_cracker_box(browser, url):
+    """Press the Cracker Box's band for a cracker, set the cracker down on the floor, where the room keeps it, then let
+    it go gently over the band: the box takes it, and it goes with its record
+    (babyz/toys.md#the-treat-boxes-on-the-pages)."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.evaluate("""() => {
+          window.box = [];
+          for (const type of ['babyz-cracker-pickup', 'babyz-cracker-drop', 'babyz-cracker-box-pickup',
+                              'babyz-cracker-box-drop', 'babyz-treat-drop']) {
+            document.addEventListener(type, event => window.box.push([type, event.target.id]), true);
+          }
+        }""")
+        cracker, box = page.locator("#" + CRACKER), page.locator("#kitchen-cracker-box")
+        # The box rests at (10, 70)-(40, 100), and its band is its top 25 rows. A press there gives the hand a copy of
+        # the hidden cracker, and the box stays where it is.
+        page.mouse.move(25, 78)
+        page.mouse.down()
+        expect(cracker).to_have_attribute("aria-pressed", "true")
+        expect(box).to_have_attribute("aria-pressed", "false")
+        expect(box).to_have_attribute("transform", "translate(-275 -210)")
+        # Set down away from the box, it falls to the floor, and the room keeps it among its copies with its place.
+        gently(page, 100, 92)
+        expect(cracker).to_have_attribute("aria-pressed", "false")
+        still(page, CRACKER)
+        x, y = translation(page, CRACKER)
+        key = "babyz:Kitchen:toy:" + CRACKER
+        record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+        assert record["rect"] == [x + 294, y + 294, x + 306, y + 306], (record, x, y)
+        assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:toys'))") == {
+            "away": [], "copies": [CRACKER]}
+        # Let go gently with its draw point, the middle of its frame, in the band, it goes into the box.
+        page.mouse.move(*toy_centre(page, CRACKER))
+        page.mouse.down()
+        expect(cracker).to_have_attribute("aria-pressed", "true")
+        gently(page, 25, 78)
+        expect(cracker).to_have_count(0)
+        assert page.evaluate("key => localStorage.getItem(key)", key) is None
+        assert page.evaluate("() => localStorage.getItem('babyz:Kitchen:toys')") is None
+        events = page.evaluate("window.box")
+        box_id = "kitchen-cracker-box"
+        assert events == [["babyz-cracker-pickup", CRACKER], ["babyz-cracker-box-drop", box_id],
+                          ["babyz-treat-drop", CRACKER], ["babyz-cracker-drop", CRACKER],
+                          ["babyz-cracker-pickup", CRACKER], ["babyz-treat-drop", CRACKER],
+                          ["babyz-cracker-drop", CRACKER]], events
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_treat(browser, url):
+    """Seat the baby in the high chair, take a cracker from the Cracker Box and hold it at the baby's mouth: the baby
+    bites it from the hand, the cracker goes with its record, and the swallow is a meal of the cracker's flavor, -1
+    (babyz/feeding.md#a-treat-from-the-hand)."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # The page's clock runs one update per run_for(30), as in check_kitchen, so the hand holds the cracker still
+        # while the baby's offer, bite and chews come in their updates.
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose, care, cracker = page.locator("#room-entry-pose"), page.locator("#baby-care"), page.locator("#" + CRACKER)
+        page.evaluate("""() => {
+          window.feeding = [];
+          for (const type of ['babyz-treat-eaten', 'babyz-meal']) {
+            document.addEventListener(type, event => window.feeding.push([type, event.detail ?? null]), true);
+          }
+          // Word 0 gives four chews and one more action 433 after the bite.
+          Math.random = () => 0;
+        }""")
+
+        def updates(count, until):
+            for _ in range(count):
+                page.clock.run_for(30)
+                if until():
+                    return True
+            return False
+
+        def heard(kind):
+            return [detail for each, detail in page.evaluate("window.feeding") if each == kind]
+
+        expect(care).to_have_text("Fullness: 50")
+        # Released with its draw point in the seat's region, the baby is seated as in check_kitchen.
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(150, 60)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#chair-drop-0")
+        page.clock.run_for(30)
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#chair-sit-0")
+        # A press in the Cracker Box's band puts a cracker in the hand, which holds it by its middle at the suckle ball,
+        # (150, 85).
+        page.mouse.move(25, 78)
+        page.mouse.down()
+        expect(cracker).to_have_attribute("aria-pressed", "true")
+        page.mouse.move(150, 85)
+        expect(cracker).to_have_attribute("transform", "translate(-150 -215)")
+        # Every 7th update offers the held cracker, and the seated state hands the baby to the hand-fed state, which
+        # opens the mouth and bites the cracker 0 pixels away: the module lets go of it and deletes it.
+        assert updates(20, lambda: heard("babyz-treat-eaten")), "the baby did not bite the cracker"
+        assert heard("babyz-treat-eaten") == [{"toy": CRACKER}], page.evaluate("window.feeding")
+        expect(cracker).to_have_count(0)
+        assert page.evaluate("key => localStorage.getItem(key)", "babyz:Kitchen:toy:" + CRACKER) is None
+        assert page.evaluate("() => localStorage.getItem('babyz:Kitchen:toys')") is None
+        # The last chew swallows the Food Blob, which took the cracker's flavor.
+        assert updates(40, lambda: heard("babyz-meal")), "no meal followed the bite"
+        assert heard("babyz-meal") == [{"flavor": -1}], page.evaluate("window.feeding")
+        expect(care).to_have_text("Fullness: 54")
+        page.mouse.up()
         assert not errors, errors
     finally:
         context.close()
@@ -1896,9 +2049,13 @@ def check_yard_balls(browser, url):
 
 
 # An authored Kitchen of 320 by 160, its floor at 100 of material 0: the refrigerator of authored_kitchen_server with its
-# jar in slot 2, and a food closet at (20, 5)-(80, 60) whose first slot gives a Sponge, a copy of a hidden model, and
-# whose second a jar like the refrigerator's (babyz/kitchen.md#the-prepared-kitchen). The Sponge's frames put its hold
-# anchor, (300, 300), on its middle. Its pickup and slow drop play its own recording and its contact another.
+# jar in slot 2, and a food closet at (20, 5)-(80, 60) whose first slot gives a Sponge, a copy of a hidden model, whose
+# second a jar like the refrigerator's, whose third a Rag and whose fourth a Cookie Jar, each a copy of a hidden model
+# (babyz/kitchen.md#the-prepared-kitchen). The Sponge's and the Rag's frames put their hold anchor, (300, 300), on their
+# middle. The Sponge's pickup and slow drop play its own recording and its contact another. The Cookie Jar hangs from
+# (300, 300) too: its shut frames are 24 by 40 and its FloorLidOpen frame, the raised lid, 20 rows taller. The hidden
+# cookie's frames put its anchor, (315, 308), on their middle. The baby stands still at (290, 120), its draw rectangle
+# (273, 103)-(307, 137), for the Rag to scrub: no playback module moves it (babyz/toys.md#the-rag).
 FOOD_CLOSET_ROOM = (320, 160)
 
 
@@ -1909,13 +2066,33 @@ def authored_food_closet_server():
     places = [[1, 113, -75], [1, 128, -75], [1, 141, -75], [2, 113, -42], [2, 128, -42], [2, 141, -42]]
     sponge = image_source(png_image(24, 24, bytes(576), ["#e8d040"]))
     shapes = {name: image_source(png_image(20, 20, bytes(400), [color]))
-              for name, color in (("sponge", "#e8d040"), ("jar", "#f0c000"))}
+              for name, color in (("sponge", "#e8d040"), ("jar", "#f0c000"), ("rag", "#a0a0e0"),
+                                  ("cookie-jar", "#c08040"))}
     items = (f'<image data-closet-item="Sponge" data-slot="0" data-entry="0" data-takes="sponge" x="30" y="10" '
              f'width="20" height="20" href="{shapes["sponge"]}"/>'
              f'<image data-closet-item="Banana Food Jar" data-slot="1" data-entry="1" data-takes="banana-food-jar" '
-             f'x="55" y="10" width="20" height="20" href="{shapes["jar"]}"/>')
+             f'x="55" y="10" width="20" height="20" href="{shapes["jar"]}"/>'
+             f'<image data-closet-item="Rag" data-slot="2" data-entry="2" data-takes="rag" x="30" y="35" '
+             f'width="20" height="20" href="{shapes["rag"]}"/>'
+             f'<image data-closet-item="Cookie Jar" data-slot="3" data-entry="3" data-takes="cookie-jar" x="55" y="35" '
+             f'width="20" height="20" href="{shapes["cookie-jar"]}"/>')
+    still_groups = ("RestingA", "GrabbedA", "DroppedA")
     model = movable_toy_element(width, height, "Sponge", "sponge", "", "Kitchen", "", 0, 0,
-                                toy_frames(("RestingA", "GrabbedA", "DroppedA"), 288, 288, 24, sponge), hidden=True)
+                                toy_frames(still_groups, 288, 288, 24, sponge), hidden=True)
+    rag = movable_toy_element(width, height, "Rag", "rag", "", "Kitchen", "", 0, 0,
+                              toy_frames((*still_groups, "Scrubbing"), 288, 288, 24,
+                                         image_source(png_image(24, 24, bytes(576), ["#a0a0e0"]))), hidden=True)
+    shut, lid = (image_source(png_image(24, rows, bytes(24 * rows), ["#c08040"])) for rows in (40, 60))
+    hide = ' display="none"'
+    jar_frames = [f'<image data-toy-frame="{group}" x="288" y="280" width="24" height="40" href="{shut}"'
+                  f'{"" if group == "RestingA" else hide}/>' for group in still_groups]
+    jar_frames.append(f'<image data-toy-frame="FloorLidOpen" x="288" y="260" width="24" height="60" href="{lid}"{hide}/>')
+    cookie_jar = movable_toy_element(width, height, "Cookie Jar", "cookie-jar", "", "Kitchen", "", 0, 0, jar_frames,
+                                     hidden=True)
+    cookie = movable_toy_element(width, height, "Cookie", "cookie", "", "Kitchen", ' data-edible="100" data-flavor="-1"',
+                                 0, 0, toy_frames(still_groups, 309, 302, 12,
+                                                  image_source(png_image(12, 12, bytes(144), ["#b07030"]))),
+                                 hidden=True)
     sounds = dict(zip(("sponge", "contact"), clip_sources([authored_tone(660), authored_tone(220)])))
     toy_sounds = {"sponge": {"clips": [sounds["sponge"]], "own": [0]},
                   "plastic": {"clips": [sounds["contact"]], "contact": [0]}}
@@ -1938,10 +2115,13 @@ def authored_food_closet_server():
     <rect data-closet-shown="shut" x="20" y="5" width="60" height="55" fill="peru"/>
     <rect data-closet-shown="open" display="none" x="20" y="5" width="60" height="55" fill="wheat"/>
     <g data-fridge-shown="shut"><rect x="190" y="5" width="70" height="70" fill="tan"/></g>
-    <g data-fridge-shown="open" display="none"><rect x="190" y="5" width="70" height="70" fill="white"/></g></svg>
+    <g data-fridge-shown="open" display="none"><rect x="190" y="5" width="70" height="70" fill="white"/></g>
+    <defs>{kitchen_frame("entry-reference-0", "teal")}</defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(290 120)"/></svg>
   <svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" data-open="false"
-       data-opening="20,5,80,60" data-closing="20,5,26,60" data-slots="30,10,50,30;55,10,75,30" data-columns="2"
-       data-limit="1" data-keeps="sponge,banana-food-jar" data-drop="20,5,80,60">
+       data-opening="20,5,80,60" data-closing="20,5,26,60"
+       data-slots="30,10,50,30;55,10,75,30;30,35,50,55;55,35,75,55" data-columns="2" data-limit="1"
+       data-keeps="sponge,banana-food-jar,rag,cookie-jar" data-drop="20,5,80,60">
     <g data-closet-shown="open" display="none">{items}</g></svg>
   <svg class="fridge-contents" id="kitchen-fridge" viewBox="0 0 {width} {height}" data-open="false"
        data-container="190,5,260,75" data-opening="208,5,260,75" data-closing="190,5,200,75;250,5,260,75"
@@ -1958,6 +2138,9 @@ def authored_food_closet_server():
     <rect data-food-frame="dropped" display="none" x="290" y="288" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="resting" display="none" x="290" y="290" width="16" height="16" fill="gold"/></g></svg>
   {model}
+  {rag}
+  {cookie_jar}
+  {cookie}
 </div>
 <script type="application/json" id="kitchen-toy-audio">{json.dumps(toy_sounds)}</script>
 <script>{play_foley("Kitchen")}
@@ -2080,6 +2263,136 @@ def check_foods_reload(browser, url):
         expect(resting).not_to_have_attribute("display", "none")
         expect(page.locator('#kitchen-fridge [data-food="banana-food-jar"]')).to_have_attribute("data-slot", "2")
         assert page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))") == kept
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def kitchen_toys(page):
+    return page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:toys'))")
+
+
+def check_rag(browser, url):
+    """Take the Rag from the open food closet and hold it over the baby, which it scrubs, set it down on the floor, where
+    the room keeps it with the size it drew, then put it back with a gentle release over the closet
+    (babyz/toys.md#the-rag)."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 200})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.evaluate("""() => {
+          window.rag = [];
+          for (const type of ['babyz-rag-pickup', 'babyz-rag-scrub', 'babyz-rag-drop']) {
+            document.addEventListener(type, event => window.rag.push([type, event.target.id]), true);
+          }
+        }""")
+        rag_id = "kitchen-rag-closet-1"
+        rag = page.locator("#" + rag_id)
+        open_food_closet(page)
+        # The Rag's slot puts a copy of the hidden model in the hand.
+        page.mouse.move(40, 45)
+        page.mouse.down()
+        expect(rag).to_have_attribute("aria-pressed", "true")
+        # Held at (290, 120), its drawn rectangle, (278, 108)-(302, 132), overlaps the baby's less 5 pixels on each
+        # side, so its update scrubs the baby and shows its Scrubbing frame.
+        page.mouse.move(290, 120)
+        poll(page, lambda: ["babyz-rag-scrub", rag_id] in page.evaluate("window.rag"), message="the Rag scrubbed nothing")
+        expect(rag.locator('[data-toy-frame="Scrubbing"]')).not_to_have_attribute("display", "none")
+        # Set down on the floor away from the baby, it stays there, and the room keeps it with its place and size.
+        gently(page, 150, 92)
+        expect(rag).to_have_attribute("aria-pressed", "false")
+        still(page, rag_id)
+        x, y = translation(page, rag_id)
+        key = "babyz:Kitchen:toy:" + rag_id
+        record = page.evaluate("key => JSON.parse(localStorage.getItem(key))", key)
+        assert record["rect"] == [x + 288, y + 288, x + 312, y + 312], (record, x, y)
+        assert 10 <= record["size"] <= 20 and str(record["size"]) == rag.get_attribute("data-toy-size"), record
+        assert kitchen_toys(page) == {"away": [], "copies": [rag_id]}
+        # Released gently over the open closet, it goes back in: the copy, its record and its place in the room go.
+        page.mouse.move(*toy_centre(page, rag_id))
+        page.mouse.down()
+        expect(rag).to_have_attribute("aria-pressed", "true")
+        gently(page, 50, 40)
+        expect(rag).to_have_count(0)
+        assert page.evaluate("key => localStorage.getItem(key)", key) is None
+        assert kitchen_toys(page) is None
+        kinds = [kind for kind, _ in page.evaluate("window.rag")]
+        assert [kind for kind in kinds if kind != "babyz-rag-scrub"] == ["babyz-rag-pickup", "babyz-rag-drop"] * 2, kinds
+        # Away from the baby the Rag scrubs nothing.
+        assert "babyz-rag-scrub" not in kinds[kinds.index("babyz-rag-drop"):], kinds
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_cookie_jar(browser, url):
+    """Take the Cookie Jar from the open food closet and set it down. A press on the upper half of the shut jar opens
+    its lid, a press below the lid's third gives the hand a cookie, which a gentle release there puts back, and a press
+    on the lid's third shuts it. Shut, the jar gives no cookie (babyz/toys.md#the-treat-boxes-on-the-pages)."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 200})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.goto(url)
+        page.evaluate("""() => {
+          window.jar = [];
+          for (const type of ['babyz-cookie-jar-pickup', 'babyz-cookie-jar-drop', 'babyz-cookie-pickup',
+                              'babyz-cookie-drop', 'babyz-treat-drop']) {
+            document.addEventListener(type, event => window.jar.push([type, event.target.id]), true);
+          }
+        }""")
+        jar_id, cookie_id = "kitchen-cookie-jar-closet-1", "kitchen-cookie-closet-1"
+        jar, cookie = page.locator("#" + jar_id), page.locator("#" + cookie_id)
+        shut, lid = jar.locator('[data-toy-frame="RestingA"]'), jar.locator('[data-toy-frame="FloorLidOpen"]')
+        open_food_closet(page)
+        # The Cookie Jar's slot puts a copy of the hidden model in the hand.
+        page.mouse.move(65, 45)
+        page.mouse.down()
+        expect(jar).to_have_attribute("aria-pressed", "true")
+        # Set down above the floor, it falls and rests on its resting frame with the lid shut.
+        gently(page, 130, 70)
+        expect(jar).to_have_attribute("aria-pressed", "false")
+        still(page, jar_id)
+        expect(shut).not_to_have_attribute("display", "none")
+        rest = shut.bounding_box()
+        x = rest["x"] + rest["width"] / 2
+        # A press on the upper half of the shut jar opens the lid without giving a cookie.
+        page.mouse.click(x, rest["y"] + rest["height"] / 4)
+        expect(lid).not_to_have_attribute("display", "none")
+        expect(shut).to_have_attribute("display", "none")
+        expect(cookie).to_have_count(0)
+        # Open, the jar's rectangle is its raised lid's. The band below its top third, 3/10 of its height, gives the
+        # hand a cookie, which hangs with its middle at the hand, and the lid stays open.
+        raised = lid.bounding_box()
+        band = raised["y"] + raised["height"] / 3 + 5
+        page.mouse.move(x, band)
+        page.mouse.down()
+        expect(cookie).to_have_attribute("aria-pressed", "true")
+        expect(lid).not_to_have_attribute("display", "none")
+        assert kitchen_toys(page) == {"away": [], "copies": [jar_id, cookie_id]}
+        # Released gently where the hand took it, with its draw point in the band, the cookie goes back into the jar.
+        gently(page, x, band)
+        expect(cookie).to_have_count(0)
+        assert kitchen_toys(page) == {"away": [], "copies": [jar_id]}
+        assert page.evaluate("key => localStorage.getItem(key)", "babyz:Kitchen:toy:" + cookie_id) is None
+        # A press on the lid's third shuts it.
+        page.mouse.click(x, raised["y"] + 5)
+        expect(shut).not_to_have_attribute("display", "none")
+        expect(lid).to_have_attribute("display", "none")
+        # Shut, the jar has no band: the press that took a cookie from the open jar lies in its upper half and opens
+        # the lid again, with no cookie.
+        page.mouse.click(x, band)
+        expect(lid).not_to_have_attribute("display", "none")
+        expect(cookie).to_have_count(0)
+        events = page.evaluate("window.jar")
+        assert events == [["babyz-cookie-jar-pickup", jar_id], ["babyz-cookie-jar-drop", jar_id],
+                          ["babyz-cookie-pickup", cookie_id], ["babyz-cookie-jar-drop", jar_id],
+                          ["babyz-treat-drop", cookie_id], ["babyz-cookie-drop", cookie_id]], events
         assert not errors, errors
     finally:
         context.close()
@@ -2261,6 +2574,14 @@ def main():
                        help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
     group.add_argument("--changing-table-only", action="store_true",
                        help="Lay the baby on the changing table, take its dirty diaper off and lift it off the table")
+    group.add_argument("--rag-only", action="store_true",
+                       help="Take the Rag from the Kitchen's food closet, scrub the baby, set it down and put it back")
+    group.add_argument("--cracker-box-only", action="store_true",
+                       help="Take a cracker from the Cracker Box, set it down and put it back in the box")
+    group.add_argument("--cookie-jar-only", action="store_true",
+                       help="Set the Cookie Jar down, open its lid, take a cookie out and put it back, and shut the lid")
+    group.add_argument("--treat-only", action="store_true",
+                       help="Seat the baby in the high chair and feed it a cracker from the hand")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
@@ -2269,7 +2590,8 @@ def main():
                         or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
                         or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
-                        or args.changing_table_only)
+                        or args.changing_table_only or args.rag_only or args.cracker_box_only
+                        or args.cookie_jar_only or args.treat_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -2291,10 +2613,15 @@ def main():
             if full:
                 for touch in (False, True):
                     check_input(browser, url, touch)
-            if full or args.kitchen_only:
+            if full or args.kitchen_only or args.cracker_box_only or args.treat_only:
                 with authored_kitchen_server() as kitchen:
-                    check_kitchen(browser, kitchen)
-                    check_fridge(browser, kitchen)
+                    if full or args.kitchen_only:
+                        check_kitchen(browser, kitchen)
+                        check_fridge(browser, kitchen)
+                    if full or args.cracker_box_only:
+                        check_cracker_box(browser, kitchen)
+                    if full or args.treat_only:
+                        check_treat(browser, kitchen)
             if full or args.changing_table_only:
                 with authored_table_server() as table:
                     check_changing_table(browser, table)
@@ -2313,12 +2640,16 @@ def main():
             if full or args.yard_balls_only:
                 with authored_yard_server() as yard:
                     check_yard_balls(browser, yard)
-            if full or args.sponge_only or args.foods_reload_only:
+            if full or args.sponge_only or args.foods_reload_only or args.rag_only or args.cookie_jar_only:
                 with authored_food_closet_server() as kitchen:
                     if full or args.sponge_only:
                         check_sponge(browser, kitchen)
                     if full or args.foods_reload_only:
                         check_foods_reload(browser, kitchen)
+                    if full or args.rag_only:
+                        check_rag(browser, kitchen)
+                    if full or args.cookie_jar_only:
+                        check_cookie_jar(browser, kitchen)
             if full or args.baby_voice_only:
                 with authored_voice_server() as voice:
                     check_baby_voice(browser, voice)

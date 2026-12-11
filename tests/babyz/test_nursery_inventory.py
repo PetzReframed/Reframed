@@ -28,7 +28,7 @@ from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
                                       entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
-from tools.babyz.pose_lines import PoseLine, base_polygons, room_primitives, room_shapes
+from tools.babyz.pose_lines import PoseLine, base_polygons, room_overlay, room_primitives, room_shapes
 from tools.babyz.pose_tears import attached_position
 
 
@@ -1450,6 +1450,27 @@ class NurseryInventoryTests(unittest.TestCase):
             balls = {0: (start_z, 0, 0, 5, "a"), 1: (1, 10, 0, 5, "b")}
             primitives = room_primitives(balls, lines, before, fills, 0, 0)
             self.assertEqual([next(iter(pixels.values())) for _, pixels in primitives], expected)
+
+    def test_an_overlay_on_the_image_without_its_balls_gives_the_image_with_them(self):
+        # Ball 0 lies at the back, ball 1 before it and ball 2 in front of both. Ball 1's overlay holds only its pixels
+        # that ball 2 leaves, and laid on the image of balls 0 and 2 it gives the image of all three, as the tears of a
+        # crying baby lie on its frame (babyz/autonomous-play.md#crying-on-the-pages).
+        balls = {0: (0, 0, 0, 6, "#111111"), 1: (2, 4, 0, 4, "#222222"), 2: (4, 8, 0, 3, "#333333")}
+        image = lambda shown: raster(ET.fromstring("<g>" + room_shapes(shown, [], False, [], 0, 0) + "</g>"))
+        overlay = ET.fromstring(room_overlay(balls, {1}, [], False, [], 0, 0))
+        self.assertEqual(overlay.get("data-overlay"), "")
+        self.assertEqual(set(raster(overlay).values()), {"#222222"})
+        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)}, image(balls))
+        # A line that joins two of the balls, as the tears' lines do, belongs to the overlay too.
+        joined = {**balls, 3: (3, 8, 4, 2, "#444444")}
+        line = [PoseLine(1, 3, -2, 100, 100)]
+        overlay = ET.fromstring(room_overlay(joined, {1, 3}, line, False, [], 0, 0))
+        self.assertIn("#444444", set(raster(overlay).values()))
+        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)},
+                         raster(ET.fromstring("<g>" + room_shapes(joined, line, False, [], 0, 0) + "</g>")))
+        # A ball that a later one covers whole gives no overlay.
+        self.assertEqual(room_overlay({0: (4, 0, 0, 6, "#111111"), 1: (2, 0, 0, 2, "#222222")}, {1}, [], False, [], 0, 0),
+                         "")
 
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()
