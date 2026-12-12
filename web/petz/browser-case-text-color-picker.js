@@ -1,0 +1,93 @@
+import {caseCameraPreview,caseToolbarGlyph} from './native-case-control-colors.js';
+import {caseTextRgb,hsvToRgb,rgbToHsv} from './browser-case-text-color.js';
+
+const swatches=['FFFFFF','C0C0C0','808080','202020','000000','9A502A','FF4040','FF9900',
+ 'FFDD33','87D941','189650','19C9BC','62C4FF','2466CA','7840BF','E654AA'];
+const hexOf=rgb=>'#'+rgb.map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase();
+
+export function openCaseTextColorPicker(opener,setting,t,{background=false,other=null}={}){
+ const doc=opener.ownerDocument;
+ const el=(tag,text)=>{const node=doc.createElement(tag);if(text!==undefined)node.textContent=text;return node;};
+ const dialog=el('dialog'),title=t(background?'caseText.color.backgroundTitle':'caseText.color.title');
+ dialog.className='case-color-dialog';dialog.setAttribute('aria-label',title);
+ const button=(name,fn)=>{const b=el('button',name);b.type='button';b.addEventListener('click',fn);return b;};
+ const fields=el('div'),controls=el('div'),visual=el('div'),wheel=el('div'),marker=el('span'),palette=el('div');
+ fields.className='case-color-fields';controls.className='case-color-controls';visual.className='case-color-visual';
+ wheel.className='case-color-wheel';wheel.setAttribute('aria-hidden','true');wheel.append(marker);
+ palette.className='case-color-palette';palette.setAttribute('role','group');palette.setAttribute('aria-label',t('caseText.color.swatches'));
+ const preview=el('div'),toolbar=el('div');preview.className='case-color-preview';toolbar.className='case-color-preview-toolbar';
+ toolbar.append(el('span',t('caseText.color.goTo')));
+ const icons=[[2,0],[6,2],[5,2]].map(([index,offset])=>{
+  const cell=el('span'),glyph=index===2?caseCameraPreview:caseToolbarGlyph(index,offset),canvas=el('canvas');
+  canvas.width=glyph[0].length;canvas.height=glyph.length;canvas.setAttribute('aria-hidden','true');
+  cell.append(canvas);toolbar.append(cell);return {ctx:canvas.getContext('2d'),glyph,index};
+ });
+ preview.append(toolbar,el('span',t('caseText.color.preview')));
+ const defaultRgb=background?[11,96,158]:[255,255,255];
+ let rgb=caseTextRgb(setting.value)??defaultRgb,hsv=rgbToHsv(rgb),useDefault=setting.value===null;
+ const field=(name,type,max)=>{
+  const label=el('label',name),input=el('input');input.type=type;
+  if(type==='number'||type==='range'){input.min='0';input.max=String(max);input.step='1';}
+  label.append(input);fields.append(label);return input;
+ };
+ const hex=field('Hex','text');hex.maxLength=7;hex.spellcheck=false;
+ const rgbInputs=['R','G','B'].map(name=>field(name,'number',255));
+ const hsvInputs=[['H°',360],['S %',100],['V %',100]].map(([name,max])=>field(name,'number',max));
+ const brightness=field(t('caseText.color.brightness'),'range',100);
+ function update(source=null){
+  const color=hexOf(rgb),angle=hsv.h*Math.PI/180;
+  if(source!==hex)hex.value=color.slice(1);
+  hex.setCustomValidity('');
+  rgbInputs.forEach((input,i)=>{if(input!==source)input.value=String(rgb[i]);});
+  const values=[hsv.h,hsv.s*100,hsv.v*100].map(Math.round);
+  hsvInputs.forEach((input,i)=>{if(input!==source)input.value=String(values[i]);});
+  brightness.value=String(values[2]);
+  marker.style.left=(50+50*hsv.s*Math.sin(angle))+'%';marker.style.top=(50-50*hsv.s*Math.cos(angle))+'%';
+  wheel.style.setProperty('--case-shade',String(1-hsv.v));preview.style.color=background?(other?.value??'#FFFFFF'):color;
+  for(const {ctx,glyph,index} of icons){
+   ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
+   ctx.fillStyle=preview.style.color;
+   glyph.forEach((row,y)=>{for(let x=0;x<row.length;x++){ctx.globalAlpha=index===2?Number(row[x])/3:Number(row[x]==='#');if(ctx.globalAlpha)ctx.fillRect(x,y,1,1);}});
+  }
+  preview.style.backgroundColor=background?color:(other?.value??'#0B609E');
+ }
+ function setRgb(next,source){
+  rgb=next;hsv=rgbToHsv(rgb,hsv.h);useDefault=false;update(source);
+ }
+ function setHsv(next,source){
+  hsv=next;rgb=hsvToRgb(hsv);useDefault=false;update(source);
+ }
+ hex.addEventListener('input',()=>{
+  const color=caseTextRgb('#'+hex.value.replace(/^#/,''));if(color)setRgb(color,hex);else hex.setCustomValidity(t('caseText.color.invalidHex'));
+ });
+ rgbInputs.forEach((input,i)=>input.addEventListener('input',()=>{
+  if(input.value!==''&&input.validity.valid){const next=[...rgb];next[i]=input.valueAsNumber;setRgb(next,input);}
+ }));
+ hsvInputs.forEach((input,i)=>input.addEventListener('input',()=>{
+  if(input.value!==''&&input.validity.valid)setHsv({...hsv,[['h','s','v'][i]]:input.valueAsNumber/(i?100:1)},input);
+ }));
+ brightness.addEventListener('input',()=>setHsv({...hsv,v:brightness.valueAsNumber/100},brightness));
+ const pick=event=>{
+  const rect=wheel.getBoundingClientRect(),x=2*(event.clientX-rect.left)/rect.width-1,y=2*(event.clientY-rect.top)/rect.height-1;
+  setHsv({...hsv,h:(Math.atan2(x,-y)*180/Math.PI+360)%360,s:Math.min(1,Math.hypot(x,y))});
+ };
+ wheel.addEventListener('pointerdown',event=>{if(event.button!==0||!event.isPrimary)return;wheel.setPointerCapture(event.pointerId);pick(event);});
+ wheel.addEventListener('pointermove',event=>{if(wheel.hasPointerCapture(event.pointerId))pick(event);});
+ for(const code of swatches){
+  const b=button('',()=>setRgb(caseTextRgb('#'+code)));b.style.backgroundColor='#'+code;b.setAttribute('aria-label','#'+code);b.title='#'+code;palette.append(b);
+ }
+ const form=el('form'),actions=el('div'),error=el('div');error.setAttribute('role','alert');
+ const reset=button(t('caseText.color.default'),()=>{setRgb(defaultRgb);useDefault=true;});
+ const cancel=button(t('localFiles.action.cancel'),()=>dialog.close()),ok=el('button',t('caseText.color.ok'));
+ ok.type='submit';actions.className='case-color-actions';actions.append(reset,cancel,ok);
+ for(const input of [...rgbInputs,...hsvInputs,hex])input.required=true;
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(ok.disabled)return;ok.disabled=true;
+  try{await setting.set(useDefault?null:hexOf(rgb));dialog.close();}
+  catch{error.textContent=t('caseText.color.saveError');ok.disabled=false;}
+ });
+ visual.append(wheel,palette,preview);controls.append(visual,fields);form.append(controls,error,actions);
+ dialog.append(el('h2',title),form);dialog.addEventListener('keydown',event=>event.stopPropagation());
+ dialog.addEventListener('close',()=>{dialog.remove();if(opener.isConnected)opener.focus();},{once:true});
+ opener.parentElement.append(dialog);update();dialog.showModal();hex.focus();hex.select();
+}

@@ -878,6 +878,16 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
+                elif (prepared_runtime is None and web_root == WEB_ROOT and
+                      re.fullmatch(r"/(?:petz/(?:[a-zA-Z0-9_-]+/)*|shared/)[a-zA-Z0-9_-]+\.js", parsed.path)):
+                    # Source edits can introduce imports after STATIC was indexed at startup.
+                    folder, name = parsed.path[1:].rsplit("/", 1)
+                    directory = (web_root / folder).resolve()
+                    target = listed_file(directory, name) if directory.is_relative_to(web_root / folder.split("/")[0]) else None
+                    if target is None:
+                        self.send_json(404, {"error": "Not found"})
+                    else:
+                        self.send_file(target, JAVASCRIPT)
                 elif parsed.path == "/api/rehoming/pets":
                     try:
                         if parsed.query:

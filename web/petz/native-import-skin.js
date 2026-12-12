@@ -33,7 +33,7 @@ export function createNativeImportSkin(world){
    const captured=s.field3c24;if(frames.find(captured,name)>=0)frames.select(captured,frames.find(captured,name));
    frames.namedRectangle(s.field3c24,rect,name);const center=invoke(actor,0x34,point),x=(center.field0-Math.trunc(((rect.field8+rect.field0)|0)/2))|0,y=(center.field4-Math.trunc(((rect.fieldc+rect.field4)|0)/2))|0;
    rect.field0=(rect.field0+x)|0;rect.field8=(rect.field8+x)|0;rect.field4=(rect.field4+y)|0;rect.fieldc=(rect.fieldc+y)|0;
-   invoke(actor,0x2c,rect);invoke(actor,0x4c,1);heap.releaseStackStorage(raw);return true;
+   invoke(actor,0x2c,rect);s.flag43a8=1;s.flag3bcc=1;invoke(actor,0x4c,1);heap.releaseStackStorage(raw);return true;
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(!nil(pending))call('freeNativePetConstruction',pending);heap.releaseStackStorage(raw);}throw error;}
  }
  function* open(){

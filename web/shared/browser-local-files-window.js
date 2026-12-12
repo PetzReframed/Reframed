@@ -73,7 +73,7 @@ export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
 // A size as the window says it: KB below 1 MiB (at least 1 for a file, which is never empty), MB with one decimal below
 // 1 GiB, and GB with one decimal from there, which no file comes near and a browser's quota does.
 export const localFilesSize=(t,n)=>n<MiB?t('localFiles.size.kb',{size:n>0?Math.max(1,Math.round(n/1024)):0}):n<GiB?t('localFiles.size.mb',{size:(n/MiB).toFixed(1)}):t('localFiles.size.gb',{size:(n/GiB).toFixed(1)});
-export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,folderActions=[],topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -100,6 +100,10 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click()),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
   fileInput.addEventListener('change',()=>{const files=[...(fileInput.files??[])];fileInput.value='';if(files.length&&alive())void add(files);});
   const toolbar=row(uploadButton,downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
+  const folderButtons=folderActions.map(action=>{
+   const control=button(action.label,()=>action.open(control),()=>p.folder===action.folder&&(!action.allowed||action.allowed()));
+   toolbar.append(control);return control;
+  });
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
   // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
   // show() leaves one of them visible. lines(): a fixed number of text lines, scrolling inside.
@@ -232,6 +236,7 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   async function save(){const entry=chosen();if(!entry?.key||typeof download!=='function'||hooks.downloads?.(p.folder)===false)return;await run(async()=>{const file=await hooks.read(entry);if(!file)throw new LocalFileError('missing');download({name:file.name,bytes:file.bytes});return file.done??t('localFiles.done.downloaded',{name:file.name});});if(alive())focusList();}
   function render(){
    if(!alive())return;
+   folderButtons.forEach((control,i)=>{control.hidden=p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),rows=hooks.entries(p.folder);
    if(!rows.some(e=>e.id===p.chosen))p.chosen=null;
    const listTop=p.scrollTo?.list??list.scrollTop,foldersTop=p.scrollTo?.folders??folders.scrollTop; //scrollTo: where a reopened window's lists were

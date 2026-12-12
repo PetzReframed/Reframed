@@ -139,6 +139,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
  function allowsCommand(hwnd,id){
   if(!policy.allowed('command.'+id))return false;
   if(uiConfiguration.roomSet==='restored'&&(id===20045||id===20046)&&!['menu.options','menu.options.cleanup','command.20014'].every(policy.allowed))return false;
+  if(id===61212&&!['menu.options','menu.options.put_all_petz_away'].every(policy.allowed))return false;
   const handle=owners.get(hwnd);if(!handle)return true;
   let allowed=true;
   function visit(menu,parent,ancestors){for(const item of resources.menuItems(menu)){const row=state(item,parent),enabled=ancestors&&row.allowed;if(item.children)visit(item.children,row.key,enabled);else if(item.id===id&&!enabled)allowed=false;}}
@@ -251,7 +252,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     ['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','keybind_options','online_options'],
     ['screen_saver_options'],
     ['mods','cheat_options','debug_options'],
-    ['cleanup','cleanup_toy_closet','cleanup_clothes_closet'],
+    ['cleanup','put_all_petz_away','cleanup_toy_closet','cleanup_clothes_closet'],
    ].map(keys=>keys.flatMap(key=>{const row=items.find(node=>node.dataset.uiControl===path+'.'+key);if(!row)return [];placed.add(row);return [row];}));
    groups[0].push(...items.filter(row=>!placed.has(row)));
    for(const node of [...parent.children])node.remove();
@@ -286,7 +287,11 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    let activateSaver=null,fileExit=null;
    function rows(parent,items,parentPath,sourceMenu){
     let pendingSeparator=false,hasRow=false;
-    for(const [index,item]of(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent?[...items,BROWSER_IMPORT_PETZ_4_COMMAND]:items).entries()){
+    if(parentPath===BROWSER_IMPORT_PETZ_4_COMMAND.parent)items=[...items,BROWSER_IMPORT_PETZ_4_COMMAND];
+    if(parentPath==='menu.options'&&!originalOrder&&!idle&&!editorFileMenu&&items.some(item=>item.id===20014)){
+     items=[...items,{id:61212,text:'Put All Petz Away',displayText:i18n.t('menu.options.putAllPetzAway'),flags:0}];
+    }
+    for(const [index,item]of items.entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
      const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}

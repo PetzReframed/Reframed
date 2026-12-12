@@ -56,6 +56,11 @@ test('actual imported BMP replaces and frees the old film for all three Case siz
   assert.equal(pathOf(f),f.paths.next);assert.equal(f.s.field3c60,size);const r=rectOf(f);assert.deepEqual([Math.trunc((r[0]+r[2])/2),Math.trunc((r[1]+r[3])/2)],[200,300]);
   const frames=createNativeFilmstripFrames(f.world),name=['SizeAA','SizeBA','SizeCA'][size],expected=frames.namedRectangle(f.s.field3c24,{},name);
   assert.deepEqual([r[2]-r[0],r[3]-r[1]],[expected.field8-expected.field0,expected.fieldc-expected.field4]);
+  assert.equal(f.s.field3c24.fittedToolbar,true);
+  for(const [button,width] of [['FitButtD',39],['FitButtC',23],['FitButtF',12],['FitButtE',11]]){
+   const bounds=frames.namedRectangle(f.s.field3c24,{},button);
+   assert.equal(bounds.field8-bounds.field0,width);
+  }
   assert.equal(f.s.field3c24.field112,frames.find(f.s.field3c24,name));assert.notDeepEqual(f.heap.bytes(f.s.field3c24.field148.field84[0].field8),copy);
   const sprite=f.s.field3c24.field148.field84[0],headers=f.heap.bytes(sprite.field18),payload=f.heap.bytes(sprite.field8),start=new DataView(headers.buffer,headers.byteOffset,headers.byteLength).getUint32(12,true)+4;
   assert.equal(payload[start]&128,0);assert.deepEqual(Array.from(payload.subarray(start+1,start+4)),[31,73,119],'actual native payload contains the imported BGR pixel');
@@ -69,7 +74,7 @@ test('top-down and bottom-up imported BMPs produce identical Toy Case frames',as
   const f=await caseFixture(1,topDown);
   assert.equal(f.api.apply(f.actor,f.paths.next),true);
   const strip=f.s.field3c24,groups=strip.field148.field84.slice(0,strip.field148.field88);
-  assert.equal(strip.field14c,47);
+  assert.equal(strip.field14c,59); // 47 original frames and 12 fitted toolbar frames
   return groups.map(group=>Buffer.from(f.heap.bytes(group.field8)).toString('base64'));
  }
  const bottomUp=await frames(false);

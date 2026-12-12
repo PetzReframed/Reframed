@@ -5,6 +5,8 @@ import {runNativeTask,isNativeTaskContinuation,failNativeTaskContinuation,resolv
 import {createNativeGeneralOptions} from './native-general-options.js';
 import {createNativeScreenSaverOptions} from './native-screen-saver-options.js';
 import {desktopScreenSaverAction} from './desktop-screen-saver.js';
+import {activeRoomPetz} from './native-active-room-pets.js';
+import {createNativeActorRemoval} from './native-actor-removal.js';
 import {createNativeCaseCleanup} from './native-case-cleanup.js';
 import {createNativeAboutDialogs} from './native-about-dialogs.js';
 import {createNativeApplicationHelp} from './native-application-help.js';
@@ -62,6 +64,11 @@ export function createNativeApplicationMenuCommand(world){
   if(command===0x4e38){yield* createNativeAboutDialogs(world).about();return 1;} //404d88: DoAboutDialog 40bef0
   if(command===0x4e39){yield* createNativeAboutDialogs(world).aboutArea();return 1;} //404da2: 40c350
   if(command>=0x4e44&&command<=0x4e47||command===NATIVE_IMPORT_PETZ_4_COMMAND)return yield* createNativeImportAnyPetz(world).command(command); //the Dogz 1.0/Catz 1.0 arms, 404b4b/404c05 and the port's Petz 4 row, all return 1
+  if(command===61212){
+   const removal=createNativeActorRemoval(world);
+   for(const pet of activeRoomPetz(world))if(!pet.execution.flag1c8)removal.invoke(pet,pet.execution.field0,0x6c,1);
+   return 1;
+  }
   if(command===0x4e2e||world.restoredRoomSet&&(command===20045||command===20046)){
    // Browser confirmation precedes every effect of the original 404a2d..404aec arm.
    const ansi=text=>Uint8Array.from(text+'\0',c=>c.charCodeAt(0));

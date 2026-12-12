@@ -60,7 +60,7 @@ export function createNativeSurfaceText(world){
  // It is applied only where the platform offers setTextClip (browser-font-platform.js).
  function draw(owner,text,bounds,foreground,background,style,size,width,clip,roomTip=false){return automatic(owner,48,views=>{
   const rgb=index=>{const palette=bytes(global('global662cd8')),at=Math.imul(index,4);if(at<0||at+3>palette.length)fail('palette color index');const green=palette[at+1],red=palette[at+2],blue=palette[at];return [red,green,blue];};
-  const fg=rgb(foreground),bg=background<0?[0,0,0]:rgb(background),rect=views.record(0x20,16),s=surface(owner);
+  const fg=Array.isArray(foreground)?foreground:rgb(foreground),bg=background<0?[0,0,0]:rgb(background),rect=views.record(0x20,16),s=surface(owner);
   rect.field0=bounds.field0;rect.field4=bounds.field4;rect.fieldc=bounds.fieldc;rect.field8=bounds.field8;
   const y=s.field10,x=s.fieldc;shift(rect,x,y);
   const font={value:checkedFont(style,size,0x65a)},flags=((style&8)?1:0)|((style&16)?2:0),screen=s.flag4!==0,dc=screen?'global6626b0':'global6626b8';

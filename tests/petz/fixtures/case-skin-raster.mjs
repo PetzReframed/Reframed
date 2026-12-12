@@ -43,9 +43,9 @@ let raster;
 export function caseSkinRaster(){
  return raster??=process.env.PETZ_VERIFY_RETAIL==='1'?retailRaster():authoredRaster();
 }
-export async function setupCaseSkin(){
- const {bmp,palette}=await caseSkinRaster(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
- const files=createBrowserReadonlyFilePlatform({files:[{path:'C:\\Petz\\Skinz\\Default.bmp',bytes:bmp}]});
+export async function setupCaseSkin(raster=caseSkinRaster(),path='C:\\Petz\\Skinz\\Default.bmp'){
+ const {bmp,palette}=await raster,heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const files=createBrowserReadonlyFilePlatform({files:[{path,bytes:bmp}]});
  let progress=0;
  const world={...heap.hostServices,...files.hostServices,getShlGlobals:()=>({flag18:1,field38:'C:\\Petz'}),
   updateInitGasGuage(){progress++;},getNativeBitmapDibPalette:()=>palette,

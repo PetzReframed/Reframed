@@ -221,6 +221,8 @@ saved and closed. The next start reads it once and removes it at once.
 
 ### The folders
 
+**Button Text Color** changes Case labels and control icons. **Button Background Color** changes the button faces. Both settings apply across skins. The preview shows the colors together. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. OK applies the choice and saves it in this browser. Default restores the selected setting independently.
+
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
 single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp` and
 the skins of enabled [mod packs](../petz/interface/mods.md#options--mods) (read-only rows, "From a mod").

@@ -1,3 +1,4 @@
+import {caseControlColors} from './native-case-control-colors.js';
 // Port addition: more pets out than the Case's two
 // slots. Petz 5's Case (Sprite_Case) has exactly two pet slots: SpriteReferences
 // +3d98/+3da8 (targets +3da4/+3db4), roster indices +3db8/+3dbc, the selected
@@ -106,9 +107,9 @@ export function createNativeCaseSlots(world,max){
   return false;
  }
  // Nearest game-palette entries (662cd8, BGRA) to the Case button colours.
- function palette(){
+ function palette(colors){
   const table=world.global662cd8;if(!(table instanceof Uint8Array)||table.length<1024)return null;const out={};
-  for(const[name,[r,g,b]]of Object.entries(COLORS)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
+  for(const[name,[r,g,b]]of Object.entries(colors)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
   return out;
  }
  // Case drawing (4e40e0), after its buttons: both arrows into the destination (the world's 24-bit
@@ -119,7 +120,7 @@ export function createNativeCaseSlots(world,max){
  function draw(actor,destination,clip){
   const s=exec(actor);if(!shown(s))return;
   const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
-  const colors=bits===8?palette():COLORS;if(!colors)return;
+  const rgb=caseControlColors(world,COLORS),colors=bits===8?palette(rgb):rgb;if(!colors)return;
   const bounds=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),pixels=t.lock(destination),bytes=bits>>3;
   const width=(bounds.field8-bounds.field0)|0,height=(bounds.fieldc-bounds.field4)|0;
   let left,right,top,bottom,read=false;

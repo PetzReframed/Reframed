@@ -141,6 +141,24 @@ test('both room sets show one localized Cleanup command with shared visibility a
  }
  api.hostServices.destroyMenu(handle);
 });
+test('Put All Petz Away follows Cleanup and dispatches independently in both room sets',async t=>{
+ const {api,handle}=await menuResourceFixture(t),key='menu.options.put_all_petz_away';
+ for(const roomSet of [undefined,'restored'])for(const policy of [{},{hidden:['menu.options.cleanup']},{disabled:[key]},{hidden:[key]}]){
+  const f=fixture(),sent=[];f.binding.dispose();
+  const hwnd={},platform=createBrowserApplicationMenuPlatform(api,{uiConfiguration:{roomSet,...policy},sendMessage:(...args)=>sent.push(args)});
+  const binding=platform.attachMenu(handle,f.root,hwnd);
+  f.root.children.find(n=>n.dataset.uiControl==='menu.options').fire('click');
+  const rows=f.panel().children,row=rows.find(n=>n.dataset.uiControl===key);
+  if(policy.hidden?.includes(key)){assert.equal(row,undefined);assert.equal(platform.allowsCommand(hwnd,61212),false);}
+  else{
+   if(!policy.hidden)assert.equal(rows[rows.indexOf(row)-1].dataset.uiControl,'menu.options.cleanup');
+   assert.equal(row.disabled,Boolean(policy.disabled));row.fire('click');
+   assert.deepEqual(sent.filter(([,m])=>m===0x111).map(r=>r.slice(1)),policy.disabled?[]:[[0x111,61212,0]]);
+  }
+  binding.dispose();
+ }
+ api.hostServices.destroyMenu(handle);
+});
 // The installed game's window, of either game, has __REFRAMED_DESKTOP__ (desktop/src/main.rs), whose navigation handler
 // hands these three addresses to the system browser.
 test('Petz Web opens the three community sites in the browser or desktop handler',async t=>{

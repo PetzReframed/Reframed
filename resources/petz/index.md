@@ -510,6 +510,8 @@ Written by `python -m tools.petz.assets extract`. Paths are relative to `resourc
 | `links/pfmpetz.url` | `Resource/Online/pfmpetz.url` | installation | 46 |
 | `links/pfmtoys.url` | `Resource/Online/pfmtoys.url` | installation | 51 |
 | `skins/Default.jxl` | `Skinz/Default.bmp` | installation | 1440056 |
+| `skins/Mythos Case.jxl` | `Skinz/Mythos Case.bmp` | installation | 1440056 |
+| `skins/Travel.jxl` | `Skinz/Travel.bmp` | installation | 1440056 |
 | `songs/Blinky.flac` | `Resource/Songz/Blinky.wav` | installation | 216940 |
 | `songs/Calypso.flac` (same bytes as `sounds/editor/Calypso.flac`) | `Resource/Songz/Calypso.wav` | installation | 192520 |
 | `songs/Circus.flac` | `Resource/Songz/Circus.wav` | installation | 278956 |

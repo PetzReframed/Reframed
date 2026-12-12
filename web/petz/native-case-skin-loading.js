@@ -1,3 +1,4 @@
+import {caseCameraFrames} from './native-case-control-colors.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
@@ -57,6 +58,16 @@ export const NATIVE_CASE_SKIN_CROPS=Object.freeze([
  Object.freeze(["ButtIconB", 212, 466, 232, 488, 192, 374, 2]),
  Object.freeze(["ButtIconB", 240, 466, 261, 488, 220, 374, 3]),
 ]);
+// The template reserves 85 pixels for the expanded toolbar. Trim the side
+// padding of its four cells once, retaining the untrimmed tiny-case frames.
+const toolbarWidths={ButtD:39,ButtC:23,ButtF:12,ButtE:11};
+function appendFittedToolbar(frames,strip){
+ for(const [name,left,top,right,bottom,anchorX,anchorY,mode] of NATIVE_CASE_SKIN_CROPS){
+  const width=toolbarWidths[name];if(!width)continue;
+  const inset=Math.max(0,Math.floor((right-left-width)/2));
+  frames.append(strip,'Fit'+name,left+inset,top,Math.min(right,left+inset+width),bottom,anchorX+inset,anchorY,mode);
+ }
+}
 export function createNativeCaseSkinLoading(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Case skin loading requires ${n}.`);return world[n](...a);},nil=x=>x===null||x===0;
  const memory=createNativeRawMemory(world),loading=createNativeMemoryLoading(world),destruction=createNativeMemoryDestruction(world),dibs=createNativeTextureDib(world),sprites=createNativeSpriteLoading(world),stacks=createNativeStackDestruction(world),frames=createNativeCaseSkinFrames(world);
@@ -78,7 +89,10 @@ export function createNativeCaseSkinLoading(world){
     if(b.length>=54+800*600*3){const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
      const height=d.getInt32(22,true);
      bottomUp=height>0;
-     if(d.getUint16(0,true)===0x4d42&&d.getUint32(10,true)===54&&d.getUint32(14,true)===40&&d.getInt32(18,true)===800&&Math.abs(height)===600&&d.getUint16(26,true)===1&&d.getUint16(28,true)===24&&d.getUint32(30,true)===0)ok=dibs.load(strip.field11c,locked,1,0);
+     if(d.getUint16(0,true)===0x4d42&&d.getUint32(10,true)===54&&d.getUint32(14,true)===40&&d.getInt32(18,true)===800&&Math.abs(height)===600&&d.getUint16(26,true)===1&&d.getUint16(28,true)===24&&d.getUint32(30,true)===0){
+      ok=dibs.load(strip.field11c,locked,1,0);
+      if(ok)strip.cameraFrames=caseCameraFrames(b,bottomUp);
+     }
     }
     memory.unlock(temporary);if(ok){strip.fieldc=2;strip.field110=1;}
    }
@@ -88,6 +102,10 @@ export function createNativeCaseSkinLoading(world){
    // Fields144/14c are shared Filmstrip subclass storage, outside DIB11c.
    if(!Object.hasOwn(strip,'field144')){Object.defineProperty(strip,'field144',{get:()=>heap.readPointer(strip,0x144),set:x=>heap.writePointer(strip,0x144,x)});Object.defineProperty(strip,'field14c',{get:()=>new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset).getInt32(0x14c,true),set:x=>new DataView(heap.bytes(strip).buffer,heap.bytes(strip).byteOffset).setInt32(0x14c,x,true)});}
    strip.field14c=0;for(const crop of NATIVE_CASE_SKIN_CROPS)frames.append(strip,...crop);
+   const pathBytes=typeof path==='string'?null:(nativeRuntimeMemoryFor(path)?.bytes(path)??path);
+   const skinPath=pathBytes?new TextDecoder('windows-1252').decode(pathBytes.subarray(0,pathBytes.includes(0)?pathBytes.indexOf(0):pathBytes.length)):path.split('\0')[0];
+   strip.fittedToolbar=!/^(?:(?:c:[\\/]petz)?[\\/]?skinz[\\/])?default\.bmp$/i.test(skinPath);
+   if(strip.fittedToolbar)appendFittedToolbar(frames,strip);
    if(!nil(strip.field114)){stacks.deleteStack(strip.field114,1);strip.field114=null;}
    const allocated=call('allocateNativePetConstruction',0xa4);if(nil(allocated)){const state=call('getRawMemoryErrorState');state.parameter='164';state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Case skin allocation failed'),{nativeCode:state.code});}heap.bytes(allocated).fill(0);
    const construction=createNativeAlpoInitialization(null,world);let auxiliary;

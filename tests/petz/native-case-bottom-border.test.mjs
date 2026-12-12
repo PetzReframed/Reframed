@@ -1,13 +1,14 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {setupCaseSkin as setup} from './fixtures/case-skin-raster.mjs';
+import {caseSkinRaster,setupCaseSkin as setup} from './fixtures/case-skin-raster.mjs';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 
 import {createNativeCaseConstruction} from '../../web/petz/native-case-construction.js';
 import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
 import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
-for(const size of [0,1])test('actual skin leaves no old blue strip below the joined bottom border; size '+size,async()=>{
-  const f=await setup();f.api.load(f.strip,'\\Skinz\\default.bmp');
+for(const custom of [false,true])for(const size of [0,1])test('Case panel borders and dirty repaint, '+(custom?'custom':'stock')+' skin, size '+size,async()=>{
+  const path=custom?'C:\\Uploads\\Case.bmp':'C:\\Petz\\Skinz\\Default.bmp';
+  const f=await setup(caseSkinRaster(),path);assert.equal(f.api.load(f.strip,path),true);
   const w=f.world,width=400,height=300,pixels=new Uint8Array(width*height*3),surface={};
   Object.assign(w,{nextRandom:()=>0,getNativeCaseGeometryStackBytes:n=>new Uint8Array(n),getNativeCaseDrawingStackBytes:(_a,n)=>new Uint8Array(n),getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:width,fieldc:height}),getNativeTextureStride:()=>width*3,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>pixels,unlockNativeTexturePixels(){},castNativeTextureSpriteSurface:s=>s,global6626a8:null,getPaletteEntries(){},translateNativeCaseLabel47b0a0(){},measureNativeCaseText4405d0:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:1,fieldc:1}),drawNativeCaseText440040(){}});
   const a=createNativeCaseConstruction(w).construct(w.allocateNativePetConstruction(0x43bc)),s=a.execution,v=createNativeHeapRecordViews(f.heap,a),frames=createNativeFilmstripFrames(w);
@@ -17,17 +18,40 @@ for(const size of [0,1])test('actual skin leaves no old blue strip below the joi
   s.field3dc4=null;s.field3678=null;s.field3e10=0;s.field3e00=0;s.field3dcc=0;s.field3430.flag8=0;s.flag43a8=0;
   createNativeCaseGeometry(w).update(a,1);
   for(let i=0;i<10;i++)s['flag'+(0x3e30+i).toString(16)]=[0,1,2,3,5,6].includes(i)?1:0;
+  const labels=[];
+  w.nativeCaseTextRgb=[43,105,207];
+  w.drawNativeCaseText440040=(_surface,text,_bounds,color)=>labels.push([String.fromCharCode(...text.slice(0,text.indexOf(0))),color]);
   createNativeCaseDrawing(w).draw(a,bounds,bounds,surface,0);
+  assert.deepEqual(labels,[['Pick A Pet',w.nativeCaseTextRgb],['Pick A Pet',w.nativeCaseTextRgb],['Go To',w.nativeCaseTextRgb]]);
   const bottom=v.record(0x3c84,16).fieldc,read=(x,y)=>Array.from(pixels.subarray(((height-1-y)*width+x)*3,((height-1-y)*width+x)*3+3));
   const yellow=read(70,134);
   for(let y=bottom;y<bottom+4;y++)for(let x=30;x<138;x++)assert.deepEqual(read(x,y),yellow,'old row strip or unintended paint below border at '+x+','+y);
+  w.nativeCaseBackgroundRgb=[74,45,62];
+  createNativeCaseDrawing(w).draw(a,bounds,bounds,surface,0);
+  const face=[62,45,74],ink=[207,105,43];
+  for(const pressed of [0,1]){
+   s.field3d44=pressed;s.field3d50=pressed;s.field3d54=2+pressed;
+   createNativeCaseDrawing(w).draw(a,bounds,bounds,surface,0);
+   for(const i of [5,6]){
+    const cell=v.record(0x3c74+i*16,16);let dots=0;
+    for(let y=cell.field4;y<cell.fieldc;y++)for(let x=cell.field0;x<cell.field8;x++){
+     if(!read(x,y).every((n,k)=>n===ink[k]))continue;
+     assert.ok(x>cell.field0+1&&x<cell.field8-2&&y>cell.field4+1&&y<cell.fieldc-2);
+     dots++;
+    }
+    assert.equal(dots,i===6?16:25,'complete button glyph '+i);
+   }
+  }
+  assert.deepEqual(read(v.record(0x3c74,16).field0+3,v.record(0x3c74,16).field4+4),face);
   const full=pixels.slice();
   createNativeCaseDrawing(w).draw(a,{field0:31,field4:70,field8:35,fieldc:74},bounds,surface,0);
   assert.deepEqual(pixels,full,'partial native body repaint restores identical joined grid and leaves lower body unchanged');
   // The normal body bakes its blue panel from row 44; the open body from row 45. Nothing of it may show over the block.
   const top=v.record(0x3ca4,16).field4,left=v.record(0x3ca4,16).field0,right=v.record(0x3cc4,16).field8,edge=read(left,top);
   for(let x=left;x<right;x++){assert.deepEqual(read(x,top),edge,'joined top border at '+x);for(let y=top-4;y<top;y++){const[blue,,red]=read(x,y);assert.ok(red>blue+60,'old panel row above border at '+x+','+y);}}
-  assert.equal(top-bounds.field4,44);
+  assert.equal(top-bounds.field4,custom&&size===1?45:44);
+  assert.equal(right-left,custom?85:108);
+  if(custom)assert.equal(left-bounds.field0,21);
   // Occupied selector rows are two joined cells: icon and editable pet label.
   // Exercise the real skin/raster path, not a hand-built grid input.
   w.invokeNativeCaseButtonTargetVirtual=()=>0;

@@ -202,7 +202,8 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 
 The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
 Behavior Options, Mutation Options, Keybind Options and Online Options together, in that order. Screen Saver
-Options has its own group, Mods, Cheat Options and Debug Options follow, and Cleanup is last
+Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
+Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
 (`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
 contain visible rows.
 This ordering affects presentation only: native menu positions, command IDs,
@@ -1057,6 +1058,8 @@ choices take precedence. Runtime reads use cached policy; page changes reach
 the main or worker application through its command boundary.
 
 ## File > Select Skinz
+
+Choose Default, Travel or Mythos Case from the installed skins, or browse for a custom bitmap. The open and folded upright Case fit the controls inside the original 85-pixel panel on custom skins.
 
 The original's **Select Skinz...** puts an imported bitmap on the Case (the
 suitcase). In the port the Case's skin is chosen in

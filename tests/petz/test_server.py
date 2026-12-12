@@ -84,6 +84,16 @@ class TestStore:
 
 
 class ServerTests(unittest.TestCase):
+    def test_source_modules_added_after_the_route_index_load(self):
+        with patch.dict(STATIC):
+            for route in ("/petz/native-application-page.js", "/shared/browser-application-menu-platform.js"):
+                del STATIC[route]
+                with self.subTest(route=route), self.fetch(route) as response:
+                    self.assertEqual(response.headers.get_content_type(), "text/javascript")
+                    self.assertEqual(response.read(), (WEB_ROOT / route[1:]).read_bytes())
+            with self.fetch("/petz/module-that-does-not-exist.js") as response:
+                self.assertEqual(response.status, 404)
+
     def test_desktop_area_modules_are_served_to_game_startup(self):
         for name in ('desktop-screen-saver', 'desktop-showcase-storage', 'native-desktop-area', 'native-screen-saver-area'):
             path = f'petz/{name}.js'

@@ -1,3 +1,4 @@
+import {caseControlColors} from './native-case-control-colors.js';
 // Port addition: a name search for the open Case
 // (suitcase) inventory. Petz 5 has none. While the inventory is open (Case
 // +3c60 = 1) a magnifier button in the Case's button style follows the Case;
@@ -113,21 +114,33 @@ export function createNativeCaseSearch(world,{show=()=>{},hide=()=>{},place=()=>
 const ROW=23,BUTTON=20,GAP=2,FILL=0x0b609e,RIM=0x58c2f3,SHADE=0x0d2f3f,css=colour=>'#'+colour.toString(16).padStart(6,'0'),BLUE=css(FILL),EDGE=`1px solid ${css(RIM)}`;
 // A white pixel glyph with its shadow one pixel right and down: the box shadows of a
 // 1-pixel span (the page's content policy allows no data: images).
-const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px #fff`);shade.push(`${x+1}px ${y+1}px ${css(SHADE)}`);}});return white.concat(shade).join(',');};
+const glyph=rows=>{const white=[],shade=[];rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X'){white.push(`${x}px ${y}px var(--case-ink,#fff)`);shade.push(`${x+1}px ${y+1}px var(--case-shadow,${css(SHADE)})`);}});return white.concat(shade).join(',');};
 const MAGNIFIER_ROWS=['..XXXX......','.XXXXXX.....','XXX..XXX....','XX....XX....','XX....XX....','XXX..XXX....','.XXXXXXX....','..XXXXXXX...','.......XXX..','........XXX.','.........XXX'];
 const MAGNIFIER=glyph(MAGNIFIER_ROWS);
 const CLEAR=glyph(['XX...XX','XXX.XXX','.XXXXX.','..XXX..','.XXXXX.','XXX.XXX','XX...XX']);
 // The magnifier's or the gear's picture in the Case's picture (browser-case-controls.js): BUTTON × ROW pixels, rows
 // top-down, BGR. The fill with the edge colour along the top row and the left column, and the glyph 4 pixels in and
 // 6 down, white over its shadow one pixel right and down, as in the search field.
-function buttonPicture(rows){
+function buttonPicture(rows,colors){
+ const packed=([r,g,b])=>(r<<16)|(g<<8)|b;
+ const fill=packed(colors.fill),edge=packed(colors.edge),shadow=packed(colors.shadow),ink=packed(colors.glyph);
  const picture=new Uint8Array(BUTTON*ROW*3),put=(x,y,colour)=>picture.set([colour&255,(colour>>8)&255,colour>>16],(y*BUTTON+x)*3);
- for(let y=0;y<ROW;y++)for(let x=0;x<BUTTON;x++)put(x,y,x===0||y===0?RIM:FILL);
- for(const [d,colour]of[[1,SHADE],[0,0xffffff]])rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X')put(4+x+d,6+y+d,colour);});
+ for(let y=0;y<ROW;y++)for(let x=0;x<BUTTON;x++)put(x,y,x===0||y===0?edge:fill);
+ for(const [d,colour]of[[1,shadow],[0,ink]])rows.forEach((r,y)=>{for(let x=0;x<r.length;x++)if(r[x]==='X')put(4+x+d,6+y+d,colour);});
  return picture;
 }
 // The gear's glyph is both games' (shared/browser-menu-bar-gear.js): Oddballz's Shelf draws it too.
-const MAGNIFIER_PICTURE=buttonPicture(MAGNIFIER_ROWS),GEAR_PICTURE=buttonPicture(BROWSER_GEAR_GLYPH);
+const buttonDefaults={fill:[11,96,158],edge:[88,194,243],glyph:[255,255,255],shadow:[13,47,63]};
+function casePicture(world,rows){
+ let front,back,picture;
+ return ()=>{
+  if(!picture||front!==world.nativeCaseTextRgb||back!==world.nativeCaseBackgroundRgb){
+   front=world.nativeCaseTextRgb;back=world.nativeCaseBackgroundRgb;
+   picture=buttonPicture(rows,caseControlColors(world,buttonDefaults));
+  }
+  return picture;
+ };
+}
 const caseButtonLeft=gridRight=>gridRight+4;
 const flat={position:'absolute',boxSizing:'border-box',margin:'0',background:BLUE,borderTop:EDGE,borderLeft:EDGE,borderRight:'0',borderBottom:'0',borderRadius:'0',outline:'none',pointerEvents:'auto'};
 const icon=(doc,shadow,left,top)=>{const i=doc.createElement('span');Object.assign(i.style,{position:'absolute',left:`${left}px`,top:`${top}px`,width:'1px',height:'1px',pointerEvents:'none',boxShadow:shadow});return i;};
@@ -151,7 +164,7 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   button.style.top='0';policy.apply(button,'case.search');
   field=doc.createElement('div');field.dataset.caseSearchField='true';Object.assign(field.style,{position:'absolute',left:'0',top:'0',height:`${ROW}px`,pointerEvents:'none'});
   edit=doc.createElement('input');edit.type='text';edit.spellcheck=false;edit.autocomplete='off';edit.setAttribute('aria-label',findLabel);
-  Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',color:'#fff',caretColor:'#fff',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
+  Object.assign(edit.style,flat,{left:'0',top:'0',width:'100%',height:'100%',padding:'0 18px 0 19px',background:'var(--case-fill,'+BLUE+')',borderColor:'var(--case-edge,'+css(RIM)+')',color:'var(--case-ink,#fff)',caretColor:'var(--case-ink,#fff)',font:'700 12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif'});
   const clear=doc.createElement('button');clear.type='button';clear.dataset.caseSearchClear='true';clear.setAttribute('aria-label',labels.t('caseSearch.clear'));
   Object.assign(clear.style,{position:'absolute',right:'0',top:'0',width:'17px',height:'100%',margin:'0',padding:'0',border:'0',outline:'none',background:'transparent',pointerEvents:'auto'});clear.appendChild(icon(doc,CLEAR,4,7));
   edit.addEventListener('input',()=>search.setText(edit.value));
@@ -174,7 +187,14 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  // picture is in the game picture, which 43e770 shades itself.
  const noStyles=Object.freeze([]);
  let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
+ let fieldInk,fieldFill;
  function shadeStyles(styles){
+  if(fieldInk!==world.nativeCaseTextRgb||fieldFill!==world.nativeCaseBackgroundRgb){
+   fieldInk=world.nativeCaseTextRgb;fieldFill=world.nativeCaseBackgroundRgb;
+   const colors=caseControlColors(world,buttonDefaults);
+   for(const [key,rgb] of Object.entries({ink:colors.glyph,fill:colors.fill,edge:colors.edge,shadow:colors.shadow}))
+    field.style.setProperty('--case-'+key,'rgb('+rgb.join(',')+')');
+  }
   const f=filterFor(search.level());
   if(f===applied)return styles??noStyles;
   applied=f;styles??=[];styles.push([field,'filter',f]);return styles;
@@ -196,7 +216,8 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
   },
  });
  // The magnifier's picture, on the Case this search was placed on; its button takes the pointer where the frame shows it.
- browserCaseControls(world).add({picture:MAGNIFIER_PICTURE,area:actor=>root&&!hiddenNow&&placedActor===actor?[buttonLeft,y,buttonLeft+BUTTON,y+ROW]:null,
+ const picture=casePicture(world,MAGNIFIER_ROWS);
+ browserCaseControls(world).add({get picture(){return picture();},area:actor=>root&&!hiddenNow&&placedActor===actor?[buttonLeft,y,buttonLeft+BUTTON,y+ROW]:null,
   covered(path){overlay({seq:++seq,element:root,x,y,hidden:hiddenNow,actor:placedActor,styles:[[button,'clipPath',path]]});}});
  world.nativeCaseSearch=search;return search;
 }
@@ -208,7 +229,8 @@ export function createBrowserCaseMenuToggle(world,{client,button,overlay}){
  let root,gear,actor=null,x=0,y=0,seq=0,seen=false;
  function publish(styles=[]){overlay({seq:++seq,element:root,x,y,actor,hidden:actor===null,styles});}
  function close(){if(actor){actor=null;publish();}}
- browserCaseControls(world).add({picture:GEAR_PICTURE,area:a=>a===actor?[x,y,x+BUTTON,y+ROW]:null,covered:path=>publish([[gear,'clipPath',path]])});
+ const picture=casePicture(world,BROWSER_GEAR_GLYPH);
+ browserCaseControls(world).add({get picture(){return picture();},area:a=>a===actor?[x,y,x+BUTTON,y+ROW]:null,covered:path=>publish([[gear,'clipPath',path]])});
  return{
   input(){seen=true;},
   endUpdate(){if(!seen)close();seen=false;},

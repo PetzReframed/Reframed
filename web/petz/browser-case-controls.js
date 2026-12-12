@@ -87,7 +87,7 @@ export function createBrowserCaseControls(world){
   }finally{if(view)textures.unlock(destination);}
   for(const c of changed)c.covered(c.path);
  }
- function add(control){controls.push({area:control.area,picture:control.picture??null,covered:control.covered,kept:null,path:''});}
+ function add(control){controls.push({area:control.area,get picture(){return control.picture??null;},covered:control.covered,kept:null,path:''});}
  return{add,painted,composing,composed};
 }
 // The shown pixels of a control (rows top-down) as a CSS clip-path in its own pixels: none ('') when all of them

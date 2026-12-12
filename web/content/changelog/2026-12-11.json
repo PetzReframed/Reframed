@@ -1,6 +1,18 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Choose Put All Petz Away under Options to return every pet you have out in the current room to the Carrying Case."
+    },
+    {
+      "type": "add",
+      "message": "Choose separate colors for the Carrying Case button backgrounds and their text and icons in File > Local Files > Skinz. The smaller Go To label and crisp camera and arrow icons fit the narrow skin buttons."
+    },
+    {
+      "type": "fix",
+      "message": "Choose the original Travel and Mythos Case skins alongside Default. Carrying Case buttons and their click targets fit the custom skin’s original panel."
+    },
+    {
       "type": "fix",
       "message": "Room tips appear without flashing and stay on screen longer. Their white letters have a dark outline like Petz name tags so they stay readable over patterned floors."
     },

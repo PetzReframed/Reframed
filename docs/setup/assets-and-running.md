@@ -747,3 +747,7 @@ removed resource bytes changed every later part; with one byte file per
 module it changes that module's file.
 Conversion and preparation happen before deployment; simulation, rendering,
 audio and input belong to the browser runtime.
+
+## Bugs
+
+- [New source modules unavailable until restart](bugs/port/new-source-modules-unavailable.md)
