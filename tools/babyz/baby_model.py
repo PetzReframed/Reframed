@@ -17,8 +17,8 @@ import json
 import os
 from pathlib import Path
 
-from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections,
-                                move_specs, numbers, project_ball_specs)
+from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
+                                eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.doll_model import model_ball, model_line
 from tools.babyz.entry_animation import entry_animation
@@ -26,7 +26,7 @@ from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
 from tools.babyz.pose_preview import moved_pose_balls
-from tools.babyz.pose_tears import attached_position, default_attachments
+from tools.babyz.pose_tears import AFTER_TILT_BASE, attached_position, default_attachments
 
 
 def baby_form(module: PeFile, colors: list[str], poses: list[dict]) -> tuple[dict, list[dict]]:
@@ -107,7 +107,11 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict]) -> tuple[dic
     if "eyes" in appearance or "eyes" in master:
         specs = eye_specs(master, appearance, [{"colorIndex": int(row[0])} for row in materials], colors)
         eyes = [{"eye": specs[side]["ball"], "iris": specs[side]["iris"]} for side in ("right", "left")]
-    return {"name": "CU", "palette": list(colors), "roll": 0, "scales": default_scale_specs(master),
+    # The after-tilt's facer is key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
+    # VA 0x486fa7). The renderer reads its frame angles from each frame.
+    facer = _key_ball_references(master, appearance, count, (12,), "after-tilt facer")[0]
+    return {"name": "CU", "palette": list(colors), "roll": 0,
+            "actorTilt": {"base": AFTER_TILT_BASE, "referenceBall": facer}, "scales": default_scale_specs(master),
             "drawSmallBalls": draw_small_balls(master), "drawLinesBeforeBalls": bool(rows and numbers(before[0])[0]),
             "balls": balls or [], "lines": lines, "paintBalls": [], "textures": [], "polygons": polygons, "eyes": eyes,
             "baseBallCount": count, "addedGroups": groups}, frames

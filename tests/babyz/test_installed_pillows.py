@@ -83,8 +83,14 @@ EXE_CODE = (
                "ffff905c020000c745f000000000"),
     # After the loop the toy's own release (slot +0x254).
     (0x640c83, "ff9054020000"),
-    # Oberon::Run sorts the room's sprites with Host::FixZOrder(false) in every run.
+    # Oberon::Run sorts the room's sprites with Host::FixZOrder(false) in every run, which compares two neighbours only
+    # where one of them has byte 0x4404 set or their rectangles do not overlap.
     (0x5f32f8, "e8182dffff"),
+    (0x5e6131, "8b450825ff00000085c00f85bb0000008b4dd08a91044400008855b08b45b025ff00000085c00f859f0000008b4df08a9104"
+               "4400008855ac8b45ac25ff00000085c00f85830000008b4df08b118b4df0ff92c40200008945a48b45d08b108b4dd0ff92c4"
+               "0200008945a88b45a88b4da48b103b51087d358b45a88b4da48b50043b510c7d278b45a88b4da48b50083b117e1a8b45a88b"
+               "4da48b500c3b51047e0cc78520ffffff00000000eb0ac78520ffffff0100000033c083bd20ffffff000f94c025ff00000085"
+               "c07571"),
     # AlpoSprite's constructor sets byte 0x3ddc.
     (0x63f0e8, "c682dc3d000001"),
     # ToySprite::InitToy sorts a toy at depth 0, and SpriteContainer::initialize_container a container at -50,000.
@@ -206,8 +212,8 @@ class InstalledPillowTests(unittest.TestCase):
         self.assertEqual((rva, len(white_code)), (blue_rva, len(blue_code)))
         self.assertEqual({0x10000000 + rva + offset: (a, b) for offset, (a, b) in enumerate(zip(white_code, blue_code))
                           if a != b}, BLUE_DIFFERENCES)
-        # The Attic's closet holds both.
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic")), ["White Pillow", "Blue Pillow"])
+        # The Attic's closet holds both, before the picture frames the pages carry from it.
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[:2], ["White Pillow", "Blue Pillow"])
 
     def test_saved_attic_keeps_the_pillows_where_the_first_fill_puts_them(self):
         game = Path(GAME_DIR)
@@ -260,13 +266,13 @@ class InstalledPillowTests(unittest.TestCase):
                     for event, call in CLOTH_LINES.items():
                         self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => {call});', html)
             with self.subTest(layout=layout):
-                self.assertIn(' data-keeps="blue-pillow,white-pillow" ', html)
+                self.assertRegex(html, r' data-keeps="[^"]*\bblue-pillow,[^"]*\bwhite-pillow\b')
                 sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
                 self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in ("cloth", "clothPickup")},
                                  {"cloth": 7, "clothPickup": 4})
                 self.assertEqual((sounds["cloth"]["contact"], sounds["clothPickup"]["pickup"]),
                                  (list(range(7)), list(range(4))))
-                self.assertIn("Drag the white pillow or the blue pillow out of the closet to take one.", html)
+                self.assertIn("Drag the white pillow, the blue pillow, ", html)
                 self.assertIn(PILLOW_INSTRUCTIONS.strip(), html)
                 carry = "Press the blue pillow or the white pillow and drag to carry it."
                 self.assertEqual(carry in html, layout == "larger")

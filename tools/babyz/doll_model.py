@@ -2,9 +2,9 @@
 (web/babyz/ball-model-drawing.mjs, babyz/doll-models.md#in-the-browser).
 
 The form holds the resting frame's ball records after ModifyRawBallzData and the added balls' attachment (position and
-frame angles), the LNZ fields the renderer reads, each texture with the palette index every pixel value takes on one
-ball color, and the palette. The browser does the rest: scale, turn, sizes, bounds, draw order and every pixel. The
-baby's frame takes the same form (tools/babyz/baby_model.py).
+frame angles), the LNZ fields the renderer reads, the after-tilt's base and facer ball, each texture with the palette
+index every pixel value takes on one ball color, and the palette. The browser does the rest: scale, turn, tilt, sizes,
+bounds, draw order and every pixel. The baby's frame takes the same form (tools/babyz/baby_model.py).
 """
 from base64 import b64encode
 from pathlib import Path
@@ -91,7 +91,7 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
         paints.append({"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
                        "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
                        "texture": texture(paint["texture"], paint["fill"]["index"])})
-    return {"name": toy, "palette": list(colors), "roll": roll, "scales": report["scales"],
-            "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
+    return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
+            "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
             "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report["restingAction"],
             "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures}

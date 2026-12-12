@@ -4,7 +4,7 @@
 // showing the baby, on authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
+import {afterTilt, drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
 import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, runPath, turnShift}
   from "../../web/babyz/live-models.mjs";
 
@@ -106,6 +106,28 @@ test("a new turn moves the model origin by the change in the frame's top-left at
   assert.deepEqual(turnShift(baby, 11, 0, 64), [-5, 0]);
   assert.deepEqual(turnShift(baby, 11, 64, 0), [5, 0]);
   assert.deepEqual(turnShift(baby, 11, 64, 64), [0, 0]);
+});
+
+test("the after-tilt turns a frame's balls in y and z after its turn and moves the origin when it changes", () => {
+  // XBallz::CalcAfterTilt (VA 0x486fa7): the base -7 less a tenth of the turn's distance from a quarter turn, -13
+  // unturned and -7 at a quarter turn, the turn taken with the heading of the facer ball's frame angles. Frame 12's
+  // facer, ball 0, is turned a quarter about the upright axis.
+  const baby = form({actorTilt: {base: -7, referenceBall: 0}});
+  baby.frames[12] = {frame: [[0, 0, 0, 0, 64, 0], [4, 0, 10, 0, 0, 0]]};
+  const model = (number, yaw) => ({...baby, frame: baby.frames[number].frame, yaw});
+  assert.deepEqual([afterTilt(model(10, 0)), afterTilt(model(10, 64)), afterTilt(model(12, 0))], [-13, -7, -7]);
+  assert.equal(afterTilt({...model(10, 0), actorTilt: undefined}), 0);
+  // The coefficients (243, -80) of -13 take ball 1 from (4, 0, 10) to (4, -4, 9), still behind ball 0.
+  const tilted = drawBabyFrame(baby, 10, null);
+  assert.deepEqual(tilted.balls, [[1, 4, -4, 5], [0, 0, 0, 5]]);
+  assert.deepEqual(tilted.bounds, [-10, -14, 14, 10]);
+  // XBallz::MoveFrameRect works the frame before out at the new frame's turn and after-tilt (VA 0x485102). Frame 11
+  // at the quarter turn and its tilt of -7 has its top-left at (-5, -10), against (-10, -12) unturned at -13.
+  assert.deepEqual(turnShift(baby, 11, 0, 64), [-5, -2]);
+  assert.deepEqual(turnShift(baby, 11, 64, 0), [5, 2]);
+  // At one turn the next frame's facer can change the tilt alone: frame 10 at -7 has its top at -12.
+  assert.deepEqual(turnShift(baby, 10, 0, 0, 12), [0, -2]);
+  assert.deepEqual(turnShift(baby, 10, 0, 0), [0, 0]);
 });
 
 test("the page draws its dolls and each live frame a place shows, carrying the order until a prepared frame", () => {

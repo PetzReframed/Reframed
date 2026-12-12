@@ -11,7 +11,7 @@ import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../share
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
 import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
   from "../shared/renderer.js";
-import {rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {nativeActorTilt, rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 const PARKED = 0x5000;
@@ -55,14 +55,24 @@ function textureSource(texture, palette) {
   return {width: texture.width, height: texture.height, data};
 }
 
+// The after-tilt of a model at its turn, `model.yaw`: XBallz::CalcAfterTilt lowers the form's base by a tenth of the
+// turn's distance from a quarter turn, the turn taken with the heading of the frame angles of the form's facer ball,
+// `actorTilt.referenceBall`, -1 for none (VA 0x486fa7). A form without `actorTilt` is drawn untilted.
+export function afterTilt(model) {
+  const {base, referenceBall} = model.actorTilt ?? {base: 0, referenceBall: -1};
+  return nativeActorTilt(base, model.yaw ?? 0, referenceBall >= 0 ? model.frame[referenceBall].slice(3) : null);
+}
+
 // The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
-// yaw, `model.yaw` in 256ths of a turn, then by its roll, and stored as signed shorts, each ball's half-width, and the
-// frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn about the upright
-// axis, at BallState offset 0x40, which sRotatePoint takes first and turns x and z with (VA 0x4e5b89, 0x486c2a); the
-// roll is its angle in x and y.
+// yaw, `model.yaw` in 256ths of a turn, then by its roll and its after-tilt, and stored as signed shorts, each ball's
+// half-width, and the frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn
+// about the upright axis, at BallState offset 0x40, which sRotatePoint takes first and turns x and z with
+// (VA 0x4e5b89, 0x486c2a); the roll is its angle in x and y. GetCartesianCoordinates keeps the after-tilt at offset
+// 0x4c and sRotatePoint turns y and z by it last (VA 0x4883fa-0x488402, 0x4885d6-0x48860d). A model given a `tilt`
+// keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3).
 export function projectBallModel(model) {
   const {balls, frame} = model;
-  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: 0};
+  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: model.tilt ?? afterTilt(model)};
   const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
     : transformNativeActorPoint(record.slice(0, 3), model.scales.points, null, actor).map(short));
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
@@ -167,7 +177,8 @@ export function drawBallModel(model, depthOrder = null) {
     const source = ball.texture === null ? null : sources[ball.texture];
     let turn = [0, 0];
     if (source) {
-      // SetBallTextureInfo turns the ball's basis by its frame angles and the sprite's turn (VA 0x48b33a).
+      // SetBallTextureInfo turns the ball's basis by its frame angles and the sprite's turn and after-tilt
+      // (VA 0x48b33a).
       const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
                                           null, null, [actor]);

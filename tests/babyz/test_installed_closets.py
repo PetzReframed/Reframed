@@ -185,7 +185,8 @@ class InstalledClosetTests(unittest.TestCase):
                 module = PeFile(self.game / "Resource/Toyz" / f"{name}.toy")
                 self.assertEqual(self.code(module, rva, len(expected) // 2).hex(), expected)
         # The Playroom's closet keeps every toy the pages carry from it, over its EntireArea frame, the food closet the
-        # Spoon and the Attic's closet the two pillows (babyz/toys.md#the-white-and-blue-pillow). The Nursery's
+        # Spoon and the Attic's closet the two pillows and the three picture frames
+        # (babyz/toys.md#the-white-and-blue-pillow, babyz/toys.md#the-yellow-red-and-blue-picture-frame). The Nursery's
         # bookshelf keeps none of them.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
@@ -193,7 +194,9 @@ class InstalledClosetTests(unittest.TestCase):
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
                 ("nursery-bookshelf", TOY_KINDS, ""),
-                ("attic-closet", TOY_KINDS, ' data-keeps="blue-pillow,white-pillow" data-drop="166,147,321,391"')):
+                ("attic-closet", TOY_KINDS,
+                 ' data-keeps="blue-picture-frame,blue-pillow,red-picture-frame,white-pillow,yellow-picture-frame" '
+                 'data-drop="166,147,321,391"')):
             with self.subTest(closet=key):
                 closet = CLOSETS[key]
                 frames = frames_of(self.room(ROOMS[key]), closet.filmstrip)

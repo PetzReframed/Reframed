@@ -93,7 +93,9 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
              "Rubber Duo Ball": "duo-ball", "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
              "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
-             "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow"}
+             "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
+             "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
+             "Blue Picture Frame": "blue-picture-frame"}
 # The folders of the shared toy list, which the original fills from the toy and clothing modules.
 FOLDERS = (("Resource/Toyz", "*.toy"), ("Resource/Clothes", "*.clo"))
 # SpriteCloset::on_depressed_up_button and on_depressed_down_button play slot 0 of SOUNDS_CASE, CaseButt01.wav, when

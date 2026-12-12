@@ -20,7 +20,7 @@ from tools.babyz.doll_model import doll_model
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
-from tools.babyz.nursery_picture import frame_photo
+from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_preview import (CRIB_FRONT, DOLLS, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset,
                                         draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
                                         first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
@@ -269,7 +269,11 @@ NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 1
 # movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
                 "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
-                "Blue Pillow": 100}
+                "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100}
+# A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
+# \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
+# Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTURE2", "Blue Picture Frame": "PICTURE3"}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
 # its size, which no rule of the pages reads, so the model has none.
@@ -385,7 +389,12 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # with UsedA (babyz/toys.md#the-white-and-blue-pillow).
             "White Pillow": ("white-pillow", "PILL_W1", None,
                              ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")),
-            "Blue Pillow": ("blue-pillow", "PILL_B1", None, ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA"))}
+            "Blue Pillow": ("blue-pillow", "PILL_B1", None, ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")),
+            # A picture frame that a closet gives the hand shows MountedA, and a frame let go in a room without a wall
+            # region drops to RestingA (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+            **{f"{shade} Picture Frame": (f"{shade.lower()}-picture-frame", f"PICT_{shade[0]}1", None,
+                                          ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
+               for shade in ("Yellow", "Red", "Blue")}}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     module, kind = TREATS.get(toy_name, (toy_name, None))
@@ -406,11 +415,16 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     if placement is not None:
         dx, dy = saved_frame_offset(rest, placement.rect, width, height, toy_name, clip_to_playpen=True)
     images = []
+    picture = (PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
+               if toy_name in FRAME_PICTURES else None)
     for group in groups:
-        for index, frame in enumerate(filmstrip_group(frames, named_frame(frames, name, group))):
+        start = named_frame(frames, name, group)
+        for index, frame in enumerate(filmstrip_group(frames, start)):
             w, h = frame["width"], frame["height"]
             pixels = [None] * (w * h)
             draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+            if picture is not None:
+                draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
@@ -566,6 +580,19 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
                   (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
                   (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
+    for frame in [name for name in FRAME_PICTURES if name in names]:
+        # A picture frame's own foley plays its hook sounds only for foley type 5, when it is mounted, and passes the
+        # rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the wooden drop for a slow drop
+        # and a contact. The Attic's grounds are quiet (Yellow Picture Frame RVA 0x11f0-0x1245,
+        # babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        kind = frame.lower().replace(" ", "-")
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.wood, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.wood, "contact")')]
     if "Sponge" in names:
         # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -829,6 +856,10 @@ PLASTIC_PICKUP = range(42, 45)
 # 22 (VA 0x64398a-0x6439f4, 0x643a62-0x643a8f).
 CLOTH_PICKUP = range(35, 39)
 CLOTH_DROP = range(16, 23)
+# Flavor 12, the picture frames', gives a pickup one of global slots 45 to 47 and a slow drop and a contact one of slots
+# 32 to 34 (VA 0x643abc-0x643aee, 0x643af3-0x643b25, 0x643b96-0x643bc8).
+WOOD_PICKUP = range(45, 48)
+WOOD_DROP = range(32, 35)
 # The Floor Piano's play_key plays slot key - 1 of its own list (Floor Piano RVA 0x1840-0x1863,
 # babyz/toys.md#the-floor-piano).
 PIANO_SOUNDS = {"key": range(7)}

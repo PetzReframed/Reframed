@@ -6,7 +6,7 @@
 // leaves out the page makes itself, with their data worked out from the frames' ball points.
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
-import {drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+import {afterTilt, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -159,14 +159,15 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
 }
 
 // How far the model origin moves on the screen when the baby's turn changes from `fromYaw` to `toYaw` after frame
-// `number`. XBallz::MoveFrameRect moves the sprite's rectangle by the change in the frame's projected top-left, and
-// works the frame before out again at the new frame's turn (VA 0x485102), so at a new turn the rectangle keeps the
-// top-left the frame before had at its own turn. A page that draws every frame about the model origin moves that
-// origin by the difference of the frame's top-left at the two turns.
-export function turnShift(form, number, fromYaw, toYaw) {
-  if (fromYaw === toYaw) return [0, 0];
+// `number`, and frame `next` follows it. XBallz::MoveFrameRect moves the sprite's rectangle by the change in the
+// frame's projected top-left, and works the frame before out again at the new frame's turn and after-tilt
+// (VA 0x485102), so the rectangle keeps the top-left the frame before had at its own turn and tilt. A page that draws
+// every frame about the model origin moves that origin by the difference of the frame before's top-left at the two.
+export function turnShift(form, number, fromYaw, toYaw, next = number) {
+  if (fromYaw === toYaw && next === number) return [0, 0];
   const before = projectBallModel(babyFrameModel(form, number, fromYaw)).bounds;
-  const after = projectBallModel(babyFrameModel(form, number, toYaw)).bounds;
+  const tilt = afterTilt(babyFrameModel(form, next, toYaw));
+  const after = projectBallModel({...babyFrameModel(form, number, toYaw), tilt}).bounds;
   return [before[0] - after[0], before[1] - after[1]];
 }
 

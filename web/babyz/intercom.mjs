@@ -192,8 +192,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The White and Blue Pillow are Sprite_Pills, with ToySprite's grab and release, and their own rest, update and drop
   // test (babyz/toys.md#the-white-and-blue-pillow).
   const pillow = kind === "white-pillow" || kind === "blue-pillow";
+  // The Yellow, Red and Blue Picture Frame are Sprite_Picts, with ToySprite's grab, AlpoSprite's hold anchor and
+  // physics, and their own release and rest. A frame let go in a room without a wall region falls as ToySprite's toys
+  // do (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+  const pictureFrame = kind.endsWith("-picture-frame");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
-    box || treat || diaper || pillow;
+    box || treat || diaper || pillow || pictureFrame;
   const suffix = dirtyDiaper ? "Dirty" : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
@@ -215,6 +219,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // with UsedA (babyz/toys.md#the-white-and-blue-pillow).
   const takeOut = pillow ? frames("TakeOutA") : [];
   const pressed = pillow ? frames("UsedA") : [];
+  // A new picture frame is not physical, so the one a closet gives the hand shows MountedA in place of GrabbedA
+  // (Sprite_Pict::RemInHostExtraCode, VA 0x6a3852, ToySprite::RemInHostExtraCode, VA 0x67a1a9).
+  const mounted = pictureFrame ? frames("MountedA") : [];
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
@@ -297,9 +304,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
     // 0x1379-0x1390, 0x13ed-0x1404). The Cracker Box's draws 28 to 32 and 5 to 15, and a cracker's 28 to 32 and 15 to
     // 25 (Cracker Box RVA 0x20c0, 0x11f0), as the Cookie Jar's and the cookie's do (Cookie Jar RVA 0x1b10, 0x11f0). A
-    // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5).
-    const [low, bounce] = kind === "firetruck" || ducky || treat ? [28, 15] : plush ? [28, 25] : sponge || rag ? [80, 10]
-      : box ? [28, 5] : pillow ? [30, 15] : [60, 50];
+    // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5), and a picture
+    // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9).
+    const [low, bounce] = kind === "firetruck" || ducky || treat || pictureFrame ? [28, 15] : plush ? [28, 25]
+      : sponge || rag ? [80, 10] : box ? [28, 5] : pillow ? [30, 15] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -879,10 +887,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     scrubTimer = clock.setTimeout(scrubTick, 30);
   }
-  function pick(id, first = []) {
+  function pick(id, sequence = grabbed) {
     // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
-    // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md). `first` are frames that show
-    // before the grabbed ones.
+    // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md). `sequence` are the frames the
+    // hand shows, the grabbed ones but for a toy a closet gives.
     if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]')) return false;
     for (const {id} of pending.values()) clock.clearTimeout(id);
@@ -903,7 +911,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       heldAt = [x + holdX, y + holdY];
       speed = 0;
       if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
-    } else lift(0, [...first, ...grabbed]);
+    } else lift(0, sequence);
     if (rag) scrubTimer = clock.setTimeout(scrubTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + kind + "-pickup", {bubbles: true}));
@@ -1143,8 +1151,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   toy.addEventListener("babyz-closet-grab", event => {
     const press = event.detail;
     // Sprite_Pill::RemInHostExtraCode pushes TakeOutA and then GrabbedA for a pillow the hand takes out of a closet
-    // (VA 0x6a5b1a-0x6a5b95).
-    if (!pick(press.pointerId, takeOut)) return;
+    // (VA 0x6a5b1a-0x6a5b95), and a picture frame shows MountedA once, keeping its last frame.
+    if (!pick(press.pointerId, pictureFrame ? mounted : [...takeOut, ...grabbed])) return;
     toy.setPointerCapture(press.pointerId);
     if (press.pointerType !== "mouse") handId = null;
     move(press);

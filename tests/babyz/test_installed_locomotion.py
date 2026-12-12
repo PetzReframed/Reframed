@@ -213,7 +213,7 @@ class InstalledLocomotionTests(unittest.TestCase):
 
     def test_the_after_tilt(self):
         # The base -7 that XBallz::XBallz sets, which CalcAfterTilt reads with key ball 12 and lowers by a tenth of the
-        # angle's distance from 64 or -64 (babyz/bugs/port/the-baby-is-drawn-without-its-after-tilt.md).
+        # angle's distance from 64 or -64 (babyz/live-drawing.md#the-after-tilt).
         self.assertEqual(self.at(0x4839a6, 0x486fb3, 0x486fcc, 0x486fdf, 0x487177, 0x487189, 0x48719d, 0x4871aa),
                          [("mov", "dword ptr [edx + 0xbabc], 0xfffffff9"), ("mov", "ecx, dword ptr [eax + 0xbabc]"),
                           ("mov", "eax, 0xc"), ("cmp", "dword ptr [edx + eax + 0xa88], 0"), ("mov", "edx, 0x40"),

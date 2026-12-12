@@ -2,7 +2,6 @@
 view of an authored baby carries the converted frames of its sitting action and leaves their groups to the page, but
 for the first entry frame's, which keeps its shapes for the page's first paint. The data the page works out for each
 group it makes and its drawing of each frame, made by the module through Node, equal the prepared ones."""
-from ctypes import c_int16
 import json
 from pathlib import Path
 import subprocess
@@ -16,7 +15,8 @@ from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import live_frames
 from tools.babyz.nursery_browser import script_sounds
 from tools.babyz.page_modules import LIVE_MODULE, module_script
-from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.pose_preview import entry_point, entry_pose_view
+from tools.babyz.pose_tears import after_tilt, rotation_coefficients
 
 # Draws the frames named on standard input in turn as the page draws them, turned by `yaw`: each from ball order, as
 # the prepared frames are, into the markup the page gives the frame's group, with its drawn balls moved as the frame's
@@ -127,11 +127,20 @@ def carried_orders(form: dict, numbers: list[str], drawn: list[set[int]]) -> lis
     balls."""
     count = form["baseBallCount"]
     active = max([count, *(count + index + 1 for index, group in enumerate(form["addedGroups"]) if group == 0)])
+    facer = form["actorTilt"]["referenceBall"]
     order, orders = list(range(len(form["balls"]))), []
     for number, balls in zip(numbers, drawn, strict=True):
-        # A ball's depth is its scaled Z as a signed short. A ball without a record is parked at 0x5000.
-        depth = [0x5000 if record is None else c_int16((record[2] * form["scales"]["points"]) >> 8).value
-                 for record in form["frames"][number]["frame"]]
+        records = form["frames"][number]["frame"]
+        # The unturned baby's after-tilt, from the frame angles of its facer ball, bytes 6, 7 and 8 of the frame words.
+        words = None
+        if facer >= 0:
+            first, second, third = (angle & 255 for angle in records[facer][3:])
+            words = (second << 8 | first, third)
+        turn = rotation_coefficients(0), rotation_coefficients(after_tilt(0, words))
+        # A ball's depth is its Z, scaled and tilted, as a signed short (tools/babyz/pose_preview.py entry_point). A
+        # ball without a record is parked at 0x5000.
+        depth = [0x5000 if record is None else entry_point(record[:3], form["scales"]["points"], turn)[2]
+                 for record in records]
         order[:active] = sorted(order[:active], key=lambda ball: -depth[ball])
         orders.append([ball for ball in order if ball in balls])
     return orders
@@ -165,6 +174,8 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertIn("entry-reference-1", made)
         self.assertNotIn("entry-reference-0", made)
         self.assertEqual(form["ballPoints"], {})
+        # The authored BABYMASTER names no after-tilt facer, so each frame takes the unturned baby's after-tilt.
+        self.assertEqual(form["actorTilt"], {"base": -7, "referenceBall": -1})
         self.assertEqual({key: value for key, value in form.items() if key not in ("origin", "groups", "ballPoints")},
                          json.loads(json.dumps(converted)))
         groups, names = frames_of(prepared), sorted(numbers)

@@ -31,7 +31,9 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball",
            "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow"}
 # The toys the pages carry only from a closet.
-CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush"}
+CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
+               "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
+               "Blue Picture Frame": "the blue picture frame"}
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")

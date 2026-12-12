@@ -179,7 +179,10 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
         self.assertEqual(model["eyes"], [{"eye": 2, "iris": 4}, {"eye": 3, "iris": 5}])
 
         prepared = prepared_frame(group)
-        self.assertEqual([hit[0] for hit in prepared["hits"]], [0, 12, 1, 10, 16, 2, 3, 4, 5, 6, 7, 8, 9])
+        # The after-tilt of the unturned baby, -13 as BABYMASTER names no facer, turns its top toward the viewer: the
+        # hand now lies deeper than the head, and the lower mouth corners deeper than the eyes.
+        self.assertEqual(model["actorTilt"], {"base": -7, "referenceBall": -1})
+        self.assertEqual([hit[0] for hit in prepared["hits"]], [0, 12, 10, 16, 1, 8, 9, 2, 3, 6, 7, 4, 5])
         self.assertIsNotNone(group.find("*[@data-face='0']"))
         # The right iris sits one pixel right of its eye's center, the left one is held two pixels out, and the line
         # from the right eye to the mouth hides part of the right iris.

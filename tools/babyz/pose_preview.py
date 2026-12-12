@@ -13,7 +13,8 @@ from tools.babyz.ball_raster import Material
 from tools.babyz.entry_animation import BABBLE_ACTIONS, CRIB_GROUPS, LANDING_STATES, PLANNER_STATES, entry_animation
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_overlay, room_shapes
-from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
+from tools.babyz.pose_tears import (after_tilt, attached_position, default_attachments, offset_position, rotate_pair,
+                                    rotation_coefficients, tear_balls)
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 
@@ -91,10 +92,13 @@ def entry_trig(angle: int) -> tuple[int, int]:
     return rotation_coefficients(angle)
 
 
-def entry_point(position, scale: int, trig: tuple[int, int]) -> tuple[int, int, int]:
+def entry_point(position, scale: int, turn: tuple[tuple[int, int], tuple[int, int]]) -> tuple[int, int, int]:
+    """A ball's point as GetCartesianCoordinates places it (VA 0x4885d6-0x48860d): scaled, turned in X and Z by the
+    baby's turn and then in Y and Z by its after-tilt, `turn` holding both angles' cosine and sine."""
+    yaw, tilt = turn
     x, y, z = (c_int32(v * scale).value >> 8 for v in position)
-    if trig[1]:
-        x, z = rotate_pair(x, z, trig)
+    x, z = rotate_pair(x, z, yaw)
+    y, z = rotate_pair(y, z, tilt)
     return c_int16(x).value, c_int16(y).value, c_int16(z).value
 
 
@@ -222,6 +226,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                         neck = saved_neck
             if neck < 0:
                 raise AssetError("The baby gaze target requires a neck key ball")
+        # The after-tilt's facer, key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
+        # VA 0x486fa7).
+        facer = _key_ball_references(master, appearance, len(materials), (12,), "after-tilt facer")[0]
+        if "key balls" in saved_sections:
+            with suppress(AssetError):
+                facer = _key_ball_references(master, saved_sections, len(materials), (12,), "after-tilt facer")[0]
         eye_colors = [{"colorIndex": int(row[0])} for row in materials]
         specs = None
         if "eyes" in saved_sections:
@@ -321,6 +331,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         reference = {}
         base_half_widths = []
         moved = moved_pose_balls(pose["balls"], moves, projections)
+        if room_pose:
+            # The baby's turn and the after-tilt that the turn and this frame's facer give it.
+            tilt = after_tilt(entry_rotation, moved[facer]["words"] if facer >= 0 else None)
+            turn = trig, rotation_coefficients(tilt)
         for ball_id, ball in enumerate(moved):
             x, y, z = ball["position"]
             row = materials[ball_id]
@@ -336,7 +350,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 bounds.append((x - radius, y - radius, x + radius, y + radius))
             circles.append((z, f'<circle data-ball="{ball_id}" cx="{x}" cy="{y}" r="{radius:g}" fill="{colors[int(row[0])]}"/>'))
             if room_pose:
-                sx, sy, sz = entry_point(ball["position"], scales["points"], trig)
+                sx, sy, sz = entry_point(ball["position"], scales["points"], turn)
                 if half > 0:
                     # XBallz::ZOrder draws deeper balls first, keeping ball order for equal depths
                     # (VA 0x48a8d7-0x48a915); room_shapes draws ascending keys.
@@ -346,7 +360,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if attachment.index in omitted:
                     continue
                 position = attached_position(moved[attachment.parent], attachment.offset)
-                sx, sy, sz = entry_point(position, scales["points"], trig)
+                sx, sy, sz = entry_point(position, scales["points"], turn)
                 if attachment.size_reference >= 0:
                     offset = c_int32(attachment.diameter * scales["balls"]).value >> 8
                     half = c_int16(base_half_widths[attachment.size_reference] + offset).value
@@ -368,7 +382,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     cx, cy = frame_cx, frame_cy
             gaze_offset = (0, 0)
             if gaze_target is not None:
-                neck_point = entry_point(moved[neck]["position"], scales["points"], trig)
+                neck_point = entry_point(moved[neck]["position"], scales["points"], turn)
                 gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
             hit_attribute = ""
             if interactive:
@@ -377,17 +391,17 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 hit_attribute = f" data-hit-balls='{json.dumps(hits, separators=(',', ':'))}'"
                 hit_attribute += f' data-hold-center="{frame_cx-cx},{frame_cy-cy}"'
                 if len(moved) > 70:
-                    lx, ly, _ = entry_point(moved[70]["position"], scales["points"], trig)
+                    lx, ly, _ = entry_point(moved[70]["position"], scales["points"], turn)
                     hit_attribute += f' data-landing-ball="{lx-cx},{ly-cy}" data-frame-height="{bottom-top}"'
                 # BabySprite::MapFromUBall(2) maps the pickup center to base ball 81.
                 if len(moved) > 81:
-                    gx, gy, _ = entry_point(moved[81]["position"], scales["points"], trig)
+                    gx, gy, _ = entry_point(moved[81]["position"], scales["points"], turn)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
                 # The offer measures from universal ball 1, ball 63, and the reach grasps with universal ball 7, ball
                 # 91 (MapFromUBall's table at VA 0x794694, babyz/toys.md#reaching-for-the-toy).
                 if candidate.get("reachGroups") and len(moved) > 91:
-                    hx, hy, _ = entry_point(moved[63]["position"], scales["points"], trig)
-                    ax, ay, _ = entry_point(moved[91]["position"], scales["points"], trig)
+                    hx, hy, _ = entry_point(moved[63]["position"], scales["points"], turn)
+                    ax, ay, _ = entry_point(moved[91]["position"], scales["points"], turn)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
             # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
@@ -406,7 +420,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
                 if suckle_ball and chair_group in candidate.get("chairGroups", {}):
                     parent, offset = suckle_ball
-                    sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], trig)
+                    sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], turn)
                     fixed["data-suckle-ball"] = f"{sx-cx},{sy-cy}"
             elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
@@ -451,7 +465,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                                                         else ()):
                 with_tears = dict(reference)
                 for ball, half in drawn_tears:
-                    sx, sy, sz = entry_point(attached_position(moved[ball.parent], ball.offset), scales["points"], trig)
+                    sx, sy, sz = entry_point(attached_position(moved[ball.parent], ball.offset), scales["points"], turn)
                     with_tears[ball.index] = (-sz, sx, sy, min(64, half), ball.fill)
                 overlay = room_overlay(with_tears, {ball.index for ball, _ in drawn_tears}, lines, draw_before, colors,
                                        cx, cy, polygons, eyes=eyes, frame=index, look_at_user=look_at_user,
