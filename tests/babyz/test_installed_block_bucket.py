@@ -159,8 +159,8 @@ class InstalledBlockBucketTests(unittest.TestCase):
                     self.assertIn(f'toyScene.addEventListener("babyz-block-bucket-{event}", () => '
                                   f'playFoley({call}));', html)
                 self.assertRegex(html, r"Drag [^.]*\bthe block bucket\b[^.]* out of the closet to take one\.")
-                # The page makes no block.
-                self.assertNotIn('data-toy-kind="block"', html)
+                # The bucket gives the hand the blocks of Block.toy (tests/babyz/test_installed_blocks.py).
+                self.assertIn(" Press the top of the block bucket to take a block out,", html)
 
 
 if __name__ == "__main__":

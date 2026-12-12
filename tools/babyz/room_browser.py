@@ -16,7 +16,7 @@ from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_s
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
-from tools.babyz.nursery_browser import (SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
+from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
@@ -77,6 +77,11 @@ SEED_BOX_INSTRUCTIONS = (" Press the top of a box of seeds to take a seed out, a
 SEED_INSTRUCTIONS = (" Drop a seed on the grass and leave it there. After a while it sprouts, and it grows a little at "
                      "a time until it blooms. Once it is in bloom you can pick the flower.")
 NO_GROUND_INSTRUCTIONS = " A seed does not grow in this room."
+# The Block Bucket gives a block at a press on the 35 rows below its top and takes back one let go over it, and a block
+# let go gently on or beside another one stands there (babyz/toys.md#the-blocks).
+BLOCK_INSTRUCTIONS = (" Press the top of the block bucket to take a block out, and press its lower part and drag to "
+                      "carry the bucket. Let a block go gently on top of another block or right beside it to build with "
+                      "them. Let a block go gently over the bucket to put it back.")
 # The ground a seed sprouts on: the rectangles of the room's region row 2, which only the Back Yard fills (Back Yard
 # RVA 0x19e0, babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-seed-boxes-and-their-seeds).
 SEED_GROUND = {"Back Yard": ((0, 464, 1023, 767), (0, 273, 113, 463), (423, 326, 790, 463), (938, 329, 1023, 463))}
@@ -128,10 +133,14 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                else [])
     # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
     seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
+    # The Block Bucket gives the hand copies of the hidden models of its blocks, one for each filmstrip of Block.toy
+    # (babyz/toys.md#the-blocks).
+    blocks = (list(BLOCKS) if "Block Bucket" in {*dict(carried), *models}
+              and (game_dir / "Resource/Toyz/Block.toy").is_file() else [])
     toy_layer = toy_data = toy_lines = ""
     if carried or models or diapers:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + diapers)
+                                                   models + seeds + blocks + diapers)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -226,6 +235,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CAN_INSTRUCTIONS
     if seeds:
         instructions += SEED_BOX_INSTRUCTIONS + (SEED_INSTRUCTIONS if room in SEED_GROUND else NO_GROUND_INSTRUCTIONS)
+    if blocks:
+        instructions += BLOCK_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:

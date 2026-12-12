@@ -9,10 +9,10 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
-from server.petz.assets import PeFile
+from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_baby_drawing import COLORS, prepared_frame, write_baby
 from tests.babyz.test_doll_drawing import NODE, ROOT
-from tools.babyz.baby_model import live_frames
+from tools.babyz.baby_model import live_frames, pack_frame, packed_form, unpack_frame
 from tools.babyz.nursery_browser import script_sounds
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import entry_point, entry_pose_view
@@ -130,7 +130,7 @@ def carried_orders(form: dict, numbers: list[str], drawn: list[set[int]]) -> lis
     facer = form["actorTilt"]["referenceBall"]
     order, orders = list(range(len(form["balls"]))), []
     for number, balls in zip(numbers, drawn, strict=True):
-        records = form["frames"][number]["frame"]
+        records = unpack_frame(form["frames"][number]["frame"], form["recorded"], len(form["balls"]))
         # The unturned baby's after-tilt, from the frame angles of its facer ball, bytes 6, 7 and 8 of the frame words.
         words = None
         if facer >= 0:
@@ -176,8 +176,12 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual(form["ballPoints"], {})
         # The authored BABYMASTER names no after-tilt facer, so each frame takes the unturned baby's after-tilt.
         self.assertEqual(form["actorTilt"], {"base": -7, "referenceBall": -1})
+        # The page carries each frame's records packed, and they unpack to the converted ones.
         self.assertEqual({key: value for key, value in form.items() if key not in ("origin", "groups", "ballPoints")},
-                         json.loads(json.dumps(converted)))
+                         json.loads(json.dumps(packed_form(converted))))
+        for number, frame in converted["frames"].items():
+            self.assertEqual(unpack_frame(form["frames"][number]["frame"], form["recorded"], len(form["balls"])),
+                             [record and list(record) for record in frame["frame"]])
         groups, names = frames_of(prepared), sorted(numbers)
         drawings = live_drawings(form, [numbers[name] for name in names])
         for name, drawing in zip(names, drawings, strict=True):
@@ -193,6 +197,29 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         live = ('<g id="entry-reference-0" data-sound="118"></g><script type="application/json" id="baby-live">'
                 '{"groups":[["crib-sit-1",5692,{"data-sound":"2395,2396"}]]}</script>')
         self.assertEqual(script_sounds(live), [(118,), (2395, 2396)])
+
+
+class PackedFrameTests(unittest.TestCase):
+    def test_a_frame_s_records_pack_into_nine_bytes_a_ball_and_unpack_to_themselves(self):
+        records = [[-32768, 32767, 258, -128, 127, -1], None, [1, -2, 3, 0, 64, -64]]
+        packed = pack_frame(records, [0, 2])
+        # Three little-endian words of position and three signed bytes of angles for each recorded ball, in base64.
+        self.assertEqual(packed, "AID/fwIBgH//AQD+/wMAAEDA")
+        self.assertEqual(unpack_frame(packed, [0, 2], 3), records)
+        form = {"balls": [{}, {}, {}], "frames": {"7": {"frame": records, "diameters": [1, 2, 3]}}}
+        self.assertEqual(packed_form(form), {"balls": [{}, {}, {}], "recorded": [0, 2],
+                                             "frames": {"7": {"frame": packed, "diameters": [1, 2, 3]}}})
+        self.assertEqual(packed_form({"frames": {}}), {"frames": {}})
+
+    def test_a_frame_that_does_not_fit_the_packed_form_is_refused(self):
+        # A frame with a record for another ball than the first frame's, a position outside a signed word, an angle
+        # outside a signed byte and a value that is no whole number.
+        for records in ([[0] * 6, [0] * 6, None], [[32768, 0, 0, 0, 0, 0], None, [0] * 6],
+                        [[0, 0, 0, 0, 0, 128], None, [0] * 6], [[0.5, 0, 0, 0, 0, 0], None, [0] * 6]):
+            with self.subTest(records=records), self.assertRaises(AssetError):
+                pack_frame(records, [0, 2])
+        with self.assertRaises(AssetError):
+            unpack_frame("AAAA", [0, 2], 3)
 
 
 if __name__ == "__main__":

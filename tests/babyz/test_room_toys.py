@@ -899,6 +899,89 @@ class RoomToyTests(unittest.TestCase):
         for event, call in (("pickup", 'toySounds.plasticPickup, "pickup"'), ("drop", 'toySounds.plastic, "contact"'),
                             ("contact", 'toySounds.plastic, "contact"')):
             self.assertIn(f'toyScene.addEventListener("babyz-block-bucket-{event}", () => playFoley({call}));', html)
+        # Without Block.toy the bucket has no block to give.
+        self.assertNotIn('data-toy-kind="block"', html)
+        self.assertNotIn("take a block out", html)
+
+    def test_playroom_holds_a_hidden_model_of_each_block_with_its_faces_and_its_own_sounds(self):
+        # The Playroom with its toy closet and a Block Bucket, as above, and Block.toy: its catalogue, whose flags
+        # keep it out of the closet, twelve filmstrips of 61 frames, each in its own color, and its sound list of ten
+        # stacking and nine falling recordings, which ends with an empty row.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        (self.toys / "Block Bucket.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Block_Bucket_X1", 10005, 0x1003)),
+            (6, 63): string_block("Block_Bucket_X1"),
+            **filmstrip("BLOCK_BUCKET_X1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("BLOCK_BUCKET_X1", (("DroppedA", (0, 0, 8, 10), 70, 6), ("GrabbedA", (0, 0, 8, 10), 72, 6),
+                                            ("RestingA", (0, 1, 8, 11), 73, 6)))})[0])
+        groups = [("StackNeutral", 1), *((f"Knock{way}", 4) for way in "LRBF"),
+                  *((f"ShortRoll{way}29", 11) for way in "BFLR")]
+        letters = "123456ABCDEF"
+        rows = [*(f"block{n}.wav" for n in range(1, 11)), *(f"blocksfall{n}.wav" for n in range(1, 10))]
+        block = {(10, 1003): catalogue(("Sprite_Block_X1", 10006, 0x1001083)), (6, 63): string_block("Block_X1"),
+                 ("TXT", "SOUNDS_BLOCK_X1"): "\r\n".join(["Sounds root path=.", *rows, ""]).encode(),
+                 **{("WAV", row[:-4].upper()): pcm_clip(bytes([index, 17])) for index, row in enumerate(rows)}}
+        for number, letter in enumerate(letters):
+            frames = []
+            for group, count in groups:
+                # A group's first frame carries its name and its last one the end flag.
+                frames += [(group if index == 0 else "", (0, 0, 8, 9), 150 + number,
+                            (2 if index == 0 else 0) | (4 if index == count - 1 else 0)) for index in range(count)]
+            block.update(filmstrip(f"BLOCK_{letter}", tuple(frames)))
+        (self.toys / "Block.toy").write_bytes(resource_pe(block)[0])
+        self.plastic_sounds()
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # Twelve hidden models after the bucket's, each named Block, of the kind block, with no size: the movable toy
+        # module draws a new block's.
+        models = [(index, group) for index, (_, group) in enumerate(tags) if group.get("data-toy-kind") == "block"]
+        self.assertEqual([group["id"] for _, group in models], [f"playroom-block-{letter.lower()}" for letter in letters])
+        bucket = next(index for index, tag in enumerate(tags) if tag[1].get("data-toy-kind") == "block-bucket")
+        for index, group in models:
+            self.assertGreater(index, bucket)
+            self.assertEqual((group["aria-label"], group["data-room"], group.get("data-toy-size")),
+                             ("Block", "Playroom", None))
+            self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
+                             ("svg", "movable-toy", "none"))
+        # A model holds the frame a new block shows, the four ways a block is knocked off, the two rolls its bounce
+        # plays and only the faces of the two it never plays. The faces of a roll are its second, fifth, eighth and
+        # eleventh frame.
+        faces = (1, 4, 7, 10)
+        expected = [("StackNeutral", False), *((f"Knock{way}", False) for way in "LRBF" for _ in range(4)),
+                    *((f"ShortRoll{way}29", True) for way in "BF" for _ in faces),
+                    *((f"ShortRoll{way}29", index in faces) for way in "LR" for index in range(11))]
+        for letter in letters:
+            start = html.index(f'id="playroom-block-{letter.lower()}"')
+            element = html[start:html.index("</svg>", start)]
+            self.assertEqual([(group, bool(face)) for group, face in
+                              re.findall(r'<image data-toy-frame="([^"]+)"( data-neutral="")?', element)], expected)
+            self.assertEqual(element.count('display="none"'), len(expected) - 1)
+        # The closet lists the bucket and not the block, and the instructions say how to take a block out.
+        self.assertNotIn('data-closet-item="block"', html)
+        self.assertIn(" Press the top of the block bucket to take a block out, and press its lower part and drag to "
+                      "carry the bucket. Let a block go gently on top of another block or right beside it to build "
+                      "with them. Let a block go gently over the bucket to put it back.", html)
+        # The block's list: ten recordings for a block that comes to rest on a structure and nine for a bounce. The
+        # other sounds are flavor 8's.
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual({action: sounds["block"][action] for action in ("stack", "fall")},
+                         {"stack": list(range(10)), "fall": list(range(10, 19))})
+        self.assertEqual(len(sounds["block"]["clips"]), 19)
+        for event, call in (("pickup", 'toySounds.plasticPickup, "pickup"'), ("drop", 'toySounds.plastic, "contact"'),
+                            ("contact", 'toySounds.plastic, "contact"'), ("stack", 'toySounds.block, "stack"'),
+                            ("fall", 'toySounds.block, "fall"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-block-{event}", () => playFoley({call}));', html)
+        # The blocks' rules follow the movable toy module, both written into the page as they are.
+        rules = (Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs").read_text(encoding="utf-8")
+        self.assertLess(html.index("export function bindNurseryToy"),
+                        html.index(f'<script type="module">{rules}</script>'))
+        self.assertEqual(html.count("export function bindBlocks"), 1)
 
     def back_yard(self, materials: str) -> None:
         """The Back Yard's backdrop, its surface map of one row of `materials` and its Dino."""

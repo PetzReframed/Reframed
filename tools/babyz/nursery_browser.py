@@ -289,6 +289,20 @@ TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "
 # module's catalogue gives the seed. A new seed draws its size, which the movable toy module draws for each copy.
 SEEDS = {"Tulip": ("Tulip Seeds", "tulip-seed"), "Daisy": ("Daisy Seeds", "daisy-seed"),
          "Rose": ("Rose Seeds", "rose-seed")}
+# The Block Bucket's block is a toy of Block.toy, which holds twelve filmstrips, BLOCK_1 to BLOCK_6 and BLOCK_A to
+# BLOCK_F, of which a new block draws one (Sprite_Block_X1::InitToyResources, VA 0x616621, babyz/toys.md#the-blocks):
+# the module and the kind of each filmstrip's model. A new block draws its size, which the movable toy module draws
+# for each copy.
+BLOCKS = {f"Block {letter}": ("Block", "block") for letter in "123456ABCDEF"}
+# The groups a block's model holds: the frame a new block shows, the four ways a block is knocked off a structure and
+# the four rolls. A block rests on four frames of each roll, its faces, the second, fifth, eighth and eleventh
+# (Sprite_Block_X1::IsNeutralFrame, VA 0x61e86f). Its bounce pushes only the rolls to the left and to the right
+# (babyz/bugs/original/a-bouncing-block-rolls-only-left-or-right.md), so the model holds only the faces of the other
+# two.
+BLOCK_GROUPS = ("StackNeutral", "KnockL", "KnockR", "KnockB", "KnockF",
+                "ShortRollB29", "ShortRollF29", "ShortRollL29", "ShortRollR29")
+BLOCK_FACES = (1, 4, 7, 10)
+BLOCK_ROLLS = ("ShortRollL29", "ShortRollR29")
 # The groups a seed's model holds: a seed's, a picked plant's, and for each of the three varieties the five groups it
 # grows through and its bloom (Sprite_Seed's table at VA 0x7b5848, web/babyz/intercom.mjs).
 SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB",
@@ -438,8 +452,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
             # The Bubble Machine's update shows UsedA again and again (babyz/toys.md#the-bubble-machine).
             "Bubble Machine": ("bubble-machine", "BMACHINE_X1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
-            # The Block Bucket is carried without its block (babyz/toys.md#the-block-bucket).
+            # The Block Bucket gives the hand copies of its blocks' models (babyz/toys.md#the-block-bucket,
+            # babyz/toys.md#the-blocks).
             "Block Bucket": ("block-bucket", "BLOCK_BUCKET_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            **{block: (f"block-{block[-1].lower()}", f"BLOCK_{block[-1]}", None, BLOCK_GROUPS) for block in BLOCKS},
             "Red Toy Car": ("toy-car", "AUTO_R1", None,
                             tuple(f"{group}{heading}" for heading in ("SW", "SE", "NW", "NE")
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
@@ -447,7 +463,7 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                                                                   "SWSE")))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
-    module, kind = {**TREATS, **SEEDS}.get(toy_name, (toy_name, None))
+    module, kind = {**TREATS, **SEEDS, **BLOCKS}.get(toy_name, (toy_name, None))
     if toy_name in TREATS:
         # A treat's InitToyExtraCode makes it edible, adjective 12 at 100, and leaves its flavor, adjective 7, at the -1
         # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
@@ -470,6 +486,13 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     for group in groups:
         start = named_frame(frames, name, group)
         for index, frame in enumerate(filmstrip_group(frames, start)):
+            # A block's faces are marked, and of a roll that never plays only the faces are kept (BLOCK_GROUPS).
+            face = ""
+            if toy_name in BLOCKS and group.startswith("ShortRoll"):
+                if index in BLOCK_FACES:
+                    face = ' data-neutral=""'
+                elif group not in BLOCK_ROLLS:
+                    continue
             w, h = frame["width"], frame["height"]
             pixels = [None] * (w * h)
             draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
@@ -477,11 +500,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                 draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
-            images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
+            images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
-    # A treat's model is named for its kind, whatever its class.
-    return movable_toy_element(width, height, kind.capitalize() if toy_name in TREATS else toy_name, toy_id, instance,
-                               room, settings, dx, dy, images, hidden, kind)
+    # A treat's model is named for its kind, whatever its class, and so is a block's.
+    label = kind.capitalize() if toy_name in TREATS or toy_name in BLOCKS else toy_name
+    return movable_toy_element(width, height, label, toy_id, instance, room, settings, dx, dy, images, hidden, kind)
 
 
 def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, instance: str, room: str, settings: str,
@@ -831,6 +854,25 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
             layer += "\n" + bubble_layer(game_dir, room, width, height, colors)
         blower = Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs"
         layer += f'\n<script type="module">{blower.read_text(encoding="utf-8")}</script>'
+    if set(BLOCKS) & set(names):
+        # A block's own foley plays one of the first ten recordings of its list, block1 to block10, for type 5, a
+        # block that comes to rest on a structure, and one of the next nine, blocksfall1 to blocksfall9, for type 7, a
+        # bounce. It gives the other types to AlpoSprite::PlayFoleySound with its flavor 8: the plastic pickup, and the
+        # plastic drop for a slow drop and a contact (Sprite_Block_X1::PlayFoleySound, VA 0x61681f). The blocks' rules
+        # run in a module of their own (babyz/toys.md#the-blocks).
+        blocks = PeFile(resources / "Toyz/Block.toy")
+        sounds["block"] = sound_bank(blocks, blocks, language, "SOUNDS_BLOCK_X1", BLOCK_SOUNDS)
+        sounds.setdefault("plasticPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                      {"pickup": PLASTIC_PICKUP}) if shared else {})
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [("block-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                  ("block-drop", 'playFoley(toySounds.plastic, "contact")'),
+                  ("block-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  ("block-stack", 'playFoley(toySounds.block, "stack")'),
+                  ("block-fall", 'playFoley(toySounds.block, "fall")')]
+        stacker = Path(__file__).resolve().parents[2] / "web/babyz/blocks.mjs"
+        layer += f'\n<script type="module">{stacker.read_text(encoding="utf-8")}</script>'
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
     listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
@@ -1080,6 +1122,9 @@ FLAVOR_13_SOUNDS = {"pickup": range(39, 42), "contact": range(23, 26)}
 # for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 4. It gives the
 # other types to AlpoSprite::PlayFoleySound (Cracker Box RVA 0x21a0-0x2244).
 CRACKER_BOX_SOUNDS = {"drop": range(4), "pickup": range(4, 6)}
+# A block's PlayFoleySound plays slot (rand() >> 2) % 10 of its own list for foley type 5 and slot 10 + (rand() >> 2) %
+# 9 for type 7 (Sprite_Block_X1::PlayFoleySound, VA 0x61681f).
+BLOCK_SOUNDS = {"stack": range(10), "fall": range(10, 19)}
 # The Cookie Jar's PlayFoleySound plays slot 8 + (rand() >> 2) % 4 for a pickup, and PlaySurfaceContactSound and then
 # slot (rand() >> 2) % 8 for a slow drop and a contact (Cookie Jar RVA 0x1bf0-0x1c94).
 COOKIE_JAR_SOUNDS = {"drop": range(8), "pickup": range(8, 12)}

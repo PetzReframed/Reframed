@@ -5,8 +5,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {afterTilt, drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
-import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, runPath, turnShift}
-  from "../../web/babyz/live-models.mjs";
+import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, runPath, turnShift,
+        unpackFrame} from "../../web/babyz/live-models.mjs";
 
 // A gray palette: index i is #iiiiii.
 const PALETTE = Array.from({length: 256}, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
@@ -78,6 +78,26 @@ test("a frame's own diameters replace the form's", () => {
   baby.frames[12] = {frame: baby.frames[10].frame, diameters: [10, 30]};
   assert.deepEqual(drawBabyFrame(baby, 12).balls.map(([index, , , half]) => [index, half]), [[1, 15], [0, 5]]);
   assert.throws(() => drawBabyFrame(baby, 13), /no frame 13/);
+});
+
+test("a packed frame unpacks to its balls' records and draws as the records do", () => {
+  // tools/babyz/baby_model.py pack_frame: three little-endian words of position and three signed bytes of angles for
+  // each recorded ball, in base64. A ball that is not recorded has no record.
+  assert.deepEqual(unpackFrame("AID/fwIBgH//AQD+/wMAAEDA", [0, 2], 3),
+                   [[-32768, 32767, 258, -128, 127, -1], null, [1, -2, 3, 0, 64, -64]]);
+  assert.throws(() => unpackFrame("AAAA", [0, 2], 3), /does not hold/);
+  const baby = form(), packed = form({recorded: [0, 1]});
+  packed.frames[10] = {frame: "AAAAAAAAAAAABAAAAAoAAAAA"};
+  for (const yaw of [0, 64]) {
+    const [drawn, expected] = [drawBabyFrame(packed, 10, null, yaw), drawBabyFrame(baby, 10, null, yaw)];
+    assert.deepEqual(drawn.balls, expected.balls);
+    assert.deepEqual(drawn.bounds, expected.bounds);
+    assert.deepEqual(drawn.data, expected.data);
+  }
+  // The frame is unpacked once and kept.
+  assert.deepEqual(packed.frames[10].frame, baby.frames[10].frame);
+  assert.deepEqual(liveFrameAttributes(packed, 10, {"data-landing-ball": 1}),
+                   liveFrameAttributes(baby, 10, {"data-landing-ball": 1}));
 });
 
 test("the page works out a group's data from its frame's ball points as the pose view writes it", () => {

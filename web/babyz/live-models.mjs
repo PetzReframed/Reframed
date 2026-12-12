@@ -113,10 +113,27 @@ export function babyDepthOrder(form) {
                                       {groupActivity, addedGroups: groups, headBalls: []});
 }
 
+// A frame's ball records from the packed form the pages carry (tools/babyz/baby_model.py pack_frame): for each ball
+// of `recorded`, in order, three signed 16-bit little-endian words of position and three signed bytes of frame angles,
+// in base64. The other balls of a model of `count` have no record.
+export function unpackFrame(text, recorded, count) {
+  const bytes = Uint8Array.from(atob(text), character => character.charCodeAt(0));
+  if (bytes.length !== 9 * recorded.length) throw new Error("A packed live frame does not hold its balls' records.");
+  const view = new DataView(bytes.buffer), records = Array(count).fill(null);
+  recorded.forEach((ball, place) => {
+    const at = 9 * place;
+    records[ball] = [view.getInt16(at, true), view.getInt16(at + 2, true), view.getInt16(at + 4, true),
+                     view.getInt8(at + 6), view.getInt8(at + 7), view.getInt8(at + 8)];
+  });
+  return records;
+}
+
 // One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn.
+// A packed frame is unpacked the first time it is asked for and kept.
 function babyFrameModel(form, number, yaw) {
   const entry = form.frames[number];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
+  if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.recorded, form.balls.length);
   const balls = entry.diameters ? form.balls.map((ball, index) => ({...ball, diameter: entry.diameters[index]}))
     : form.balls;
   return {...form, frame: entry.frame, balls, yaw};

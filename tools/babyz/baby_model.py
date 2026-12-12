@@ -13,16 +13,18 @@ Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable
 and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
 """
 import argparse
+import base64
 import json
 import os
+import struct
 from pathlib import Path
 
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.doll_model import model_ball, model_line
-from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, play_frames, spin_frames,
-                                        turned_frames, walk_frames)
+from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, hold_frames, play_frames,
+                                        spin_frames, turned_frames, walk_frames)
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
@@ -137,8 +139,8 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
     those the baby idles with at another turn (TURNED_GROUPS, babyz/autonomous-play.md#turning-back-into-the-room) and
     those of the spins that turn it in place, actions 363 and 364 (babyz/autonomous-play.md#turning-in-place), and
     those of the walk toward a toy, action 432 and the transitions to its state 26 and back
-    (babyz/autonomous-play.md#walking-toward-a-toy), and those of the pick-up and the swat that follow the walk
-    (babyz/toys.md#playing-with-the-toy)."""
+    (babyz/autonomous-play.md#walking-toward-a-toy), those of the pick-up and the swat that follow the walk and those
+    the baby plays with the toy in its hands and puts it down with (babyz/toys.md#playing-with-the-toy)."""
     entry = entry_animation(module, executable, 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
     numbers, poses = list(candidate["frames"]), list(candidate["poses"])
@@ -148,12 +150,55 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
         spins = spin_frames(module, executable)
         walk = walk_frames(module, executable) if spins else []
         play = play_frames(module, executable) if walk else []
-        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play])
+        hold = hold_frames(module, executable) if play else []
+        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play, *hold])
                  if number not in numbers]
         numbers += added
         poses += frame_poses(module, added)
     form, frames = baby_form(module, colors, poses)
     return {**form, "frames": {str(number): frame for number, frame in zip(numbers, frames)}}
+
+
+def pack_frame(records: list, recorded: list[int]) -> str:
+    """A frame's ball records as text: for each ball of `recorded`, in order, its position as three signed 16-bit
+    little-endian words and its frame angles as three signed bytes, in base64. The balls it leaves out have no
+    record."""
+    if [index for index, record in enumerate(records) if record is not None] != recorded:
+        raise AssetError("A live frame gives other balls a record than the first one")
+    data = bytearray()
+    for index in recorded:
+        record = records[index]
+        if (len(record) != 6 or any(type(value) is not int for value in record)
+                or not all(-0x8000 <= value < 0x8000 for value in record[:3])
+                or not all(-0x80 <= value < 0x80 for value in record[3:])):
+            raise AssetError("A live frame's ball record does not fit its packed form")
+        data += struct.pack("<3h3b", *record)
+    return base64.b64encode(bytes(data)).decode("ascii")
+
+
+def unpack_frame(text: str, recorded: list[int], count: int) -> list:
+    """The ball records pack_frame packed, for a model of `count` balls."""
+    data = base64.b64decode(text)
+    if len(data) != 9 * len(recorded):
+        raise AssetError("A packed live frame does not hold its balls' records")
+    records = [None] * count
+    for place, index in enumerate(recorded):
+        records[index] = list(struct.unpack_from("<3h3b", data, 9 * place))
+    return records
+
+
+def packed_form(form: dict) -> dict:
+    """The form live_frames gives as the pages carry it (babyz/live-drawing.md#the-size-of-the-pages): each frame's
+    records packed by pack_frame, and `recorded`, the balls that have a record, which are the same in every frame.
+    web/babyz/live-models.mjs unpacks a frame when it draws it."""
+    frames = form["frames"]
+    if not frames:
+        return form
+    first = next(iter(frames.values()))["frame"]
+    recorded = [index for index, record in enumerate(first) if record is not None]
+    return {**form, "recorded": recorded,
+            "frames": {number: {**frame, "frame": pack_frame(frame["frame"], recorded)}
+                       for number, frame in frames.items()}}
 
 
 def main() -> None:
@@ -168,7 +213,7 @@ def main() -> None:
         module = PeFile(args.game_dir / "Resource/BabyzRez.dll")
         colors = indexed_bitmap(PeFile(args.game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         # A Nursery page that holds the crawl draws the crawl's frames and those the turned baby idles with live too.
-        form = live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors, crawl=True)
+        form = packed_form(live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors, crawl=True))
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
     args.output.write_text(json.dumps(form, separators=(",", ":")), encoding="utf-8")

@@ -617,7 +617,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
             ("data-pivots", list(pivot_balls), bool(pivot_balls))) if wanted}
-        form = json.dumps({**live_form, "origin": [cx, cy], "groups": live_groups, "ballPoints": ball_points},
+        # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
+        from tools.babyz.baby_model import packed_form
+        form = json.dumps({**packed_form(live_form), "origin": [cx, cy], "groups": live_groups,
+                           "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")

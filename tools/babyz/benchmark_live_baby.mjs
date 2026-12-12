@@ -15,7 +15,7 @@
 // (babyz/autonomous-play.md#the-crawl), and all of the file's frames by default.
 import {readFileSync} from "node:fs";
 import {performance} from "node:perf_hooks";
-import {drawBabyFrame, liveFrameAttributes, pictureMarkup} from "../../web/babyz/live-models.mjs";
+import {drawBabyFrame, liveFrameAttributes, pictureMarkup, unpackFrame} from "../../web/babyz/live-models.mjs";
 
 const [file, lapText = "20", yawText = "0", range = ""] = process.argv.slice(2), laps = Number(lapText);
 const yaw = Number(yawText), [first, last] = range ? range.split("-").map(Number) : [-Infinity, Infinity];
@@ -29,6 +29,14 @@ if (!numbers.length || !Number.isInteger(laps) || laps < 1 || !Number.isInteger(
 // and paws, as the playable Nursery page works it out.
 const ballPoints = {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63, "data-hand-ball": 91,
                     "data-glue-ball": 10, "data-paws": [90, 91, 59, 60]};
+// The file carries each frame's records packed, as the pages do, and the page unpacks a frame the first time it draws
+// it. The laps draw from the unpacked records, as the page does from a frame's second showing on, so the unpacking is
+// timed here by itself.
+const unpackStart = performance.now();
+if (form.recorded) {
+  for (const number of numbers) unpackFrame(form.frames[number].frame, form.recorded, form.balls.length);
+}
+const unpackTime = performance.now() - unpackStart;
 const times = {draw: [], markup: [], ...(yaw ? {data: []} : {}), both: []}, sizes = [];
 let depthOrder = null;
 for (let lap = 0; lap <= laps; lap++) {
@@ -62,3 +70,4 @@ for (const [name, values] of Object.entries(times)) {
 }
 console.log(`markup: median ${at(sizes, 0.5)} characters, largest ${Math.max(...sizes)}`);
 console.log(`group data: ${dataTime.toFixed(2)} milliseconds for ${numbers.length} frames`);
+console.log(`unpacking: ${unpackTime.toFixed(2)} milliseconds for ${numbers.length} frames`);

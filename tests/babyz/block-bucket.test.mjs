@@ -1,6 +1,7 @@
 // The Playroom's Block Bucket in the hand (web/babyz/intercom.mjs, babyz/toys.md#the-block-bucket): a ToySprite with
 // ToySprite's grab, release and rest, held by (300, 300) as the Train is, with the Intercom's draws of friction and
-// bounce and flavor 8's sounds. The page gives and takes no block.
+// bounce and flavor 8's sounds. The hand takes the bucket below the 35 rows of its top, where these presses lie. The
+// block it gives and takes is checked in blocks.test.mjs.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";

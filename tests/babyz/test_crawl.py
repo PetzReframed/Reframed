@@ -17,8 +17,10 @@ from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_model import live_frames
-from tools.babyz.entry_animation import (PICK_ACTIONS, TURNED_GROUPS, chair_frames, crawl_groups, frame_poses,
-                                        held_motion_prefix, pick_groups, spin_groups, swat_groups, walk_groups)
+from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
+                                        PICK_ACTIONS, TURNED_GROUPS, chair_frames, crawl_groups, frame_poses,
+                                        held_motion_prefix, hold_groups, pick_groups, spin_groups, swat_groups,
+                                        walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -104,20 +106,25 @@ class TurnedFrameTests(unittest.TestCase):
 
     def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
         # The entry's frames come first, then the crawl's, the turned baby's, the spins', the walk's and those of the
-        # pick-up and the swat that are not among them, each once.
+        # pick-up and the swat and of the play with a held toy that are not among them, each once.
         with (patch("tools.babyz.baby_model.entry_animation",
                     return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
               patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
               patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
               patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]) as spins,
               patch("tools.babyz.baby_model.walk_frames", return_value=[8, 9, 1]) as walk,
-              patch("tools.babyz.baby_model.play_frames", return_value=[9, 4, 10]),
+              patch("tools.babyz.baby_model.play_frames", return_value=[9, 4, 10]) as play,
+              patch("tools.babyz.baby_model.hold_frames", return_value=[10, 4, 11]),
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
               patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9, 4, 10)})
+                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9, 4, 10, 11)})
             self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
+            # The play with a held toy joins the pick-up, which puts the toy in the baby's hands.
+            play.return_value = []
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]),
+                             ["5", "6", "1", "2", "3", "7", "8", "9"])
             # The pick-up and the swat join the walk, which takes the baby to the toy.
             walk.return_value = []
             self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]),
@@ -326,6 +333,83 @@ class PlayGroupTests(unittest.TestCase):
             master.scripts[2] = script(2, *ops)
             with self.subTest(ops=ops):
                 self.assertEqual(swat_groups([("BABY", master)], master), ([], {}))
+
+
+def hold_master():
+    """A master script with the pick-up (pick_master) and the play with a held toy as the original's holds it: the
+    transition from each end state of the pick-up to state 7 and those between the states of the held toy's actions,
+    one frame each, the six actions the metascripts play, each showing two frames, action 602 with cue 3 between them,
+    and the five drops, which show a frame, cue 2, a frame, cue 6, a frame, cue 3 and their last frame. Transition
+    59 to 7 aims two fudgers first, and action 56 plays a layered action."""
+    master = pick_master()
+    index, frame = len(master.scripts), 9000
+
+    def add(action_id, start, end, transition, *ops):
+        nonlocal index
+        master.scripts[index] = script(index, *ops)
+        master.actions[action_id] = Action(action_id, start, end, (0, 0, transition), (index,))
+        index += 1
+
+    for number, (start, end) in enumerate([*((end, 7) for end in PICK_ENDS.values()), *HOLD_TRANSITIONS]):
+        aims = (("setFudgerTarget2", (3, 25)), ("setFudgerTarget2", (4, -7))) if (start, end) == (59, 7) else ()
+        add(700 + number, start, end, 1, *aims, ("frame", (frame + number,)))
+    for action_id, (start, end) in HOLD_STATES.items():
+        first = action_id * 10
+        layer = (("playLayeredAction3", (109, 1, 0)),) if action_id == 56 else ()
+        cue = (("cueCode1", (3,)),) if action_id == 602 else ()
+        add(action_id, start, end, 0, ("frame", (first,)), *layer, *cue, ("frame", (first + 1,)))
+    for action_id, (start, end) in DROP_STATES.items():
+        first = action_id * 10
+        add(action_id, start, end, 0, ("frame", (first,)), ("cueCode1", (2,)), ("frame", (first + 1,)),
+            ("cueCode1", (6,)), ("frame", (first + 2,)), ("cueCode1", (3,)), ("frame", (first + 3,)))
+    return master
+
+
+class HoldGroupTests(unittest.TestCase):
+    def test_the_held_toy_s_groups_are_the_transitions_the_played_actions_and_the_drops(self):
+        master = hold_master()
+        pick_scripts = pick_groups([("BABY", master)], master)[1]
+        groups, actions, drop = hold_groups([("BABY", master)], master, pick_scripts)
+        transitions = [*((end, 7) for end in PICK_ENDS.values()), *HOLD_TRANSITIONS]
+        expected = [(f"hold-{start}-{end}-", start, end, [9000 + number])
+                    for number, (start, end) in enumerate(transitions)]
+        expected += [(prefix, *HOLD_STATES[action_id], [action_id * 10, action_id * 10 + 1])
+                     for action_id, prefix in HOLD_ACTIONS.items()]
+        expected += [(prefix, *DROP_STATES[action_id], list(range(action_id * 10, action_id * 10 + 4)))
+                     for action_id, prefix in DROP_ACTIONS.items()]
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups], expected)
+        self.assertEqual(actions, {str(action_id): prefix for action_id, prefix in HOLD_ACTIONS.items()})
+        # BabyStateDropSprite draws from the five drops in this order.
+        self.assertEqual(drop, {"actions": [69, 37, 263, 588, 589],
+                                "groups": {str(action_id): prefix for action_id, prefix in DROP_ACTIONS.items()}})
+        # Cue 3 sets its bit on the last frame of action 602, and cues 2, 6 and 3 theirs on a drop's frames.
+        masks = {prefix: [mask for _, mask, *_ in frames] for prefix, *_, frames in groups}
+        self.assertEqual(masks["hold-602-"], [0, 1 << 3])
+        self.assertEqual(masks["hold-56-"], [0, 0])
+        self.assertEqual([masks[prefix] for prefix in DROP_ACTIONS.values()], [[0, 1 << 2, 1 << 6, 1 << 3]] * 5)
+
+    def test_the_held_toy_needs_the_pick_up_every_group_its_states_and_the_cue_that_lets_go(self):
+        master = hold_master()
+        pick_scripts = pick_groups([("BABY", master)], master)[1]
+        self.assertEqual(hold_groups([("BABY", master)], master, {}), ([], {}, {}))
+        # A transition is missing: the one from state 12 back to state 9.
+        master = hold_master()
+        del master.actions[next(action_id for action_id, action in master.actions.items()
+                                if (action.start_state, action.end_state) == (12, 9))]
+        self.assertEqual(hold_groups([("BABY", master)], master, pick_scripts), ([], {}, {}))
+        # An action plays in another state.
+        master = hold_master()
+        master.actions[36] = Action(36, 4, 4, (0, 0, 0), master.actions[36].scripts)
+        self.assertEqual(hold_groups([("BABY", master)], master, pick_scripts), ([], {}, {}))
+        # Action 602 or a drop lacks cue 3, or an action holds a command the page does not play.
+        for action_id, ops in ((602, (("sequence2", (1, 2)),)), (588, (("sequence2", (1, 2)),)),
+                               (262, (("frame", (1,)), ("lookForward0", ()), ("frame", (2,))))):
+            master = hold_master()
+            offset = master.actions[action_id].scripts[0]
+            master.scripts[offset] = script(offset, *ops)
+            with self.subTest(action=action_id):
+                self.assertEqual(hold_groups([("BABY", master)], master, pick_scripts), ([], {}, {}))
 
 
 class FramePoseTests(unittest.TestCase):

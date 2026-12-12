@@ -386,6 +386,160 @@ test("the pick-up's step ends the plan for a baby that holds the toy, and the go
   assert.deepEqual(view.words, []);
 });
 
+// A page that also plays with the toy the baby holds and puts it down (babyz/toys.md#playing-with-the-toy).
+function holdPage(options = {}) {
+  const view = playPage({plays: true, ...options});
+  return Object.assign(view, {
+    heldSprite: () => view.toy.held ? view.toy : null,
+    playsHeld: () => true,
+    drawPlayPoint: () => { view.calls.push(["drawPlayPoint"]); },
+    drop() {
+      view.calls.push(["drop"]);
+      return view.toy.held;
+    },
+  });
+}
+// The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
+function pickedUp(view) {
+  const goals = createGoalManager(view);
+  view.words.push(80, 200, 40);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  view.calls.length = 0;
+  return goals;
+}
+
+test("a baby that holds the toy plays with it: plan 27 plays its metascript, again at 30 percent, and succeeds", () => {
+  for (const [size, metascript] of [[50, 53], [74, 53], [75, 289]]) {
+    const view = holdPage({size});
+    const goals = pickedUp(view);
+    // The goal starts again one phase on and draws the phase of a held toy: word 0, below 75, phase 2. Plan 27 draws a
+    // percent, word 200, a 50, not below 30: no point to go to. Step 4 looks in mode 1 and plays the metascript.
+    view.words.push(0, 200);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [["playScript", metascript]], `size ${size}`);
+    const {phase, ends, plan} = goals.active();
+    assert.deepEqual([phase, ends, plan.id, plan.value, plan.step, goals.free.look], [2, false, 27, metascript, 5, 1]);
+  }
+  const view = holdPage();
+  const goals = pickedUp(view);
+  // Word 100, a 25, is below 30: the plan draws a point of the room first.
+  view.words.push(0, 100);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["drawPlayPoint"], ["playScript", 53]]);
+  // The plan runs on while the baby holds the toy.
+  view.tick();
+  goals.update();
+  assert.equal(view.calls.length, 2);
+  // The metascript ends the step: a percent below 30, word 0, plays it again within 15 seconds of 14 updates.
+  view.words.push(0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["playScript", 53]]);
+  assert.equal(goals.active().plan.step, 5);
+  // Past 15 seconds no draw is made: the plan succeeds. The goal draws a percent, word 300, a 75, not below 75, and
+  // ends with the toy in the baby's hands.
+  view.tick(210);
+  view.words.push(300);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.equal(view.toy.held, true);
+  assert.deepEqual(view.words, []);
+});
+
+test("after the play the goal goes on to phase 3 at 75 percent, where the page puts the toy down with plan 8", () => {
+  const view = holdPage();
+  const goals = pickedUp(view);
+  view.words.push(0, 200);
+  goals.setPlanStepStatus(3);
+  // The metascript ends: word 200, a 50, does not play it again, and word 0 moves the goal on to phase 3, which draws
+  // a percent for what the baby throws at, word 0. The page selects plan 8, whose step 0 starts the drop.
+  view.words.push(200, 0, 0);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["drop"]]);
+  const {phase, plan} = goals.active();
+  assert.deepEqual([phase, plan.id, plan.step], [3, 8, 1]);
+  // The drop's state ends the step: the plan succeeds and the goal ends.
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+  // A goal that draws phase 3 or 4 for the held toy, word 320, an 80, and word 0 or word 360, a 90, puts it down too.
+  for (const [words, drawn] of [[[320, 0, 0], 3], [[320, 360], 4]]) {
+    const other = holdPage();
+    const manager = pickedUp(other);
+    other.words.push(...words);
+    manager.setPlanStepStatus(3);
+    assert.deepEqual(other.calls, [["drop"]]);
+    assert.deepEqual([manager.active().phase, manager.active().plan.id], [drawn, 8]);
+    assert.deepEqual(other.words, []);
+  }
+});
+
+test("a baby that loses the toy fails plan 27, and the goal ends or starts again with the walk", () => {
+  for (const [word, again] of [[0, false], [4, true]]) {
+    const view = holdPage();
+    const goals = pickedUp(view);
+    view.words.push(0, 200);
+    goals.setPlanStepStatus(3);
+    // The failure draws rand2(2, 3): word 0 gives 2, not above phase 2, and the goal ends. Word 4 gives 3, and the
+    // goal starts again in phase 1: the pick-up (word 80), no sound (word 200) and byte 0x461c clear (word 40).
+    view.toy.held = false;
+    view.words.push(word, ...(again ? [80, 200, 40] : []));
+    view.calls.length = 0;
+    view.tick();
+    goals.update();
+    assert.deepEqual(view.calls, again ? [["started", "playWithSprite"],
+                                          ["locomoteToSprite", {reach: 100, tolerance: 32, area: 2, sit: false}]]
+      : [["generate"]]);
+    assert.equal(goals.active().id, again ? 23 : -1);
+    if (again) assert.deepEqual([goals.active().phase, goals.active().plan.id], [1, 23]);
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("a goal that goes into slot 0 of a baby that holds a toy adds the drop before it", () => {
+  const view = holdPage();
+  view.toy.held = true;
+  const goals = createGoalManager(view);
+  // The goal that plays with the held toy, a goal at priority 100 and a goal behind slot 0 add nothing.
+  goals.addGoal({id: 23, priority: 75, sprite: view.toy});
+  goals.addGoal({id: 15, priority: 100});
+  goals.addGoal({id: 14, priority: 75});
+  assert.deepEqual(goalsOf(goals), [[15, 100, 0], [23, 75, 0], [14, 75, 0]]);
+  goals.deleteAll(-1);
+  // Any other goal draws a percent, word 0, and goal 6, the drop, goes before it at priority 99.
+  view.words.push(0);
+  goals.addGoal({id: 14, priority: 75});
+  assert.deepEqual(goalsOf(goals), [[6, 99, 0], [14, 75, 0]]);
+  assert.deepEqual(view.words, []);
+  // Goal 6 marks byte 0x15c and selects plan 8, whose step 0 starts the drop.
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "dropSprite"], ["drop"]]);
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [true, 8, 1]);
+  // The drop's state ends the step, the plan succeeds, and the goal that waited starts.
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["started", "idle"], ["playScript", 10]]);
+  assert.deepEqual(goalsOf(goals), [[14, 75, 1]]);
+  // A baby that holds nothing adds no drop, and a page that cannot play the drop lets go and succeeds at once.
+  goals.deleteAll(-1);
+  goals.addGoal({id: 0, priority: 75});
+  assert.deepEqual(goalsOf(goals), [[0, 75, 0]]);
+  goals.deleteAll(-1);
+  view.calls.length = 0;
+  goals.addGoal({id: 6, priority: 99});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "dropSprite"], ["drop"], ["letGo"], ["generate"]]);
+});
+
 test("a pick-up that takes nothing fails its plan, and the goal starts again with the walk", () => {
   const view = playPage({plays: true, words: [80, 200, 40]});
   const goals = createGoalManager(view);
