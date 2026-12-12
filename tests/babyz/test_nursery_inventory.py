@@ -712,7 +712,8 @@ class NurseryInventoryTests(unittest.TestCase):
               patch("tools.babyz.nursery_browser.movable_toy_view",
                     side_effect=lambda *args: f'<g id="{args[4]}{args[6]}"/>'),
               patch("tools.babyz.nursery_browser.saved_toy_bottom", side_effect=lambda *args: args[3][3]),
-              patch("tools.babyz.nursery_browser.resting_3d_toy", side_effect=resting) as placed):
+              patch("tools.babyz.nursery_browser.resting_3d_toy", side_effect=resting) as placed,
+              patch("tools.babyz.nursery_browser.doll_model", return_value={})):
             write_browser_preview(self.root, page, toy_placements=self.root / "room.lkv")
         self.assertEqual([call.args[3] for call in placed.call_args_list], [(10, 25), (20, 50), (20, 50), (15, 40)])
         self.assertEqual(re.findall(r'<g id="([^"]+)"', page.read_text(encoding="utf-8")),

@@ -11,6 +11,7 @@ from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_sma
 from server.petz.assets import _key_ball_references
 from tools.babyz.ball_raster import Material
 from tools.babyz.entry_animation import BABBLE_ACTIONS, CRIB_GROUPS, LANDING_STATES, PLANNER_STATES, entry_animation
+from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_overlay, room_shapes
 from tools.babyz.pose_tears import attached_position, default_attachments, offset_position, rotate_pair, rotation_coefficients, tear_balls
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -145,9 +146,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
                     interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False, reach: bool = False, table: bool = False) -> str:
+                    crib: bool = False, reach: bool = False, table: bool = False, live: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), entry_index, load_type,
+    executable = (game_dir / "Babyz.exe").read_bytes()
+    entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table)
     candidate = entry["candidates"][variant]
@@ -293,6 +295,18 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         states = {state for pair in played.values() for state in pair}
         floor_groups |= {prefix for prefix, action_id, start, end, *_ in CRIB_GROUPS
                          if action_id is None and {start, end} <= states and prefix in candidate.get("cribGroups", {})}
+    # With `live` the page draws the frames of tools/babyz/baby_model.py live_frames itself (web/babyz/live-models.mjs,
+    # babyz/live-drawing.md#on-the-pages): of the stock appearance, unturned and without tears or a gaze the frames do
+    # not convert. Such a frame keeps its data and leaves its shapes to the page, but for the first entry frame, which
+    # the page shows before its modules run. Without the form, for a baby it does not convert, the frames keep theirs.
+    live_form = None
+    if (live and room_pose and interactive and not saved_appearance and not entry_rotation and not tear_level
+            and not look_at_user and gaze_target is None):
+        # baby_model imports this module, so it is imported here.
+        from tools.babyz.baby_model import live_frames
+        with suppress(AssetError):
+            live_form = live_frames(module, executable, colors)
+    live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
     bounds = []
     layers = []
     poses = list(zip(candidate["frames"], candidate["poses"], strict=True))
@@ -353,10 +367,6 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if gaze_target is not None:
                 neck_point = entry_point(moved[neck]["position"], scales["points"], trig)
                 gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
-            balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
-                                frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
-                                materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                   for ball in attachments})
             hit_attribute = ""
             if interactive:
                 hits = [[ball, x-cx, y-cy, radius] for ball, (_, x, y, radius, _) in
@@ -415,6 +425,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 hit_attribute += ' data-scuffle="true"'
             if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
                 hit_attribute += f' data-sound="{",".join(map(str, sound))}"'
+            balls = ""
+            if number in live_numbers:
+                hit_attribute += f' data-live-frame="{number}"'
+            if number not in live_numbers or pose_id == "entry-reference-0":
+                balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
+                                    frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
+                                    materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
+                                                       for ball in attachments})
             reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
             # Each set of tear sizes lays the tears' visible pixels on a floor frame, as the frame drawn with them.
             for number_of_set, drawn_tears in enumerate(tear_sets if pose_id.rstrip("0123456789") in floor_groups
@@ -476,6 +494,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                                 f"{json.dumps(candidate['scripts'], separators=(',', ':'))}'></g>")
     reference_defs =('<svg width="0" height="0" aria-hidden="true"><defs>' +
                       "".join(reference_frames) + '</defs></svg>') if room_pose else ""
+    # The live frames' form, drawn about the first entry frame's center as the prepared frames are, and its module,
+    # which comes before the playback's so that it sees every frame the playback gives the baby.
+    live_data = ""
+    if live_form:
+        form = json.dumps({**live_form, "origin": [cx, cy]}, separators=(",", ":")).replace("<", "\\u003c")
+        live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")
@@ -484,5 +508,5 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <svg id="baby-pose" viewBox="{view_box}" width="320" height="320" style="max-width:100%" role="img" aria-label="Baby entry pose">{''.join(layers)}</svg>
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
-<button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}</section>
+<button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}{live_data}</section>
 <script type="module">{playback}</script>{BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER if room_pose and interactive else ""}"""

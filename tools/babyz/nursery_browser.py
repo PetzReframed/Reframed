@@ -16,14 +16,17 @@ from server.petz.audio import decode_wave
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.doll_model import doll_model
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
 from tools.babyz.nursery_picture import frame_photo
-from tools.babyz.nursery_preview import (CRIB_FRONT, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame,
-                                        draw_red_picture_frame, draw_resting_toys, draw_shapes, first_fill_points,
-                                        named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy, saved_frame_offset)
-from tools.babyz.page_modules import ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map, module_script
+from tools.babyz.nursery_preview import (CRIB_FRONT, DOLLS, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset,
+                                        draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
+                                        first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
+                                        saved_frame_offset)
+from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
+                                      module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -608,13 +611,26 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     return layer, data, lines
 
 
-def resting_toy_view(toy: dict, width: int, height: int) -> str:
+def resting_toy_view(toy: dict, width: int, height: int, live: bool = False) -> str:
+    """A resting toy's element. A live one leaves its shapes to the page, which draws them from the toy's converted
+    model (live_dolls)."""
     # AlpoSprite::RunClicks tests clicks and grabs against the draw rectangle, left and top inclusive.
     left, top, right, bottom = toy["rect"]
     x, y = toy["origin"]
+    content = f' data-live-model="{toy["name"]}">' if live else f'>{toy["shapes"]}'
     return (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}"><g id="{toy["id"]}" role="img" '
             f'aria-label="{toy["name"]}" data-hit-rect="{left},{top},{right},{bottom}" '
-            f'transform="translate({x} {y})">{toy["shapes"]}</g></svg>')
+            f'transform="translate({x} {y})"{content}</g></svg>')
+
+
+def live_dolls(game_dir: Path, colors: list[str], names) -> str:
+    """The converted models of the dolls the page draws live, each by its name, with their palette once
+    (tools/babyz/doll_model.py, web/babyz/live-models.mjs)."""
+    models = {name: {key: value for key, value in doll_model(game_dir, colors, name).items() if key != "palette"}
+              for name in sorted(names)}
+    # The page's data, which no "<" of it may end early.
+    data = json.dumps({"palette": colors, "models": models}, separators=(",", ":")).replace("<", "\\u003c")
+    return f'<script type="application/json" id="live-dolls">{data}</script>\n'
 
 
 def flac_sounds() -> bool:
@@ -989,6 +1005,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, []) if play_nursery else ""
     if bookshelf:
         layers.insert(1, bookshelf)
+    # The dolls are drawn live from their converted models (babyz/doll-models.md#on-the-nursery-page).
+    live_names = set()
     if play_nursery:
         views = {}
         for toy_name in movable_toys:
@@ -1011,7 +1029,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     # On the house page the Kitchen's carried Milk Bottle has the bottle's own id.
                     if house is not None:
                         toy = {**toy, "id": "nursery-" + toy["id"]}
-                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height)))
+                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                    live_names |= {toy_name} & DOLLS
         else:
             # A saved Nursery's records hold its toys (babyz/rooms.md#saved-room-records). Oberon::Run sorts them by
             # their rectangles' bottoms on every frame, keeping the order of equal ones, the records' order on loading
@@ -1027,7 +1046,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     center = saved_center(record.rect, toy_name)
                     if toy := resting_3d_toy(game_dir, colors, toy_name, center, width, height):
                         toy = {**toy, "id": toy["id"] + suffix}
-                        toys.append((toy["rect"][3], record.record, resting_toy_view(toy, width, height)))
+                        toys.append((toy["rect"][3], record.record,
+                                     resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                        live_names |= {toy_name} & DOLLS
         layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
     if movable_toys:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
@@ -1049,7 +1070,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys))
+                                     reach=bool(movable_toys), live=play_nursery)
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
@@ -1099,6 +1120,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     if crib:
         crib_sounds = sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_CRIB", CRIB_SOUNDS)
         data += f'<script type="application/json" id="crib-audio">{json.dumps(crib_sounds)}</script>\n'
+    if live_names:
+        data += live_dolls(game_dir, colors, live_names)
     if "Rattle" in movable_toys:
         rattle = PeFile(game_dir / "Resource/Toyz/Rattle.toy")
         rattle_sounds = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
@@ -1144,6 +1167,8 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
                f'<script type="module">{window_script}</script>')
     if bookshelf:
         scripts += closet_scripts(game_dir, language)
+    if live_names:
+        scripts += module_script(LIVE_MODULE)
     if house is not None:
         house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=energy + picture_controls,
                                          data=data, lines=lines, scripts=scripts), pose_view, held_sounds))

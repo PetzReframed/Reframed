@@ -1,6 +1,7 @@
 """Authored 3D toys at their first-fill places in the Nursery preview and playable room."""
 
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -14,9 +15,11 @@ from tests.shared.scp_fixture import END, START, descriptors, fixture as script_
 from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES, ball_pixels, circle_block,
                                      circle_offsets, circle_rows, line_pixels, load_texture, paint_pixels, rect_block,
                                      run_path, run_pixels, svg_runs, texture_turn)
+from tools.babyz.doll_model import doll_model
 from tools.babyz.milk_materials import doll_materials, toy_materials
 from tools.babyz.nursery_browser import SavedToyPlacement, movable_toy_view, write_browser_preview
 from tools.babyz.nursery_preview import draw_resting_toys, draw_shapes, first_fill_points, resting_3d_toy
+from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
@@ -604,6 +607,26 @@ class NurseryPropTests(unittest.TestCase):
             "Rattle",
             ("panda-bear", "img", "Panda Bear", "376,494,474,597", "translate(407 572)"),
         ])
+
+    def test_playable_dolls_leave_their_drawing_to_the_page(self):
+        # The page draws each resting doll from its converted model in the element that held its prepared shapes
+        # (babyz/doll-models.md#on-the-nursery-page), which keeps its place, its hit rectangle and its place in the
+        # order. The page carries the models once, with their palette, and the module that draws them.
+        self.write_resting_2d_toys()
+        self.write_dolls()
+        self.playable_layers(1024, 768)
+        html = (self.root / "nursery.html").read_text(encoding="utf-8")
+        for toy, name in (("pink-rag-doll", "Pink Rag Doll"), ("panda-bear", "Panda Bear")):
+            with self.subTest(toy=name):
+                start = html.index(f'<g id="{toy}" ')
+                self.assertTrue(html[start:html.index(">", start)].endswith(f' data-live-model="{name}"'))
+                self.assertEqual(html[html.index(">", start):html.index("</svg>", start)], "></g>")
+        start = html.index('<script type="application/json" id="live-dolls">')
+        data = html[html.index(">", start) + 1:html.index("</script>", start)]
+        models = {name: {key: value for key, value in doll_model(self.root, COLORS, name).items() if key != "palette"}
+                  for name in ("Panda Bear", "Pink Rag Doll")}
+        self.assertEqual(json.loads(data), {"palette": COLORS, "models": json.loads(json.dumps(models))})
+        self.assertEqual(html.count(module_script(LIVE_MODULE)), 1)
 
     def test_playable_smaller_layout_places_the_other_first_fill_on_the_whole_backdrop(self):
         self.write_resting_2d_toys()

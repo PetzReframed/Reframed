@@ -492,12 +492,26 @@ const PLANS = {
   },
   // BabyPlanReachOutForCursorHeldSprite (0x5732d6): step 0 turns the automatic look off (0x5733d1-0x5733db) and calls
   // ReachOutForCursorHeldSprite1 (0x573529), and step 1 fails the plan after more than 10 seconds since it started
-  // (0x573796) or for a toy out of reach.
+  // (0x573796) or for a toy out of reach. Before that test, once the plan has run more than 7 seconds, step 1 draws
+  // once for a cry, as byte 0x8c of the plan token, which step 0 clears, records (0x57353e-0x573561): a toy with a word
+  // concept starts a cry about it at a percentChance(50) when it comforts the baby, and otherwise at a
+  // percentChance(20) (IsThisSpriteComforting, slot +0x9d0, SetCryingStage at 0x57362f). The page's toys carry no
+  // concept, so the step draws what the original draws for a concept of -1: percentChance(50) for rand2(2, 4), else
+  // rand2(3, 10), the strength of an emotion that the page does not keep (0x57363a-0x573674,
+  // babyz/autonomous-play.md#the-crying-stage). Step 0's request for action 23 or 111 is left out.
   29(goals, plan, page, goal) {
     if (plan.step === 0) {
       goals.free.look = 0;
       page.reach(goal.sprite);
-    } else if (plan.step === 1 && page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
+      plan.cryDrawn = false;
+    } else if (plan.step === 1) {
+      if (plan.seconds > 7 && !plan.cryDrawn) {
+        plan.cryDrawn = true;
+        if (percent(page) < 50) rand2(2, 4, page.random);
+        else rand2(3, 10, page.random);
+      }
+      if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
+    }
   },
 };
 
@@ -765,6 +779,10 @@ const TRAIT_ZERO = 50;
 // ClearFood gives the spoon flavor 13 (Sprite_Spoon::ClearFood, 0x63e1cc), and the bite reads the spoon's flavor
 // after clearing it (0x5a0130, 0x5a02b7), so every spoonful's Food Blob has flavor 13.
 const SPOONFUL_FLAVOR = 13;
+// The Milk Bottle's word concept, 108, milkBottle: the Sprite_Milk constructor sets field 0x3e08 to it (VA 0x69ffd0),
+// and the bottle module's slot +0x240 is AlpoSprite::GetWordConceptIndex (VA 0x40f570), which returns that field
+// (babyz/feeding.md#the-bottle-and-the-cry).
+const BOTTLE_CONCEPT = 108;
 // The transition groups the pose view may hold: the high chair's between states 42 and 16, those of the crib and of
 // sleep (babyz/sleep.md), those of the reach for an offered toy (babyz/toys.md), those between the idle goal's
 // sitting states (babyz/autonomous-play.md#metascripts) and to the actions of the entry's follow-up
@@ -854,9 +872,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    if (seat?.state === "suckle") onFeeding?.("suckle-end");
+    if (seat?.state === "suckle") {
+      // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
+      // bottle's foley.
+      wantBottleAgain();
+      onFeeding?.("suckle-end");
+    }
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
     if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore");
+    // The exits of the high chair's states, the crib's and sleep's free the baby to talk (0x5c5753, 0x58afbe,
+    // 0x59eaf6, 0x5c817e, 0x564c6d).
+    if (["seated", "suckle", "handfed", "crib", "sleep"].includes(seat?.state)) goals.free.talk = true;
     // Leaving state 3 turns automatic talking on and the look mode to 2, and a baby without its bubble suit that wears
     // no diaper gets a clean White Diaper (VA 0x5c4b75-0x5c4be6, ForceADiaperOnIfNeeded at VA 0x5975d7), whose
     // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79). The page's baby has no bubble suit.
@@ -1262,10 +1288,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
   const canTalk = () => layerLeft() < 1 || !goals.free.talk;
   function vocalization() {
-    // The rest of HandleVocalization (0x434098) for a baby on the floor. A crying baby whose byte 0x54b8 is clear
-    // cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). Only the word of a cry's concept sets that byte, and
-    // the page's baby says no word, so it stays clear (handleCrying).
-    if (!voice || seat.chews > 0 || seat.state !== "floor") return;
+    // The rest of HandleVocalization (0x434098), which RunUpdate calls in every update whatever the state (call at
+    // 0x5880d4): on the floor, in the crib, in the high chair and on the changing table alike, as each state gives or
+    // takes the baby's freedom to talk (babyz/autonomous-play.md#the-voice-off-the-floor). A crying baby whose byte
+    // 0x54b8 is clear cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). Only the word of a cry's concept
+    // sets that byte, and the page's baby says no word, so it stays clear (handleCrying).
+    if (!voice || seat.chews > 0) return;
     if (voice.cry) {
       handleCrying();
       return;
@@ -1365,14 +1393,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function setCryingStage(stage, concept = -1) {
     // SetCryingStage (slot +0x878, 0x52ec68) for stage 0 about a concept, or -1. The shell's byte 0x2b, which the page
-    // treats as clear, or an asleep baby would set -1 (0x52eca7, 0x52ecd3); the page starts a cry only for a baby
-    // awake on the floor. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from this frame, the
-    // concept the cry is about (0x54b0), a sound chance of 100, no sound and no play, the tears and the eyes cleared,
-    // the frame of its last word at 0 and the soothed count at 0 (0x52ed01-0x52edcb). Clearing the tears' aim, level
-    // and byte does not size their balls again, so tears still drying from an earlier cry stay as they are until the
-    // tears next well up (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also adds emotion 1
-    // at strength 100 for a cry about a concept above 0 and 50 otherwise (0x52eddd-0x52ede8, 0x52ee62), and stage -1
-    // removes it (0x52efab), which the page leaves out. The page sends babyz-crying-stage when the stage changes.
+    // treats as clear, or an asleep baby would set -1 (0x52eca7, 0x52ecd3); the page starts a cry only for an awake
+    // baby, on the floor or in the high chair. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from
+    // this frame, the concept the cry is about (0x54b0), a sound chance of 100, no sound and no play, the tears and the
+    // eyes cleared, the frame of its last word at 0 and the soothed count at 0 (0x52ed01-0x52edcb). Clearing the tears'
+    // aim, level and byte does not size their balls again, so tears still drying from an earlier cry stay as they are
+    // until the tears next well up (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also
+    // adds emotion 1 at strength 100 for a cry about a concept above 0 and 50 otherwise (0x52eddd-0x52ede8, 0x52ee62),
+    // and stage -1 removes it (0x52efab), which the page leaves out. The page sends babyz-crying-stage when the stage
+    // changes.
     if (stage === 0 && !voice.cry) {
       voice.cry = {sub: 0, start: baby.ticks, concept, chance: 100, sound: -1, plays: 0, wordAt: -Infinity, shed: false,
                    closed: false};
@@ -1461,8 +1490,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         if (voice.tears.aim === 100) tearsWellUp(false);
       }
     }
-    // A cry about a concept, the dirty diaper's concept 33 on the pages, says the concept's word at a percentChance(20)
-    // unless its sound is 105 or 107: it clears the vocalization that waits, asks for the word with
+    // A cry about a concept, the dirty diaper's concept 33 or the bottle's 108 on the pages, says the concept's word at a
+    // percentChance(20) unless its sound is 105 or 107: it clears the vocalization that waits, asks for the word with
     // RequestBabyVocalization(concept, -1, 1) (slot +0x5ac), keeps the frame and sets byte 0x54b8, which hands the next
     // updates to the word (0x52f5a6-0x52f629). The page's baby knows no word, so it asks for none and leaves the byte
     // clear, and the cry goes on. Otherwise the sound goes on the layer with a count of 1 and counts as a play
@@ -1548,7 +1577,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const toy = heldBottle();
     if (toy && seat.counter > 3 && Number(toy.dataset.medicine) <= 0 && distances(toy).toy < 20) {
       // SuckleSprite1 keeps the rest of the current action (0x52d1c9). State 46 hides the bottle's ball 3 and
-      // pushes action 62 (0x58adf2-0x58ae9f).
+      // pushes action 62 (0x58adf2-0x58ae9f). Its entry then ends a cry: a cry about the bottle's concept first gets
+      // what it cries about (GotWhatIAmCryingAbout, 0x58af0f-0x58af35), and every path ends with
+      // SetCryingStage(-1, -1) (0x58af92-0x58af9e). Without such a cry the entry clears a want of the bottle
+      // (GotWhatICurrentlyWant, 0x58af66-0x58af8c), which the page does not keep (leaveSuckle).
       resetStack();
       seat.state = "suckle";
       seat.count = 0;
@@ -1556,6 +1588,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.toy = toy;
       onFeeding?.("suckle-start");
       push("suckle-a-");
+      if (voice) setCryingStage(-1);
       suckle();
       return;
     }
@@ -1573,8 +1606,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Plan 15's step 2 takes the offered spoon (edible 99, 0x56d992-0x56d9ad) to step 4, which calls HandFed1 with it
     // (0x56da73-0x56da8e). HandFed1 keeps the rest of the current action and enters state 23 (0x52c093), whose entry
     // keeps the spoon and pushes action 433 in a chair (0x59e5d3). A treat, edible 100, takes the same steps, and the
-    // state keeps it as the sprite that feeds the baby, field 0x540c, with no spoon at 0x537c.
+    // state keeps it as the sprite that feeds the baby, field 0x540c, with no spoon at 0x537c. The entry takes the
+    // baby's freedom to talk (0x59e947), which its exit gives back (0x59eaf6).
     resetStack();
+    goals.free.talk = false;
     seat.state = "handfed";
     seat.spoon = seat.offered.dataset.mouthBall ? seat.offered : null;
     seat.feeder = seat.offered;
@@ -1588,6 +1623,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Plan 15 goes back to step 0 after state 23 whatever its status (0x56daa5, 0x56dac7, 0x56dae9), and leaving the
     // state restores the spoon.
     if (seat.spoon) onFeeding?.("spoon-restore");
+    goals.free.talk = true;
     enterSeated();
     seated();
   }
@@ -1672,19 +1708,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pop();
     align();
   }
-  function leaveSuckle() {
-    // Plan 15 goes back to its first step (0x56db9c). Leaving state 46, a baby below fullness 30 draws whether it
-    // wants the bottle again, which the page does not act on, and the bottle plays foley 5 and shows ball 3
-    // (0x58b0d6-0x58b0f9, 0x58b1c3-0x58b23c).
+  function wantBottleAgain() {
+    // The exit of state 46 frees the baby to talk (0x58afbe). A baby below fullness 10, or below 30 at a
+    // percentChance(30), wants the bottle again and cries for it: SetWhatICurrentlyWant (slot +0x608, 0x52fbd0) with
+    // strength 100 and SetCryingStage(0, the bottle's concept) (0x58b0cd-0x58b186). The want, field 0x74cc, is read
+    // by the seek for a wanted sprite, by plan 29 for a sprite of the wanted concept and by HandleBiorhythms, which
+    // forgets it, and none of them plays on the page, so the page keeps no want (babyz/feeding.md#the-bottle-and-the-cry).
+    goals.free.talk = true;
     const level = fullness();
-    if (level >= 10 && level < 30) random();
+    if ((level < 10 || (level < 30 && percentChance(30))) && voice) setCryingStage(0, BOTTLE_CONCEPT);
+  }
+  function leaveSuckle() {
+    // Plan 15 goes back to its first step (0x56db9c). After the exit's want and cry the bottle plays foley 5 and shows
+    // ball 3 (0x58b1c3-0x58b23c).
+    wantBottleAgain();
     onFeeding?.("suckle-end");
     enterSeated();
     seated();
   }
   function suckle() {
-    // State 46 ends with status 4 unless the cursor holds the bottle with the hand within 100 of the suckle ball
-    // (0x58b2c1-0x58b33f).
+    // Each update of state 46 first takes the baby's freedom to talk (0x58acf9). The state ends with status 4 unless
+    // the cursor holds the bottle with the hand within 100 of the suckle ball (0x58b2c1-0x58b33f).
+    goals.free.talk = false;
     const toy = heldBottle();
     if (toy !== seat.toy || distances(toy).hand > 100) {
       leaveSuckle();
@@ -1898,13 +1943,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     if (!seat.wantsOut) return;
+    // Starting 628 takes the baby's freedom to talk, and leaving it gives it back (0x5c8a4a, 0x5c8aaf).
     setStatus(3);
     if (seat.action !== 577 && seat.action !== 628) seat.action = 577;
     if (seat.action === 628) {
-      if ((random() >> 2) % 100 < 20) seat.action = 577;
+      if ((random() >> 2) % 100 < 20) {
+        seat.action = 577;
+        goals.free.talk = true;
+      }
     } else if ((random() >> 2) % 100 < 75) {
       seat.action = 628;
       seat.lastCry = seat.ticks;
+      goals.free.talk = false;
     }
   }
   function placeInCrib(changed) {
@@ -1942,6 +1992,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         setEnergy(75);
       }
     }
+    // Then each update frees an awake baby to talk and takes that freedom from one asleep (0x5c8492, 0x5c84df).
+    goals.free.talk = !seat.asleep;
     if (pop()) {
       completedInCrib();
       pushAction(seat.action);
@@ -2071,13 +2123,17 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function floorSleep() {
     // BabyStateSleep's update: at a completed action HandleSleepScripts(true) gives the next action, and its false,
     // after action 572, ends the plan step with status 3 (VA 0x564d11-0x564da6). Plan 35 then succeeds, the planner
-    // draws the next goal, and Babble and LookAroundAtToys play action 2 from the state 24 that 572 ends in.
+    // draws the next goal, and Babble and LookAroundAtToys play action 2 from the state 24 that 572 ends in. Each
+    // update first frees an awake baby to talk and takes that freedom from one asleep (0x564ca1, 0x564cee), and the
+    // state's exit frees it (0x564c6d).
+    goals.free.talk = !seat.asleep;
     if (!pop()) return;
     if (sleepScripts(true)) {
       pushAction(seat.action);
       pop();
       return;
     }
+    goals.free.talk = true;
     if (doc.getElementById("reach-0")) enterFloor();
     else seat = null;
     goals.setPlanStepStatus(3);
@@ -2654,6 +2710,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       function showHeld(sequence, index) {
         const moving = sampleHand();
+        // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one
+        // above it (0x53a711-0x53a729). The landing keeps it. The page plays no voice in the hand
+        // (babyz/autonomous-play.md#the-voice-off-the-floor).
+        goals.free.talk = !heldSleep || heldSleep.level <= 60;
         if (heldSleep) shake();
         if (!sequence) {
           if (!heldNext.length) {

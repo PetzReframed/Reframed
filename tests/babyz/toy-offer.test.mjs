@@ -252,13 +252,19 @@ test("a ball more than 400 pixels from the baby ends the reach", () => {
 
 test("a reach that never touches the ball ends after more than 10 seconds of 14 updates", () => {
   // Ball 91 at (500, 610) stays above this ball's rectangle, which starts at y 622.
-  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(4)], toyAt: "translate(482 622)"});
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, 0, 0, ...talk(4)], toyAt: "translate(482 622)"});
   baby.land();
   baby.hold();
   baby.updates(20);
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+  // The 112th update after the one the plan started in is in its eighth second. Plan 29 then draws once for a cry, and
+  // for a toy without a word concept it draws percentChance(50), word 0, and rand2(2, 4), word 0, for an emotion.
+  baby.updates(111);
+  assert.equal(baby.words.length, 8);
+  baby.update();
+  assert.equal(baby.words.length, 6);
   // Update 174 is the 153rd after the one the plan started in, 10 seconds counted whole.
-  assert.deepEqual(baby.updates(153).at(-1), ["reach-1"]);
+  assert.deepEqual(baby.updates(41).at(-1), ["reach-1"]);
   assert.deepEqual(baby.kinds("toy-fumble"), []);
   // Update 175 is the 154th, 11 seconds.
   assert.deepEqual(baby.updates(5), [["reach-2"], ["reach-30-3-0"], ["planner-0"], ["planner-1"], ["crib-sit-0"]]);

@@ -121,7 +121,7 @@ Petz 5 draws its 3D toys and its pets with the same classes, and loads a 3D toy 
 
 ## In the browser
 
-The pages draw the Nursery's resting dolls from frames prepared with the page, with the game's pixel rules in the Python ball rasterizer ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), and they do not carry a doll in the hand ([the dolls](toys.md#the-dolls)). The port can also draw a resting doll live in the browser, with the ball rasterizers that Petz 5 draws with, which `web/shared` holds for both games. The pages do not show the live drawing yet.
+The Nursery's preview draws the resting dolls into a picture prepared with the page, with the game's pixel rules in the Python ball rasterizer ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), and the pages do not carry a doll in the hand ([the dolls](toys.md#the-dolls)). The port also draws a resting doll live in the browser, with the ball rasterizers that Petz 5 draws with, which `web/shared` holds for both games, and the playable Nursery shows its dolls so ([on the Nursery page](#on-the-nursery-page)).
 
 ### Which renderer a page can load
 
@@ -186,8 +186,14 @@ The browser does not pose the doll. `ModifyRawBallzData`'s moves and projections
 The live drawing does not draw:
 
 - The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). The faces of `[Polygons]`, which no doll declares either, are drawn for the baby ([faces](live-drawing.md#faces)).
-- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby it draws one frame ([the baby drawn live](live-drawing.md)).
+- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw the frames of one action ([the baby drawn live](live-drawing.md#on-the-pages)).
 - Depth shading, which no stock model enables ([depth shading](nursery.md#depth-shading)).
+
+### On the Nursery page
+
+The playable Nursery, on its own page and in the house page, draws its resting dolls live: the Panda Bear and the Pink Rag Doll of its first fill, and any of the five dolls that a saved Nursery holds. [`nursery_browser.py`](../../tools/babyz/nursery_browser.py) writes each doll's element in its place among the toys, with its id, its name and its hit rectangle (`data-hit-rect`), names its model in `data-live-model` and leaves its shapes out. The page carries the models of the dolls it shows in a JSON data block, `#live-dolls`, by name and with the palette once, and the module [`live-models.mjs`](../../web/babyz/live-models.mjs), which draws each doll into its element when the page's modules run. The drawing becomes SVG in the form of the prepared shapes, a path of one-pixel runs for each colour ([the markup](live-drawing.md#on-the-pages)), so the camera copies a doll as before. Until the modules have run, the dolls are not shown. The converter refuses a doll that the live drawing cannot draw, and the page's preparation stops with it. The five stock dolls convert.
+
+On the 1024 by 768 Nursery the two dolls' prepared shapes took 42,501 bytes, the Panda Bear's 10,150 and the Pink Rag Doll's 32,351, and their models take about 35 KB with the palette once. The modules come with the baby's live frames ([the size of the pages](live-drawing.md#the-size-of-the-pages)). The preview, where the player does not play, draws the dolls into its picture as before.
 
 ## Checks
 
@@ -196,7 +202,8 @@ The live drawing does not draw:
 - The search for `PIGGY`, `SANTA` and `WITCH` read every file of the reference installation as ASCII and UTF-16 whole words and found them only in `BabyzRez.dll`. The test checks the three appearances, not the search.
 - [`doll-drawing.test.mjs`](../../tests/babyz/doll-drawing.test.mjs) draws authored converted dolls with the live module: the circle rows and the frame rectangle of a plain ball, the depth order and a tie, a hidden ball and an added ball of an inactive group, a line under and over its balls, a paint ball in front of its ball and one behind it, a textured ball and a fully transparent texture, and the roll. Run it with `node --test tests/babyz/doll-drawing.test.mjs`.
 - [`test_doll_drawing.py`](../../tests/babyz/test_doll_drawing.py) converts the authored doll of the Nursery's checks ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), draws it with the live module in Node and compares its frame rectangle and the colour of every pixel with the prepared picture of the same frame. Run it with `python -m unittest tests.babyz.test_doll_drawing`.
-- With `BABYZ_GAME_DIR` set, [`test_installed_doll_drawing.py`](../../tests/babyz/test_installed_doll_drawing.py) makes the same comparison for the installation's Panda Bear and Pink Rag Doll at frame 297, in the Nursery's palette. Run it with `python -m unittest tests.babyz.test_installed_doll_drawing`.
+- With `BABYZ_GAME_DIR` set, [`test_installed_doll_drawing.py`](../../tests/babyz/test_installed_doll_drawing.py) makes the same comparison for each of the installation's five dolls at frame 297, in the Nursery's palette. Run it with `python -m unittest tests.babyz.test_installed_doll_drawing`.
+- [`test_nursery_props.py`](../../tests/babyz/test_nursery_props.py) checks that the playable Nursery leaves its authored dolls to the live drawing: each doll's element with its name and no shapes, the models with their palette, and the module once. [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) checks that the module draws a doll into its element. Run them with `python -m unittest tests.babyz.test_nursery_props` and `node --test tests/babyz/live-models.test.mjs`. No browser check shows the live dolls.
 - The Petz 5 rasterizers moved to `web/shared` keep their own checks, which import them from there, among them [`native-filled-circle.test.mjs`](../../tests/petz/native-filled-circle.test.mjs), [`native-surface-line.test.mjs`](../../tests/petz/native-surface-line.test.mjs) and [`native-clipped-circle.test.mjs`](../../tests/petz/native-clipped-circle.test.mjs).
 - Routines cited only by their start address were read in the decompiled reading aid or in disassembly. The live drawing is compared with the prepared pictures, and nothing on this page was compared with the running original game.
 
@@ -209,11 +216,11 @@ The live drawing does not draw:
 - Which word concept the Big Teddy Bear answers. Its module stores none, though its voice list names `teddyBear` ([the words](voice-recognition.md#the-words)).
 - What `DrawAllPolygons` and `DrawEyelashes` draw for a model that declares neither `[Polygons]` nor `[Eyelash Info]`.
 - Whether Petz 5's drawing rules, besides the texture colours, draw a doll's balls, lines and paint as Babyz's do. The two `DisplayBallzFrame` routines were compared by their calls, not rule by rule. The live drawing follows the rules that the port reconstructed for Petz 5, and the prepared pictures those traced in `Babyz.exe`.
-- For most of the cases where the shared rasterizers and the prepared pictures part, which of the two follows the original. Read from their resources, the Panda Bear and the Pink Rag Doll reach none of these cases:
-  - A fuzzy line takes its row shifts from the `rand()` stream after the circle tables in the shared modules, and from one seed for each fuzz level in the prepared pictures. No line of the two dolls has fuzz.
-  - A transparent texture pixel is drawn black by a shared line or paint ball and left out by the prepared pictures. No texture of the two dolls holds the transparent index 253.
+- For most of the cases where the shared rasterizers and the prepared pictures part, which of the two follows the original. Read from their resources, none of the five dolls reaches these cases:
+  - A fuzzy line takes its row shifts from the `rand()` stream after the circle tables in the shared modules, and from one seed for each fuzz level in the prepared pictures. No line of the five dolls has fuzz.
+  - A transparent texture pixel is drawn black by a shared line or paint ball and left out by the prepared pictures. No texture of the five dolls holds the transparent index 253.
   - A textured line wider or taller than its tile stops the shared line module with an error. The original draws nothing (VA `0x4a75b3–0x4a7649`), as the prepared pictures do.
-  - A texture whose height does not divide 256 repeats from another row in the two. The textures of the two dolls are 32 pixels high.
-  - For a ball whose turned Z axis has a negative depth and no vertical part, the shared texture angles can answer 0 where the prepared pictures answer half a turn. No textured ball of the two dolls is turned so in frame 297.
-  - A paint ball's parent size comes from the parent's rectangle after its fuzz cap in the shared modules and before it in the prepared pictures, which differ only for half-widths above 60. The largest half-width of the two dolls is 22.
+  - A texture whose height does not divide 256 repeats from another row in the two. The textures of the five dolls are 32 or 64 pixels high.
+  - For a ball whose turned Z axis has a negative depth and no vertical part, the shared texture angles can answer 0 where the prepared pictures answer half a turn. No textured ball of the five dolls is turned so in frame 297.
+  - A paint ball's parent size comes from the parent's rectangle after its fuzz cap in the shared modules and before it in the prepared pictures, which differ only for half-widths above 60. The largest half-width of the five dolls is 42, the Big Teddy Bear's.
   - The two normalise a paint ball's direction in a different order of floating-point steps, which could move a paint ball by a pixel only at an exact half.

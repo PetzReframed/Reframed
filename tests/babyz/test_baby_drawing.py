@@ -84,9 +84,9 @@ CU = b"""[Ballz Info]
 """
 
 
-def write_baby(root: Path) -> None:
-    """An installation whose baby enters with action 2, the sitting action of a fresh Nursery baby, on the one frame of
-    its skeleton: the authored balls with a size change of 6 on ball 12."""
+def write_baby(root: Path, frames=(0,)) -> None:
+    """An installation whose baby enters with action 2, the sitting action of a fresh Nursery baby, playing `frames` of
+    the one frame of its skeleton: the authored balls with a size change of 6 on ball 12."""
     header = bytearray(0xd74)
     struct.pack_into("<4H", header, 0, 0xd70, 14, 14, len(BALLS))
     struct.pack_into("<I", header, 12, 1)
@@ -95,7 +95,7 @@ def write_baby(root: Path) -> None:
     struct.pack_into("<I", header, 0xd70, 11)
     frame = struct.pack("<6hH", 0, 0, 0, 0, 0, 0, 0) + b"".join(struct.pack("<3h2H", *ball[:5]) for ball in BALLS)
     frame += struct.pack("<h2h", 1, 12, 6)
-    script = script_fixture([[START, 0, END]])
+    script = script_fixture([[START, *frames, END]])
     struct.pack_into("<I", script, 82, 2)
     (root / "Resource").mkdir()
     (root / "Resource/BabyzRez.dll").write_bytes(resource_pe({

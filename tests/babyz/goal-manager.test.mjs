@@ -240,7 +240,7 @@ test("a running goal a higher one displaces waits with status 2 and resumes when
 });
 
 test("plan 29 checks the reach from the next update and fails after more than 10 seconds of 14 updates", () => {
-  const view = page({fails: seconds => seconds > 10, words: [0]});
+  const view = page({fails: seconds => seconds > 10, words: [0, 0, 0]});
   const goals = createGoalManager(view);
   goals.deleteAll(-1);
   goals.addGoal({id: 26, priority: 99, sprite: "ball"});
@@ -250,6 +250,9 @@ test("plan 29 checks the reach from the next update and fails after more than 10
   view.tick(152);
   goals.update();
   assert.deepEqual(view.calls, [["reach", "ball"], ["reachFails", "ball", 0], ["reachFails", "ball", 10]]);
+  // In its tenth second, past the seventh, the plan drew once for a cry about a sprite without a word concept:
+  // percentChance(50), word 0, then rand2(2, 4), word 0, for an emotion.
+  assert.deepEqual(view.words, [0]);
   // The 154th update after the start is the 11th second: goal 26 ends, and the next goal is drawn at once.
   view.next.push({id: 0, priority: 75});
   view.tick();

@@ -52,6 +52,7 @@ tests/petz/native-adoption-thumbnails.test.mjs
 tests/petz/native-adoption-pet-insertion.test.mjs
 tests/babyz/nursery-entry-playback.test.mjs
 tests/babyz/kitchen-feeding.test.mjs
+tests/babyz/bottle-cry.test.mjs
 tests/babyz/kitchen-fridge.test.mjs
 tests/babyz/kitchen-spoon.test.mjs
 tests/babyz/nursery-intercom.test.mjs
@@ -80,6 +81,7 @@ tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
 tests/babyz/doll-drawing.test.mjs
 tests/babyz/baby-drawing.test.mjs
+tests/babyz/live-models.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

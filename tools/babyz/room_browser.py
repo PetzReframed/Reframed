@@ -127,7 +127,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                     saved_appearance=saved_appearance, reach=bool(carried or models),
-                                    table=room == "Clothes Closet")
+                                    table=room == "Clothes Closet", live=True)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages).
     table = table_attribute(room, pose_view)

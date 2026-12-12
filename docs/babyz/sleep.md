@@ -154,11 +154,11 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 
 ### What the pages leave out
 
-- The head's turns of cue 0 and of the ledges, the eyes, every vocalization (cue 9, the shake's and the held baby's, the cry of action 630), the emotion tokens, `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. Only the frames and the scripts' own sound slots play.
+- The head's turns of cue 0 and of the ledges, the eyes, the vocalizations that the states ask for (cue 9, the shake's and the held baby's, the cry of action 630), the emotion tokens, `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. The frames, the scripts' own sound slots and, where the pose view holds the baby's voice, the voice of `HandleVocalization` play: in the crib and in sleep on the floor an awake baby is free to talk and one asleep is not, and the hand keeps the freedom of its held sleep level for the landing ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
 - The sleep goal's own search, `BabyGoalSleep::Filter` (VA `0x54cdad`): the page adds goal 32 only where `BabyStateDropped` adds it.
 - The drift of the brain values and the [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration.
-- Outside action 628 the page's baby cries only after a heard no on the floor ([crying on the pages](autonomous-play.md#crying-on-the-pages)), and the shake test and the rise read that cry's stage. Its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
+- Outside action 628 the page's baby cries only after a heard no on the floor, about a dirty diaper or when the bottle leaves it hungry ([crying on the pages](autonomous-play.md#crying-on-the-pages)), and the shake test and the rise read that cry's stage. Its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
 - The page counts the shell's updates, which the test by 14, the time of a cry and the cursor's looks read, from the drop into the crib, where the original counts them from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.
 - A reload does not keep the crib: the baby starts awake in the room the player is in, as at a start of the game.

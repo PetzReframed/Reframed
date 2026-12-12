@@ -30,6 +30,7 @@ SELECTIONS = (
     "tests.babyz.test_sound_bank_format",
     "tests.babyz.test_doll_drawing",
     "tests.babyz.test_baby_drawing",
+    "tests.babyz.test_live_models",
     "tests.oddballz.test_oddballz_ne",
     "tests.oddballz.test_oddballz_formats",
     "tests.petz.test_native_adoption_resources.AuthoredAdoptionResourcesTests",

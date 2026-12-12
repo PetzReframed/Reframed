@@ -1,6 +1,6 @@
-"""The Nursery's resting Panda Bear and Pink Rag Doll drawn live with the shared ball renderer
-(web/babyz/ball-model-drawing.mjs) against the prepared pictures the Nursery page shows, from a supplied Babyz
-installation (babyz/doll-models.md#in-the-browser).
+"""Every doll the Nursery shows resting, the Panda Bear and the Pink Rag Doll of its first fill and the dolls a saved
+Nursery may hold, drawn live with the shared ball renderer (web/babyz/ball-model-drawing.mjs) against the prepared
+pictures the Nursery page showed, from a supplied Babyz installation (babyz/doll-models.md#in-the-browser).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_doll_drawing`. Nothing is written to the
 installation.
@@ -14,10 +14,11 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE, live_pictures, prepared_picture
 from tools.babyz.doll_model import doll_model
 from tools.babyz.nursery_inventory import NURSERY_MODULE
-from tools.babyz.nursery_preview import posed_3d_toys
+from tools.babyz.nursery_preview import DOLLS as ALL_DOLLS, posed_3d_toys
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
-DOLLS = ("Panda Bear", "Pink Rag Doll")
+# The Nursery page draws each of them live (babyz/doll-models.md#on-the-nursery-page).
+DOLLS = tuple(sorted(ALL_DOLLS))
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the live dolls.")

@@ -1,0 +1,133 @@
+// The live drawing on the pages (web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): the SVG a drawing
+// becomes, the baby's depth order carried from frame to frame, a fresh baby's order state and the binding that follows
+// the places showing the baby, on authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
+import {babyDepthOrder, bindLiveModels, drawBabyFrame, pictureMarkup, runPath} from "../../web/babyz/live-models.mjs";
+
+// A gray palette: index i is #iiiiii.
+const PALETTE = Array.from({length: 256}, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
+
+function ball(fields = {}) {
+  return {diameter: 10, shown: true, fill: 40, outline: -1, outlineColor: -1, fuzz: 0, texture: null, ...fields};
+}
+
+// Two balls of the baby's form, both scales 256 so that points keep their coordinates and half-widths are half the
+// diameters. In frame 10 ball 1 lies deeper and ball 0 over it, in frame 11 both lie at one depth.
+function form(fields = {}) {
+  return {name: "Authored baby", palette: PALETTE, roll: 0, scales: {points: 256, balls: 256}, drawSmallBalls: false,
+          drawLinesBeforeBalls: false, balls: [ball(), ball({fill: 90})], lines: [], paintBalls: [], textures: [],
+          polygons: [], eyes: [], baseBallCount: 2, addedGroups: [], origin: [0, 0],
+          frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]]},
+                   11: {frame: [[0, 0, 5, 0, 0, 0], [4, 0, 5, 0, 0, 0]]}}, ...fields};
+}
+
+test("runs become path data as tools/babyz/ball_raster.py run_path writes it", () => {
+  assert.equal(runPath([[0, 0, 1]]), "M0 0h1v1h-1z");
+  // Overlapping runs on consecutive rows share one outline, and a column of single pixels is one tall rectangle.
+  assert.equal(runPath([[0, 0, 3], [1, 1, 3]]), "M0 0h3v1h1v1h-3v-1h-1z");
+  assert.equal(runPath([[0, 0, 1], [0, 1, 1]]), "M0 0h1v2h-1v-1z");
+  // A later outline moves from the start of the one before, and a negative number needs no space before it.
+  assert.equal(runPath([[0, 0, 1], [5, 0, 2]]), "M0 0h1v1h-1zm5 0h2v1h-2z");
+  assert.equal(runPath([[-3, -2, 2]]), "M-3-2h2v1h-2z");
+  assert.equal(runPath([]), "");
+});
+
+test("a picture becomes a path for each color and its irises circles clipped to their eyes' pixels", () => {
+  const rgba = color => color === null ? [0, 0, 0, 0] : [...color, 255];
+  const picture = {
+    bounds: [-1, -1, 2, 1], width: 3, height: 2,
+    data: Uint8ClampedArray.from([[10, 11, 12], [10, 11, 12], null, [255, 255, 255], null, [10, 11, 12]].flatMap(rgba)),
+    irises: [{eye: 4, iris: 5, eyeX: 0, eyeY: 0, x: 1, y: 0, radius: 2, color: "#123456",
+              clip: Uint8Array.from([1, 1, 0, 0, 0, 0])}]};
+  const iris = (x, y) => `<clipPath id="eyes-4"><path d="M9 19h2v1h-2z"/></clipPath><circle data-iris="5" ` +
+    `data-eye-center="10,20" cx="${x}" cy="${y}" r="2" fill="#123456" clip-path="url(#eyes-4)"/>`;
+  const paths = '<path fill="#0a0b0c" d="M9 19h2v1h-2zm2 1h1v1h-1z"/><path fill="#ffffff" d="M9 20h1v1h-1z"/>';
+  assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes"}), paths + iris(11, 20));
+  // Looking at the user, the iris lies on its eye's center.
+  assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes", lookAtUser: true}), paths + iris(10, 20));
+});
+
+test("the baby's balls of one depth keep the order the frame before left them in", () => {
+  const baby = form();
+  const after = drawBabyFrame(baby, 10, null);
+  assert.deepEqual(after.balls.map(([index]) => index), [1, 0]);
+  // Drawn on frame 10's order, ball 0 stays over ball 1. Drawn afresh, ball order puts ball 1 over it, as the prepared
+  // pictures do.
+  const carried = drawBabyFrame(baby, 11, after.depthOrder), fresh = drawBabyFrame(baby, 11, null);
+  assert.deepEqual(carried.balls.map(([index]) => index), [1, 0]);
+  assert.deepEqual(fresh.balls.map(([index]) => index), [0, 1]);
+  const color = (picture, x, y) => picture.data[((y - picture.bounds[1]) * picture.width + x - picture.bounds[0]) * 4];
+  assert.equal(color(carried, 2, 0), 40);
+  assert.equal(color(fresh, 2, 0), 90);
+  // A model drawn without a state carries none.
+  assert.equal(drawBallModel({...baby, frame: baby.frames[11].frame}).depthOrder, null);
+});
+
+test("a fresh baby sorts its base balls and the added balls up to the last of group 0", () => {
+  const state = babyDepthOrder(form({balls: Array.from({length: 6}, () => ball()), addedGroups: [0, 1, 0, 3]}));
+  assert.equal(state.activeCount, 5);
+  assert.deepEqual(state.groupActivity, [100, 0, -1, 0, ...Array(12).fill(-1)]);
+});
+
+test("a frame's own diameters replace the form's", () => {
+  const baby = form();
+  baby.frames[12] = {frame: baby.frames[10].frame, diameters: [10, 30]};
+  assert.deepEqual(drawBabyFrame(baby, 12).balls.map(([index, , , half]) => [index, half]), [[1, 15], [0, 5]]);
+  assert.throws(() => drawBabyFrame(baby, 13), /no frame 13/);
+});
+
+test("the page draws its dolls and each live frame a place shows, carrying the order until a prepared frame", () => {
+  const baby = form({origin: [3, -2]});
+  const element = (dataset = {}) => ({dataset, innerHTML: ""});
+  const frames = {"entry-reference-0": element({liveFrame: "10"}), "entry-reference-1": element({liveFrame: "11"}),
+                  "held-reference-0": element()};
+  const doll = element({liveModel: "Authored doll"});
+  const gaze = {checked: false, listeners: [], addEventListener(type, listener) { this.listeners.push(listener); }};
+  const place = {href: "#entry-reference-0", getAttribute(name) { return name === "href" ? this.href : null; }};
+  const dolls = {palette: PALETTE,
+                 models: {"Authored doll": {...form(), frame: baby.frames[10].frame, palette: undefined}}};
+  const elements = {"live-dolls": {textContent: JSON.stringify(dolls)},
+                    "baby-live": {textContent: JSON.stringify(baby)}, "pose-gaze": gaze, ...frames};
+  const doc = {getElementById: id => elements[id] ?? null,
+               querySelectorAll: selector => selector === "[data-live-model]" ? [doll] : [place]};
+  const observers = [];
+  globalThis.MutationObserver = class {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe(target, options) { assert.deepEqual([target, options], [place, {attributeFilter: ["href"]}]); }
+  };
+  try {
+    bindLiveModels(doc);
+  } finally {
+    delete globalThis.MutationObserver;
+  }
+  const markup = (id, picture, lookAtUser = false) => pictureMarkup(picture, {dx: -3, dy: 2, clipId: `live-eye-${id}`,
+                                                                              lookAtUser});
+  assert.equal(doll.innerHTML, pictureMarkup(drawBallModel({...form(), frame: baby.frames[10].frame})));
+  const first = drawBabyFrame(baby, "10");
+  assert.equal(frames["entry-reference-0"].innerHTML, markup("entry-reference-0", first));
+  const show = href => {
+    place.href = href;
+    observers[0].callback([{target: place}]);
+  };
+  show("#entry-reference-1");
+  const carried = drawBabyFrame(baby, "11", first.depthOrder);
+  assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", carried));
+  // The same frame again is left as it is. A prepared frame ends the order, so the next live frame starts afresh.
+  frames["entry-reference-1"].innerHTML = "kept";
+  show("#entry-reference-1");
+  assert.equal(frames["entry-reference-1"].innerHTML, "kept");
+  show("#held-reference-0");
+  assert.equal(frames["held-reference-0"].innerHTML, "");
+  show("#entry-reference-1");
+  assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", drawBabyFrame(baby, "11")));
+  assert.notEqual(markup("entry-reference-1", carried), markup("entry-reference-1", drawBabyFrame(baby, "11")));
+  // The gaze control draws the frame shown again with the irises on their eyes' centers, and leaves a prepared frame.
+  frames["entry-reference-1"].innerHTML = "";
+  gaze.checked = true;
+  gaze.listeners.forEach(listener => listener());
+  assert.equal(frames["entry-reference-1"].innerHTML,
+               markup("entry-reference-1", drawBabyFrame(baby, "11"), true));
+  assert.equal(frames["held-reference-0"].innerHTML, "");
+});

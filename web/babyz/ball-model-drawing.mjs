@@ -1,15 +1,16 @@
 // A converted Babyz ball model drawn live with Petz 5's ball renderer in web/shared (babyz/live-drawing.md): a resting
-// doll from tools/babyz/doll_model.py, or the frame a fresh Nursery baby shows sitting on the floor from
-// tools/babyz/baby_model.py. The form holds one frame's ball records after the pose routines and the added balls'
-// attachment, the LNZ fields the renderer reads, the textures and the palette. The module scales and turns the balls as
-// GetCartesianCoordinates does, orders them as XBallz::ZOrder does and draws the balls, their paint balls, the irises,
-// the faces and the lines between them as XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the
-// shared rasterizers. The pages still show the prepared pictures.
+// doll from tools/babyz/doll_model.py, or a frame of the baby from tools/babyz/baby_model.py. The form holds one
+// frame's ball records after the pose routines and the added balls' attachment, the LNZ fields the renderer reads, the
+// textures and the palette. The module scales and turns the balls as GetCartesianCoordinates does, orders them as
+// XBallz::ZOrder does and draws the balls, their paint balls, the irises, the faces and the lines between them as
+// XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the shared rasterizers. The pages show the
+// drawing through web/babyz/live-models.mjs.
 import {NativeRandom} from "../shared/native-random.js";
 import {nativeBallSize, rasterNativeBall, rasterNativeClippedCircle, rgbColor} from "../shared/ball-surface.js";
 import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../shared/line-surface.js";
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
-import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder} from "../shared/renderer.js";
+import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
+  from "../shared/renderer.js";
 import {rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
@@ -19,6 +20,9 @@ const PARKED = 0x5000;
 const FUZZ_SEED = 1;
 const short = value => (value << 16) >> 16;
 let lookups = null;
+// The surfaces of untextured balls, which depend only on a ball's size and material: a frame draws most of its balls
+// as the frame before drew them.
+const ballSurfaces = new Map();
 
 function surfaceLookups() {
   if (lookups === null) {
@@ -26,6 +30,14 @@ function surfaceLookups() {
     lookups = new NativeSurfaceLookups(() => random.next()).forPort(true);
   }
   return lookups;
+}
+
+function ballSurface(options) {
+  if (options.source !== null) return rasterNativeBall(options);
+  const key = `${options.radius} ${options.fuzz} ${options.outline} ${options.color} ${options.outlineColor}`;
+  let surface = ballSurfaces.get(key);
+  if (!surface) ballSurfaces.set(key, surface = rasterNativeBall(options));
+  return surface;
 }
 
 // A texture as the shared renderer reads it: top-down RGBA, each pixel value through the palette index it takes on
@@ -45,8 +57,10 @@ function textureSource(texture, palette) {
 
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
-// a circle laid over the pixels, shown only on the pixels of its `clip` mask.
-export function drawBallModel(model) {
+// a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
+// of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
+// carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
+export function drawBallModel(model, depthOrder = null) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
   // sRotatePoint turns the scaled point in XY by the sprite's roll, then the frame stores signed shorts.
@@ -77,24 +91,26 @@ export function drawBallModel(model) {
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
-  // Lays a surface placed relative to (x, y) on the picture and answers the pixels it covered.
-  const put = (surface, x, y) => {
-    const covered = [];
+  // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
+  const put = (surface, x, y, covered = null) => {
+    const source = surface.data;
     for (let row = 0; row < surface.height; row++) {
       const to = y + surface.offsetY + row - bounds[1];
       if (to < 0 || to >= height) continue;
       for (let column = 0; column < surface.width; column++) {
         const from = (row * surface.width + column) * 4, at = x + surface.offsetX + column - bounds[0];
-        if (surface.data[from + 3] && at >= 0 && at < width) {
-          const pixel = to * width + at;
-          data.set(surface.data.subarray(from, from + 4), pixel * 4);
+        if (source[from + 3] && at >= 0 && at < width) {
+          const pixel = to * width + at, offset = pixel * 4;
+          data[offset] = source[from];
+          data[offset + 1] = source[from + 1];
+          data[offset + 2] = source[from + 2];
+          data[offset + 3] = source[from + 3];
           owner[pixel] = drawing;
-          covered.push(pixel);
+          covered?.push(pixel);
         }
       }
     }
     drawing++;
-    return covered;
   };
   const sources = model.textures.map(texture => textureSource(texture, palette));
   const paints = balls.map(() => []);
@@ -110,8 +126,12 @@ export function drawBallModel(model) {
     if (face.vertices.every(drawn)) face.vertices.forEach(vertex => faces[vertex].push(index));
   });
   const visits = polygons.map(() => 0);
-  const order = stepNativeDepthOrder(createNativeDepthOrder(balls.length), {depths: points.map(point => point[2]),
-    threshold: 0, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]});
+  // BabySprite::RunUpdate asks every update's display for the exact sort (VA 0x58749a, the flag written at 0x58766a),
+  // which XBallz::DisplayBallzFrame makes from the order the frame before left (VA 0x48d10e): balls of equal depth keep
+  // that order.
+  const keys = {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
+  const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true});
+  const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length), {...keys, threshold: 0});
   // A line's draw mode puts it before the first of its balls (0) or after the last (1), and -1 takes the model's
   // [Draw Linez Before Ballz]. A line to an iris is left out, as the prepared pictures leave it out.
   const lines = model.lines.filter(line => !irises.has(line.start) && !irises.has(line.end))
@@ -144,9 +164,10 @@ export function drawBallModel(model) {
                                           null, null, [actor]);
       turn = [first.horizontal, first.vertical];
     }
-    const covered = put(rasterNativeBall({radius: half, fuzz: ball.fuzz, color: palette[ball.fill], lookup: fur,
-      source, horizontal: turn[0], vertical: turn[1], outline: ball.outline,
-      outlineColor: ball.outlineColor < 0 ? null : palette[ball.outlineColor]}), x, y);
+    const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;
+    put(ballSurface({radius: half, fuzz: ball.fuzz, color: palette[ball.fill], lookup: fur, source,
+      horizontal: turn[0], vertical: turn[1], outline: ball.outline,
+      outlineColor: ball.outlineColor < 0 ? null : palette[ball.outlineColor]}), x, y, covered);
     // A drawn ball's paint follows it inside its circle (VA 0x48d9eb-0x48da50), its texture moved by the textured
     // ball's angles (VA 0x48bb79-0x48bbd4).
     const parent = {radius: half, fuzz: ball.fuzz, outline: ball.outline};
@@ -163,8 +184,7 @@ export function drawBallModel(model) {
     // An eye's iris follows its paint balls. DrawEyeball keeps the iris within half the eye's radius of the eye's
     // center, truncating each part (VA 0x48da55-0x48da96, 0x48e671-0x48e739). The prepared pictures draw it as a
     // circle of the iris's radius on the eye's pixels, which the lines and balls drawn after it cover.
-    const iris = eyes.get(index);
-    if (iris !== undefined && drawn(iris)) {
+    if (covered) {
       const [ix, iy] = points[iris], limit = half >> 1;
       let dx = ix - x, dy = iy - y;
       if (dx * dx + dy * dy > limit * limit) {
@@ -191,5 +211,5 @@ export function drawBallModel(model) {
       const clip = new Uint8Array(width * height);
       for (const at of covered) if (owner[at] < after) clip[at] = 1;
       return {...iris, clip};
-    })};
+    }), depthOrder: next};
 }
