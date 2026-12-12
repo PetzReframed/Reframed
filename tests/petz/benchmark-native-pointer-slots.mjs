@@ -1,4 +1,4 @@
-// node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-revision>
+// node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-revision> [--word]
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {Session} from 'node:inspector/promises';
@@ -9,6 +9,8 @@ const revision=process.argv[2]??'HEAD',path='web/shared/native-runtime-memory.js
 const source=execFileSync('git',['show',revision+':'+path],{cwd:fileURLToPath(new URL('../../',import.meta.url)),encoding:'utf8'});
 const baseline=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const calls=65536;
+const single=process.argv.includes('--word');
+const lookupName=single?'readNativeRuntimePointerWord':'nativeRuntimePointerSlots';
 function fixture(implementation){
  const heap=implementation.createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
  const vectors=Array.from({length:64},(_,i)=>heap.hostServices.allocateNativePetConstruction((8+i%4)*4));
@@ -26,7 +28,17 @@ function fixture(implementation){
   }
   return sum;
  }
- return walk;
+ function readWord(){
+  let sum=0;
+  for(let n=0;n<calls;n++){
+   const index=n&63,vector=vectors[index];
+   const value=implementation.readNativeRuntimePointerWord(heap,heap.pointerWords,vector,0);
+   if(value!==vectors[(index+1)&63])throw Error('incorrect pointer word');
+   sum+=vector.length/4;
+  }
+  return sum;
+ }
+ return single?readWord:walk;
 }
 const walk=[fixture(baseline),fixture(working)];
 const checksum=calls*9.5;
@@ -44,7 +56,7 @@ async function profile(scan){
  const {profile}=await profiler.post('HeapProfiler.stopSampling');
  let total=0,lookup=0;
  function visit(node,inLookup){
-  inLookup ||= node.callFrame.functionName==='nativeRuntimePointerSlots';
+  inLookup ||= node.callFrame.functionName===lookupName;
   total+=node.selfSize;if(inLookup)lookup+=node.selfSize;
   for(const child of node.children??[])visit(child,inLookup);
  }
@@ -56,5 +68,5 @@ try{
   const times=elapsed[lane].sort((a,b)=>a-b);
   reports.push({medianMsPerScan:(times[3]+times[4])/2,allocation:await profile(scan)});
  }
- console.log(JSON.stringify({revision,node:process.version,callsPerScan:calls,checksum,baseline:reports[0],working:reports[1]}));
+ console.log(JSON.stringify({revision,lookupName,node:process.version,callsPerScan:calls,checksum,baseline:reports[0],working:reports[1]}));
 }finally{profiler.disconnect();}

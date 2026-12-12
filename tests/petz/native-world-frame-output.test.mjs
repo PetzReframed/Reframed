@@ -48,6 +48,31 @@ test('collect captures current scene before allocation and aliases actual Oberon
   assert.equal(f.memory.stackDiagnostics().frames, 0);
   assert.equal(f.api.collect(f.vector, 0x10), 0); assert.equal(f.manager.field5c, 0);
 });
+test('frame collection writes live output slots without building an accessor array and honours a replacement writer', () => {
+  const f = fixture(), actors = Array.from({length: 12}, () => f.actor(false));
+  f.world.global66a820 = f.scene(actors);
+  const define = Object.defineProperty;
+  let accessors = 0;
+  Object.defineProperty = (value, key, descriptor) => {
+    if (Array.isArray(value) && value.backing instanceof Uint8Array &&
+        typeof key === 'number' && descriptor.get && descriptor.set) accessors++;
+    return define(value, key, descriptor);
+  };
+  try { assert.equal(f.api.collect(f.vector, 0x10), actors.length); }
+  finally { Object.defineProperty = define; }
+  assert.equal(accessors, 0);
+  const destination = f.vector.field0, words = f.memory.pointerWords(destination);
+  assert.deepEqual(words.slice(), actors);
+  const pointerWords = f.memory.pointerWords, output = Array(actors.length);
+  f.memory.pointerWords = function(value, ...args) {
+    return value === destination ? output : pointerWords.call(this, value, ...args);
+  };
+  f.world.global66a820 = f.scene(actors.slice().reverse());
+  assert.equal(f.api.collect(f.vector, 0x10), actors.length);
+  assert.deepEqual(output, actors.slice().reverse());
+  assert.deepEqual(words.slice(), actors);
+});
+
 test('native publication collects four live actors without temporary pointer-array accessors', () => {
   const f = fixture(), actors = Array.from({length: 4}, () => f.actor(false));
   f.world.global66a820 = f.scene(actors);

@@ -253,16 +253,30 @@ export function nativeRuntimePointerWordsAreDirect(memory) {
 // The caller captures heap.pointerWords before evaluating its storage argument,
 // just as for heap.pointerWords(storage)[index]. Borrowed views, custom readers,
 // and out-of-range indices retain the original array access and its failures.
-export function readNativeRuntimePointerWord(memory, pointerWords, storage, index, fallback) {
+function pointerWordRecord(memory, pointerWords, storage, index) {
   const record = object(storage) ? registered.get(storage) : undefined;
-  if (record && record.memory === memory && pointerWords === record.internal.pointerWords &&
+  return record && record.memory === memory && pointerWords === record.internal.pointerWords &&
       storage === record.raw && !record.freed && typedOffset.call(storage) % 4 === 0 &&
-      Number.isInteger(index) && index >= 0 && index < Math.floor(typedLength.call(storage) / 4))
+      Number.isInteger(index) && index >= 0 && index <= 0x3fffffff &&
+      index < Math.floor(typedLength.call(storage) / 4) ? record : null;
+}
+export function readNativeRuntimePointerWord(memory, pointerWords, storage, index, fallback) {
+  const record = pointerWordRecord(memory, pointerWords, storage, index);
+  if (record) {
     // The live base, alignment and range checks above already establish
     // the same slot as word(). Resolve its current contents on every read.
     return record.internal.resolvePointer(baseDataView(record).getUint32(index * 4, true));
+  }
   const words = Reflect.apply(pointerWords, memory, [storage]);
   return fallback ? fallback(words ?? storage, index) : words[index];
+}
+// Use the exact setter that pointerWords installs, including its temporary
+// reference accounting. The caller handles arrays and custom pointerWords.
+export function tryWriteNativeRuntimePointerWord(memory, pointerWords, storage, index, value) {
+  const record = pointerWordRecord(memory, pointerWords, storage, index);
+  if (!record) return false;
+  record.internal.writePointer(storage, index * 4, value);
+  return true;
 }
 // Pointer slots of a live, DWORD-aligned base allocation of a heap whose byte
 // and pointer methods are its own: count is pointerWordCount(storage), and

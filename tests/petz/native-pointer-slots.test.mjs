@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimePointerSlots,readNativeRuntimePointerWord} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimePointerSlots,readNativeRuntimePointerWord,tryWriteNativeRuntimePointerWord} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 // Gate for nativeRuntimePointerSlots (scene vector slots) and for
@@ -45,6 +45,24 @@ test('storage the slots cannot vouch for gives null',()=>{
   assert.equal(nativeRuntimePointerSlots(base),null,name+' replaced');heap[name]=original;
  }
  assert.ok(nativeRuntimePointerSlots(base));
+});
+test('single slot writes preserve aliases and temporary retirement and decline unsupported slots',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const raw=heap.hostServices.allocateNativePetConstruction(10),words=heap.pointerWords(raw);
+ const write=(vector,index,value)=>tryWriteNativeRuntimePointerWord(heap,heap.pointerWords,vector,index,value);
+ const temporary={field4:null,field8:null,fieldc:null};
+ assert.equal(write(raw,1,temporary),true);
+ assert.equal(words[1],temporary);
+ const token=new DataView(raw.buffer,raw.byteOffset).getUint32(4,true);
+ for(const i of [-1,0.5,2])assert.equal(write(raw,i,null),false);
+ assert.equal(write(heap.bytes(raw,4,4),0,null),false);
+ assert.equal(tryWriteNativeRuntimePointerWord(heap,()=>words,raw,1,null),false);
+ assert.equal(words[1],temporary);
+ assert.equal(write(raw,1,null),true);
+ assert.equal(words[1],null);
+ assert.throws(()=>heap.resolvePointer(token),/temporary reference/);
+ heap.hostServices.freeNativePetConstruction(raw);
+ assert.equal(write(raw,0,null),false);
 });
 test('pointer tokens keep their owner checks',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

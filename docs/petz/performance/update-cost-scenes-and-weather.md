@@ -459,6 +459,26 @@ from 312 to 250 at 80. Small lists showed variable timings. This measures list
 collection and release only. It leaves out behavior selection, drawing and the rest
 of the frame, so it cannot establish a room's sustained tick rate.
 
+A social scan can read the same slot again after another pet reacts. The
+[heap](../../../web/shared/native-runtime-memory.js) checks the current
+storage, reader, alignment and bounds, then resolves the word directly from
+the allocation's byte view. It keeps no copy of the target. An overridden
+reader or interior view still takes the original path.
+
+Run `node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-commit> --word`
+to isolate those reads. Over eight alternating rounds on 64 vectors the median
+for 65,536 reads went from 7.17 to 5.06 ms. That timing excludes callbacks
+and rendering.
+
+[Frame collection](../../../web/petz/native-world-frame-output.js) uses the
+same checks before writing each visible actor. The heap's own setter still
+accounts for temporary references. This avoids building an array of per-slot
+getters and setters on first publication and looking it up twice per actor on
+later frames. A focused 64-actor collection took 163–165 microseconds instead
+of 214–224 over two runs. This excludes the cost of drawing those actors.
+The [frame output checks](../../../tests/petz/native-world-frame-output.test.mjs)
+cover live aliases and replacement writers.
+
 ### What is left in the walks
 
 - The predicates' callbacks (the world output predicate, the adjective predicate through the pet social objects),
