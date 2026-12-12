@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "fix",
+      "message": "Wall decorations keep their positions when you switch room sets or sizes. If a window or the screen edge gets in the way, the decoration hides until its spot is available again."
+    },
+    {
       "type": "add",
       "message": "Pick A Pet now opens a side menu for breeds with multiple versions. Choose Original or Mostly Flealess for an Alley Cat. Mostly Flealess rolls Messiness from 80 to 100 instead of always starting at 100."
     },

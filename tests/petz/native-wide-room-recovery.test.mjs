@@ -48,6 +48,7 @@ test('switching to Classic and back keeps a wall clock in place through recovery
  assert.deepEqual([x(mounted),x(loose)],[1100,1100]);
  const row=new Uint8Array(0x2b4),d=new DataView(row.buffer);
  [1090,450,1110,470].forEach((v,i)=>d.setInt32(0x210+4*i,v,true));
+ mounted.execution.field140=950;mounted.execution.field148=970;
  restoreWideRoomSavedToy(world,area,mounted,row.slice(),row);
  assert.equal(x(mounted),1100);
 });

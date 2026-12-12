@@ -199,10 +199,10 @@ export function createNativeWideRoomRegions(world){
   active=null;
   if(previous.surface)clearWideRoomSurfaceHorizons(previous.surface);
   for(const {record,saved}of previous.records)for(const field of savedFields)record[field]=saved[field];
+  if(!travel)refreshWallDecorations(world,previous.area);
   // Loose toys survive room travel and keep raw pointers to their supports.
   // Keep those supports registered until Classic or an edition change, rather
   // than briefly enabling fall physics while the next backdrop loads.
-  if(!travel)refreshWallDecorations(world,previous.area);
   if(travel&&(previous.wall||previous.ledges.length))retainedLedges.set(previous.area,
    {area:previous.area,storage:previous.storage,key:previous.key,wall:previous.wall,ledges:previous.ledges});
   else restoreLedges(previous);

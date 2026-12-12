@@ -8,10 +8,9 @@ import {createNativeAreaPermissions} from './native-area-permissions.js';
 // The Physical byte distinguishes a hanging decoration from a loose toy.
 // Tree ornaments and things being carried belong to their own hosts.
 export function isMountedWallDecoration(s){
- if(s.flag3669!==0||s.field3c38)return false;
  const kind=nativeFamilyRoomToyKind(s.field0);
- return kind==='clock'||isNativePictureFrameTable(s.field0)||
-  ((kind==='xmaslight'||kind==='xmasornament')&&!s.flag3c6c);
+ if(kind!=='clock'&&kind!=='xmaslight'&&!isNativePictureFrameTable(s.field0))return false;
+ return s.flag3669===0&&!s.field3c38&&!(kind==='xmaslight'&&s.flag3c6c);
 }
 
 // Keep the original Host row and rectangle. Unavailable sprites would also
@@ -31,6 +30,7 @@ function fits(world,area,s){
  // Night lights mount at outlets. Custom room predicates own their own
  // placement rules and can have side effects when called.
  if(isNativeNightLightTable(s.field0))return true;
+ // Region 3 holds the rectangles used when dropping clocks and frames.
  const wall=createNativeAreaPermissions(world).invoke(area,area.field0,0xb0,3);
  if(wall.field2c)return true;
  let remaining=(s.field148-s.field140)*(s.field14c-s.field144);
@@ -54,9 +54,9 @@ export function refreshWallDecorations(world,area){
  for(let i=0;i<area.field114;i++){
   const actor=heap.readPointer(area.field110,i*4),s=actor?.execution;
   if(!s||!isMountedWallDecoration(s)||s.field3b64!==area)continue;
-  const show=fits(world,area,s);
-  if(show===!hidden.has(actor))continue;
-  if(show)hidden.delete(actor);else hidden.set(actor,area);
+  const hide=!fits(world,area,s);
+  if(hidden.get(actor)===(hide?area:undefined))continue;
+  if(hide)hidden.set(actor,area);else hidden.delete(actor);
   s.flag137=1;s.flag13c=1;
   if(world.global668e30)world.global668e30.flag10=1;
  }

@@ -14,6 +14,11 @@ import {createNativeWideRoomRegions,wideRoomRegionAdditions} from '../../web/pet
 import {createBrowserDebugGeometry} from '../../web/petz/browser-debug-geometry.js';
 import {regionOutlines} from '../../web/petz/browser-debug-region-outlines.js';
 import {createNativeFamilyRoomConstruction,NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-room-construction.js';
+import {createNativeCaseGeometry,NATIVE_CASE_TOY_PREDICATE} from '../../web/petz/native-case-geometry.js';
+import {createNativeWorldUpdate} from '../../web/petz/native-world-update.js';
+import {createNativeWorldFrameOutput,nativeWorldFrameOutputVector} from '../../web/petz/native-world-frame-output.js';
+import {createNativeOberonStorage} from '../../web/petz/native-oberon-construction.js';
+import {createNativeAreaActivation} from '../../web/petz/native-area-activation.js';
 import {createNativeFamilyRoomInitialization} from '../../web/petz/native-family-room-initialization.js';
 import {createNativeFamilyRoomPictureFrame,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
 import {createNativePictureFrameInteractions} from '../../web/petz/native-picture-frame-interactions.js';
@@ -458,6 +463,51 @@ test('overlapping wall edge bands are an exact disjoint union without extra moun
  }
  assert.equal(contains(extra,-200,120),true);assert.equal(contains(extra,-200,165),false);assert.equal(contains(extra,-200,190),true);
  assert.equal(contains(extra,1200,50),false,'interior patches do not create a right wall');
+});
+
+test('Family Room changes hide a mounted School Clock outside the wall and publish it again at its exact position',()=>{
+ const f=fixture(),{world,heap,shell}=f,wide=f.makeArea('family');
+ world.restoredFamilyRoom=false;
+ const small=f.makeArea('family'),manager=createNativeOberonStorage(heap,world.allocateNativePetConstruction(0x64));
+ manager.field58=world.allocateNativePetConstruction(1);manager.field5c=0;manager.field60=0;
+ world.getNativeSimpleClockStackBytes=(_a,n)=>new Uint8Array(n);
+ world.getNativeWorldFrameOutputStackBytes=n=>new Uint8Array(n);
+ const frames=createNativeWorldFrameOutput(world),output=nativeWorldFrameOutputVector(manager);
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>row.container==='Toyz/School Clock.toy');
+ const actor=createNativeSimpleClock(world).construct(world.allocateNativePetConstruction(0x3c8c),module),s=actor.execution;
+ const original=[1060,65,1154,159];
+ [s.field140,s.field144,s.field148,s.field14c]=original;
+ Object.assign(s,{flag3669:0,flag3665:1,field3c38:null});
+ function enter(area){
+  if(world.global66a820)world.global66a820.field114=0;
+  world.global66a820=area;s.field3b64=area;
+  area.field110=world.allocateNativePetConstruction(4);heap.writePointer(area.field110,0,actor);area.field114=1;
+  createNativeAreaActivation(world).finalize(manager);
+ }
+ const shown=()=>frames.collect(output,0x10);
+ let clicks=0;
+ world.global66a678=0;
+ world.dispatchWorldSpriteUpdate=()=>{clicks++;};
+ const room=createNativeWorldUpdate(shell,world);
+ enter(wide);f.api.apply(wide,'p4-familyroom');assert.equal(shown(),1);
+ shell.field2ac.right=1110;f.api.fit();assert.equal(shown(),0,'a partial clock is hidden');
+ shell.field2ac.right=1472;f.api.fit();assert.equal(shown(),1);
+ f.api.restore();
+ Object.assign(shell.field2ac,{left:0,right:1024,bottom:768});enter(small);
+ assert.equal(shown(),0);assert.deepEqual(rectangle(s),original);
+ small.flag8=1;small.field10c=3;
+ room.updateScenePhase(small,0);assert.equal(clicks,0,'hidden decorations cannot claim clicks');
+ const predicate={field0:NATIVE_CASE_TOY_PREDICATE,fieldc:0};
+ assert.equal(createNativeCaseGeometry(world).enumerateToys(small,output,predicate,0x10),1,'the Host save query retains the hidden clock');
+ assert.equal(heap.readPointer(output.field0,0),actor);
+ Object.assign(shell.field2ac,{left:-448,right:1472,bottom:1080});enter(wide);
+ f.api.apply(wide,'p4-familyroom');assert.equal(shown(),1);assert.deepEqual(rectangle(s),original);
+ wide.flag8=1;wide.field10c=3;
+ room.updateScenePhase(wide,0);assert.equal(clicks,1,'the clock accepts clicks again');
+ f.api.restore();
+ [s.field140,s.field144,s.field148,s.field14c]=[777,65,871,159];
+ enter(small);assert.equal(shown(),0,'the right side crosses the window inside the Classic client');
+ s.flag3669=1;assert.equal(shown(),1,'a loose clock is never hidden by the wall rule');
 });
 
 test('native clocks and picture frames mount above the Family Room right strip without covering the relocated window or trim',()=>{
