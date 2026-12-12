@@ -1,5 +1,5 @@
 import { texturePlacement } from "./texture-placement.js";
-import { normalizePetzAngle } from "./motion.js";
+import { normalizePetzAngle } from "./native-arithmetic.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];
 const rounded = value => value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5);

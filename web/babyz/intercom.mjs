@@ -183,8 +183,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
   // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
   const jar = kind === "cookie-jar";
+  // A diaper taken off a baby on the changing table is a Sprite_Clot_Diaper of the White Diaper's module, with
+  // ToySprite's grab, release and rest. A dirty one shows its Dirty groups in place of the A groups
+  // (Sprite_Clot_Diaper::RunClicksGrabbed and RunClicksDropped, VA 0x6abe7b, 0x6abeb5,
+  // babyz/clothing.md#the-diaper-in-the-hand).
+  const dirtyDiaper = kind === "dirty-diaper";
+  const diaper = kind === "diaper" || dirtyDiaper;
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
-    box || treat;
+    box || treat || diaper;
+  const suffix = dirtyDiaper ? "Dirty" : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle).
@@ -192,11 +199,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
   const [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : frames(toySprite ? "RestingA" : "OnResting");
+    : frames(toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
-  const grabbed = frames(toySprite ? "GrabbedA" : "OnGrabbed");
-  const dropped = frames(toySprite ? "DroppedA" : "OnDropped");
+  const grabbed = frames(toySprite ? "Grabbed" + suffix : "OnGrabbed");
+  const dropped = frames(toySprite ? "Dropped" + suffix : "OnDropped");
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
   const scrubbing = rag ? frames("Scrubbing") : [];
@@ -267,6 +274,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (turning) {
       const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 45 && stored.elasticity <= 55;
       return {friction: 40, elasticity: keep ? stored.elasticity : 45 + draw(11)};
+    }
+    // The White Diaper's initializer sets friction 40 and draws elasticity 20 to 30 (White Diaper RVA 0x119b-0x11a1,
+    // 0x121c-0x1231).
+    if (diaper) {
+      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 20 && stored.elasticity <= 30;
+      return {friction: 40, elasticity: keep ? stored.elasticity : 20 + draw(11)};
     }
     // The Floor Piano's initializer sets friction 50 and bounce 10 without a draw (Floor Piano RVA 0x1bc5-0x1c03).
     if (piano) return {friction: 50, elasticity: 10};
@@ -421,9 +434,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
     // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0), the Cracker Box's and
     // its crackers' (module RVA 0x25c0, 0x2540-0x25a0) and the Cookie Jar's (module RVA 0x1600). The cookie's is
-    // (315, 308) (Cookie Jar RVA 0x1e90).
+    // (315, 308) (Cookie Jar RVA 0x1e90). A diaper's is Clot::GetHoldMagic, the Drum's code (VA 0x598b90).
     if (kind === "cookie") return [315, 308];
-    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat ? [128, 90] : [300, 300];
+    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !diaper
+      ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
     const [holdX, holdY] = holdPoint(current);
@@ -1020,6 +1034,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
     const [left, top, right, bottom] = drawRect();
     const detail = {kind, point: [Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], scene};
+    // The Clothes Closet's diaper genie, drawn above the closets, takes a dirty diaper released in its drop rectangle.
+    // Its MoveAlpoInside deletes the diaper and plays the genie's own sound, not the diaper's (Clothes Closet RVA
+    // 0x16a0-0x17de, diaper-genie.mjs).
+    const intoGenie = new CustomEvent("babyz-genie-drop", {bubbles: true, cancelable: true, detail});
+    if (dirtyDiaper && slow && placed) toy.dispatchEvent(intoGenie);
+    if (intoGenie.defaultPrevented) {
+      away = true;
+      release(event.pointerId, false);
+      putAway();
+      return;
+    }
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     // A treat box takes a treat released in its band, and Sprite_TBox::MoveAlpoInside deletes a treat, type 55, that
     // the hand brings (VA 0x6aa199), as a closet's copy goes.

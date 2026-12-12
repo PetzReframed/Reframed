@@ -1,4 +1,4 @@
-import { rotateNativeAddedOffset } from "../../web/petz/texture-orientation.js";
+import { rotateNativeAddedOffset } from "../../web/shared/texture-orientation.js";
 import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "../../web/petz/native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.

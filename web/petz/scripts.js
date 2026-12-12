@@ -1,4 +1,4 @@
-import { drawModel, prepareTraceModel } from "./renderer.js";
+import { drawModel, prepareTraceModel } from "../shared/renderer.js";
 import { traceAction } from "./script-trace.js";
 import { createTransitionModel } from "./transitions.js";
 import { SoundPreview, resumeSoundContext, resolveSound } from "./audio.js";

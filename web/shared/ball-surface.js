@@ -1,4 +1,4 @@
-import { randomSample } from "./goal-selection.js";
+import { randomSample } from "./native-random.js";
 import { texturePlacement, validateTextureSource } from "./texture-placement.js";
 
 const circles = new Map();

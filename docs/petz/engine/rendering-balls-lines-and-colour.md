@@ -17,7 +17,7 @@ crossing any edge returns false before material dispatch
 (`0x4675fc..0x467638`). Bounds use the rectangle extent, not the occupied alpha
 pixels, the smaller `extent - 1` row lookup or the padded fuzzy output image.
 
-`rasterNativeBall` in [ball-surface.js](../../../web/petz/ball-surface.js) accepts an
+`rasterNativeBall` in [ball-surface.js](../../../web/shared/ball-surface.js) accepts an
 optional `viewport: {left, top, right, bottom}` in native pixel units **relative
 to the ball center**. Subtract the ball's center from the corresponding
 translated port edges before passing them. These must be ordered signed-32-bit
@@ -154,7 +154,7 @@ Each nonempty native Ballz body draw orders the model’s balls before painting.
 
 ## Stateful native ball ordering probes
 
-[renderer.js](../../../web/petz/renderer.js) exposes `createNativeDepthOrder(count)` and
+[renderer.js](../../../web/shared/renderer.js) exposes `createNativeDepthOrder(count)` and
 `stepNativeDepthOrder(previous, frame)` for the ordering part of `0x458310`.
 These helpers do not change the default inspector or playroom draw order.
 They retain a complete 1..512-slot storage permutation with an explicit native
@@ -620,7 +620,7 @@ live command sources, actor transforms and an inspector control remain disabled.
 ## Native flat and fuzzy connecting surfaces
 
 The texture lab's native surface checkbox enables both ball surfaces and
-flat-color Linez surfaces. `web/petz/line-surface.js` implements:
+flat-color Linez surfaces. `web/shared/line-surface.js` implements:
 
 - Native integer widths: `trunc(imul(min(2*radius-1,127),percent)/100)`.
   Both subpixel widths suppress a line; otherwise each end is at least one
@@ -658,7 +658,7 @@ state; display scaling reuses them. The browser retains separate ball and line
 lookups across preview reloads. Buffers are prepared in the same
 endpoint-owned sequence used to paint them, rather than definition order.
 Preparation and painting share `modelDrawSequence` in
-[renderer.js](../../../web/petz/renderer.js): reverse connection traversal, before/after
+[renderer.js](../../../web/shared/renderer.js): reverse connection traversal, before/after
 dispatch, once-only ownership, prepared depth order (or projected depth in
 the camera preview), activity and zero-radius filtering all stay aligned.
 Separately composed irises and whisker tips do not visit their own connection
@@ -721,7 +721,7 @@ can become a horizontal or vertical edge strip; only collapse of all four
 vertices to a single point suppresses the raster.
 
 `nativeLineGeometry` and `rasterNativeLine` in
-[line-surface.js](../../../web/petz/line-surface.js) accept optional
+[line-surface.js](../../../web/shared/line-surface.js) accept optional
 `viewport: {left, top, right, bottom}` bounds in the same native pixel
 coordinates as their endpoints. Right and bottom are exclusive. After clamping
 fuzz to 0..7, the inclusive vertex limits are:
@@ -1371,7 +1371,7 @@ Native evidence:
 ## Native whisker surfaces and endpoint admission
 
 `rasterNativeWhisker({a, b, color, viewport: null})` in
-[line-surface.js](../../../web/petz/line-surface.js) supplies the deterministic,
+[line-surface.js](../../../web/shared/line-surface.js) supplies the deterministic,
 **unperturbed-endpoint** native thin-line pass. Unlike connecting Linez, it has
 no radius, width percentage, coat, outline or fuzz lookup. It walks from root
 to tip, including both endpoints, using integer error accumulation and the

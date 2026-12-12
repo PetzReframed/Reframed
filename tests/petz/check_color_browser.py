@@ -22,9 +22,9 @@ with sync_playwright() as p:
         createNativeShadeState,stepNativeShadeState,nativeShadedColor,nativeSignedRound} = await import('/petz/color-state.js');
       const {prepareBodyModel,bodyTextureRequests,BaseTexturePreview,nativeFrameBounds,nativeShadeFrame,prepareNativeShading,prepareNativeDepthOrder,
         prepareNativeAddedActivity,prepareNativeGroupTimeline,setNativeAddedGroupGeometry,stepNativeAddedPose,stepNativeFrameRadii,rawAttachmentModel} = await import('/petz/texture-body.js');
-      const {NativeFuzzLookup} = await import('/petz/ball-surface.js');
-      const {NativeLineFuzzLookup} = await import('/petz/line-surface.js');
-      const {createNativeDepthOrder,stepNativeDepthOrder,createNativeDepthOrderState} = await import('/petz/renderer.js');
+      const {NativeFuzzLookup} = await import('/shared/ball-surface.js');
+      const {NativeLineFuzzLookup} = await import('/shared/line-surface.js');
+      const {createNativeDepthOrder,stepNativeDepthOrder,createNativeDepthOrderState} = await import('/shared/renderer.js');
       const get = async url => {
         const response = await fetch(url);
         if (!response.ok) throw Error(`Asset failed: ${response.status} ${url}`);

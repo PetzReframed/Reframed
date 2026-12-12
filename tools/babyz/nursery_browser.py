@@ -257,8 +257,9 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Family Room", "Plane"): 100, ("Clothes Closet", "Rubber Ducky"): 35,
                     ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
-# 0x1356-0x135e, babyz/toys.md#the-beach-ball).
-NEW_TOY_GRAVITY = {"Beach Ball": 30}
+# 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy sets a diaper's to 15 (VA
+# 0x699a8d-0x699a9f, babyz/clothing.md#the-diaper-in-the-hand).
+NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 15}
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
 # movable toy module draws for each copy (web/babyz/intercom.mjs).
@@ -268,6 +269,10 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
 # its size, which no rule of the pages reads, so the model has none.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
+# A diaper taken off a baby is a sprite of its garment's module (BabySprite::CreateClothingTakenOffBaby, VA 0x598802),
+# whose filmstrip holds a clean diaper's groups and a dirty one's: the module of each diaper's model
+# (babyz/clothing.md#the-diaper-in-the-hand).
+DIAPERS = {"White Diaper": "White Diaper", "Dirty White Diaper": "White Diaper"}
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
 TURNING_TOYS = {"Rattle": ("rattle", -64)}
@@ -366,7 +371,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The Cookie Jar shows FloorLidOpen while its lid is open
             # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
             "Cookie Jar": ("cookie-jar", "COOKIE_JAR_X1", None, ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")),
-            "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA"))}
+            "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            # A dirty diaper shows the filmstrip's Dirty groups (Sprite_Clot_Diaper::RunClicksGrabbed, VA 0x6abe7b).
+            "White Diaper": ("diaper", "CLOT_DIAPERWHITE", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Dirty White Diaper": ("dirty-diaper", "CLOT_DIAPERWHITE", None,
+                                   ("RestingDirty", "GrabbedDirty", "DroppedDirty"))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     module, kind = TREATS.get(toy_name, (toy_name, None))
@@ -375,7 +384,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
         settings += ' data-edible="100" data-flavor="-1"'
-    toy = PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
+    toy = PeFile(game_dir / "Resource/Clothes" / f"{DIAPERS[toy_name]}.clo" if toy_name in DIAPERS
+                 else game_dir / "Resource/Toyz" / f"{module}.toy")
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
@@ -521,6 +531,18 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
                   (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")'),
                   *((f"{kind}-own{slot}", f'playFoley(toySounds.{bank}, "own", {slot})') for slot in range(6))]
+    if set(DIAPERS) & set(names):
+        # A diaper's foley, Sprite_Clot_Flat::PlayFoleySound, passes to AlpoSprite's with the White Diaper's flavor 10:
+        # the cloth pickup, drop and contact (VA 0x699cf6-0x699d18, 0x643791, White Diaper RVA 0x114d-0x1153,
+        # babyz/clothing.md#the-diaper-in-the-hand).
+        sounds.setdefault("clothPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                    {"pickup": CLOTH_PICKUP}) if shared else {})
+        sounds.setdefault("cloth", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                              {"contact": CLOTH_DROP}) if shared else {})
+        for kind in ("diaper", "dirty-diaper"):
+            calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
+                      (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
+                      (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
     if "Sponge" in names:
         # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -742,7 +764,7 @@ p {{ margin:.4em 0 1em }}
 .movable-toy image {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
-.scene .fridge-contents, .scene .closet-contents {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .house-bar, .scene .house-nav {{ position:absolute }}
 .scene .house-nav {{ overflow:hidden }}

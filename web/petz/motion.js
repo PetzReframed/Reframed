@@ -1,11 +1,6 @@
-export function normalizePetzAngle(angle) {
-  if (!Number.isInteger(angle) || angle < -0x80000000 || angle > 0x7fffffff) {
-    throw new Error("Petz angle must be a signed 32-bit integer");
-  }
-  if (angle < -128) angle += Math.floor((127 - angle) / 256) * 256;
-  if (angle > 128) angle -= Math.floor((angle + 127) / 256) * 256;
-  return angle;
-}
+import { normalizePetzAngle } from "../shared/native-arithmetic.js";
+
+export { normalizePetzAngle };
 
 function signedInteger(value, name) {
   if (!Number.isInteger(value) || value < -0x80000000 || value > 0x7fffffff) {

@@ -288,7 +288,7 @@ and uses blended added-ball fuzz when age anatomy is enabled. Whisker-tip
 circles remain suppressed. An enabled eye/lid pass takes precedence and
 retains its existing zero-fuzz, unoutlined behavior.
 
-The implementation in `web/petz/ball-surface.js` reconstructs:
+The implementation in `web/shared/ball-surface.js` reconstructs:
 
 - Eight static lookup tables: zero fuzz plus seven fuzzy levels. Each contains
   8385 signed offsets, covering sizes 1..129 in triangular order.

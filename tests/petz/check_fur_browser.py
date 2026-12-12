@@ -99,9 +99,9 @@ with sync_playwright() as p:
     print("PASS fur controls, required sizing, fixed lookup, texture toggle, scrubbing and exact opt-out", flush=True)
 
     result = page.evaluate("""async () => {
-      const {NativeFuzzLookup} = await import('/petz/ball-surface.js');
-      const {NativeLineFuzzLookup} = await import('/petz/line-surface.js');
-      const {preparePaintballFrames} = await import('/petz/paintball-geometry.js');
+      const {NativeFuzzLookup} = await import('/shared/ball-surface.js');
+      const {NativeLineFuzzLookup} = await import('/shared/line-surface.js');
+      const {preparePaintballFrames} = await import('/shared/paintball-geometry.js');
       const {rasterNativePaintball,paintballClipGeometry} = await import('/petz/paintball-surface.js');
       const {rasterEye,rasterNativeEye} = await import('/petz/eyelids.js');
       const {prepareBodyModel, BaseTexturePreview, bodyTextureRequests} = await import('/petz/texture-body.js');

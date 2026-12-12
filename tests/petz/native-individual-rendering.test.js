@@ -1,6 +1,6 @@
 import { loadIndividualModel, loadIndividualFrames, individualRenderer, resourceBreed } from "/petz/individual-model.js";
 import { readPetAppearance } from "/petz/pet-save.js";
-import { projectModel } from "/petz/renderer.js";
+import { projectModel } from "/shared/renderer.js";
 import { rawAttachmentModel } from "/petz/texture-body.js";
 import { normalizePetzAngle } from "/petz/motion.js";
 

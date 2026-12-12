@@ -1,4 +1,4 @@
-import { normalizePetzAngle } from "./motion.js";
+import { normalizePetzAngle } from "./native-arithmetic.js";
 
 const glueLayouts = new WeakMap();
 

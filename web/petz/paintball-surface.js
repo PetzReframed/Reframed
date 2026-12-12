@@ -1,8 +1,8 @@
-import { nativeBallSize, nativeClippedCircleGeometry, rasterNativeClippedCircle, validateClippedMaterial } from "./ball-surface.js";
-import { preparePaintballFrames } from "./paintball-geometry.js";
-import { texturePlacement, validateTextureSource } from "./texture-placement.js";
+import { nativeBallSize, nativeClippedCircleGeometry, rasterNativeClippedCircle, validateClippedMaterial } from "../shared/ball-surface.js";
+import { preparePaintballFrames } from "../shared/paintball-geometry.js";
+import { texturePlacement, validateTextureSource } from "../shared/texture-placement.js";
 import { nativePaintballColor } from "./color-state.js";
-import { validateAddedActivityFrames, ballVisibleAtFrame } from "./renderer.js";
+import { validateAddedActivityFrames, ballVisibleAtFrame } from "../shared/renderer.js";
 
 function markings(model) {
   const rows = model.paintballs === undefined ? [] : model.paintballs;

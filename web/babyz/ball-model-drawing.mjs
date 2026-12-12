@@ -1,0 +1,195 @@
+// A converted Babyz ball model drawn live with Petz 5's ball renderer in web/shared (babyz/live-drawing.md): a resting
+// doll from tools/babyz/doll_model.py, or the frame a fresh Nursery baby shows sitting on the floor from
+// tools/babyz/baby_model.py. The form holds one frame's ball records after the pose routines and the added balls'
+// attachment, the LNZ fields the renderer reads, the textures and the palette. The module scales and turns the balls as
+// GetCartesianCoordinates does, orders them as XBallz::ZOrder does and draws the balls, their paint balls, the irises,
+// the faces and the lines between them as XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the
+// shared rasterizers. The pages still show the prepared pictures.
+import {NativeRandom} from "../shared/native-random.js";
+import {nativeBallSize, rasterNativeBall, rasterNativeClippedCircle, rgbColor} from "../shared/ball-surface.js";
+import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../shared/line-surface.js";
+import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
+import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder} from "../shared/renderer.js";
+import {rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
+
+// GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
+const PARKED = 0x5000;
+// The game builds its fuzzy circle tables from rand() seeded by the system timer. The port seeds it with 1, as the
+// prepared pictures do (tools/babyz/ball_raster.py FUZZ_SEED).
+const FUZZ_SEED = 1;
+const short = value => (value << 16) >> 16;
+let lookups = null;
+
+function surfaceLookups() {
+  if (lookups === null) {
+    const random = new NativeRandom(FUZZ_SEED);
+    lookups = new NativeSurfaceLookups(() => random.next()).forPort(true);
+  }
+  return lookups;
+}
+
+// A texture as the shared renderer reads it: top-down RGBA, each pixel value through the palette index it takes on
+// the ball's color. A transparent pixel keeps alpha 0.
+function textureSource(texture, palette) {
+  const pixels = Uint8Array.from(atob(texture.pixels), character => character.charCodeAt(0));
+  if (pixels.length !== texture.width * texture.height || texture.colors.length !== 256) {
+    throw new Error("A model texture needs one pixel value per pixel and a palette index for each value.");
+  }
+  const data = new Uint8ClampedArray(pixels.length * 4);
+  pixels.forEach((value, pixel) => {
+    const index = texture.colors[value];
+    if (index >= 0) data.set([...rgbColor(palette[index]), 255], pixel * 4);
+  });
+  return {width: texture.width, height: texture.height, data};
+}
+
+// The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
+// is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
+// a circle laid over the pixels, shown only on the pixels of its `clip` mask.
+export function drawBallModel(model) {
+  const {palette, balls, frame} = model;
+  const {fur, lineFur} = surfaceLookups();
+  // sRotatePoint turns the scaled point in XY by the sprite's roll, then the frame stores signed shorts.
+  const actor = {yaw: 0, pitch: model.roll, roll: 0, tilt: 0};
+  const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
+    : transformNativeActorPoint(record.slice(0, 3), model.scales.points, null, actor).map(short));
+  // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
+  // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
+  const halves = balls.map(ball => {
+    let half = Math.imul(ball.diameter, model.scales.balls) >> 9;
+    if (model.drawSmallBalls && ball.diameter > 0 && half <= 0) half = 1;
+    return Math.min(Math.max(short(half), 0), 64);
+  });
+  const drawn = index => balls[index].shown && halves[index] > 0;
+  // GetCartesianCoordinates takes the extremes of the shown balls' squares and widens them by five pixels.
+  let left = 9999, top = 9999, right = -9999, bottom = -9999;
+  balls.forEach((ball, index) => {
+    if (!ball.shown) return;
+    const [x, y] = points[index], half = halves[index];
+    left = Math.min(left, x - half);
+    right = Math.max(right, x + half);
+    top = Math.min(top, y - half);
+    bottom = Math.max(bottom, y + half);
+  });
+  const bounds = [left - 5, top - 5, right + 5, bottom + 5].map(short);
+  const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
+  const data = new Uint8ClampedArray(width * height * 4);
+  // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
+  const owner = new Int32Array(width * height).fill(-1);
+  let drawing = 0;
+  // Lays a surface placed relative to (x, y) on the picture and answers the pixels it covered.
+  const put = (surface, x, y) => {
+    const covered = [];
+    for (let row = 0; row < surface.height; row++) {
+      const to = y + surface.offsetY + row - bounds[1];
+      if (to < 0 || to >= height) continue;
+      for (let column = 0; column < surface.width; column++) {
+        const from = (row * surface.width + column) * 4, at = x + surface.offsetX + column - bounds[0];
+        if (surface.data[from + 3] && at >= 0 && at < width) {
+          const pixel = to * width + at;
+          data.set(surface.data.subarray(from, from + 4), pixel * 4);
+          owner[pixel] = drawing;
+          covered.push(pixel);
+        }
+      }
+    }
+    drawing++;
+    return covered;
+  };
+  const sources = model.textures.map(texture => textureSource(texture, palette));
+  const paints = balls.map(() => []);
+  // DrawPaintBallz walks a ball's paint list from its last row (VA 0x48b8a0-0x48b8f6).
+  for (const paint of model.paintBalls) paints[paint.ball].unshift(paint);
+  const eyes = new Map((model.eyes ?? []).map(({eye, iris}) => [eye, iris]));
+  const irises = new Set(eyes.values());
+  // Each ball's faces, a face once for each corner it names the ball, in [Polygons] order. A face whose corners are
+  // all drawn balls is drawn once each corner has been (DrawAllPolygons, VA 0x48bdeb).
+  const polygons = model.polygons ?? [];
+  const faces = balls.map(() => []);
+  polygons.forEach((face, index) => {
+    if (face.vertices.every(drawn)) face.vertices.forEach(vertex => faces[vertex].push(index));
+  });
+  const visits = polygons.map(() => 0);
+  const order = stepNativeDepthOrder(createNativeDepthOrder(balls.length), {depths: points.map(point => point[2]),
+    threshold: 0, headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]});
+  // A line's draw mode puts it before the first of its balls (0) or after the last (1), and -1 takes the model's
+  // [Draw Linez Before Ballz]. A line to an iris is left out, as the prepared pictures leave it out.
+  const lines = model.lines.filter(line => !irises.has(line.start) && !irises.has(line.end))
+    .map(line => ({...line, drawAfter: (line.mode ?? -1) === -1 ? !model.drawLinesBeforeBalls : line.mode === 1}));
+  const sequence = modelDrawSequence(
+    {balls: balls.map((ball, index) => ({visible: ball.shown, radius: halves[index]})), lines},
+    points.map(([x, y, depth], index) => ({index, x, y, depth})), {ballOrder: order, irises});
+  const shownIrises = [];
+  for (const shape of sequence) {
+    if (shape.kind === "line") {
+      const {line} = shape, [ax, ay] = points[line.start], [bx, by] = points[line.end];
+      // A line of color -1 or -2 takes the color and texture of its first or second ball.
+      const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
+      const texture = inherited === null ? null : balls[inherited].texture;
+      const surface = rasterNativeLine({color: palette[inherited === null ? line.fill : balls[inherited].fill],
+        leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
+        outline: line.outline, lookup: lineFur, source: texture === null ? null : sources[texture],
+        a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
+        startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz});
+      if (surface) put(surface, ax, ay);
+      continue;
+    }
+    const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
+    const source = ball.texture === null ? null : sources[ball.texture];
+    let turn = [0, 0];
+    if (source) {
+      // SetBallTextureInfo turns the ball's basis by its frame angles and the sprite's turn (VA 0x48b33a).
+      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline);
+      const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
+                                          null, null, [actor]);
+      turn = [first.horizontal, first.vertical];
+    }
+    const covered = put(rasterNativeBall({radius: half, fuzz: ball.fuzz, color: palette[ball.fill], lookup: fur,
+      source, horizontal: turn[0], vertical: turn[1], outline: ball.outline,
+      outlineColor: ball.outlineColor < 0 ? null : palette[ball.outlineColor]}), x, y);
+    // A drawn ball's paint follows it inside its circle (VA 0x48d9eb-0x48da50), its texture moved by the textured
+    // ball's angles (VA 0x48bb79-0x48bbd4).
+    const parent = {radius: half, fuzz: ball.fuzz, outline: ball.outline};
+    const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
+    for (const paint of paints[index]) {
+      const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
+        project: paint.project, rotation: frame[index].slice(3), actorRotation: actor});
+      if (!geometry) continue;
+      const surface = rasterNativeClippedCircle({parent, geometry, lookup: fur,
+        material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
+        source: paint.texture === null ? null : sources[paint.texture], horizontal: turn[0], vertical: turn[1]});
+      if (surface) put(surface, x, y);
+    }
+    // An eye's iris follows its paint balls. DrawEyeball keeps the iris within half the eye's radius of the eye's
+    // center, truncating each part (VA 0x48da55-0x48da96, 0x48e671-0x48e739). The prepared pictures draw it as a
+    // circle of the iris's radius on the eye's pixels, which the lines and balls drawn after it cover.
+    const iris = eyes.get(index);
+    if (iris !== undefined && drawn(iris)) {
+      const [ix, iy] = points[iris], limit = half >> 1;
+      let dx = ix - x, dy = iy - y;
+      if (dx * dx + dy * dy > limit * limit) {
+        const factor = half / (2 * Math.sqrt(dx * dx + dy * dy));
+        dx = Math.trunc(dx * factor);
+        dy = Math.trunc(dy * factor);
+      }
+      shownIrises.push({eye: index, iris, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
+                        color: palette[balls[iris].fill], after: drawing, covered});
+    }
+    for (const face of faces[index].slice().reverse()) {
+      visits[face]++;
+      if (visits[face] !== new Set(polygons[face].vertices).size) continue;
+      // DoDrawPolygon fills the face through XDrawLine with its corners moved one pixel up and left
+      // (VA 0x490391-0x4903e7).
+      const surface = rasterNativeQuad({vertices: polygons[face].vertices.map(vertex => ({x: points[vertex][0] - 1,
+        y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
+      if (surface) put(surface, 0, 0);
+    }
+  }
+  return {bounds, width, height, data,
+    balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
+    irises: shownIrises.map(({after, covered, ...iris}) => {
+      const clip = new Uint8Array(width * height);
+      for (const at of covered) if (owner[at] < after) clip[at] = 1;
+      return {...iris, clip};
+    })};
+}

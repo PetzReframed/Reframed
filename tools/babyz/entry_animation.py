@@ -218,6 +218,19 @@ TABLE_GROUPS = (
     ("table-582-1-", 582, 58, 58, 1), ("table-582-2-", 582, 58, 58, 2), ("table-58-27-", None, 58, 27),
     ("table-lift-", 429, 27, 6),
 )
+# The cry of a baby that wants off the changing table (babyz/clothing.md#the-cry-on-the-changing-table).
+# BabyStateChangingTable plays metascript 633 then (VA 0x5c4f33-0x5c4f96). Each of its nine scripts plays metascript
+# 630, which pushes the vocal action 112 or 113 on the baby's layer, then one action: 356, 428, 441 or 582 of the
+# table, 483, whose first script the crib's group plays, or 425 or 427 in state 41, which BuildTransition reaches from
+# state 27 with action 424 and leaves with 426. GetNearestActionForCorePose lifts a baby in state 41 as in state 27, with
+# action 429 (case table at VA 0x59450a).
+TABLE_CRY_METASCRIPTS = (633, 630)
+TABLE_CRY_VOCAL = (113,)
+TABLE_CRY_GROUPS = (
+    ("table-27-41-", None, 27, 41), ("table-425-", 425, 41, 41), ("table-427-0-", 427, 41, 41, 0),
+    ("table-427-1-", 427, 41, 41, 1), ("table-41-27-", None, 41, 27), ("table-483-0-", 483, 27, 27, 0),
+    ("table-483-1-", 483, 27, 27, 1),
+)
 
 
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
@@ -339,13 +352,14 @@ def idle_groups(sources, master, crib_groups):
     return groups, actions, lifts
 
 
-def table_groups(sources, master, crib_groups):
-    """The changing table's groups as chair_frames gives them and the groups of each action's scripts by action ID, with
-    a crib group's prefix for a row that a crib group plays, or nothing when one of them stops before its end."""
+def table_groups(sources, master, crib_groups, rows=TABLE_GROUPS):
+    """The changing table's groups, or those of `rows`, as chair_frames gives them and the groups of each action's
+    scripts by action ID, with a crib group's prefix for a row that a crib group plays, or nothing when one of them
+    stops before its end."""
     crib = {tuple(row[1:]): row[0] for row in CRIB_GROUPS if row[0] in crib_groups}
-    groups = chair_frames(sources, master, [row for row in TABLE_GROUPS if tuple(row[1:]) not in crib])
+    groups = chair_frames(sources, master, [row for row in rows if tuple(row[1:]) not in crib])
     actions = {}
-    for prefix, action_id, *rest in TABLE_GROUPS if groups else ():
+    for prefix, action_id, *rest in rows if groups else ():
         if action_id is not None:
             actions.setdefault(str(action_id), []).append(crib.get((action_id, *rest), prefix))
     return groups, actions
@@ -596,6 +610,10 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             sounds[len(held)] = sound
                                         ids.append(f"{prefix}{index}")
                                         held.append((frame, mask, scuffle))
+                            # The cry on the table joins below with the baby's voice.
+                            table_cry, table_cry_actions = (
+                                table_groups(sources, master, candidate.get("cribGroups", {}), TABLE_CRY_GROUPS)
+                                if table else ([], {}))
                             # The reach joins when every reach group plays and the frames of the landing's goal, which
                             # the reach starts from and a fumble returns to, are there. GetNearestActionForCorePose
                             # picks a baby up with action 17 in states 3, 24 and 30 (case table at VA 0x59450a). The
@@ -666,6 +684,24 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(cry_variants)
                                         candidate.setdefault("frameEvents", {}).update(cry_events)
                                         idle = idle + cry
+                                    # The cry on the changing table joins where its groups, its metascripts and the
+                                    # vocal actions 630 pushes are all there. A frame is picked up as the table's.
+                                    table_scripts = (metascripts(sources, TABLE_CRY_METASCRIPTS)
+                                                     if table_cry else {})
+                                    table_vocal = (vocal_actions(sources, TABLE_CRY_VOCAL)
+                                                   if table_scripts and "112" in vocal else {})
+                                    if table_vocal:
+                                        scripts.update(table_scripts)
+                                        vocal.update(table_vocal)
+                                        candidate["tableActions"].update(table_cry_actions)
+                                        lift = candidate["tableActions"]["429"][0]
+                                        for prefix, start, end, frames in table_cry:
+                                            candidate["tableGroups"][prefix] = {"states": (start, end), "pickup": lift}
+                                            for index, (frame, mask, scuffle, sound) in enumerate(frames):
+                                                if sound:
+                                                    sounds[len(held)] = sound
+                                                ids.append(f"{prefix}{index}")
+                                                held.append((frame, mask, scuffle))
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 for prefix, start, end, frames in idle:

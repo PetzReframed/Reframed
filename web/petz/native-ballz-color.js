@@ -7,7 +7,7 @@ import {createNativeHeapFrameGeometry} from './native-heap-frame-geometry.js';
 import {createNativePettingContact} from './native-petting-contact.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../shared/texture-orientation.js';
 
 // Ballz::SetBallColor457190, SetGroupColor4573e0 and
 // SetGroupBallColor457580. Root LnZ supplies exclusions/count; own LnZ

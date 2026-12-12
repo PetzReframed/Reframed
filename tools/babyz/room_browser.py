@@ -13,6 +13,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, room_closets
+from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
@@ -38,6 +39,11 @@ CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a to
                            "back.")
 TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
                       "lift the baby off the table to put a clean diaper on it.")
+GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
+                      "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
+# A diaper the hand takes off a baby on the changing table, clean or dirty, is a copy of one of these hidden models
+# (babyz/clothing.md#the-diaper-in-the-hand).
+DIAPER_MODELS = ["White Diaper", "Dirty White Diaper"]
 
 
 def either(names: list[str]) -> str:
@@ -77,9 +83,14 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
     models = [toy for toy in held if toy not in dict(carried)]
+    # The Clothes Closet's changing table gives the hand the diaper it takes off, and the diaper genie takes a dirty
+    # one (babyz/clothing.md#the-diaper-genie-on-the-pages).
+    diapers = (DIAPER_MODELS if room == "Clothes Closet" and (game_dir / "Resource/Clothes/White Diaper.clo").is_file()
+               else [])
     toy_layer = toy_data = toy_lines = ""
-    if carried or models:
-        toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language, models)
+    if carried or models or diapers:
+        toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
+                                                   models + diapers)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -92,8 +103,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models])
     if closets:
         record_scripts += closet_scripts(game_dir, language)
+    # The diaper genie opens and shuts, so it leaves the room's image and draws above it, where nothing drawn after it
+    # reaches its rectangle.
+    genie_layer = ""
+    if diapers:
+        genie_layer, genie_scripts = genie_view(module, colors, width, height, language)
+        record_scripts += genie_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
-    layers = [layer for layer in layers if layer["name"] not in dict(carried)]
+    layers = [layer for layer in layers
+              if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)]
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -102,7 +120,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([closets] if closets else []),
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([genie_layer] if genie_layer else []),
+        *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
     if pose_view is None:
@@ -143,6 +162,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
     if table:
         instructions += TABLE_INSTRUCTIONS
+        if genie_layer:
+            instructions += GENIE_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))

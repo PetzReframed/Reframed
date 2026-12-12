@@ -71,12 +71,15 @@ tests/babyz/drum.test.mjs
 tests/babyz/ball-roll.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/closets.test.mjs
+tests/babyz/diaper-genie.test.mjs
 tests/babyz/babyz-photos.test.mjs
 tests/babyz/babyz-camera.test.mjs
 tests/babyz/babyz-voice.test.mjs
 tests/babyz/babyz-book.test.mjs
 tests/babyz/babyz-book-window.test.mjs
 tests/babyz/babyz-local-files.test.mjs
+tests/babyz/doll-drawing.test.mjs
+tests/babyz/baby-drawing.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

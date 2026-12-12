@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView,nativeRuntimeByteDataView} fro
 import {nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../shared/texture-orientation.js';
 import {nativeSignedRound} from './color-state.js';
 //458740..45898d,456420..4564a8,458990..4589cc,4589d0..458b42.
 //453e30 initializes6631a0 to the exact double at5a9490 (2*pi).

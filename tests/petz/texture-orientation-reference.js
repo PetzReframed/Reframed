@@ -1,6 +1,6 @@
-// Reference copy of web/petz/texture-orientation.js before its allocation-free
+// Reference copy of web/shared/texture-orientation.js before its allocation-free
 // rotation helpers, kept for tests/petz/texture-orientation-fast.test.mjs.
-import { texturePlacement } from "../../web/petz/texture-placement.js";
+import { texturePlacement } from "../../web/shared/texture-placement.js";
 import { normalizePetzAngle } from "../../web/petz/motion.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];

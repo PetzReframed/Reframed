@@ -102,7 +102,7 @@ The field names follow the controller inventory, not conventional Euler-axis
 names. Do not replace this with head rotation (XY, YZ, XZ), reorder the stages,
 or combine roll and tilt: each nonzero stage performs its own signed-32-bit
 products and arithmetic shifts. `rotateNativeActorPoint` implements those
-stages in `web/petz/texture-orientation.js`.
+stages in `web/shared/texture-orientation.js`.
 
 Geometry is built in the existing anatomy/Move/attachment/Project Ball/head
 order, then scaled, actor-rotated, and finally stored as signed shorts.
@@ -1347,7 +1347,7 @@ metadata and unchanged opt-out rendering.
 ## Research inspector rendering
 
 The `/pets`, `/scripts` and `/textures` inspectors use their own renderer
-(`web/petz/renderer.js`), separate from the native runtime. The coat inspector
+(`web/shared/renderer.js`), separate from the native runtime. The coat inspector
 exposes additional opt-in anatomy and texture paths.
 
 Inspector breed rendering is approximate. Added ear/body geometry uses fixed XYZ

@@ -27,6 +27,12 @@ def _round(value: float) -> int:
     return int(math.copysign(math.floor(abs(value) + 0.5), value))
 
 
+def frame_angles(words) -> list[int]:
+    """A ball's frame angles, the signed bytes 6, 7 and 8 of its frame record, for the live renderer."""
+    first, second = words
+    return [_signed(first & 255, 8), _signed(first >> 8, 8), _signed(second & 255, 8)]
+
+
 def resting_milk_points(pose: dict, point_scale: int, roll: int = 64) -> list[dict]:
     trig = rotation_coefficients(roll)
     result = []
@@ -235,6 +241,7 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
             "restingFrame": resting_frame, "textures": textures,
             # Each ball's texture angles at its first drawing (added balls take their parent's frame angles).
             "textureTurns": [list(texture_turn(ball_words, xy=roll)) for ball_words in words],
+            "frameAngles": [frame_angles(ball_words) for ball_words in words],
             "restingPaint": resting_paint(paint, points, resting_frame["ballHalfWidths"], words, shown, roll)}
 
 

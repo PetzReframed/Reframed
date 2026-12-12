@@ -1,7 +1,9 @@
 """The Playroom's Rubber Star Ball, Firetruck, Rattle, Floor Piano and Drum, the Family Room's Train and Plane, the
 Clothes Closet's Rubber Ducky and the Back Yard's Beach Ball and Rubber Duo Ball on the room page from authored
 resources: carried as the Nursery's ball, kept under their room's name, with their own sounds and the ground's, and a
-closet's toy that the first fill does not place (tools/babyz/room_browser.py, babyz/toys.md)."""
+closet's toy that the first fill does not place (tools/babyz/room_browser.py, babyz/toys.md). The Clothes Closet's
+diapers taken off a baby and its diaper genie come from the same resources (tools/babyz/diaper_genie.py,
+babyz/clothing.md)."""
 
 from html.parser import HTMLParser
 import json
@@ -64,9 +66,9 @@ class RoomToyTests(unittest.TestCase):
         (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
             ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06")})[0])
 
-    def page(self, room: str = "Playroom", *, larger: bool = False) -> tuple[str, list[str]]:
-        """The room's page and the layers its one image above the backdrop draws. The options the page gave its pose
-        view are kept in `pose_options`."""
+    def page(self, room: str = "Playroom", *, larger: bool = False, pose: str = POSE) -> tuple[str, list[str]]:
+        """The room's page with the pose view `pose` and the layers its one image above the backdrop draws. The options
+        the page gave its pose view are kept in `pose_options`."""
         drawn = []
         draw = room_browser.draw_layers
 
@@ -75,7 +77,7 @@ class RoomToyTests(unittest.TestCase):
             draw(indices, width, height, layers)
 
         output = self.root / f"{room.lower().replace(' ', '-')}.html"
-        with (patch("tools.babyz.room_browser.entry_pose_view", return_value=POSE) as pose_view,
+        with (patch("tools.babyz.room_browser.entry_pose_view", return_value=pose) as pose_view,
               patch("tools.babyz.room_browser.larger_layout", return_value=larger),
               patch("tools.babyz.room_browser.draw_layers", side_effect=record)):
             write_room_page(self.root, room, output)
@@ -466,6 +468,84 @@ class RoomToyTests(unittest.TestCase):
         for event in ("pickup", "drop", "contact"):
             self.assertIn(f'toyScene.addEventListener("babyz-ducky-{event}", '
                           '() => playFoley(toySounds.ducky, "squeak"));', html)
+
+    def test_clothes_closet_gives_the_hand_its_diapers_and_draws_the_diaper_genie_above_the_room(self):
+        # The Clothes Closet's props, the diaper genie with both its frames and the window's sound list, four rows that
+        # open it and three that shut it, and the White Diaper with a clean and a dirty diaper's groups.
+        glass = (9, 253, 253, 9)
+        (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
+            ("BMP", "CLOTHESCLOSET"): bitmap(240, 48, [bytes(240)] * 48),
+            ("SRF", "CLOTHESCLOSET"): surface_map({"cellSize": 8, "materials": ["5d" * 15], "horizon": [30] * 30,
+                                                   "lowest": [0] * 30}),
+            **filmstrip("CHANGEROOM_DIAPER_GENIE", (("Closed", (40, 2, 44, 5), 14), ("Genie_State1", (39, 0, 44, 5), 18))),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS", (("EntireArea", (16, 3, 18, 5), 15),)),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS_BOTTOM", (("EntireArea", (50, 6, 54, 10), 16),)),
+            **filmstrip("CHANGEROOM_MEDCAB", (("CabClosed", (61, 1, 64, 4), 17), ("EntireArea", (60, 1, 66, 4), 5))),
+            **pixel_filmstrip("CHANGEROOM_MIRROR", "EntireArea", (230, 2, 234, 6),
+                              (glass, glass, glass, (9,) * 4)),
+            ("TXT", "SOUNDS_AREA_CLOTHESCLOSET_WINDOW"): "\r\n".join(["Sounds root path=."] + ["open.wav"] * 4
+                                                                     + ["shut.wav"] * 3).encode(),
+            ("WAV", "OPEN"): pcm_clip(b"\x07\x08"), ("WAV", "SHUT"): pcm_clip(b"\x09\x0a")})[0])
+        (self.root / "Resource/Clothes").mkdir()
+        (self.root / "Resource/Clothes/White Diaper.clo").write_bytes(resource_pe(filmstrip("CLOT_DIAPERWHITE", tuple(
+            (group, (0, 0, 6, 4), 70 + number) for number, group in enumerate(
+                ("DroppedA", "GrabbedA", "RestingA", "DroppedDirty", "GrabbedDirty", "RestingDirty")))))[0])
+        # The global list's cloth drops of slots 16 to 22 and cloth pickups of slots 35 to 38, each with its recording.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 16 + [f"cloth{n}.wav" for n in range(7)] + ["unused.wav"] * 12
+                + [f"lift{n}.wav" for n in range(4)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            **{("WAV", f"CLOTH{n}"): pcm_clip(bytes([n, 12])) for n in range(7)},
+            **{("WAV", f"LIFT{n}"): pcm_clip(bytes([n, 13])) for n in range(4)}})[0])
+        # A pose view that holds the changing table's frames.
+        html, drawn = self.page("Clothes Closet", pose='<section id="pose"><g id="table-drop-0"></g></section>')
+        tags = Tags(html).tags
+        # The genie leaves the room's image and draws above it, below the toys and the baby, shut.
+        self.assertNotIn("CHANGEROOM_DIAPER_GENIE", drawn)
+        self.assertIn("CHANGEROOM_MEDCAB", drawn)
+        self.assertIn('<svg class="diaper-genie" viewBox="0 0 240 48"><g id="diaper-genie" role="button" tabindex="0" '
+                      'aria-label="Diaper pail" aria-pressed="false" pointer-events="all" cursor="pointer">', html)
+        self.assertEqual([(attrs["data-genie-frame"], attrs["x"], attrs["y"], attrs["width"], attrs["height"],
+                           attrs.get("display")) for tag, attrs in tags if tag == "image" and "data-genie-frame" in attrs],
+                         [("Closed", "40", "2", "4", "3", None), ("Genie_State1", "39", "0", "5", "5", "none")])
+        self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), html.index('class="diaper-genie"'))
+        self.assertLess(html.index('class="diaper-genie"'), html.index('class="movable-toy"'))
+        self.assertLess(html.index('class="movable-toy"'), html.index('aria-label="Baby in the Clothes Closet"'))
+        self.assertIn(".scene .diaper-genie", html)
+        # The diapers the take-off gives the hand are copies of two hidden models of the White Diaper's module, each with
+        # the groups of its kind and the gravity 15 of a flat garment.
+        for kind, name, groups in (("diaper", "White Diaper", ["RestingA", "GrabbedA", "DroppedA"]),
+                                   ("dirty-diaper", "Dirty White Diaper",
+                                    ["RestingDirty", "GrabbedDirty", "DroppedDirty"])):
+            index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                     if tag[1].get("data-toy-kind") == kind)
+            self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-gravity"],
+                              "data-toy-size" in group),
+                             (f"clothes-closet-{kind}", name, "Clothes Closet", "15", False))
+            self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+            start = html.index(f'id="clothes-closet-{kind}"')
+            self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]), groups)
+        # Flavor 10's cloth pickup, drop and contact for both kinds.
+        sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"clothPickup", "cloth"})
+        self.assertEqual((sounds["clothPickup"]["pickup"], len(sounds["clothPickup"]["clips"])), ([0, 1, 2, 3], 4))
+        self.assertEqual((sounds["cloth"]["contact"], len(sounds["cloth"]["clips"])), (list(range(7)), 7))
+        for kind in ("diaper", "dirty-diaper"):
+            for event, call in (("pickup", 'toySounds.clothPickup, "pickup"'), ("drop", 'toySounds.cloth, "contact"'),
+                                ("contact", 'toySounds.cloth, "contact"')):
+                self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => playFoley({call}));', html)
+        # The genie opens with one of the window list's slots 0 to 3 and shuts with one of slots 4 to 6, and its module
+        # comes once.
+        genie_sounds = json.loads(re.search(r'id="diaper-genie-audio">(.*?)</script>', html)[1])
+        self.assertEqual((genie_sounds["open"], genie_sounds["close"], len(genie_sounds["clips"])),
+                         ([0, 0, 0, 0], [1, 1, 1], 2))
+        self.assertIn('document.addEventListener("babyz-diaper-genie-open", () => playFoley(genieSounds, "open"));', html)
+        self.assertIn('document.addEventListener("babyz-diaper-genie-close", () => playFoley(genieSounds, "close"));',
+                      html)
+        self.assertEqual(html.count("export function bindDiaperGenie"), 1)
+        self.assertIn("Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
+                      "open it, and release it slowly there to throw it away. Press the pail to open or close it.", html)
 
     def test_playroom_closet_gives_a_train_from_a_hidden_model_where_the_first_fill_places_none(self):
         # The Playroom with its toy closet, and a Train in the closet's catalogue with its away frame.

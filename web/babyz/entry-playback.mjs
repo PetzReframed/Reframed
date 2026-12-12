@@ -768,14 +768,14 @@ const SPOONFUL_FLAVOR = 13;
 // The transition groups the pose view may hold: the high chair's between states 42 and 16, those of the crib and of
 // sleep (babyz/sleep.md), those of the reach for an offered toy (babyz/toys.md), those between the idle goal's
 // sitting states (babyz/autonomous-play.md#metascripts) and to the actions of the entry's follow-up
-// (babyz/autonomous-play.md#fresh-entry), the changing table's between states 27 and 58
+// (babyz/autonomous-play.md#fresh-entry), the changing table's between states 27 and 58 and between 27 and 41
 // (babyz/clothing.md#the-changing-table-on-the-pages) and the cry's from state 71 back to 3
 // (babyz/autonomous-play.md#crying-on-the-pages), each named by the states it plays between.
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
                      "follow-13-3-", "follow-2-10-", "follow-10-2-", "follow-2-29-", "follow-29-2-", "table-27-58-",
-                     "table-58-27-", "cry-71-3-"];
+                     "table-58-27-", "table-27-41-", "table-41-27-", "cry-71-3-"];
 // The balls the White Diaper restyles, by which a take-off finds it: its description's rows give balls 66, 67 and 70,
 // and ForceADiaperOnIfNeeded colours the same three (VA 0x5975d7, babyz/clothing.md#the-clothing-modules).
 const DIAPER_BALLS = [66, 67, 70];
@@ -1073,6 +1073,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const [action, variant] of plays) {
       const events = doc.getElementById(`events-${action}-${variant}`);
       if (scripts.actions[action]) seat.queue.push(metascript(action, variant));
+      // On the changing table a metascript's actions play by the table's groups (pushTable).
+      else if (seat.state === "table" && tableActions[action]) push(tableActions[action][variant]);
       else if (action === 2) push(actionTwo(queuedEnd()));
       else if (scripts.variants?.[action]) push(scripts.variants[action][variant], events);
       else if (scripts.frames[action]) push(scripts.frames[action], events);
@@ -1085,7 +1087,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // commands run in the pop until it plays an action, whose frames go before the rest of it, or ends.
     let entry = seat.queue.shift();
     while (entry?.program) {
-      const plays = runMetascript(entry.program, playable, storedScripts, random,
+      const plays = runMetascript(entry.program, seat.state === "table" ? {...playable, ...tableActions} : playable,
+                                  storedScripts, random,
                                   voice && {canTalk, layered: (action, count) => pushLayered(String(action), count)});
       if (plays) {
         seat.queue.unshift(entry);
@@ -1947,24 +1950,60 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     placeInCrib(changed);
   }
   // The changing table's actions by their groups. An action with several scripts takes one through ScriptRand, which the
-  // page draws from its generator, as for the entry's follow-up.
+  // page draws from its generator, as for the entry's follow-up. Metascript 633, the cry of a baby that wants off the
+  // table, runs as the idle goal's metascripts do, its actions by the table's groups (expand).
   function pushTable(action) {
+    if (action === 633) {
+      seat.queue.push(metascript(633, (random() >> 2) % scripts.actions[633].length));
+      return;
+    }
     const groups = tableActions[action];
     push(groups[groups.length > 1 ? (random() >> 2) % groups.length : 0]);
   }
+  // The page plays the cry where the pose view holds metascript 633 and the groups of the actions it plays
+  // (babyz/clothing.md#the-cry-on-the-changing-table).
+  const tableCry = () => Boolean(scripts?.actions["633"] && tableActions["425"]);
   function enterTable() {
     // Plan 3's first step calls ChangingTable0, which keeps the rest of the current action and enters state 3
     // (VA 0x52bbc4-0x52bbe2). The state's entry turns the automatic look off, pushes action 356 and draws the action it
     // plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA 0x5c4a6b-0x5c4aeb). It notes that
-    // the baby wears its diaper and draws the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52).
-    // The page's baby wears its diaper here: the only way the page takes it off is on this table, and leaving the
-    // table puts a clean one on.
+    // the baby wears its diaper, clears its count of updates and its wish to get out, and draws the rand2(15, 60)
+    // seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The page's baby wears its diaper here: the only
+    // way the page takes it off is on this table, and leaving the table puts a clean one on. The frame of the baby's
+    // last crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table from the drop,
+    // as it does in the crib.
     resetStack();
     goals.free.look = 0;
-    Object.assign(seat, {state: "table", worn: true, wearing: true});
+    Object.assign(seat, {state: "table", worn: true, wearing: true, count: 0, wantsOut: false, lastCry: 0});
     pushTable(356);
     seat.action = (random() >> 2) % 100 < 5 ? 582 : (random() >> 2) % 100 < 75 ? 356 : 428;
-    rand2(15, 60, random);
+    seat.wait = rand2(15, 60, random);
+  }
+  function completedOnTable() {
+    // At a completed action the baby wants out once its wait has passed, counted at 14 updates a second, or within 30
+    // seconds of its last crying, and goes on wanting out while it stays (VA 0x5c4e7c-0x5c4ebf). Then its action
+    // becomes metascript 633 at a 75 percent chance, which turns its automatic talking off and notes the frame, and 633
+    // ends at a 20 percent chance with the action drawn as at the state's entry, which turns the talking on again
+    // (VA 0x5c4f20-0x5c503d). The page cries where its pose view holds 633 (tableCry). The tickling between these
+    // tests needs the cursor's tickle, which the pages do not have.
+    if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
+                           (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
+      seat.wantsOut = true;
+    }
+    if (seat.wantsOut && tableCry()) {
+      if (seat.action !== 633) {
+        if ((random() >> 2) % 100 < 75) {
+          Object.assign(seat, {action: 633, lastCry: seat.ticks});
+          goals.free.talk = false;
+        }
+      } else if ((random() >> 2) % 100 < 20) {
+        seat.action = (random() >> 2) % 100 < 5 ? 582 : (random() >> 2) % 100 < 75 ? 356 : 428;
+        goals.free.talk = true;
+      }
+    }
+    // Then it gives the baby an emotion at a 75 percent chance, of strength rand2(1, 100), which the page does not keep
+    // (VA 0x5c5043-0x5c5125).
+    if ((random() >> 2) % 100 < 75) rand2(1, 100, random);
   }
   function onTable() {
     // BabyStateChangingTable's update (VA 0x5c4c0b-0x5c543d). When whether the baby wears its diaper has changed since
@@ -1973,7 +2012,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // which keeps the rest of the current action, or as type 2, as fields of the script engine that the page does not
     // keep decide (ScriptSprite::ResetStack, VA 0x4d4997), and the page keeps the rest of the action. With nothing of
     // it left in the queue, the transition starts from the shown action's end state, which the page's next empty pop
-    // would give.
+    // would give. The update counts itself first (VA 0x5c4c0b-0x5c4c1a).
+    seat.count++;
     if (seat.worn !== seat.wearing) {
       seat.worn = seat.wearing;
       resetStack();
@@ -1982,12 +2022,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       changeDiaper(seat.worn ? 0 : 2);
     }
     if (pop()) {
-      // At a completed action the baby plays its action again (VA 0x5c4e5b-0x5c4f20, 0x5c532f-0x5c5359). Before that
-      // it gives the baby an emotion at a 75 percent chance, of strength rand2(1, 100), which the page does not keep
-      // (VA 0x5c5043-0x5c5125). After its wait the original's baby wants out and then cries with metascript 633 at a
-      // 75 percent chance at each completed action (VA 0x5c4e7c-0x5c4ebf, 0x5c4f33-0x5c4f96). The page does not hold
-      // that metascript, so its baby keeps its action.
-      if ((random() >> 2) % 100 < 75) rand2(1, 100, random);
+      // At a completed action the baby plays its action again (VA 0x5c4e5b-0x5c4f20, 0x5c532f-0x5c5359).
+      completedOnTable();
       pushTable(seat.action);
       pop();
     }
@@ -2500,9 +2536,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
   }
   scene.addEventListener("pointerdown", event => {
-    // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib.
+    // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
+    // on the diaper genie is the genie's (diaper-genie.mjs).
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || event.button !== 0 ||
-        roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy")) return;
+        roomPose.getAttribute("display") === "none" || event.target.closest("input,button,.movable-toy,.diaper-genie")) {
+      return;
+    }
     const local = pointerIn(event, roomPose);
     if (!local) return;
     const frame = roomPose.getAttribute("href").slice(1);
@@ -2514,8 +2553,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Clothing::RemoveItemFromChrz takes the diaper off, which it does only in state 3 (BabySprite::RunClicks,
     // VA 0x586c13-0x586c42, 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its
     // next update. A press that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page
-    // lifts the baby. The original gives the diaper to the hand, which the page leaves out
-    // (babyz/clothing.md#the-changing-table-on-the-pages).
+    // lifts the baby.
     if (seat?.state === "table" && seat.wearing) {
       const [left, top, right, bottom] = drawRect();
       const [tx, ty] = translation();
@@ -2523,6 +2561,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
           DIAPER_BALLS.includes(hitClothesBall(frameBalls.get(frame), x, y, DIAPER_BALLS, 10))) {
         seat.wearing = false;
         status.textContent = "Diaper taken off.";
+        // BabySprite::CreateClothingTakenOffBaby makes the diaper a sprite of its module, gives it to the hand and
+        // marks it dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page gives
+        // the hand a copy of the room's hidden diaper of that kind, as a closet's slot gives a toy (intercom.mjs
+        // takeFromCloset, babyz/clothing.md#the-diaper-in-the-hand).
+        const dirty = (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
+        onFeeding?.("closet-take", {toy: dirty ? "dirty-diaper" : "diaper", pointer: event});
         return;
       }
     }

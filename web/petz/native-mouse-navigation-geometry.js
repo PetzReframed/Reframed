@@ -5,7 +5,7 @@ import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtual
 import {createNativeFramePointVirtuals} from './native-frame-point-virtuals.js';
 import {createNativeFrameGeometry} from './native-frame-geometry.js';
 import {createNativeMouseTarget} from './native-mouse-target.js';
-import {nativeAngleTrig} from './texture-orientation.js';
+import {nativeAngleTrig} from '../shared/texture-orientation.js';
 import {nativeSignedRound} from './color-state.js';
 // Mouse+49052cfe0..52d07a, +49852d1a0..52d347 and vector length490910.
 // DWORD subtraction/multiplication wrap before signed division. Focus geometry

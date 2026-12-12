@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as fast from '../../web/petz/texture-orientation.js';
+import * as fast from '../../web/shared/texture-orientation.js';
 import * as reference from './texture-orientation-reference.js';
 
 // Differential gate for the allocation-free rotation helpers: every export
