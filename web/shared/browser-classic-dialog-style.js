@@ -234,6 +234,30 @@ export function browserDialogInGameArea(dialog,area){
 }
 // A classic push button of a port panel: at least 75 by 23 pixels.
 export function classicPushButton(doc,text){const b=doc.createElement('button');b.type='button';b.className='nd-push';b.textContent=text;Object.assign(b.style,{height:'23px',minWidth:'75px',padding:'0 8px'});return b;}
+
+// Match the original dialog's command order. Only settings with a rollback
+// have OK and Cancel. Keep any panel-specific actions at the other end.
+export function classicOptionsFooter(doc,t,{keep,cancel=null,cancelLabel,closeLabel,help=null,page,hint,row=doc.createElement('div')}){
+ row.dataset.windowFooter='true';
+ Object.assign(row.style,{display:'flex',flexWrap:'wrap',alignItems:'center',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});
+ const add=(label,action)=>{
+  const button=classicPushButton(doc,label);
+  button.addEventListener('click',action);row.appendChild(button);return button;
+ };
+ const leading=row.children.length;
+ const primary=add(cancel?t('messageBox.ok'):closeLabel??t('dialog.close'),keep);
+ if(leading)primary.style.marginLeft='auto';
+ if(cancel)add(cancelLabel,cancel);
+ if(help)add(t('dialog.help'),help).dataset.windowHelp=page;
+ else if(hint){
+  // Some settings are available before the game's Help viewer loads.
+  const note=doc.createElement('div');note.hidden=true;note.textContent=t(hint);note.style.flexBasis='100%';
+  const toggle=add(t('dialog.help'),()=>{note.hidden=!note.hidden;toggle.setAttribute('aria-expanded',String(!note.hidden));});
+  toggle.setAttribute('aria-expanded','false');row.appendChild(note);
+ }
+ return row;
+}
+
 // The mark of a line that only this port has, beside original ones (the catalog's dialog.reframed, "(Reframed)"):
 // smaller grey text, neither a button nor focusable, no taller than the line. node(tag, text) is the panel's element
 // maker, id the mark's own id; the line's control names it in aria-describedby, so assistive technology reads it as

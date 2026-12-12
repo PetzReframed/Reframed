@@ -9,7 +9,7 @@ room, where the Case has room for three. It requires the window's own sentences,
 list of pets, the kids out in the room with the chosen age and sex, a parent out that is not pregnant, and a game that
 still runs. For the put-away parent it requires that the pet is
 still in the Case's list, that no sprite of it is in the room and that its stored file is the same file as before.
-The window has no Close button: its Help button, at the right end of its Refresh row (no row of its own, so it adds
+The window has a Close button: its Help button, at the right end of its Refresh row (no row of its own, so it adds
 no height and the window does not scroll), opens the window's own Help page from its top, in its title band, above
 the window; its caption's X closes it. Screenshots of the window go to --out.
 
@@ -123,9 +123,9 @@ def run(a):
   untouched();named()
   room=panel.locator('[data-breed="room"]').inner_text();assert room=='No more petz can come out right now: every kid will be put away.',room
   panel.screenshot(path=str(a.out/'breed-window-out-in-room.png'));page.screenshot(path=str(a.out/'page-with-window.png'))
-  # The window keeps one line and has no Close button; its Help button, at the right end of the Refresh row, opens the
+  # The window keeps one line and has a Close button; its Help button, at the right end of the Refresh row, opens the
   # window's own Help page (web/content/help/breed-tool.md) from its top, above the window, which stays open.
-  assert panel.get_by_role('button',name='Close',exact=True).count()==0
+  assert panel.get_by_role('button',name='Close',exact=True).count()==1
   assert panel.get_by_text('Makes kids of two of your petz at once, with the game’s own breeding.',exact=True).count()==1
   e['helpRow']=help_row(page,'breed','Refresh')
   panel.get_by_role('button',name='Help',exact=True).click();viewer=page.locator('[data-help-viewer=true]')

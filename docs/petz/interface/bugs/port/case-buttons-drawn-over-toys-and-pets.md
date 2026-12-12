@@ -42,7 +42,7 @@ changes, the control's element gets it as a clip-path in an overlay record of th
 actor, so it applies in the animation frame that shows the frame and slides with the Case's layer, on the main thread
 and from the worker alike. A press on a covered part reaches the game's client under the element and goes to the game.
 
-The design keeps the original drawing and draw order and adds no drawing pass: each Case drawing paints two 20 × 23
+The design keeps the original drawing and draw order and adds no drawing pass: each Case drawing paints two 22 × 24
 pictures at most and copies the pixels under three controls, and each frame publication compares those pixels where
 the Case was drawn again. Its limits:
 

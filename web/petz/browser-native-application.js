@@ -276,6 +276,7 @@ const registry=createNativeResourceModuleRegistry(),providers={miniGames:payload
  Object.assign(world,caseButtonOverrides(uiConfiguration?.caseButtonColors));
  function setCaseButtonColors(colors){
   Object.assign(world,caseButtonOverrides(colors));
+  world.nativeCaseSearch?.refreshColors();
   const actor=world.global66ab54;
   if(actor)createNativeAlpoDrawPoint(actor,world).dirty(1);
  }

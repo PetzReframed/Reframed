@@ -71,8 +71,7 @@ size of the player's files against the most the deployment lets a player keep he
 ones the Editor saves and are not counted there; the most files is 1,000 unless
 `PETZ_LOCAL_FILES_MAX_FILES` says otherwise). Below that line, in Petz 5, the
 [storage summary](#the-storage-summary) says what this browser keeps. At the bottom is **Reload game**, on
-the left (Petz 5 only). The window has no Close button: the title-bar X and Escape
-close it.
+the left (Petz 5 only). Close and Help sit on the right in both games. The title-bar X and Escape also close the window.
 
 The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
@@ -221,7 +220,7 @@ saved and closed. The next start reads it once and removes it at once.
 
 ### The folders
 
-**Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. **Cancel** discards the changes.
+**Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. The Case search field uses the same colors, even when it is already open. **Cancel** discards the changes.
 
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
 single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp`, `Travel.bmp` and `Mythos Case.bmp`, and

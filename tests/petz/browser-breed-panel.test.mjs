@@ -70,8 +70,8 @@ test('the window is a port panel that lists the pets out; the second list holds 
  f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.value),['','a','b','d']);assert.deepEqual(greyed(f.input('Second parent')),[false,true,true,true]);
  assert.equal(f.input('Second parent').value,'b');assert.equal(f.part('mother').textContent,'Tick Dogz With Catz Courtship, Dogz With Catz Mating and Dogz With Catz Litter in Options > Behavior Options to breed these two.');assert.equal(f.button('Breed').disabled,true);
  f.set({pets:[cats[2]],blocked:{}});f.button('Refresh').fire('click');await settle();f.choose('First parent','c');assert.deepEqual(f.input('Second parent').children.map(o=>o.textContent),['You have no other petz']);
- // No Close button: the caption's X closes the window.
- assert.deepEqual(f.calls,[]);assert.equal(f.button('Close'),undefined);f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
+ // The caption and Close both leave the chooser.
+ assert.deepEqual(f.calls,[]);assert.ok(f.button('Close'));f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });
 test('two kinds: the mother line says the kids are of her kind; the second list puts the first parent\'s kind first and then the kinds in the window\'s order',async()=>{
  const pets=[pet('cat',FEMALE,true),pet('dog',DOG,false,{species:'dog'}),pet('bunny',BUNNY_NAME,false,{species:'bunny'}),pet('sow',SOW_NAME,true,{species:'pig'}),pet('tom',MALE,false)];
@@ -217,11 +217,11 @@ test('the window keeps one line; its Help button, at the right end of the Refres
  // classic size; that row comes last, after the error line, as the window's footer (it stays at the bottom of a
  // window made taller by its size grip).
  const help=f.button('Help'),row=help.parentElement,rows=row.parentElement.children;assert.equal(help.dataset.windowHelp,'breed-tool');
- assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Help','23px','75px']]);
- assert.deepEqual([row.style.display,row.style.gap,help.style.marginLeft,row.dataset.windowFooter],['flex','6px','auto','true']);
+ assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Close','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual([row.style.display,row.style.gap,f.button('Close').style.marginLeft,row.dataset.windowFooter],['flex','6px','auto','true']);
  assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[row,'alert']);
  help.fire('click');assert.deepEqual(asked,[['breed-tool',dialog]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
- const plain=fixture(cats);await plain.api.open('breed');assert.equal(plain.button('Help'),undefined);assert.deepEqual(plain.button('Refresh').parentElement.children.map(e=>e.textContent),['Refresh']);plain.api.dispose();
+ const plain=fixture(cats);await plain.api.open('breed');assert.equal(plain.button('Help'),undefined);assert.deepEqual(plain.button('Refresh').parentElement.children.map(e=>e.textContent),['Refresh','Close']);plain.api.dispose();
 });
 
 function target(){const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};}

@@ -7,6 +7,18 @@ import {createNativeCaseSlots} from '../../web/petz/native-case-slots.js';
 import {createNativeCaseGeometry} from '../../web/petz/native-case-geometry.js';
 import {createNativeCaseDrawing} from '../../web/petz/native-case-drawing.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+test('Medium and large Case buttons cover both skin faces on one grid',async()=>{
+  const {bmp,palette}=await caseSkinRaster(),skin=Uint8Array.from(bmp);
+  // Extend only the medium face on the right and only the large face on the left.
+  const at=(x,y)=>54+((599-y)*800+x)*3;
+  skin.copyWithin(at(132,404),at(131,404),at(132,404));
+  skin.copyWithin(at(295,119),at(296,119),at(297,119));
+  const f=await setup({bmp:skin,palette});
+  assert.ok(f.api.load(f.strip,'C:\\Petz\\Skinz\\Default.bmp'));
+  const panel={left:20,top:44,right:107,bottom:114};
+  assert.deepEqual(f.strip.toolbarOpenings.slice(0,2),[panel,panel]);
+});
+
 for(const custom of [false,true])for(const size of [0,1,2])test('Case panel borders and dirty repaint, '+(custom?'custom':'stock')+' skin, size '+size,async()=>{
   const path=custom?'C:\\Uploads\\Case.bmp':'C:\\Petz\\Skinz\\Default.bmp';
   const f=await setup(caseSkinRaster(),path);assert.equal(f.api.load(f.strip,path),true);
@@ -73,7 +85,7 @@ for(const custom of [false,true])for(const size of [0,1,2])test('Case panel bord
   // The normal body bakes its blue panel from row 44; the open body from row 45. Nothing of it may show over the block.
   const top=v.record(0x3ca4,16).field4,left=v.record(0x3ca4,16).field0,right=v.record(0x3cc4,16).field8,edge=[203,220,125];
   for(let x=left;x<right;x++){assert.deepEqual(read(x,top),edge,'joined top border at '+x);for(let y=top-4;y<top;y++){const[blue,,red]=read(x,y);assert.ok(red>blue+60,'old panel row above border at '+x+','+y);}}
-  assert.equal(top-bounds.field4,size===1?45:44);
+  assert.equal(top-bounds.field4,44);
   assert.equal(right-left,85);
   if(custom)assert.equal(left-bounds.field0,21);
   // Occupied selector rows are two joined cells: icon and editable pet label.

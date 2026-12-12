@@ -7,6 +7,9 @@ export function caseControlColors(world,defaults){
   shadow:world.nativeCaseBackgroundRgb?mix(fill,[0,0,0],0.5):defaults.shadow,disabled:mix(fill,glyph,0.5)};
 }
 
+// The upright camera and the standalone Case controls share one cell size.
+export const CASE_BUTTON_WIDTH=22,CASE_BUTTON_HEIGHT=24;
+
 // Pixel-aligned control glyphs also fit the narrow buttons on an 85-pixel skin toolbar.
 // Three levels of ink, sampled from the sharpened normal Default.bmp camera for the picker preview.
 export const caseCameraPreview=[
@@ -51,11 +54,14 @@ export function caseToolbarOpenings(bytes,bottomUp){
   }
   return distance>256&&projection>distance*0.25;
  };
- return [[26,324],[275,64]].map(([x,y])=>{
-  const left=covered(x+20,y+55,1,0)?20:21,right=covered(x+106,y+80,-1,0)?107:106;
-  const top=covered(x+36,y+44,0,1)?44:45,bottom=covered(x+60,y+113,0,-1)?114:113;
-  return {left,top,right,bottom};
- }).concat({left:38,top:15,right:128,bottom:38});
+ // Use the outermost face edges from both bodies so changing size never
+ // shifts a divider or exposes the original button color.
+ const either=(x,y,dx,dy)=>covered(26+x,324+y,dx,dy)||covered(275+x,64+y,dx,dy);
+ const upright={
+  left:either(20,55,1,0)?20:21,right:either(106,80,-1,0)?107:106,
+  top:either(36,44,0,1)?44:45,bottom:either(60,113,0,-1)?114:113,
+ };
+ return [upright,upright,{left:38,top:15,right:128,bottom:38}];
 }
 // Copy the icon interiors from the two camera buttons on the skin template. A one-pixel
 // sharpening filter retains the original flash, shutter and round lens at native resolution.

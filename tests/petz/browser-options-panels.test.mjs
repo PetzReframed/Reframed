@@ -111,9 +111,23 @@ function fixture({i18n,help=null,editor}={}){
  const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
  const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,editor,help,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- // x(): the caption's close box, a panel's only Close.
+ // x(): the caption's close box.
  return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input,x:()=>all().find(e=>e.className==='nd-close')};
 }
+
+test('The options footer orders the keep action, optional rollback and Help, with the same result as X',async()=>{
+ const pages=[],f=fixture({help:name=>pages.push(name)});
+ for(const [kind,page,rollback]of [['sound','sound-and-general-options',true],['keybind','keybind-options',true],['hosts','sound-and-general-options',false],['debug','debug-options',false]]){
+  await f.api.open(kind);
+  const row=f.button('Help').parentElement;
+  assert.deepEqual(row.children.map(b=>b.textContent),rollback?['OK','Cancel','Help']:['Close','Help']);
+  f.button('Help').fire('click');assert.equal(pages.at(-1),page);assert.ok(f.overlay());
+  if(kind==='sound'){const slider=f.input('Master Volume');slider.value='41';slider.fire('input');}
+  row.children[0].fire('click');await settle();assert.ok(!f.overlay());
+  if(kind==='sound')assert.equal((await f.sound.snapshot()).volume,41);
+ }
+ f.api.dispose();
+});
 
 test('Sound changes take effect immediately; Cancel restores the opening values, and the caption X and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
@@ -420,9 +434,7 @@ test('Debug shows the backup reminder button only for a supplied callback, and a
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Show Backup Reminder Now'),undefined);f.api.close();
  f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
  const button=f.button('Show Backup Reminder Now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
- // Beside the other actions, before the diagnostics. The panel has no Close button (its caption's X closes it): its
- // last button is Reset game.
- assert.equal(button.parentElement,f.button('Copy Diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Reset Game');assert.equal(f.button('Close'),undefined);
+ assert.equal(button.parentElement,f.button('Copy Diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Close');assert.ok(f.button('Reset Game'));
  button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
 });
 
@@ -495,23 +507,23 @@ test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit e
  const body=g.input('Disable All Hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
 });
 
-test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has neither Close nor Help',async()=>{
+test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has Close and Help',async()=>{
  const asked=[],editor={snapshot:async()=>({ready:true,busy:false,breeds:[],pets:[]}),open:async()=>({opened:false})};
  const f=fixture({help:(page,dialog)=>asked.push([page,dialog===f.overlay().children.find(e=>e.getAttribute('role')==='dialog')]),editor});
  const words=()=>{const out=[];const visit=n=>{out.push(n.textContent);for(const c of n.children)visit(c);};visit(f.overlay());return out;};
  await f.api.open('keybind');assert.ok(words().includes('Choose a single key for each control.'));
  // No Close button: the caption's X keeps the chosen keys, Cancel puts them back. Help comes last, in the footer
  // beside Cancel, both of the classic size.
- assert.deepEqual(f.button('Help').parentElement.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual(f.button('Help').parentElement.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['OK','23px','75px'],['Cancel','23px','75px'],['Help','23px','75px']]);
  f.button('Help').fire('click');assert.deepEqual(asked,[['keybind-options',true]]);assert.ok(f.overlay(),'Help leaves the window open');await f.api.close();
  // The rest of each explanation is in the windows' Help pages (web/content/help/keybind-options.md and pet-editor.md).
  await f.api.open('editor');assert.ok(words().includes('Opens a copy of a pet in the editor, which pauses the game.'));assert.ok(!words().some(text=>text.startsWith('The game makes the pet as')));
  // The chooser's Help is at the right end of its Refresh row, the window's last row of buttons (its footer, after the
  // error line): no row of its own.
  const help=f.button('Help'),last=help.parentElement,rows=last.parentElement.children;
- assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Help']);assert.deepEqual([last.style.display,help.style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
- assert.equal(f.button('Close'),undefined);help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
- await f.api.open('debug');assert.equal(f.button('Close'),undefined);assert.equal(f.button('Help'),undefined);f.api.dispose();
+ assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Close','Help']);assert.deepEqual([last.style.display,f.button('Close').style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
+ assert.ok(f.button('Close'));help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
+ await f.api.open('debug');assert.ok(f.button('Close'));assert.equal(f.button('Help').dataset.windowHelp,'debug-options');f.api.dispose();
 });
 
 // The chooser's line under Open says why the editor did not open: the refusal is a code (the game's, as
@@ -596,8 +608,8 @@ test('Online Options\' Disable online check box, left of Close, turns every onli
  await panels.open('online');
  const off=input('Disable Online'),slot=off.parentElement.parentElement,row=slot.parentElement;
  assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
- assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(slot.style.marginRight,'auto','at the row\'s left end');
- assert.deepEqual(row.children.slice(1).map(e=>e.textContent),['Close']);
+ assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(row.children[1].style.marginLeft,'auto','at the row\'s left end');
+ assert.deepEqual(row.children.slice(1,3).map(e=>e.textContent),['Close','Help']);
  // Ticked: every switch off at once; the servers stay.
  toggle(input('Allow Sending Reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
  toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);

@@ -56,8 +56,8 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
  assert.deepEqual(pressable(),[true,false,false,false]);
  v.row('b.txt').click();assert.equal(v.row('b.txt').getAttribute('aria-selected'),'true');assert.deepEqual(pressable(),[true,true,true,true]);
  v.row('A.txt').click();assert.deepEqual(pressable(),[true,false,false,false]);
- // A game without Reload game has no footer; no window has a Close button: the caption's X closes it.
- assert.equal(v.one('[data-local-files-reload]'),null);assert.equal(v.button('localFiles.action.close'),null);
+ // Close and Help remain available without Reload game.
+ assert.equal(v.one('[data-local-files-reload]'),null);assert.ok(v.button('dialog.close'));assert.ok(v.button('dialog.help'));
  v.one('[aria-label="dialog.closeWindow"]').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
 });
 

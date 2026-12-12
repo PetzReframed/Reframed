@@ -1,12 +1,20 @@
 {
   "changes": [
     {
-      "type": "add",
-      "message": "In File > Local Files > Skinz, use Button Colors to preview and change Case text and icons, backgrounds, and divider lines together."
+      "type": "fix",
+      "message": "Options windows now show OK, Cancel and Help when changes can be undone, or Close and Help for immediate actions. The title-bar X keeps your settings, including Case button colors."
     },
     {
       "type": "fix",
-      "message": "Carrying Case controls fit the skin in all three sizes. The three arrows on the right line up in one column. The camera, arrows, and labels stay centered when pressed, and the selected background covers the folded toolbar."
+      "message": "The Case search and menu buttons match the camera button’s size. The window icon shows or hides the menu bar. The search field updates immediately when you change the button colors."
+    },
+    {
+      "type": "add",
+      "message": "In File > Local Files > Skinz, use the classic Button Colors dialog to preview and change Case text and icons, backgrounds, and divider lines together."
+    },
+    {
+      "type": "fix",
+      "message": "Carrying Case controls fit the skin in all three sizes. The medium and large Case share the same button layout, with all three right-hand arrows in one column. The camera, arrows, and labels stay centered when pressed, and the selected background covers the folded toolbar."
     }
   ]
 }

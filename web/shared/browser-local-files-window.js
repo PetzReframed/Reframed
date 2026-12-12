@@ -64,7 +64,7 @@
 //     game's own sentence for the finished download, or none}).
 //   - opened(folder): the row chosen when a folder is opened (default none); pending(): changes wait for a reload;
 //     usage(): the usage line.
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {LocalFileError} from './browser-local-files-core.js';
@@ -151,16 +151,16 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   lines(results,4);usage.dataset.localFilesUsage='true';Object.assign(usage.style,{margin:'6px 0 0',color:'#404040'});lines(usage,2);
   const below=summary?.(doc)??null;if(below)below.dataset.localFilesSummary='true'; //the game's own place below the usage line
   // Reload game, at the left: always there in a game that has it; while it cannot be pressed, its reason stands
-  // beside it. A game without it has no footer. The caption's X and Escape close the window.
+  // beside it. Both games have Close and Help at the right.
   const footer=node('div'),reloadButton=reloads?button(t('localFiles.action.reload'),()=>reload(),()=>reloadWhy()===''):null,reloadReason=node('span');reloadReason.dataset.localFilesReloadReason='true';
   if(reloadButton){reloadButton.dataset.localFilesReload='true';reloadReason.id='local-files-reload-reason';reloadButton.setAttribute('aria-describedby',reloadReason.id);}
-  Object.assign(reloadReason.style,{flex:'1 1 auto',minWidth:'0',color:'#404040',overflowWrap:'anywhere'});Object.assign(footer.style,{display:'flex',flexWrap:'nowrap',alignItems:'center',gap:'6px',marginTop:'10px'});if(reloadButton)footer.append(reloadButton,reloadReason);
+  Object.assign(reloadReason.style,{flex:'1 1 auto',minWidth:'0',color:'#404040',overflowWrap:'anywhere'});if(reloadButton)footer.append(reloadButton,reloadReason);
   const intro=node('p',t(introKey));Object.assign(intro.style,{margin:'0',alignSelf:'center'});const top=stack(intro,banner);top.style.margin='0 0 6px';panes.append(question,renameRow);
   // A game's own control on the first line stands at its right end; the line's text takes the rest and wraps.
   const above=topTool?.(doc)??null;let first=top;if(above){first=row(top,above);first.dataset.localFilesTop='true';first.style.margin='0 0 6px';Object.assign(top.style,{margin:'0',flex:'1 1 200px'});above.style.marginLeft='auto';}
   // A taller window (its size grip, browser-window-resize.js) gives the two lists its room; the footer stays at the bottom.
-  folders.dataset.windowGrow=list.dataset.windowGrow=footer.dataset.windowFooter='true';
-  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]),...(reloadButton?[footer]:[]));
+  folders.dataset.windowGrow=list.dataset.windowGrow='true';
+  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]),classicOptionsFooter(doc,t,{row:footer,keep:close,hint:'localFiles.help'}));
   overlay.addEventListener('keydown',e=>{e.stopPropagation();
    if(e.key==='Escape'){e.preventDefault();if(p.question&&!p.busy)answer(false);else if(p.renaming){p.renaming=null;render();focusList();}else close();return;}
    if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&view.getComputedStyle(x).visibility!=='hidden');if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});

@@ -1,7 +1,5 @@
-// Port addition, both games: the gear that shows or hides a game's menu bar, its glyph and its switch. Petz 5's gear
-// is on the medium and large Toy Case (petz/browser-case-search.js draws it, petz/browser-application-window-platform.js
-// switches the main window's bar with it). Oddballz's is the Shelf's button 3, drawn in the Shelf's own picture
-// (oddballz/shelf-gear.js) and pressed through the Shelf's own buttons (oddballz/app.js bindOddballzMenuBarCommand).
+// Both games use the same menu bar switch. Petz draws a menu icon on the Case
+// (petz/browser-case-search.js). Oddballz draws a gear on Shelf button 3 (oddballz/shelf-gear.js).
 
 // The gear, 13 by 12 pixels, rows top-down ('X' drawn): eight teeth around a ring with a hole.
 export const BROWSER_GEAR_GLYPH=Object.freeze(['.....XXX.....','.XX..XXX..XX.','.XXXXXXXXXXX.','..XXX...XXX..','XXX.X...X.XXX','XXXX.....XXXX','XXXX.....XXXX','XXX.X...X.XXX','..XXX...XXX..','.XXXXXXXXXXX.','.XX..XXX..XX.','.....XXX.....']);
@@ -28,7 +26,7 @@ export function createBrowserMenuBarSwitch(bar,{storage=null,close=null,shown=nu
   // The browser's choice: what a start shows.
   get kept(){return kept;},
   show,
-  // A press of the gear: the other state, which becomes the browser's choice unless keep is false (Petz 5's Desktop
+  // A press of the menu toggle: the other state, which becomes the browser's choice unless keep is false (Petz 5's Desktop
   // shows the bar for that visit only).
   toggle(keep=true){
    show(!visible);

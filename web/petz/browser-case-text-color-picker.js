@@ -1,3 +1,4 @@
+import {classicFlowDialog} from '../shared/browser-classic-dialog-layout.js';
 import {caseCameraPreview,caseControlColors,caseToolbarGlyph} from './native-case-control-colors.js';
 import {caseButtonOverrides,caseTextRgb,hsvToRgb,rgbToHsv} from './browser-case-text-color.js';
 
@@ -33,7 +34,7 @@ export function openCaseTextColorPicker(opener,setting,t){
    if(!form.reportValidity())return;
    active=part;selectColor();
   });
-  b.prepend(chip);parts.append(b);return {part,b,chip};
+  chip.className='nd-sunken';b.prepend(chip);parts.append(b);return {part,b,chip};
  });
  function selectColor(){
   rgb=theme()[channels[active]];hsv=rgbToHsv(rgb);update();
@@ -99,15 +100,21 @@ export function openCaseTextColorPicker(opener,setting,t){
  const form=el('form'),actions=el('div'),error=el('div');error.setAttribute('role','alert');
  const reset=button(t('caseText.color.default'),()=>{draft[active]=null;selectColor();});
  const cancel=button(t('localFiles.action.cancel'),()=>dialog.close()),ok=el('button',t('caseText.color.ok'));
- ok.type='submit';actions.className='case-color-actions';actions.append(reset,cancel,ok);
+ const note=el('p',t('caseText.color.help'));note.hidden=true;
+ const help=button(t('dialog.help'),()=>{note.hidden=!note.hidden;help.setAttribute('aria-expanded',String(!note.hidden));});
+ help.setAttribute('aria-expanded','false');
+ ok.type='submit';ok.className='nd-default';actions.className='case-color-actions';actions.append(reset,ok,cancel,help);
  for(const input of [...rgbInputs,...hsvInputs,hex])input.required=true;
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(ok.disabled)return;ok.disabled=true;
   try{await setting.set(draft);dialog.close();}
   catch{error.textContent=t('caseText.color.saveError');ok.disabled=false;}
  });
- visual.append(wheel,palette,preview);controls.append(visual,fields);form.append(parts,controls,error,actions);
- dialog.append(el('h2',title),form);dialog.addEventListener('keydown',event=>event.stopPropagation());
+ visual.append(wheel,palette,preview);controls.append(visual,fields);form.append(parts,controls,error,note,actions);
+ dialog.append(form);
+ classicFlowDialog(dialog,{title,closeLabel:t('dialog.closeWindow'),width:372,onClose:()=>form.requestSubmit(),
+  buttons:[...parts.children,reset,ok,cancel,help],edits:[hex,...rgbInputs,...hsvInputs]});
+ dialog.addEventListener('keydown',event=>event.stopPropagation());
  dialog.addEventListener('close',()=>{dialog.remove();if(opener.isConnected)opener.focus();},{once:true});
  opener.parentElement.append(dialog);update();dialog.showModal();hex.focus();hex.select();
 }

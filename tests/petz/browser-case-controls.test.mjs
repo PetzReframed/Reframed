@@ -107,7 +107,7 @@ test('in-between frames slide the gear drawn in the Case with the Case and keep 
  producer.bind(backing,{});
  const toggle=createBrowserCaseMenuToggle(f.world,{client:()=>host,button:()=>gear,overlay:record=>producer.overlay(backing,record)});
  const controls=f.world.nativeCaseControls,box={execution:{field3c24:{},field3c60:0}},toy={};
- // One update: the medium Case, 40 x 36 at (left, 2), with the gear 23 pixels from its right and 32 from its bottom,
+ // One update: the medium Case, 40 x 36 at (left, 2), with the gear 24 pixels from its right and 32 from its bottom,
  // then an 8 x 8 toy at (toyLeft, 20) drawn after it; each actor's paint lies between its capture's before and after.
  async function update(left,toyLeft){
   const bounds=rect(left,2,left+40,38),t=rect(toyLeft,20,toyLeft+8,28);
@@ -121,13 +121,13 @@ test('in-between frames slide the gear drawn in the Case with the Case and keep 
  }
  const styles=o=>o.styles.map(([e,k,v])=>[e===gear,k,v]);
  try{
-  // The gear at (27, 6); the toy covers its columns 0..2 in rows 14..21.
+  // The gear at (26, 6); the toy covers its columns 0..3 in rows 14..21.
   const first=await update(10,22);
-  assert.deepEqual(first.overlays.map(o=>[o.x,o.y,o.dx,styles(o)]),[[27,6,0,[]],[27,6,0,[[true,'clipPath',"path('M0 0H20V14H0ZM3 14H20V22H3ZM0 22H20V23H0Z')"]]]]);
-  // The Case moves 6 pixels left and the toy 3 right: the gear at (21, 6), the toy over its columns 4..11.
-  const second=await update(4,25),path="path('M0 0H20V14H0ZM0 14H4V22H0ZM12 14H20V22H12ZM0 22H20V23H0Z')";
+  assert.deepEqual(first.overlays.map(o=>[o.x,o.y,o.dx,styles(o)]),[[26,6,0,[]],[26,6,0,[[true,'clipPath',"path('M0 0H22V14H0ZM4 14H22V22H4ZM0 22H22V24H0Z')"]]]]);
+  // The Case moves 6 pixels left and the toy 3 right: the gear at (20, 6), the toy over its columns 5..12.
+  const second=await update(4,25),path="path('M0 0H22V14H0ZM0 14H5V22H0ZM13 14H22V22H13ZM0 22H22V24H0Z')";
   assert.ok(second.motion,'the Case and the toy move');
-  assert.deepEqual(second.overlays.map(o=>[o.x,o.y,o.dx,o.dy,o.actor===box]),[[21,6,6,0,true],[21,6,6,0,true]],'both records slide as the Case\'s layer does');
+  assert.deepEqual(second.overlays.map(o=>[o.x,o.y,o.dx,o.dy,o.actor===box]),[[20,6,6,0,true],[20,6,6,0,true]],'both records slide as the Case\'s layer does');
   assert.deepEqual(styles(second.overlays[1]),[[true,'clipPath',path]]);
   // The page presents the frame at 60 FPS: the in-between phase 1/3, then the frame itself.
   class Image{constructor(data,width,height){Object.assign(this,{data,width,height});}}
@@ -140,13 +140,13 @@ test('in-between frames slide the gear drawn in the Case with the Case and keep 
    frames.shift()(1000);
    // At 1/3 the Case's layer is 4 pixels right of its place in the frame and the toy's 2 pixels left of its own.
    const between=puts.at(-1);
-   assert.deepEqual(rgb(between,25,6),[0x58,0xc2,0xf3],'the gear\'s top-left pixel moves with the Case');
-   assert.deepEqual(rgb(between,35,25),[0x0b,0x60,0x9e],'a part of the gear that the toy covers in the frame shows where the toy has not come yet');
+   assert.deepEqual(rgb(between,24,6),[0x58,0xc2,0xf3],'the gear\'s top-left pixel moves with the Case');
+   assert.deepEqual(rgb(between,35,25),[255,255,255],'a part of the gear that the toy covers in the frame shows where the toy has not come yet');
    assert.deepEqual(rgb(between,26,25),colour(SPRITE),'the toy drawn after the Case stays in front of the gear');
-   assert.deepEqual([root.style.left,root.style.top,gear.style.clipPath],['25px','6px',path],'the gear\'s button is where the gear is drawn, with its frame\'s clip-path');
+   assert.deepEqual([root.style.left,root.style.top,gear.style.clipPath],['24px','6px',path],'the gear\'s button is where the gear is drawn, with its frame\'s clip-path');
    frames.shift()(1050);
    const end=puts.at(-1);
-   assert.deepEqual([rgb(end,21,6),rgb(end,31,25),root.style.left],[[0x58,0xc2,0xf3],colour(SPRITE),'21px']);
+   assert.deepEqual([rgb(end,20,6),rgb(end,31,25),root.style.left],[[0x58,0xc2,0xf3],colour(SPRITE),'20px']);
   }finally{presenter.dispose();}
  }finally{producer.unbind(backing);}
 });

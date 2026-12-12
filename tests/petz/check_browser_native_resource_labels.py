@@ -77,14 +77,14 @@ def run(a):
      elif id is None:page.locator('[data-port-general-options] select[aria-label=Language]').focus();page.keyboard.press(key)
      else:control(page,id).focus();page.keyboard.press(key)
      page.locator(DIALOG).wait_for(state='detached');assert not errors,errors
-    # General Options has no OK button: its options apply as they are changed. Escape, Enter (the hidden default OK) and
+    # OK, Escape, Enter and
     # the caption's X send IDOK (closeCommand, web/petz/browser-native-application.js), which keeps the change; only the
     # Cancel button puts it back (docs/petz/interface/options-windows.md).
     for name,key,id,commits in [('escape','Escape',None,True),('cancel-space','Space',2,False),('default-enter','Enter',None,True),('close-x','X',None,True)]:
      initial=native(page,BYTE);row={'name':name,'commandId':1 if commits else 2,'before':initial,**opened()};e['episodes'].append(row);record(name+'-open')
      if name=='escape':
-      # Tab passes over the hidden OK: Cancel, then Help.
-      control(page,2).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='9';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';row['tabIds']=[2,9,2];page.screenshot(path=str(a.out/'translated-general.png'))
+      # Tab from OK to Cancel and Help.
+      control(page,1).focus();page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';page.keyboard.press('Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='9';page.keyboard.press('Shift+Tab');assert page.evaluate('document.activeElement.dataset.nativeControlId')=='2';row['tabIds']=[1,2,9,2];page.screenshot(path=str(a.out/'translated-general.png'))
      toggle();endkey(key,id);row['after']=native(page,BYTE);assert row['after']==(1-initial if commits else initial),row;record(name+'-closed')
     assert native(page,BYTE)==1-opening  # three of the four episodes commit their toggle
     initial_mode=native(page,MODE);changed_mode=2 if initial_mode!=2 else 1

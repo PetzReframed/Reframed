@@ -18,8 +18,7 @@ an alternate press on the Case's camera button, from the Petz Photo dialog's **G
 
 **The window** is a classic port window that takes most of the game area (about 1000 by 720 pixels), one size
 whatever it shows. From the top: a toolbar, a selection bar, the grid with the details panel beside it, and a
-bottom row with the status lines. It has no Close button: the title-bar X and Escape close it (as a picker, they
-choose nothing).
+bottom row with the status lines. Close and Help share this row. Close, the title-bar X and Escape leave the picker without choosing a picture.
 
 **The top area** (the toolbar and the selection bar) is two rows on one grid, with an etched separator between its
 three sections, so each control stands over the one that belongs with it:

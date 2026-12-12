@@ -1,7 +1,6 @@
 """Use the production Options menu and real controls in an isolated browser.
 
-Checks immediate Sound Options changes, Cancel rollback and Escape keeping them (as the title-bar X does; the panels
-have no Close button) against live native
+Checks immediate Sound Options changes, Cancel rollback and Escape keeping them (as OK and the title-bar X do) against live native
 preferences and actual master/category gains,
 General Options synchronization, unsupported Windows startup checkbox, and
 Debug pause/one native tick/resume. Clipboard permission is deliberately absent
@@ -147,7 +146,7 @@ def run(browser,origin,runtime):
         assert {k:during[k] for k in ('settings','gain','channels','flags')}=={k:before[k] for k in ('settings','gain','channels','flags')},(before,during)
 
         # General Options does not show the group; its hidden boxes are set from the bytes at
-        # WM_INITDIALOG, so the original OK step (IDOK: the caption's X, as the window has no OK button) writes the
+        # WM_INITDIALOG, so the original OK step (IDOK from the caption's X) writes the
         # stored values back unchanged.
         open_general(page)
         startup=control(page,1023)

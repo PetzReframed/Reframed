@@ -6,7 +6,7 @@
 // The first time, the status line counts the download of the engine's files, which this browser then keeps
 // (browser-voice-engine-store.js); a reason they could not be kept or fetched is said in the error line.
 // Drawn as a classic dialog like General Options (browser-classic-dialog-style.js).
-import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {BROWSER_VOICE_ENGINES} from './browser-voice-capture.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
@@ -34,7 +34,8 @@ export function createBrowserVoicePanel({container,voice,i18n=createBrowserI18n(
   engines.prepend(legend);Object.assign(engines.style,{margin:'6px 0',padding:'2px 8px 6px'});
   const row=node('div');Object.assign(row.style,{display:'flex',flexWrap:'wrap',gap:'6px',margin:'8px 0'});
   const micOn=button(t('voice.micOn'),()=>voice.micOn()),micOff=button(t('voice.micOff'),()=>voice.micOff()),practice=button(t('voice.practice'),()=>voice.practice(!voice.snapshot().practice));row.append(micOn,micOff,practice);
-  body.append(intro,enable,engines,row,meter,status,heard,practiceText,error); //the caption's X and Escape close it
+  body.append(intro,enable,engines,row,meter,status,heard,practiceText,error);
+  body.append(classicOptionsFooter(doc,t,{keep:close,hint:'voice.help'}));
   function render(s){
    check.checked=s.enabled||s.engine==='loading';micOn.disabled=!s.enabled||s.engine!=='ready'||s.mic!=='off';micOff.disabled=s.mic==='off';practice.disabled=!s.enabled||s.engine!=='ready';
    practice.textContent=s.practice?t('voice.stopPractice'):t('voice.practice');

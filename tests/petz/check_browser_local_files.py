@@ -480,6 +480,17 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz' and g.rows() == [], 'the window opens on Petz, its first folder (no pets here)'
         g.folder('skinz')
         assert g.ticked() == ['Default.bmp'], (g.rows(), 'the Case wears the default skin')
+        colors = panel.get_by_role('button', name='Button Colors...', exact=True)
+        colors.click()
+        picker = panel.locator('dialog[data-classic-flow].case-color-dialog')
+        assert picker.locator('.nd-caption').inner_text().strip() == 'Case Button Colors'
+        assert picker.locator('.case-color-actions button').all_text_contents() == ['Default', 'OK', 'Cancel', 'Help']
+        assert picker.locator('.nd-edit').count() == 7
+        picker.get_by_role('button', name='Help', exact=True).click()
+        assert picker.get_by_text('Default resets the selected part.', exact=False).is_visible()
+        picker.locator('.nd-close').click()
+        picker.wait_for(state='detached')
+        assert colors.evaluate('button => document.activeElement === button')
         bundled = ('Travel.bmp', 'Mythos Case.bmp', 'Default.bmp')
         assert set(bundled) <= {r['name'] for r in g.rows() if r['status'] == 'original'}, g.rows()
         for name in bundled:

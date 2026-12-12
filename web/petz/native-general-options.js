@@ -26,8 +26,8 @@ const SHELL_LINK=[1,0x14,2,0,0,0,0,0,0xc0,0,0,0,0,0,0,0x46],SHELL_LINK_A=[0xee,0
 const BOXES=Object.freeze([[0x3fb,0x3ef],[0x3f9,0x3f0],[0x3fd,0x3f1],[0x3f8,0x3ec],[0x401,0x3ed],[0x403,0x3ee],[0x3fa,0x3e4],[0x402,0x3e5],[0x404,0x3f2],[0x400,0x3f3]]);
 // Day-Night radio buttons and the ShlGlobals +4fc mode each one stands for.
 const RADIOS=Object.freeze([[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]);
-// Port addition: every option takes effect on the click, while the dialog is open; the port's layout shows no OK
-// button (browser-general-options-extension.js). The original writes the options at IDOK only. Here a click makes, for
+// Port addition: every option takes effect on the click while the dialog is open.
+// The original writes the options at IDOK only. Here a click makes, for
 // its control, the writes IDOK makes for it, in IDOK's order and through the same routines: a check box's Shell byte
 // (BOXES, and Weather Effects at +4f8) and then its stored option, which is "Weather Enabled" for Weather Effects
 // (CDataFile::SetInstData 477ab0, as IDOK writes it) and, for the others, the write SaveGlobals 479ed0 makes for that
@@ -36,7 +36,7 @@ const RADIOS=Object.freeze([[0x4f8,1],[0x4f9,2],[0x4fa,3],[0x4fb,0]]);
 // "Day-Night Mode". A box the port layout hides is not applied, as IDOK does not read it back (shown below). The
 // first click on an option remembers the value it replaces in world.nativeGeneralOptionsOpening, and the Cancel button
 // (IDCANCEL) puts every remembered value back, with its stored option, before the original close. The caption's X and
-// Escape reach this procedure as IDOK (the dialog platform's closeCommand), and Enter presses the hidden OK: the
+// Escape reach this procedure as IDOK (the dialog platform's closeCommand), and Enter presses the default OK: the
 // original IDOK body runs unchanged, writes the same values again and saves the globals, so they keep the changes.
 // Reset (0x473, 40bbb1): DlgGlobals warning bytes turned back on.
 const WARNINGS=Object.freeze([0x166,0x167,0x16b,0x16c,0x16d,0x16e,0x16f,0x170]);

@@ -10,24 +10,16 @@
 // (Oddballz: "Mute Oddballz in their eggs"; Petz 5 has none).
 // panels: {kind: {title(), closeLabel?(), build(panel, tools)}}; tools are this module's node, button, input, run,
 // enabled, footer, close and isActive.
-// Leaving a panel (X and Escape keep changes): the caption's X and Escape run the panel's keep, where it has one
-// (Sound, Keybind); only its Cancel button puts back what was changed (the panel's dismiss).
-// A panel without a keep just closes: Debug and Cheat have nothing to put back, and Hosts, Behavior and Online Options
-// apply each change at once (browserLatestWrites below), so they have no OK and their footer's Close only closes, as
-// their caption's X and Escape do (footer(p, {closeLabel})). Sound and Keybind have Cancel alone; Debug and Cheat
-// have neither, and their caption's X is their only Close. A footer without a button adds no row.
-// help(page, dialog): a game's Help, given by its page (Petz 5: the help viewer's page of that name,
-// browser-help-viewer.js page); footer(p, {help: page}) adds a Help button that opens that page above the panel, last
-// in the footer's row. No window gets a row for Help alone: a panel whose footer has no other button gives its own
-// last row of buttons (footer(p, {help, row}), a flex row such as Refresh's), which footer puts after the error
-// line, with Help at its right end. A game that gives no help (Oddballz) gets no Help button.
+// OK, X and Escape keep the current choices. Only Cancel rolls back a preview.
+// A panel with no rollback uses Close. Help follows the window actions.
+// A supplied row keeps panel actions such as Refresh on the left.
 // footer(p, {start}) puts a panel's own control (an element holding, for example, a check box made with input()) at the
 // row's left end, apart from the buttons (Online Options' Disable online check box).
 // The footer's row (or the panel's own last row) is the body's last element and is marked as the window's footer:
 // when the size grip makes the window taller, it stays at the window's bottom (browser-window-resize.js).
 import {createBrowserI18n} from './browser-i18n.js';
 import {soundLevelRow} from './browser-trackbar-wheel.js';
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {browserWindowOffset} from './browser-window-resize.js';
 // The writes of a window that applies each change at once: one at a time, in order. A change made while a write is
@@ -83,8 +75,9 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
   for(const [target,event]of events)target?.addEventListener?.(event,queue);
   queue();return()=>{stopped=true;observer?.disconnect();if(frame!==null)view.cancelAnimationFrame(frame);for(const [target,event]of events)target?.removeEventListener?.(event,queue);};
  }
+ function keep(p){if(active===p)return p.keep?p.keep():close();}
  function make(kind){
-  const previous=doc.activeElement,overlay=node('div'),own=kind==='sound'?null:panels[kind],name=own?own.title():t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>active?.keep?active.keep():close(),own?.closeLabel?own.closeLabel():i18n.t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
+  const previous=doc.activeElement,overlay=node('div'),own=kind==='sound'?null:panels[kind],name=own?own.title():t('soundOptions.title'),{dialog,body}=classicPortPanel(doc,name,()=>keep(p),own?.closeLabel?own.closeLabel():i18n.t('dialog.closeWindow'));overlay.dataset.browserOptions=kind;
   // Centred in the shown game area, below the rows the page cuts off (browser-game-area.js).
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',name);dialog.tabIndex=-1;
@@ -92,12 +85,16 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
   const error=node('p');error.setAttribute('role','alert');Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap'});
   const p={kind,overlay,dialog,body,error,previous,controls:[],busy:false,status:null};
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
-  overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();if(p.keep)p.keep();else close();return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
+  overlay.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'){e.preventDefault();keep(p);return;}if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea')].filter(x=>!x.disabled&&x.tabIndex!==-1);if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
   overlay.appendChild(dialog);container.appendChild(overlay);active=p;p.stopFitting=watchBounds(p);dialog.focus();return p;
  }
- function footer(p,{cancel=false,cancelLabel='Cancel',closeLabel=null,help:page=null,row:last=null,start=null}={}){p.body.appendChild(p.error);const row=node('div');Object.assign(row.style,{display:'flex',justifyContent:'flex-end',gap:'6px',marginTop:'10px'});if(start){start.style.marginRight='auto';row.appendChild(start);}if(cancel){const b=classicPushButton(doc,cancelLabel);b.addEventListener('click',()=>p.dismiss?p.dismiss():close());row.appendChild(b);}if(closeLabel!==null){const b=classicPushButton(doc,closeLabel);b.addEventListener('click',()=>void close());row.appendChild(b);}
-  if(page&&typeof help==='function'){const b=classicPushButton(doc,t('dialog.help'));b.dataset.windowHelp=page;b.addEventListener('click',()=>help(page,p.dialog));if(last){b.style.marginLeft='auto';last.appendChild(b);}else row.appendChild(b);}
-  for(const bottom of [row.children.length?row:null,last])if(bottom){bottom.dataset.windowFooter='true';p.body.appendChild(bottom);}}
+ function footer(p,{cancel=false,cancelLabel='Cancel',closeLabel,help:page,hint,row=node('div'),start=null}={}){
+  p.body.appendChild(p.error);
+  if(start)row.appendChild(start);
+  p.body.appendChild(classicOptionsFooter(doc,t,{row,keep:()=>keep(p),closeLabel,cancelLabel,
+   cancel:cancel?()=>p.dismiss?p.dismiss():close():null,
+   page,hint,help:page&&help?()=>help(page,p.dialog):null}));
+ }
  async function open(kind){
   if(disposed)return;if(kind!=='sound'&&!Object.hasOwn(panels,kind))throw TypeError('Unknown browser options panel.');const closing=close();if((closing?.then?await closing:closing)===false||disposed)return;const p=make(kind);
   if(kind==='sound'){
@@ -145,7 +142,7 @@ export function createBrowserOptionsPanels({container,sound,soundChannels=[],pan
    }
    for(const {control}of Object.values(sliders))p.controls.find(c=>c.element===control).allowed=()=>Boolean(p.loaded);
    p.controls.find(c=>c.element===fields.muted).allowed=()=>Boolean(p.loaded);
-   footer(p,{cancel:true,cancelLabel:t('soundOptions.cancel')}); //the caption's X and Escape keep (p.keep)
+   footer(p,{cancel:true,cancelLabel:t('soundOptions.cancel'),help:'sound-and-general-options',hint:'soundOptions.help'}); //the caption's X and Escape keep (p.keep)
    await run(p,async()=>{await soundWrites;const value=await sound.snapshot();if(active!==p)return;
     for(const[key,{show}]of Object.entries(sliders))show(value[key]);fields.muted.checked=Boolean(value.muted);
     initial=values();if(background){initialBackground=sound.backgroundMute.enabled();background.checked=initialBackground;}

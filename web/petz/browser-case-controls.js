@@ -1,13 +1,13 @@
-// Port addition: the port's controls on the Case (the magnifier of the Case search and the gear that shows or hides
+// Port addition: the port's controls on the Case (the magnifier of the Case search and the menu button that shows or hides
 // the menu bar, browser-case-search.js, and the camera button's alternate-press zone, browser-camera-options.js)
 // belong to the Case's picture, as the Case's own buttons do. Whatever the game draws after the Case (a toy, a pet)
 // covers them where it draws, and whatever it draws before the Case stays behind them.
-// - The magnifier and the gear are pictures in the Case's picture. Each Case drawing (4e40e0, native-case-drawing.js)
+// - The magnifier and the menu button are pictures in the Case's picture. Each Case drawing (4e40e0, native-case-drawing.js)
 //   paints them after everything the Case draws, over their whole rectangle within the Case's bounds, as it paints
 //   its own buttons. The frame then shows a sprite drawn after the Case in front of them, and the in-between frames
 //   (browser-frame-motion.js, the pets' in-between poses) slide them with the Case's layer and keep a later sprite
 //   in front of them, as they do with the Case's own pixels. The camera button is the game's own drawing.
-// - Each control's page element (the magnifier and gear buttons and the camera zone, none of which draws anything)
+// - Each control's page element (the magnifier and menu buttons and the camera zone, none of which draws anything)
 //   takes the pointer only where the frame shows the Case's own pixels there. A frame publication (48e350,
 //   native-world-frame-publication.js) names the screen surface it composes (composing). Each Case drawing into it
 //   keeps the Case's pixels at each control within the drawing's clip, which lies in the publication's dirty

@@ -1,7 +1,5 @@
 // General Options keeps native controls/procedure and groups browser controls
-// in the same client area. Every option applies as it is changed and the window has no OK button: the caption's X,
-// Escape and Enter keep the changes (this dialog gets X and Escape as IDOK, the dialog platform's closeCommand, and
-// Enter presses the hidden default OK), and the Cancel button puts back what the dialog opened with.
+// in the same client area. OK, X and Escape keep changes. Cancel restores the opening values.
 import {browserMobileDevice} from '../shared/browser-picture-codec-slots.js';
 import {BROWSER_GAME_SPEED_STEPS,browserGameSpeedLabel} from '../shared/browser-game-speed-slider.js';
 import {createUiAvailability} from '../shared/ui-availability.js';
@@ -262,9 +260,6 @@ export function browserGeneralOptionsLayout(template,{roomDownloads=null,uiConfi
  const plan=generalOptionsPlan(createUiAvailability(uiConfiguration),roomDownloads,uiConfiguration.roomSet,gameSpeed);
  const hide=c=>({...c,style:(c.style&~0x10000000)>>>0}),move=(c,[x,y,width,height])=>({...c,x,y,width,height});
  return{...template,width:plan.width,height:plan.height,controls:template.controls.map(c=>{
-  // No OK button: the options apply as they are changed. The control stays, hidden, for the IDOK that the caption's X,
-  // Escape and Enter send: the original OK step, which keeps them.
-  if(c.id===1)return move(hide(c),plan.places.get(1));
   // Mouse Holes Closed (0x3fb) is a row of the Scene menu (BROWSER_SCENE_ROWS). Hidden here, the procedure neither
   // applies nor reads back its box (native-general-options.js shown).
   if(BROWSER_GENERAL_OPTIONS_SOUND.includes(c.id)||c.id===0x3f9||c.id===0x3fb||c.id===0x406||BROWSER_GENERAL_OPTIONS_CAMERA.includes(c.id)||c.id===0xffff&&['Sound Effects','Camera Options'].includes(c.title))return hide(c);

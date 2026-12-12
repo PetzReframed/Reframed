@@ -152,7 +152,7 @@ def run(browser, origin, hidden_origin, runtime):
         # title bar X keeps the change and Cancel restores the opening choices.
         panel = open_behavior(page)
         assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
-        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 1 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()

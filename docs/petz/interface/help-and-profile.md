@@ -327,11 +327,10 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
-No window gets a row for Help alone: Help goes on a row of buttons the window already has, so it adds no height and no
-scroll bar. In a window with a footer of buttons it comes last there. Breed, the Editor chooser and Cheat Options
-have no footer buttons (the caption's X closes them), and their last row holds Refresh: Refresh stays at its left and
-Help goes at its right end. The buttons keep the classic size (23 pixels high, at least 75 wide), and a footer keeps
-its 6-pixel gaps.
+Help follows OK and Cancel, or Close for windows without a rollback.
+Breed, the Editor chooser and Cheat Options keep Refresh at the left end of the row.
+Debug opens `debug-options`. Sound and Hosts open `sound-and-general-options`.
+Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the
 family tree; the chooser's notes on the pause, the copy and the template pet; Behavior Options' notes on goals and on

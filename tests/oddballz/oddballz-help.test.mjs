@@ -35,6 +35,13 @@ function page({retail=true,pages={'contents.json':'{"version":1,"pages":["welcom
   button:label=>nodes().find(n=>n.tag==='button'&&n.textContent===label)??null,region:name=>nodes().find(n=>n.dataset.helpRegion===name)};
 }
 
+test('Panel Help can be the first Help window and returns focus to its button',async()=>{
+ const h=page(),button=h.control('odd-general-help');button.focus();
+ await h.viewer.panelHelp('welcome',h.container);
+ assert.equal(h.joined.length,1);assert.equal(h.joined[0],h.viewer.element);
+ h.viewer.quit();assert.equal(h.focused.at(-1),button);
+});
+
 test('Help... opens the original help\'s contents topic, takes the keyboard and joins the page\'s windows; closing gives the focus back',async()=>{
  const h=page();assert.ok(h.viewer);
  h.control('oddballz-help-topics').click();await settle();

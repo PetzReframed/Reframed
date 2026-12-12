@@ -69,7 +69,7 @@ export function createBrowserApplicationWindowPlatform(memory,{container,foregro
  }
  function retire(hwnd){const w=windows.get(hwnd);if(!w)return;for(const dispose of w.pointerDisposers??[])dispose();w.taskbar?.remove();clientInput?.unbindWindow(hwnd);if(w.canvas){surface.unbindWindow(hwnd);presenter?.unbind(w.canvas);}windowPlatform.unbindWindow(hwnd);messagePlatform.destroyWindow(hwnd);w.menu?.dispose();w.element.remove();windows.delete(hwnd);}
  function attachMenuToggle(w,bar){
-  // The gear's page button; its picture is drawn in the Case's picture (browser-case-search.js createBrowserCaseMenuToggle).
+  // The menu toggle's page button; its picture is drawn in the Case's picture (browser-case-search.js createBrowserCaseMenuToggle).
   const button=createCaseButtonZone(container.ownerDocument);
   button.dataset.petzMenuToggle='true';
   Object.assign(button.style,{left:'0',top:'0'});

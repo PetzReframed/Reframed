@@ -11,7 +11,7 @@ Windows: Options > Keybind Options (a footer), Behavior Options (its goal list),
 Tools > Breed... (its Refresh and Help row), File > Local Files... (its two lists), the Help viewer's topic window and
 Help > Report a Bug... ("What happened?" takes the added height; the dialog is not centred again while it is resized).
 The original game's dialogs that a menu opens resize by the rule of their templates (browser-classic-dialog-layout.js
-classicTemplateReflow), dragged by 120 and 90 and back: Options > General Options keeps Cancel and Help (it has no OK)
+classicTemplateReflow), dragged by 120 and 90 and back: Options > General Options keeps OK, Cancel and Help
 at the same distance from its bottom edge and in their columns, and every other control, the port's groups included, in its
 place; Help > About... gives the added height to its credits list and to the "Petz 5 Original" frame around it, and
 keeps the Version line and OK below it at the bottom edge. A move by the caption after the resize keeps the new size
@@ -184,7 +184,7 @@ def run(browser, origin, runtime):
         # bottom edge; the native Show On-screen Tips and Reset controls, and the port's groups, stay
         # where they are.
         open_general(page); page.locator(DIALOG).wait_for(state='visible', timeout=60000); page.wait_for_timeout(500)
-        out['generalOptions'] = template_resize(page, DIALOG, 'general-options', bottom=[2, 9], kept=[0x3fd, 1139], still=['[data-port-general-options] [data-options-group]'])
+        out['generalOptions'] = template_resize(page, DIALOG, 'general-options', bottom=[1, 2, 9], kept=[0x3fd, 1139], still=['[data-port-general-options] [data-options-group]'])
         control(page, 2).click(); page.locator(DIALOG).wait_for(state='detached', timeout=60000)
         # About: the credits list takes the added height and so does the "Petz 5 Original" frame around it; the Version
         # line and OK below it keep their distance from the bottom edge; the port's own box above stays.

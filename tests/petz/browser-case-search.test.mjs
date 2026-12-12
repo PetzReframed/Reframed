@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeCaseSearch,createBrowserCaseSearch,createBrowserCaseMenuToggle} from '../../web/petz/browser-case-search.js';
 
-test('the menu gear follows the large and medium Case, hides on the small Case and returns on expansion',()=>{
+test('the menu button follows the large and medium Case, hides on the small Case and returns on expansion',()=>{
  const element=()=>({dataset:{},style:{},children:[],appendChild(child){this.children.push(child);}});
  const host=element(),button=element(),records=[];
  host.ownerDocument={createElement:element};
@@ -16,13 +16,13 @@ test('the menu gear follows the large and medium Case, hides on the small Case a
  assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[267,238,actor]);
  s.field3c60=0;s.field140=135;s.field148=235;s.field14c=152;
  gear.input();gear.drawn(actor);gear.endUpdate();
- assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[212,120,actor]);
+ assert.deepEqual([records.at(-1).x,records.at(-1).y,records.at(-1).actor],[211,120,actor]);
  s.field3c60=2;
  gear.input();gear.drawn(actor);gear.endUpdate();
  assert.equal(records.at(-1).hidden,true);
  s.field3c60=0;
  gear.input();gear.drawn(actor);gear.endUpdate();
- assert.deepEqual([records.at(-1).hidden,records.at(-1).x,records.at(-1).y],[false,212,120]);
+ assert.deepEqual([records.at(-1).hidden,records.at(-1).x,records.at(-1).y],[false,211,120]);
  gear.endUpdate();
  assert.equal(records.at(-1).hidden,true);
  assert.equal(records.at(-1).actor,null);
@@ -66,6 +66,52 @@ test('a Case drawn smaller in the update that pressed its size button closes the
   search.drawn(actor);search.endUpdate();search.input(actor,live);search.endUpdate();assert.equal(calls.filter(c=>c==='hide').length,1,'closed once');
   s.field3c60=1;search.input(actor,live);search.drawn(actor);assert.deepEqual(calls.slice(-2),['show',[40,200,300,150,400]],'reopening shows it again');
  }
+});
+
+test('the Case menu and search use camera-sized cells with centered ink inside a full rim',()=>{
+ const controls=[],world={nativeCaseControls:{add:control=>controls.push(control)}};
+ createBrowserCaseSearch(world,{});
+ createBrowserCaseMenuToggle(world,{});
+ assert.equal(controls.length,2);
+ for(const ink of [[255,255,255],[44,11,77]]){
+  world.nativeCaseTextRgb=ink;
+  for(const {picture} of controls){
+   assert.equal(picture.length,22*24*3);
+   const xs=[],ys=[];
+   for(let y=0;y<24;y++)for(let x=0;x<22;x++){
+    if(!x||!y||x===21||y===23){
+     const i=(y*22+x)*3;
+     assert.deepEqual([...picture.subarray(i,i+3)],[243,194,88]);
+    }
+    if(!ink.every((value,k)=>picture[(y*22+x)*3+2-k]===value))continue;
+    xs.push(x);ys.push(y);
+   }
+   assert.deepEqual([Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],[3,18,4,19]);
+  }
+ }
+});
+
+test('an open search follows Case colors and their reset without moving or changing the query',()=>{
+ const properties=new Map(),nodes=[];
+ const element=()=>{const node={style:{setProperty:(k,v)=>properties.set(k,v)},dataset:{},setAttribute(){},appendChild(){},addEventListener(k,fn){this[k]=fn;},focus(){}};
+  nodes.push(node);return node;};
+ const host={...element(),ownerDocument:{createElement:element}},world={nativeCaseTextRgb:[240,180,60]};
+ const search=createBrowserCaseSearch(world,{client:()=>host,overlay(){},i18n:{t:key=>key}});
+ const actor={execution:{field3c60:1}};
+ search.input(actor,()=>{});
+ nodes.find(n=>n.dataset.caseSearchButton).click({detail:0});
+ const input=nodes.find(n=>n.type==='text');
+ input.value='ball';
+ assert.equal(properties.get('--case-ink'),'rgb(240,180,60)');
+ world.nativeCaseBackgroundRgb=[55,20,35];world.nativeCaseDividerRgb=[170,70,0];world.nativeCaseTextRgb=[215,114,97];
+ search.refreshColors();
+ const palette=()=>['fill','edge','ink'].map(key=>properties.get('--case-'+key));
+ assert.deepEqual(palette(),['rgb(55,20,35)','rgb(170,70,0)','rgb(215,114,97)']);
+ world.nativeCaseBackgroundRgb=world.nativeCaseDividerRgb=world.nativeCaseTextRgb=null;
+ search.refreshColors();
+ assert.deepEqual(palette(),['rgb(11,96,158)','rgb(88,194,243)','rgb(255,255,255)']);
+ assert.equal(input.value,'ball');
+ assert.equal(nodes.find(n=>n.dataset.caseSearchField).hidden,false);
 });
 
 test('Case search exposes its translated controls and keyboard works after an interrupted button press',()=>{

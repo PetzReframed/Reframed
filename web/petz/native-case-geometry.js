@@ -1,6 +1,7 @@
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
+import {CASE_BUTTON_WIDTH,CASE_BUTTON_HEIGHT} from './native-case-control-colors.js';
 import {CASE_ARROW_WIDTH} from './native-case-slots.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from './native-adoption-door.js';
@@ -56,11 +57,11 @@ export function createNativeCaseGeometry(world){
      const bounds=boundsOf(actor,table),left=bounds.field0+opening.left,right=bounds.field0+opening.right;
      const top=bounds.field4+opening.top,bottom=bounds.field4+opening.bottom,folded=s.field3c60===2;
      const set=(i,x,y,r,b)=>{const cell=internalRect(heap,owner,0x3c74+i*16);cell.field0=x;cell.field4=y;cell.field8=r;cell.fieldc=b;};
-     const toolbarBottom=folded?bottom:top+24;
+     const toolbarBottom=folded?bottom:top+CASE_BUTTON_HEIGHT;
      // The outer arrow shares its divider with both paging buttons below.
      // The adjacent arrow shares its right border, so it needs one less pixel.
      const columnLeft=right-CASE_ARROW_WIDTH,foldRight=folded?right:columnLeft;
-     const cameraRight=foldRight-(folded?19:CASE_ARROW_WIDTH-1),cameraLeft=cameraRight-(folded?25:22);
+     const cameraRight=foldRight-(folded?19:CASE_ARROW_WIDTH-1),cameraLeft=cameraRight-(folded?25:CASE_BUTTON_WIDTH);
      set(folded?4:3,left,top,cameraLeft,toolbarBottom);set(2,cameraLeft,top,cameraRight,toolbarBottom);
      set(6,cameraRight,top,foldRight,toolbarBottom);
      if(!folded){

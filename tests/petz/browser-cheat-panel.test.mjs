@@ -220,17 +220,17 @@ test('what the game says is in the window\'s words: results, reasons and refusal
  }
 });
 
-test('Cheat Options has no Close button and keeps one line: the caption\'s X closes it, and Help, on the Refresh row, opens its Help page',async()=>{
+test('Cheat Options has a Close button and keeps one line: the caption\'s X closes it, and Help, on the Refresh row, opens its Help page',async()=>{
  const asked=[],f=fixture([row('a',maleCat.name,false)],{help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('cheat');
  const dialog=f.overlay().children.find(e=>e.getAttribute('role')==='dialog'),texts=[];const visit=n=>{texts.push(n.textContent);for(const c of n.children)visit(c);};visit(dialog);
- assert.equal(f.button('Close'),undefined);assert.ok(texts.includes('Use File > Save Petz to keep pet changes.'),'the one line the window keeps');
+ assert.ok(f.button('Close'));assert.ok(texts.includes('Use File > Save Petz to keep pet changes.'),'the one line the window keeps');
  // The explanations are in the window's Help page (web/content/help/cheat-options.md).
  for(const moved of ['Neglect makes the pet','Restore brings back','Stop pregnancy removes','These work on a pregnancy','Changes apply immediately'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
  // No row for Help alone: Refresh at the left of the window's last row of buttons, Help at its right end, both of
  // the classic size; that row comes last, after the error line, as the window's footer.
  const help=f.button('Help'),last=help.parentElement,rows=last.parentElement.children;
- assert.deepEqual(last.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Help','23px','75px']]);
- assert.deepEqual([last.style.display,last.style.gap,help.style.marginLeft,last.dataset.windowFooter],['flex','6px','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
+ assert.deepEqual(last.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Refresh','23px','75px'],['Close','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual([last.style.display,last.style.gap,f.button('Close').style.marginLeft,last.dataset.windowFooter],['flex','6px','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
  help.fire('click');assert.deepEqual(asked,[['cheat-options',dialog]]);assert.ok(f.overlay(),'Help leaves the window open');
  f.input('Close window').fire('click');assert.equal(f.overlay(),undefined);assert.equal(f.doc.activeElement,f.prior);f.api.dispose();
 });

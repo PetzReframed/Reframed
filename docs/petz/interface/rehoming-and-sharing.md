@@ -306,7 +306,7 @@ and the saved settings do not change. A deployment can hide the button with the
 The button is part of the suitcase's own picture, as its Go To and Pick a Pet
 buttons are: a toy or pet in front of the suitcase covers it wherever it is
 drawn over it, in every frame shown, and a click on the covered part goes to
-that toy or pet, not to the button. The gear below it works the same way (see
+that toy or pet, not to the button. The menu button below it works the same way (see
 [Menus](menus.md#menus)).
 
 The button and its field are part of the game picture. Every window, menu and
@@ -440,8 +440,8 @@ back, through the original Case code.
   open Case ran input (the Case was destroyed or the scene has none; checked
   next to the wheel-delta drop in `native-world-update.js`). It shows again only
   when an open Case runs input. The button is placed from the grid
-  `+3de8`/`+3dec`/`+3df0` in the Go To row (5 pixels above the grid top, 23
-  pixels high), 4 pixels right of the grid, 20 pixels wide, in the Case's yellow
+  `+3de8`/`+3dec`/`+3df0` in the camera row (24 pixels high),
+  4 pixels right of the grid, 22 pixels wide, in the Case's yellow
   right margin (the left column has 4 pixels between Pick a Pet `+3c84` and the
   door picture). The field covers none of the Case:
   it spans the shelves (from 2 pixels left of the grid to 3 pixels left of its

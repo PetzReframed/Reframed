@@ -497,8 +497,8 @@ python tests/oddballz/check_browser_oddballz_shelf_gear.py --browser chromium --
 ```
 
 - `tests/oddballz/oddballz-shelf-gear.test.mjs`, on a stand-in Shelf with the original's rectangles and colours:
-  the gear is Petz 5's glyph from the shared module, twice as large (its 24 rows pinned), and Petz 5's Case and main
-  window take the glyph and the switch from that module. Painted, ShlfA, ShlfB, ShlfC and the button's first frame show
+  the gear is twice the size of the original glyph (its 24 rows pinned).
+  Both games use the same menu bar switch. Painted, ShlfA, ShlfB, ShlfC and the button's first frame show
   the gear up and the frame after it the gear pressed, with no pixel of the gift left, the face's shading kept and every
   other pixel as it was. The other frames are the strip's own and the decoded frames are unchanged. A strip without the
   original's button keeps its pictures. The retail and the compact Shelf draw the gear up, and pressed while the button

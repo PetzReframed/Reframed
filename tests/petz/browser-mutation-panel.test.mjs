@@ -86,7 +86,7 @@ test('a whole number from 0 to 100 applies at once and is the game\'s chance; an
 test('Cancel restores the opening chances; the caption X, Escape and another window keep them, a number typed and not yet entered too',async()=>{
  const g=fixture();await g.api.open('mutation');g.button('Cancel').fire('click');await settle();assert.equal(g.overlay(),undefined);assert.equal(g.applied.length,0,'nothing changed: nothing is sent');
  const f=fixture();f.settings.apply({12:30});
- await f.api.open('mutation');assert.deepEqual([f.button('OK'),f.button('Close'),f.button('Cancel')?.className],[undefined,undefined,'nd-push']);assert.equal(f.box('12').value,'30');
+ await f.api.open('mutation');assert.deepEqual([f.button('OK')?.className,f.button('Close')?.className,f.button('Cancel')?.className],['nd-push',undefined,'nd-push']);assert.equal(f.box('12').value,'30');
  f.type('12','40');f.type('19','0');await settle();assert.deepEqual([f.settings.snapshot()[12],f.settings.snapshot()[19]],[40,0]);
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);assert.deepEqual(f.settings.snapshot(),{...MUTATION_DEFAULTS,12:30},'the opening chances');
  await f.api.open('mutation');f.type('13','50');await settle();f.overlay().fire('keydown',{key:'Escape'});await settle();assert.equal(f.overlay(),undefined);assert.equal(f.settings.snapshot()[13],50,'Escape keeps');
@@ -137,7 +137,7 @@ test('the text says in a player\'s words what can come out different in a kitten
 
 test('the window keeps one note, and its Help button, after Cancel on its row, opens the window\'s Help page; a failed read leaves the boxes disabled and says why',async()=>{
  const asked=[],f=fixture({help:(page,dialog)=>asked.push([page,dialog])});await f.api.open('mutation');
- const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
+ const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['OK','23px','75px'],['Cancel','23px','75px'],['Help','23px','75px']]);
  f.button('Help').fire('click');assert.deepEqual(asked,[['mutation-options',f.dialog()]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
  const g=dom(),failing=createBrowserOptionsPanels({container:g.container,mutations:{snapshot:async()=>{throw Error('read unavailable');},apply:async()=>{}},onError:()=>{}});
  await failing.open('mutation');const every=[];const visit=n=>{for(const c of n.children){every.push(c);visit(c);}};visit(g.container);

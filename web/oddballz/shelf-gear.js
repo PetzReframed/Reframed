@@ -1,11 +1,11 @@
 // Port addition: the Shelf's button 3 as the menu bar's gear (app.js bindOddballzMenuBarCommand). In the original it is
 // Create Starter Kit, a gift box: SHLF's frame Shlf_Button3A (274, 56 to 311, 89) and the pressed frame after it. The
-// port makes no Starter Kits, and on the page the button shows or hides the menu bar as Petz 5's gear does. Its pictures
+// port makes no Starter Kits, and on the page the button shows or hides the menu bar as the Petz Case menu button does. Its pictures
 // become the gear in the Shelf's own picture, in every frame that holds the button's whole rectangle: up in ShlfA, ShlfB
 // and ShlfC (the Shelf open, with its egg crate folded, and folded) and in the button's own first frame, pressed in the
 // frame after it. The Shelf draws them where and when it draws itself and its buttons, so whatever is drawn in front of
 // the Shelf covers the gear, and the Shelf's drawing order is unchanged.
-// The gear is Petz 5's glyph (shared/browser-menu-bar-gear.js) made twice as large by Scale2x, the size of the gift and of
+// The gear is the original glyph (shared/browser-menu-bar-gear.js) made twice as large by Scale2x, the size of the gift and of
 // the Shelf's other pictures, and drawn as the Shelf draws its own: up, in the checker of indices 202 and 192 that the
 // gift's ribbon is drawn in on the orange key; pressed, in solid 185 on the lit yellow key, as the pressed gift is. The
 // gift goes first: on the key's face (inside its edges), a pixel that is not one of the face's colours takes the colour

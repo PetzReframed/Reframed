@@ -69,7 +69,7 @@ has a preview, a scroll bar and the wallpaper name. See
 
 The window has the size grip of the windows a menu opens ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
-Cancel and Help keep their distance from the bottom edge and their places
+OK, Cancel and Help keep their distance from the bottom edge and their places
 across; the groups, the port's included, and Reset stay. The port's pet rules
 are in [Behavior Options](#behavior-options). Language offers English only, with
 its labels in the JSON catalog; a choice applies at once and Cancel restores the
@@ -81,9 +81,7 @@ Options and Sound Effects groups are not shown (see below) and take no room.
 
 The layout changes the parsed template, preserving the native control IDs
 and dialog procedure. The original resources are unchanged. Only the places of
-the native controls and their visibility change: OK (`1`) stays in the template,
-hidden and still the default button, for the IDOK that the X, Escape and Enter
-send. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
+the native controls and their visibility change: OK (`1`) is the visible default button. The X, Escape and Enter also send IDOK. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
 Wallpaper group. Sound Effects controls remain hidden;
 Sound Options provides the visible sound controls. Neither a click nor the
 closing OK step reads a box the port hides: its option keeps the value the game
@@ -272,7 +270,7 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404a13`. `native-general-options.js` ports the rest.
 
 The layout puts Gameplay at the upper left, Display beside it and the Playpen
-Wallpaper preview in the right column. Cancel and Help sit below the visible
+Wallpaper preview in the right column. OK, Cancel and Help sit below the visible
 controls. The native procedure ends both IDOK and Cancel with result 0, so
 the browser uses the command to tell whether to keep or restore the opening
 settings. The room set changes when the player accepts the dialog. Room
@@ -322,11 +320,11 @@ Escape send. Its default is IDCANCEL (2), DefDlgProc's, and every other dialog
 keeps it; `browser-native-application.js` answers IDOK (1) for dialog
 procedure `40b0b0` only. So X and Escape run the original OK body here and the
 extension's browser preferences are kept with them. Enter, where the keyboard
-is not on a button, presses the default button, the hidden OK, and so keeps
+is not on a button, presses the default OK button and so keeps
 them too; on a button (a native check box among them) the platform leaves the
-key to the browser, which presses that button. With OK hidden, the platform
+key to the browser, which presses that button. The platform
 gives the keyboard to the first visible, enabled WS_TABSTOP control when
-WM_INITDIALOG answers TRUE, as the Windows dialog manager does: Cancel here.
+WM_INITDIALOG answers TRUE, as the Windows dialog manager does. Here that control is OK.
 
 Why this is enough, read in the port's code that follows the original:
 the game keeps updating behind this dialog (below), and each option is
@@ -584,7 +582,7 @@ Evidence: `tests/petz/test_native_general_options.py` pins:
 `tests/petz/native-application-settings-save.test.mjs` checks that the one write for a byte is the write the whole
 Shell save makes for it, under the same condition. `tests/petz/browser-general-options-extension.test.mjs` checks the
 layout on the rows of dialog 128 (the grid, the 4-unit gaps, the columns ending together, a hidden row's gap closed,
-Room downloads under the columns) and the window on the real dialog platform: no OK button, the keyboard on Cancel,
+Room downloads under the columns) and the window on the real dialog platform: initial keyboard focus on OK,
 the X, Escape and Enter sending IDOK and Cancel IDCANCEL.
 
 `tests/petz/check_browser_native_options.py` runs both items on the production
@@ -1023,7 +1021,7 @@ on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
 The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
 never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
-tab row, Extra Options, the error line and the Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+tab row, Extra Options, the error line and the OK, Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
 - The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
@@ -1033,7 +1031,7 @@ window taller, and the window's text has no scroll bar of its own at that height
 - When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
   give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
   pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the Cancel and Help row stays at the window's bottom.
+  text then scrolls and the OK, Cancel and Help row stays at the window's bottom.
 - The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
   of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
 - The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
@@ -1041,7 +1039,7 @@ window taller, and the window's text has no scroll bar of its own at that height
   `classicTabs` shows a tab as a block.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
-keeps the column, and the Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
+keeps the column, and the OK, Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129
@@ -1140,8 +1138,7 @@ toy-driving controls (forward, backward, left and right). Each can be assigned a
 letter, digit, arrow key or Space, or left unassigned; a key cannot serve two actions.
 These are physical browser keys. Mouse and touch controls stay as they are.
 
-Changes save immediately. Escape and the title-bar close button keep them; the window has no Close button (the close
-button is its Close). Cancel restores
+Changes save immediately. OK, Escape and the title-bar X keep them. Cancel restores
 the opening snapshot, waiting for any pending worker preview first.
 Reset Defaults restores Space and the four arrows and can itself be cancelled.
 The window keeps one line ("Choose a single key for each control."); its **Help** button, after Cancel on its row,

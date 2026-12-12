@@ -92,6 +92,6 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
     sync();
    });
   }
-  footer(p,{closeLabel:t('online.close'),start:offline});
+  footer(p,{closeLabel:t('online.close'),start:offline,hint:'online.help'});
  }}}});
 }

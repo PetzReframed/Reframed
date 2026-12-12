@@ -170,10 +170,7 @@ The check runs these steps:
    ShlGlobals byte, and the Playpen Wallpaper group must be shown with its
    preview (0x405), scroll bar and name, its 61 rows and "Plain" chosen (port
    addition, with the port's wallpaper for nothing stored: [Playpen checks](rooms-playpen.md)). Startup in Desktop Mode must
-   be disabled (Desktop mode is not available in the browser port). OK must
-   not be shown while Cancel and Help are, and the
-   keyboard must start on Cancel (the window has no OK button: its options apply
-   as they are changed). The world must keep updating while the dialog is open.
+   be disabled (Desktop mode is not available in the browser port). Show OK, Cancel and Help and start the keyboard on OK. The world must keep updating while the dialog is open.
 3. **Change the options.** The Sound Effects check boxes must be hidden (port
    layout) and still mirror their bytes. With real clicks it toggles Show
    On-screen Tips and Weather Effects and chooses Always Night: with the dialog
@@ -245,7 +242,7 @@ no `+208` route in the scene-entry finalize (`4ce3a0`). It now uses Alpo
 Component coverage: `tests/petz/native-general-options.test.mjs` and the byte
 evidence in `tests/petz/test_native_general_options.py` (see
 [Options: General Options](../interface/options-windows.md#options-general-options)), and the layout and window
-tests of [General Options without OK](#general-options-without-ok).
+tests of [General Options actions](#general-options-actions).
 `tests/petz/native-application-ui-resources.test.mjs` and
 `tests/petz/test_native_application_ui_resources.py` cover UI bundle v5 (dialog 128
 and bitmap 244). `tests/petz/browser-runtime-filesystem.test.mjs` covers absolute
@@ -1124,7 +1121,7 @@ autosave is at 189; the dialog is 317 or 379 units high), `browser-application-m
 row), `tests/petz/test_runtime_config.py` (the four earlier control names map to the new ones). The positions and
 heights given here are those of that layout. The current layout is in
 [Options: General Options](../interface/options-windows.md#options-general-options), and its tests in
-[General Options without OK](#general-options-without-ok).
+[General Options actions](#general-options-actions).
 
 Browser checks changed, to run on GitHub or an approved machine: `check_browser_native_options` (the three clicks
 apply with the dialog open, the controller follows, Cancel puts back, the title-bar X keeps),
@@ -1138,12 +1135,12 @@ relies on Escape or X cancelling General Options (the checks that open it were s
 found). `check_browser_general_options_port_settings` also asserts a list of Options menu rows that was already out
 of step with the menu before this change (it has no Keybind Options row) and was left as it is.
 
-## General Options without OK
+## General Options actions
 
-General Options applies every option as it is changed and has no OK button, in both games
+General Options applies every option as it is changed in both games
 ([Petz 5](../interface/options-windows.md#options-general-options),
 [Oddballz](../../oddballz/page-and-storage.md#general-options)): Cancel puts back what the window opened with, and the
-caption's X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
+OK button, caption X, Escape and Enter keep everything. In Petz 5 an original option's click makes the writes the original OK
 makes for that control, and the window is laid out on one grid. None of the following has been run yet.
 
 Component tests (Node):
@@ -1155,11 +1152,11 @@ Component tests (Node):
   opening value again for a clicked box the game turned back.
 - `tests/petz/native-application-settings-save.test.mjs`: the one write for a byte is the write the Shell save makes
   for it, under the same condition.
-- `tests/petz/browser-general-options-extension.test.mjs`: on the rows of dialog 128, OK hidden and still the default
+- `tests/petz/browser-general-options-extension.test.mjs`: on the rows of dialog 128, OK shown as the default
   button, every other ID kept; every group and row on the grid, groups 4 apart, Display across the top, the columns'
   groups in their order and both ending at 262; a deployment's hidden voice commands closing Help's gap; no Display
   rows; Room downloads under the columns; and the window on the actual dialog platform: the keyboard starting on
-  Cancel, Tab passing over OK, Escape, Enter and the X sending IDOK and Cancel IDCANCEL.
+  OK, Tab moving to Cancel and Help, Escape, Enter and the X sending IDOK and Cancel IDCANCEL.
 - The positions of the port's rows in `browser-name-tags-option`, `browser-skip-intro-setting`,
   `browser-cats-eat-mice-setting`, `browser-grow-while-away`, `browser-frame-gpu` and `browser-photo-format-settings`.
 - `tests/oddballz/oddballz-general-options.test.mjs`: every box applying at once, Cancel putting back only what still
@@ -1169,7 +1166,7 @@ Component tests (Node):
 - Oddballz binder tests that used OK now change a box and close: `oddballz-creature-storage`, `oddballz-frame-buffer`
   (the Playpen Background shown and saved when its picture has loaded, Cancel putting the opening one back),
   `oddballz-authored-hatching`, `oddballz-shelf-frame-drawing`, `oddballz-stage-contents`, `oddballz-photo-page`,
-  `oddballz-toy-options-page`; `oddballz-classic-dialogs` (no OK, the two groups at 91 and 121, the window 168 units
+  `oddballz-toy-options-page`; `oddballz-classic-dialogs` (OK, Cancel and Help beside the four groups, the window 214 units
   high), `oddballz-menubar`, `oddballz-name-tags`, `oddballz-backup-page` and `oddballz-kept-settings` (the Options
   menu without rows for the two options).
 
@@ -1183,7 +1180,7 @@ Cancel), `check_browser_classic_panels`, `check_browser_mobile_general_options`,
 compressed time, temple and salon precipitation, the salon weather refresh, the night light, tortoise, the case and
 pig checks, the marble vase, the music box, the jukebox, the enchanted box, the snow checks, the autosave and save
 checks, the natural dog conception and the general hosts acceptance); for Oddballz,
-`tests/oddballz/check_browser_oddballz_playpen.py` (the two options through General Options, the grip with no OK).
+`tests/oddballz/check_browser_oddballz_playpen.py` (the two options through General Options, the grip and the three buttons).
 
 Not established: any run of these; a real browser in either runtime or on a phone; the Oddballz background picture
 applied while its window is open as a player sees it.
@@ -1223,7 +1220,7 @@ What the group does is on [Affinity Goals](../pets/affinity.md). Node tests with
   lines with its room as its largest height, its text a column, the shown tab a column again after a click or a key,
   the two groups the tab's whole column, and their lists stretching (each list at least four lines and scrolling
   inside itself, the Affinity Goals list and its group at most six lines, only the Goals list taking a taller window's
-  room), the note, the tab row, Extra Options' place, the error line and the Cancel and Help row keeping their height,
+  room), the note, the tab row, Extra Options' place, the error line and the OK, Cancel and Help row keeping their height,
   and that row sticky at the bottom. An opened "?" box stays inside its list and the window keeps its height.
 - `tests/petz/browser-behavior-panel.test.mjs` (the Behavior Options window's own tests): a locked goal is one line,
   the next thing in its list being its own "?" box, whose last line says why it can't be turned off, and the lists hold

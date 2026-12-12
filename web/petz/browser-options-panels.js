@@ -2,10 +2,7 @@
 // Presentation FPS is in General Options (browser-general-options-extension.js).
 // The panel window and Sound Options are web/shared/browser-options-panels.js's, which Oddballz uses too; this
 // module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Mutation, Cheat and Debug
-// Options, and the Tools menu's Breed and Editor windows. help(page, dialog): the page's Help; Keybind, Behavior,
-// Mutation, Cheat, Breed and Editor have a Help button that opens their own page of it
-// (web/content/help/keybind-options.md, behavior-options.md, mutation-options.md, cheat-options.md, breed-tool.md and
-// pet-editor.md), where their explanations are.
+// Options, and the Tools menu's Breed and Editor windows.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
 import {buildBrowserHostPanel} from './browser-host-options.js';
@@ -71,7 +68,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    p.body.appendChild(diagnostics);
    const resetLabel=node('label',t('debug.resetLabel')),scope=node('select');scope.setAttribute('aria-label',t('debug.resetScope'));scope.className='nd-combo';scope.style.maxWidth='100%';
    for(const [value,text]of [['',t('debug.resetChoose')],['rooms',t('debug.resetRooms')],['all',t('debug.resetAll')]]){const option=node('option',text);option.value=value;scope.appendChild(option);}scope.value='';resetLabel.appendChild(scope);p.body.appendChild(resetLabel);p.controls.push({element:scope,allowed:()=>true});scope.addEventListener('change',()=>enabled(p));
-   p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p);await run(p,refresh);
+   p.body.appendChild(button(p,t('debug.reset'),async()=>{await reset(scope.value);if(isActive())await refresh();},()=>['rooms','all'].includes(scope.value)));footer(p,{help:'debug-options'});await run(p,refresh);
   }},
   cheat:{title:()=>(cheats?.i18n??i18n).t('cheats.title'),closeLabel:()=>(cheats?.i18n??i18n).t('dialog.closeWindow'),async build(p,{node,button,input,run,enabled,footer,isActive}){
    await buildBrowserCheatPanel(p,{node,button,input,run,enabled,footer,isActive,cheats,i18n:cheats.i18n??i18n});
@@ -79,7 +76,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
   hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,isActive}){
    const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},apply:hostWrites.write};
-   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{help:'sound-and-general-options',closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
   }},
   // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){

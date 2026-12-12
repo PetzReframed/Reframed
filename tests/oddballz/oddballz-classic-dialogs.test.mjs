@@ -81,8 +81,7 @@ test('each planned dialog is laid out by the shared code from its template',()=>
   // that much higher (classic-dialogs.js withoutEmptyGroups). General Options: Sound Effects (102, y 91) and Camera
   // Options (104) are empty, and so is System Options (103: its box 10053 is not shown). The port's Name Tags, Backups
   // Display and Game Speed groups and their controls, under the template's last control (183 to 299), rise 92 units into
-  // their room (30 for Camera Options, 31 each for System Options and Sound Effects), to 91, 121, 151 and 181. OK is not
-  // shown either, so the Game Speed group (181 to 207) is the lowest shown control and the window is 214 units high, the
+  // their room (30 for Camera Options, 31 each for System Options and Sound Effects), to 91, 121, 151 and 181. The Game Speed group (181 to 207) is the lowest shown control and the window is 214 units high, the
   // template's margin of 7 under it kept. Toy Options: the Pop Box group (104) is empty; Robo Pogo's group and its two
   // shown controls stand 63 units higher, and its buttons keep the window's height.
   const port=Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS);
@@ -114,21 +113,18 @@ test('each planned dialog is laid out by the shared code from its template',()=>
     assert.equal(c.node.disabled,c.kind!==130&&!look.group);assert.equal(c.node.style.display==='none',!(item.style&0x10000000));
    }
   }
-  // The template's default button, unless the page leaves it out: General Options has no OK (every option applies as it
-  // is changed), so it has no default button.
   const first=template.controls.find((item,index)=>item.className.ordinal===128&&(item.style&15)===1&&chosen(item,index)!==false);
   assert.equal(layout.defaultId,first?.id??0,name+' default button');if(first)assert.ok(layout.controls.find(c=>c.id===first.id).node.classList.contains('nd-default'));
  }
 });
 
-test('General Options 613 has its original places, its page check boxes, the background picker in its frames and no OK',()=>{
+test('General Options 613 has its original places, its page check boxes, the background picker in its frames and a default OK',()=>{
  const {doc,dialog}=page(),node=dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}}),layout=layoutOddballzDialog(doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),at=id=>layout.controls.find(c=>c.id===id);
  // 268 by 214 units: the template's 186 and the port's four groups (120) less the groups left out (below), the margin
  // under the Game Speed group kept.
  assert.deepEqual([node.style.width,node.style.height],['408px','373px']);assert.equal(layout.client,node.querySelector('form'));
- // No OK (1): every option applies as it is changed; Cancel and Help keep their places in the buttons' column.
- assert.equal(at(1),undefined);assert.equal(at(2).node,node.querySelector('#odd-general-cancel'));assert.equal(layout.defaultId,0);
- assert.deepEqual([2,10].map(id=>[at(id).node.style.left,at(id).node.style.top]),[['258px','237px'],['258px','206px']]);
+ assert.equal(at(1).node,node.querySelector('#odd-general-ok'));assert.equal(at(2).node,node.querySelector('#odd-general-cancel'));assert.equal(layout.defaultId,1);
+ assert.deepEqual([1,2,10].map(id=>[at(id).node.style.left,at(id).node.style.top]),[['258px','206px'],['258px','237px'],['258px','267px']]);
  // Each check box is the page's own row; the keyboard goes to its input.
  const grub=at(10056);assert.equal(grub.node,node.querySelector('#odd-general-grub-row'));assert.ok(grub.node.classList.contains('nd-check'));assert.equal(grub.focus,grub.node.querySelector('input,select,textarea'));
  assert.deepEqual([grub.node.style.left,grub.node.style.top,grub.node.style.width,grub.node.style.height],['12px','23px','108px','20px']);
@@ -240,6 +236,13 @@ test('the Postcards window is laid out from the shared Postcards layout: Petz 5\
  assert.ok(u.y(places.card[1]+places.card[3])<=u.y(BROWSER_POSTCARD_DIALOG.height),'the postcard is whole inside the window');
  assert.equal(card,node.querySelector('#odd-postcard-card'));assert.equal(card.style.objectFit,'contain');
  for(const index of [2,3,4])assert.ok(layout.controls[index].node.classList.contains('nd-push'));
+});
+
+for(const id of [606,613])test('The caption X submits the options form for dialog '+id,()=>{
+ const plan=ODDBALLZ_DIALOG_PLANS.find(item=>item.id===id),{doc,dialog}=page(),node=dialog(plan.dialog);
+ const layout=layoutOddballzDialog(doc,plan);
+ let submits=0;node.querySelector('form').requestSubmit=()=>{submits++;};
+ layout.close.dispatchEvent({type:'click'});assert.equal(submits,1);
 });
 
 test('the close button is the cancel request, Tab follows the template and Enter presses the default button',()=>{
@@ -405,11 +408,11 @@ test('every planned window but the message has the size grip, made anew with eac
 
 test('General Options 613 and Toy Options 606 grow with their buttons at the bottom edge and everything else in place',()=>{
  const general=page(),node=general.dialog('odd-general-dialog',{get '#odd-general-background'(){return [node.querySelector('#odd-general-background')];}});
- const options=layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),buttons=[2,10],kept=[10056,14,10059,10058,10060,10061,10062,100,101,10054,...Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS)];
+ const options=layoutOddballzDialog(general.doc,ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613)),buttons=[1,2,10],kept=[10056,14,10059,10058,10060,10061,10062,100,101,10054,...Object.values(ODDBALLZ_GENERAL_PORT_CONTROLS)];
  const before={buttons:tops(options,buttons),left:buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),kept:tops(options,kept),size:[node.style.width,node.style.height]};
  drag(options,40,30);
  const [width,height]=before.size.map(value=>Number.parseFloat(value));assert.deepEqual([node.style.width,node.style.height],[width+40+'px',height+30+'px']);
- // The column of Cancel and Help moves down with the bottom edge and keeps its place across; nothing else moves.
+ // The column of OK, Cancel and Help moves down with the bottom edge and keeps its place across; nothing else moves.
  assert.deepEqual(tops(options,buttons),lower(before.buttons,30));assert.deepEqual(buttons.map(id=>options.controls.find(c=>c.id===id).node.style.left),before.left);
  assert.deepEqual(tops(options,kept),before.kept);
  drag(options,-40,-30);assert.deepEqual(tops(options,buttons),before.buttons);assert.deepEqual([node.style.width,node.style.height],before.size);

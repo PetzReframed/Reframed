@@ -109,7 +109,7 @@ test('a cleared box applies at once and is the game\'s veto; Escape keeps it and
 });
 test('Cancel restores opening settings while the caption X, Escape and another window keep edits',async()=>{
  const f=fixture();f.settings.apply({off:{dogz:[20081]}});f.services.neglectOffline.set(true);
- await f.api.open('behavior');assert.deepEqual([f.button('OK'),f.button('Close'),f.button('Cancel')?.className],[undefined,undefined,'nd-push']);
+ await f.api.open('behavior');assert.deepEqual([f.button('OK')?.className,f.button('Close')?.className,f.button('Cancel')?.className],['nd-push',undefined,'nd-push']);
  f.flip(f.goal('dogz',20081),true);f.flip(f.goal('dogz',20015),false);f.flip(f.switchBox('neglectOffline'),false);f.flip(f.switchBox('catsEatMice'),true);await settle();
  assert.deepEqual(f.settings.snapshot().off.dogz,[20015]);assert.equal(f.services.neglectOffline.enabled,false);assert.equal(f.services.catsEatMice.enabled,true);
  f.button('Cancel').fire('click');await settle();assert.equal(f.overlay(),undefined);
@@ -327,7 +327,7 @@ test('Behavior Options keeps one line, and its Help button, after Cancel on its 
  // The rest of the explanation is in the window's Help page (web/content/help/behavior-options.md).
  for(const moved of ['A goal is something','The game starts these when'])assert.ok(!texts.some(text=>text.startsWith(moved)),moved);
  // Help joins the row Cancel already has, with its size: no row of its own.
- const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
+ const row=f.button('Help').parentElement;assert.deepEqual(row.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['OK','23px','75px'],['Cancel','23px','75px'],['Help','23px','75px']]);
  f.button('Help').fire('click');assert.deepEqual(asked,[['behavior-options',f.dialog()]]);assert.ok(f.overlay(),'Help leaves the window open');f.api.dispose();
 });
 
