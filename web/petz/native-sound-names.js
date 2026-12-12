@@ -64,6 +64,27 @@ export function nativeCorrectedSoundName(value) {
   return corrected === head ? value : corrected + (end < 0 ? "" : value.slice(end));
 }
 
+// The original purebred library omits two breeds named by the sound lists.
+// Reuse the pinned stock modules, leaving local replacements and their order alone.
+export function createNativeCatSoundFallback(breeds) {
+  const stock = new Map();
+  for (const {provider, custom} of breeds) {
+    const module = provider.modules[0];
+    if (!custom) stock.set(module.container, module);
+  }
+  return (modules, path) => {
+    const folder = path.toLowerCase().split("\\").slice(-3, -1).join("\\");
+    for (const module of modules) {
+      if (!module) break;
+      if (folder === "rb\\sounds" && module === stock.get("Catz/Desert Lynx.cat"))
+        return stock.get("Catz/Russian Blue.cat");
+      if (folder === "bw\\sounds" && module === stock.get("Catz/Japanese Bobtail.cat"))
+        return stock.get("Catz/B+W Shorthair.cat");
+    }
+    return null;
+  };
+}
+
 export function createNativeSoundNames(actor, world) {
   const raw = createNativeRawMemory(world), lines = createNativeMemoryLines();
   const fail = message => { throw new Error(`Native sound names ${message}.`); };

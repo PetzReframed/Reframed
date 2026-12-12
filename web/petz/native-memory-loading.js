@@ -147,6 +147,10 @@ export function createNativeMemoryLoading(world) {
       find(moduleAt(globals().field51c,i));
       if (!nil(resourceOut.value)) break;
     }
+    if (nil(resourceOut.value) && modules && type.toUpperCase() === "WAV") {
+      const donor = world.nativeCatSoundFallback?.(modules, path);
+      if (donor) find(donor);
+    }
   }
   function loadFile(memory, path, mode, flags) {
     object(memory);

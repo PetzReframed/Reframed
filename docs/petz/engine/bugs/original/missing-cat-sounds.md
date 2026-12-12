@@ -19,10 +19,20 @@ Those choices cannot establish which recordings the original authors intended.
 [Sound lookup](../../../../../web/petz/native-sound-names.js) corrects the
 names only in the matching breed sound folders. The recorded lists, silent
 slots, young voices and age selection stay unchanged. For example, Alley Cat
-has its own kitten greetings and also uses shared kitten cries. Desert Lynx
-names some Russian Blue recordings and Japanese Bobtail names some B+W
-Shorthair recordings. These references still depend on the other breed's
-module being available.
+has its own kitten greetings and also uses shared kitten cries.
+## Recordings in another breed
+
+The original Desert Lynx list names 39 Russian Blue calls. The Japanese
+Bobtail list names four B+W Shorthair calls. Those recordings exist.
+The original resource search at 442300 checks the pet's libraries and
+shared resources. A purebred pet's libraries omit the other breed.
+This follows from the resource tables and lookup code. It does not
+establish how often each call is triggered during play.
+
+After a normal WAV lookup misses, the [resource search](../../../../../web/petz/native-memory-loading.js)
+checks the named stock breed for these two pairs only. The path must point
+to the corresponding `rb\sounds` or `bw\sounds` folder. An existing recording
+keeps priority and local breed replacements stay outside this fallback.
 
 The [regression check](../../../../../tests/petz/native-sound-name-correction.test.mjs)
 covers each replacement and examples that must keep their original names.
