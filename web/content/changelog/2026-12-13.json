@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. Saved pets can use their own named palette."
+    },
+    {
+      "type": "add",
+      "message": "New Picture Gallery photos include the pictured pets’ names and the photo number in the suggested download filename. Renaming a picture still takes priority."
+    }
+  ]
+}

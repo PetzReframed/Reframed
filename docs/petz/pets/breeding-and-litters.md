@@ -351,6 +351,13 @@ those values on the mother's side
 these routines: gather, recombine, the mutation and BodyDef begin at gene 2, which is why the port's Mixed looks keeps a
 look there ([Mixed looks](affinity.md#mixed-looks)).
 
+**Change eyelid genes** adapts PetzA's Petz 4 setting. Gene 13 stores a palette
+slot. With the setting on, slots 5 and 11 represent colours 115 and 45.
+With it off, they represent 30 and 91. Both [assigning a gene from a colour](../../../web/petz/native-genome-phenotypes.js)
+and [reading the inherited colour](../../../web/petz/native-phenotype-mix-helpers.js)
+use the current table. This includes genes already carried by a parent.
+Changing the setting leaves saved genes, existing eyelid artwork and iris colours alone.
+
 ## Offspring mixing coordinator and cleanup
 
 DoLnzMate489f40..48a2b1 preserves the complete 881-byte coordinator and its

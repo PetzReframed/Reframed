@@ -246,7 +246,9 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   for(let i=0;i<views.length;i++)bytes.set(views[i],layout[i*4+1]);
   // Before the count below: the copies made above are verified with this job.
   const news=learned(p,false);
-  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
+  const options=world.nativeHexOptions;
+  const hex=options&&(options.texturedIrises||options.enableTransparency)?{texturedIrises:options.texturedIrises,enableTransparency:options.enableTransparency}:undefined;
+  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,hex,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }
  return {capture,settle,sent,verified,retryLayout,answer,recordLocks,petId,reset,expired,recycle,stats:actor=>{const p=pets.get(actor);return p?{id:p.id,copies:p.byNode.size,bytes:p.total??0,names:p.named.length}:null;}};
 }

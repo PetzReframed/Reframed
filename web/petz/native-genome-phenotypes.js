@@ -9,6 +9,13 @@ export const NATIVE_GENOME_PALETTE_CANDIDATES = Object.freeze([
   Object.freeze([75,20,21,22,23,24,25,26,27,28,29,244,171,172,173,174,175,176,177,178,6,110,111,112,113,114,115,116,117,118,119,130,131,132,133,134,135,2,136,137,138,139,203,120,121,122,123,124,125,126,127,128,129,100,101,102,103,104,105,106,107,108,109,60,61,62,63,64,65,66,67,68,69,50,51,52,53,54,55,56,57,58,59,90,91,92,93,94,95,96,97,98,99]),
   Object.freeze([18,19,25,28,29,30,35,36,39,59,65,91,95,99,105,109,125,244]),
 ]);
+// PetzA's Change eyelid genes swaps two palette entries. The carried indices stay the same.
+const alternateEyelids = Object.freeze(NATIVE_GENOME_PALETTE_CANDIDATES[1].map(color =>
+  color === 30 ? 115 : color === 91 ? 45 : color));
+export function nativeGenomePaletteCandidates(world, index) {
+  return index === 13 && world.nativeHexOptions?.tweakEyelidColors
+    ? alternateEyelids : NATIVE_GENOME_PALETTE_CANDIDATES[index - 12];
+}
 // Actual global665818 constructor4764e0. Its inverse table is initialized by
 // code; reading the executable's zero-filled BSS would lose the mapping.
 export function initializeNativeGenomePhenotypeTables(storage) {
@@ -59,7 +66,7 @@ export function createNativeGenomePhenotypes(world) {
     const lnz = lnzView(raw);
     if (index === 12 || index === 13) {
       const color = index === 12 ? signed(lnz.fielde7d4[signed(lnz.field8a8)]) : signed(lnz.field35c4);
-      const candidates = NATIVE_GENOME_PALETTE_CANDIDATES[index - 12];
+      const candidates = nativeGenomePaletteCandidates(world, index);
       let selected = 0, minimum = distance(color, candidates[0]);
       for (let i = 1; i < candidates.length; i++) {
         const next = distance(color, candidates[i]);

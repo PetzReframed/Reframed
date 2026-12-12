@@ -9,7 +9,7 @@ In the game (--runtime main|worker):
    is stored through the photo store. The window, opened from File, shows the three as drawn thumbnails, and the frame
    picture's details in the viewer name the frame of this room that shows it; the photo's say JPEG XL.
 2. Download gives the frame picture's BMP; the JPEG XL photo's download as BMP holds exactly the photo's pixels
-   (petz0.bmp); Download all gives one ZIP of the three, Photos/ and Frame Pictures/.
+   with the pet's name and number. Download all gives one ZIP of the three, Photos/ and Frame Pictures/.
 3. Put in a frame...: the BMP photo goes into the frame through the frame's own Select a Picture; the window closes and
    the frame shows the picture.
 4. Deleting that picture, which the frame shows, asks first and names this room's frame; the frame then shows the game's
@@ -256,7 +256,9 @@ def run(browser, origin, runtime, out):
     game = Game(browser, origin, runtime); page = game.page
     try:
         # 1. A pet, a frame picture, the game's own JPEG XL photo, a BMP photo, and the window with its thumbnails.
-        result['named'] = adopt(page, game.poll, game.tick, names()['adopted'])
+        adopted = names()['adopted']
+        result['named'] = adopt(page, game.poll, game.tick, adopted)
+        title = adopted + ' - petz0'
         chosen = game.choose('gallery-test.bmp', data, 'image/bmp'); frame_id = chosen['file'][len('C:\\Petz\\Pictures\\'):-4]
         assert frame_id in page.evaluate(ROWS)['frames']
         dib = take(page, game.poll); jxl = keep(page, 'petz0.jxl'); stored(page, 'petz0.jxl', jxl); assert jxl[:2] == bytes([0xff, 0x0a]), jxl[:12]
@@ -276,12 +278,12 @@ def run(browser, origin, runtime, out):
         window.get_by_role('button', name='Back', exact=True).click(); cell(window, 'photo', 'petz0.jxl').dblclick()
         assert window.locator('[data-gallery-fact="format"]').inner_text() == 'JPEG XL'
         got, name = download(page, lambda: window.get_by_role('button', name='Download', exact=True).click())
-        assert name == 'petz0.bmp' and got[:2] == b'BM' and got[54:54 + rows_bytes] == dib[40:40 + rows_bytes], name  # the photo's own pixels
+        assert name == title + '.bmp' and got[:2] == b'BM' and got[54:54 + rows_bytes] == dib[40:40 + rows_bytes], name  # the photo's own pixels
         window.get_by_role('button', name='Back', exact=True).click(); window.get_by_role('button', name='Clear selection', exact=True).click()  # the picture opened is selected
         window.get_by_role('button', name='Download all', exact=True).click()
         save_button = window.locator('[data-gallery-save]'); save_button.wait_for(timeout=120000)
         got, name = download(page, lambda: save_button.click()); members = zipfile.ZipFile(io.BytesIO(got)).namelist()
-        assert sorted(members) == sorted(['Frame Pictures/picture-' + frame_id[:12] + '.bmp', 'Photos/petz90.bmp', 'Photos/petz0.bmp']), members
+        assert sorted(members) == sorted(['Frame Pictures/picture-' + frame_id[:12] + '.bmp', 'Photos/petz90.bmp', 'Photos/' + title + '.bmp']), members
         result['zip'] = {'name': name, 'members': members}
         # 3. Put in a frame: the frame's own Select a Picture takes the photo.
         cell(window, 'photo', 'petz90.bmp').dblclick(); window.get_by_role('button', name='Put in a frame...', exact=True).click()
@@ -303,7 +305,7 @@ def run(browser, origin, runtime, out):
         to_grid(window); cell(window, 'photo', 'petz0.jxl').wait_for(); cell(window, 'photo', 'petz0.jxl').dblclick()
         window.get_by_role('button', name='Delete', exact=True).click()
         question = window.locator('[data-gallery-question]'); question.wait_for(); question.get_by_role('button', name='Delete', exact=True).click()
-        said(window, 'Deleted petz0.')
+        said(window, 'Deleted ' + title + '.')
         assert page.evaluate(ROWS)['photos'] == ['petz90.bmp'], page.evaluate(ROWS)
         window.get_by_role('button', name='Close window', exact=True).click(); window.wait_for(state='detached')
         # 5. The next JPEG XL photo takes the deleted photo's number and is stored with no conflict.

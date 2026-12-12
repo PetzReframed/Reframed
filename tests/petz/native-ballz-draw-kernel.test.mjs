@@ -1149,3 +1149,17 @@ test('a ball whose colour or outline colour is outside 0..255 draws the byte the
   assert.notDeepEqual(outside,draw(inside(color,210),inside(edge,211),held(0xff)),label+': the byte read shows');
  }
 });
+
+test('Hex transparency leaves the room visible through colour 253 in both Ballz renderers',()=>{
+ for(const mode of ['kernel','checked'])for(const enabled of [true,false]){
+  const f=fixture(mode);scene(f,()=>0.6);
+  const {ballz,model,world}=f;ballz.field150=1;ballz.field10c0=0;ballz.field9a20[0]=0;
+  put(f,model,0x8e0,1,1);put(f,model,0x87d4,0);put(f,model,0xefd4,-1);put(f,model,0xd7d4,210);
+  f.heap.writePointer(f.textures,0,0);world.global663388[210]=253;
+  world.nativeHexOptions={enableTransparency:enabled};
+  const before=f.pixels.slice();
+  f.api.draw({},ballz,f.surface,f.bounds,f.state);
+  if(enabled)assert.deepEqual(f.pixels,before,mode);
+  else assert.notDeepEqual(f.pixels,before,mode);
+ }
+});

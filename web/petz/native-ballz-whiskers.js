@@ -1,7 +1,7 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {nativeSignedRound as round} from './color-state.js';
-import {drawNativeBgrEdge,fillNativePaletteSpan} from './native-palette-spans.js';
+import {transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan} from './native-palette-spans.js';
 const scalarPointers=Object.freeze([]),surfacePointers=Object.freeze([0,0x94]);
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createNativeBallzWhiskers(world){
@@ -21,6 +21,7 @@ export function createNativeBallzWhiskers(world){
   const pixels=bytes(virtual(surface,4)),stride=virtual(surface,0x10),dx=(endX-x)|0,dy=(endY-y)|0,ax=(Math.abs(dx)*2)|0,ay=(Math.abs(dy)*2)|0,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
   // The pixel loop makes no calls, so one palette acquisition serves the line.
   const palette=bytes(world.global662cd8===undefined?call('getNativeBitmapDibPalette'):world.global662cd8);
+  if(transparentNativeColor(palette,color)){virtual(surface,8);return;}
   // Only sample the colour once when no pixel can change it. Prove the
   // bounding rectangle fits before replacing the wrapped signed products;
   // keep the original byte-at-a-time failure path for incomplete surfaces.

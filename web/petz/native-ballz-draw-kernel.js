@@ -22,7 +22,7 @@ import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeClippedCircle} from './native-clipped-circle.js';
 import {createNativeRotatedCircle} from './native-rotated-circle.js';
 import {createNativeHighlightCircle} from './native-highlight-circle.js';
-import {drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
+import {transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from './native-draw-spans.js';
 import {nativeSignedRound} from './color-state.js';
 
@@ -523,6 +523,7 @@ function lineVirtual(c,value,slot,at){
 function lineEdge(c,a,b,color){
  const {K,Q,destination}=c,world=K.world,bytes=SURFACE_LINE.bytes;
  const pixels=bytes(lineVirtual(c,destination,4)),stride=lineVirtual(c,destination,0x10),palette=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));let x=spanInt(Q,0x34+CX[a]),y=spanInt(Q,0x34+CY[a]);const tx=spanInt(Q,0x34+CX[b]),ty=spanInt(Q,0x34+CY[b]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+ if(transparentNativeColor(palette,color))return;
  // A complete horizontal edge in separate ordinary storage writes the same
  // colour throughout. Preserve sequential reads/writes on shared or aliased
  // views, and the precise failing byte and direction for incomplete edges.

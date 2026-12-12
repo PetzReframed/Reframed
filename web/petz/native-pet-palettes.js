@@ -12,27 +12,52 @@
 // Petz 4) is followed in this: the section and its one line, the name being a palette file's name without its ending,
 // matched exactly; only the bitmap's 256 colour-table entries are used; an unknown name leaves the game's palette; each
 // pet is drawn with its own palette beside others; sprites a pet carries or wears keep the game's palette.
-// Port rules where it differs: the name is read from the breed file, so every pet of that breed has the palette (PetzA
-// reads each pet's own LNZ and writes the section into an adopted pet's file); there is no default palette, no
-// replacement of the game's own palette (petz.bmp) and no "Unlock palette": a pet's palette is all 256 entries of its
-// file. local/breeds/feasibility.md has the comparison.
+// A saved pet's own LNZ takes precedence over its breed. Keep the default palette
+// for pets without either declaration. An unavailable declaration falls back
+// to the base pet colours, preserving the file's intended choice for later.
 // The palette file itself (its name, its bounds, its colour table and its refusals) is the shared module's, which
 // Oddballz's Palettes folder reads too; its names are given here under this module's own, as before.
 export {PALETTE_FILE_LIMITS as PET_PALETTE_LIMITS,PaletteFileError as PetPaletteError,paletteFileName as petPaletteName,readPaletteFile as readPetPaletteFile} from '../shared/browser-palette-file.js';
-// world.nativePetPalettes for a starting game. assign(module, table): pets whose class belongs to that breed module
-// are drawn with table. around(actor, draw): draw() with the palette of actor's breed, or the game's.
-export function createNativePetPalettes({world,heap}){
- const byModule=new WeakMap();let game=null,depth=0;
- function assign(module,table){
-  if(!module||typeof module!=='object'||!(table instanceof Uint8Array)||table.length!==1024)throw Error('Pet palettes require a breed module and a 1024-byte colour table.');
-  const storage=heap.registerStaticStorage(new Uint8Array(1024)),own=heap.bytes(storage,0,1024);own.set(table);byModule.set(module,own);
+// Register tables once, even when several breeds use the same bitmap.
+export function createNativePetPalettes({world,heap,palette=()=>null}){
+ const byModule=new WeakMap(),byPet=new WeakMap(),tables=new WeakMap();
+ let game=null,depth=0;
+ function registered(table){
+  if(!table)return null;
+  let own=tables.get(table);
+  if(!own){
+   const storage=heap.registerStaticStorage(new Uint8Array(1024));
+   own=heap.bytes(storage,0,1024);own.set(table);tables.set(table,own);
+  }
+  return own;
+ }
+ function assign(module,table,name=null){
+  if(!module||typeof module!=='object'||(table!==null&&(!(table instanceof Uint8Array)||table.length!==1024)))throw Error('Pet palettes require a breed module and a 1024-byte colour table.');
+  byModule.set(module,{table:registered(table),name});
+ }
+ function setPetPalette(actor,name){
+  if(name)byPet.set(actor,name);else byPet.delete(actor);
+ }
+ function select(actor){
+  const own=byPet.get(actor),breed=byModule.get(actor?.execution?.field0?.module);
+  if(!breed&&!own)return game;
+  const options=world.nativeHexOptions;
+  if(options?.enablePaletteSwaps!==false){
+   const selected=own?registered(palette(own)):breed.table;
+   if(selected)return selected;
+   if(!own&&!breed.name&&options?.defaultPalette){
+    const fallback=registered(palette(options.defaultPalette));
+    if(fallback)return fallback;
+   }
+  }
+  return (options?.unlockPalette&&registered(palette('petz')))||game;
  }
  function around(actor,draw){
   const current=world.global662cd8;if(depth===0)game=current;
-  const module=actor?.execution?.field0?.module,next=(module&&byModule.get(module))||game;
+  const next=select(actor);
   if(next===current)return draw();
   world.global662cd8=next;depth++;
   try{return draw();}finally{depth--;world.global662cd8=current;}
  }
- return Object.freeze({assign,around});
+ return Object.freeze({assign,setPetPalette,around});
 }

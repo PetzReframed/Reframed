@@ -45,8 +45,18 @@ export function drawNativeBgrEdge(pixels,first,rowStep,xStep,dx,dy,blue,green,re
  }
 }
 
+// The original indexed renderer can leave a destination pixel untouched.
+// In the 24-bit renderer this decision has to precede the BGR lookup.
+// Ballz draws are synchronous. Scope the key to the active draw's palette
+// and restore it across nested draws and exceptional exits.
+let keyedPalette=null;
+export function withNativeTransparentPalette(palette,draw){
+ const previous=keyedPalette;keyedPalette=palette;
+ try{return draw();}finally{keyedPalette=previous;}
+}
+export const transparentNativeColor=(palette,index)=>palette===keyedPalette&&(index&255)===253;
 export function fillNativePaletteSpan(pixels,palette,at,count,index){
- if(count<=0)return;
+ if(count<=0||transparentNativeColor(palette,index))return;
  const color=(index&255)*4,end=at+count*3;
  if(at>=0&&end<=pixels.length&&color+3<=palette.length&&paletteApart(pixels,palette)){
   const blue=palette[color],green=palette[color+1],red=palette[color+2];
@@ -218,10 +228,23 @@ function copyMediumTextureSpan(pixels,palette,at,texture,source,count,selective,
  const color=lastIndex*4;pixels[at]=palette[color];pixels[at+1]=palette[color+1];pixels[at+2]=palette[color+2];
  return true;
 }
+// Overlapping four-byte writes and repeated groups could overwrite the
+// scenery behind a transparent texel. Only copy the three opaque bytes.
+function copyKeyed(pixels,palette,at,texture,source,count,selective,shift){
+ const limit=selective?10:256;
+ for(let i=0;i<count;i++,at+=3){
+  let index=texture[source+i];
+  if(index<limit)index=(index+shift)&255;
+  if(index===253)continue;
+  const c=index*4;
+  pixels[at]=palette[c];pixels[at+1]=palette[c+1];pixels[at+2]=palette[c+2];
+ }
+}
 export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift){
  if(count<=0)return;
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=texture.length&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
+  if(palette===keyedPalette)return copyKeyed(pixels,palette,at,texture,source,count,selective,shift);
   // One loop per shift mode: selective, every index shifted, or none.
   if(count>=shortTextureSpanMin&&count<packedPaletteSpanMin&&copyMediumTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
   if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift))return;
@@ -240,6 +263,7 @@ export function copyNativeTextureSpan(pixels,palette,at,texture,source,count,sel
  const out=nativeByteDataView(pixels),colors=nativeByteDataView(palette),input=nativeByteDataView(texture);
  for(let i=0;i<count;i++){
   let index=input.getUint8(source+i);if(selective?index<10:shift!==0)index=(index+shift)&255;
+  if(transparentNativeColor(palette,index))continue;
   for(let c=0;c<3;c++)out.setUint8(at+i*3+c,colors.getUint8((index&255)*4+c));
  }
 }
@@ -252,6 +276,7 @@ export function copyNativeTextureSpanAt(pixels,palette,at,texture,base,size,sour
  const end=at+count*3;
  if(at>=0&&end<=pixels.length&&source>=0&&source+count<=size&&palette.length>=1024&&paletteApart(pixels,palette)&&textureApart(pixels,texture)){
   const first=base+source;
+  if(palette===keyedPalette)return copyKeyed(pixels,palette,at,texture,first,count,selective,shift);
   if(count>=shortTextureSpanMin&&count<packedPaletteSpanMin&&copyMediumTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
   if(count>=packedPaletteSpanMin&&tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,first,count,selective,shift))return;
   if(selective)for(let p=at,s=first;p<end;p+=3,s++){

@@ -505,6 +505,17 @@ Node scene bench (Back Yard 143/`8d164397`/592/`8964f5de`, Snow Scene 242/`4c410
 241/`7aa2f1aa`/554/`26e62515`). The per-sprite changes were also run against the pose test, the release lockstep
 (300 updates, mutations), `test_build_release` and both audio checks.
 
+## Eight pets in the Back Yard
+
+The [paired release replay](https://github.com/PetzReframed/Reframed/actions/runs/49037607691)
+compared \`e13caa92\` with \`87886cc6\` in A–B–B–A order. Each lane replayed 60
+updates. The recorded actions, random state, frame checks and save agreed.
+Of 120 updates per revision, the worker exceeded 50 ms on 35 before and 36
+after. The main thread exceeded it on 30 before and 31 after. Worker medians
+ranged from 44.83 to 46.09 ms before and 43.30 to 44.69 ms after. The small
+median shift did not reduce missed deadlines. This compares two builds of the
+port and does not measure the original game.
+
 ## Bugs
 
 - [The banner's text was drawn in full for every changed rectangle](bugs/port/banner-text-redrawn-for-every-changed-rectangle.md)

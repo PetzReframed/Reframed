@@ -51,6 +51,32 @@ function fixture() {
     api: createNativePetLnzLoading(actor, world) };
 }
 
+test("a saved adult palette applies to the pet before geometry and clears on reload without a valid name", () => {
+  const f = fixture(), assigned = [];
+  f.world.nativePetPalettes = {setPetPalette(actor, name) {
+    assert.equal(actor, f.actor);
+    assigned.push(name);
+    f.events.push("palette");
+  }};
+  const row = {field0: bytes("[Palette]"), field4: [bytes("Evening Sky\r")], field8: 1, field10: 0};
+  const cursor = {field0: [row], field4: 1, fieldc: 1, field10: null, field14: -1};
+  f.adult.field8b0.field17c = cursor;
+  f.adult.field8b4 = Object.freeze({});
+  f.api.load("adult.lnz");
+  assert.ok(f.events.indexOf("palette") < f.events.indexOf("geometry"));
+  assert.deepEqual([cursor.field10, cursor.field14, row.field10], [null, -1, 0]);
+  assert.equal(text(row.field4[0]), "Evening Sky\r");
+  row.field4[0] = bytes("../other");
+  f.api.load("adult.lnz");
+  cursor.field4 = 0;
+  f.api.load("adult.lnz");
+  cursor.field4 = 1;
+  row.field4[0] = bytes("Evening Sky");
+  f.adult.field8b4 = null;
+  f.api.load("adult.lnz");
+  assert.deepEqual(assigned, ["Evening Sky", null, null, null]);
+});
+
 test("a Rehome visitor loads its saved appearance seed and clothing before geometry", () => {
   const f = fixture();
   f.info.field4c = 537;

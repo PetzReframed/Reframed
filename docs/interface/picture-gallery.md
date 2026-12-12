@@ -43,7 +43,8 @@ pictures...** and **Details**, and the grid ends under the second separator.
   browser), and on the right **Add pictures...**, **Slideshow** and **Details**.
 - **Grid.** As many columns as fit the window (five beside the details panel, seven without it; three on a phone,
   four sideways), newest first unless sorted otherwise. A cell shows the picture's stored thumbnail at its own size (a small picture up to
-  twice, never blown up to the box), its name (the name given in the gallery, else a photo's file stem, `petz3`,
+  twice, never blown up to the box), its name (the name given in the gallery, else a photo's file stem with
+  [pet names](../petz/interface/petz-photo.md) in front when recorded,
   or a frame picture's chosen file's name, else "Frame picture"), a star when it is a favorite, a frame mark when a
   picture frame shows it, and squares behind a photo taken with Transparent. Only the rows near the view are in the
   page: rows are made and dropped as the grid scrolls, and a thumbnail is decoded when its row comes near (two at a
@@ -102,7 +103,8 @@ pictures...** and **Details**, and the grid ends under the second separator.
   needed in another format is decoded in the codec worker at that moment.
   Display names and download stems omit trailing picture extensions, including repeated suffixes such as
   `.png.jxl`. The download appends only its requested extension: `petz3.png`, not `petz3-jxl.png`.
-  A gallery name supplies the stem; an unnamed frame picture uses `picture-<content ID prefix>`.
+  A gallery name overrides the automatic title for single and ZIP downloads. Clearing the name
+  restores the automatic title, including any recorded pet names. An unnamed frame picture uses `picture-<content ID prefix>`.
   Collisions gain numbered suffixes, such as `petz3 (2).png`. Several pictures, or all, come as one ZIP
   (`Photos/` and `Frame Pictures/`) offered with a **Save** button; unreadable pictures are left out with a count.
 - **Put in a frame...** asks which picture frame of the room the player is in (or the Wanted Poster) should show

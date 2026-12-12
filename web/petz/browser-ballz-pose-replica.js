@@ -240,6 +240,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
  // colour and have no mask), or null when the pose is off the bitmap.
  function render(job,t,ownedJob=false,mode='pose'){
   const ranges=restore(job,ownedJob);globals(job);
+  world.nativeHexOptions=job.hex;
   shell=reference(job.shell);
   const ballz=reference(job.ballz),m=mapping(job,ranges),target=presentation();
   const a=t<1?job.a:job.b,b=job.b,current=ballzPoseRect(b.bounds);

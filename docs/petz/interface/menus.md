@@ -201,7 +201,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 ## Options menu organization
 
 The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
-Behavior Options, Mutation Options, Keybind Options and Online Options together, in that order. Screen Saver
+Behavior Options, Mutation Options, Hex Options, Keybind Options and Online Options together, in that order. Screen Saver
 Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
 Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
 (`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
@@ -408,7 +408,7 @@ controls belong to `web/petz/browser-options-panels.js`. The panel window (overl
 **Leaving an options panel** In every panel
 built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Mutation, Cheat and Debug
 Options; both games: Online Options; Oddballz: Sound Options) OK or Close, the title-bar X and Escape keep what was changed. Only a
-Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior and Mutation Options have one. What
+Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior, Mutation and Hex Options have one. What
 that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
@@ -416,6 +416,7 @@ that means in each panel:
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
 - [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- [Hex Options](options-windows.md#hex-options) applies palette, appearance and breeding choices immediately. Cancel restores the opening settings.
 - [Mutation Options](options-windows.md#mutation-options) applies each number when its box is left or Enter is pressed. Cancel restores the chances the window opened with. X, Escape and opening another panel keep the changes, a number typed and not yet entered too.
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write

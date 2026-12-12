@@ -24,7 +24,7 @@ import {BrowserRefusal} from './browser-refusal.js';
 // the photo writer's PNG for the moment; its commit makes the lossless JPEG XL file of it in the codec worker
 // (browser-picture-keep.js photo), stores that, and answers it as file, which then replaces the PNG in the game's folder.
 // A record may also hold what the Picture Gallery knows of the photo: room (the room it was taken in, written with
-// the photo), label (the name the player gave it) and fav (a favorite). They are no part of the file: a photo written
+// the photo), petNames (the pictured pets at capture), label (the name the player gave it) and fav (a favorite). They are no part of the file: a photo written
 // again under the same name starts without a label or star.
 // The store's sentences and the checks of a backup's photos are refusals of the catalog (browser-refusal.js:
 // store.photos.*, restore.check.photos.*), which the Picture Gallery and the page say in their words; the refusal of a
@@ -121,7 +121,7 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  const hasImported=source=>transaction('readonly',(store,done,observe)=>observe(store.getKey(source),key=>done(key!==undefined)),'imports');
  // A .jxl photo's bytes are its JPEG XL file or, from the game, the photo writer's PNG of it: then the record answered
  // also holds file, the JPEG XL file stored in its place.
- async function write({name,bytes,stat,expectedId,room=null},numbered=null){
+ async function write({name,bytes,stat,expectedId,room=null,petNames=null},numbered=null){
   if(closed)throw new BrowserRefusal('store.photos.closed');
   const key=filename(name),times=timestamps(stat),momentary=jpegxl(name)&&!browserPictureJxlFile(bytes);if(expectedId!==null&&!hash(expectedId))throw Error('Photo commit requires its expected prior content ID.');if(momentary)validateEncodedPhoto(bytes,'png');else photo(bytes,name);
   const owned=bytes.slice(),kept=await form(owned,name),id=await digest(kept.bytes??owned);
@@ -130,6 +130,7 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
    function save(name,key,previous){
     const old=previous===undefined?null:record(previous);if((old?.id??null)!==expectedId)throw new BrowserRefusal('store.photos.conflict');
     const next={key,name,id,stat:times,...kept};if(old)next.ordinal=old.ordinal;if(typeof room==='string'&&room&&room.length<=64)next.room=room;
+    if(typeof petNames==='string'&&petNames)next.petNames=petNames;
     if(source)tx.objectStore('imports').put({source});
     observe(store.put(next),ordinal=>done({...record({...next,ordinal}),...(momentary||numbered?{file:kept.bytes}:{})}));
    }
@@ -165,6 +166,7 @@ export async function openBrowserNativePhotoStorage({name=BROWSER_PHOTO_DATABASE
  // the photo, each only when given, written only while the row still holds that content; answers whether it was.
  function catalog(){const out=[];return transaction('readonly',(store,done,observe)=>observe(store.openCursor(),cursor=>{if(!cursor){done(out);return;}out.push(described(cursor.value));cursor.continue();}));}
  function described(row){const kept=browserPictureKeptSize(row),entry={key:row.key,ordinal:row.ordinal,name:row.name,id:row.id,time:row.stat?.mtime??0,size:kept??0,width:null,height:null,alpha:false,room:typeof row.room==='string'?row.room:null,label:typeof row.label==='string'?row.label:null,favorite:row.fav===true,thumb:row.thumb instanceof Uint8Array?row.thumb:null,packed:row.jxl instanceof Uint8Array,damaged:kept===null};
+  if(typeof row.petNames==='string'&&row.petNames)entry.petNames=row.petNames;
   try{if(entry.packed){const info=browserPictureKeptInfo(row.jxl);entry.width=info.width;entry.height=info.height;entry.alpha=info.alpha;}else if(row.bytes&&jpegxl(row.name)){const info=browserPictureJxlFileInfo(row.bytes);entry.width=info.width;entry.height=info.height;entry.alpha=row.alpha===true;}else if(row.bytes){const b=row.bytes,v=new DataView(b.buffer,b.byteOffset,b.byteLength);if(b[0]===0x42){entry.width=v.getInt32(18,true);entry.height=Math.abs(v.getInt32(22,true));}else if(b[0]===0x89){entry.width=v.getUint32(16);entry.height=v.getUint32(20);entry.alpha=b[25]===6;}else{entry.width=v.getUint16(6,true);entry.height=v.getUint16(8,true);}}}catch{entry.damaged=true;}return entry;}
  async function read(key,{packed=false}={}){const row=await transaction('readonly',(store,done,observe)=>observe(store.index('key').get(key),done));if(row===undefined)return null;if(packed)return row.jxl instanceof Uint8Array?{id:row.id,jxl:row.jxl}:{id:row.id,bytes:row.bytes};return{id:row.id,bytes:(await verified(row,keeper)).bytes};}
  const remove=({key,expectedId})=>transaction('readwrite',(store,done,observe)=>observe(store.index('key').get(key),row=>{if(row===undefined||row.id!==expectedId){done(false);return;}if(row.fav===true)throw Object.assign(Error('Remove the favorite mark before deleting this picture.'),{code:'favorite'});observe(store.delete(row.ordinal),()=>done(true));}));
@@ -192,9 +194,9 @@ export async function createBrowserNativePhotoPersistence({store,filesystem,now=
   const bytes=filesystem.fileBytes?.(path);
   return bytes instanceof Uint8Array&&bytes.length===expected.length&&bytes.every((value,index)=>value===expected[index]);
  }
- function closed({path,bytes}){const match=pattern.exec(path);if(!match)return null;
+ function closed({path,bytes},petNames=null){const match=pattern.exec(path);if(!match)return null;
   const name=browserStorageName(match[1]),key=name.toLowerCase(),seconds=nativeUnixTime(now());let where=null,stored=null;try{where=typeof room==='function'?room():null;}catch{}
-  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key),{file,...head}=await store.commit({name,bytes,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null,...(typeof where==='string'&&where?{room:where}:{})});heads.set(key,head);stored=file instanceof Uint8Array?file:bytes.slice();
+  queue=queue.then(async()=>{if(failure)return;const prior=heads.get(key),{file,...head}=await store.commit({name,bytes,petNames,stat:{ctime:prior?.stat.ctime??seconds,mtime:seconds},expectedId:prior?.id??null,...(typeof where==='string'&&where?{room:where}:{})});heads.set(key,head);stored=file instanceof Uint8Array?file:bytes.slice();
    if(file instanceof Uint8Array&&stillCurrent(path,bytes))filesystem.mountFile({path,bytes:file,stat:head.stat,owned:true});})
    .catch(error=>{failure=error;if(typeof onFailure==='function')onFailure(error);});
   return queue.then(()=>stored);

@@ -3,8 +3,8 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 The rows of the Options menu that open a window or act at once: the original's General Options, Screen Saver
-Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options
-and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
+Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options,
+Hex Options and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
 
 English settings labels, section titles, buttons and choices capitalize each word.
 Acronyms, product names, keyboard mnemonics and substituted names retain their
@@ -1130,6 +1130,36 @@ stand-in page ([browser-mutation-panel.test.mjs](../../../tests/petz/browser-mut
 check of the classic panels (`tests/petz/check_browser_classic_panels.py`) measures the window's Help row, the size,
 rounding and column of its number boxes, the room "100" has in them and the column of its "?" buttons, on a desktop
 page in Edge. No run of that check with this window, and no phone run, is recorded yet.
+
+## Hex Options
+
+Use **Options > Hex Options** for the palette, drawing and breeding settings
+of custom breeds and petz. These choices apply to the whole game, including
+ordinary breeds. Only **Enable Palette Swaps** starts checked.
+
+- **Enable Palette Swaps** uses named palettes. **Default Palette** supplies
+  colors when a pet has no named palette. The list includes **Game Palette**
+  and the enabled [palette files](file-storage.md#players-breed-files) loaded
+  at startup. An unavailable choice stays in the list until changed, so
+  switching its file back on and restarting restores it.
+- **Unlock Palette** uses an enabled `petz.bmp` for the default pet colors
+  even if palette swaps are off. Without that file the usual game colors remain.
+- **Textured Irises** uses the iris ball's texture.
+- **Enable Transparency** treats color 253 as transparent.
+- **Change Eyelid Genes** reads the eyelid genes for colors 91 and 30 as
+  colors 45 and 115. It also affects existing carriers. Switching it off
+  restores the normal interpretation without rewriting saved genes.
+
+Changes apply immediately. OK, the caption X and Escape keep them. Cancel
+restores the values from when the window opened, including when a change
+is still reaching the worker. Help opens the
+[Hex Options page](../../../web/content/help/hex-options.md).
+
+The [options panel](../../../web/petz/browser-options-panels.js) queues
+complete choices independently of the other windows. The
+[settings service](../../../web/petz/browser-hex-options.js)
+keeps them in `petz-port.hex-options` and updates `world.nativeHexOptions`
+in place. Reset rooms and settings restores the defaults.
 
 ## Options > Keybind Options
 

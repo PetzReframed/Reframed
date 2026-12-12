@@ -82,6 +82,30 @@ async function fixture(){
  return{frames,shots,pictures,photos,A,photo,png,gif};
 }
 
+test('camera names survive storage, search, download and clearing a custom title without changing the file key',async()=>{
+ await loadBrowserPictureJxl({encoder:true});
+ const f=await fixture(),gallery=createBrowserPictureGallery({stores:f,keeper});
+ const filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'});
+ const persistence=await createBrowserNativePhotoPersistence({store:f.photos,filesystem});
+ const pets=TEST_PETS.maleDog.name+' & '+TEST_PETS.femaleCat.name,title=pets+' - petz8';
+ const file={path:BROWSER_PHOTO_DIRECTORY+'\\petz8.png',bytes:f.png};
+ await persistence.closed(file,pets);
+ const listed=async()=>(await gallery.items()).find(i=>i.key==='petz8.png');
+ const item=await listed();
+ assert.equal(browserPictureGalleryTitle(item),title);
+ assert.deepEqual(browserPictureGalleryView(await gallery.items(),{search:TEST_PETS.femaleCat.name}),[item]);
+ assert.equal(browserPictureGalleryName(item,new Set(),'jxl'),title+'.jxl');
+ assert.equal(browserPictureGalleryName({...item,petNames:pets+'/:*'}),pets+'___ - petz8.bmp');
+ const zip=await gallery.zip([item],{format:'png'});
+ assert.ok(same(unzipSync(new Uint8Array(await zip.file.arrayBuffer()))['Photos/'+title+'.png'],f.png));
+ await gallery.annotate(item,{label:'Family'});
+ assert.equal(browserPictureGalleryName(await listed()),'Family.bmp');
+ await gallery.annotate(item,{label:''});
+ assert.equal(browserPictureGalleryName(await listed()),title+'.bmp');
+ await persistence.closed(file);
+ assert.equal(browserPictureGalleryTitle(await listed()),'petz8');
+});
+
 test('download names contain only the export extension, with numbered collisions across original formats',()=>{
  const taken=new Set(),id='ab'.repeat(32),other='ab'.repeat(6)+'cd'.repeat(26);
  assert.equal(browserPictureGalleryName({kind:'photo',name:'petz3.bmp'},taken),'petz3.bmp');

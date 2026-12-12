@@ -308,7 +308,7 @@ test('Reset Game removes the stored choice and Back Up carries it, like the othe
 });
 test('the window is wired: menu row 61207 with the options rows, the page panel, the worker commands, the reset key and the served files',()=>{
  const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),reset=source('petz/browser-game-reset.js'),cheat=source('petz/browser-cheat-panel.js'),panel=source('petz/browser-behavior-panel.js');
- assert.match(menu,/\['hosts',61204,'Hosts Options\.\.\.'\],\['behavior',61207,'Behavior Options\.\.\.'\]/);assert.match(menu,/\['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','keybind_options','online_options'\]/);
+ assert.match(menu,/\['hosts',61204,'Hosts Options\.\.\.'\],\['behavior',61207,'Behavior Options\.\.\.'\]/);assert.match(menu,/\['general_options','hosts_options','sound_options','voice_commands','behavior_options','mutation_options','hex_options','keybind_options','online_options'\]/);
  assert.match(page,/'hosts','behavior','keybind'/);assert.match(page,/behavior:61207/);assert.match(page,/application\.behaviorOptions\.apply\(value\)/);
  assert.match(worker,/behaviorSnapshot:\(\)=>application\.behaviorOptions\.snapshot\(\)/);assert.match(worker,/behaviorApply:value=>application\.behaviorOptions\.apply\(value\)/);assert.match(host,/behaviorOptions:\{snapshot:\(\)=>command\('behaviorSnapshot'\),apply:value=>command\('behaviorApply',value\)\}/);
  assert.match(reset,/key==='petz-port\.behavior-options'/);

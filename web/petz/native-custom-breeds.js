@@ -60,6 +60,7 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
   // The application could not load this one: it is left out and named.
   fail(entry,error){entry.mounted=false;if(!failed.some(row=>row.fileName===entry.description.fileName))failed.push({fileName:entry.description.fileName,...reason(error)});},
   mounted(entry){entry.mounted=true;},
+  palette:name=>palettes.get(name),
   // paletteFound: the breed names a palette and the player's file of that name is in use.
   snapshot:()=>({mounted:entries.filter(entry=>entry.mounted&&!entry.pack).map(entry=>({...entry.description,paletteFound:entry.palette!==null})),failed:failed.map(row=>({...row})),palettes:[...palettes.keys()]}),
  });

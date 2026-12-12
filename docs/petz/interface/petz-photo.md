@@ -19,6 +19,14 @@ remain immediate, per-browser choices cleared by Reset rooms/settings.
 New captures use the next free `petz<n>.jxl` name; older photos with another
 extension keep their own names. Capture framing and pet files are unchanged.
 
+The [Picture Gallery](../../interface/picture-gallery.md) adds the names of pictured pets
+before the photo number in titles and downloads. The camera reads names at capture
+even with Name tags off. A background photo includes pets whose drawing rectangles
+overlap the crop. Without a background, only pets drawn for the photo count.
+Pets without a roster name are skipped. The names stay with the gallery record
+when a pet is renamed. Older photos and restored backups without these names
+still use the original file stem.
+
 The kept choices (always JPEG XL, Toyz, Transparent) are
 `web/shared/browser-photo-options.js`, which Oddballz's camera
 uses too under its own names in the browser;

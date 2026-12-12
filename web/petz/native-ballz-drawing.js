@@ -2,6 +2,7 @@ import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
+import {withNativeTransparentPalette} from './native-palette-spans.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
@@ -78,6 +79,10 @@ export function createNativeBallzDrawing(world,beforeStacked){
   return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state));
  }
  function drawBallz(actor,ballz,destination,bounds,state){
+  if(world.nativeHexOptions?.enableTransparency)return withNativeTransparentPalette(world.global662cd8,()=>paintBallz(actor,ballz,destination,bounds,state));
+  return paintBallz(actor,ballz,destination,bounds,state);
+ }
+ function paintBallz(actor,ballz,destination,bounds,state){
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');

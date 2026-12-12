@@ -1245,21 +1245,22 @@ a bitmap of that name in `Resource\palettes`
 ([`paletteswapunit.pas`](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/paletteswapunit.pas),
 [`petzaunit.pas`](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
 `myloadlnz`); breeds that use it are distributed with their palette bitmap. The
-port reads the section from a player's breed file (its adult definition) and
-draws every pet of that breed with the 256 colours of the player's palette file
-of that name
+port checks the pet's saved adult LNZ first, then the breed's adult definition.
+In Options > Hex Options, choose a Default Palette for pets that name neither.
+Uncheck Enable Palette Swaps to ignore both names and the default. Unlock
+Palette independently uses an enabled `petz.bmp` for the base pet colours
 ([`native-pet-palettes.js`](../../../web/petz/native-pet-palettes.js)).
 
 | | PetzA (Petz 4 only, from its source) | The port |
 | --- | --- | --- |
 | Name | the line after `[Palette]`, looked up exactly among the palette files' names without their ending | the same |
 | File | any bitmap; only its 256 palette entries are used | an uncompressed 8-bit Windows bitmap with a 40-byte header and all 256 colours (the form of the game's own `\Art\palette.bmp`); only the colour table is read |
-| Unknown name, missing file | the game's palette | the same; `paletteFound` is false in the game's snapshot |
+| Unknown name, missing file | the game's palette | base pet colours. `paletteFound` reports whether the breed's named file is present |
 | Several pets | each its own palette at once (a palette number per pixel on a second surface) | each its own, beside shipped pets, in one frame |
 | Sprites a pet carries or wears | the game's palette | the game's palette (unit test; not watched in the game) |
-| Where the name lives | each pet's own LNZ; written into an adopted pet's LNZ | the breed file: every pet of that breed has the palette while the file is there; pet files are not changed, and a section in a pet's own file is not read |
-| Switch | "Enable palette swaps" | the palette file's check box in File > Local Files (Palettes): in use when a breed names a palette file the player added and its box is ticked; read at a start |
-| "Unlock palette", `petz.bmp` as the game's palette, "Default palette" | yes | no; a pet's palette is all 256 entries of its file |
+| Where the name lives | each pet's own LNZ; written into an adopted pet's LNZ | saved adult LNZ or breed file. Adoption does not add a new section |
+| Switch | "Enable palette swaps" | Enable Palette Swaps in Hex Options. The file must also be checked under Local Files > Palettes at startup |
+| "Unlock palette", `petz.bmp` as the game's palette, "Default palette" | yes | Hex Options. All 256 colours are available. Unlock Palette applies to pets only |
 
 The port can do this without a second surface because the original's drawing
 surfaces are 24-bit: one function draws a pet (`XBallz` draw, `459140`) and every
@@ -1274,8 +1275,8 @@ port.
 **Not supported.** Breeds with changed program code; Petz 3 breed files; breeds
 made from Pig or Bunny; texture bitmaps and LNZ files kept loose beside the breed
 file; LNZ text with bytes outside ASCII; a texture of the shared Rez files that no
-shipped breed uses; PetzA's other LNZ extensions (`[No Texture Rotate]`, textured
-irises, transparency). Breeding with a pet of an added breed has not been
+shipped breed uses; PetzA's `[No Texture Rotate]` quadrant selection. Hex Options can enable
+textured irises and transparency for palette index 253. Breeding with a pet of an added breed has not been
 exercised.
 
 Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.test.mjs`,
