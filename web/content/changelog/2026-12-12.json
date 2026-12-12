@@ -39,6 +39,10 @@
     {
       "type": "fix",
       "message": "Pet icons stay inside both Pick A Pet buttons in the Petz 4 Adoption Center."
+    },
+    {
+      "type": "fix",
+      "message": "Desert Lynx, Egyptian Mau, Honey Bear and Scottish Fold now play breed sounds that were missing during pickup, play and other reactions."
     }
   ]
 }

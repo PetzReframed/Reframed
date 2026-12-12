@@ -17,3 +17,20 @@ test('every other name is kept as it is, the same string, and nothing past an ex
  assert.equal(nativeCorrectedSoundName('sharedsnd\\all\\pbsuckl1.WAV\0left/over'),'sharedsnd\\all\\pbsuckl1.WAV\0left/over');
  for(const value of [null,undefined,7])assert.equal(nativeCorrectedSoundName(value),value);
 });
+
+test('cat voices resolve missing adult rows within their own sound folders',()=>{
+ for(const [breed,from,to] of [
+  ['dl','pick01','pick1'],['dl','pick02','pick2'],['dl','pick03','pick3'],
+  ['em','anggry07','angry07'],['hb','tbGRUNT0','tbGRUNT2'],['hb','tbGRUNT1','tbGRUNT3'],
+  ['sf','meow10','meowl0'],['sf','meowp0','meowl0'],['sf','meowp1','meowl2'],
+  ['sf','meowp2','meowl3'],['sf','meowp5','meowl4'],['sf','meowp6','meowl5'],
+  ['sf','meowp8','meowl0'],['sf','meowp9','meowl2'],
+ ]){
+  const prefix='ptzfiles\\cat\\'+breed+'\\sounds\\'+breed+'_';
+  assert.equal(nativeCorrectedSoundName(prefix+from+'.WAV\0tail'),prefix+to+'.WAV\0tail');
+ }
+ for(const file of ['ac\\sounds\\ac_kittenmeow00.wav','sharedsnd\\kitten\\ks_infant01.WAV',
+  'mod\\sounds\\sf_meowp0.wav','sf\\sounds\\sf_meowp0.wav.extra','sf\\sounds\\sf_meowl0.WAV']){
+  assert.equal(nativeCorrectedSoundName(file),file);
+ }
+});
