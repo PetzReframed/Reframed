@@ -173,7 +173,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                   and not look_at_user and gaze_target is None)
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
-                            include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live))
+                            include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
+                            # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
+                            # baby live: as prepared shapes its frames would add about fourteen times as much to the
+                            # page (babyz/live-drawing.md#the-size-of-the-pages).
+                            include_tickle=reach and (drawn_live or not live))
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -379,7 +383,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # baby_model imports this module, so it is imported here.
         from tools.babyz.baby_model import live_frames
         with suppress(AssetError):
-            live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")))
+            live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")),
+                                    tickle="tickle" in candidate.get("scripts", {}))
     live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []

@@ -20,7 +20,7 @@ from tools.babyz.baby_model import live_frames
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
                                         PICK_ACTIONS, TURNED_GROUPS, chair_frames, crawl_groups, frame_poses,
                                         held_motion_prefix, hold_groups, pick_groups, spin_groups, swat_groups,
-                                        walk_groups)
+                                        tickle_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -135,6 +135,59 @@ class TurnedFrameTests(unittest.TestCase):
             # Without the crawl a baby is never turned.
             crawl.return_value = []
             self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6"])
+
+
+def tickle_master():
+    """A master script with the tickle as the original's holds it: actions 686, 683 and 689 in states 69, 67 and 70,
+    each showing a frame, cue 24 and two more frames, and a transition from state 3 to each state and back."""
+    rows = {686: (69, 69, 0), 683: (67, 67, 0), 689: (70, 70, 0), 685: (3, 69, 1), 687: (69, 3, 1), 682: (3, 67, 1),
+            684: (67, 3, 1), 688: (3, 70, 1), 690: (70, 3, 1)}
+    scripts = {}
+    for index, (action_id, (_, _, transition)) in enumerate(rows.items()):
+        first = action_id * 10
+        scripts[index] = (script(index, ("frame", (first,))) if transition else
+                          script(index, ("frame", (first,)), ("cueCode1", (24,)), ("sequence2", (first + 1, first + 2))))
+    return SimpleNamespace(scripts=scripts, actions={
+        action_id: Action(action_id, start, end, (0, 0, transition), (index,))
+        for index, (action_id, (start, end, transition)) in enumerate(rows.items())})
+
+
+class TickleGroupTests(unittest.TestCase):
+    def test_each_tickle_action_plays_behind_the_transition_from_state_3_and_before_the_one_back(self):
+        master = tickle_master()
+        groups, actions = tickle_groups([("BABY", master)], master)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("tickle-686-", 69, 69, [6860, 6861, 6862]), ("tickle-3-69-", 3, 69, [6850]),
+                          ("tickle-69-3-", 69, 3, [6870]), ("tickle-683-", 67, 67, [6830, 6831, 6832]),
+                          ("tickle-3-67-", 3, 67, [6820]), ("tickle-67-3-", 67, 3, [6840]),
+                          ("tickle-689-", 70, 70, [6890, 6891, 6892]), ("tickle-3-70-", 3, 70, [6880]),
+                          ("tickle-70-3-", 70, 3, [6900])])
+        self.assertEqual(actions, {"686": "tickle-686-", "683": "tickle-683-", "689": "tickle-689-"})
+        # Cue 24, the movement sound's, sets its bit on the frame after it.
+        self.assertEqual([mask for _, mask, *_ in groups[0][3]], [0, 1 << 24, 0])
+        # A transition the scripts lack leaves the tickle out.
+        del master.actions[690]
+        self.assertEqual(tickle_groups([("BABY", master)], master), ([], {}))
+
+    def test_a_page_with_the_tickle_draws_its_frames_live_after_the_others(self):
+        with (patch("tools.babyz.baby_model.entry_animation",
+                    return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
+              patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]),
+              patch("tools.babyz.baby_model.turned_frames", return_value=[]),
+              patch("tools.babyz.baby_model.spin_frames", return_value=[]),
+              patch("tools.babyz.baby_model.tickle_frames", return_value=[9, 6, 2, 8]) as tickle,
+              patch("tools.babyz.baby_model.frame_poses",
+                    side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
+              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
+            self.assertEqual(live_frames(None, b"", [], tickle=True)["frames"],
+                             {str(number): f"pose {number}" for number in (5, 6, 9, 2, 8)})
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True, tickle=True)["frames"]),
+                             ["5", "6", "1", "2", "9", "8"])
+            # A page that does not ask for the tickle does not read its frames.
+            tickle.reset_mock()
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6", "1", "2"])
+            tickle.assert_not_called()
 
 
 def spin_master():

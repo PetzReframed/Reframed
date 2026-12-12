@@ -320,6 +320,14 @@ LAYERED_ACTIONS = (("bite", 343), ("chew", 341), ("swallow", 342))
 # A bite of a treat from the hand pushes action 344 on the layer in place of 343 (PushLayeredScript(344),
 # VA 0x5a0311, babyz/feeding.md#a-treat-from-the-hand).
 HAND_BITE = ("hand-bite", 344)
+# The tickle (babyz/autonomous-play.md#tickling): BabyStateTickling pushes action 686 for a touch in the region of the
+# head's ball 63, 683 for one in that of the diaper's balls and 689 for one in that of the feet's balls 59 and 60
+# (VA 0x5cdb47-0x5cdbd7, WhichRegionBeingPet at VA 0x5ce90d), each in a state of its own, which
+# BuildTransition reaches from the sitting state 3 and leaves for it. Each action's script shows its first frame, cue 24
+# and the rest. Otherwise the state pushes action 2, or action 46 or 64 in state 13, which the follow-up's and the
+# poop's groups play, and it giggles with the layered actions 21, 22, 24 and 26 (VA 0x5cd3c9-0x5cd41a).
+TICKLE_ACTIONS = {686: 69, 683: 67, 689: 70}
+TICKLE_GIGGLES = (21, 22, 24, 26)
 
 
 def layered_action(action_id, sources):
@@ -619,6 +627,17 @@ def hold_groups(sources, master, pick_scripts):
                                                        for action_id, prefix in DROP_ACTIONS.items()}})
 
 
+def tickle_groups(sources, master):
+    """The tickle's groups as chair_frames gives them, each action of TICKLE_ACTIONS with the transitions from state 3
+    to its state and back, and each action's group by action ID, or nothing when one of them stops before its end."""
+    rows = []
+    for action_id, state in TICKLE_ACTIONS.items():
+        rows += [(f"tickle-{action_id}-", action_id, state, state), (f"tickle-3-{state}-", None, 3, state),
+                 (f"tickle-{state}-3-", None, state, 3)]
+    groups = chair_frames(sources, master, rows)
+    return groups, ({str(action_id): f"tickle-{action_id}-" for action_id in TICKLE_ACTIONS} if groups else {})
+
+
 def _load_type_0_sources(module: PeFile, executable: bytes):
     """The baby's scripts for load type 0, BABY and its child script CU where the module holds it, and BABY."""
     specs = command_table(executable)
@@ -671,6 +690,13 @@ def turned_frames(module: PeFile, executable: bytes) -> list[int]:
     before its end."""
     sources, master = _load_type_0_sources(module, executable)
     groups = chair_frames(sources, master, TURNED_GROUPS)
+    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
+
+
+def tickle_frames(module: PeFile, executable: bytes) -> list[int]:
+    """The frames the tickle's groups show for load type 0 in their order and each once, or nothing when the tickle
+    does not play (tickle_groups)."""
+    groups, _ = tickle_groups(*_load_type_0_sources(module, executable))
     return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
 
 
@@ -822,7 +848,7 @@ def follow_up_groups(sources, master, follow_up):
 def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_type: int,
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
-                    include_crawl: bool = False) -> dict:
+                    include_crawl: bool = False, include_tickle: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1024,6 +1050,16 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         variants.update(cry_variants)
                                         candidate.setdefault("frameEvents", {}).update(cry_events)
                                         idle = idle + cry
+                                    # The tickle joins where the page asks for it, the follow-up plays action 46, the
+                                    # poop action 64 and the giggles are among the vocal actions, when all its groups
+                                    # play (babyz/autonomous-play.md#tickling).
+                                    tickle, tickle_actions = (
+                                        tickle_groups(sources, master) if include_tickle and "46" in variants
+                                        and "64" in sitting and all(str(action) in vocal for action in TICKLE_GIGGLES)
+                                        else ([], {}))
+                                    if tickle:
+                                        candidate["scripts"]["tickle"] = {"groups": tickle_actions}
+                                        idle = idle + tickle
                                     # The cry on the changing table joins where its groups, its metascripts and the
                                     # vocal actions 630 pushes are all there. A frame is picked up as the table's.
                                     table_scripts = (metascripts(sources, TABLE_CRY_METASCRIPTS)

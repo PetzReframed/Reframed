@@ -425,6 +425,92 @@ class RoomToyTests(unittest.TestCase):
                                 ("contact", 'playFoley(toySounds.plastic, "contact")')):
                 self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => {call});', html)
 
+    def test_family_room_hangs_its_cuckoo_clock_with_its_face_its_pendulum_and_its_walls(self):
+        (self.root / "Resource/Area/Family Room.env").write_bytes(resource_pe({
+            ("BMP", "FAMILYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "FAMILYROOM"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,
+                                                "lowest": [0] * 8}),
+            **{key: data for name, frames in FAMILY_ROOM.items() for key, data in filmstrip(name, frames).items()}})[0])
+        # The clock's groups in the order of the installed filmstrip, with a pendulum and a cuckoo of two frames each,
+        # and the face of each of the first five frames 14 places after it. Flag 2 starts a group and flag 4 ends it.
+        clock = filmstrip("CLOC_C1", (
+            ("GrabbedA", (0, 0, 8, 12), 40, 6), ("DroppedA", (0, 0, 8, 12), 41, 6), ("RestingA", (0, 2, 9, 11), 42, 6),
+            ("MountedA", (0, 0, 8, 12), 43, 6), ("HangingA", (0, 0, 8, 8), 44, 6),
+            ("TimeA", (2, 8, 6, 12), 45, 2), ("", (3, 8, 7, 12), 46, 4),
+            ("BirdA", (0, 0, 8, 8), 47, 2), ("", (0, 0, 8, 8), 48, 4),
+            *(("Pad", (0, 0, 1, 1), 49, 6),) * 5,
+            ("GrabbedB", (2, 2, 6, 6), 50, 6), ("DroppedB", (2, 2, 6, 6), 51, 6), ("RestingB", (2, 4, 6, 8), 52, 6),
+            ("MountedB", (2, 2, 6, 6), 53, 6), ("HangingB", (2, 3, 6, 7), 54, 6)))
+        names = ["cuckoo1", "ckhook1", "ckhook2", "ckhook3", "tick"]
+        rows = ["Sounds root path=.", *(f"{name}.wav" for name in names), ""]
+        clock["TXT", "SOUNDS_CLOC_C1"] = "\r\n".join(rows).encode()
+        for number, name in enumerate(names):
+            clock["WAV", name.upper()] = pcm_clip(bytes([number, 20]))
+        (self.toys / "Cuckoo Clock.toy").write_bytes(resource_pe(clock)[0])
+        # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
+                + ["unused.wav"] * 10 + [f"take{n}.wav" for n in (1, 2, 3)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            **{("WAV", f"WOOD{n}"): pcm_clip(bytes([n, 11])) for n in (1, 2, 3)},
+            **{("WAV", f"TAKE{n}"): pcm_clip(bytes([n, 12])) for n in (1, 2, 3)}})[0])
+        # Only the larger layout's first fill places the clock.
+        html, _ = self.page("Family Room")
+        self.assertNotIn('class="movable-toy"', html)
+        self.assertNotIn(room_browser.CLOCK_INSTRUCTIONS, html)
+        (self.root / "family-room.html").unlink()
+        html, drawn = self.page("Family Room", larger=True)
+        tags = Tags(html).tags
+        group, = [attrs for tag, attrs in tags if tag == "g" and attrs.get("data-toy-kind") == "cuckoo-clock"]
+        point, = [point for toy, point in ROOMS["Family Room"].larger if toy == "Cuckoo Clock"]
+        # SetDrawPoint centres HangingA, eight pixels square, on the first-fill point, and InitToyExtraCode gives the
+        # size 100.
+        self.assertEqual((group["id"], group["data-room"], group["role"], group["aria-label"], group["data-toy-size"],
+                          group["transform"]),
+                         ("family-room-cuckoo-clock", "Family Room", "button", "Cuckoo Clock", "100",
+                          f"translate({point[0] - 4} {point[1] - 4})"))
+        self.assertNotIn("Cuckoo Clock", drawn)
+        # A new clock rests on HangingA, the one frame shown, and each frame carries the face of the frame 14 places
+        # after it, or after HangingA for the cuckoo's frames.
+        frames = [(attrs["data-toy-frame"], attrs["data-face"], "display" in attrs)
+                  for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs]
+        self.assertEqual(frames, [("HangingA", "2,3,6,7", False), ("GrabbedA", "2,2,6,6", True),
+                                  ("DroppedA", "2,2,6,6", True), ("RestingA", "2,4,6,8", True),
+                                  ("MountedA", "2,2,6,6", True), ("BirdA", "2,3,6,7", True), ("BirdA", "2,3,6,7", True)])
+        # The path of the hands, empty until the clock's update draws it, comes before the pendulum's frames, which
+        # stay hidden and take no press.
+        marks = [(tag, attrs) for tag, attrs in tags if "data-clock-hands" in attrs or "data-clock-swing" in attrs]
+        self.assertEqual([(tag, attrs.get("d"), attrs.get("display")) for tag, attrs in marks],
+                         [("path", "", None), ("image", None, "none"), ("image", None, "none")])
+        self.assertEqual([(attrs["x"], attrs["y"], attrs["width"], attrs["height"]) for _, attrs in marks[1:]],
+                         [("2", "8", "4", "4"), ("3", "8", "4", "4")])
+        self.assertIn(".movable-toy [data-clock-swing] { pointer-events:none }", html)
+        # The scene names the room's walls, its region row 3, and no toy of its image, which this room has none of.
+        scene, = [attrs for tag, attrs in tags if tag == "div" and attrs.get("class") == "scene"]
+        self.assertEqual((scene["data-wall"], scene["data-wall-blockers"]),
+                         ("410,-100,760,102;761,-100,1023,265;857,266,1023,366", ""))
+        self.assertIn("Press the cuckoo clock and drag to carry it.", html)
+        self.assertIn(room_browser.CLOCK_INSTRUCTIONS + room_browser.WALL_INSTRUCTIONS, html)
+        # The clock's update comes after the module that binds the toys, once.
+        driver = (Path(__file__).resolve().parents[2] / "web/babyz/cuckoo-clock.mjs").read_text(encoding="utf-8")
+        self.assertEqual(html.count(f'<script type="module">{driver}</script>'), 1)
+        self.assertLess(html.index("export function bindMovableToys"),
+                        html.index(f'<script type="module">{driver}</script>'))
+        # Its own cuckoo, hooks and tick, and flavor 12's wooden pickups and drops (babyz/toys.md#the-cuckoo-clock).
+        sounds = json.loads(re.search(r'id="family-room-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"cuckooClock", "wood", "woodPickup"})
+        self.assertEqual({key: value for key, value in sounds["cuckooClock"].items() if key != "clips"},
+                         {"cuckoo": [0], "hook": [1, 2, 3], "tick": [4]})
+        self.assertEqual([len(sounds[bank]["clips"]) for bank in ("cuckooClock", "wood", "woodPickup")], [5, 3, 3])
+        for event, call in (("pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                            ("drop", 'playFoley(toySounds.wood, "contact")'),
+                            ("contact", 'playFoley(toySounds.wood, "contact")'),
+                            ("hook", 'playFoley(toySounds.cuckooClock, "hook")'),
+                            ("cuckoo", 'playFoley(toySounds.cuckooClock, "cuckoo", 0)'),
+                            ("tick", 'playFoley(toySounds.cuckooClock, "tick", 0)')):
+            self.assertIn(f'toyScene.addEventListener("babyz-cuckoo-clock-{event}", () => {call});', html)
+
     def test_clothes_closet_carries_its_rubber_ducky_with_its_own_squeaks(self):
         # The Clothes Closet's props, with the mirror's glass over the backdrop, and the Ducky with its hand's groups,
         # eight by eight pixels, and its own five squeaks.
@@ -671,7 +757,7 @@ class RoomToyTests(unittest.TestCase):
         tags = Tags(html).tags
         for kind, name in (("dogz-plush", "Dogz Plush"), ("catz-plush", "Catz Plush")):
             # Each model is hidden, keeps the Playroom's name and has the size 100 its InitToyExtraCode gives it, with
-            # the hand's groups and without the chewing group.
+            # the hand's groups and the chewing group its filmstrip names, which shows when the baby uses the plush.
             index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
                                      if tag[1].get("data-toy-kind") == kind)
             self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
@@ -679,7 +765,7 @@ class RoomToyTests(unittest.TestCase):
             self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
             start = html.index(f'id="playroom-{kind}"')
             self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
-                             ["RestingA", "GrabbedA", "DroppedA"])
+                             ["RestingA", "GrabbedA", "DroppedA", "ChewA"])
         # The closet shows the higher ID first, and each slot gives the hand a copy, which the closet takes back.
         self.assertIn('data-closet-item="dogz-plush" data-slot="0" data-entry="0" data-takes="dogz-plush"', html)
         self.assertIn('data-closet-item="catz-plush" data-slot="1" data-entry="1" data-takes="catz-plush"', html)
@@ -1033,10 +1119,11 @@ class RoomToyTests(unittest.TestCase):
                               group["data-toy-size"], group.get("data-gravity"), group["transform"]),
                              (f"back-yard-{kind}", "Back Yard", "button", name, size, gravity,
                               f"translate({point[0] - half} {point[1] - half})"))
-        # The Beach Ball's update shows only UsedG and UsedH of its rolling groups, and Host::FixZOrder draws it before
-        # the Duo Ball by the bottoms of their rectangles, 611 and 633. Neither is in the room's image.
+        # The Beach Ball's update shows only UsedG and UsedH of its rolling groups, and a use or a push shows UsedA.
+        # Host::FixZOrder draws it before the Duo Ball by the bottoms of their rectangles, 611 and 633. Neither is in
+        # the room's image.
         self.assertEqual([attrs["data-toy-frame"] for tag, attrs in tags if tag == "image" and "data-toy-frame" in attrs],
-                         ["RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedG", "UsedH",
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedG", "UsedG", "UsedH", "UsedA",
                           "RestingA", "GrabbedA", "DroppedA"])
         self.assertEqual(drawn, ["BACKYARD_DINO"])
         self.assertLess(html.index('id="back-yard-beach-ball"'), html.index('id="back-yard-duo-ball"'))

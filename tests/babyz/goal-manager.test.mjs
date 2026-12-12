@@ -652,3 +652,27 @@ test("the swat fails for a toy near the horizon or above the baby, and a failed 
   assert.equal(walking.active().id, -1);
   assert.deepEqual(above.words, []);
 });
+
+test("after a tickle a goal whose byte 0x15c is set is deleted, and any other starts its plan step again", () => {
+  // CleanUpAfterTickling (VA 0x5ced53, babyz/autonomous-play.md#tickling). Babble sets the byte: the goal is deleted
+  // and the next one drawn, whose plan starts in the same call. Word 28 is each Babble's phoneme.
+  const view = page({words: [28, 28]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 0, priority: 75});
+  goals.update();
+  view.calls.length = 0;
+  view.next.push({id: 0, priority: 75});
+  goals.afterTickling();
+  assert.deepEqual(view.calls, [["generate"], ["started", "babble"], ["playScript", 2]]);
+  assert.deepEqual(goalsOf(goals), [[0, 75, 1]]);
+  assert.deepEqual(view.words, []);
+  // HandleTickling runs only while goal processing is on, which a lift turns off.
+  assert.equal(goals.processing(), true);
+  goals.held();
+  assert.equal(goals.processing(), false);
+  // Without a goal the byte is clear: the plan step gets status 2 and the goals are updated, which draws one.
+  const empty = page();
+  const idle = createGoalManager(empty);
+  idle.afterTickling();
+  assert.deepEqual(empty.calls, [["generate"]]);
+});

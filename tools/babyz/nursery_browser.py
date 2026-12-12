@@ -275,7 +275,12 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100,
-                "Block Bucket": 100}
+                "Block Bucket": 100, "Cuckoo Clock": 100}
+# Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
+# a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
+# frame of TimeA, its pendulum, below a clock that hangs (Cuckoo Clock RVA 0x1670, babyz/toys.md#the-cuckoo-clock).
+CLOCK_FACE_STEP = 14
+CLOCK_HAND_COLOR = 0xF4
 # A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
 # \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
 # Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
@@ -319,6 +324,11 @@ TURNING_TOYS = {"Rattle": ("rattle", -64)}
 # (babyz/toys.md#the-roll-of-the-balls).
 BALLS = ("star-ball", "duo-ball")
 ROLLING_GROUPS = tuple(f"Used{letter}" for letter in "ABCDEFGH")
+# The groups a toy pushes when the baby that holds it uses it, beside those its page already shows: UsedA of
+# AlpoSprite::SetUsed (VA 0x642f7b) and the Chew groups of a plush's own SetUsed (Dogz Plush RVA 0x15c0, Catz Plush RVA
+# 0x15d0, babyz/toys.md#what-a-used-toy-does).
+USED_GROUPS = {"firetruck": ("UsedA",), "train": ("UsedA",), "plane": ("UsedA",), "beach-ball": ("UsedA",),
+               "dogz-plush": ("ChewA", "ChewB", "ChewC"), "catz-plush": ("ChewA", "ChewB", "ChewC")}
 # A bubble's size classes, 0 to 3, by the letter that ends the names of their groups (Sprite_Bubble's tables at VA
 # 0x7a5990 and 0x7a59a0, babyz/toys.md#the-bubble-machine).
 BUBBLE_CLASSES = "ABCD"
@@ -448,6 +458,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             **{f"{shade} Picture Frame": (f"{shade.lower()}-picture-frame", f"PICT_{shade[0]}1", None,
                                           ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
                for shade in ("Yellow", "Red", "Blue")},
+            # A new Cuckoo Clock rests on HangingA, which it comes to through MountedA, and one that fell on RestingA.
+            # The cuckoo comes out with BirdA (babyz/toys.md#the-cuckoo-clock).
+            "Cuckoo Clock": ("cuckoo-clock", "CLOC_C1", None,
+                             ("HangingA", "GrabbedA", "DroppedA", "RestingA", "MountedA", "BirdA")),
             # The Red Toy Car shows each group for the heading it faces, SW first, as its constructor sets it, and its
             # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
             # The Bubble Machine's update shows UsedA again and again (babyz/toys.md#the-bubble-machine).
@@ -476,6 +490,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
         # filmstrip lacks (GetCommentIndex below 0, VA 0x691e08, babyz/toys.md#the-roll-of-the-balls).
         groups += tuple(group for group in ROLLING_GROUPS if any(frame["name"] == group for frame in frames))
+    # A toy that the baby uses shows the UsedA group its filmstrip names, and a plush one of its Chew groups
+    # (babyz/toys.md#what-a-used-toy-does).
+    groups += tuple(group for group in USED_GROUPS.get(toy_id, ())
+                    if group not in groups and any(frame["name"] == group for frame in frames))
     rest = frames[named_frame(frames, name, groups[0])]
     dx, dy = centering_offset(rest, center)
     if placement is not None:
@@ -493,6 +511,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                     face = ' data-neutral=""'
                 elif group not in BLOCK_ROLLS:
                     continue
+            if toy_name == "Cuckoo Clock":
+                dial = frames[min(named_frame(frames, name, "HangingA"), start + index) + CLOCK_FACE_STEP]
+                face = f' data-face="{dial["left"]},{dial["top"]},{dial["right"]},{dial["bottom"]}"'
             w, h = frame["width"], frame["height"]
             pixels = [None] * (w * h)
             draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
@@ -502,6 +523,17 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}"{face} x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
+    if toy_name == "Cuckoo Clock":
+        # The hands, which the clock's update draws over the frame, and then the pendulum's frames, of which it shows
+        # one (web/babyz/cuckoo-clock.mjs).
+        images.append(f'<path data-clock-hands="" fill="{colors[CLOCK_HAND_COLOR]}" d=""/>')
+        for frame in filmstrip_group(frames, named_frame(frames, name, "TimeA")):
+            w, h = frame["width"], frame["height"]
+            pixels = [None] * (w * h)
+            draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+            src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+            images.append(f'<image data-clock-swing="" x="{frame["left"]}" y="{frame["top"]}" '
+                          f'width="{w}" height="{h}" href="{src}" display="none"/>')
     # A treat's model is named for its kind, whatever its class, and so is a block's.
     label = kind.capitalize() if toy_name in TREATS or toy_name in BLOCKS else toy_name
     return movable_toy_element(width, height, label, toy_id, instance, room, settings, dx, dy, images, hidden, kind)
@@ -693,6 +725,25 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         calls += [(f"{kind}-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
                   (f"{kind}-drop", 'playFoley(toySounds.wood, "contact")'),
                   (f"{kind}-contact", 'playFoley(toySounds.wood, "contact")')]
+    if "Cuckoo Clock" in names:
+        # The clock's own foley plays one of its three hooks for foley type 5, when it is hung, and its cuckoo for type
+        # 7, and passes the rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the wooden
+        # drop for a slow drop and a contact. Its update plays its tick each time the pendulum starts over. The update
+        # runs in a module of its own (Cuckoo Clock RVA 0x15f0, 0x1350, babyz/toys.md#the-cuckoo-clock).
+        cuckoo = PeFile(resources / "Toyz/Cuckoo Clock.toy")
+        sounds["cuckooClock"] = sound_bank(cuckoo, cuckoo, language, "SOUNDS_CLOC_C1", CLOCK_SOUNDS)
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        calls += [("cuckoo-clock-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  ("cuckoo-clock-drop", 'playFoley(toySounds.wood, "contact")'),
+                  ("cuckoo-clock-contact", 'playFoley(toySounds.wood, "contact")'),
+                  ("cuckoo-clock-hook", 'playFoley(toySounds.cuckooClock, "hook")'),
+                  ("cuckoo-clock-cuckoo", 'playFoley(toySounds.cuckooClock, "cuckoo", 0)'),
+                  ("cuckoo-clock-tick", 'playFoley(toySounds.cuckooClock, "tick", 0)')]
+        keeper = Path(__file__).resolve().parents[2] / "web/babyz/cuckoo-clock.mjs"
+        layer += f'\n<script type="module">{keeper.read_text(encoding="utf-8")}</script>'
     if "Sponge" in names:
         # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -1053,6 +1104,7 @@ p {{ margin:.4em 0 1em }}
 .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
+.movable-toy [data-clock-swing] {{ pointer-events:none }}
 .scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
@@ -1086,6 +1138,9 @@ CLOTH_DROP = range(16, 23)
 # 32 to 34 (VA 0x643abc-0x643aee, 0x643af3-0x643b25, 0x643b96-0x643bc8).
 WOOD_PICKUP = range(45, 48)
 WOOD_DROP = range(32, 35)
+# The Cuckoo Clock's own list: its cuckoo, its three hooks and its tick (Cuckoo Clock RVA 0x15f0, 0x1350,
+# babyz/toys.md#the-cuckoo-clock).
+CLOCK_SOUNDS = {"cuckoo": [0], "hook": range(1, 4), "tick": [4]}
 # The Floor Piano's play_key plays slot key - 1 of its own list (Floor Piano RVA 0x1840-0x1863,
 # babyz/toys.md#the-floor-piano).
 PIANO_SOUNDS = {"key": range(7)}

@@ -166,22 +166,49 @@ function heldBall() {
 }
 const at = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number);
 
-test("a ball the baby uses plays its slow drop and shows UsedA and its resting frame once the baby lets it go", () => {
+test("a ball the baby uses plays its slow drop and shows UsedA and its resting frame, one frame in each update", () => {
   const {toy, shown, sounds, advance, tell} = heldBall();
-  // AlpoSprite::SetUsed: the ball has no frame to come, so it takes UsedA and RestingA, and plays foley type 1.
+  // AlpoSprite::SetUsed: the ball has no frame to come, so it takes UsedA and RestingA, and plays foley type 1. A ball
+  // in the baby's hands is grabbed, so Sprite_Ball::RunUpdate only shows the next frame of its filmstrip.
   tell("babyz-toy-used");
-  assert.deepEqual([shown, sounds], [[], ["babyz-star-ball-drop"]]);
+  assert.deepEqual([shown, sounds], [["UsedA 0"], ["babyz-star-ball-drop"]]);
   // Used again with frames to come, it only plays the sound.
   tell("babyz-toy-used");
   assert.deepEqual(sounds, ["babyz-star-ball-drop", "babyz-star-ball-drop"]);
   // The event of another toy is not the ball's.
   tell("babyz-toy-used", {toy: "playroom-rattle"});
   assert.equal(sounds.length, 2);
-  // Let go, the ball falls and shows one of the frames in each update.
+  advance();
+  assert.deepEqual(shown, ["UsedA 0", "UsedA 1"]);
+  assert.deepEqual(at(toy), [100, 20]);
+  // Let go, the ball falls and its motion shows one of the frames left in each update.
   tell("babyz-toy-baby-drop");
-  for (let update = 0; update < 4; update++) advance();
+  advance();
+  advance();
   assert.deepEqual(shown, ["UsedA 0", "UsedA 1", "UsedA 2", "RestingA 0"]);
   assert.ok(at(toy)[1] > 20);
+});
+
+test("a ball the baby keeps holding shows every frame of its use, and a later use shows them again", () => {
+  const {shown, advance, tell} = heldBall();
+  tell("babyz-toy-used");
+  for (let update = 0; update < 6; update++) advance();
+  assert.deepEqual(shown, ["UsedA 0", "UsedA 1", "UsedA 2", "RestingA 0"]);
+  tell("babyz-toy-used");
+  assert.deepEqual(shown.slice(4), ["UsedA 0"]);
+});
+
+test("a ball let go where it lies keeps no frame to come, so the baby's next use shows its frames", () => {
+  const {toy, shown, advance, tell} = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);
+  // Pressed and let go on the floor: Sprite_Ball::RunUpdate drops the frames of a free ball that does not move.
+  toy.pointerdown({...HAND, clientX: 228, clientY: 244});
+  toy.pointerup({...HAND, clientX: 228, clientY: 244});
+  advance();
+  tell("babyz-toy-baby-hold");
+  shown.length = 0;
+  tell("babyz-toy-used");
+  advance();
+  assert.deepEqual(shown, ["UsedA 0", "UsedA 1"]);
 });
 
 test("a ball in the hand ignores the baby's use", () => {

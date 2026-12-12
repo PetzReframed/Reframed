@@ -881,6 +881,18 @@ export function createGoalManager(page) {
         update();
       } else if (slots[0].id !== -1) setPlanStepStatus(2);
     },
+    // Whether goal processing is on (byte +0x20), which HandleTickling tests (VA 0x55b5e3).
+    processing: () => processing,
+    afterTickling() {
+      // The goals' part of CleanUpAfterTickling (VA 0x5ced53, babyz/autonomous-play.md#tickling): an active goal whose
+      // byte 0x15c is clear has its plan step started again with status 2, and any other is deleted, slot 0 with it,
+      // and the goals are updated, which draws the next one.
+      if (!slots[0].ends) setPlanStepStatus(2);
+      else {
+        deleteGoal(0);
+        update();
+      }
+    },
     held() {
       // BabyStateHeld turns goal processing off (0x539ccb-0x539ce1). A baby lifted from a seat loses an active goal 12,
       // the high chair's, and one lifted from a ledge an active goal 15, the crib's, or 3, the changing table's
@@ -1029,7 +1041,8 @@ const BOTTLE_CONCEPT = 108;
 // (babyz/autonomous-play.md#walking-toward-a-toy), each named by the states it plays between, and those from the
 // pick-up's states 17 to 21 back to state 4 and to the swat's state 40 and back, and those of the play with a held
 // toy: from the pick-up's states to state 7, between it and states 9, 12, 14 and 59, and from states 7 and 9 back to
-// states 4 and 2 (babyz/toys.md#playing-with-the-toy).
+// states 4 and 2 (babyz/toys.md#playing-with-the-toy), and those from state 3 to the tickle's states 69, 67 and 70 and
+// back (babyz/autonomous-play.md#tickling).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
@@ -1039,7 +1052,21 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "pick-18-4-", "pick-19-4-", "pick-20-4-", "pick-21-4-", "swat-4-40-", "swat-40-4-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
-                     "hold-9-2-"];
+                     "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
+                     "tickle-70-3-"];
+// BabySprite::WhichRegionBeingPet (VA 0x5ce90d, babyz/autonomous-play.md#tickling): the petting region of a ball, by
+// the index table at VA 0x5ce99b. Region 1 holds the head's ball 63 and the ball at its top, 35, region 7 the diaper's
+// balls 66, 67 and 70 with ball 4, and region 3 the feet's balls 59 and 60 among its own.
+const PET_REGIONS = [
+  [3, [[0, 3], [5, 6], [59, 62], [64, 65], [71, 72], [102, 107]]],
+  [7, [[4, 4], [66, 67], [70, 70]]],
+  [1, [[7, 29], [35, 46], [63, 63], [68, 69], [73, 80], [82, 86], [96, 97], [110, 115]]],
+];
+export function petRegion(ball) {
+  // No ball gives region 0, and a ball of no list region 6.
+  if (ball < 0) return 0;
+  return PET_REGIONS.find(([, ranges]) => ranges.some(([low, high]) => ball >= low && ball <= high))?.[0] ?? 6;
+}
 // The balls the White Diaper restyles, by which a take-off finds it: its description's rows give balls 66, 67 and 70,
 // and ForceADiaperOnIfNeeded colours the same three (VA 0x5975d7, babyz/clothing.md#the-clothing-modules).
 const DIAPER_BALLS = [66, 67, 70];
@@ -1093,7 +1120,13 @@ export function createBabyState(doc, random, shown) {
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
-  return {ticks: 0, storedScripts: {}, voice, diaper: null};
+  // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
+  // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, which the reach's grab sets and only
+  // InitBabySprite clears (0x55ec98, 0x583df3), so the baby keeps it from room to room.
+  // `cryTouch` is byte 0x536c, which a touch of a crying baby sets, and `action` field 0x5420, the action the state
+  // plays, which the page starts at -1.
+  return {ticks: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false, cryTouch: false,
+          action: -1};
 }
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
@@ -1148,6 +1181,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     turn = 0;
     showTurn();
     Object.assign(rotation, {target: null, on: false});
+    // A baby that leaves the floor leaves the tickle's state too (leaveTickle).
+    leaveTickle();
     if (seat?.state === "suckle") {
       // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
       // bottle's foley.
@@ -1932,39 +1967,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (voice.soothed > 9 && cry.sub !== 4) cry.sub = 4;
     if (voice.tears.up) tearsWellUp(!cry.shed && percentChance(2) ? false : voice.tears.aim === 100);
     // The sound waits until no layered frame is left (0x52f0cf), which stops the tears' shedding, a percentChance of
-    // the sound chance passes and the last word lies at least 3 seconds back (0x52f10e-0x52f13c). A touch of the hand
-    // in the last 2 seconds (field 0x7454, 0x52f16a) would hurry the sub-stages; the page has no touch.
+    // the sound chance passes and the last word lies at least 3 seconds back (0x52f10e-0x52f13c). A touch of the hand,
+    // field 0x7454 less than 3 seconds back (0x52f16a), hurries the sub-stages (babyz/autonomous-play.md#tickling).
     if (layerLeft() > 0) return;
     cry.shed = false;
     if (!percentChance(cry.chance) || secondsSince(cry.wordAt) < 3) return;
+    const touched = secondsSince(baby.touchedAt) < 3;
     let sound = -1, eyes = 25;
     if (cry.sub === 0) {
-      // Action 112 once, and sub-stage 1 after 4 seconds (0x52f1a3-0x52f217).
+      // Action 112 once, and sub-stage 1 after 4 seconds or at a touch (0x52f1a3-0x52f217).
       if (cry.plays === 0) {
         pushLayered("112", 1);
         cry.plays++;
       }
-      if (secondsSince(cry.start) >= 4) Object.assign(cry, {sub: 1, plays: 0});
+      if (secondsSince(cry.start) >= 4 || touched) Object.assign(cry, {sub: 1, plays: 0});
     } else if (cry.sub === 1) {
-      // Action 112 at a chance of 10, and after more than one play a percentChance(50) moves to sub-stage 2 with sound
-      // 105 and the tears welling up (0x52f230-0x52f2a4).
+      // Action 112 at a chance of 10, and after more than one play a percentChance(50), or a touch, moves to sub-stage
+      // 2 with sound 105 and the tears welling up (0x52f230-0x52f2a4).
       sound = 112;
       cry.chance = 10;
-      if (cry.plays > 1 && percentChance(50)) {
+      if ((cry.plays > 1 && percentChance(50)) || touched) {
         Object.assign(cry, {sub: 2, sound: 105, plays: 0});
         eyes = 100;
         tearsWellUp(true);
       }
     } else if (cry.sub === 2) {
-      // Sound 105 or 107 becomes 106 at a percentChance(75). Otherwise, after more than one play, a percentChance(50)
-      // makes it 105 at a percentChance(80) and else 107, with tears shed and welling up. A sound that is then neither
+      // Sound 105 or 107 becomes 106 at a percentChance(75). Otherwise, after more than one play, a percentChance(50),
+      // or a touch, makes it 105 at a percentChance(80) and else 107, with tears shed and welling up. A sound that is then neither
       // 105 nor 107 becomes 106 at a percentChance(80) and else 112 (0x52f2b2-0x52f3cb). The chance is 25. Soothing in
       // the last 3 seconds moves to sub-stage 3, and otherwise a percentChance(5) to 3 or 1 at a percentChance(50).
       // From 20 seconds into the cry a percentChance(5) moves to sub-stage 4 (0x52f3e0-0x52f4b6).
       if ((cry.sound === 105 || cry.sound === 107) && percentChance(75)) {
         Object.assign(cry, {sound: 106, plays: 0});
         eyes = 50;
-      } else if (cry.plays > 1 && percentChance(50)) {
+      } else if ((cry.plays > 1 && percentChance(50)) || touched) {
         Object.assign(cry, {sound: percentChance(80) ? 105 : 107, plays: 0, shed: true});
         eyes = 100;
         tearsWellUp(true);
@@ -1976,8 +2012,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else if (percentChance(5)) Object.assign(cry, {sub: percentChance(50) ? 3 : 1, plays: 0});
       if (secondsSince(cry.start) > 19 && percentChance(5)) cry.sub = 4;
     } else if (cry.sub === 3) {
-      // No sound, and at a percentChance(1) sub-stage 2 at a percentChance(75), else 1 (0x52f4c5-0x52f514).
-      if (percentChance(1)) Object.assign(cry, {sub: percentChance(75) ? 2 : 1, plays: 0});
+      // No sound, and at a percentChance(1), or at a touch, sub-stage 2 at a percentChance(75), else 1
+      // (0x52f4c5-0x52f514).
+      if (percentChance(1) || touched) Object.assign(cry, {sub: percentChance(75) ? 2 : 1, plays: 0});
     } else {
       // Action 112 at a chance of 15, and the cry ends at a percentChance(30), or at a percentChance(90) once the
       // soothed count is above 9 (0x52f52d-0x52f581). Tears that aim at 100 then start to dry (0x52f58a-0x52f59d).
@@ -2153,6 +2190,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       seat.flavor = Number(seat.feeder.dataset.flavor);
       onFeeding?.("treat-eaten", {toy: seat.feeder.id});
       seat.feeder = null;
+      // This bite sets byte 0x51e5 (VA 0x5a04c7), as the reach's grab does
+      // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+      baby.tickleLock = true;
     }
     seat.queue = [];
     push("spoon-bite-");
@@ -2614,6 +2654,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function startSleep() {
     // Plan 35 takes the sleepy value and enters state 43 (VA 0x54d758, 0x575fe2, 0x52d0c6). Sleepy, BabyStateSleep is
     // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26).
+    leaveTickle();
     Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575});
     push("crib-sleep-tummy-");
     pop();
@@ -2680,6 +2721,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     turnedBack = false;
+    // PlayScript3 sets field 0x5420, the action the state plays, to -1 (VA 0x52ce11).
+    baby.action = -1;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
@@ -2696,10 +2739,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       playScript(action);
       return;
     }
+    // LookAroundAtToys1 keeps its action at field 0x5420 (VA 0x52c457).
+    baby.action = action;
     Object.assign(seat, {reach: null});
     endLocomotion();
     keepRest();
-    const toys = Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
+    const toys =Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
     seat.look = {action, toys, index: 0, count: 0};
     pushPlay(action);
     if (!toys.length) {
@@ -2805,6 +2850,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.play?.drop) letGo();
     seat.play = null;
     rotation.target = null;
+    // A state that starts ends the tickle too (leaveTickle).
+    leaveTickle();
   }
   function locomoteToCursor() {
     // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst): locomotion mode 11 with the turns
@@ -2815,6 +2862,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // play the spins, and the plan goes on at once.
     if (seat?.state !== "floor" || !spinsLive) return false;
     Object.assign(seat, {reach: null, look: null, play: null});
+    leaveTickle();
     keepRest();
     if ((baby.diaper?.status ?? 0) === 1) random();
     random();
@@ -2937,6 +2985,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // answers false where it cannot play the walk.
     if (seat?.state !== "floor" || !walksLive) return false;
     Object.assign(seat, {reach: null, look: null, play: null});
+    leaveTickle();
     keepRest();
     const dirty = (baby.diaper?.status ?? 0) === 1;
     if ((sit || (dirty && percentChance(50))) && !dirty && screenArea(drawPoint(drawRect())) === 1) {
@@ -3362,6 +3411,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // starts and pops there, and the state then runs its first update, whose pop is refused when the first one showed
     // a frame (BabySprite::RunUpdate, VA 0x588098, 0x5881df).
     const reach = seat.reach;
+    // States 49 and 30, the tickle and its end (tickleUpdate, mayEndUpdate).
+    if (seat.tickle) {
+      if (seat.tickle.state === 49) tickleUpdate();
+      else mayEndUpdate();
+      return;
+    }
     // States 36 and 47, the pick-up and the swat (pickUpdate, swatUpdate).
     if (seat.play) {
       if (seat.play.swat) swatUpdate();
@@ -3393,11 +3448,275 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // deletes it and draws the next goal, whose state pops in its entry, and state 40 returns without a pop of its own
     // (0x55e8a6-0x55edb0).
     if (reach.inReach && seat.script === 30 && ++reach.count >= 6 && handInToy(reach.toy)) {
+      // The grab sets byte 0x51e5 (VA 0x55ec98), which keeps the baby from being tickled from then on
+      // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+      baby.tickleLock = true;
       onFeeding?.("toy-fumble", {toy: reach.toy.id});
       goals.setPlanStepStatus(4);
       return;
     }
     reachPop(reach);
+  }
+  // The tickle (babyz/autonomous-play.md#tickling), where the pose view holds the groups of its actions 686, 683 and
+  // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to the Rag, the Towel, the Blue
+  // Brush and the Watering Can in the hand over it.
+  const tickles = scripts?.tickle;
+  const ticklePlays = Boolean(tickles) && Boolean(scripts.variants?.["46"]) && Boolean(scripts.frames?.["64"]);
+  // The cursor's location while the hand holds a toy with its button down: the pointer's point in the room and the
+  // toy it holds, which the release clears, with the update the hand last held it in. The keyboard's hand has no
+  // point, so it does not tickle.
+  let hand = null;
+  function trackHand(event) {
+    if (!ticklePlays || !scene.dataset?.heldToy || !event.isPrimary || !(event.buttons & 1)) return;
+    const room = pointerIn(event, roomPose.ownerSVGElement);
+    if (room) hand = {point: [Math.floor(room.x), Math.floor(room.y)], toy: scene.dataset.heldToy, downAt: baby.ticks};
+  }
+  const handDown = () => hand !== null && hand.toy !== null && hand.toy === scene.dataset?.heldToy;
+  // Sprite_WCan::IsPouringOnTopOfHead (VA 0x6ab548): the can's field 0x4540 names the baby, which its update clears
+  // and sets again for the baby under its water while it pours (Sprite_WCan::RunUpdate, VA 0x6aa9a8). The can's module
+  // tells each update what lies under the water and when the pour starts and ends (babyz/toys.md#the-watering-can).
+  let canPours = false, canOnBaby = false;
+  if (ticklePlays) {
+    scene.addEventListener("babyz-toy-pour", event => { canOnBaby = canPours && event.detail.under.includes(null); });
+    scene.addEventListener("babyz-watering-can-pour", () => { canPours = true; });
+    scene.addEventListener("babyz-watering-can-pour-end", () => { canPours = canOnBaby = false; });
+  }
+  // The tickling modes at field 0x529c, the last first (SetTicklingMode and GetTicklingModeHistory, slots +0x72c and
+  // +0x730), which InitTicklingModes clears (slot +0x71c).
+  let petModes = Array(40).fill(0);
+  const setPetMode = mode => { petModes = [mode, ...petModes.slice(0, 39)]; };
+  function petToy() {
+    // IsUserHoldingBrush (slot +0x4ec, VA 0x5da0f3): the hand holds a sprite of type 9, 58, 44 or 56, the Blue Brush,
+    // the Watering Can, the Rag or the Towel.
+    const toy = handDown() ? doc.getElementById(hand.toy) : null;
+    return toy && ["blue-brush", "watering-can", "rag", "towel"].includes(toy.dataset.toyKind) ? toy : null;
+  }
+  function petBall() {
+    // WhichBallBeingPet (slot +0x720, VA 0x5ce666), with the button down and one of those toys in the hand: universal
+    // ball 1, ball 63, for a can that pours on the baby, and otherwise the ball XBallz::HitTest finds at the cursor's
+    // location, if it lies below ball 120 and is neither 118 nor 119. The original also answers for an empty hand,
+    // whose press lifts the baby on the page, so the page leaves that out. Its test of the sprite at 0x7c905c, which
+    // was not identified, is left out too.
+    const toy = petToy();
+    if (!toy) return -1;
+    if (toy.dataset.toyKind === "watering-can" && canOnBaby) return 63;
+    const [x, y] = translation();
+    const ball = hitBabyBall(hitBalls(shownId()), hand.point[0] - x, hand.point[1] - y);
+    return ball < 120 && ball !== 118 && ball !== 119 ? ball : -1;
+  }
+  function brushesHead(toy) {
+    // Sprite_Brus::IsBrushingTopOfHead (VA 0x6970ec) as the brush's module reads it (babyz/toys.md#the-blue-brush):
+    // the brush's draw rectangle overlaps the baby's down to 20 rows above the point of ball 35.
+    const top = hitBalls(shownId()).find(([index]) => index === 35);
+    if (!top) return false;
+    const [left, up, right] = drawRect();
+    const bottom = translation()[1] + top[2] - 20;
+    const [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
+    return toyLeft < right && toyTop < bottom && toyRight > left && toyBottom > up;
+  }
+  function tickling() {
+    // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
+    // floor: the states of the crib, the high chair and the changing table ask CheckForScrubbingOrTickling instead
+    // (VA 0x5cb095), which the page leaves out. The tug count at 0x7458 and bytes 0x51e0 to 0x51e2 are taken as clear.
+    //
+    // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet
+    // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,
+    // the can only while it pours on the baby, the Rag and the Towel always (VA 0x55b78c-0x55b85f). The touch keeps
+    // the frame at 0x7454. A crying baby only sets byte 0x536c. Any other is rewarded and played with
+    // (HandleRewarded, GotPlayedWith), which the page leaves out, lets go of what it holds (DetachSprites(-1, 666)),
+    // clears the modes, keeps the rest of the shown action (ResetStack(0, 5)) and enters state 49 through
+    // PetRegionSwitch.
+    if (!ticklePlays) return;
+    // The shell keeps whether the button was down in this update and the three before it (g_ShlGlobals + 0x5f6).
+    if (handDown()) hand.downAt = baby.ticks;
+    if (seat.state !== "floor" || !goals.processing()) return;
+    const urgent =() => goals.slots.some(slot => slot.id !== -1 && slot.priority === 100);
+    if (!seat.tickle && !baby.cryTouch && !baby.tickleLock) {
+      const ball = petBall();
+      const toy = petToy();
+      const kind = toy?.dataset.toyKind;
+      if (ball !== -1 && !urgent() && (kind !== "blue-brush" || brushesHead(toy)) &&
+          (kind !== "watering-can" || canOnBaby)) {
+        baby.touchedAt = baby.ticks;
+        if (!voice?.cry) {
+          letGo();
+          petModes = Array(40).fill(0);
+          keepRest();
+          petRegionSwitch();
+          return;
+        }
+        baby.cryTouch = true;
+      }
+    }
+    if (!seat.tickle && !baby.cryTouch) return;
+    // A tickled baby, or one touched while it cried: a goal at priority 100 ends the tickle (CleanUpAfterTickling).
+    // Otherwise UpdateTicklingCursor (slot +0x74c, VA 0x5cee54) runs for an empty hand or one of the four toys, and
+    // does nothing while the hand holds one of them. For an empty hand, whose cursor the page takes as at rest and
+    // which pets no region on the page, it clears byte 0x536c, and when that byte is clear it keeps the frame of the
+    // touch. Its cursor animations are left out.
+    if (urgent() && !baby.cryTouch) {
+      cleanUpAfterTickling();
+      return;
+    }
+    if (scene.dataset?.heldToy) return;
+    if (baby.cryTouch) baby.cryTouch = false;
+    else baby.touchedAt = baby.ticks;
+  }
+  function leaveTickle(next = 0) {
+    // The exit of state 49 (BabyStateTickling::Execute, VA 0x5ccda3) frees the baby's mood and talk, removes the
+    // state's emotion and, unless state 30 follows, adds another for rand2(4, 10) seconds, of which the page makes
+    // the draw. State 30's exit removes its emotion and looks forward.
+    const tickle = seat?.tickle;
+    if (!tickle) return;
+    seat.tickle = null;
+    if (tickle.state !== 49) return;
+    goals.free.talk = true;
+    if (next !== 30) rand2(4, 10, random);
+  }
+  function petRegionSwitch() {
+    // PetRegionSwitch (slot +0x728, VA 0x5ceb52) sets tickling mode 2, or 3 for a baby in state 49 whose byte 0x5365
+    // is set, which no routine sets, and enters state 49. Its entry clears byte 0x7568, the cursor's point at 0x5354
+    // and the two counts, draws once, looks at the player, takes the baby's freedom of mood and talk, adds an emotion
+    // of strength rand2(25, 75) and takes the action of core pose 0 nearest the script state, or action 2 when that
+    // is neither 1 nor 2. The page keeps no emotions, draws no looks or eyes, and plays action 2 whatever the state:
+    // it holds actions 46 and 64, which follow action 2, and not 43 and 60, which follow action 1. The state's first
+    // update runs in the same call.
+    setPetMode(2);
+    leaveTickle(49);
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    seat.tickle = {state: 49, count: 0, played: 0, point: null, entry: 0};
+    turnedBack = false;
+    random();
+    goals.free.talk = false;
+    rand2(25, 75, random);
+    tickleUpdate();
+  }
+  function cursorMovement(tickle) {
+    // GetCursorMovement (slot +0x73c, VA 0x5cea10): 1 while the point at 0x5354 is not set, and otherwise the rounded
+    // distance from it to the cursor's location.
+    if (!tickle.point) return 1;
+    return Math.round(Math.hypot(hand.point[0] - tickle.point[0], hand.point[1] - tickle.point[1]));
+  }
+  function userStopped(moved) {
+    // HasUserStoppedTickling (slot +0x740, VA 0x5cebc2): false only for a cursor that moved, or a hand that holds one
+    // of the four toys, inside the baby's draw rectangle grown by 10 on each side, left and top edges included, with
+    // the button down in one of the last four updates.
+    if (!hand || (moved === 0 && !petToy())) return true;
+    const [left, top, right, bottom] = drawRect();
+    const [x, y] = hand.point;
+    return !(x >= left - 10 && x < right + 10 && y >= top - 10 && y < bottom + 10 && baby.ticks - hand.downAt < 4);
+  }
+  function moreIntimate() {
+    // IsPetGettingMoreIntimate (slot +0x734, VA 0x5ce4d7): when the last MapTraitToRange(1, 10, 6) modes are the
+    // same, 8 at the trait's value of 50 that the page takes (TRAIT_ZERO), a percentChance(15) in mode 2.
+    return petModes.slice(0, 8).every(mode => mode === petModes[0]) && percentChance(15);
+  }
+  function tickleUpdate() {
+    // State 49's update (BabyStateTickling::Execute, VA 0x5ccda3). It pops, and a refused pop ends it. Each update
+    // counts (0x7618). While the button is down the baby draws whether it is tired, a percent below twice
+    // GetTiredLevel (VA 0x59872f), the larger of four times what the energy lacks to 25 and brain value 3, draws for
+    // a look and for its eyes, which the page does not draw, and giggles at a percent draw below 50 while field 0x5420
+    // is neither 1 nor 2 and no layered frame is left: action 26 at a percent draw below 40 and else
+    // PickFrom3(24, 22, 21) for a baby that is not tired, PickFrom4(24, 22, 21, 21) for a tired one (VA 0x4f8f9b,
+    // 0x4f8fdb), each with a count of 1. The word of concept 33 it may say instead needs byte 0x9545c of the baby's
+    // record, which the page takes as clear.
+    //
+    // With fewer than 5 frames queued and byte 0x7568 set, the cursor's location becomes the point at 0x5354 and the
+    // byte is cleared. Event 27 goes to every other baby in the first update and at a percent draw below 1 after it:
+    // the page has one baby and makes the draw.
+    const tickle = seat.tickle;
+    const done = popFloor();
+    if (done === null) return;
+    tickle.count++;
+    if (handDown()) {
+      const tired = percentChance(Math.min(2 * Math.max(4 * Math.max(0, 25 - energy()), brain3()), 100));
+      if (percentChance(5)) percentChance(80);
+      if (percentChance(5)) random();
+      if (baby.action !== 2 && baby.action !== 1 && percentChance(50) && layerLeft() < 1) {
+        if (tired) pushLayered(String([24, 22, 21, 21][(random() >> 2) % 4]), 1);
+        else if (percentChance(40)) pushLayered("26", 1);
+        else pushLayered(String([24, 22, 21][(random() >> 2) % 3]), 1);
+      }
+    }
+    if (seat.queue.length < 5 && turnedBack && hand) {
+      tickle.point = [...hand.point];
+      turnedBack = false;
+    }
+    if (tickle.count !== 1) random();
+    if (!done) return;
+    // A pop that finds the queue at its end (VA 0x5cd9e5-0x5cdd0e). In mode 2 a percent draw below 30 with the hand
+    // in region 3 enters the state again. A hand that stopped (userStopped) enters state 30 at a percent draw below
+    // 20. Otherwise byte 0x7568 is set, the mode is kept, or the baby looks forward as the petting gets more intimate,
+    // and a hand that holds one of the four toys sets mode 2. Then the baby pushes an action by the region the hand
+    // pets: the core pose's for no region, action 686 for region 1, 683 for region 7 and 689 for region 3, each at a
+    // percent draw below 80, and otherwise the core pose's at a percent draw below 10 and else action 46 for a cursor
+    // that moved less than 10 pixels and action 64 for one that moved more, which field 0x5420 keeps. After those a
+    // percent draw below 5 draws the core pose again, 1 or 2, of which the page makes the draws. The count of actions
+    // rises (0x7564) and the state pops.
+    const moved = cursorMovement(tickle);
+    const region = petRegion(petBall());
+    if (petModes[0] === 2 && percentChance(30) && region > 2 && region < 6) {
+      petRegionSwitch();
+      return;
+    }
+    const stopped = userStopped(moved);
+    if (stopped && percentChance(20)) {
+      // State 30's entry keeps the mode at 0x535c, looks at the player, draws for its eyes and adds an emotion of
+      // strength rand2(25, 75) (BabyStateMayEndTickling::Execute, VA 0x5cdd6d). Its update runs in the same call.
+      leaveTickle(30);
+      seat.tickle = {...tickle, state: 30, entry: petModes[0]};
+      random();
+      rand2(25, 75, random);
+      mayEndUpdate();
+      return;
+    }
+    turnedBack = true;
+    if (!moreIntimate() || stopped) setPetMode(petModes[0]);
+    if (petToy()) setPetMode(2);
+    if (region === 0) pushPlay(2);
+    else if (region === 1 && percentChance(80)) push(tickles.groups["686"]);
+    else if (region === 7 && percentChance(80)) push(tickles.groups["683"]);
+    else if (region === 3 && percentChance(80)) push(tickles.groups["689"]);
+    else {
+      baby.action = percentChance(10) ? 2 : moved < 10 ? 46 : 64;
+      pushPlay(baby.action);
+      if (percentChance(5)) percentChance(50);
+    }
+    tickle.played++;
+    popFloor();
+  }
+  function mayEndUpdate() {
+    // State 30's update (VA 0x5cdd6d). It pops, and a refused pop ends it. Every other update draws once. At a pop
+    // that finds the queue at its end, a hand that pets a region with the button down, after the cursor moved from
+    // the point at 0x5354, enters state 49 again. Otherwise a mode below 2 ends the tickle (cleanUpAfterTickling).
+    // Any other mode drops by one at a percent draw below 37, or for a mode other than 2 at one below 75 first, and
+    // the baby pushes its core pose's action for a state entered in mode 2 to 6 and pops. Without the point the
+    // movement counts as 0.
+    const tickle = seat.tickle;
+    const done = popFloor();
+    if (done === null) return;
+    random();
+    if (!done) return;
+    const moved = tickle.point ? cursorMovement(tickle) : 0;
+    if (petRegion(petBall()) !== 0 && moved !== 0 && handDown()) {
+      petRegionSwitch();
+      return;
+    }
+    const mode = petModes[0];
+    if (mode < 2) {
+      cleanUpAfterTickling();
+      return;
+    }
+    if ((mode !== 2 && percentChance(75)) || percentChance(37)) setPetMode(mode - 1);
+    if (tickle.entry >= 2 && tickle.entry <= 6) pushPlay(2);
+    popFloor();
+  }
+  function cleanUpAfterTickling() {
+    // CleanUpAfterTickling (slot +0x744, VA 0x5ced53) returns the cursor, the eyelids and the look, which the page
+    // does not draw, and hands the baby back to its goals (afterTickling). The state the next goal's plan starts
+    // ends state 30.
+    goals.afterTickling();
   }
   // The poop and the diaper (babyz/autonomous-play.md#poop-on-the-pages), where the pose view holds plan 28's
   // metascripts. The baby's diaper keeps its status, 0 clean or 1 dirty, the time in seconds it got dirty, the poop
@@ -3526,6 +3845,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     advanceLayer();
     offer();
     environment();
+    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms (calls at VA 0x588098, 0x58812e,
+    // 0x58814c).
+    tickling();
     biorhythms();
     goals.update();
     if (seat.state === "drop") {
@@ -3648,6 +3970,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return point.matrixTransform(transform.inverse());
   }
   function moveHeld(event) {
+    trackHand(event);
     if (event.pointerId !== heldPointer) return;
     lastPointer = event;
     const room = pointerIn(event, roomPose.ownerSVGElement);
@@ -3657,6 +3980,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("transform", `translate(${Math.floor(room.x)-cx} ${Math.floor(room.y)-cy})`);
   }
   scene.addEventListener("pointerdown", event => {
+    trackHand(event);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
     // on the diaper genie is the genie's (diaper-genie.mjs).
     if (heldPointer !== null || scene.dataset?.heldToy || !event.isPrimary || event.button !== 0 ||
@@ -3817,6 +4141,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   });
   scene.addEventListener("pointermove", moveHeld);
   function release(event) {
+    // A pointer that ends no longer holds a toy over the baby (trackHand).
+    if (hand && event.isPrimary !== false) hand.toy = null;
     if (event.pointerId !== heldPointer) return;
     if (heldTimer !== null) clock.clearTimeout(heldTimer);
     heldTimer = null;
@@ -3905,8 +4231,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.setProcessing(true);
     goals.begin(8, 99);
     horizonPush = true;
+    // InitBabySprite clears byte 0x51e5 (VA 0x583df5).
+    baby.tickleLock = false;
   }
-  const binding = {stop: stopDescent, arrive, staysBehind, resume, entered, restart, hear: hearWord};
+  const binding ={stop: stopDescent, arrive, staysBehind, resume, entered, restart, hear: hearWord};
   return binding;
 }
 

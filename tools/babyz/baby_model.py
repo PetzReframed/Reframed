@@ -24,7 +24,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
 from server.petz.textures import indexed_bitmap
 from tools.babyz.doll_model import model_ball, model_line
 from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, hold_frames, play_frames,
-                                        spin_frames, turned_frames, walk_frames)
+                                        spin_frames, tickle_frames, turned_frames, walk_frames)
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
@@ -131,7 +131,8 @@ def baby_model(game_dir: Path, colors: list[str]) -> dict:
     return {**form, "entry": {"action": entry["action"], "frame": candidate["frames"][0]}, "frame": first["frame"]}
 
 
-def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: bool = False) -> dict:
+def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: bool = False,
+                tickle: bool = False) -> dict:
     """The form of the frames the pages draw live, in the palette `colors`: those of the first script of the sitting
     action 2, which a fresh baby enters with and the idle goal, the babble and the crib's sitting group play again. The
     baby's master script holds the action for every load type. With `crawl` they include the frames of the idle goal's
@@ -140,7 +141,9 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
     those of the spins that turn it in place, actions 363 and 364 (babyz/autonomous-play.md#turning-in-place), and
     those of the walk toward a toy, action 432 and the transitions to its state 26 and back
     (babyz/autonomous-play.md#walking-toward-a-toy), those of the pick-up and the swat that follow the walk and those
-    the baby plays with the toy in its hands and puts it down with (babyz/toys.md#playing-with-the-toy)."""
+    the baby plays with the toy in its hands and puts it down with (babyz/toys.md#playing-with-the-toy). With `tickle`
+    they include the frames of the tickle's actions 686, 683 and 689 and of the transitions to their states and back
+    (babyz/autonomous-play.md#tickling)."""
     entry = entry_animation(module, executable, 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
     numbers, poses = list(candidate["frames"]), list(candidate["poses"])
@@ -153,6 +156,10 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
         hold = hold_frames(module, executable) if play else []
         added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play, *hold])
                  if number not in numbers]
+        numbers += added
+        poses += frame_poses(module, added)
+    if tickle:
+        added = [number for number in tickle_frames(module, executable) if number not in numbers]
         numbers += added
         poses += frame_poses(module, added)
     form, frames = baby_form(module, colors, poses)

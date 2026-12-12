@@ -1,0 +1,133 @@
+// What a toy does when the baby that holds it uses it (web/babyz/intercom.mjs, babyz/toys.md#what-a-used-toy-does):
+// AlpoSprite::SetUsed pushes UsedA or DroppedA and then RestingA and plays a slow drop, a plush pushes one of its Chew
+// groups, the Rubber Ducky squeaks, the Rag only sounds, and the Blue Brush and the Medicine Bottle answer nothing.
+// The balls' answer is in ball-roll.test.mjs and the pillows' in pillows.test.mjs.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
+
+const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 228, clientY: 110};
+const A = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 2]];
+
+// A toy of `kind` with the authored `groups`, each frame 36 pixels square, in a 256 by 240 room over four 64-pixel
+// floor columns, which the baby holds at (100, 20). `draws` are the values of (rand() >> 2) the toy takes, in order.
+// `shown` lists each frame the module shows, as its group and its place in it, and `sounds` the events of the toy.
+function heldToy(kind, groups, draws = []) {
+  const timers = new Set(), shown = [], sounds = [], heard = {};
+  const clock = {
+    Math: {random: () => (draws.shift() ?? 0) * 4 / 32768}, performance: {now: () => 1000},
+    addEventListener() {},
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
+  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
+    getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key] ?? null,
+    setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },
+  }))]));
+  const id = "playroom-" + kind;
+  const toy = {
+    id, dataset: {toyKind: kind, room: "Playroom"}, transform: "translate(100 20)",
+    ownerDocument: {addEventListener(type, fn) { (heard[type] ??= []).push(fn); }}, closest: () => scene,
+    ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+                      createSVGPoint: () => ({matrixTransform() { return this; }})},
+    querySelectorAll: selector => frames[selector.split('"')[1]] ?? [],
+    setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
+    setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
+    addEventListener(type, fn) { this[type] = fn; },
+  };
+  bindNurseryToy(toy, clock);
+  const tell = (type, detail = {}) => {
+    for (const fn of heard[type] ?? []) fn({type, detail: {toy: id, ...detail}});
+  };
+  // One update: every timer that is due runs once.
+  const advance = () => {
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  };
+  tell("babyz-toy-baby-hold");
+  shown.length = sounds.length = 0;
+  return {toy, shown, sounds, draws, advance, use: () => tell("babyz-toy-used"), tell};
+}
+
+test("a toy without UsedA shows DroppedA and then RestingA, one frame in each update, and plays its slow drop", () => {
+  // The Firetruck draws its friction and its bounce when it is bound.
+  const {shown, sounds, advance, use, tell} = heldToy("firetruck", A, [0, 0]);
+  use();
+  assert.deepEqual([shown, sounds], [["DroppedA 0"], ["babyz-firetruck-drop"]]);
+  // With a frame to come the toy pushes nothing more and plays the sound again.
+  use();
+  assert.deepEqual([shown, sounds], [["DroppedA 0"], ["babyz-firetruck-drop", "babyz-firetruck-drop"]]);
+  // The event of another toy is not this toy's.
+  tell("babyz-toy-used", {toy: "playroom-train"});
+  assert.equal(sounds.length, 2);
+  for (let update = 0; update < 4; update++) advance();
+  assert.deepEqual(shown, ["DroppedA 0", "DroppedA 1", "RestingA 0"]);
+  // Once the frames are shown, a use pushes them again.
+  use();
+  assert.deepEqual(shown.slice(3), ["DroppedA 0"]);
+});
+
+test("a toy whose filmstrip names UsedA shows UsedA in place of DroppedA", () => {
+  const {shown, sounds, advance, use} = heldToy("train", [...A, ["UsedA", 2]], [0, 0]);
+  use();
+  for (let update = 0; update < 4; update++) advance();
+  assert.deepEqual([shown, sounds], [["UsedA 0", "UsedA 1", "RestingA 0"], ["babyz-train-drop"]]);
+});
+
+test("a toy with neither group only plays its slow drop", () => {
+  const {shown, sounds, advance, use} = heldToy("train", [["RestingA", 1], ["GrabbedA", 1]], [0, 0]);
+  use();
+  advance();
+  assert.deepEqual([shown, sounds], [[], ["babyz-train-drop"]]);
+});
+
+test("a plush shows the Chew group its draw names, without a resting frame after it, and plays its slow drop", () => {
+  for (const kind of ["dogz-plush", "catz-plush"]) {
+    const groups = [...A, ["ChewA", 2], ["ChewB", 2], ["ChewC", 3]];
+    // Friction and bounce, then for each use the group, (rand() >> 2) % 3, where no frame is to come, and the chance
+    // of the plush's own recording, which 50 of 100 leaves out.
+    const {shown, sounds, draws, advance, use} = heldToy(kind, groups, [0, 0, 1, 50, 50, 2, 50, 0, 50]);
+    use();
+    assert.deepEqual([shown, sounds], [["ChewB 0"], [`babyz-${kind}-drop`]]);
+    // A use with a frame to come draws no group.
+    use();
+    assert.equal(draws.length, 4);
+    for (let update = 0; update < 3; update++) advance();
+    assert.deepEqual(shown, ["ChewB 0", "ChewB 1"]);
+    use();
+    for (let update = 0; update < 4; update++) advance();
+    assert.deepEqual(shown.slice(2), ["ChewC 0", "ChewC 1", "ChewC 2"]);
+    use();
+    assert.deepEqual(shown.slice(5), ["ChewA 0"]);
+    assert.equal(draws.length, 0);
+    assert.deepEqual(sounds, Array(4).fill(`babyz-${kind}-drop`));
+  }
+});
+
+test("the Rubber Ducky squeaks and shows no frame, and the Rag and the Towel only play their slow drop", () => {
+  for (const kind of ["ducky", "rag", "towel"]) {
+    const {shown, sounds, advance, use} = heldToy(kind, [...A, ["UsedA", 2], ["Scrubbing", 2]], [0, 0]);
+    use();
+    advance();
+    assert.deepEqual([shown, sounds], [[], [`babyz-${kind}-drop`]], kind);
+  }
+});
+
+test("the Blue Brush and the Medicine Bottle answer a use with no frame and no sound", () => {
+  const capOn = [["RestingCapOn", 1], ["GrabbedCapOn", 1], ["DroppedCapOn", 2], ["UsedA", 2]];
+  for (const [kind, groups] of [["blue-brush", [...A, ["UsedA", 2]]], ["medicine-bottle", capOn]]) {
+    const {shown, sounds, advance, use} = heldToy(kind, groups, [0, 0]);
+    use();
+    advance();
+    assert.deepEqual([shown, sounds], [[], []], kind);
+  }
+});
+
+test("a toy the hand has taken from the baby ignores the baby's use", () => {
+  const {toy, shown, sounds, use} = heldToy("firetruck", A, [0, 0]);
+  toy.pointerdown(HAND);
+  shown.length = sounds.length = 0;
+  use();
+  assert.deepEqual([shown, sounds], [[], []]);
+});

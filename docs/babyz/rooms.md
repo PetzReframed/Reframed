@@ -201,7 +201,7 @@ A goal is the goal's index in the registry ([the registered goals](autonomous-pl
 
 The Clothes Closet's second row 11 rectangle (RVA `0x2a3a–0x2a6b`) has its top below its bottom, so a half-open containment test never matches it.
 
-A picture frame hangs only where row 3 covers it: `Sprite_Pict::RunClicksDropped` asks the room for that row (VA `0x6a30cf`). The Attic fills no row 3, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](toys.md#the-yellow-red-and-blue-picture-frame)).
+A picture frame hangs only where row 3 covers it: `Sprite_Pict::RunClicksDropped` asks the room for that row (VA `0x6a30cf`). The Attic fills no row 3, so a frame let go there falls ([the Yellow, Red and Blue Picture Frame](toys.md#the-yellow-red-and-blue-picture-frame)). A Cuckoo Clock hangs by the same row, which the Family Room's page writes on its scene ([the Cuckoo Clock](toys.md#the-cuckoo-clock)).
 
 A seed sprouts only where row 2 covers its draw point: `Sprite_Seed::RunAlways` asks the room for that row (VA `0x6a8b7b`). Only the Back Yard fills row 2, so a seed grows in no other room ([the seed boxes and their seeds](toys.md#the-seed-boxes-and-their-seeds)).
 
@@ -297,7 +297,7 @@ The Clothes Closet's medicine cabinet is a closet behind doors. `Area_ClothesClo
 - **Back Yard and Family Room.** Their tall ledges. A baby let go over one takes the ordinary drop ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The Clothes Closet's changing table is played ([the changing table on the pages](clothing.md#the-changing-table-on-the-pages)).
 - **Back Yard.** The bunny, which `RunUpdate` can create after the room is entered (see [Back Yard bunny](#props-built-on-entry)), and the outdoor recordings.
 - **Clothes Closet.** Taking clothes out of the closets. The Intercom of the medicine cabinet, the Thermometer's reading, the Medicine Bottle's dropper and what the baby does when it is wiped or brushed ([the medicine cabinet](#the-medicine-cabinet)). The reflection of the baby, which the page draws above the room, and of anything that moves.
-- **Family Room.** The clock's face, which `Sprite_Cloc::DrawFace` draws from the time of day after the frame (VA `0x6983ae`), and the `TimeA` frame that the clock module's `Draw` adds from a counter at field `0x453c` (Cuckoo Clock RVA `0x1690–0x16c2`). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The lit fire. The sofa filmstrip, whose user is not established.
+- **Family Room.** In the room's picture the clock shows neither its hands nor its pendulum. The room's page draws both ([the Cuckoo Clock](toys.md#the-cuckoo-clock)). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The lit fire. The sofa filmstrip, whose user is not established.
 
 ## Travel
 

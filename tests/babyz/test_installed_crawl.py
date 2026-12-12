@@ -29,7 +29,8 @@ from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, liv
 from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_frames, crawl_groups,
                                         frame_poses, hold_frames, hold_groups, metascripts,
                                         pick_groups, play_frames, spin_frames, spin_groups, swat_groups,
-                                        transition_action, turned_frames, walk_frames, walk_groups)
+                                        tickle_frames, tickle_groups, transition_action, turned_frames, walk_frames,
+                                        walk_groups)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import rotation_coefficients
@@ -136,6 +137,52 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual([sum(1 for _, mask, *_ in frames if mask == 1 << 24) for *_, frames in groups], [1, 1, 1, 1])
         self.assertEqual(crawl_frames(self.module, self.executable),
                          [*range(1123, 1130), *range(670, 696), *range(743, 752)])
+
+    def test_the_tickle_plays_actions_686_683_and_689_behind_the_transitions_from_state_3(self):
+        # BabyStateTickling pushes action 686, 683 or 689 by the region the hand touches (VA 0x5cdb47-0x5cdbd7).
+        # Transitions 685, 682 and 688 lead from state 3 to their states 69, 67 and 70, and
+        # 687, 684 and 690 back.
+        groups, actions = tickle_groups(*self.sources())
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("tickle-686-", 69, 69, list(range(7277, 7295))),
+                          ("tickle-3-69-", 3, 69, list(range(7268, 7277))),
+                          ("tickle-69-3-", 69, 3, list(range(7295, 7304))),
+                          ("tickle-683-", 67, 67, list(range(7249, 7260))),
+                          ("tickle-3-67-", 3, 67, list(range(7242, 7249))),
+                          ("tickle-67-3-", 67, 3, list(range(7260, 7268))),
+                          ("tickle-689-", 70, 70, list(range(7313, 7324))),
+                          ("tickle-3-70-", 3, 70, list(range(7304, 7313))),
+                          ("tickle-70-3-", 70, 3, list(range(7324, 7335)))])
+        self.assertEqual(actions, {"686": "tickle-686-", "683": "tickle-683-", "689": "tickle-689-"})
+        self.assertEqual([transition_action(self.sources()[1], *states)
+                          for states in ((3, 69), (69, 3), (3, 67), (67, 3), (3, 70), (70, 3))],
+                         [685, 687, 682, 684, 688, 690])
+        # Each action carries cue 24 before its second frame, and action 686 again before its twelfth.
+        cued = {prefix: [index for index, (_, mask, *_) in enumerate(frames) if mask & 1 << 24]
+                for prefix, *_, frames in groups}
+        self.assertEqual({prefix: at for prefix, at in cued.items() if at},
+                         {"tickle-686-": [1, 11], "tickle-683-": [1], "tickle-689-": [1]})
+        # No other group of the page shows these frames.
+        others = {*crawl_frames(self.module, self.executable), *turned_frames(self.module, self.executable),
+                  *spin_frames(self.module, self.executable), *walk_frames(self.module, self.executable),
+                  *play_frames(self.module, self.executable), *hold_frames(self.module, self.executable)}
+        self.assertFalse({*tickle_frames(self.module, self.executable)} & others)
+
+    def test_the_nursery_s_pose_view_holds_the_tickle_with_the_actions_it_plays_between(self):
+        # The tickle joins where the follow-up's action 46, the poop's action 64 and the giggles are there.
+        view = self.prepared_view()
+        scripts = json.loads(re.search(r"id=\"baby-scripts\" data-scripts='([^']*)'", view).group(1))
+        self.assertEqual(scripts["tickle"], {"groups": {"686": "tickle-686-", "683": "tickle-683-",
+                                                         "689": "tickle-689-"}})
+        self.assertEqual(scripts["variants"]["46"], ["follow-46-0-", "follow-46-1-"])
+        self.assertEqual(scripts["frames"]["64"], "poop-64-")
+        for action in (21, 22, 24, 26):
+            self.assertIn(f'id="layered-{action}"', view)
+        for prefix, count in (("tickle-686-", 18), ("tickle-683-", 11), ("tickle-689-", 11), ("tickle-3-69-", 9),
+                              ("tickle-70-3-", 11)):
+            self.assertIn(f'id="{prefix}{count - 1}"', view)
+            self.assertNotIn(f'id="{prefix}{count}"', view)
 
     def test_the_spins_play_actions_363_and_364_about_balls_71_and_72(self):
         # Each spin shows 21 frames in state 4. Its script switches the rotation's aim on and sets the pivot before the
@@ -375,14 +422,17 @@ class InstalledCrawlTests(unittest.TestCase):
         # The page draws live the sitting action 2, the crawl and the frames a turned baby idles with: the idle goal's
         # sitting actions and the transitions between their states, 286 and 287 among them, 232 frames, those of action
         # 2 among them, the 42 frames of the spins, the 104 of the walk, the 311 of the pick-up and the swat and the
-        # 446 more of the play with a held toy, 1177 frames in all. It works out the glue ball, the paws, the spins'
-        # pivot balls, the belly the walk aims from and the two balls of the pick-up. The page carries each frame's
-        # records packed, 9 bytes for each of the balls that have one.
+        # 446 more of the play with a held toy, 1177 frames, and the 93 of the tickle, actions 682 to 690, which no
+        # other group shows, 1270 frames in all. It works out the glue ball, the paws, the spins' pivot balls, the belly
+        # the walk aims from and the two balls of the pick-up. The page carries each frame's records packed, 9 bytes for
+        # each of the balls that have one.
+        tickle = [str(number) for number in tickle_frames(self.module, self.executable)]
+        self.assertEqual(sorted(map(int, tickle)), list(range(7242, 7335)))
         self.assertEqual(len(turned), 232)
         self.assertLessEqual(set(map(str, range(5691, 5710))), set(turned))
         self.assertEqual(sorted(map(int, form["frames"])),
-                         sorted(map(int, {*crawl, *turned, *spins, *walk, *play, *hold})))
-        self.assertEqual(len(form["frames"]), 1177)
+                         sorted(map(int, {*crawl, *turned, *spins, *walk, *play, *hold, *tickle})))
+        self.assertEqual(len(form["frames"]), 1270)
         self.assertEqual({len(frame["frame"]) for frame in form["frames"].values()}, {12 * len(form["recorded"])})
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,

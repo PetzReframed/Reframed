@@ -469,8 +469,8 @@ class InstalledGardenTests(unittest.TestCase):
     def test_attic_closet_gives_the_can_and_the_three_seed_boxes(self):
         game = Path(GAME_DIR)
         kinds = ["watering-can", "tulip-seeds", "daisy-seeds", "rose-seeds"]
-        # The Attic's closet holds the four after the pillows and the picture frames.
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[5:],
+        # The Attic's closet holds the four after the pillows and the picture frames, and the Cuckoo Clock after them.
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[5:9],
                          ["Watering Can", "Tulip Seeds", "Daisy Seeds", "Rose Seeds"])
         with TemporaryDirectory() as temp:
             page = Path(temp) / "attic.html"
@@ -490,8 +490,8 @@ class InstalledGardenTests(unittest.TestCase):
         self.assertRegex(html, r'<div class="scene" data-room="Attic"(?![^>]*data-seed-ground)')
         self.assertIn(CAN_INSTRUCTIONS + SEED_BOX_INSTRUCTIONS + NO_GROUND_INSTRUCTIONS, html)
         self.assertNotIn(SEED_INSTRUCTIONS, html)
-        self.assertIn("the blue picture frame, the watering can, the box of tulip seeds, the box of daisy seeds or the "
-                      "box of rose seeds out of the closet to take one.", html)
+        self.assertIn("the blue picture frame, the watering can, the box of tulip seeds, the box of daisy seeds, the "
+                      "box of rose seeds or the cuckoo clock out of the closet to take one.", html)
         sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
         clips = {"wateringCan": 8, "tulipSeeds": 6, "daisySeeds": 6, "roseSeeds": 6}
         self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in clips}, clips)

@@ -31,7 +31,7 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball",
            "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow", "Blue Brush": "the blue brush",
            "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
-           "Tulip Seeds": "the box of tulip seeds"}
+           "Tulip Seeds": "the box of tulip seeds", "Cuckoo Clock": "the cuckoo clock"}
 # The toys the pages carry only from a closet.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
@@ -85,6 +85,17 @@ BLOCK_INSTRUCTIONS = (" Press the top of the block bucket to take a block out, a
 # The ground a seed sprouts on: the rectangles of the room's region row 2, which only the Back Yard fills (Back Yard
 # RVA 0x19e0, babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-seed-boxes-and-their-seeds).
 SEED_GROUND = {"Back Yard": ((0, 464, 1023, 767), (0, 273, 113, 463), (423, 326, 790, 463), (938, 329, 1023, 463))}
+# The walls a Cuckoo Clock hangs on: the rectangles of the room's region row 3. Of the rooms whose pages carry a clock,
+# the Family Room fills that row and the Attic does not (Family Room RVA 0x2360,
+# babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-cuckoo-clock).
+WALLS = {"Family Room": ((410, -100, 760, 102), (761, -100, 1023, 265), (857, 266, 1023, 366))}
+# The clock hangs where the walls hold it, shows the computer's local time and sends its cuckoo out at each quarter of
+# an hour (babyz/toys.md#the-cuckoo-clock).
+CLOCK_INSTRUCTIONS = (" The cuckoo clock shows your computer's time, and while it hangs its cuckoo comes out every "
+                      "quarter of an hour.")
+WALL_INSTRUCTIONS = (" Hold the cuckoo clock still high on the wall, toward the right of the room and clear of the baby "
+                     "and the toys, and let go to hang it there. Anywhere else it falls.")
+NO_WALL_INSTRUCTIONS = " This room has no wall to hang it on, so it falls when you let it go."
 # A diaper the hand takes off a baby on the changing table, clean or dirty, is a copy of one of these hidden models
 # (babyz/clothing.md#the-diaper-in-the-hand).
 DIAPER_MODELS = ["White Diaper", "Dirty White Diaper"]
@@ -237,6 +248,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += SEED_BOX_INSTRUCTIONS + (SEED_INSTRUCTIONS if room in SEED_GROUND else NO_GROUND_INSTRUCTIONS)
     if blocks:
         instructions += BLOCK_INSTRUCTIONS
+    clock = "Cuckoo Clock" in {*dict(carried), *models}
+    if clock:
+        instructions += CLOCK_INSTRUCTIONS + (WALL_INSTRUCTIONS if room in WALLS else NO_WALL_INSTRUCTIONS)
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:
@@ -247,6 +261,13 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # A room with seeds names the ground they sprout on.
     ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
               if seeds and room in SEED_GROUND else "")
+    # A room with a Cuckoo Clock names the walls it hangs on and the rectangles of the first fill's toys that the
+    # room's image holds, which block it as the carried toys do.
+    if clock and room in WALLS:
+        placed = {toy for toy, _ in first_fill_points(room, larger)}
+        walls, blockers = (";".join(",".join(map(str, rect)) for rect in rows)
+                           for rows in (WALLS[room], [layer["rect"] for layer in layers if layer["name"] in placed]))
+        ground += f' data-wall="{walls}" data-wall-blockers="{blockers}"'
     scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,

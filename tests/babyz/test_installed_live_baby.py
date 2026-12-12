@@ -56,9 +56,9 @@ class InstalledLiveBabyTests(unittest.TestCase):
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91})
         # The first script of the sitting action 2, which the entry, the crib's sitting group and the idle goal's
-        # planner show.
+        # planner show, and the 93 frames of the tickle, actions 682 to 690 (babyz/autonomous-play.md#tickling).
         frames = list(form["frames"])
-        self.assertEqual(sorted(map(int, frames)), list(range(5691, 5710)))
+        self.assertEqual(sorted(map(int, frames)), [*range(5691, 5710), *range(7242, 7335)])
         self.assertEqual(set(numbers.values()), set(frames))
         for prefix in ("entry-reference-", "crib-sit-"):
             self.assertEqual({name for name in numbers if name.startswith(prefix)},

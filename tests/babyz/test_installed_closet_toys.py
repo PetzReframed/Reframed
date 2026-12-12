@@ -883,11 +883,15 @@ class InstalledClosetToyTests(unittest.TestCase):
                 dx, dy = centering_offset(frames[named_frame(frames, film, "RestingA")], points[name])
                 self.assertIn(f'transform="translate({dx} {dy})"', element)
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                 ["RestingA", *["GrabbedA"] * counts["GrabbedA"], *["DroppedA"] * counts["DroppedA"]])
+                                 ["RestingA", *["GrabbedA"] * counts["GrabbedA"], *["DroppedA"] * counts["DroppedA"],
+                                  *["UsedA"] * counts["UsedA"]])
         # Host::FixZOrder draws the Plane, whose rectangle ends higher, before the Train.
         self.assertLess(html.index('id="family-room-plane"'), html.index('id="family-room-train"'))
         sounds = json.loads(re.search(r'id="family-room-toy-audio">(.*?)</script>', html)[1])
-        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds}, {"plastic": 3, "plasticPickup": 3})
+        # The room's Cuckoo Clock adds its own five recordings and flavor 12's wooden ones
+        # (babyz/toys.md#the-cuckoo-clock).
+        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds},
+                         {"plastic": 3, "plasticPickup": 3, "cuckooClock": 5, "wood": 3, "woodPickup": 3})
 
     def test_duo_ball_by_its_own_code_and_from_the_playroom_closet(self):
         game = Path(GAME_DIR)
@@ -1006,7 +1010,7 @@ class InstalledClosetToyTests(unittest.TestCase):
         dx, dy = centering_offset(rest, points["Beach Ball"])
         self.assertIn(f'transform="translate({dx} {dy})"', element)
         self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                         ["RestingA", "GrabbedA", "DroppedA", *["UsedG"] * 48, *["UsedH"] * 24])
+                         ["RestingA", "GrabbedA", "DroppedA", *["UsedG"] * 48, *["UsedH"] * 24, *["UsedA"] * 48])
         start = html.index('id="back-yard-duo-ball"')
         element = html[start:html.index("</svg>", start)]
         self.assertIn('data-room="Back Yard" data-toy-size="39" ', element)
@@ -1244,7 +1248,8 @@ class InstalledClosetToyTests(unittest.TestCase):
                 self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
                 self.assertIn('data-toy-size="100"', element[:element.index(">")])
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6])
+                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6,
+                                  *(group for group in ("ChewA", "ChewB", "ChewC") for _ in range(PLUSH_GROUPS[group]))])
                 self.assertIn(f'data-takes="{kind}"', html)
 
 
