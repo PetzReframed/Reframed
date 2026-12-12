@@ -217,6 +217,11 @@ def run(browser, origin, runtime):
             menu(page, item)
             node = page.locator(f'[data-browser-options="{kind}"]')
             node.wait_for(state='visible', timeout=60000)
+            expected = ['OK', 'Cancel', 'Help'] if kind == 'sound' else ['Close', 'Help']
+            if kind == 'cheat':
+                expected.insert(0, 'Refresh')
+            assert node.locator('[data-window-footer] button').all_text_contents() == expected, kind
+            assert node.locator('.nd-caption .nd-close').is_visible(), kind
             if kind != 'voice':
                 poll("kind=>document.querySelector(`[data-browser-options=${kind}] [role=dialog]`)?.getAttribute('aria-busy')==='false'", kind)
             page.wait_for_timeout(300)

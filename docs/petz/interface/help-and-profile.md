@@ -329,7 +329,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 
 Help follows OK and Cancel, or Close for windows without a rollback.
 Breed, the Editor chooser and Cheat Options keep Refresh at the left end of the row.
-Debug opens `debug-options`. Sound and Hosts open `sound-and-general-options`.
+Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
 Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the

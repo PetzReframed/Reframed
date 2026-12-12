@@ -117,7 +117,7 @@ function fixture({i18n,help=null,editor}={}){
 
 test('The options footer orders the keep action, optional rollback and Help, with the same result as X',async()=>{
  const pages=[],f=fixture({help:name=>pages.push(name)});
- for(const [kind,page,rollback]of [['sound','sound-and-general-options',true],['keybind','keybind-options',true],['hosts','sound-and-general-options',false],['debug','debug-options',false]]){
+ for(const [kind,page,rollback]of [['sound','sound-and-general-options',true],['keybind','keybind-options',true],['hosts','hosts-options',false],['debug','debug-options',false]]){
   await f.api.open(kind);
   const row=f.button('Help').parentElement;
   assert.deepEqual(row.children.map(b=>b.textContent),rollback?['OK','Cancel','Help']:['Close','Help']);
@@ -609,7 +609,10 @@ test('Online Options\' Disable online check box, left of Close, turns every onli
  const off=input('Disable Online'),slot=off.parentElement.parentElement,row=slot.parentElement;
  assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
  assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(row.children[1].style.marginLeft,'auto','at the row\'s left end');
- assert.deepEqual(row.children.slice(1,3).map(e=>e.textContent),['Close','Help']);
+ assert.deepEqual(row.children.filter(e=>e.tag==='button').map(e=>e.textContent),['Close','Help']);
+ const hint=row.children.at(-1);assert.ok(hint.hidden);
+ button('Help').fire('click');assert.equal(hint.hidden,false);assert.match(hint.textContent,/Disable Online/);
+ button('Help').fire('click');assert.equal(hint.hidden,true);
  // Ticked: every switch off at once; the servers stay.
  toggle(input('Allow Sending Reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
  toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);

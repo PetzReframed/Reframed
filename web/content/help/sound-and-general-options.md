@@ -30,10 +30,6 @@ Under Gameplay, tick **Widescreen playrooms** for extra space in restored Petz 4
 
 Note: Start Petz 5 when Windows Starts cannot be used in the browser.
 
-## Hosts Options
-
-Choose which hosts may visit each room. Changes take effect immediately. Close and the X both keep them.
-
 ## The Scene menu
 
 The Scene menu on the menu bar has the settings of the room you are in. In a room that has none, the menu is greyed out.

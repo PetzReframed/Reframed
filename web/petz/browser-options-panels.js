@@ -76,7 +76,7 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   // Hosts Options (browser-host-options.js): no OK, and Close only closes. A reopened window reads after the writes.
   hosts:{title:()=>i18n?.t('hosts.title')??'Hosts Options',async build(p,{node,footer,isActive}){
    const service={rooms:hosts.rooms,control:hosts.control,flush:hostWrites.flush,snapshot:async()=>{await hostWrites.flush();return hosts.snapshot();},apply:hostWrites.write};
-   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{help:'sound-and-general-options',closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
+   const loading=buildBrowserHostPanel(p,{node,hosts:service,isActive,i18n});footer(p,{help:'hosts-options',closeLabel:i18n?.t('hosts.close')??'Close'});await loading;
   }},
   // Behavior Options (browser-behavior-panel.js): written as Hosts Options' choices are.
   behavior:{title:()=>t('behavior.title'),async build(p,{node,footer,isActive,close}){
