@@ -9,8 +9,8 @@ paint ball, tear or eyelid. baby_model converts the first frame of the baby's en
 converts the frames the pages draw live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
 number of base balls and each added ball's group for the depth order, and each frame's records by its number.
 
-Run as a program with BABYZ_GAME_DIR set, it writes the frames the pages draw live, in the Nursery's palette, as JSON
-for tools/babyz/benchmark_live_baby.mjs.
+Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable Nursery page draws live, the crawl's
+and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
 """
 import argparse
 import json
@@ -21,7 +21,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.doll_model import model_ball, model_line
-from tools.babyz.entry_animation import entry_animation
+from tools.babyz.entry_animation import crawl_frames, entry_animation, frame_poses, turned_frames
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
@@ -128,14 +128,23 @@ def baby_model(game_dir: Path, colors: list[str]) -> dict:
     return {**form, "entry": {"action": entry["action"], "frame": candidate["frames"][0]}, "frame": first["frame"]}
 
 
-def live_frames(module: PeFile, executable: bytes, colors: list[str]) -> dict:
+def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: bool = False) -> dict:
     """The form of the frames the pages draw live, in the palette `colors`: those of the first script of the sitting
     action 2, which a fresh baby enters with and the idle goal, the babble and the crib's sitting group play again. The
-    baby's master script holds the action for every load type."""
+    baby's master script holds the action for every load type. With `crawl` they include the frames of the idle goal's
+    crawl, the transitions to state 5 and back and the scripts of action 15 (babyz/autonomous-play.md#the-crawl), and
+    those the baby idles with at another turn (TURNED_GROUPS, babyz/autonomous-play.md#turning-back-into-the-room)."""
     entry = entry_animation(module, executable, 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
-    form, frames = baby_form(module, colors, candidate["poses"])
-    return {**form, "frames": {str(number): frame for number, frame in zip(candidate["frames"], frames)}}
+    numbers, poses = list(candidate["frames"]), list(candidate["poses"])
+    crawling = crawl_frames(module, executable) if crawl else []
+    if crawling:
+        turned = turned_frames(module, executable)
+        added = [number for number in dict.fromkeys([*crawling, *turned]) if number not in numbers]
+        numbers += added
+        poses += frame_poses(module, added)
+    form, frames = baby_form(module, colors, poses)
+    return {**form, "frames": {str(number): frame for number, frame in zip(numbers, frames)}}
 
 
 def main() -> None:
@@ -149,7 +158,8 @@ def main() -> None:
     try:
         module = PeFile(args.game_dir / "Resource/BabyzRez.dll")
         colors = indexed_bitmap(PeFile(args.game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        form = live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors)
+        # A Nursery page that holds the crawl draws the crawl's frames and those the turned baby idles with live too.
+        form = live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors, crawl=True)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
     args.output.write_text(json.dumps(form, separators=(",", ":")), encoding="utf-8")

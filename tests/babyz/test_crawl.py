@@ -1,0 +1,185 @@
+"""The idle goal's crawl as the preparer reads it, on authored scripts and frames (babyz/autonomous-play.md#the-crawl):
+the groups of the transitions to state 5 and back and of action 15's scripts, the fudgers' aim that draws nothing, the
+frames of a frame list, the frames a baby turned back into the room idles with, which the page draws live with the
+crawl's (babyz/autonomous-play.md#turning-back-into-the-room), the Nursery page's option that leaves the crawl out and
+the pose views that leave it out because they keep the prepared frames.
+Run with `python -m unittest tests.babyz.test_crawl`; no installation is read."""
+from pathlib import Path
+import struct
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from server.petz.assets import AssetError, PeFile
+from server.petz.scp import Action, Instruction, Script
+from tests.babyz.test_goal_planner import baby_frames
+from tests.babyz.test_nursery_inventory import backdrop
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.baby_model import live_frames
+from tools.babyz.entry_animation import TURNED_GROUPS, chair_frames, crawl_groups, frame_poses, held_motion_prefix
+from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
+from tools.babyz.pose_preview import entry_pose_view
+
+
+def script(offset, *ops):
+    items = (("startPos", ()), *ops, ("endPos", ()))
+    return Script(offset, 0, tuple(Instruction(i, None, name, args) for i, (name, args) in enumerate(items)))
+
+
+def crawl_master(second=(10, 11)):
+    """A master script with the crawl as the original's holds it: transition 14 from state 4 to 5, action 15 in state 5,
+    whose three scripts switch the fudgers' aim on and show their frames, cue 24 before the last, the second script
+    showing `second` first, and transition 16 back to state 4. The third script also switches the aim off."""
+    aim = ("enableFudgeAim1", (0,))
+    scripts = {0: script(0, ("sequence2", (1, 2))),
+               1: script(1, aim, ("sequence2", (10, 11)), ("cueCode1", (24,)), ("frame", (12,))),
+               2: script(2, aim, ("sequence2", second), ("cueCode1", (24,)), ("frame", (12,))),
+               3: script(3, aim, ("sequence2", (20, 21)), ("cueCode1", (24,)), ("frame", (22,)),
+                         ("disableFudgeAim1", (0,))),
+               4: script(4, ("frame", (30,)))}
+    return SimpleNamespace(scripts=scripts, actions={
+        14: Action(14, 4, 5, (0, 0, 1), (0,)), 15: Action(15, 5, 5, (0, 0, 0), (1, 2, 3)),
+        16: Action(16, 5, 4, (0, 0, 1), (4,))})
+
+
+class CrawlGroupTests(unittest.TestCase):
+    def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
+        master = crawl_master()
+        groups, scripts = crawl_groups([("BABY", master)], master)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("idle-4-5-", 4, 5, [1, 2]), ("idle-crawl-0-", 5, 5, [10, 11, 12]),
+                          ("idle-crawl-2-", 5, 5, [20, 21, 22]), ("idle-5-4-", 5, 4, [30])])
+        # Cue 24, the movement sound's, sets its bit on the frame after it.
+        self.assertEqual([[mask for _, mask, *_ in frames] for *_, frames in groups[1:3]], [[0, 0, 1 << 24]] * 2)
+        # The first two scripts show the same frames and share their group, so that ScriptRand draws from three.
+        self.assertEqual(scripts, {"15": ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]})
+
+    def test_the_fudgers_aim_draws_nothing_and_stops_a_script_read_without_it(self):
+        sources = [("BABY", crawl_master())]
+        self.assertEqual(held_motion_prefix(15, sources, start_state=5, end_state=5, variant=2), ([], False))
+        self.assertEqual(held_motion_prefix(15, sources, start_state=5, end_state=5, variant=2, aims=True),
+                         ([(20, 0, False), (21, 0, False), (22, 1 << 24, False)], True))
+
+    def test_the_crawl_needs_three_scripts_the_second_like_the_first_and_both_transitions(self):
+        # The second script shows other frames than the first.
+        master = crawl_master(second=(10, 10))
+        self.assertEqual(crawl_groups([("BABY", master)], master), ([], {}))
+        # Action 15 has two scripts.
+        master = crawl_master()
+        master.actions[15] = Action(15, 5, 5, (0, 0, 0), (1, 3))
+        self.assertEqual(crawl_groups([("BABY", master)], master), ([], {}))
+        # No transition takes the baby back to state 4.
+        master = crawl_master()
+        del master.actions[16]
+        self.assertEqual(crawl_groups([("BABY", master)], master), ([], {}))
+        # The master and the child both define action 15.
+        master = crawl_master()
+        self.assertEqual(crawl_groups([("BABY", master), ("CU", crawl_master())], master), ([], {}))
+
+
+def turned_master():
+    """A master script with the idle goal's sitting actions 2, 1 and 3 in states 24, 2 and 4, the lifts out of states 2
+    and 4, actions 54 and 18, and the transitions between states 2, 3, 4 and 24 that the idle goal and action 2 take,
+    each action showing one frame, its ID times 10."""
+    rows = {2: (24, 24, 0), 1: (2, 2, 0), 3: (4, 4, 0), 54: (2, 6, 0), 18: (4, 6, 0), 357: (3, 2, 1), 7: (2, 3, 1),
+            8: (3, 4, 1), 6: (4, 3, 1), 5: (2, 4, 1), 4: (4, 2, 1), 286: (3, 24, 1), 287: (24, 3, 1)}
+    scripts = {index: script(index, ("frame", (action_id * 10,))) for index, action_id in enumerate(rows)}
+    return SimpleNamespace(scripts=scripts, actions={
+        action_id: Action(action_id, start, end, (0, 0, transition), (index,))
+        for index, (action_id, (start, end, transition)) in enumerate(rows.items())})
+
+
+class TurnedFrameTests(unittest.TestCase):
+    def test_the_turned_baby_idles_with_the_sitting_actions_and_their_transitions_but_the_lifts(self):
+        master = turned_master()
+        frames = [[frame for frame, *_ in group_frames]
+                  for *_, group_frames in chair_frames([("BABY", master)], master, TURNED_GROUPS)]
+        self.assertEqual(frames, [[20], [3570], [10], [70], [80], [30], [60], [50], [40], [2860], [2870]])
+        # A transition the scripts lack stops the list.
+        del master.actions[287]
+        self.assertEqual(chair_frames([("BABY", master)], master, TURNED_GROUPS), [])
+
+    def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
+        # The entry's frames come first, then the crawl's and the turned baby's that are not among them, each once.
+        with (patch("tools.babyz.baby_model.entry_animation",
+                    return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
+              patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
+              patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
+              patch("tools.babyz.baby_model.frame_poses",
+                    side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
+              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
+            self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
+                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3)})
+            self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
+            # Without the crawl a baby is never turned.
+            crawl.return_value = []
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6"])
+
+
+class FramePoseTests(unittest.TestCase):
+    def test_each_frame_is_decoded_from_its_group_and_a_missing_one_is_refused(self):
+        # Frame 0 is the first frame of BABY0, frames 1 and 2 the two frames of BABY1, 36 bytes each.
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "BabyzRez.dll"
+            path.write_bytes(resource_pe(baby_frames())[0])
+            module = PeFile(path)
+            self.assertEqual([pose["offset"] for pose in frame_poses(module, [2, 0, 1])], [42, 6, 6])
+            with self.assertRaises(AssetError):
+                frame_poses(module, [3])
+
+
+class NurseryPageTests(unittest.TestCase):
+    def test_the_playable_nursery_holds_the_crawl_unless_told_to_leave_it_out(self):
+        # The baby turns back into the room where it crawls out of it, so the page asks its pose view for the crawl by
+        # default (babyz/autonomous-play.md#turning-back-into-the-room). A saved room with the Intercom makes the page
+        # playable.
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Babyz.exe").write_bytes(b"authored executable fingerprint input")
+            module = root / "Resource/Area/Nursery.env"
+            module.parent.mkdir(parents=True)
+            module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+            record = bytearray(736)
+            path = rb"\Resource\Toyz\Intercom.toy"
+            record[:len(path)] = path
+            struct.pack_into("<h", record, 0x20c, 42)
+            host = root / "room.lkv"
+            host.write_bytes(record)
+            with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+                  patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+                  patch("tools.babyz.nursery_browser.entry_pose_view", return_value="") as pose_view,
+                  patch("tools.babyz.nursery_browser.movable_toy_view", return_value='<g id="intercom"/>'),
+                  patch("tools.babyz.nursery_browser.saved_toy_bottom", return_value=0)):
+                write_browser_preview(root, root / "default.html", toy_placements=host)
+                write_browser_preview(root, root / "sitting.html", toy_placements=host, crawl=False)
+        self.assertEqual([call.kwargs["crawl"] for call in pose_view.call_args_list], [True, False])
+        # The command line passes its --no-crawl option on, the crawl held by default.
+        for options, crawl in (([], True), (["--no-crawl"], False)):
+            with (patch("sys.argv", ["nursery_browser", "page.html", "--game-dir", "game", "--play-nursery", *options]),
+                  patch("tools.babyz.nursery_browser.write_browser_preview") as write):
+                nursery_page()
+            self.assertIs(write.call_args.kwargs["crawl"], crawl)
+
+    def test_a_pose_view_that_draws_live_holds_the_crawl_only_for_a_baby_it_draws_live(self):
+        # The crawl turns the baby, and the prepared frames exist at turn 0 only. A saved appearance, a turned entry,
+        # drawn tears and a gaze keep the prepared frames, so the pose view leaves the crawl out for them, and a view
+        # prepared without the live drawing keeps it (babyz/autonomous-play.md#turning-back-into-the-room).
+        page = {"room_pose": True, "interactive": True, "crib": True, "reach": True, "live": True, "crawl": True}
+        cases = (({}, True), ({"saved_appearance": b"[Ballz Info]"}, False), ({"entry_rotation": 8}, False),
+                 ({"tear_level": 50}, False), ({"look_at_user": True}, False), ({"gaze_target": (10, 20)}, False),
+                 ({"live": False}, True), ({"crawl": False}, False))
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "Babyz.exe").write_bytes(b"authored executable")
+            with (patch("tools.babyz.pose_preview.PeFile"),
+                  patch("tools.babyz.pose_preview.entry_animation", side_effect=AssetError("read no further")) as read):
+                for options, crawl in cases:
+                    with self.subTest(options=options), self.assertRaises(AssetError):
+                        entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
+                    self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
+
+
+if __name__ == "__main__":
+    unittest.main()

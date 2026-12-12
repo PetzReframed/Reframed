@@ -33,7 +33,10 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
 # The toys the pages carry only from a closet.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
-               "Blue Picture Frame": "the blue picture frame"}
+               "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car"}
+# The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
+CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
+                    "back, and the left or right arrow key to turn it.")
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
@@ -168,6 +171,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
     if set(PILLOWS) & {*dict(carried), *models}:
         instructions += PILLOW_INSTRUCTIONS
+    if "Red Toy Car" in {*dict(carried), *models}:
+        instructions += CAR_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:

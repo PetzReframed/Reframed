@@ -33,6 +33,12 @@ document.addEventListener("babyz-baby-voice", event => {
 SCRIPT_SOUND_LISTENER = """<script>
 document.addEventListener("babyz-script-sound", event => playFoley(heldSounds.script ?? {}, event.detail));
 </script>"""
+# The paws, universal balls 6 to 9, which BabySprite::MapFromUBall maps to balls 90, 91, 59 and 60 (table at
+# VA 0x794694). ScriptSprite::GetIfPawIsInAir tests each against one bit of the frame's flags word, 0x8 to 0x40
+# (VA 0x4e771f), and ScriptSprite::DoLocationClipping pushes the baby down to the horizon by the paws on the ground
+# (VA 0x4e7031).
+PAW_BALLS = (90, 91, 59, 60)
+PAWS_IN_AIR = 0x78
 
 
 def scaled_short(value: int, factor: int, shift: int) -> int:
@@ -150,12 +156,19 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
                     interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False, reach: bool = False, table: bool = False, live: bool = False) -> str:
+                    crib: bool = False, reach: bool = False, table: bool = False, live: bool = False,
+                    crawl: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
+    # With `live` the page draws the stock baby's frames itself, unturned and without tears or a gaze the frames do not
+    # convert (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
+    # pose view that draws live holds the crawl only for a baby it draws live
+    # (babyz/autonomous-play.md#turning-back-into-the-room).
+    drawn_live = (live and room_pose and interactive and not saved_appearance and not entry_rotation and not tear_level
+                  and not look_at_user and gaze_target is None)
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
-                            include_reach=reach, include_table=table)
+                            include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live))
     candidate = entry["candidates"][variant]
     master = lnz_sections(module.get("LNZ", "BABYMASTER"))
     appearance = lnz_sections(module.get("LNZ", "CU"))
@@ -232,6 +245,16 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if "key balls" in saved_sections:
             with suppress(AssetError):
                 facer = _key_ball_references(master, saved_sections, len(materials), (12,), "after-tilt facer")[0]
+        # Where the pose view holds the crawl, the playback moves the baby with its frames and keeps it on the floor
+        # (babyz/autonomous-play.md#the-crawl): it reads the default glue ball, key ball 1, which BABYMASTER names the
+        # chest (ScriptSprite::GetGlueBall, XBallz::MoveFrameRectBall, VA 0x485294), and the paws, universal balls 6
+        # to 9 (MapFromUBall's table at VA 0x794694).
+        glue = -1
+        if candidate.get("crawl") and len(materials) > max(PAW_BALLS):
+            glue = _key_ball_references(master, appearance, len(materials), (1,), "glue ball")[0]
+            if "key balls" in saved_sections:
+                with suppress(AssetError):
+                    glue = _key_ball_references(master, saved_sections, len(materials), (1,), "glue ball")[0]
         eye_colors = [{"colorIndex": int(row[0])} for row in materials]
         specs = None
         if "eyes" in saved_sections:
@@ -311,12 +334,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # points. The first entry frame's group, which the page shows before its modules run, keeps its shapes and its data.
     # Without the form, for a baby it does not convert, the frames keep theirs.
     live_form = None
-    if (live and room_pose and interactive and not saved_appearance and not entry_rotation and not tear_level
-            and not look_at_user and gaze_target is None):
+    if drawn_live:
         # baby_model imports this module, so it is imported here.
         from tools.babyz.baby_model import live_frames
         with suppress(AssetError):
-            live_form = live_frames(module, executable, colors)
+            live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")))
     live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []
@@ -403,6 +425,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     hx, hy, _ = entry_point(moved[63]["position"], scales["points"], turn)
                     ax, ay, _ = entry_point(moved[91]["position"], scales["points"], turn)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
+                if glue >= 0:
+                    gx, gy, _ = entry_point(moved[glue]["position"], scales["points"], turn)
+                    paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
+                        entry_point(moved[ball]["position"], scales["points"], turn) for ball in PAW_BALLS))
+                    hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
             # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
             # prefix followed by the frame's number.
@@ -438,6 +465,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 fixed["data-pickup-sequence"] = "held-reference-"
             elif pose_id.startswith("held-repickup-"):
                 fixed["data-pickup-sequence"] = "held-repickup-"
+            if glue >= 0 and (air := pose["flags"] & PAWS_IN_AIR):
+                fixed["data-air"] = str(air)
             if index >= entry_count and (cue_mask := candidate["heldCueMasks"][index-entry_count]):
                 fixed["data-cue-mask"] = str(cue_mask)
             if index >= entry_count and candidate["heldScuffles"][index-entry_count]:
@@ -525,11 +554,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     live_data = ""
     if live_form:
         # The balls whose points a group's data gives, as the prepared groups' data above gives them: the landing ball
-        # with the frame's height, the pickup center and, with the reach, the head and the hand.
+        # with the frame's height, the pickup center, with the reach the head and the hand, and with the crawl the glue
+        # ball and the paws.
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
             ("data-head-ball", 63, bool(candidate.get("reachGroups")) and len(materials) > 91),
-            ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91)) if wanted}
+            ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
+            ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0)) if wanted}
         form = json.dumps({**live_form, "origin": [cx, cy], "groups": live_groups, "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'

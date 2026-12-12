@@ -286,3 +286,26 @@ test("the floor sleep's plan succeeds when its state ends step 0, and the next g
   assert.deepEqual(view.calls.slice(2), [["generate"], ["started", "babble"], ["playScript", 2]]);
   assert.deepEqual(goalsOf(goals), [[0, 75, 1]]);
 });
+
+test("the babble and LookAroundAtToys turn a baby turned 60 or more either way back to the player before they play", () => {
+  // Step 0 goes on to step 4 for a turn below 60 either way (VA 0x568ab9, 0x56f074). A larger turn locomotes the baby
+  // to the cursor first, which the page stands in for by turning it back to 0 at once. Babble's first Execute draws its
+  // phoneme.
+  for (const [turn, faced] of [[0, false], [59, false], [-59, false], [60, true], [-60, true], [128, true]]) {
+    for (const [goal, words, play] of [[0, [28], [["started", "babble"], ["playScript", 2]]],
+                                       [17, [], [["started", "lookAroundAtToys"], ["lookAround", 2]]]]) {
+      const view = page({words});
+      Object.assign(view, {turn: () => turn, faceUser: () => view.calls.push(["faceUser"])});
+      const goals = createGoalManager(view);
+      goals.addGoal({id: goal, priority: 75});
+      goals.update();
+      assert.deepEqual(view.calls, [play[0], ...(faced ? [["faceUser"]] : []), play[1]], `turn ${turn}, goal ${goal}`);
+    }
+  }
+  // A page that does not turn the baby leaves the turn out.
+  const view = page({words: [28]});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 0, priority: 75});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "babble"], ["playScript", 2]]);
+});

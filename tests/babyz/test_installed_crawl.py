@@ -1,0 +1,275 @@
+"""The idle goal's crawl on the Nursery's page against a supplied Babyz installation
+(babyz/autonomous-play.md#the-crawl), and the baby turned back into the room
+(babyz/autonomous-play.md#turning-back-into-the-room).
+
+The crawl's groups come from the scripts, every frame the page draws live with the crawl is compared pixel for pixel
+with its prepared frame and the data the page works out for its group with the prepared group's, at turn 0 and at the
+turns the page gives a baby it turns back, the glue ball's points move the baby as the original's alignment does, and
+into the room at those turns, the alignment turns no frame of the crawl's path, and the instructions at the addresses
+the documentation cites are decoded, so that a different build fails instead of passing silently.
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_crawl`. Nothing is written to the
+installation.
+"""
+import os
+from pathlib import Path
+import re
+import struct
+import unittest
+from unittest.mock import patch
+
+from server.petz.assets import PeFile, lnz_sections
+from server.petz.scp import ScpFile, command_table
+from server.petz.textures import indexed_bitmap
+from tests.babyz.test_doll_drawing import NODE
+from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
+from tools.babyz.entry_animation import (IDLE_GROUPS, chair_frames, crawl_frames, crawl_groups, frame_poses,
+                                        turned_frames)
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.pose_tears import rotation_coefficients
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+# The crawl's groups: transition 14 to state 5, the scripts of action 15 and transition 16 back to state 4.
+CRAWL_PREFIXES = ("idle-4-5-", "idle-crawl-0-", "idle-crawl-2-", "idle-5-4-")
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the baby's crawl with a Babyz installation.")
+class InstalledCrawlTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import capstone
+        cls.game = Path(GAME_DIR)
+        cls.exe = PeFile(cls.game / "Babyz.exe")
+        cls.executable = (cls.game / "Babyz.exe").read_bytes()
+        cls.module = PeFile(cls.game / "Resource/BabyzRez.dll")
+        cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def at(self, *addresses):
+        """The instruction that starts at each address, as (mnemonic, operands)."""
+        return [next((i.mnemonic, i.op_str) for i in self.decoder.disasm(self.read(address, 15), address))
+                for address in addresses]
+
+    def nursery_view(self, live=False, turn=0):
+        """The Nursery page's pose view with the crawl, prepared or, with `live`, drawn live, in the Nursery's palette.
+        A prepared view takes `turn` for every frame."""
+        colors = indexed_bitmap(PeFile(self.game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        return entry_pose_view(self.game, colors, 0, 0, 0, room_pose=True, interactive=True, crib=True, reach=True,
+                               crawl=True, live=live, entry_rotation=turn)
+
+    def live_view(self):
+        """The prepared Nursery pose view with the crawl, the form of its live frames and the frame number of each group
+        the page draws live, built once for the tests that need them."""
+        cls = type(self)
+        if not hasattr(cls, "built"):
+            prepared, live = self.nursery_view(), self.nursery_view(live=True)
+            form = live_form(self, prepared, live)
+            cls.built = prepared, form, live_frame_numbers(self, prepared, live, form)
+        return cls.built
+
+    def sources(self):
+        """The baby's scripts for load type 0, BABY and its child script CU, and BABY."""
+        specs = command_table(self.executable)
+        master = ScpFile(self.module.get("SCP", "BABY"), specs)
+        return [("BABY", master), ("CU", ScpFile(self.module.get("SCP", "CU"), specs))], master
+
+    def test_the_crawl_plays_action_15_behind_transitions_14_and_16(self):
+        groups, scripts = crawl_groups(*self.sources())
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("idle-4-5-", 4, 5, list(range(1123, 1130))), ("idle-crawl-0-", 5, 5, list(range(670, 683))),
+                          ("idle-crawl-2-", 5, 5, list(range(683, 696))), ("idle-5-4-", 5, 4, list(range(743, 752)))])
+        self.assertEqual(scripts, {"15": ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]})
+        # Each group carries one cue 24, which plays the movement sound.
+        self.assertEqual([sum(1 for _, mask, *_ in frames if mask == 1 << 24) for *_, frames in groups], [1, 1, 1, 1])
+        self.assertEqual(crawl_frames(self.module, self.executable),
+                         [*range(1123, 1130), *range(670, 696), *range(743, 752)])
+
+    def test_the_alignment_turns_no_frame_of_the_crawls_path(self):
+        # CheckAlignment takes the heading of the new frame less the old one's, 0 when either is 9999, and PopScript
+        # turns the baby only beyond 6 (VA 0x4826b6, 0x4e37c6-0x4e395e). The pairs checked are every group followed by
+        # one that starts in the state it ends in, where either starts or ends in state 5, but for the lifts, after
+        # which the held state places the baby.
+        sources, master = self.sources()
+        headings = {}
+        rows = [*chair_frames(sources, master, IDLE_GROUPS), *crawl_groups(sources, master)[0]]
+        for prefix, start, end, frames in rows:
+            poses = frame_poses(self.module, [frame for frame, *_ in frames])
+            headings[prefix] = (start, end, *(9999 if pose["alignment"] is None else pose["alignment"]
+                                              for pose in (poses[0], poses[-1])))
+        steps = [(before, after) for before, (start, end, *_) in headings.items()
+                 for after, (next_start, next_end, *_) in headings.items()
+                 if end == next_start and 5 in (start, end, next_end) and next_end != 6]
+        self.assertEqual(len(steps), 16)
+        for before, after in steps:
+            with self.subTest(before=before, after=after):
+                last, first = headings[before][3], headings[after][2]
+                self.assertLessEqual(abs(0 if 9999 in (last, first) else first - last), 6)
+        self.assertEqual([headings[prefix][2:] for prefix in CRAWL_PREFIXES], [(62, 59), (59, 59), (59, 59), (59, 62)])
+
+    def test_every_frame_the_nursery_draws_live_with_the_crawl_matches_its_prepared_frame(self):
+        if not NODE:
+            self.skipTest("Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+        prepared, form, numbers = self.live_view()
+        crawl = [str(number) for number in crawl_frames(self.module, self.executable)]
+        turned = [str(number) for number in turned_frames(self.module, self.executable)]
+        # The page draws live the sitting action 2, the crawl and the frames a turned baby idles with: the idle goal's
+        # sitting actions and the transitions between their states, 286 and 287 among them, 232 frames, those of action
+        # 2 among them. It works out the glue ball and the paws.
+        self.assertEqual(len(turned), 232)
+        self.assertLessEqual(set(map(str, range(5691, 5710))), set(turned))
+        self.assertEqual(sorted(map(int, form["frames"])), sorted({*map(int, crawl), *map(int, turned)}))
+        self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
+                                              "data-hand-ball": 91, "data-glue-ball": 10,
+                                              "data-paws": [90, 91, 59, 60]})
+        self.assertEqual(set(form["frames"]), set(numbers.values()))
+        groups = frames_of(prepared)
+        drawn = list(form["frames"])
+        for number, drawing in zip(drawn, live_drawings(form, drawn)):
+            for name in sorted(name for name, shown in numbers.items() if shown == number):
+                with self.subTest(group=name):
+                    compare_frame(self, drawing, groups[name])
+
+    def test_the_turned_baby_s_frames_match_those_prepared_at_its_turns(self):
+        # The page turns a baby to 128 at the room's bottom edge and to 64 or -64 at its sides. The preparer takes the
+        # entry's turns only, rand2(-32, 32), and the test lifts that bound to prepare every frame at those turns. Each
+        # live frame is drawn about the first entry frame's center at the turn, as the prepared frames are, and compared
+        # with one group that shows it (babyz/live-drawing.md#the-turn).
+        if not NODE:
+            self.skipTest("Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+        _, form, numbers = self.live_view()
+        shown = {}
+        for name, number in numbers.items():
+            shown.setdefault(number, name)
+        drawn = list(form["frames"])
+        for turn in (128, 64, -64):
+            with patch("tools.babyz.pose_preview.entry_trig", rotation_coefficients):
+                groups = frames_of(self.nursery_view(turn=turn))
+            for number, drawing in zip(drawn, live_drawings(form, drawn, turn)):
+                with self.subTest(turn=turn, group=shown[number]):
+                    compare_frame(self, drawing, groups[shown[number]])
+
+    def test_a_lap_of_the_crawl_moves_the_baby_into_the_room_at_the_turns_the_page_gives_it(self):
+        # MoveFrameRectBall moves the model origin by the glue ball of a lap's last frame less that of the next lap's
+        # first (VA 0x485294). PtToPtAngle gives 128 for a point straight above the draw point, -64 for one to its right
+        # and 64 for one to its left (VA 0x649222), and at each of those turns a lap moves the baby that way: 8 pixels
+        # down at turn 0 and up at 128, and 27 pixels sideways.
+        if not NODE:
+            self.skipTest("Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+        _, form, _ = self.live_view()
+        for turn, shift in ((0, [0, 8]), (128, [0, -8]), (-64, [27, 0]), (64, [-27, 0])):
+            last, first = (drawing["attributes"]["data-glue-ball"]
+                           for drawing in live_drawings(form, ["682", "683"], turn))
+            with self.subTest(turn=turn):
+                self.assertEqual([int(a) - int(b) for a, b in zip(last.split(","), first.split(","))], shift)
+
+    def test_the_glue_ball_moves_the_baby_8_pixels_a_lap_and_14_as_it_sits_back(self):
+        groups = frames_of(self.nursery_view())
+
+        def glue(name):
+            return [int(value) for value in groups[name].get("data-glue-ball").split(",")]
+
+        # MoveFrameRectBall puts the new frame's chest where the frame before had it, so the origin moves by the
+        # difference of the two points (VA 0x485294).
+        for before, after, shift in (("idle-4-5-6", "idle-crawl-0-0", [0, 0]),
+                                     ("idle-crawl-0-12", "idle-crawl-2-0", [0, 8]),
+                                     ("idle-crawl-2-12", "idle-crawl-0-0", [0, 8]),
+                                     ("idle-crawl-0-12", "idle-5-4-0", [0, 0]), ("idle-5-4-8", "idle-4-0", [0, 14])):
+            with self.subTest(before=before, after=after):
+                self.assertEqual([a - b for a, b in zip(glue(before), glue(after))], shift)
+        crawling = {name: group for name, group in groups.items() if name.startswith(CRAWL_PREFIXES)}
+        self.assertEqual(len(crawling), 42)
+        # The crawl's frames hold every paw on the ground.
+        self.assertFalse([name for name, group in crawling.items() if group.get("data-air")])
+        # GetNearestActionForCorePose lifts a crawling baby as one sitting in state 4, with action 18, which the
+        # Nursery's page holds as the crib's lift (VA 0x594337).
+        self.assertEqual({group.get("data-pickup-sequence") for group in crawling.values()}, {"crib-lift-sit-"})
+
+    def test_the_addresses_the_turn_back_cites(self):
+        # BabySprite::IfOffscreenThenAnimateOnscreen is slot 0x668 of the baby's table, which the updates of states 31
+        # and 28 call before they pop.
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x668, 4))[0], 0x53dbd9)
+        self.assertEqual(self.at(0x539871, 0x539883, 0x53d3ab, 0x53d3bd),
+                         [("call", "dword ptr [edx + 0x668]"), ("call", "dword ptr [edx + 0x578]")] * 2)
+        # The draw rectangle, byte 0x7568, the draw point, field 0x46b0 on each side, PtToPtAngle and its 0x7fff.
+        self.assertEqual(self.at(0x53dbf5, 0x53dcca, 0x53dcdb, 0x53dcfe, 0x53dd3b, 0x53dd65, 0x53ddf5, 0x53ddfe),
+                         [("call", "dword ptr [eax + 0x430]"), ("mov", "cl, byte ptr [eax + 0x7568]"),
+                          ("mov", "byte ptr [edx + 0x7568], 1"), ("call", "dword ptr [eax + 0x420]"),
+                          ("add", "edx, dword ptr [eax + 0x46b0]"), ("sub", "edx, dword ptr [ecx + 0x46b0]"),
+                          ("call", "dword ptr [eax + 0x3a8]"), ("cmp", "dword ptr [ebp - 0x30], 0x7fff")])
+        # ResetStack(2, 5), SupressNextAutoTransition and AreWeAsleep.
+        self.assertEqual(self.at(0x53de47, 0x53de49, 0x53de53, 0x53de61, 0x53de6f),
+                         [("push", "5"), ("push", "2"), ("call", "dword ptr [eax + 0x98]"),
+                          ("call", "dword ptr [edx + 0xd4]"), ("call", "dword ptr [edx + 0x418]")])
+        # State 31's entry and the reach state's clear byte 0x7568, and the held state sets it at its first completed
+        # action.
+        self.assertEqual(self.at(0x53970a, 0x55e15d, 0x53b58b),
+                         [("mov", "byte ptr [edx + 0x7568], 0"), ("mov", "byte ptr [eax + 0x7568], 0"),
+                          ("mov", "byte ptr [ecx + 0x7568], 1")])
+        # The entries of the held state and of BabyStatePerformLocomote clear it too.
+        self.assertEqual(self.at(0x539ed7, 0x56174f),
+                         [("mov", "byte ptr [eax + 0x7568], 0"), ("mov", "byte ptr [ecx + 0x7568], 0")])
+        # The rotation fudger at offset 0x1d0: state 31's exit, the held state's exit and the dropped state's entry set
+        # its drift to 0 (Fudger::SetDriftTarget, VA 0x4ae644). The held state aims it at field 0x7620, and the dropped
+        # state at field 0x7614, rand2(-10, 10) from its entry, at an aim rate of 400 (Fudger::SetAimTarget and
+        # Fudger::SetAimRate, VA 0x4ae505 and 0x4ae5f2, rand2 at VA 0x4f9165).
+        drift = ("call", "0x4ae644")
+        self.assertEqual(self.at(0x53984b, 0x539858, 0x53985f),
+                         [("push", "0"), ("lea", "ecx, [edx + ecx + 0x1d0]"), drift])
+        self.assertEqual(self.at(0x53a67d, 0x53a68a, 0x53a691),
+                         [("push", "0"), ("lea", "ecx, [ecx + eax + 0x1d0]"), drift])
+        self.assertEqual(self.at(0x53be17, 0x53be1e), [("lea", "ecx, [edx + ecx + 0x1d0]"), drift])
+        self.assertEqual(self.at(0x53b408, 0x53b41a, 0x53b421),
+                         [("mov", "ecx, dword ptr [eax + 0x7620]"), ("lea", "ecx, [eax + edx + 0x1d0]"),
+                          ("call", "0x4ae505")])
+        self.assertEqual(self.at(0x53be50, 0x53be52, 0x53be54, 0x53be5f),
+                         [("push", "0xa"), ("push", "-0xa"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [edx + 0x7614], eax")])
+        self.assertEqual(self.at(0x53ca1f, 0x53ca31, 0x53ca38, 0x53ca3d, 0x53ca4d, 0x53ca54),
+                         [("mov", "eax, dword ptr [edx + 0x7614]"), ("lea", "ecx, [edx + ecx + 0x1d0]"),
+                          ("call", "0x4ae505"), ("push", "0x190"), ("lea", "ecx, [ecx + eax + 0x1d0]"),
+                          ("call", "0x4ae5f2")])
+        # Step 0 of the babble, the cry, LookAroundAtToys and the poop tests the turn against 60.
+        self.assertEqual(self.at(0x568ab9, 0x568ad8, 0x569f7e, 0x569f9d, 0x56f074, 0x56f093, 0x572915, 0x57293a),
+                         [("call", "dword ptr [edx + 0x47c]"), ("cmp", "dword ptr [ebp - 0x6c], 0x3c"),
+                          ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x48], 0x3c"),
+                          ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x20], 0x3c"),
+                          ("call", "dword ptr [eax + 0x47c]"), ("cmp", "dword ptr [ebp - 0x188], 0x3c")])
+
+    def test_the_addresses_the_crawl_cites(self):
+        # GetNearestActionForCorePose lifts a baby in script state 5 with the case of state 4, action 18
+        # (byte table at VA 0x59450a by state less 2, jump table at VA 0x5944d2).
+        self.assertEqual(self.read(0x59450a + 2, 2), b"\x01\x01")
+        self.assertEqual(struct.unpack("<I", self.read(0x5944d2 + 4, 4))[0], 0x594337)
+        self.assertEqual(self.at(0x59433d), [("mov", "eax, 0x12")])
+        # MapFromUBall's table: universal balls 6 to 9, the paws, are balls 90, 91, 59 and 60.
+        self.assertEqual(self.at(0x58b9d4), [("mov", "ecx, dword ptr [eax*4 + 0x794694]")])
+        self.assertEqual(struct.unpack("<4i", self.read(0x794694 + 24, 16)), (90, 91, 59, 60))
+        # The default glue ball is key ball 1, BABYMASTER's chest.
+        master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))
+        self.assertEqual(master["key balls"][1].split()[0], "10")
+        # Only InitBabySprite and ResetCharacter set byte 0x51ec, which GetShouldIDoHorizon, HandleCollisions and
+        # HandleDodging need, and the held state clears it: every `mov byte ptr [register + 0x51ec], value` of the
+        # code section, the one that holds InitBabySprite.
+        start, size, offset = next(section for section in self.exe.sections
+                                   if 0 <= 0x583a18 - IMAGE_BASE - section[0] < section[1])
+        stores = {IMAGE_BASE + start + found.start(): found.group()[-1]
+                  for found in re.finditer(rb"\xc6[\x80-\x83\x85-\x87]\xec\x51\x00\x00.",
+                                           self.exe.data[offset:offset + size], re.DOTALL)}
+        self.assertEqual({address for address, value in stores.items() if value}, {0x583a18, 0x58e470})
+        self.assertIn(0x539ca7, stores)
+        # HandleDodging matches a sprite whose slot 0x22c answers true (DodgeMatch::Test, VA 0x411cd0), in the baby's
+        # table AlpoSprite::GetDodgeable, which reads byte 0x3dd9.
+        self.assertEqual(self.at(0x411cdf), [("call", "dword ptr [edx + 0x22c]")])
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x22c, 4))[0], 0x40f0f0)
+        self.assertEqual(self.at(0x40f0fa), [("mov", "al, byte ptr [eax + 0x3dd9]")])
+
+
+if __name__ == "__main__":
+    unittest.main()

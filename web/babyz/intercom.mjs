@@ -146,6 +146,9 @@ const BOX_TREATS = {"cracker-box": "cracker", "cookie-jar": "cookie"};
 // Sprite_TBox::FixRects makes the band along a box's top 25 pixels high, or 20 when the box's host is the case that
 // Sprite_Case::create_case_type_instance makes, which the pages do not have (VA 0x6aa29e, 0x680ddc).
 const TREAT_BAND = 25;
+// The Red Toy Car's headings, 0 to 3, whose names end its group names (Red Toy Car RVA 0xa11c-0xa16c), as
+// web/babyz/toy-car.mjs names them.
+const CAR_HEADINGS = ["SE", "SW", "NW", "NE"];
 
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
@@ -196,21 +199,33 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // physics, and their own release and rest. A frame let go in a room without a wall region falls as ToySprite's toys
   // do (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
   const pictureFrame = kind.endsWith("-picture-frame");
+  // The Red Toy Car is a ToySprite with its own grab, release, update and foley, whose groups each come in four
+  // headings. Its update drives it, which web/babyz/toy-car.mjs runs (babyz/toys.md#the-red-toy-car).
+  const car = kind === "toy-car";
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
-    box || treat || diaper || pillow || pictureFrame;
-  const suffix = dirtyDiaper ? "Dirty" : "A";
+    box || treat || diaper || pillow || pictureFrame || car;
+  // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
+  let heading = 1;
+  const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle).
   const turning = kind === "rattle";
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
-  const [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
+  let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
     : frames(toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
-  const grabbed = frames(toySprite ? "Grabbed" + suffix : "OnGrabbed");
-  const dropped = frames(toySprite ? "Dropped" + suffix : "OnDropped");
+  let grabbed = frames(toySprite ? "Grabbed" + suffix : "OnGrabbed");
+  let dropped = frames(toySprite ? "Dropped" + suffix : "OnDropped");
+  // The car's resting, grabbed and dropped frames are those of the heading it faces.
+  function face(next) {
+    heading = next;
+    [rest] = frames("Resting" + CAR_HEADINGS[next]);
+    grabbed = frames("Grabbed" + CAR_HEADINGS[next]);
+    dropped = frames("Dropped" + CAR_HEADINGS[next]);
+  }
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
   const scrubbing = rag ? frames("Scrubbing") : [];
@@ -240,30 +255,44 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     return bounds.get(frame);
   }
-  const {left, top, right, bottom} = frameBounds(rest);
-  const {width, height} = svg.viewBox.baseVal;
   let saved;
   try {
     saved = JSON.parse(clock.localStorage?.getItem(storageKey) ?? "null");
   } catch {
     // A malformed record or blocked local storage leaves the prepared room usable.
   }
+  // The car's record keeps the heading it faces, whose resting frame its rectangle fits, and the page shows that frame
+  // in place of the prepared one. The original keeps no heading: a car loaded again faces SW.
+  const preparedRest = rest;
+  if (car && [0, 1, 2, 3].includes(saved?.heading)) face(saved.heading);
+  const {left, top, right, bottom} = frameBounds(rest);
+  const {width, height} = svg.viewBox.baseVal;
   const rect = saved?.rect;
   const validRect = Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
+  if (car && !validRect) face(1);
+  if (rest !== preparedRest) {
+    preparedRest.setAttribute("display", "none");
+    rest.removeAttribute("display");
+  }
   const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   // A Duo Ball that a closet gives the hand is a new toy: its InitToyExtraCode draws its size, adjective 8, as 35 +
   // (rand() >> 2) % 11 before its bounce and friction, and the room's record keeps it (Rubber Duo Ball RVA
   // 0x1159-0x117c, babyz/toys.md#the-rubber-duo-ball). A new Rag draws its size as 10 + (rand() >> 2) % 11 (Rag RVA
-  // 0x1339-0x1356, babyz/toys.md#the-rag). The offer test reads it from the element.
+  // 0x1339-0x1356, babyz/toys.md#the-rag). A new Red Toy Car draws it as the Duo Ball does (Red Toy Car RVA
+  // 0x14d8-0x14ed). The offer test reads it from the element.
   let drawnSize = null;
-  const lowestSize = {"duo-ball": 35, rag: 10}[kind];
+  const lowestSize = {"duo-ball": 35, rag: 10, "toy-car": 35}[kind];
   if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
     toy.dataset.toySize = String(drawnSize);
   }
+  // The car's constructor draws its beep, one of twelve, which its saved data never gives back (Red Toy Car RVA
+  // 0x122d-0x126b, babyz/bugs/original/the-red-toy-car-forgets-its-beep.md). The page keeps it in the car's record.
+  const beep = !car ? 0 : validRect && Number.isInteger(saved.beep) && saved.beep >= 0 && saved.beep < 12 ? saved.beep
+    : draw(12);
   function toyPhysics() {
     const preparedFriction = Number(toy.dataset?.friction), preparedElasticity = Number(toy.dataset?.elasticity);
     if (Number.isInteger(preparedFriction) && Number.isInteger(preparedElasticity)) {
@@ -304,10 +333,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // Sponge's 80 to 84 and 10 to 20 (Sponge RVA 0x12ba-0x12d1, 0x132e-0x134b), as the Rag's does (Rag RVA
     // 0x1379-0x1390, 0x13ed-0x1404). The Cracker Box's draws 28 to 32 and 5 to 15, and a cracker's 28 to 32 and 15 to
     // 25 (Cracker Box RVA 0x20c0, 0x11f0), as the Cookie Jar's and the cookie's do (Cookie Jar RVA 0x1b10, 0x11f0). A
-    // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5), and a picture
-    // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9).
+    // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5), a picture
+    // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9), and the Red Toy Car's 30 to
+    // 34 and 25 to 35 (Red Toy Car RVA 0x1512-0x1544).
     const [low, bounce] = kind === "firetruck" || ducky || treat || pictureFrame ? [28, 15] : plush ? [28, 25]
-      : sponge || rag ? [80, 10] : box ? [28, 5] : pillow ? [30, 15] : [60, 50];
+      : sponge || rag ? [80, 10] : box ? [28, 5] : pillow ? [30, 15] : car ? [30, 25] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -349,6 +379,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A ball's frames still to show after a release or of its rolling group, one in each update, and those of a grab
   // that may be cancelled.
   let queue = [], queueBeforeGrab = [];
+  // The car's update, once web/babyz/toy-car.mjs drives it.
+  let driver = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
@@ -356,12 +388,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
   if (turning) drawn = translation();
   function savePosition() {
     if (away || !positionDirty || !lastFreePosition) return;
-    // Reload shows the resting artwork, which may extend beyond the last dropped frame.
+    // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading.
+    const {left, top, right, bottom} = frameBounds(rest);
     const x = Math.max(-left, Math.min(width - right, lastFreePosition[0]));
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
+    if (car) Object.assign(record, {heading, beep});
     try {
       clock.localStorage?.setItem(storageKey, JSON.stringify(record));
     } catch {
@@ -467,7 +501,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
   }
   function startToyMotion(origin, dx, dy) {
-    if (!horizons?.length || !(cell > 0)) return;
+    // The Red Toy Car's own DoPhysics runs the default physics only for a car that GetDropped calls dropped, which
+    // needs a field that nothing in Babyz sets, so a car keeps the place where the hand let it go or a push found it
+    // (Red Toy Car RVA 0x1610-0x16e2, babyz/bugs/original/the-red-toy-car-never-falls.md).
+    if (car || !horizons?.length || !(cell > 0)) return;
     function horizon(x, {left, right}) {
       const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
       const floor = Math.max(...horizons.slice(column(x + left), column(x + right) + 1));
@@ -903,6 +940,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pointer = id;
     scene.dataset.heldToy = toy.id;
     toy.setAttribute("aria-pressed", "true");
+    driver?.grab();
     if (turning) {
       // The grab keeps the Rattle's roll (ToySprite3D::RunClicksGrabbed, VA 0x67ae31). A pointer moves its ball 0 to
       // the hand. The keyboard holds it where ball 0 is.
@@ -965,7 +1003,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       } else if (index < dropped.length) nextTick("filmstrip", () => advance(index + 1));
       else if (!pending.has("motion")) savePosition();
     }
-    advance(0);
+    // The car's own update shows its dropped and resting frames.
+    if (driver) driver.drop();
+    else advance(0);
   }
   function putAway() {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
@@ -1176,6 +1216,67 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (pointer !== null) release(pointer, false);
       putAway();
     });
+  }
+  // A Red Toy Car that drives into a toy of its room asks for the toy's draw rectangle (Red Toy Car RVA 0x2f7b-0x2fb7,
+  // babyz/toys.md#the-red-toy-car), and may push it. A room that carries the car holds its closet's model.
+  if (scene.querySelector('.movable-toy [data-toy-kind="toy-car"]')) {
+    scene.addEventListener("babyz-toy-bump", event => {
+      const {toy: other, rect: [l, t, r, b], hits} = event.detail;
+      if (other === toy || away || svg.getAttribute("display") === "none") return;
+      const [left, top, right, bottom] = drawRect();
+      if (l < right && t < bottom && r > left && b > top) {
+        hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null, push: pushed});
+      }
+    });
+  }
+  // AlpoSprite::AddVelocity gives the toy the car's push (VA 0x643620), which the page starts as a throw from where the
+  // toy lies, in place of any motion it had. AlpoSprite::SetUsed then shows UsedA and RestingA when the filmstrip
+  // names UsedA and no frame is to come, and plays a slow drop. Without UsedA it plays one when the toy moves at 30 or
+  // faster (VA 0x642f7b). The pages' toys that a car can push are the balls, whose motion shows the frames they
+  // queue, the Rattle and other cars, which a push does not move (startToyMotion).
+  function pushed(dx, dy) {
+    const motion = pending.get("motion");
+    if (motion) {
+      clock.clearTimeout(motion.id);
+      pending.delete("motion");
+    }
+    lastFreePosition = translation();
+    positionDirty = true;
+    if (ball && !queue.length) queue = [...rolls[0], rest];
+    if (ball || Math.hypot(dx, dy) >= 30) {
+      groundContact();
+      toy.dispatchEvent(new Event("babyz-" + kind + "-drop", {bubbles: true}));
+    }
+    if (turning) {
+      letGo(Math.hypot(dx, dy));
+      if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
+    }
+    startToyMotion(lastFreePosition, dx, dy);
+  }
+  // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
+  // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
+  if (car) {
+    const body = {
+      clock, toy, scene, beep, room: [width, height], frames, bounds: frameBounds, show, translation, place,
+      savePosition, draw, babyRect, current: () => current, heading: () => heading,
+      face: next => {
+        face(next);
+        positionDirty = true;
+      },
+      held: () => pointer !== null, away: () => away,
+      // A room that the house page hides, and the hidden model of the closet's copies, keep the car still.
+      hidden: () => svg.getAttribute("display") === "none" || Boolean(scene.closest?.("[hidden]")),
+      // DownloadArea::GetHorizonAt answers the floor's horizon in the column of a point inside the room (VA 0x416420).
+      horizonAt: x => horizons?.length > 0 && cell > 0
+        ? horizons[Math.min(horizons.length - 1, Math.floor(Math.max(0, Math.min(width - 1, x)) / cell))] : 0,
+      dispatch: name => toy.dispatchEvent(new Event("babyz-" + kind + "-" + name, {bubbles: true})),
+      attach: hooks => {
+        driver = hooks;
+      },
+    };
+    const announce = () => toy.ownerDocument.dispatchEvent(new CustomEvent("babyz-toy-car-bind", {detail: body}));
+    toy.ownerDocument.addEventListener("babyz-toy-car-ready", () => driver || announce());
+    announce();
   }
 }
 

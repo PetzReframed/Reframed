@@ -72,6 +72,7 @@ tests/babyz/drum.test.mjs
 tests/babyz/ball-roll.test.mjs
 tests/babyz/pillows.test.mjs
 tests/babyz/picture-frames.test.mjs
+tests/babyz/toy-car.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/closets.test.mjs
 tests/babyz/diaper-genie.test.mjs

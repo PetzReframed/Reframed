@@ -697,6 +697,75 @@ class RoomToyTests(unittest.TestCase):
                                 *((f"own{slot}", f'toySounds.{bank}, "own", {slot}') for slot in range(6))):
                 self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => playFoley({call}));', html)
 
+    def test_playroom_closet_gives_the_red_toy_car_with_its_headings_its_sounds_and_its_driver(self):
+        # The Playroom with its toy closet, and a Red Toy Car in the closet's catalogue with its away frame, one frame
+        # for each group of each heading and for each turn, and a list of 31 recordings.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        turns = ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW", "SWSE")
+        groups = [group + heading for heading in ("SE", "SW", "NW", "NE")
+                  for group in ("Grabbed", "Dropped", "Resting", "Driving", "Beeping")]
+        groups += ["Turning" + turn for turn in turns]
+        rows = [f"car{n}.wav" for n in range(31)]
+        (self.toys / "Red Toy Car.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Auto_R1", 10000, 0x1083)), (6, 63): string_block("Auto_R1"),
+            ("TXT", "SOUNDS_AUTO_R1"): "\r\n".join(["Sounds root path=.", *rows]).encode(),
+            **{("WAV", f"CAR{n}"): pcm_clip(bytes([n, 14])) for n in range(31)},
+            **filmstrip("AUTO_R1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("AUTO_R1", tuple((group, (0, 0, 8, 8), 100 + number, 6)
+                                         for number, group in enumerate(groups)))})[0])
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # The model is hidden, keeps the Playroom's name and carries no size: each copy draws its own
+        # (web/babyz/intercom.mjs).
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                 if tag[1].get("data-toy-kind") == "toy-car")
+        self.assertEqual((group["id"], group["aria-label"], group["data-room"], group.get("data-toy-size")),
+                         ("playroom-toy-car", "Red Toy Car", "Playroom", None))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+        # Each group of each heading, SW first as the car's constructor faces it, then the turns, with RestingSW alone
+        # shown (babyz/toys.md#the-red-toy-car).
+        start = html.index('id="playroom-toy-car"')
+        element = html[start:html.index("</svg>", start)]
+        expected = [group + heading for heading in ("SW", "SE", "NW", "NE")
+                    for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping")]
+        expected += ["Turning" + turn for turn in turns]
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), expected)
+        self.assertEqual(element.count('display="none"'), len(expected) - 1)
+        # The closet's slot gives the hand a car, and the closet takes one back.
+        self.assertIn('data-closet-item="red-toy-car" data-slot="0" data-entry="0" data-takes="toy-car"', html)
+        self.assertIn('data-keeps="toy-car" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the red toy car out of the closet to take one.", html)
+        self.assertIn(" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
+                      "back, and the left or right arrow key to turn it.", html)
+        # Its own list: five pickups, five drops, three crashes, the engine's two starts, two runs and two stops, and
+        # twelve beeps, one for each beep a car may draw.
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual({action: sounds["toyCar"][action] for action in
+                          ("pickup", "drop", "crash", "start", "run", "stop", "beep")},
+                         {"pickup": [0, 1, 2, 3, 4], "drop": [5, 6, 7, 8, 9], "crash": [10, 11, 12], "start": [13, 14],
+                          "run": [15, 16], "stop": [17, 18], "beep": list(range(19, 31))})
+        self.assertEqual(len(sounds["toyCar"]["clips"]), 31)
+        for event, action in (("pickup", "pickup"), ("drop", "drop"), ("crash", "crash"), ("start", "start"),
+                              ("run", "run"), ("stop", "stop")):
+            self.assertIn(f'toyScene.addEventListener("babyz-toy-car-{event}", () => '
+                          f'playFoley(toySounds.toyCar, "{action}"));', html)
+        # The car never runs the default physics, so nothing raises a contact (babyz/toys.md#the-red-toy-car).
+        self.assertNotIn("babyz-toy-car-contact", html)
+        for beep in range(12):
+            self.assertIn(f'toyScene.addEventListener("babyz-toy-car-beep{beep}", () => '
+                          f'playFoley(toySounds.toyCar, "beep", {beep}));', html)
+        # The car's driver follows the movable toy module, both written into the page as they are.
+        driver = (Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs").read_text(encoding="utf-8")
+        self.assertLess(html.index("export function bindNurseryToy"),
+                        html.index(f'<script type="module">{driver}</script>'))
+        self.assertEqual(html.count("export function bindToyCars"), 1)
+
     def back_yard(self, materials: str) -> None:
         """The Back Yard's backdrop, its surface map of one row of `materials` and its Dino."""
         (self.root / "Resource/Area/Back Yard.env").write_bytes(resource_pe({

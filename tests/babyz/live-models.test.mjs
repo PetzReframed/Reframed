@@ -89,6 +89,10 @@ test("the page works out a group's data from its frame's ball points as the pose
     "data-frame-height": "20", "data-grab-center": "-3,2"});
   // A quarter turn brings ball 1 to the right of ball 0 and nearer, so ball 0 is the deeper.
   assert.equal(liveFrameAttributes(baby, 10, {}, 64)["data-hit-balls"], "[[0,-3,2,5],[1,7,2,5]]");
+  // A list of balls, as the crawl's paws, gives their points in its order, separated by spaces.
+  assert.deepEqual(liveFrameAttributes(baby, 10, {"data-glue-ball": 0, "data-paws": [1, 0, 1]}), {
+    "data-hit-balls": "[[1,1,2,5],[0,-3,2,5]]", "data-hold-center": "-1,2", "data-glue-ball": "-3,2",
+    "data-paws": "1,2 -3,2 1,2"});
 });
 
 test("a turned frame turns its balls about the upright axis and orders them by their turned depths", () => {
@@ -145,7 +149,7 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
                  models: {"Authored doll": {...form(), frame: baby.frames[10].frame, palette: undefined}}};
   const elements = {"live-dolls": {textContent: JSON.stringify(dolls)},
                     "baby-live": {textContent: JSON.stringify(baby)}, "pose-gaze": gaze, ...frames};
-  const doc = {getElementById: id => elements[id] ?? null,
+  const doc = {getElementById: id => elements[id] ?? null, addEventListener() {},
                querySelectorAll: selector => selector === "[data-live-model]" ? [doll] : [place],
                createElementNS(namespace, name) {
                  assert.deepEqual([namespace, name], ["http://www.w3.org/2000/svg", "g"]);
@@ -202,4 +206,56 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   assert.equal(frames["entry-reference-1"].innerHTML,
                markup("entry-reference-1", drawBabyFrame(baby, "11"), true));
   assert.equal(frames["held-reference-0"].innerHTML, "");
+});
+
+test("a frame the playback shows at a turn is drawn there at once, with its data, and answers how far the origin moves", () => {
+  // The pose view leaves the groups of frames 10 and 11 to the page, and the playback shows them through
+  // babyz-baby-frame with the place's data-turn.
+  const baby = form({origin: [3, -2], groups: [["crawl-0", 10, {}], ["crawl-1", 11, {}]],
+                     ballPoints: {"data-landing-ball": 1}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "held-reference-0": {dataset: {}, innerHTML: ""}, "baby-live": {textContent: JSON.stringify(baby)}};
+  const place = {attributes: {href: "#entry-reference-0"}, getAttribute(name) { return this.attributes[name] ?? null; }};
+  const listeners = {};
+  const doc = {getElementById: id => elements[id] ?? null, querySelectorAll: () => [place],
+               addEventListener(type, listener) { listeners[type] = listener; },
+               createElementNS: () => ({attributes: {}, dataset: {}, innerHTML: "", setAttribute(key, value) {
+                 this.attributes[key] = value;
+                 if (key.startsWith("data-")) {
+                   this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
+                 }
+               }})};
+  globalThis.MutationObserver = class { observe() {} };
+  try {
+    bindLiveModels(doc);
+  } finally {
+    delete globalThis.MutationObserver;
+  }
+  const markup = (id, picture) => pictureMarkup(picture, {dx: -3, dy: 2, clipId: `live-eye-${id}`});
+  const show = (href, turn) => {
+    Object.assign(place.attributes, {href, "data-turn": String(turn)});
+    const detail = {place, shift: [0, 0]};
+    listeners["babyz-baby-frame"]({detail});
+    return detail.shift;
+  };
+  // At turn 0 nothing moves, and the data stays as the page made it.
+  assert.deepEqual(show("#crawl-0", 0), [0, 0]);
+  const first = drawBabyFrame(baby, 10);
+  assert.equal(elements["crawl-0"].innerHTML, markup("crawl-0", first));
+  // At turn 64 the next frame is drawn turned on the order the frame before left, carries its data at that turn, and
+  // the origin moves by turnShift from the frame before at its turn.
+  assert.deepEqual(show("#crawl-1", 64), turnShift(baby, 10, 0, 64, 11));
+  const turned = drawBabyFrame(baby, 11, first.depthOrder, 64);
+  assert.equal(elements["crawl-1"].innerHTML, markup("crawl-1", turned));
+  for (const [name, value] of Object.entries(liveFrameAttributes(baby, 11, {"data-landing-ball": 1}, 64))) {
+    assert.equal(elements["crawl-1"].attributes[name], value, name);
+  }
+  // At one turn the next frame moves nothing more. A prepared frame lies at turn 0, so turning back for it moves the
+  // origin by the frame before at the two turns, and the data of a group shown again at turn 0 is worked out again.
+  assert.deepEqual(show("#crawl-0", 64), [0, 0]);
+  assert.deepEqual(show("#held-reference-0", 0), turnShift(baby, 10, 64, 0));
+  assert.deepEqual(show("#crawl-1", 0), [0, 0]);
+  assert.deepEqual(elements["crawl-1"].attributes["data-hit-balls"],
+                   liveFrameAttributes(baby, 11, {"data-landing-ball": 1})["data-hit-balls"]);
 });

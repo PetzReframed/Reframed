@@ -394,7 +394,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # region drops to RestingA (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
             **{f"{shade} Picture Frame": (f"{shade.lower()}-picture-frame", f"PICT_{shade[0]}1", None,
                                           ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
-               for shade in ("Yellow", "Red", "Blue")}}
+               for shade in ("Yellow", "Red", "Blue")},
+            # The Red Toy Car shows each group for the heading it faces, SW first, as its constructor sets it, and its
+            # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
+            "Red Toy Car": ("toy-car", "AUTO_R1", None,
+                            tuple(f"{group}{heading}" for heading in ("SW", "SE", "NW", "NE")
+                                  for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
+                            + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
+                                                                  "SWSE")))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     module, kind = TREATS.get(toy_name, (toy_name, None))
@@ -648,6 +655,17 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("rattle-shake",
                    '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
+    if "Red Toy Car" in names:
+        # The car's own foley and update play its own list: a pickup, a slow drop, a crash for a bump, its engine and
+        # its beep, one of twelve. It never runs the default physics, so no contact sounds. Its own update runs in a
+        # module of its own (babyz/toys.md#the-red-toy-car).
+        car = PeFile(resources / "Toyz/Red Toy Car.toy")
+        sounds["toyCar"] = sound_bank(car, car, language, "SOUNDS_AUTO_R1", CAR_SOUNDS)
+        calls += [*((f"toy-car-{event}", f'playFoley(toySounds.toyCar, "{event}")')
+                    for event in ("pickup", "drop", "crash", "start", "run", "stop")),
+                  *((f"toy-car-beep{beep}", f'playFoley(toySounds.toyCar, "beep", {beep})') for beep in range(12))]
+        driver = Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs"
+        layer += f'\n<script type="module">{driver.read_text(encoding="utf-8")}</script>'
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
     listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
@@ -869,6 +887,12 @@ DRUM_SOUNDS = {"beat": range(1)}
 # horn of slot 10 or 11. A contact goes to AlpoSprite::PlayFoleySound (Firetruck RVA 0x1350-0x1411,
 # babyz/toys.md#the-firetruck).
 FIRETRUCK_SOUNDS = {"pickup": range(5, 10), "drop": range(5), "horn": range(10, 12)}
+# The Red Toy Car's PlayFoleySound plays slot (rand() >> 2) % 5 of its own list for a pickup, slot 5 plus that draw for
+# a slow drop and slot 10 + (rand() >> 2) % 3 for a contact, which its update also plays for a crash. Its engine starts
+# with slot 13 or 14, runs with 15 or 16 and stops with 17 or 18, and its beep is slot 19 plus the beep its constructor
+# drew (Red Toy Car RVA 0x2da0-0x2e45, 0x2225-0x2311, 0x21a4-0x21e2, babyz/toys.md#the-red-toy-car).
+CAR_SOUNDS = {"pickup": range(5), "drop": range(5, 10), "crash": range(10, 13), "start": range(13, 15),
+              "run": range(15, 17), "stop": range(17, 19), "beep": range(19, 31)}
 # The Rattle's PlayFoleySound plays one of its slots 2 to 5 for a pickup and for a shake, and for a slow drop one of
 # slots 0 and 1 before flavor 8's drop. A contact goes to AlpoSprite::PlayFoleySound (Rattle RVA 0x1290-0x133e,
 # babyz/toys.md#the-rattle).
@@ -930,10 +954,13 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                           hosted: bool = False, toy_placements: Path | None = None,
                           frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None,
                           house: list | None = None, pose_view: str | None = None,
-                          smaller_layout: bool = False) -> None:
+                          smaller_layout: bool = False, crawl: bool = True) -> None:
     """Write the Nursery's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     Nursery joins it instead, showing the house's `pose_view`. With `smaller_layout` the first fill is that of a shell
-    no wider than 1000 or no taller than 680 pixels, on the whole backdrop, as the other rooms' pages take it."""
+    no wider than 1000 or no taller than 680 pixels, on the whole backdrop, as the other rooms' pages take it. With
+    `crawl`, the default, the playable page's pose view holds the idle goal's crawl (babyz/autonomous-play.md#the-crawl),
+    and the baby turns back into the room where it crawls out of it
+    (babyz/autonomous-play.md#turning-back-into-the-room)."""
     play_nursery = play_nursery or hosted or toy_placements is not None
     placements = saved_toy_placements(toy_placements.read_bytes()) if toy_placements is not None else {}
     frame_pictures = frame_pictures or {}
@@ -1123,7 +1150,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys), live=play_nursery)
+                                     reach=bool(movable_toys), live=play_nursery, crawl=crawl)
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
@@ -1255,6 +1282,8 @@ def main() -> None:
     parser.add_argument("--entry-index", type=int, help="Show the selected adopted-index entry pose below the Nursery")
     parser.add_argument("--room-pose", action="store_true", help="Draw a reference pose at the model's default scales in the Nursery")
     parser.add_argument("--play-nursery", action="store_true", help="Open the first-fill Nursery with a baby at a sampled entry position")
+    parser.add_argument("--no-crawl", dest="crawl", action="store_false",
+                        help="Leave the idle goal's crawl out of the playable Nursery, so that its baby only sits")
     parser.add_argument("--toy-placements", type=Path, help="Place the first-fill toys from a local Nursery AlpoInfo.lkv")
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Place the first fill of a shell no wider than 1000 or no taller than 680 pixels")
@@ -1294,7 +1323,7 @@ def main() -> None:
                               play_nursery=args.play_nursery, diaper_status=args.diaper_status,
                               saved_baby=args.saved_baby, hosted=args.hosted, toy_placements=args.toy_placements,
                               frame_pictures=pictures, window_settings=args.window_settings,
-                              smaller_layout=args.smaller_layout)
+                              smaller_layout=args.smaller_layout, crawl=args.crawl)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

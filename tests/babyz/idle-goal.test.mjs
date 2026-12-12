@@ -214,6 +214,16 @@ const GROUPS = {
   "idle-2-3-": [1, "2,3"], "idle-3-4-": [1, "3,4"], "idle-4-": [1, "4,4"], "idle-4-3-": [1, "4,3"],
   "idle-2-4-": [1, "2,4"], "idle-4-2-": [1, "4,2"],
 };
+// The crawl's groups (tools/babyz/entry_animation.py CRAWL_GROUPS), the groups of the three scripts of action 15, and the
+// points of the glue ball the frames of the crawl's path carry, as the frames 1123 to 1129, 670 to 695 and 743 to 751
+// carry the chest: the first and the last frame of each lap lie 8 pixels apart. Each of them carries the paws 40
+// pixels above its model origin's point.
+const CRAWL_GROUPS = {"idle-4-5-": [2, "4,5"], "idle-crawl-0-": [2, "5,5"], "idle-crawl-2-": [2, "5,5"],
+                      "idle-5-4-": [2, "5,4"]};
+const CRAWL_VARIANTS = {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]};
+const CRAWL_GLUE = {"idle-3-4-0": "7,-26", "idle-4-0": "7,-26", "idle-4-5-0": "7,-26", "idle-4-5-1": "5,-20",
+                    "idle-crawl-0-0": "5,-20", "idle-crawl-0-1": "5,-12", "idle-crawl-2-0": "5,-20",
+                    "idle-crawl-2-1": "5,-12", "idle-5-4-0": "5,-12", "idle-5-4-1": "7,-12"};
 
 // A room 1024 by 768 with its floor at y 600, as in toy-offer.test.mjs. `sit` is the frame count of action 2 in state
 // 24, `toys` the movable toys shown in the room and `entry` the states the preparer gives the entry frames. With
@@ -224,9 +234,11 @@ const GROUPS = {
 // the movement sounds' diaper status `diaper`. With `cry` it holds the cry's metascripts and groups and the vocal
 // actions its plan asks for, and with `tears` the set of tear overlays of each level, as the preparer writes them, and
 // the overlays the list names, each by "<frame>-<set>". With `state` the room shares the baby's state with other rooms
-// (createBabyState), as on the house page. `now` is the clock's Date.now().
+// (createBabyState), as on the house page. `now` is the clock's Date.now(). With `crawl` it holds the crawl, and with
+// `live` the page draws the crawl's frames live: the document takes the playback's babyz-baby-frame as
+// web/babyz/live-models.mjs does, here without moving the baby at a new turn.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
-                   cry = false, tears = null, diaper = "0", now = () => 0, state} = {}) {
+                   cry = false, tears = null, diaper = "0", now = () => 0, state, crawl = false, live = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -269,8 +281,9 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {})},
     ...(voice ? {followUp: 73} : {}),
-    ...(followUps || poop || cry ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
-                                               ...(cry ? CRY_VARIANTS : {})}} : {})})}}};
+    ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
+                                                        ...(cry ? CRY_VARIANTS : {}),
+                                                        ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (tears) {
     nodes["baby-tears"] = {dataset: {levels: "-1,0,1,1,1,1,1,1,1,1,2"}};
     for (const name of tears) nodes[`tears-${name}`] = {id: `tears-${name}`};
@@ -295,9 +308,19 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
-                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {})};
+                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (crawl) {
+    for (const [id, glueBall] of Object.entries(CRAWL_GLUE)) {
+      Object.assign(nodes[id].dataset, {glueBall, paws: "0,-40 0,-40 0,-40 0,-40"});
+    }
+  }
+  if (live) {
+    for (const [prefix, [count]] of Object.entries(CRAWL_GROUPS)) {
+      for (let i = 0; i < count; i++) nodes[prefix + i].dataset.liveFrame = String(i);
+    }
   }
   const timers = [];
   const clock = {
@@ -309,7 +332,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   };
   const events = [];
   const doc = {getElementById: id => nodes[id] ?? null, createElementNS: element,
-               addEventListener: (type, handler) => { docHandlers[type] = handler; }};
+               addEventListener: (type, handler) => { docHandlers[type] = handler; },
+               ...(live ? {dispatchEvent: event => assert.equal(event.detail.place, room)} : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
                                   (type, detail) => events.push([type, detail]), state);
@@ -333,6 +357,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     },
     updates: count => Array.from({length: count}, () => baby.update()),
     press: () => handlers.pointerdown(event("pointerdown", 500, 300)),
+    // A pointer event at a point of the room, the frame the baby shows and its place.
+    pointer: (type, x, y) => handlers[type](event(type, x, y)),
+    href: () => attributes.get("href"),
+    at: () => attributes.get("transform"),
+    // The turn the page shows the baby at, which it gives the place once it changes.
+    turn: () => attributes.get("data-turn") ?? "0",
     // The update after the entry action's last frame, which the pose view's playback runs (bindEntryPlayback).
     entered() {
       shown.length = 0;
@@ -407,6 +437,76 @@ test("the idle goal plays its metascripts one frame an update, and its plan ends
   // transition from state 2 to 3.
   assert.deepEqual(baby.update(), ["idle-2-3-0"]);
   assert.deepEqual(baby.resumes(), ["idle", "lookAroundAtToys"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the crawl moves the baby by its glue ball from lap to lap, the shell keeps it, and a press lifts it", () => {
+  // Word 804 draws the idle goal. Action 10 plays action 11's first script (word 0) and stores action 9's first (word
+  // 0), which loops once (word 0) over action 11 (word 0) and two plays of the crawl (word 4), the first script (word
+  // 0) and the third (word 8), behind the transitions from the landing's state 3 to state 5.
+  const baby = idleBaby({crawl: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0]});
+  assert.deepEqual(baby.land(), [["landing-1"], ["idle-3-4-0"]]);
+  assert.equal(baby.at(), "translate(500 590)");
+  // The landing lifted the baby, so the horizon does not push it, though its paws lie above the floor at y 600. The
+  // glue balls of the first frames of transition 14 and of the crawl lie where the frames before left theirs.
+  assert.deepEqual(baby.updates(4), [["idle-4-5-0"], ["idle-4-5-1"], ["idle-crawl-0-0"], ["idle-crawl-0-1"]]);
+  assert.equal(baby.at(), "translate(500 590)");
+  // The next lap puts its glue ball where the last lap's last frame had it, 8 pixels lower.
+  assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
+  assert.equal(baby.at(), "translate(500 598)");
+  assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
+  // The chance fails for word 120, the recall plays action 9's first script once more (word 0): a loop (word 0) over
+  // action 11 (word 0) and one crawl (word 0) of the first script (word 0), from state 5 at once.
+  assert.deepEqual(baby.update(), ["idle-crawl-0-0"]);
+  assert.equal(baby.at(), "translate(500 606)");
+  assert.deepEqual(baby.words, []);
+  // A rectangle wholly past the shell's right edge, at x 1024, moves back to touch it.
+  baby.moveTo(1100, 606);
+  assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
+  assert.equal(baby.at(), "translate(1041 606)");
+  // A press on the crawling baby lifts it with its frame's pickup, and letting it go lands it.
+  baby.pointer("pointerdown", 1041, 606);
+  assert.equal(baby.href(), "#held-reference-0");
+  baby.pointer("pointerup", 1041, 606);
+  assert.equal(baby.href(), "#landing-0");
+});
+
+test("a baby crawling out of the room turns back into it once, and a press lifts it facing the player", () => {
+  // The idle goal crawls as above (words 804 to 8), with the crawl drawn live.
+  const baby = idleBaby({crawl: true, live: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 8]});
+  assert.deepEqual(baby.land(), [["landing-1"], ["idle-3-4-0"]]);
+  assert.deepEqual(baby.update(), ["idle-4-5-0"]);
+  assert.equal(baby.turn(), "0");
+  // The room is 768 pixels high and the rectangle 34. At y 741 the rectangle less 10 pixels a side reaches the room
+  // less the rectangle's height, with the rectangle's bottom 10 pixels from the room's: the rule turns the baby from its
+  // draw point toward that line, turn 128, keeps the rest of the shown transition, whose frames are live, drops the
+  // rest of the queue and pushes the crawl without its transition, its third script (word 8).
+  baby.moveTo(500, 741);
+  assert.deepEqual(baby.update(), ["idle-4-5-1"]);
+  assert.equal(baby.turn(), "128");
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(500 741)"]);
+  // The rule turns the baby once until state 31 starts again.
+  baby.moveTo(500, 750);
+  assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
+  assert.equal(baby.turn(), "128");
+  // A press lifts the baby facing the player, as its held frames are prepared.
+  baby.pointer("pointerdown", 500, 750);
+  assert.deepEqual([baby.href(), baby.turn()], ["#held-reference-0", "0"]);
+});
+
+test("a baby not lifted since it entered the room is pushed down until its paws on the ground reach the horizon", () => {
+  // After the entry the idle goal (word 804) plays the crawl as above, behind the transitions from state 24 to 5.
+  const baby = idleBaby({crawl: true, entry: "24,24", words: [804, 0, 0, 0, 0, 4, 0, 8]});
+  assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+  assert.equal(baby.at(), "translate(500 300)");
+  // The rectangle's top, at y 283, lies above the floor at y 600, and so do the paws, at y 260: the baby moves down
+  // 340 pixels. The next frame's rectangle lies below the horizon, and the baby stays.
+  assert.deepEqual(baby.update(), ["idle-3-4-0"]);
+  assert.equal(baby.at(), "translate(500 640)");
+  assert.deepEqual(baby.update(), ["idle-4-5-0"]);
+  assert.equal(baby.at(), "translate(500 640)");
   assert.deepEqual(baby.words, []);
 });
 

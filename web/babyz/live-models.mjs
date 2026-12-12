@@ -131,8 +131,9 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0) {
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
 // tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group: the drawn balls deepest first from ball
 // order as [ball, x, y, half-width], the center of their frame rectangle, which is their squares widened by five
-// pixels, and the point of each ball `ballPoints` names by its attribute. The landing ball's attribute comes with the
-// rectangle's height.
+// pixels, and the point of each ball `ballPoints` names by its attribute, or the points of a list of balls separated by
+// spaces, as the paws' (babyz/autonomous-play.md#the-crawl). The landing ball's attribute comes with the rectangle's
+// height.
 export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
   const model = babyFrameModel(form, number, yaw), [cx, cy] = form.origin;
   const {points, halves} = projectBallModel(model);
@@ -152,7 +153,7 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
                                                          halves[index]])),
     "data-hold-center": `${Math.trunc((left + right) / 2) - cx},${Math.trunc((top + bottom) / 2) - cy}`};
   for (const [name, ball] of Object.entries(ballPoints)) {
-    attributes[name] = `${points[ball][0] - cx},${points[ball][1] - cy}`;
+    attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
   }
   return attributes;
@@ -190,9 +191,13 @@ function makeLiveGroups(doc, form) {
 
 // Draws the page's dolls, makes the live frames' groups the pose view leaves out and follows the places that show the
 // baby, a room page's #room-entry-pose and the house page's rooms: when one is given a frame the page draws live, the
-// frame is drawn there on the depth order of the last frame it showed. A frame the page shows prepared ends that
-// order: the next live frame starts from ball order, as the prepared frames are drawn. The module runs before the
-// playback's, which finds every group in place when it starts.
+// frame is drawn there on the depth order of the last frame it showed, at the turn of the place's data-turn, the
+// rotation fudger's value that the playback gives the baby (babyz/autonomous-play.md#turning-back-into-the-room). A
+// frame drawn at a turn carries the data its balls give at that turn. A frame the page shows prepared ends that order:
+// the next live frame starts from ball order, as the prepared frames are drawn. The module runs before the playback's,
+// which finds every group in place when it starts. The playback sends babyz-baby-frame, whose listener runs at once,
+// when it shows a frame of its script queue: the module draws it then, so that the playback reads the frame's data at
+// its turn, and answers in the event's detail how far a new turn moves the model origin (turnShift).
 export function bindLiveModels(doc) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -206,20 +211,40 @@ export function bindLiveModels(doc) {
   const form = JSON.parse(data.textContent), [x, y] = form.origin;
   makeLiveGroups(doc, form);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
+  // The turn each group's data from the balls was last worked out at, 0 as makeLiveGroups writes it.
+  const written = new WeakMap();
   const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
                                                             lookAtUser: Boolean(gaze?.checked)});
   function show(place) {
-    const id = place.getAttribute("href")?.slice(1) ?? "", last = shown.get(place);
-    if (last?.id === id) return;
+    const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
+    const last = shown.get(place);
+    if (last?.id === id && last.turn === turn) return last;
     const group = doc.getElementById(id), number = group?.dataset.liveFrame;
     if (number === undefined) {
-      shown.set(place, {id, picture: null});
-      return;
+      // A prepared frame exists at turn 0 only.
+      const frame = {id, picture: null, turn: 0};
+      shown.set(place, frame);
+      return frame;
     }
-    const frame = {id, group, picture: drawBabyFrame(form, number, last?.picture?.depthOrder)};
+    if ((written.get(group) ?? 0) !== turn) {
+      for (const [name, value] of Object.entries(liveFrameAttributes(form, number, form.ballPoints, turn))) {
+        group.setAttribute(name, value);
+      }
+      written.set(group, turn);
+    }
+    const frame = {id, group, number, turn, picture: drawBabyFrame(form, number, last?.picture?.depthOrder, turn)};
     group.innerHTML = markup(frame);
     shown.set(place, frame);
+    return frame;
   }
+  doc.addEventListener("babyz-baby-frame", event => {
+    // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), so a new turn
+    // moves the model origin by turnShift. The frame before a prepared frame lies at turn 0.
+    const {place} = event.detail, last = shown.get(place), now = show(place);
+    if (last?.number !== undefined && last.turn !== now.turn) {
+      event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number);
+    }
+  });
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.
   const observer = new MutationObserver(records => records.forEach(record => show(record.target)));
   for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
