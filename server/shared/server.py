@@ -211,6 +211,34 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     return None
 
 
+def source_module(route: str) -> Path | None:
+    """Find a module added after startup using only paths from directory listings."""
+    if route.startswith("/petz/"):
+        directory = WEB_ROOT / "petz"
+        parts = route.removeprefix("/petz/").split("/")
+    elif route.startswith("/shared/"):
+        directory = WEB_ROOT / "shared"
+        parts = [route.removeprefix("/shared/")]
+    else:
+        return None
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.js", parts[-1]):
+        return None
+    try:
+        for part in parts[:-1]:
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+", part):
+                return None
+            child = _directory_entries(directory, directory.stat().st_mtime_ns).get(os.path.normcase(part))
+            if child is None or not child.is_dir():
+                return None
+            resolved = child.resolve(strict=True)
+            if resolved.parent != directory:
+                return None
+            directory = resolved
+    except (FileNotFoundError, NotADirectoryError, RuntimeError):
+        return None
+    return listed_file(directory, parts[-1])
+
+
 RESTORED_ROOM_PREFIX = "/petz/restored-rooms/"
 RESTORED_ROOM_ROOT = WEB_ROOT.parent / "resources" / "restored-rooms"
 
@@ -878,16 +906,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
-                elif (prepared_runtime is None and web_root == WEB_ROOT and
-                      re.fullmatch(r"/(?:petz/(?:[a-zA-Z0-9_-]+/)*|shared/)[a-zA-Z0-9_-]+\.js", parsed.path)):
-                    # Source edits can introduce imports after STATIC was indexed at startup.
-                    folder, name = parsed.path[1:].rsplit("/", 1)
-                    directory = (web_root / folder).resolve()
-                    target = listed_file(directory, name) if directory.is_relative_to(web_root / folder.split("/")[0]) else None
-                    if target is None:
-                        self.send_json(404, {"error": "Not found"})
-                    else:
-                        self.send_file(target, JAVASCRIPT)
+                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith(".js")
+                      and (target := source_module(parsed.path)) is not None):
+                    self.send_file(target, JAVASCRIPT)
                 elif parsed.path == "/api/rehoming/pets":
                     try:
                         if parsed.query:
