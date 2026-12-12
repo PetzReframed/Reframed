@@ -766,6 +766,140 @@ class RoomToyTests(unittest.TestCase):
                         html.index(f'<script type="module">{driver}</script>'))
         self.assertEqual(html.count("export function bindToyCars"), 1)
 
+    def test_playroom_closet_gives_the_bubble_machine_with_its_sounds_its_bubble_layer_and_its_driver(self):
+        # The Playroom with its toy closet, and a Bubble Machine in the closet's catalogue with its away frame, its
+        # four groups and its list of four recordings. BabyzRez.dll holds a bubble's filmstrip, three groups for each
+        # of four size classes, and its list of eight recordings, whose waves are in BabyzSnd.dll.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        rows = [f"pump{n}.wav" for n in range(4)]
+        (self.toys / "Bubble Machine.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_BMachine_X1", 10000, 0x1083)), (6, 63): string_block("BMachine_X1"),
+            ("TXT", "SOUNDS_BMACHINE_X1"): "\r\n".join(["Sounds root path=.", *rows]).encode(),
+            **{("WAV", f"PUMP{n}"): pcm_clip(bytes([n, 15])) for n in range(4)},
+            **filmstrip("BMACHINE_X1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("BMACHINE_X1", (("GrabbedA", (0, 0, 8, 8), 100, 6), ("DroppedA", (0, 0, 8, 8), 101, 6),
+                                        ("RestingA", (0, 0, 8, 8), 102, 6), ("UsedA", (0, 0, 8, 8), 103, 2),
+                                        ("", (0, 0, 8, 8), 104, 4)))})[0])
+        # Each class: one resting frame, a Used group of two frames and one Pop frame, larger class by class.
+        bubble = []
+        for number, letter in enumerate("ABCD"):
+            rect = (10 - number, 10 - number, 12 + number, 12 + number)
+            bubble += [("Resting" + letter, rect, 110 + number, 6), ("Used" + letter, rect, 120 + number, 2),
+                       ("", rect, 130 + number, 4), ("Pop" + letter, rect, 140 + number, 6)]
+        pops = [f"pop{n}.wav" for n in range(8)]
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(
+                ["Sounds root path=."] + ["unused.wav"] * 26 + ["pick1.wav", "pick2.wav"]).encode(),
+            ("TXT", "SOUNDS_BUBBLE"): "\r\n".join(["Sounds root path=.", *pops]).encode(),
+            **filmstrip("BUBBLE", tuple(bubble))})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", "PICK1"): pcm_clip(b"\x03\x04"), ("WAV", "PICK2"): pcm_clip(b"\x05\x06"),
+            **{("WAV", f"POP{n}"): pcm_clip(bytes([n, 16])) for n in range(8)}})[0])
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # The model is hidden and keeps the Playroom's name. The machine draws at the size 100 its InitToyExtraCode
+        # gives it (babyz/toys.md#the-bubble-machine).
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                 if tag[1].get("data-toy-kind") == "bubble-machine")
+        self.assertEqual((group["id"], group["aria-label"], group["data-room"], group.get("data-toy-size")),
+                         ("playroom-bubble-machine", "Bubble Machine", "Playroom", "100"))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+        start = html.index('id="playroom-bubble-machine"')
+        element = html[start:html.index("</svg>", start)]
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                         ["RestingA", "GrabbedA", "DroppedA", "UsedA", "UsedA"])
+        self.assertEqual(element.count('display="none"'), 4)
+        # The closet's slot gives the hand a machine, and the closet takes one back.
+        self.assertIn('data-closet-item="bubble-machine" data-slot="0" data-entry="0" data-takes="bubble-machine"',
+                      html)
+        self.assertIn('data-keeps="bubble-machine" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the bubble machine out of the closet to take one.", html)
+        self.assertIn(" The bubble machine blows bubbles. Move the pointer over a bubble to pop it.", html)
+        # The bubbles' layer follows the toys: no movable toy and no toy kind, so neither the hand nor the baby takes a
+        # bubble. Each class is a hidden group of its Used frames and its Pop frame, the first one shown.
+        layer = next(index for index, tag in enumerate(tags) if "data-bubble-layer" in tag[1])
+        self.assertEqual((tags[layer - 1][0], tags[layer - 1][1]["class"], tags[layer - 1][1]["viewbox"]),
+                         ("svg", "toy-bubbles", "0 0 64 48"))
+        self.assertEqual((tags[layer][1]["id"], tags[layer][1]["data-room"], tags[layer][1]["aria-hidden"]),
+                         ("playroom-bubbles", "Playroom", "true"))
+        self.assertGreater(layer, index)
+        models = tags[layer + 1:layer + 17]
+        for number in range(4):
+            group, *frames = models[4 * number:4 * number + 4]
+            self.assertEqual((group[0], group[1]["data-bubble-class"], group[1]["display"]), ("g", str(number), "none"))
+            self.assertEqual([frame[1]["data-bubble-frame"] for frame in frames], ["Used", "Used", "Pop"])
+            self.assertEqual([frame[1].get("display") for frame in frames], [None, "none", "none"])
+            self.assertEqual({(frame[1]["x"], frame[1]["y"], frame[1]["width"], frame[1]["height"])
+                              for frame in frames}, {(str(10 - number),) * 2 + (str(2 + 2 * number),) * 2})
+        self.assertNotIn("data-toy-kind", " ".join(" ".join(tag[1]) for tag in tags[layer - 1:layer + 17]))
+        # The machine's list: its pickup, its drop and its two pumps. A bubble's: four small pops, and all six pops for
+        # the two larger classes. The last two recordings of the bubble's list are not played.
+        sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual({action: sounds["bubbleMachine"][action] for action in ("pickup", "drop", "pump")},
+                         {"pickup": [0], "drop": [1], "pump": [2, 3]})
+        self.assertEqual(len(sounds["bubbleMachine"]["clips"]), 4)
+        self.assertEqual({action: sounds["bubble"][action] for action in ("smallPop", "pop")},
+                         {"smallPop": [0, 1, 2, 3], "pop": [0, 1, 2, 3, 4, 5]})
+        self.assertEqual(len(sounds["bubble"]["clips"]), 6)
+        for event, call in (("bubble-machine-pickup", 'toySounds.bubbleMachine, "pickup", 0'),
+                            ("bubble-machine-drop", 'toySounds.bubbleMachine, "drop", 0'),
+                            ("bubble-machine-contact", 'toySounds.bubbleMachine, "drop", 0'),
+                            ("bubble-machine-pump", 'toySounds.bubbleMachine, "pump"'),
+                            ("bubble-small-pop", 'toySounds.bubble, "smallPop"'),
+                            ("bubble-pop", 'toySounds.bubble, "pop"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-{event}", () => playFoley({call}));', html)
+        # The machine's driver follows the movable toy module, both written into the page as they are.
+        driver = (Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs").read_text(encoding="utf-8")
+        self.assertLess(html.index("export function bindNurseryToy"),
+                        html.index(f'<script type="module">{driver}</script>'))
+        self.assertEqual(html.count("export function bindBubbleMachines"), 1)
+
+    def test_playroom_closet_gives_the_block_bucket_from_a_hidden_model_with_flavor_8_sounds(self):
+        # The Playroom with its toy closet, and a Block Bucket in the closet's catalogue with its away frame and its
+        # three groups. Its module has no recordings of its own.
+        (self.root / "Resource/Area/Playroom.env").write_bytes(resource_pe({
+            ("BMP", "PLAYROOM"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "PLAYROOM"): surface_map({"cellSize": 8, "materials": ["5d" * 4], "horizon": [30] * 8,
+                                              "lowest": [0] * 8}),
+            **filmstrip("PLAYROOM_WIND", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("PLAYROOM_STATIC_WINDOW", (("Static_Wind", (8, 0, 12, 4), 3),)),
+            **filmstrip("PLAYROOM_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        (self.toys / "Block Bucket.toy").write_bytes(resource_pe({
+            (10, 1003): catalogue(("Sprite_Block_Bucket_X1", 10005, 0x1003)),
+            (6, 63): string_block("Block_Bucket_X1"),
+            **filmstrip("BLOCK_BUCKET_X1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+            **filmstrip("BLOCK_BUCKET_X1", (("DroppedA", (0, 0, 8, 10), 70, 2), ("", (0, 0, 8, 10), 71, 4),
+                                            ("GrabbedA", (0, 0, 8, 10), 72, 6),
+                                            ("RestingA", (0, 1, 8, 11), 73, 6)))})[0])
+        self.plastic_sounds()
+        html, _ = self.page()
+        tags = Tags(html).tags
+        # The model is hidden, keeps the Playroom's name and the size InitToyExtraCode gives a bucket.
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                 if tag[1].get("data-toy-kind") == "block-bucket")
+        self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
+                         ("playroom-block-bucket", "Block Bucket", "Playroom", "100"))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
+                         ("svg", "movable-toy", "none"))
+        start = html.index('id="playroom-block-bucket"')
+        element = html[start:html.index("</svg>", start)]
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                         ["RestingA", "GrabbedA", "DroppedA", "DroppedA"])
+        # The closet's slot gives the hand a bucket, and the closet takes one back.
+        self.assertIn('data-closet-item="block-bucket" data-slot="0" data-entry="0" data-takes="block-bucket"', html)
+        self.assertIn('data-keeps="block-bucket" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the block bucket out of the closet to take one.", html)
+        # Without a foley of its own the bucket plays flavor 8's pickup, drop and contact.
+        for event, call in (("pickup", 'toySounds.plasticPickup, "pickup"'), ("drop", 'toySounds.plastic, "contact"'),
+                            ("contact", 'toySounds.plastic, "contact"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-block-bucket-{event}", () => playFoley({call}));', html)
+
     def back_yard(self, materials: str) -> None:
         """The Back Yard's backdrop, its surface map of one row of `materials` and its Dino."""
         (self.root / "Resource/Area/Back Yard.env").write_bytes(resource_pe({

@@ -17,8 +17,8 @@ from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_model import live_frames
-from tools.babyz.entry_animation import (TURNED_GROUPS, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
-                                        spin_groups, walk_groups)
+from tools.babyz.entry_animation import (PICK_ACTIONS, TURNED_GROUPS, chair_frames, crawl_groups, frame_poses,
+                                        held_motion_prefix, pick_groups, spin_groups, swat_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -103,20 +103,25 @@ class TurnedFrameTests(unittest.TestCase):
         self.assertEqual(chair_frames([("BABY", master)], master, TURNED_GROUPS), [])
 
     def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
-        # The entry's frames come first, then the crawl's, the turned baby's, the spins' and the walk's that are not
-        # among them, each once.
+        # The entry's frames come first, then the crawl's, the turned baby's, the spins', the walk's and those of the
+        # pick-up and the swat that are not among them, each once.
         with (patch("tools.babyz.baby_model.entry_animation",
                     return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
               patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
               patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
               patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]) as spins,
-              patch("tools.babyz.baby_model.walk_frames", return_value=[8, 9, 1]),
+              patch("tools.babyz.baby_model.walk_frames", return_value=[8, 9, 1]) as walk,
+              patch("tools.babyz.baby_model.play_frames", return_value=[9, 4, 10]),
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
               patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9)})
+                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9, 4, 10)})
             self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
+            # The pick-up and the swat join the walk, which takes the baby to the toy.
+            walk.return_value = []
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]),
+                             ["5", "6", "1", "2", "3", "7", "8"])
             # The walk joins the spins, which turn the baby back afterwards.
             spins.return_value = []
             self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6", "1", "2", "3"])
@@ -224,6 +229,103 @@ class WalkGroupTests(unittest.TestCase):
         # The master and the child both define the action.
         master = walk_master()
         self.assertEqual(walk_groups([("BABY", master), ("CU", walk_master())], master), ([], []))
+
+
+PICK_ENDS = {247: 17, 250: 20, 253: 18, 256: 21, 259: 19}
+
+
+def pick_master():
+    """A master script with the pick-up as the original's holds it: five actions from state 4, each to a state of its
+    own, whose script shows two frames, cue 2, a frame, cue 0, a frame, cue 3 and its last frame, from the action ID
+    times 10, and the transition from each of those states back to state 4, one frame, two IDs on."""
+    scripts, actions = {}, {}
+    for index, (action_id, end) in enumerate(PICK_ENDS.items()):
+        first = action_id * 10
+        scripts[2 * index] = script(2 * index, ("sequence2", (first, first + 1)), ("cueCode1", (2,)),
+                                    ("frame", (first + 2,)), ("cueCode1", (0,)), ("frame", (first + 3,)),
+                                    ("cueCode1", (3,)), ("frame", (first + 4,)))
+        scripts[2 * index + 1] = script(2 * index + 1, ("frame", (first + 20,)))
+        actions[action_id] = Action(action_id, 4, end, (0, 0, 1), (2 * index,))
+        actions[action_id + 2] = Action(action_id + 2, end, 4, (0, 0, 1), (2 * index + 1,))
+    return SimpleNamespace(scripts=scripts, actions=actions)
+
+
+def swat_master():
+    """A master script with the swat as the original's holds it: transition 420 from state 4 to 40, action 421 in
+    state 40, action 422 there, which shows a frame, plays layered action 109 at a chance of 30, shows two frames,
+    cue 6 and its last frame, and transition 423 back to state 4."""
+    scripts = {0: script(0, ("frame", (4200,))), 1: script(1, ("sequence2", (80, 81))),
+               2: script(2, ("frame", (90,)), ("startBlockChance1", (30,)), ("playLayeredAction3", (109, 1, 0)),
+                         ("endBlock0", ()), ("sequence2", (91, 92)), ("cueCode1", (6,)), ("frame", (93,))),
+               3: script(3, ("frame", (4230,)))}
+    return SimpleNamespace(scripts=scripts, actions={
+        420: Action(420, 4, 40, (0, 0, 1), (0,)), 421: Action(421, 40, 40, (0, 0, 0), (1,)),
+        422: Action(422, 40, 40, (0, 0, 0), (2,)), 423: Action(423, 40, 4, (0, 0, 1), (3,))})
+
+
+class PlayGroupTests(unittest.TestCase):
+    def test_the_pick_up_plays_each_of_its_actions_and_the_transition_back_to_state_4(self):
+        master = pick_master()
+        groups, scripts = pick_groups([("BABY", master)], master)
+        expected = []
+        for action_id, end in PICK_ENDS.items():
+            first = action_id * 10
+            expected += [(f"pick-{action_id}-", 4, end, list(range(first, first + 5))),
+                         (f"pick-{end}-4-", end, 4, [first + 20])]
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups], expected)
+        self.assertEqual(scripts, {str(action_id): prefix for action_id, prefix in PICK_ACTIONS.items()})
+        # Cues 2, 0 and 3 each set their bit on the frame after them.
+        self.assertEqual([[mask for _, mask, *_ in frames] for *_, frames in groups[::2]],
+                         [[0, 0, 1 << 2, 1 << 0, 1 << 3]] * 5)
+
+    def test_the_pick_up_needs_every_action_from_state_4_its_cues_and_the_transitions_back(self):
+        # A transition back is missing.
+        master = pick_master()
+        del master.actions[255]
+        self.assertEqual(pick_groups([("BABY", master)], master), ([], {}))
+        # An action starts in another state.
+        master = pick_master()
+        master.actions[250] = Action(250, 3, 20, (0, 0, 1), (2,))
+        self.assertEqual(pick_groups([("BABY", master)], master), ([], {}))
+        # An action lacks cue 3, or holds a command the page does not play.
+        for ops in ((("frame", (1,)), ("cueCode1", (2,)), ("frame", (2,))),
+                    (("frame", (1,)), ("cueCode1", (2,)), ("lookForward0", ()), ("cueCode1", (3,)), ("frame", (2,)))):
+            master = pick_master()
+            master.scripts[0] = script(0, *ops)
+            with self.subTest(ops=ops):
+                self.assertEqual(pick_groups([("BABY", master)], master), ([], {}))
+
+    def test_the_swat_plays_actions_422_and_421_behind_the_transitions_to_state_40(self):
+        master = swat_master()
+        groups, scripts = swat_groups([("BABY", master)], master)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("swat-4-40-", 4, 40, [4200]), ("swat-421-", 40, 40, [80, 81]), ("swat-40-4-", 40, 4, [4230]),
+                          ("swat-422-", 40, 40, [90, 91, 92, 93])])
+        # The block comes before the second frame of action 422, and cue 6 sets its bit on the last.
+        self.assertEqual(scripts, {"group": "swat-422-", "again": "swat-421-",
+                                   "block": {"frame": 1, "chance": 30, "action": 109, "count": 1}})
+        self.assertEqual([mask for _, mask, *_ in groups[3][3]], [0, 0, 0, 1 << 6])
+
+    def test_the_swat_needs_its_transitions_state_40_cue_6_and_no_other_block(self):
+        # A transition is missing.
+        master = swat_master()
+        del master.actions[423]
+        self.assertEqual(swat_groups([("BABY", master)], master), ([], {}))
+        # Action 422 plays in another state.
+        master = swat_master()
+        master.actions[422] = Action(422, 4, 4, (0, 0, 0), (2,))
+        self.assertEqual(swat_groups([("BABY", master)], master), ([], {}))
+        # Its script lacks cue 6, holds another block or a command the page does not play.
+        for ops in ((("sequence2", (90, 93)),),
+                    (("frame", (90,)), ("startBlockChance1", (30,)), ("frame", (91,)), ("endBlock0", ()),
+                     ("cueCode1", (6,)), ("frame", (93,))),
+                    (("frame", (90,)), ("soundPlay1", (5,)), ("cueCode1", (6,)), ("frame", (93,)))):
+            master = swat_master()
+            master.scripts[2] = script(2, *ops)
+            with self.subTest(ops=ops):
+                self.assertEqual(swat_groups([("BABY", master)], master), ([], {}))
 
 
 class FramePoseTests(unittest.TestCase):

@@ -274,7 +274,8 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
-                "Daisy Seeds": 100, "Rose Seeds": 100}
+                "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100,
+                "Block Bucket": 100}
 # A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
 # \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
 # Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
@@ -304,6 +305,9 @@ TURNING_TOYS = {"Rattle": ("rattle", -64)}
 # (babyz/toys.md#the-roll-of-the-balls).
 BALLS = ("star-ball", "duo-ball")
 ROLLING_GROUPS = tuple(f"Used{letter}" for letter in "ABCDEFGH")
+# A bubble's size classes, 0 to 3, by the letter that ends the names of their groups (Sprite_Bubble's tables at VA
+# 0x7a5990 and 0x7a59a0, babyz/toys.md#the-bubble-machine).
+BUBBLE_CLASSES = "ABCD"
 
 
 def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str,
@@ -432,6 +436,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                for shade in ("Yellow", "Red", "Blue")},
             # The Red Toy Car shows each group for the heading it faces, SW first, as its constructor sets it, and its
             # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
+            # The Bubble Machine's update shows UsedA again and again (babyz/toys.md#the-bubble-machine).
+            "Bubble Machine": ("bubble-machine", "BMACHINE_X1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
+            # The Block Bucket is carried without its block (babyz/toys.md#the-block-bucket).
+            "Block Bucket": ("block-bucket", "BLOCK_BUCKET_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Red Toy Car": ("toy-car", "AUTO_R1", None,
                             tuple(f"{group}{heading}" for heading in ("SW", "SE", "NW", "NE")
                                   for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
@@ -488,6 +496,31 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
             + "".join(images) + "</g></svg>")
 
 
+def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: list[str]) -> str:
+    """The layer a room's bubbles are drawn in, above its toys (web/babyz/bubbles.mjs): hidden, one group for each size
+    class with the frames of its Used group and its Pop group, the models of the bubbles the page makes. Sprite_Bubble::
+    InitBubble loads \\Art\\Sprites\\Bubble\\Bubble.flm, the filmstrip BUBBLE of BabyzRez.dll (VA 0x659f2d,
+    babyz/toys.md#the-bubble-machine). The hand does not take a bubble, so its frames take no press."""
+    rez = PeFile(game_dir / "Resource/BabyzRez.dll")
+    frames = decode_legacy_filmstrip(rez.get("FLH", "BUBBLE"), rez.get("FLM", "BUBBLE"))["frames"]
+    groups = []
+    for number, letter in enumerate(BUBBLE_CLASSES):
+        images = []
+        for group in ("Used", "Pop"):
+            for frame in filmstrip_group(frames, named_frame(frames, "BUBBLE", group + letter)):
+                w, h = frame["width"], frame["height"]
+                pixels = [None] * (w * h)
+                draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+                src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+                visible = "" if not images else ' display="none"'
+                images.append(f'<image data-bubble-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
+                              f'width="{w}" height="{h}" href="{src}"{visible}/>')
+        groups.append(f'<g data-bubble-class="{number}" display="none">{"".join(images)}</g>')
+    slug = room.lower().replace(" ", "-")
+    return (f'<svg class="toy-bubbles" viewBox="0 0 {width} {height}"><g id="{slug}-bubbles" data-bubble-layer="" '
+            f'data-room="{room}" aria-hidden="true">' + "".join(groups) + "</g></svg>")
+
+
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
               colors: list[str], language: str, models: list[str] = ()) -> tuple[str, str, str]:
     """The carried toys of a room's first fill, each at its point and in the given draw order, carried, thrown and kept
@@ -539,10 +572,10 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         # drop (babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds).
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
-    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane"} & set(names):
+    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
-    if {"Floor Piano", "Drum", "Train", "Plane"} & set(names):
+    if {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
         sounds["plasticPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                               {"pickup": PLASTIC_PICKUP}) if shared else {})
     if "Floor Piano" in names:
@@ -562,10 +595,10 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("drum-drop", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-beat", 'playFoley(toySounds.drum, "beat", 0)')]
-    for kind in ("train", "plane"):
+    for kind in ("train", "plane", "block-bucket"):
         # Without a foley of their own the Train and the Plane play flavor 8's pickup, drop and contact
-        # (babyz/toys.md#the-train-and-the-plane).
-        if kind.title() in names:
+        # (babyz/toys.md#the-train-and-the-plane), and so does the Block Bucket (babyz/toys.md#the-block-bucket).
+        if kind.replace("-", " ").title() in names:
             calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                       (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
                       (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
@@ -779,6 +812,25 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   *((f"toy-car-beep{beep}", f'playFoley(toySounds.toyCar, "beep", {beep})') for beep in range(12))]
         driver = Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs"
         layer += f'\n<script type="module">{driver.read_text(encoding="utf-8")}</script>'
+    if "Bubble Machine" in names:
+        # The machine's own foley plays slot 0 of its list for a pickup and slot 1 for a slow drop and a contact, and
+        # its update one of slots 2 and 3, its pumps, with each bubble. A bubble pops with one of the first four
+        # recordings of SOUNDS_BUBBLE, its small pops, or for the two larger classes one of the first six. The
+        # machine's update runs in a module of its own, and the bubbles are drawn in a layer above the room's toys
+        # (babyz/toys.md#the-bubble-machine).
+        machine = PeFile(resources / "Toyz/Bubble Machine.toy")
+        sounds["bubbleMachine"] = sound_bank(machine, machine, language, "SOUNDS_BMACHINE_X1", BUBBLE_MACHINE_SOUNDS)
+        calls += [("bubble-machine-pickup", 'playFoley(toySounds.bubbleMachine, "pickup", 0)'),
+                  ("bubble-machine-drop", 'playFoley(toySounds.bubbleMachine, "drop", 0)'),
+                  ("bubble-machine-contact", 'playFoley(toySounds.bubbleMachine, "drop", 0)'),
+                  ("bubble-machine-pump", 'playFoley(toySounds.bubbleMachine, "pump")')]
+        if shared:
+            sounds["bubble"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_BUBBLE", BUBBLE_SOUNDS)
+            calls += [("bubble-small-pop", 'playFoley(toySounds.bubble, "smallPop")'),
+                      ("bubble-pop", 'playFoley(toySounds.bubble, "pop")')]
+            layer += "\n" + bubble_layer(game_dir, room, width, height, colors)
+        blower = Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs"
+        layer += f'\n<script type="module">{blower.read_text(encoding="utf-8")}</script>'
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
     listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
@@ -959,6 +1011,7 @@ p {{ margin:.4em 0 1em }}
 .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
+.scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
@@ -1034,6 +1087,11 @@ COOKIE_JAR_SOUNDS = {"drop": range(8), "pickup": range(8, 12)}
 # for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 3. Type 7 starts
 # slot 6 as a loop, the water, and type 6 plays slot 7, the last of the water (Watering Can RVA 0x11d0-0x12bf).
 WATERING_CAN_SOUNDS = {"drop": range(3), "pickup": range(3, 6), "pour": range(6, 7), "pourEnd": range(7, 8)}
+# The Bubble Machine's list: its pickup, its drop and its two pumps (Bubble Machine RVA 0x16a0, 0x161c-0x1647). A
+# bubble's list, SOUNDS_BUBBLE of BabyzRez.dll: four small pops and two big ones, of which Sprite_Bubble::Pop plays
+# one of the first four for the two smaller size classes and one of all six for the two larger (VA 0x65abd0).
+BUBBLE_MACHINE_SOUNDS = {"pickup": range(1), "drop": range(1, 2), "pump": range(2, 4)}
+BUBBLE_SOUNDS = {"smallPop": range(4), "pop": range(6)}
 # PlaySurfaceContactSound plays global slot 77 + (rand() >> 2) % 7 on a wet ground and 70 + (rand() >> 2) % 7 on a
 # sandy one (VA 0x64402b-0x644080).
 GROUND_SOUNDS = {"wet": range(77, 84), "sandy": range(70, 77)}

@@ -37,10 +37,14 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
                "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle",
-               "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds"}
+               "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
+               "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket"}
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
+# The Bubble Machine blows bubbles wherever it is, and a bubble pops under the pointer
+# (babyz/toys.md#the-bubble-machine).
+BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
@@ -216,6 +220,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += PILLOW_INSTRUCTIONS
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
+    if "Bubble Machine" in {*dict(carried), *models}:
+        instructions += BUBBLE_INSTRUCTIONS
     if "Watering Can" in {*dict(carried), *models}:
         instructions += CAN_INSTRUCTIONS
     if seeds:

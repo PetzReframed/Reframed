@@ -21,8 +21,8 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.doll_model import model_ball, model_line
-from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, spin_frames, turned_frames,
-                                        walk_frames)
+from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, play_frames, spin_frames,
+                                        turned_frames, walk_frames)
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
@@ -137,7 +137,8 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
     those the baby idles with at another turn (TURNED_GROUPS, babyz/autonomous-play.md#turning-back-into-the-room) and
     those of the spins that turn it in place, actions 363 and 364 (babyz/autonomous-play.md#turning-in-place), and
     those of the walk toward a toy, action 432 and the transitions to its state 26 and back
-    (babyz/autonomous-play.md#walking-toward-a-toy)."""
+    (babyz/autonomous-play.md#walking-toward-a-toy), and those of the pick-up and the swat that follow the walk
+    (babyz/toys.md#playing-with-the-toy)."""
     entry = entry_animation(module, executable, 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
     numbers, poses = list(candidate["frames"]), list(candidate["poses"])
@@ -146,7 +147,9 @@ def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: boo
         turned = turned_frames(module, executable)
         spins = spin_frames(module, executable)
         walk = walk_frames(module, executable) if spins else []
-        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk]) if number not in numbers]
+        play = play_frames(module, executable) if walk else []
+        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play])
+                 if number not in numbers]
         numbers += added
         poses += frame_poses(module, added)
     form, frames = baby_form(module, colors, poses)

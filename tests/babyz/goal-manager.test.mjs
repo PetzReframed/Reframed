@@ -311,10 +311,16 @@ test("the babble and LookAroundAtToys turn a baby turned 60 or more either way b
 });
 
 // The page of the goal that plays with a toy (babyz/autonomous-play.md#walking-toward-a-toy): a toy with its size,
-// whether it is still shown, lies above the horizon or above the baby, and a walk the page can or cannot start.
-function playPage({size = 50, walks = true, words = []} = {}) {
+// whether it is still shown, lies above the horizon or above the baby, and a walk the page can or cannot start. With
+// `plays` the page also starts the pick-up and the swat (babyz/toys.md#playing-with-the-toy): the toy keeps whether
+// the baby holds it and how far from the baby it lies.
+function playPage({size = 50, walks = true, plays = false, words = []} = {}) {
   const view = page({words});
-  const toy = {size, there: true, horizon: false, above: false};
+  const toy = {size, there: true, horizon: false, above: false, held: false, distance: 0};
+  const start = name => sprite => {
+    view.calls.push([name, sprite === toy]);
+    return plays;
+  };
   return Object.assign(view, {
     toy,
     crying: () => false,
@@ -326,6 +332,13 @@ function playPage({size = 50, walks = true, words = []} = {}) {
     locomoteToSprite(sprite, options) {
       view.calls.push(["locomoteToSprite", options]);
       return walks;
+    },
+    pickUp: start("pickUp"), swat: start("swat"),
+    holding: sprite => sprite.held,
+    toyDistance: sprite => sprite.distance,
+    letGo() {
+      view.calls.push(["letGo"]);
+      toy.held = false;
     },
   });
 }
@@ -342,9 +355,86 @@ test("the goal that plays with a toy picks it up at 80 percent, asks for a sound
   // The goal leaves byte 0x15c clear.
   const {status, ends, phase, plan} = goals.active();
   assert.deepEqual([status, ends, phase, plan.id, plan.step], [1, false, 1, 23, 1]);
-  // The walk ends step 0. Step 4, the pick-up, ends the page's plan, and the goal ends with it.
+  // The walk ends step 0. On a page that does not play the pick-up, step 4 ends the plan, and the goal ends with it.
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["pickUp", true], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("the pick-up's step ends the plan for a baby that holds the toy, and the goal draws its phase and ends", () => {
+  const view = playPage({plays: true, words: [80, 200, 40]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  // Step 4 turns the automatic look off, starts the pick-up and waits for its state.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["pickUp", true]]);
+  const {plan} = goals.active();
+  assert.deepEqual([plan.id, plan.step, plan.resume, goals.free.look], [23, 5, 0, 0]);
+  // The state ends the step with status 3 for a baby that holds the toy: step 8 succeeds, and the goal starts again
+  // one phase on. It draws the phase of a held toy, word 320, an 80, not below 75, and word 360, a 90, not below 90:
+  // phase 4. The page plays none of those phases: it lets the toy go and the goal ends.
+  view.toy.held = true;
+  view.words.push(320, 360);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["letGo"], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("a pick-up that takes nothing fails its plan, and the goal starts again with the walk", () => {
+  const view = playPage({plays: true, words: [80, 200, 40]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  goals.setPlanStepStatus(3);
+  // Status 4 fails the plan. The goal draws rand2(2, 3), word 0, above its phase 1, and starts again: the pick-up
+  // (word 80), no sound (word 200) and byte 0x461c clear (word 40).
+  view.words.push(0, 80, 200, 40);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls, [["started", "playWithSprite"],
+                                ["locomoteToSprite", {reach: 100, tolerance: 32, area: 2, sit: false}]]);
+  const {status, phase, tries, plan} = goals.active();
+  assert.deepEqual([status, phase, tries, plan.id, plan.step], [1, 1, 1, 23, 1]);
+  assert.deepEqual(view.words, []);
+});
+
+test("the swat goes on until its plan's seconds run out, and walks again to a toy pushed out of reach", () => {
+  // Word 200 asks for no sound, and word 0 draws 30 seconds.
+  const view = playPage({size: 100, plays: true, words: [200, 0]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  // The walk ends step 0, and step 4 starts the swat, whose state does not end the step.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["swat", true]]);
+  assert.deepEqual([goals.active().plan.step, goals.active().plan.resume], [5, 0]);
+  // Each update of the swat draws a percent while the toy lies within 130 pixels.
+  view.tick();
+  view.toy.distance = 130;
+  view.words.push(0);
+  goals.update();
+  assert.deepEqual([view.calls.length, view.words.length, goals.active().plan.step], [1, 0, 5]);
+  // A toy further away sends the plan back to step 0, the walk.
+  view.tick();
+  view.toy.distance = 131;
+  view.calls.length = 0;
+  goals.update();
+  assert.deepEqual(view.calls, [["locomoteToSprite", {reach: 86, tolerance: 32, area: 1, sit: false}]]);
+  assert.equal(goals.active().plan.step, 1);
+  // The walk ends again and the swat starts again. Past 30 seconds of 14 updates the plan succeeds, and the goal
+  // ends after the swat.
+  goals.setPlanStepStatus(3);
+  view.toy.distance = 0;
+  view.calls.length = 0;
+  view.tick(434);
+  goals.update();
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(view.words, []);

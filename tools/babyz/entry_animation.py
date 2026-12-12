@@ -149,7 +149,8 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
                           ("follow-10-2-", None, 10, 2), ("follow-2-29-", None, 2, 29), ("follow-29-2-", None, 29, 2))}
 # GetNearestActionForCorePose(1) lifts a baby in script state 10 or 29 with action 54, as in state 2, one in state 5
 # with action 18, as in state 4 (case table at VA 0x59450a, VA 0x594337), and one in state 3 or 13 with action 17.
-LIFT_STATES = {10: 2, 29: 2, 5: 4}
+# The pick-up's states 17 to 21 and the swat's state 40 share state 4's case.
+LIFT_STATES = {10: 2, 29: 2, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -180,6 +181,24 @@ WALK_GROUPS = (("walk-3-23-", None, 3, 23), ("walk-4-23-", None, 4, 23), ("walk-
 # GetNearestActionForCorePose lifts a baby in script state 23 or 26 with action 290, the crib's lift from state 23
 # (VA 0x594381, case table at 0x59450a).
 WALK_LIFT = "crib-lift-back-"
+# The pick-up (babyz/toys.md#playing-with-the-toy): BabyStatePickUpSprite pushes one of five actions by the angle from
+# the baby to the toy (VA 0x55c443), each from state 4 to a state of its own, from which BuildTransition takes the
+# baby back to state 4. Their scripts carry cue 2 before the hands close, cue 0 after it and cue 3 where the toy must
+# be in the hand. A page that holds the walk holds these groups too.
+PICK_ACTIONS = {247: "pick-247-", 250: "pick-250-", 253: "pick-253-", 256: "pick-256-", 259: "pick-259-"}
+PICK_STATE = 4
+PICK_CUES = (0, 2, 3, 24)
+# The swat (babyz/toys.md#playing-with-the-toy): BabyStateSwatSprite pushes action 422 and then 421 or 422 again
+# (VA 0x55f9d6), both in state 40, which BuildTransition reaches from state 4 with action 420 and leaves with 423.
+# Action 422 carries cue 6 where the hand comes down and, before its second frame, a block that plays a layered action
+# at a chance.
+SWAT_ACTION = 422
+SWAT_AGAIN = 421
+SWAT_STATE = 40
+SWAT_CUE = 6
+SWAT_GROUPS = (("swat-4-40-", None, 4, SWAT_STATE), ("swat-421-", SWAT_AGAIN, SWAT_STATE, SWAT_STATE),
+               ("swat-40-4-", None, SWAT_STATE, 4))
+SWAT_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0")
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
 # ReactToVoiceInterpretation, RequestBabyVocalization and action 66 name (VA 0x43582f, 0x43584c, 0x435869, 0x59a088,
@@ -482,6 +501,68 @@ def walk_groups(sources, master):
     return groups, walk
 
 
+def pick_groups(sources, master):
+    """The pick-up's groups as chair_frames gives them, each action of PICK_ACTIONS and the transition from its end
+    state back to PICK_STATE, and each action's group by action ID, or nothing when one of them stops before its end or
+    an action lacks cue 2 or cue 3."""
+    rows = []
+    for action_id, prefix in PICK_ACTIONS.items():
+        matches = [source for _, source in sources if action_id in source.actions]
+        if len(matches) != 1 or matches[0].actions[action_id].start_state != PICK_STATE:
+            return [], {}
+        end = matches[0].actions[action_id].end_state
+        rows += [(prefix, action_id, PICK_STATE, end), (f"pick-{end}-{PICK_STATE}-", None, end, PICK_STATE)]
+    groups = chair_frames(sources, master, rows, cues=PICK_CUES)
+    for prefix, *_, frames in groups:
+        if prefix in PICK_ACTIONS.values() and not all(
+                any(mask & 1 << cue for _, mask, *_ in frames) for cue in (2, 3)):
+            return [], {}
+    return groups, ({str(action_id): prefix for action_id, prefix in PICK_ACTIONS.items()} if groups else {})
+
+
+def swat_groups(sources, master):
+    """The swat's groups as chair_frames gives them, the rows of SWAT_GROUPS and the only script of action 422, and
+    what the page needs of them: the groups of actions 422 and 421 and the block of action 422 as the index of the
+    frame it comes before, its percent chance, its layered action and that action's count. Nothing when one of the
+    groups stops before its end or action 422 holds another command, another block or no cue 6."""
+    groups = chair_frames(sources, master, SWAT_GROUPS)
+    matches = [source for _, source in sources if SWAT_ACTION in source.actions]
+    if not groups or len(matches) != 1:
+        return [], {}
+    action = matches[0].actions[SWAT_ACTION]
+    if (action.start_state, action.end_state) != (SWAT_STATE, SWAT_STATE) or len(action.scripts) != 1:
+        return [], {}
+    script = matches[0].scripts[action.scripts[0]]
+    frames, mask, block, cursor = [], 0, None, 0
+    while cursor < len(script.instructions):
+        op = script.instructions[cursor]
+        cursor += 1
+        if op.command in ("startPos", "endPos"):
+            continue
+        if op.command == "cueCode1" and tuple(op.arguments) in ((SWAT_CUE,), (0,), (24,)):
+            mask |= 1 << op.arguments[0]
+        elif op.command == "startBlockChance1" and block is None:
+            ops = script.instructions[cursor - 1:cursor - 1 + len(SWAT_BLOCK)]
+            arguments = [item.arguments for item in ops]
+            if (tuple(item.command for item in ops) != SWAT_BLOCK
+                    or not all(type(value) is int for value in (*arguments[0], *arguments[1]))):
+                return [], {}
+            block = {"frame": len(frames), "chance": arguments[0][0], "action": arguments[1][0],
+                     "count": arguments[1][1]}
+            cursor += len(SWAT_BLOCK) - 1
+        elif op.command in ("frame", "sequence2"):
+            for frame in motion_frames(replace(script, instructions=(op,))):
+                frames.append((frame, mask, False, ()))
+                mask = 0
+        else:
+            return [], {}
+    if not any(mask & 1 << SWAT_CUE for _, mask, *_ in frames):
+        return [], {}
+    prefix = f"swat-{SWAT_ACTION}-"
+    groups.append((prefix, SWAT_STATE, SWAT_STATE, frames))
+    return groups, {"group": prefix, "again": "swat-421-", **({"block": block} if block else {})}
+
+
 def _load_type_0_sources(module: PeFile, executable: bytes):
     """The baby's scripts for load type 0, BABY and its child script CU where the module holds it, and BABY."""
     specs = command_table(executable)
@@ -510,6 +591,14 @@ def walk_frames(module: PeFile, executable: bytes) -> list[int]:
     """The frames the walk's groups show for load type 0 in their order and each once, or nothing when the walk does
     not play (walk_groups)."""
     groups, _ = walk_groups(*_load_type_0_sources(module, executable))
+    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
+
+
+def play_frames(module: PeFile, executable: bytes) -> list[int]:
+    """The frames the pick-up's and the swat's groups show for load type 0 in their order and each once. Either's are
+    left out when it does not play (pick_groups, swat_groups)."""
+    sources, master = _load_type_0_sources(module, executable)
+    groups = pick_groups(sources, master)[0] + swat_groups(sources, master)[0]
     return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
 
 
@@ -909,6 +998,15 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         if walk:
                                             candidate["scripts"]["walk"] = {"groups": walk_scripts}
                                             idle = idle + walk
+                                            # The pick-up and the swat join the walk, each when all its groups play.
+                                            picks, pick_scripts = pick_groups(sources, master)
+                                            if picks:
+                                                candidate["scripts"]["pickUp"] = {"groups": pick_scripts}
+                                                idle = idle + picks
+                                            swats, swat_scripts = swat_groups(sources, master)
+                                            if swats:
+                                                candidate["scripts"]["swat"] = swat_scripts
+                                                idle = idle + swats
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the

@@ -49,6 +49,11 @@ def scaled_short(value: int, factor: int, shift: int) -> int:
 # ball 19 (Babyz.exe VA 0x67d1de-0x67d253). BabySprite::MapFromUBall maps it to ball 123 (table at 0x794694), an
 # added ball of the CU appearance.
 SUCKLE_BALL = 123
+# BabyStatePickUpSprite attaches the toy at universal ball 20, ball 119, and measures the toy's distance and angle from
+# universal ball 22, ball 120, an added ball of the CU appearance that lies in front of ball 119 between the hands
+# (MapFromUBall's table at VA 0x794694, babyz/toys.md#playing-with-the-toy).
+HOLD_BALL = 119
+MEASURE_BALL = 120
 
 
 def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tuple[int, int, int]] | None:
@@ -298,6 +303,15 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         addition_source = saved_sections if "add ball" in saved_sections else appearance
         attachments = default_attachments(addition_source, len(materials), colors) + tears
         suckle_ball = added_ball(addition_source, len(materials), SUCKLE_BALL) if chair else None
+        # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
+        # The live frames place the added ball as one of the appearance's own (tools/babyz/baby_model.py).
+        measure_ball = added_ball(addition_source, len(materials), MEASURE_BALL)
+        pick = candidate.get("scripts", {}).get("pickUp")
+        if (pick and pivot_balls and measure_ball and len(materials) > HOLD_BALL
+                and any(ball.index == MEASURE_BALL for ball in attachments)):
+            pivot_balls = sorted({*pivot_balls, HOLD_BALL, MEASURE_BALL})
+            candidate["scripts"]["pivotBalls"] = pivot_balls
+            pick.update(holdBall=HOLD_BALL, measureBall=MEASURE_BALL)
         line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
         lines = base_lines(appearance, line_ball_count)
         if "linez" in saved_sections:
@@ -459,7 +473,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
                     if pivot_balls:
                         pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                            entry_point(moved[ball]["position"], scales["points"], turn) for ball in pivot_balls))
+                            entry_point(moved[ball]["position"] if ball < len(moved)
+                                        else attached_position(moved[measure_ball[0]], measure_ball[1]),
+                                        scales["points"], turn) for ball in pivot_balls))
                         hit_attribute += f' data-pivots="{pivots}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
             # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their

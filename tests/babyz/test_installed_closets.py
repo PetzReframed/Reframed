@@ -191,8 +191,8 @@ class InstalledClosetTests(unittest.TestCase):
         # none of them.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
-                 ' data-keeps="catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,plane,rattle,star-ball,toy-car,'
-                 'train" '
+                 ' data-keeps="block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,'
+                 'plane,rattle,star-ball,toy-car,train" '
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
                 ("nursery-bookshelf", TOY_KINDS, ""),

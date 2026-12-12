@@ -6,6 +6,7 @@ of passing silently.
 """
 import os
 from pathlib import Path
+import re
 import struct
 import unittest
 
@@ -254,6 +255,82 @@ class InstalledLocomotionTests(unittest.TestCase):
         # BABYMASTER's key ball 12, the facer, is ball 32.
         sections = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
         self.assertEqual(sections["key balls"][12].split(), ["32", "aftertilt", "facer", "ball"])
+
+    def ordered(self, start, size, *patterns):
+        """Asserts that the `size` bytes of the routine at `start` hold each byte pattern, given in hex, after the one
+        before it."""
+        body, at = self.read(start, size), 0
+        for pattern in patterns:
+            found = body.find(bytes.fromhex(pattern), at)
+            self.assertGreaterEqual(found, 0, f"{start:#x} lacks {pattern}")
+            at = found + 1
+
+    def test_the_toys_a_walk_goes_to(self):
+        # The toy's slots that the walk reads (babyz/autonomous-play.md#walking-toward-a-toy). GetRooted, slot 0x334 of
+        # a sprite's table, answers false in AlpoSprite's and reads byte 0x452d in Sprite_Seed's.
+        alpo, seed = 0x6daa8c, 0x6eec44
+        self.assertEqual(struct.unpack("<I", self.read(alpo + 0x334, 4))[0], 0x419810)
+        self.assertEqual(self.read(0x419810, 13), bytes.fromhex("558bec51894dfc32c08be55dc3"))
+        self.assertEqual(struct.unpack("<I", self.read(seed + 0x334, 4))[0], 0x6a94e7)
+        self.assertEqual(self.read(0x6a94e7 + 7, 9), bytes.fromhex("8b45fc8a802d450000"))
+        # The baby's slots: GetSpriteLocation1, which calls the sprite's slot 0x40, XSprite::GetDrawPoint, and
+        # GetAFavoriteSprite.
+        for offset, target in ((0x420, 0x5d5961), (0x9c8, 0x5903f9)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        self.ordered(0x5d5961, 48, "ff5240")
+
+    def test_the_pick_up(self):
+        # PickUpSprite3 and SwatSprite1 ResetStack(0, 5) and enter states 36 and 47 (babyz/toys.md#playing-with-the-toy).
+        for offset, target in ((0x800, 0x52c6ba), (0x830, 0x52d2a5), (0x49c, 0x5d7cea), (0x918, 0x58da55),
+                               (0x170, 0x4d5f6d)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        self.assertEqual(self.read(0x52c830, 4), bytes.fromhex("6a056a00"))
+        self.assertEqual(self.at(0x52c842, 0x52c847), [("push", "0x24"), ("call", "0x5885da")])
+        self.assertEqual(self.read(0x52d35f, 4), bytes.fromhex("6a056a00"))
+        self.assertEqual(self.at(0x52d371, 0x52d376), [("push", "0x2f"), ("call", "0x5885da")])
+        # Step 4 of plan 23: the look mode, the resume step 0 and PickUpSprite3(sprite, 0, 0).
+        self.ordered(0x56f854, 1100, "ff9214050000", "c7404c00000000", "ff9260080000", "6a006a00", "ff9200080000")
+        # State 36 measures from universal ball 22 and takes a toy within 200 pixels by the angle to it.
+        self.assertEqual(self.read(0x55c5ff, 16), bytes.fromhex("6a168b45e88b108b4de8ff9254010000"))
+        self.assertEqual(self.read(0x55c809, 9), bytes.fromhex("817ddcc80000000f8f"))
+        choice = self.read(0x55c866, 0x55c915 - 0x55c866)
+        signed = [value - 256 if value > 127 else value
+                  for value in (found[0] for found in re.findall(rb"\x83\x7d\xd0(.)[\x7c\x7e\x7f]", choice, re.DOTALL))]
+        self.assertEqual(signed, [-90, -60, -60, -30, -30, -15, -15, 15, 15, 30, 30, 60])
+        self.assertEqual([found[0] for found in re.findall(rb"\x83\x7d\xdc(.)\x7d", choice, re.DOTALL)], [50, 20])
+        self.assertEqual([struct.unpack("<I", found)[0]
+                          for found in re.findall(rb"\xc7[\x80-\x82]\x20\x54\x00\x00(.{4})", choice, re.DOTALL)],
+                         [259, 259, 256, 247, 250, 253])
+        # Its update: cue 2, the simulation with its limit of 30, AttachSprite, cue 0's second AttachSprite and the
+        # step's status 3 or 4.
+        self.assertEqual(self.read(0x55c97f, 6), bytes.fromhex("6a028b4de8e8"))
+        self.assertEqual(self.read(0x55c9e3, 6), bytes.fromhex("ff9218090000"))
+        self.assertEqual(self.read(0x55ca02, 5), bytes.fromhex("837dc41e7f"))
+        self.assertEqual([self.read(address, 6) for address in (0x55ca87, 0x55ce2b)],
+                         [bytes.fromhex("ff909c040000")] * 2)
+        self.assertEqual([self.read(address, 2) for address in (0x55ce71, 0x55ce8f)], [b"\x6a\x03", b"\x6a\x04"])
+        # MapFromUBall's table: universal balls 20, 22 and 23 are balls 119, 120 and 121.
+        self.assertEqual([struct.unpack("<i", self.read(0x794694 + ball * 4, 4))[0] for ball in (20, 22, 23)],
+                         [119, 120, 121])
+
+    def test_the_swat(self):
+        # Plan 38 draws rand2(30, 50), resumes at step 0, calls SwatSprite1 and compares GetDistanceToSprite1 with
+        # field 0x46b0 (babyz/toys.md#playing-with-the-toy).
+        self.ordered(0x576c4e, 1800, "6a326a1e", "c7414c00000000", "ff9030080000", "ff921c040000", "b0460000")
+        # State 47 pushes action 422, tests universal ball 7 at cue 6 against the toy's rectangle widened by 20 and 10
+        # and a percent below 90, gives a toy that is not rooted a velocity from a draw modulo 50 and 100 less half its
+        # size, adjective 8, uses the toy, and pushes action 422 less one at a percent below 50.
+        self.ordered(0x55f9d6, 0x2e1, "68a6010000", "6a068b4df8e8", "6a078b45f88b108b4df8ff9254010000", "83e814",
+                     "83c114", "83ea0a", "83c00a", "83fa5a", "ff9234030000", "be32000000", "6a08", "ff9038020000",
+                     "992bc2d1f8b9640000002bc8", "ff9274030000", "ff9254030000", "83fa32", "05a6010000")
+        # ProjectPoint moves x back by the first table's value and y on by the second's, each times the length and
+        # divided by 256 toward zero.
+        self.ordered(0x4f8da1, 120, "904e7c00", "c1f808", "94527c00", "c1f808")
+
+    def test_the_goal_draws_its_phase_for_a_held_toy(self):
+        # BabyGoalPlayWithSprite::Execute reads the baby's control sprite at field 0x39fc and draws a percent below 75
+        # and one below 90 for its phase, and for a toy it does not hold a percent below 20 for the swat, else plan 23.
+        self.ordered(0x54ae20, 2600, "fc390000", "83fa4b", "83fa5a", "83fa14", "6a17")
 
 
 if __name__ == "__main__":
