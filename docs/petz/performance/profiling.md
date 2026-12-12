@@ -538,8 +538,35 @@ already captured texture bytes.
 These are 70 timed replays after 20 warm-ups under a CPU limit. Each row
 has its own distribution. The 19,006 and 18,960 commands balanced well,
 but drawing saved less time than preparing the batch alone cost. The game
-keeps these writes local. The next experiment should send whole primitives
-before generating their rows, so geometry and scan conversion can move too.
+keeps these writes local.
+
+#### Sending whole pets to a drawing worker
+
+A separate Edge experiment captured ten Family Room pets with the
+[pose source](../../../web/petz/browser-ballz-pose-source.js). Each
+[replica](../../../web/petz/browser-ballz-pose-replica.js) drew the current
+pose with the recorded random draws. A separate worker replayed the batch
+alone or sent alternate pets to one helper. The helper transferred its output
+pixels and masks back. Both paths copied masked pixels in order into a scratch
+surface. Each pet was checked against the actual draw with its own background.
+
+| Ten pets, 12 timed replays after 8 warm-ups | Median ms | p90 ms |
+| --- | ---: | ---: |
+| One worker | 48.70 | 60.69 |
+| Two workers, copy input buffers | 32.18 | 39.01 |
+| Two workers, transfer input buffers and return them for reuse | 29.15 | 33.93 |
+
+The input buffers held 6,036,412 bytes. Capture took another 4.79 ms and
+the live draw took 40.00 ms for that batch. A separate run took 42.90 ms
+with copied inputs and 40.39 ms for the live draw. These are limited-CPU
+measurements while the game was running. They cannot predict a TPS gain.
+
+Only five of ten initial replicas matched. After learning more references
+and taking fresh snapshots all ten matched, including each timed replay.
+Keep the synchronous draw. A replacement needs complete inputs before the
+first draw, the original game-thread writes and random state, and a check of
+the final frame with intervening sprites. Timing repeated draws of one batch
+does not cover those costs.
 
 ### No picture for an update that runs late
 

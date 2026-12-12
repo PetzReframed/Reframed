@@ -887,7 +887,11 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const record = owner ?? locate(value), state = temporaries.get(tokenKey(next));
     if (!state && !record.temporarySlots) return;
     // Slots changed by raw byte copies are not tracked; their holds only stay higher.
-    const slot = typedOffset.call(bytes(value)) - typedOffset.call(record.raw) + offset, tracked = record.temporarySlots?.get(slot);
+    // For a fixed base or its aligned byte view, word() already computed
+    // the allocation-relative slot. Token creation can run a getter that
+    // frees the holder. In that case keep the lifetime check in bytes().
+    const slot = owner && owner.fixed && !owner.freed ? at : typedOffset.call(bytes(value)) - typedOffset.call(record.raw) + offset;
+    const tracked = record.temporarySlots?.get(slot);
     if (tracked !== undefined) { record.temporarySlots.delete(slot); if (tracked === previous) dropTemporary(previous); }
     if (state) { state.holds++; (record.temporarySlots ??= nativeIntKeyTable()).set(slot, next); }
   }
