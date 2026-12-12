@@ -1,7 +1,7 @@
 """The baby's frames drawn live on the pages (web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages). The pose
-view of an authored baby marks each frame of its sitting action for the page to draw and carries the converted frames,
-keeping only the first entry frame's shapes for the page's first paint. The page's drawing of each frame, made by the
-module through Node, equals the prepared frame pixel for pixel."""
+view of an authored baby carries the converted frames of its sitting action and leaves their groups to the page, but
+for the first entry frame's, which keeps its shapes for the page's first paint. The data the page works out for each
+group it makes and its drawing of each frame, made by the module through Node, equal the prepared ones."""
 from ctypes import c_int16
 import json
 from pathlib import Path
@@ -14,26 +14,38 @@ from server.petz.assets import PeFile
 from tests.babyz.test_baby_drawing import COLORS, prepared_frame, write_baby
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import live_frames
+from tools.babyz.nursery_browser import script_sounds
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import entry_pose_view
 
-# Draws the frames named on standard input in turn as the page draws them: each from ball order, as the prepared frames
-# are, into the markup the page gives the frame's group, with its drawn balls moved as the frame's hit data, and each
-# again on the depth order the frame before left, giving the order of its drawn balls.
+# Draws the frames named on standard input in turn as the page draws them, turned by `yaw`: each from ball order, as
+# the prepared frames are, into the markup the page gives the frame's group, with its drawn balls moved as the frame's
+# hit data and the data the page works out for a group it makes, and each again on the depth order the frame before
+# left, giving the order of its drawn balls. A turned baby is drawn about the first frame's center, as the prepared
+# frames are.
 SCRIPT = """
-import {drawBabyFrame, pictureMarkup} from %s;
+import {drawBabyFrame, liveFrameAttributes, pictureMarkup} from %s;
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
-const {form, numbers} = JSON.parse(text), [x, y] = form.origin;
+const {form, numbers, yaw} = JSON.parse(text);
+if (yaw) {
+  const center = liveFrameAttributes({...form, origin: [0, 0]}, numbers[0], {}, yaw)["data-hold-center"];
+  form.origin = center.split(",").map(Number);
+}
+const [x, y] = form.origin;
 let carried = null;
 process.stdout.write(JSON.stringify(numbers.map(number => {
-  const fresh = drawBabyFrame(form, number);
-  carried = drawBabyFrame(form, number, carried?.depthOrder);
+  const fresh = drawBabyFrame(form, number, null, yaw);
+  carried = drawBabyFrame(form, number, carried?.depthOrder, yaw);
   return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`}),
           hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
+          attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw),
           order: carried.balls.map(([ball]) => ball)};
 })));
 """
+# The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
+COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
+            "data-head-ball", "data-hand-ball")
 
 
 def frames_of(html: str) -> dict[str, ET.Element]:
@@ -42,13 +54,20 @@ def frames_of(html: str) -> dict[str, ET.Element]:
     return {group.get("id"): group for group in defs}
 
 
-def live_frame_numbers(test: unittest.TestCase, prepared: str, live: str) -> dict[str, str]:
-    """The frame number of each group a live pose view leaves to the page, by the group's id, after checking that its
-    groups are the prepared view's: a group the page draws gains data-live-frame and loses its shapes, but for the
-    first entry frame, which keeps them for the page's first paint."""
+def live_frame_numbers(test: unittest.TestCase, prepared: str, live: str, form: dict) -> dict[str, str]:
+    """The frame number of each group a live pose view leaves to the page, by the group's id, after checking its groups
+    against the prepared view's: the groups the page makes are left out and listed in the live `form` with their data
+    that does not depend on where the balls lie, a group the page draws gains data-live-frame and loses its shapes,
+    but for the first entry frame, which keeps them for the page's first paint, and the other groups are as prepared."""
     prepared_groups, live_groups = frames_of(prepared), frames_of(live)
-    test.assertEqual(list(live_groups), list(prepared_groups))
+    made = {name: (str(number), data) for name, number, data in form["groups"]}
+    test.assertEqual(list(live_groups), [name for name in prepared_groups if name not in made])
     numbers = {}
+    for name, (number, data) in made.items():
+        with test.subTest(group=name):
+            test.assertEqual(data, {key: value for key, value in prepared_groups[name].attrib.items()
+                                    if key != "id" and key not in COMPUTED})
+        numbers[name] = number
     for name, group in live_groups.items():
         attributes = dict(group.attrib)
         number = attributes.pop("data-live-frame", None)
@@ -78,22 +97,25 @@ def live_form(test: unittest.TestCase, prepared: str, live: str) -> dict:
     return json.loads(data)
 
 
-def live_drawings(form: dict, numbers: list[str]) -> list[dict]:
-    """Each frame of `numbers` drawn in turn by web/babyz/live-models.mjs as the page draws it: its markup and hit data
-    from ball order, and its drawn balls' order on the depth order carried from the frame before."""
+def live_drawings(form: dict, numbers: list[str], yaw: int = 0) -> list[dict]:
+    """Each frame of `numbers` drawn in turn by web/babyz/live-models.mjs as the page draws it, turned by `yaw`: its
+    markup, hit data and the data the page works out for a group it makes from ball order, and its drawn balls' order
+    on the depth order carried from the frame before."""
     module = json.dumps((ROOT / "web/babyz/live-models.mjs").as_uri())
     done = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT % module],
-                          input=json.dumps({"form": form, "numbers": numbers}), cwd=ROOT, capture_output=True,
-                          text=True, check=True, timeout=600)
+                          input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw}), cwd=ROOT,
+                          capture_output=True, text=True, check=True, timeout=600)
     return json.loads(done.stdout)
 
 
 def compare_frame(test: unittest.TestCase, drawing: dict, group: ET.Element) -> None:
     """Checks a live drawing against the prepared group of its frame: its drawn balls deepest first with their places,
-    the color of every pixel and each iris with the pixels of its eye it shows on."""
+    the data the page works out for a group it makes, the color of every pixel and each iris with the pixels of its eye
+    it shows on."""
     prepared = prepared_frame(group)
     drawn = prepared_frame(ET.fromstring(f"<g data-hit-balls='[]'>{drawing['markup']}</g>"))
     test.assertEqual(drawing["hits"], prepared["hits"])
+    test.assertEqual(drawing["attributes"], {key: value for key, value in group.attrib.items() if key in COMPUTED})
     test.assertEqual(drawn["pixels"], prepared["pixels"])
     test.assertEqual(drawn["irises"], prepared["irises"])
 
@@ -133,11 +155,17 @@ class AuthoredLiveBabyTests(unittest.TestCase):
                     view = entry_pose_view(root, COLORS, 0, 0, 0, **{**options, "live": True, **other})
                     self.assertNotIn("data-live-frame", view)
                     self.assertNotIn(module_script(LIVE_MODULE), view)
-        numbers = live_frame_numbers(self, prepared, live)
+        form = live_form(self, prepared, live)
+        numbers = live_frame_numbers(self, prepared, live, form)
         self.assertEqual(set(numbers.values()), {"0"})
         self.assertLessEqual({"entry-reference-0", "entry-reference-1"}, set(numbers))
-        form = live_form(self, prepared, live)
-        self.assertEqual({key: value for key, value in form.items() if key != "origin"},
+        # The page makes the second entry frame's group. The authored skeleton has no landing ball, pickup center,
+        # head or hand.
+        made = [name for name, *_ in form["groups"]]
+        self.assertIn("entry-reference-1", made)
+        self.assertNotIn("entry-reference-0", made)
+        self.assertEqual(form["ballPoints"], {})
+        self.assertEqual({key: value for key, value in form.items() if key not in ("origin", "groups", "ballPoints")},
                          json.loads(json.dumps(converted)))
         groups, names = frames_of(prepared), sorted(numbers)
         drawings = live_drawings(form, [numbers[name] for name in names])
@@ -148,6 +176,12 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual([drawing["order"] for drawing in drawings],
                          carried_orders(form, [numbers[name] for name in names],
                                         [{hit[0] for hit in drawing["hits"]} for drawing in drawings]))
+
+    def test_the_rooms_read_the_groups_the_page_makes_from_the_live_frames_list(self):
+        # A soundPlay command of a group the page makes reaches the page's script sounds, as one of the pose view's.
+        live = ('<g id="entry-reference-0" data-sound="118"></g><script type="application/json" id="baby-live">'
+                '{"groups":[["crib-sit-1",5692,{"data-sound":"2395,2396"}]]}</script>')
+        self.assertEqual(script_sounds(live), [(118,), (2395, 2396)])
 
 
 if __name__ == "__main__":

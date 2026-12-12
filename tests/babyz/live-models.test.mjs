@@ -1,10 +1,12 @@
 // The live drawing on the pages (web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): the SVG a drawing
-// becomes, the baby's depth order carried from frame to frame, a fresh baby's order state and the binding that follows
-// the places showing the baby, on authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
+// becomes, the baby's depth order carried from frame to frame, a fresh baby's order state, a group's data worked out
+// from its frame's ball points, the turn and the binding that makes the live frames' groups and follows the places
+// showing the baby, on authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
-import {babyDepthOrder, bindLiveModels, drawBabyFrame, pictureMarkup, runPath} from "../../web/babyz/live-models.mjs";
+import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, runPath, turnShift}
+  from "../../web/babyz/live-models.mjs";
 
 // A gray palette: index i is #iiiiii.
 const PALETTE = Array.from({length: 256}, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
@@ -78,9 +80,40 @@ test("a frame's own diameters replace the form's", () => {
   assert.throws(() => drawBabyFrame(baby, 13), /no frame 13/);
 });
 
-test("the page draws its dolls and each live frame a place shows, carrying the order until a prepared frame", () => {
+test("the page works out a group's data from its frame's ball points as the pose view writes it", () => {
   const baby = form({origin: [3, -2]});
-  const element = (dataset = {}) => ({dataset, innerHTML: ""});
+  // Ball 1 lies deeper than ball 0. Their squares, widened by five pixels, span (-10, -10) to (14, 10) about the model
+  // origin, whose center lies 2 to the right of it.
+  assert.deepEqual(liveFrameAttributes(baby, 10, {"data-landing-ball": 1, "data-grab-center": 0}), {
+    "data-hit-balls": "[[1,1,2,5],[0,-3,2,5]]", "data-hold-center": "-1,2", "data-landing-ball": "1,2",
+    "data-frame-height": "20", "data-grab-center": "-3,2"});
+  // A quarter turn brings ball 1 to the right of ball 0 and nearer, so ball 0 is the deeper.
+  assert.equal(liveFrameAttributes(baby, 10, {}, 64)["data-hit-balls"], "[[0,-3,2,5],[1,7,2,5]]");
+});
+
+test("a turned frame turns its balls about the upright axis and orders them by their turned depths", () => {
+  const baby = form();
+  // A quarter turn takes (x, y, z) to (z, y, -x): ball 1 at (4, 0, 10) comes to (10, 0, -4), in front of ball 0.
+  const turned = drawBabyFrame(baby, 10, null, 64);
+  assert.deepEqual(turned.balls, [[0, 0, 0, 5], [1, 10, 0, 5]]);
+  assert.deepEqual(turned.bounds, [-10, -10, 20, 10]);
+  assert.deepEqual(drawBabyFrame(baby, 10, null, 0).balls, drawBabyFrame(baby, 10).balls);
+});
+
+test("a new turn moves the model origin by the change in the frame's top-left at the two turns", () => {
+  const baby = form();
+  // Frame 11's balls at (0, 0, 5) and (4, 0, 5) come to x 5 at a quarter turn, so the left edge moves from -10 to -5.
+  assert.deepEqual(turnShift(baby, 11, 0, 64), [-5, 0]);
+  assert.deepEqual(turnShift(baby, 11, 64, 0), [5, 0]);
+  assert.deepEqual(turnShift(baby, 11, 64, 64), [0, 0]);
+});
+
+test("the page draws its dolls and each live frame a place shows, carrying the order until a prepared frame", () => {
+  // The pose view leaves the group of frame 11 that the planner shows to the page, with its pickup.
+  const baby = form({origin: [3, -2], groups: [["planner-1", 11, {"data-pickup-sequence": "held-reference-"}]],
+                     ballPoints: {"data-landing-ball": 1}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const element = (dataset = {}) => ({dataset, innerHTML: "", parentNode: defs});
   const frames = {"entry-reference-0": element({liveFrame: "10"}), "entry-reference-1": element({liveFrame: "11"}),
                   "held-reference-0": element()};
   const doll = element({liveModel: "Authored doll"});
@@ -91,7 +124,16 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   const elements = {"live-dolls": {textContent: JSON.stringify(dolls)},
                     "baby-live": {textContent: JSON.stringify(baby)}, "pose-gaze": gaze, ...frames};
   const doc = {getElementById: id => elements[id] ?? null,
-               querySelectorAll: selector => selector === "[data-live-model]" ? [doll] : [place]};
+               querySelectorAll: selector => selector === "[data-live-model]" ? [doll] : [place],
+               createElementNS(namespace, name) {
+                 assert.deepEqual([namespace, name], ["http://www.w3.org/2000/svg", "g"]);
+                 return {attributes: {}, dataset: {}, innerHTML: "", setAttribute(key, value) {
+                   this.attributes[key] = value;
+                   if (key.startsWith("data-")) {
+                     this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
+                   }
+                 }};
+               }};
   const observers = [];
   globalThis.MutationObserver = class {
     constructor(callback) { this.callback = callback; observers.push(this); }
@@ -105,6 +147,9 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   const markup = (id, picture, lookAtUser = false) => pictureMarkup(picture, {dx: -3, dy: 2, clipId: `live-eye-${id}`,
                                                                               lookAtUser});
   assert.equal(doll.innerHTML, pictureMarkup(drawBallModel({...form(), frame: baby.frames[10].frame})));
+  // The planner's group carries its pickup, the data of frame 11's ball points and the frame's number.
+  assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", ...liveFrameAttributes(baby, 11,
+    {"data-landing-ball": 1}), "data-pickup-sequence": "held-reference-", "data-live-frame": "11"});
   const first = drawBabyFrame(baby, "10");
   assert.equal(frames["entry-reference-0"].innerHTML, markup("entry-reference-0", first));
   const show = href => {
@@ -122,6 +167,11 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   assert.equal(frames["held-reference-0"].innerHTML, "");
   show("#entry-reference-1");
   assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", drawBabyFrame(baby, "11")));
+  // A group the page made is drawn when shown, as the pose view's are.
+  show("#planner-1");
+  assert.equal(elements["planner-1"].innerHTML,
+               markup("planner-1", drawBabyFrame(baby, 11, drawBabyFrame(baby, "11").depthOrder)));
+  show("#entry-reference-1");
   assert.notEqual(markup("entry-reference-1", carried), markup("entry-reference-1", drawBabyFrame(baby, "11")));
   // The gaze control draws the frame shown again with the irises on their eyes' centers, and leaves a prepared frame.
   frames["entry-reference-1"].innerHTML = "";

@@ -1,0 +1,17 @@
+# The baby is drawn without its after-tilt
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+The pages turn the baby's balls by their frame angles and the baby's turn only. The original also tilts every ball model by an after-tilt that depends on the turn. This page gives the difference, its cause and what fixing it needs. It is not fixed.
+
+**Failure.** Every prepared and live picture of the baby leaves the tilt out, so its balls lie higher or lower on the screen than the original's and can sort into another depth order. The tilt turns y and z, so without it a move of the balls along the depth axis does not show on the screen. The crawl's frames move the baby's balls along that axis at turn 0 ([locomotion](../../autonomous-play.md#locomotion)), so a crawl toward or away from the player would not move the baby on the page, where the original moves it down or up.
+
+**Cause.** `XBallz::GetCartesianCoordinates` (VA `0x487475`) sets the tilt at ball state offset `0x4c` from `XBallz::CalcAfterTilt` (VA `0x486fa7`) whenever the state's byte `0x50` is clear. `XBallz::RotateBallPoint` (VA `0x4871c2`) passes it to `sRotatePoint` as the last angle, after the turn at offset `0x40`. `CalcAfterTilt` starts from the base at `XBallz` offset `0xbabc`, which `XBallz::XBallz` (VA `0x4834e4`) sets to −7. It turns the point (0, 0, 100) by the frame angles of the species' key ball 12, which `BABYMASTER`'s `[Key Balls]` names the "aftertilt facer ball", ball 32, and adds the heading of the result to the turn. For that angle a, normalized to −128 to 128, the tilt is the base less \|64 − a\| / 10 for a above 0 and less \|a + 64\| / 10 otherwise, in units of 256 to a turn. Only `XBallz::MoveFrameRect` (VA `0x485102`) sets byte `0x50`, on the copy of the previous frame's state that it computes at the new frame's turn and tilt.
+
+Ball 32's frame angles are 0 in the frames read, 5691 to 5693 of the sitting action 2 and 670 to 673 of the crawl, action 15. There the tilt is −13 units, about 18 degrees, at turn 0 and ±128, −10 at ±32 and −7 at ±64.
+
+The preparer ([`pose_preview.py`](../../../../tools/babyz/pose_preview.py)) and the live drawing ([`ball-model-drawing.mjs`](../../../../web/babyz/ball-model-drawing.mjs)) pass no tilt. Petz 5's port applies it with `nativeActorTilt` of the shared [`texture-orientation.js`](../../../../web/shared/texture-orientation.js). The dolls and the other toys that the pages draw from balls reach the same routines in the original, so they are drawn without it too.
+
+**Fix.** Not made. The tilt changes every picture of the baby and of the ball toys on every page, with the hit lists, the hold centres and the rectangles that the pages and their checks hold, so it waits for a comparison with the running original that confirms it. It needs the facer ball's frame angles in each converted frame, the tilt in the preparer's projection and in its textured balls' orientation, and the same in the live drawing, whose shared point transform takes the tilt as its fourth angle.
+
+**Check.** With `BABYZ_GAME_DIR` set, [`test_installed_locomotion.py`](../../../../tests/babyz/test_installed_locomotion.py) decodes the instructions cited here in the installed executable and reads the facer ball from `BABYMASTER`: `python -m unittest tests.babyz.test_installed_locomotion`. No check compares a picture drawn with the tilt. [`test_installed_live_baby.py`](../../../../tests/babyz/test_installed_live_baby.py) compares the live drawing with the preparer, and both leave the tilt out.

@@ -17,7 +17,9 @@ FRESH_BRAIN = 50
 
 def crib_attribute(pose_view: str) -> str:
     """The scene's crib places, when the pose view holds the crib's frames."""
-    if 'id="crib-sit-0"' not in pose_view:
+    # The crib's sitting group is the pose view's, or one the page makes from the live frames' list, which names it in
+    # quotes too (babyz/live-drawing.md#on-the-pages).
+    if '"crib-sit-0"' not in pose_view:
         return ""
     places = ";".join(",".join(map(str, (*rect, *point))) for rect, point in CRIB_LEDGES)
     return f' data-crib-ledges="{places}"'

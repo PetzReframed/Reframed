@@ -28,7 +28,8 @@ from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room
 # Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
 CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattle": "the rattle",
            "Floor Piano": "the piano", "Drum": "the drum", "Train": "the train", "Plane": "the plane",
-           "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball"}
+           "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball",
+           "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow"}
 # The toys the pages carry only from a closet.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush"}
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
@@ -37,6 +38,9 @@ RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly 
 CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
 CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
                            "back.")
+# A toy let go gently over a pillow presses the pillow down (babyz/toys.md#the-white-and-blue-pillow).
+PILLOWS = ("White Pillow", "Blue Pillow")
+PILLOW_INSTRUCTIONS = " Let a toy go gently over a pillow to squash the pillow."
 TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
                       "lift the baby off the table to put a clean diaper on it.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
@@ -160,6 +164,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOSET_INSTRUCTIONS
     if "data-takes=" in closets:
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if set(PILLOWS) & {*dict(carried), *models}:
+        instructions += PILLOW_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:

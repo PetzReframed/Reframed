@@ -55,16 +55,14 @@ function textureSource(texture, palette) {
   return {width: texture.width, height: texture.height, data};
 }
 
-// The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
-// is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
-// a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
-// of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
-// carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
-export function drawBallModel(model, depthOrder = null) {
-  const {palette, balls, frame} = model;
-  const {fur, lineFur} = surfaceLookups();
-  // sRotatePoint turns the scaled point in XY by the sprite's roll, then the frame stores signed shorts.
-  const actor = {yaw: 0, pitch: model.roll, roll: 0, tilt: 0};
+// The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
+// yaw, `model.yaw` in 256ths of a turn, then by its roll, and stored as signed shorts, each ball's half-width, and the
+// frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn about the upright
+// axis, at BallState offset 0x40, which sRotatePoint takes first and turns x and z with (VA 0x4e5b89, 0x486c2a); the
+// roll is its angle in x and y.
+export function projectBallModel(model) {
+  const {balls, frame} = model;
+  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: 0};
   const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
     : transformNativeActorPoint(record.slice(0, 3), model.scales.points, null, actor).map(short));
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
@@ -74,7 +72,6 @@ export function drawBallModel(model, depthOrder = null) {
     if (model.drawSmallBalls && ball.diameter > 0 && half <= 0) half = 1;
     return Math.min(Math.max(short(half), 0), 64);
   });
-  const drawn = index => balls[index].shown && halves[index] > 0;
   // GetCartesianCoordinates takes the extremes of the shown balls' squares and widens them by five pixels.
   let left = 9999, top = 9999, right = -9999, bottom = -9999;
   balls.forEach((ball, index) => {
@@ -85,7 +82,19 @@ export function drawBallModel(model, depthOrder = null) {
     top = Math.min(top, y - half);
     bottom = Math.max(bottom, y + half);
   });
-  const bounds = [left - 5, top - 5, right + 5, bottom + 5].map(short);
+  return {actor, points, halves, bounds: [left - 5, top - 5, right + 5, bottom + 5].map(short)};
+}
+
+// The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
+// is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
+// a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
+// of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
+// carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
+export function drawBallModel(model, depthOrder = null) {
+  const {palette, balls, frame} = model;
+  const {fur, lineFur} = surfaceLookups();
+  const {actor, points, halves, bounds} = projectBallModel(model);
+  const drawn = index => balls[index].shown && halves[index] > 0;
   const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
   const data = new Uint8ClampedArray(width * height * 4);
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.

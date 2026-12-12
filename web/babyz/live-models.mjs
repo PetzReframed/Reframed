@@ -2,9 +2,13 @@
 // resting dolls once, and the baby's frames that the pose view marks data-live-frame, each time the page shows one. A
 // drawing goes into the element that held the prepared shapes, in their form: a path of one-pixel runs for each color,
 // then each iris as a circle clipped to the pixels of its eye it shows on. So the camera, the gaze control and the
-// frames' hit data work with it as they do with the prepared shapes.
-import {createNativeDepthOrderState, updateNativeDepthOrderGroups} from "../shared/renderer.js";
-import {drawBallModel} from "./ball-model-drawing.mjs";
+// frames' hit data work with it as they do with the prepared shapes. The groups of live frames that the pose view
+// leaves out the page makes itself, with their data worked out from the frames' ball points.
+import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
+  from "../shared/renderer.js";
+import {drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+
+const SVG = "http://www.w3.org/2000/svg";
 
 // The SVG path data of runs, each [x, y, width] one pixel high, in the order of their rows and columns, as
 // tools/babyz/ball_raster.py run_path writes it. Runs on consecutive rows that overlap join one outline: down along
@@ -109,20 +113,85 @@ export function babyDepthOrder(form) {
                                       {groupActivity, addedGroups: groups, headBalls: []});
 }
 
-// One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
-// it left, or on a fresh baby's.
-export function drawBabyFrame(form, number, depthOrder = null) {
+// One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn.
+function babyFrameModel(form, number, yaw) {
   const entry = form.frames[number];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   const balls = entry.diameters ? form.balls.map((ball, index) => ({...ball, diameter: entry.diameters[index]}))
     : form.balls;
-  return drawBallModel({...form, frame: entry.frame, balls}, depthOrder ?? babyDepthOrder(form));
+  return {...form, frame: entry.frame, balls, yaw};
 }
 
-// Draws the page's dolls and follows the places that show the baby, a room page's #room-entry-pose and the house
-// page's rooms: when one is given a frame the page draws live, the frame is drawn there on the depth order of the last
-// frame it showed. A frame the page shows prepared ends that order: the next live frame starts from ball order, as the
-// prepared frames are drawn.
+// One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
+// it left, or on a fresh baby's, turned by `yaw`.
+export function drawBabyFrame(form, number, depthOrder = null, yaw = 0) {
+  return drawBallModel(babyFrameModel(form, number, yaw), depthOrder ?? babyDepthOrder(form));
+}
+
+// The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
+// tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group: the drawn balls deepest first from ball
+// order as [ball, x, y, half-width], the center of their frame rectangle, which is their squares widened by five
+// pixels, and the point of each ball `ballPoints` names by its attribute. The landing ball's attribute comes with the
+// rectangle's height.
+export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
+  const model = babyFrameModel(form, number, yaw), [cx, cy] = form.origin;
+  const {points, halves} = projectBallModel(model);
+  const order = stepNativeDepthOrder(createNativeDepthOrder(model.balls.length),
+                                     {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1],
+                                      mouthBalls: [-1, -1, -1, -1], threshold: 0});
+  const drawn = order.filter(index => model.balls[index].shown && halves[index] > 0);
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const index of drawn) {
+    const [x, y] = points[index], half = halves[index];
+    [left, top] = [Math.min(left, x - half), Math.min(top, y - half)];
+    [right, bottom] = [Math.max(right, x + half), Math.max(bottom, y + half)];
+  }
+  [left, top, right, bottom] = [left - 5, top - 5, right + 5, bottom + 5];
+  const attributes = {
+    "data-hit-balls": JSON.stringify(drawn.map(index => [index, points[index][0] - cx, points[index][1] - cy,
+                                                         halves[index]])),
+    "data-hold-center": `${Math.trunc((left + right) / 2) - cx},${Math.trunc((top + bottom) / 2) - cy}`};
+  for (const [name, ball] of Object.entries(ballPoints)) {
+    attributes[name] = `${points[ball][0] - cx},${points[ball][1] - cy}`;
+    if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
+  }
+  return attributes;
+}
+
+// How far the model origin moves on the screen when the baby's turn changes from `fromYaw` to `toYaw` after frame
+// `number`. XBallz::MoveFrameRect moves the sprite's rectangle by the change in the frame's projected top-left, and
+// works the frame before out again at the new frame's turn (VA 0x485102), so at a new turn the rectangle keeps the
+// top-left the frame before had at its own turn. A page that draws every frame about the model origin moves that
+// origin by the difference of the frame's top-left at the two turns.
+export function turnShift(form, number, fromYaw, toYaw) {
+  if (fromYaw === toYaw) return [0, 0];
+  const before = projectBallModel(babyFrameModel(form, number, fromYaw)).bounds;
+  const after = projectBallModel(babyFrameModel(form, number, toYaw)).bounds;
+  return [before[0] - after[0], before[1] - after[1]];
+}
+
+// Makes the groups of the live frames the pose view leaves to the page, `form.groups` as [id, frame number, data],
+// beside the first entry frame's group: each with its data, the data worked out from its frame's ball points and the
+// frame's number. The playback finds them by their ids as it finds the prepared groups.
+function makeLiveGroups(doc, form) {
+  const parent = doc.getElementById("entry-reference-0")?.parentNode;
+  if (!parent || !form.groups) return;
+  const computed = new Map();
+  for (const [id, number, data] of form.groups) {
+    if (!computed.has(number)) computed.set(number, liveFrameAttributes(form, number, form.ballPoints));
+    const group = doc.createElementNS(SVG, "g");
+    group.setAttribute("id", id);
+    for (const [name, value] of Object.entries({...computed.get(number), ...data})) group.setAttribute(name, value);
+    group.setAttribute("data-live-frame", String(number));
+    parent.append(group);
+  }
+}
+
+// Draws the page's dolls, makes the live frames' groups the pose view leaves out and follows the places that show the
+// baby, a room page's #room-entry-pose and the house page's rooms: when one is given a frame the page draws live, the
+// frame is drawn there on the depth order of the last frame it showed. A frame the page shows prepared ends that
+// order: the next live frame starts from ball order, as the prepared frames are drawn. The module runs before the
+// playback's, which finds every group in place when it starts.
 export function bindLiveModels(doc) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -134,6 +203,7 @@ export function bindLiveModels(doc) {
   const data = doc.getElementById("baby-live");
   if (!data) return;
   const form = JSON.parse(data.textContent), [x, y] = form.origin;
+  makeLiveGroups(doc, form);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
   const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
                                                             lookAtUser: Boolean(gaze?.checked)});

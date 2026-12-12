@@ -1,6 +1,6 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
-from the hand, the baby's voice, the changing table and the diaper genie over HTTP."""
+from the hand, the baby's voice, a frame of the baby drawn live, the changing table and the diaper genie over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -30,7 +30,7 @@ from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import CLOSET_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.page_modules import CLOSET_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
@@ -238,11 +238,14 @@ def check_input(browser, url, touch):
 
 
 @contextmanager
-def authored_nursery_server():
+def authored_nursery_server(live=""):
+    """The authored Nursery served through the production handler, with `live`, the markup of a live baby, before the
+    playback's module."""
     root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory() as temp:
         route = Path(temp) / "babyz"
         page = (root / "tests/babyz/fixtures/nursery.html").read_text(encoding="utf-8")
+        page = page.replace("<!-- inline playback -->", live + "<!-- inline playback -->")
         png = png_image(2, 1, bytes([0, 1]), ["#0c2238", "#d22b41"])
         backdrop = f'<img class="backdrop" width="2" height="1" style="position:absolute;pointer-events:none" src="{image_source(png)}" alt="Nursery">'
         page = page.replace("<!-- authored backdrop -->", backdrop)
@@ -269,6 +272,45 @@ def authored_nursery_server():
             finally:
                 server.shutdown()
                 thread.join()
+
+
+# The live baby of tests/babyz/live-models.test.mjs: two balls of one depth in frame 11, scales of 256 so that the balls
+# keep their coordinates and half their diameters, in a gray palette where index i is #iiiiii. The pose view lists the
+# entry's second frame for the page to make, with the landing ball and the pickup center
+# (babyz/live-drawing.md#on-the-pages).
+LIVE_BABY = {
+    "name": "Authored baby", "palette": ["#" + f"{index:02x}" * 3 for index in range(256)], "roll": 0,
+    "scales": {"points": 256, "balls": 256}, "drawSmallBalls": False, "drawLinesBeforeBalls": False,
+    "balls": [{"diameter": 10, "shown": True, "fill": fill, "outline": -1, "outlineColor": -1, "fuzz": 0,
+               "texture": None} for fill in (40, 90)],
+    "lines": [], "paintBalls": [], "textures": [], "polygons": [], "eyes": [], "baseBallCount": 2, "addedGroups": [],
+    "origin": [0, 0], "frames": {"11": {"frame": [[0, 0, 5, 0, 0, 0], [4, 0, 5, 0, 0, 0]]}},
+    "groups": [["entry-reference-1", 11, {}]], "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0}}
+
+
+def check_live_baby(browser, url):
+    """The page makes the group of a live frame that the pose view lists, with the data that comes from the frame's
+    balls, and draws the frame into it when the baby's place shows it."""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(url, wait_until="load")
+        made = page.evaluate("""() => Object.fromEntries([...document.getElementById('entry-reference-1').attributes]
+          .map(attribute => [attribute.name, attribute.value]))""")
+        # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
+        # (14, 10), ball 1 for the landing and ball 0 for the pickup center.
+        assert made == {"id": "entry-reference-1", "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]",
+                        "data-hold-center": "2,0", "data-landing-ball": "4,0", "data-frame-height": "20",
+                        "data-grab-center": "0,0", "data-live-frame": "11"}, made
+        page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
+        fills = ("[...document.querySelectorAll('#entry-reference-1 path')]"
+                 ".map(path => path.getAttribute('fill')).sort()")
+        poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
+        assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
+        assert not errors, errors
+    finally:
+        page.close()
 
 
 def kitchen_frame(frame_id, fill, *, pickup="held-reference-", states=None, sound=None):
@@ -2788,6 +2830,8 @@ def main():
                        help="Set the Cookie Jar down, open its lid, take a cookie out and put it back, and shut the lid")
     group.add_argument("--treat-only", action="store_true",
                        help="Seat the baby in the high chair and feed it a cracker from the hand")
+    group.add_argument("--live-baby-only", action="store_true",
+                       help="Make the group of a frame drawn live and draw the frame when the baby shows it")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
@@ -2797,7 +2841,7 @@ def main():
                         or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
                         or args.changing_table_only or args.diaper_changing_only or args.rag_only
-                        or args.cracker_box_only or args.cookie_jar_only or args.treat_only)
+                        or args.cracker_box_only or args.cookie_jar_only or args.treat_only or args.live_baby_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -2862,6 +2906,11 @@ def main():
             if full or args.baby_voice_only:
                 with authored_voice_server() as voice:
                     check_baby_voice(browser, voice)
+            if full or args.live_baby_only:
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(LIVE_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_live_baby(browser, served)
         finally:
             browser.close()
 

@@ -258,7 +258,8 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Playroom", "Rubber Star Ball"): 50, ("Playroom", "Firetruck"): 100, ("Playroom", "Rattle"): 41,
                     ("Playroom", "Floor Piano"): 100, ("Playroom", "Drum"): 100, ("Family Room", "Train"): 100,
                     ("Family Room", "Plane"): 100, ("Clothes Closet", "Rubber Ducky"): 35,
-                    ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100}
+                    ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100,
+                    ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
 # 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy sets a diaper's to 15 (VA
 # 0x699a8d-0x699a9f, babyz/clothing.md#the-diaper-in-the-hand).
@@ -267,7 +268,8 @@ NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 1
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
 # movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
-                "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100}
+                "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
+                "Blue Pillow": 100}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
 # its size, which no rule of the pages reads, so the model has none.
@@ -378,7 +380,12 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # A dirty diaper shows the filmstrip's Dirty groups (Sprite_Clot_Diaper::RunClicksGrabbed, VA 0x6abe7b).
             "White Diaper": ("diaper", "CLOT_DIAPERWHITE", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Dirty White Diaper": ("dirty-diaper", "CLOT_DIAPERWHITE", None,
-                                   ("RestingDirty", "GrabbedDirty", "DroppedDirty"))}
+                                   ("RestingDirty", "GrabbedDirty", "DroppedDirty")),
+            # A pillow that a closet gives the hand shows TakeOutA first, and a toy let go over a pillow presses it down
+            # with UsedA (babyz/toys.md#the-white-and-blue-pillow).
+            "White Pillow": ("white-pillow", "PILL_W1", None,
+                             ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")),
+            "Blue Pillow": ("blue-pillow", "PILL_B1", None, ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA"))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
     module, kind = TREATS.get(toy_name, (toy_name, None))
@@ -546,6 +553,19 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
             calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
                       (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
                       (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
+    for pillow, kind in (("White Pillow", "white-pillow"), ("Blue Pillow", "blue-pillow")):
+        if pillow not in names:
+            continue
+        # A pillow keeps AlpoSprite::PlayFoleySound with its flavor 10: the cloth pickup, and the cloth drop for a slow
+        # drop, a contact and a toy let go over it. The Attic's grounds are quiet, so the ground's contact before a drop
+        # plays nothing (babyz/toys.md#the-white-and-blue-pillow).
+        sounds.setdefault("clothPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                    {"pickup": CLOTH_PICKUP}) if shared else {})
+        sounds.setdefault("cloth", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                              {"contact": CLOTH_DROP}) if shared else {})
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
     if "Sponge" in names:
         # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -693,8 +713,10 @@ SOUND_LIBRARIES = ("BabyzSnd", "Babyz2Snd", "Babyz3Snd", "Babyz4Snd", "Babyz5Snd
 
 
 def script_sounds(pose_view: str) -> list[tuple[int, ...]]:
-    """The slot lists of the soundPlay commands that the pose view's frames play."""
-    return sorted({tuple(map(int, slots.split(","))) for slots in re.findall(r' data-sound="([^"]+)"', pose_view)})
+    """The slot lists of the soundPlay commands that the pose view's frames play, those of the groups the page makes
+    from the live frames' list among them (babyz/live-drawing.md#on-the-pages)."""
+    found = re.findall(r' data-sound="([^"]+)"|"data-sound":"([^"]+)"', pose_view)
+    return sorted({tuple(map(int, (attribute or listed).split(","))) for attribute, listed in found})
 
 
 def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,

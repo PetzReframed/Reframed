@@ -221,6 +221,8 @@ class KitchenSceneTests(unittest.TestCase):
             write_kitchen_page(self.root, page)
         html = page.read_text(encoding="utf-8")
         self.assertTrue(pose_view.call_args.kwargs["chair"])
+        # The page draws the baby's frames live where they convert (babyz/live-drawing.md#on-the-pages).
+        self.assertTrue(pose_view.call_args.kwargs["live"])
         self.assertEqual(held.call_args.kwargs["script_sounds"], [(2395, 2396)])
         # The bottle leaves the props' image, and the chair stays in it.
         names = [layer["name"] for layer in drawn.call_args.args[3]]

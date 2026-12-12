@@ -9,7 +9,7 @@ from pathlib import Path
 import struct
 import unittest
 
-from server.petz.assets import PeFile
+from server.petz.assets import PeFile, lnz_sections
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -145,6 +145,86 @@ class InstalledLocomotionTests(unittest.TestCase):
         self.assertEqual(self.read(0x786f38, 9), b"rotation\x00")
         # XBallz::MoveFrameRect moves the rectangle by the change in the frame's projected top-left.
         self.assertEqual(self.at(0x485102), [("push", "ebp")])
+
+    def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
+        # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall
+        # after CheckAlignment's correction of more than 6 either way.
+        self.assertEqual(self.at(0x4e4e95, 0x4e4e9d, 0x4e4ea3, 0x4e4f74, 0x4e4fb0),
+                         [("call", "0x4826b6"), ("cmp", "dword ptr [ebp - 0x30], 6"),
+                          ("cmp", "dword ptr [ebp - 0x30], -6"), ("call", "0x485294"), ("call", "0x485102")])
+        # glueScriptsBall1 and glueScripts0 glue the next frame, and endBlockAlign0 the first frame of a repeat, to the
+        # ball that GetGlueBall gives.
+        self.assertEqual(self.at(0x4e046e, 0x4e047b, 0x4e0483, 0x4e0494, 0x4e055f, 0x4e0570, 0x4e0575),
+                         [("call", "0x4d48af"), ("push", "-1"), ("call", "0x4d48af"),
+                          ("mov", "dword ptr [ebp - 0x44], ecx"), ("cmp", "dword ptr [ebp - 0x54], 0x40000012"),
+                          ("call", "0x4d48af"), ("mov", "dword ptr [ebp - 0x44], eax")])
+        # GetGlueBall's default, which Linez::SetValid takes from [Default Glue Ball] or else from key ball 1.
+        self.assertEqual(self.at(0x4d490f, 0x4b8c7a, 0x4b8cb0, 0x4b8cc9),
+                         [("mov", "edx, dword ptr [ecx + 0x3edc]"), ("cmp", "dword ptr [eax + 0x3edc], 0"),
+                          ("mov", "ecx, dword ptr [eax + edx + 0xa88]"), ("mov", "dword ptr [edx + 0x3edc], eax")])
+        # PushStoredAction ends each action with alignScripts0 and actionDone0, playAction2 pushes its action once for
+        # each repeat, and alignScripts0 marks the next frame.
+        self.assertEqual(self.at(0x4d8df9, 0x4d8dfe, 0x4dfb99, 0x4e03ba),
+                         [("push", "0x40000001"), ("push", "0x40000003"), ("call", "dword ptr [eax + 0xc4]"),
+                          ("mov", "byte ptr [edx + 0x33f8], 1")])
+        # The marked frame moves with MoveFrameRect, takes CheckAlignment's correction and is glued by the default.
+        self.assertEqual(self.at(0x4e37cc, 0x4e3808, 0x4e384e, 0x4e3856, 0x4e385c, 0x4e3910, 0x4e3939),
+                         [("mov", "byte ptr [edx + 0x33f8], 0"), ("call", "0x485102"), ("call", "0x4826b6"),
+                          ("cmp", "dword ptr [ebp - 0x30], 6"), ("cmp", "dword ptr [ebp - 0x30], -6"),
+                          ("call", "0x4d48af"), ("call", "0x485294")])
+        # CheckAlignment gives 0 when either frame has no heading, 9999.
+        self.assertEqual(self.at(0x482778, 0x48278d), [("cmp", "dword ptr [ecx + edx*4], 0x270f")] * 2)
+        # The baby's slots: PushStoredAction and UpdateFudgers.
+        for offset, target in ((0xc4, 0x4d8c29), (0x198, 0x4e5b6b)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        # BABYMASTER has no [Default Glue Ball], and its key ball 1 is the chest, ball 10.
+        sections = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
+        self.assertNotIn("default glue ball", sections)
+        self.assertEqual(sections["key balls"][1].split(), ["10", "chest"])
+
+    def test_the_location_clipping_keeps_the_baby_on_the_floor(self):
+        # After the move PopScript calls DoLocationClipping while field 0x39dc is 0, and then SetDrawRect.
+        self.assertEqual(self.at(0x4e5111, 0x4e5137, 0x4e5170),
+                         [("cmp", "dword ptr [ecx + 0x39dc], 0"), ("call", "dword ptr [edx + 0x150]"),
+                          ("call", "dword ptr [eax + 0x3c]")])
+        # GetShouldIDoHorizon, the horizon at the rectangle's centre against its top, and the rectangle within 4 pixels
+        # of the shell rectangle's left or right edge.
+        self.assertEqual(self.at(0x4e70f0, 0x4e7162, 0x4e7168, 0x4e719e, 0x4e71a4, 0x4e71b2, 0x4e71ba),
+                         [("call", "dword ptr [edx + 0x68]"), ("call", "dword ptr [edx + 0x78]"),
+                          ("cmp", "dword ptr [ecx + 4], eax"), ("sub", "eax, dword ptr [edx + 0x5c0]"),
+                          ("cmp", "eax, 5"), ("mov", "eax, dword ptr [ecx + 0x5c8]"), ("cmp", "eax, 5")])
+        # The four paws, universal balls 6 to 9, each after its in-air flag.
+        self.assertEqual(self.at(0x4e71de, 0x4e720e, 0x4e72a1, 0x4e72d0, 0x4e7363, 0x4e7392, 0x4e742b, 0x4e745a),
+                         [("push", "8"), ("push", "6"), ("push", "0x10"), ("push", "7"), ("push", "0x20"),
+                          ("push", "8"), ("push", "0x40"), ("push", "9")])
+        # The shell rectangle's four edges.
+        self.assertEqual(self.at(0x4e758f, 0x4e75f5, 0x4e765a, 0x4e76bf),
+                         [("cmp", "eax, dword ptr [edx + 0x5c0]"), ("cmp", "eax, dword ptr [edx + 0x5c4]"),
+                          ("cmp", "eax, dword ptr [edx + 0x5c8]"), ("cmp", "eax, dword ptr [edx + 0x5cc]")])
+        # GetShouldIDoHorizon reads the shell byte 0x2b, baby byte 0x51ec and fields 0x5454 and 0x5444, and
+        # GetIfPawIsInAir the frame's flags.
+        self.assertEqual(self.at(0x58cc2e, 0x58cc57, 0x58cc81, 0x58ccb0, 0x4e7754, 0x4e776a),
+                         [("mov", "cl, byte ptr [eax + 0x2b]"), ("mov", "cl, byte ptr [eax + 0x51ec]"),
+                          ("mov", "ecx, dword ptr [eax + 0x5454]"), ("mov", "ecx, dword ptr [eax + 0x5444]"),
+                          ("mov", "ax, word ptr [edx + 0xc]"), ("and", "edx, dword ptr [ebp + 8]")])
+        # The baby's slots: DoLocationClipping, GetShouldIDoHorizon, MapFromUBall and GetIfPawIsInAir.
+        for offset, target in ((0x150, 0x4e7031), (0x68, 0x58cc15), (0x154, 0x58b9c8), (0x158, 0x4e771f)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
+    def test_the_after_tilt(self):
+        # The base -7 that XBallz::XBallz sets, which CalcAfterTilt reads with key ball 12 and lowers by a tenth of the
+        # angle's distance from 64 or -64 (babyz/bugs/port/the-baby-is-drawn-without-its-after-tilt.md).
+        self.assertEqual(self.at(0x4839a6, 0x486fb3, 0x486fcc, 0x486fdf, 0x487177, 0x487189, 0x48719d, 0x4871aa),
+                         [("mov", "dword ptr [edx + 0xbabc], 0xfffffff9"), ("mov", "ecx, dword ptr [eax + 0xbabc]"),
+                          ("mov", "eax, 0xc"), ("cmp", "dword ptr [edx + eax + 0xa88], 0"), ("mov", "edx, 0x40"),
+                          ("mov", "ecx, 0xa"), ("add", "eax, 0x40"), ("mov", "ecx, 0xa")])
+        # GetCartesianCoordinates keeps the result as the tilt at ball state offset 0x4c while byte 0x50 is clear.
+        self.assertEqual(self.at(0x4883d3, 0x4883fa, 0x488402),
+                         [("mov", "cl, byte ptr [eax + 0x50]"), ("call", "0x486fa7"),
+                          ("mov", "dword ptr [ecx + 0x4c], eax")])
+        # BABYMASTER's key ball 12, the facer, is ball 32.
+        sections = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
+        self.assertEqual(sections["key balls"][12].split(), ["32", "aftertilt", "facer", "ball"])
 
 
 if __name__ == "__main__":
