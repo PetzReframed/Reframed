@@ -8,7 +8,7 @@
 // Keys, with a file chosen: Up, Down, Home and End move, Delete deletes, F2 renames, Enter downloads; Escape leaves
 // a question, then the window. Questions (delete, replace) and the rename box stay in this window.
 // Every row begins with a check box column. In the Skinz folder it is the Case's skin, a single choice: the skin the
-// Case wears is ticked (the player's, the game's own Default.bmp, or an enabled mod pack's, listed read-only), and
+// Case wears is ticked (the player's, a built-in skin, or an enabled mod pack's, listed read-only), and
 // ticking another (its box, Space or a double click) asks the running game to run the original's
 // Select Skinz command with that file as its answer (game().skin, browser-native-application.js). The ticked skin
 // cannot be unticked: another is ticked instead. skinUse carries the deployment's restriction of Select Skinz:
@@ -122,7 +122,7 @@ export function browserLocalFileRefusal(error,t){
 // capabilities: browser-capabilities.js's object, whose storageKind tells the storage summary a private storage.
 // The window itself (its frame, lists, buttons, questions, keys and layout) is ../shared/browser-local-files-window.js,
 // the one Oddballz opens too; what follows is Petz 5's part of it, handed over as that window's session.
-export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,caseTextColor=null,caseBackgroundColor=null,switches=null,pigsBunnies=null,voiceEngine=null,capabilities=container?.ownerDocument?.defaultView?.petzBrowserCapabilities??null,i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,caseButtonColors=null,switches=null,pigsBunnies=null,voiceEngine=null,capabilities=container?.ownerDocument?.defaultView?.petzBrowserCapabilities??null,i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
@@ -390,10 +390,10 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  const opened=async()=>{try{return await openStore();}catch(reason){storageSummary?.unavailable();throw reason;}};
  const refusal=(reason,t)=>{if(reason?.code==='browser-quota')storageSummary?.quota();return browserLocalFileRefusal(reason,t);};
  return createLocalFilesWindow({container,folders:listed,bounds:LOCAL_FILE_LIMITS,openStore:opened,download,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'localFiles.intro',
-  folderActions:skinUse?.hidden===true?[]:[caseTextColor,caseBackgroundColor].flatMap((setting,i)=>setting?[{
-   folder:'skinz',label:t(i?'caseText.color.backgroundButton':'caseText.color.button'),allowed:()=>skinUse?.allowed?.()!==false,
-   open:button=>openCaseTextColorPicker(button,setting,t,{background:Boolean(i),other:i?caseTextColor:caseBackgroundColor}),
-  }]:[]),
+  folderActions:skinUse?.hidden===true||!caseButtonColors?[]:[{
+   folder:'skinz',label:t('caseText.color.button'),allowed:()=>skinUse?.allowed?.()!==false,
+   open:button=>openCaseTextColorPicker(button,caseButtonColors,t),
+  }],
   topTool:panelDocument=>createBrowserExportTargetSelect(panelDocument,{t,storage,onChange:greyed}).element,
   tool:panelDocument=>{const made=createBrowserExportForceCheck(panelDocument,{t});ignore.box=made.box;greyed();return made.element;},
   summary:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?null:panelDocument=>(storageSummary=createBrowserStorageSummary(panelDocument,{view:panelDocument.defaultView,storage,capabilities,i18n,size:n=>localFilesSize(t,n)})).element,

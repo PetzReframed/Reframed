@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "In File > Local Files > Skinz, use Button Colors to preview and change Case text and icons, backgrounds, and divider lines together."
+    },
+    {
+      "type": "fix",
+      "message": "Carrying Case controls fit the skin in all three sizes. The three arrows on the right line up in one column. The camera, arrows, and labels stay centered when pressed, and the selected background covers the folded toolbar."
+    }
+  ]
+}

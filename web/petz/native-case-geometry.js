@@ -1,6 +1,7 @@
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {createNativeEnchantedBoxDrawing} from './native-enchanted-box-drawing.js';
+import {CASE_ARROW_WIDTH} from './native-case-slots.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeAdoptionDoor,NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {caseButtonName,createNativeCaseButtonFrames,NATIVE_CASE_BUTTON_NAMES} from './native-case-button-frames.js';
@@ -49,10 +50,31 @@ export function createNativeCaseGeometry(world){
     const rect=new CaseRect(rectData),second=new CaseRect(secondData);
     invoke(actor,s.field0,0x23c,0);let strip=s.field3c24,r=frames.rectangle(strip,rect,strip.field112),table=s.field0,top=r.field4,left=r.field0;r=boundsOf(actor,table);const dy=(r.field4-top)|0,dx=(r.field0-left)|0;
     for(let i=0;i<10;i++){const index=buttons.frame(actor,i);r=frames.rectangle(s.field3c24,rect,(index<<16)>>16);const dest=internalRect(heap,owner,0x3c74+i*16);copy(dest,r);translate(dest,dx,dy);}
-    // Both upright sizes share one layout. Stock centers its 108 px strip on the door.
-    // Custom skins reserve body columns 21 through 105 for the controls.
-    // Stable slots cover both frame sizes (Camera 25/24 px, fold arrow 23/24 px tall).
-    if(s.field3c60===0||s.field3c60===1){const fitted=s.field3c24.fittedToolbar;let x=0,y=0,bottom=0;
+    const opening=strip.toolbarOpenings?.[s.field3c60];
+    if(opening){
+     // Coordinates are relative to the Case body. Button state changes the ink only.
+     const bounds=boundsOf(actor,table),left=bounds.field0+opening.left,right=bounds.field0+opening.right;
+     const top=bounds.field4+opening.top,bottom=bounds.field4+opening.bottom,folded=s.field3c60===2;
+     const set=(i,x,y,r,b)=>{const cell=internalRect(heap,owner,0x3c74+i*16);cell.field0=x;cell.field4=y;cell.field8=r;cell.fieldc=b;};
+     const toolbarBottom=folded?bottom:top+24;
+     // The outer arrow shares its divider with both paging buttons below.
+     // The adjacent arrow shares its right border, so it needs one less pixel.
+     const columnLeft=right-CASE_ARROW_WIDTH,foldRight=folded?right:columnLeft;
+     const cameraRight=foldRight-(folded?19:CASE_ARROW_WIDTH-1),cameraLeft=cameraRight-(folded?25:22);
+     set(folded?4:3,left,top,cameraLeft,toolbarBottom);set(2,cameraLeft,top,cameraRight,toolbarBottom);
+     set(6,cameraRight,top,foldRight,toolbarBottom);
+     if(!folded){
+      set(5,columnLeft,top,right,toolbarBottom);
+      const middle=toolbarBottom+Math.ceil((bottom-toolbarBottom)/2),rowRight=world.nativeCaseSlots?columnLeft:right;
+      for(let i=0;i<2;i++){
+       const slots=world.nativeCaseSlots,target=slots?slots.target(s,slots.visible(s,i)):s[i===0?'field3d98':'field3da8'].fieldc;
+       const y=i?middle:toolbarBottom,b=i?bottom:middle;
+       set(i,left+(nil(target)?0:22),y,rowRight,b);set(8+i,left,y,left+22,b);
+      }
+     }
+    }
+    // A prebuilt filmstrip has no bitmap template. Derive its slots from the sprite frames.
+    else if(s.field3c60===0||s.field3c60===1){const fitted=s.field3c24.fittedToolbar;let x=0,y=0,bottom=0;
      for(const i of[3,2,6,5]){const base=frames.find(s.field3c24,caseButtonName(s,i)),normal=(base+(i===6||i===5&&s.field3c60===1?2:0))|0;
       const r=frames.rectangle(s.field3c24,rect,(normal<<16)>>16),width=(r.field8-r.field0)|0,height=(r.fieldc-r.field4)|0;
       if(i===3){x=(r.field0+dx+(fitted?1:-11))|0;y=(r.field4+dy)|0;}
@@ -61,7 +83,7 @@ export function createNativeCaseGeometry(world){
      }
      // The normal body bakes its blue panel one row above the native buttons; the cells take that row in.
      for(const i of[3,2,6,5]){const cell=internalRect(heap,owner,0x3c74+i*16);if(!fitted||s.field3c60===0)cell.field4=(cell.field4-1)|0;cell.fieldc=bottom;}
-     const left=internalRect(heap,owner,0x3ca4).field0,right=(x-(world.nativeCaseSlots?13:0))|0;
+     const left=internalRect(heap,owner,0x3ca4).field0,right=(x-(world.nativeCaseSlots?CASE_ARROW_WIDTH:0))|0;
      // The baked Case body extends one pixel below the last native button; cover it with the joined border.
      for(let i=0;i<2;i++){
       const slots=world.nativeCaseSlots,target=slots?slots.target(s,slots.visible(s,i)):s[i===0?'field3d98':'field3da8'].fieldc;

@@ -480,6 +480,14 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz' and g.rows() == [], 'the window opens on Petz, its first folder (no pets here)'
         g.folder('skinz')
         assert g.ticked() == ['Default.bmp'], (g.rows(), 'the Case wears the default skin')
+        bundled = ('Travel.bmp', 'Mythos Case.bmp', 'Default.bmp')
+        assert set(bundled) <= {r['name'] for r in g.rows() if r['status'] == 'original'}, g.rows()
+        for name in bundled:
+            said = g.wear(name)
+            assert f'The Case now wears {name}.' in said and g.ticked() == [name], (said, g.rows())
+            worn = g.skin()
+            assert worn['path'] == 'C:\\Petz\\Skinz\\' + name, worn['path']
+            assert worn['frameCount'] == (47 if name == 'Default.bmp' else 59), worn['frameCount']
         assert g.panel.get_by_role('button', name='Use for the Case').count() == 0, 'the box chooses the skin: there is no button for it'
         assert sorted(r['name'] for r in g.rows()) == sorted(baseline['skins']) and 'Skins for the Case' in panel.locator('[data-local-files-note]').inner_text()
         g.folder('songz')
@@ -603,7 +611,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         said = g.wear('Sunset.bmp', 'box')
         chosen_skin = g.skin()
         assert 'The Case now wears Sunset.bmp.' in said and g.ticked() == ['Sunset.bmp'], (said, g.rows())
-        assert chosen_skin['path'] == 'C:\\Petz\\Skinz\\Sunset.bmp' and chosen_skin['frames'] != baseline['skin']['frames'] and chosen_skin['frameCount'] == 47, chosen_skin['path']
+        assert chosen_skin['path'] == 'C:\\Petz\\Skinz\\Sunset.bmp' and chosen_skin['frames'] != baseline['skin']['frames'] and chosen_skin['frameCount'] == 59, chosen_skin['path']
         worn = next(r for r in g.rows() if r['name'] == 'Sunset.bmp')
         assert (worn['ticked'], worn['cells'][3]) == ('true', 'Yours'), ('the box shows the skin the Case wears; the row does not repeat it', worn)
         assert 'always wears one skin' in g.wear('Sunset.bmp', 'box') and g.ticked() == ['Sunset.bmp'] and g.skin()['frames'] == chosen_skin['frames'], 'the ticked skin cannot be unticked'

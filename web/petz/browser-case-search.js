@@ -132,10 +132,10 @@ function buttonPicture(rows,colors){
 // The gear's glyph is both games' (shared/browser-menu-bar-gear.js): Oddballz's Shelf draws it too.
 const buttonDefaults={fill:[11,96,158],edge:[88,194,243],glyph:[255,255,255],shadow:[13,47,63]};
 function casePicture(world,rows){
- let front,back,picture;
+ let front,back,divider,picture;
  return ()=>{
-  if(!picture||front!==world.nativeCaseTextRgb||back!==world.nativeCaseBackgroundRgb){
-   front=world.nativeCaseTextRgb;back=world.nativeCaseBackgroundRgb;
+  if(!picture||front!==world.nativeCaseTextRgb||back!==world.nativeCaseBackgroundRgb||divider!==world.nativeCaseDividerRgb){
+   front=world.nativeCaseTextRgb;back=world.nativeCaseBackgroundRgb;divider=world.nativeCaseDividerRgb;
    picture=buttonPicture(rows,caseControlColors(world,buttonDefaults));
   }
   return picture;
@@ -187,10 +187,10 @@ export function createBrowserCaseSearch(world,{uiConfiguration={},client,overlay
  // picture is in the game picture, which 43e770 shades itself.
  const noStyles=Object.freeze([]);
  let applied='',placedActor=null,hiddenNow=true;const filterFor=browserSurfaceShade(()=>root,'case');
- let fieldInk,fieldFill;
+ let fieldInk,fieldFill,fieldEdge;
  function shadeStyles(styles){
-  if(fieldInk!==world.nativeCaseTextRgb||fieldFill!==world.nativeCaseBackgroundRgb){
-   fieldInk=world.nativeCaseTextRgb;fieldFill=world.nativeCaseBackgroundRgb;
+  if(fieldInk!==world.nativeCaseTextRgb||fieldFill!==world.nativeCaseBackgroundRgb||fieldEdge!==world.nativeCaseDividerRgb){
+   fieldInk=world.nativeCaseTextRgb;fieldFill=world.nativeCaseBackgroundRgb;fieldEdge=world.nativeCaseDividerRgb;
    const colors=caseControlColors(world,buttonDefaults);
    for(const [key,rgb] of Object.entries({ink:colors.glyph,fill:colors.fill,edge:colors.edge,shadow:colors.shadow}))
     field.style.setProperty('--case-'+key,'rgb('+rgb.join(',')+')');

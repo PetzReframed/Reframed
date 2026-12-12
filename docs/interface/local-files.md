@@ -221,10 +221,10 @@ saved and closed. The next start reads it once and removes it at once.
 
 ### The folders
 
-**Button Text Color** changes Case labels and control icons. **Button Background Color** changes the button faces. Both settings apply across skins. The preview shows the colors together. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. OK applies the choice and saves it in this browser. Default restores the selected setting independently.
+**Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. **Cancel** discards the changes.
 
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
-single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp` and
+single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp`, `Travel.bmp` and `Mythos Case.bmp`, and
 the skins of enabled [mod packs](../petz/interface/mods.md#options--mods) (read-only rows, "From a mod").
 Ticking another skin puts it on the Case at once: click its box, press Space on the
 row, or double-click the row (on a touch screen, tap its box).

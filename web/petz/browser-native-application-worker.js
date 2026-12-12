@@ -189,8 +189,7 @@ const commands={
  pictureGalleryRemovePhoto:request=>application.pictureGallery.removePhoto(request),
  localFilesSync:entry=>application.localFiles.sync(entry),
  // Its Skinz folder's check box (the Case's skin): Select Skinz's own command, answered with the ticked skin.
- localFilesBackgroundColor:color=>application.localFiles.backgroundColor(color),
- localFilesTextColor:color=>application.localFiles.textColor(color),
+ localFilesButtonColors:colors=>application.localFiles.buttonColors(colors),
  localFilesSkin:request=>application.localFiles.skin(request),
  localFilesSwitch:request=>application.localFiles.switch(request),
  localFilesPlayscene:(action,request)=>application.localFiles.playscene(action,request),

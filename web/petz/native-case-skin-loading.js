@@ -1,4 +1,4 @@
-import {caseCameraFrames} from './native-case-control-colors.js';
+import {caseCameraFrames,caseToolbarOpenings} from './native-case-control-colors.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
@@ -91,7 +91,7 @@ export function createNativeCaseSkinLoading(world){
      bottomUp=height>0;
      if(d.getUint16(0,true)===0x4d42&&d.getUint32(10,true)===54&&d.getUint32(14,true)===40&&d.getInt32(18,true)===800&&Math.abs(height)===600&&d.getUint16(26,true)===1&&d.getUint16(28,true)===24&&d.getUint32(30,true)===0){
       ok=dibs.load(strip.field11c,locked,1,0);
-      if(ok)strip.cameraFrames=caseCameraFrames(b,bottomUp);
+      if(ok){strip.cameraFrames=caseCameraFrames(b,bottomUp);strip.toolbarOpenings=caseToolbarOpenings(b,bottomUp);}
      }
     }
     memory.unlock(temporary);if(ok){strip.fieldc=2;strip.field110=1;}

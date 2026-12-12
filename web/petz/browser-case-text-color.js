@@ -5,21 +5,31 @@ export function caseTextRgb(value){
  return hex?[1,3,5].map(start=>parseInt(hex.slice(start,start+2),16)):null;
 }
 
-export function createCaseTextColorSetting(storage,apply,background=false){
- const key=background?'petz.case.buttonBackgroundColor':'petz.case.buttonTextColor';
- let value=null;
- try{value=hexColor(storage?.getItem(key));}catch{}
+export function createCaseButtonColors(storage,apply){
+ const key='petz.case.buttonColors';
+ const normalize=colors=>({text:hexColor(colors?.text),background:hexColor(colors?.background),divider:hexColor(colors?.divider)});
+ let value=normalize(null);
+ try{
+  const saved=storage?.getItem(key);
+  value=normalize(saved?JSON.parse(saved):{
+   text:storage?.getItem('petz.case.buttonTextColor'),background:storage?.getItem('petz.case.buttonBackgroundColor'),
+  });
+ }catch{}
  return {
-  get value(){return value;},
+  get value(){return {...value};},
   async set(next){
-   const color=hexColor(next);
-   if(next!==null&&color===null)throw TypeError('Expected a six-digit Case text color.');
-   const store=choice=>{if(choice===null)storage?.removeItem(key);else storage?.setItem(key,choice);};
-   store(color);
-   try{await apply(color);}catch(error){store(value);throw error;}
-   value=color;
+   const colors=normalize(next);
+   for(const part of Object.keys(colors))if(next[part]!==null&&!colors[part])throw TypeError('Expected a six-digit Case button color.');
+   storage?.setItem(key,JSON.stringify(colors));
+   try{await apply(colors);}catch(error){storage?.setItem(key,JSON.stringify(value));throw error;}
+   value=colors;
   },
  };
+}
+
+export function caseButtonOverrides(colors){
+ return {nativeCaseTextRgb:caseTextRgb(colors?.text),nativeCaseBackgroundRgb:caseTextRgb(colors?.background),
+  nativeCaseDividerRgb:caseTextRgb(colors?.divider)};
 }
 
 export function rgbToHsv([red,green,blue],previousHue=0){

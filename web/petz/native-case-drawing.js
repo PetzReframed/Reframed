@@ -34,7 +34,7 @@ export function createNativeCaseDrawing(world){
   const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
   let skinColors,buttonColors;
   const face=(cell,glyph=null,pressed=false,petIcon=false)=>{
-   if(world.drawNativeCaseFilmstrip435540!==undefined||(!glyph&&!world.nativeCaseBackgroundRgb&&!(petIcon&&world.nativeCaseTextRgb)))return;
+   if(world.drawNativeCaseFilmstrip435540!==undefined||(!glyph&&!world.nativeCaseBackgroundRgb&&!(petIcon&&(world.nativeCaseTextRgb||s.field3c24.toolbarOpenings))))return;
    skinColors??=grid.colors(s.field3c24);
    if(!skinColors)return;
    buttonColors??=caseControlColors(world,skinColors);
@@ -113,7 +113,8 @@ export function createNativeCaseDrawing(world){
     }
     paint(film,film.field112,bounds,clip);
    }
-   for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[BUTTON_FLAGS[i]]!==1)continue;const button=at(0x3c74+i*16);
+   const skinToolbar=film?.toolbarOpenings?.[s.field3c60]&&world.drawNativeCaseFilmstrip435540===undefined;
+   for(index.field0=0;index.field0<10;index.field0=(index.field0+1)|0){let i=index.field0;if(s[BUTTON_FLAGS[i]]!==1||(skinToolbar&&i>=2&&i<=6))continue;const button=at(0x3c74+i*16);
     if(i===0||i===1){
      if(s.flag43a8){const t=s.field0;s.flag43a8=0;virtual(actor,t,0x1ac,1);}
      const base=i*16,slots=world.nativeCaseSlots,k=slots?slots.visible(s,i):i,slotTarget=()=>slots?slots.target(s,k):heap.readPointer(actor,0x3da4+base); //port addition: the logical slot this button shows (native-case-slots.js)
@@ -132,21 +133,24 @@ export function createNativeCaseDrawing(world){
      putText(GO_TO);translate();measure(1);const f=frame(index.field0);paint(s.field3c24,f,button,button);face(button,null,Boolean(delta));label(1);
     }else if(i===7){
      frames.namedRectangle(s.field3c24,v.record(0xc0,16),'ToyzA');film=s.field3c24;const r=frames.rectangle(film,v.record(0xa0,16),film.field112),left=r.field0,b=virtual(actor,s.field0,0x28),boundsLeft=b.field0,x=((view?view.knob:s.field3e44)+boundsLeft-left)|0,slider=at(0x3ce4),top=slider.field4,y=half(slider.fieldc+top),oldTop=slider.field4,oldBottom=slider.fieldc,oldLeft=slider.field0,oldRight=slider.field8;shift(slider,(x-half(oldRight+oldLeft))|0,(y-half(oldBottom+oldTop))|0);const f=frame(7);paint(s.field3c24,f,slider,slider);
-    }else{const own=i===8||i===9?buttons.icon(actor,i):null;if(own)paint(own.film,own.frame,button,button);else{const f=frame(i);/*Port toolbar: the 24 px pressed camera needs its 25 px normal underlay.*/if(i===2&&(s.field3c60===0||s.field3c60===1)){const normal=frames.find(s.field3c24,caseButtonName(s,2));if(f!==normal)paint(s.field3c24,normal,button,button);}paint(s.field3c24,f,button,button);}
-     if(i===2||i===5||i===6){
+    }else if(i===8||i===9){
+     const own=buttons.icon(actor,i),strip=own?.film??s.field3c24,f=own?.frame??frame(i);
+     let placed=button;
+     if(skinToolbar){
+      const source=frames.rectangle(strip,{},f);
+      copy(rect,button);
+      // The skin's 20–22 px badge crops share a left inset. Extra padding is
+      // at the right, where the joined grid draws the name divider.
+      const dx=own?Math.max(0,Math.ceil((button.field8-button.field0-(source.field8-source.field0))/2)):1;
+      const dy=Math.max(0,Math.ceil((button.fieldc-button.field4-(source.fieldc-source.field4))/2));
+      shift(rect,dx,dy);placed=rect;
+     }
+     paint(strip,f,placed,button);face(button,null,false,true);
+    }else{const f=frame(i);/*Port toolbar: the 24 px pressed camera needs its 25 px normal underlay.*/if(i===2&&(s.field3c60===0||s.field3c60===1)){const normal=frames.find(s.field3c24,caseButtonName(s,2));if(f!==normal)paint(s.field3c24,normal,button,button);}paint(s.field3c24,f,button,button);
+     if(i===5||i===6){
       const offset=s['field'+(0x3d3c+i*4).toString(16)]+(i===5&&s.field3c60===1?2:0);
-      if(i===2){
-       const source=s.field3c24.cameraFrames?.[offset&1];
-       if(source&&world.drawNativeCaseFilmstrip435540===undefined){
-        skinColors??=grid.colors(s.field3c24);
-        if(skinColors){
-         buttonColors??=caseControlColors(world,skinColors);
-         paintCaseFace(textures,destination,rowClip,button,buttonColors,null,Boolean(offset&1),null,null);
-         paintCaseCamera(textures,destination,rowClip,button,source,skinColors.fill,buttonColors,Boolean(world.nativeCaseTextRgb||world.nativeCaseBackgroundRgb));
-        }
-       }
-      }else face(button,caseToolbarGlyph(i,offset),Boolean(offset&1));
-     }else if(i===8||i===9)face(button,null,false,true);
+      face(button,caseToolbarGlyph(i,offset),Boolean(offset&1));
+     }
     } //port addition: a pig's or bunny's own CaseIcon (native-case-button-frames.js)
    }
    if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,rowClip); //port addition: the slot list's arrows (native-case-slots.js)
@@ -157,7 +161,25 @@ export function createNativeCaseDrawing(world){
      // instead of erasing it as an interior pixel of one full-width row.
      if(row.field0>left)cells.push({field0:left,field4:row.field4,field8:row.field0,fieldc:row.fieldc});
      cells.push(row);if(world.nativeCaseSlots)cells.push(world.nativeCaseSlots.arrow(s,i===0?-1:1));}
+    skinColors??=grid.colors(s.field3c24);
     grid.draw(s.field3c24,destination,rowClip,cells,skinColors);
+   }
+   if(skinToolbar){
+    const folded=s.field3c60===2,indices=folded?[4,2,6]:[3,2,6,5];
+    skinColors??=grid.colors(film);buttonColors??=caseControlColors(world,skinColors);
+    for(const i of indices){
+     if(s[BUTTON_FLAGS[i]]!==1)continue;
+     const cell=at(0x3c74+i*16),offset=s['field'+(0x3d3c+i*4).toString(16)]+(i===5&&s.field3c60===1?2:0);
+     const pressed=Boolean(offset&1),glyph=i===5||i===6?caseToolbarGlyph(i,offset):null;
+     // Darken the pressed face without shifting the glyph or the shared border.
+     const colors=pressed?{...buttonColors,fill:buttonColors.fill.map((c,k)=>Math.round((c+buttonColors.shadow[k])/2))}:buttonColors;
+     paintCaseFace(textures,destination,rowClip,cell,colors,glyph,pressed,null,null,{last:i===indices.at(-1),folded});
+     if(i===2)paintCaseCamera(textures,destination,rowClip,cell,film.cameraFrames[offset&1],skinColors.fill,colors,folded);
+     if(i===3||i===4){
+      copy(rect,cell);rect.field0++;rect.field8--;
+      putText(GO_TO);translate();measure(1);label(1);
+     }
+    }
    }
    let registerEDI=10;
    if(s.field3c60===1){for(index.field0=0;index.field0<s.field3e10;index.field0=(index.field0+1)|0){const i=index.field0,shown=(Math.imul(view?view.row:s.field3de4,s.field3dfc)+i)|0;if(shown<0||shown>=(view?view.count:s.field3dcc))continue;const item=view?view.rows[shown]:shown;let image=heap.readPointer(s.field3dd4,item*4);if(nil(image)||!image.fieldc||readInt(s.field3e24,i*4)!==0)continue;

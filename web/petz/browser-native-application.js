@@ -159,7 +159,7 @@ import {createNativeGotoMenu} from './native-goto-menu.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {initializeNativeFilmstripCacheLifetime} from './native-filmstrip-cache-destruction.js';
 
-import {caseTextRgb} from './browser-case-text-color.js';
+import {caseButtonOverrides} from './browser-case-text-color.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeCaseResourcesFromPayload,mountNativeCaseSkin} from './native-case-resources.js';
 import {createNativeBannerGlobals} from './native-banner-globals.js';
@@ -273,10 +273,9 @@ const registry=createNativeResourceModuleRegistry(),providers={miniGames:payload
  }
  // Beyond resource preparation the main-thread factory acquires live owners, including page listeners.
  onRuntimeConstruction?.();
- world.nativeCaseTextRgb=caseTextRgb(uiConfiguration?.caseTextColor);
- world.nativeCaseBackgroundRgb=caseTextRgb(uiConfiguration?.caseBackgroundColor);
- function setCaseColor(property,color){
-  world[property]=caseTextRgb(color);
+ Object.assign(world,caseButtonOverrides(uiConfiguration?.caseButtonColors));
+ function setCaseButtonColors(colors){
+  Object.assign(world,caseButtonOverrides(colors));
   const actor=world.global66ab54;
   if(actor)createNativeAlpoDrawPoint(actor,world).dirty(1);
  }
@@ -807,5 +806,5 @@ function saveOnLeave(hidden=true){
  return true;
 }
 function setTouchArrow(code,held){if(state!=='initialized')return false;if(held&&(!loop?.diagnostics().running||debugBusy()||heap.stackDiagnostics().frames||messages.diagnostics().faulted||windows.hostServices.getForegroundWindow()!==world.getShlGlobals()?.field540))return false;input.setTouchArrow(code,held);return true;}
-return Object.freeze({fail:applicationFailure,setWideRoom,setTouchArrow,switchRoomSet,stageChanged:()=>stage.changed(),initialize,start,stop,savePet,savePets,saveOnLeave,close,currentTick:()=>state==='initialized'?(world.getShlGlobals()?.field368??null):null,redToyCarOut:()=>state==='initialized'&&redToyCarOut(),snapshot,reportSnapshot,diagnostics,presentation:diagnostics=>presenter.stats?.(diagnostics)??null,rateCounters:()=>({frames:presenter.frames?.()??null,ticks:world.getShlGlobals()?.field368??null,drawing:presenter.drawing?.()??null}),debugOptions,gameSpeed:Object.freeze({get rate(){return gameSpeed.rate;},choose:speedControl.choose,subscribe:gameSpeed.subscribe}),soundOptions,keybindOptions,jukebox,hostOptions:browserHostOptions,behaviorOptions:browserBehaviorOptions,mutationOptions:browserMutationOptions,cheatOptions,breedOptions,petEditor:petEditorOptions,voiceOptions,rehoming,vaseSend,pictureGallery,localFiles:Object.freeze({...localFiles,snapshot:async()=>({...await localFiles.snapshot(),skins:localFileSkins(),breeds:customBreeds?.snapshot()??null,pigsBunnies:nativePigsBunniesRoster(world),pets:await localFilePets('list').catch(error=>{console.error(error);return null;})}),skin:localFileSkin,textColor:color=>setCaseColor('nativeCaseTextRgb',color),backgroundColor:color=>setCaseColor('nativeCaseBackgroundRgb',color),playscene:localFilePlayscene,switch:localFileSwitch,pets:localFilePets}),owners:Object.freeze({world,heap,application:app,manager,assets,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
+return Object.freeze({fail:applicationFailure,setWideRoom,setTouchArrow,switchRoomSet,stageChanged:()=>stage.changed(),initialize,start,stop,savePet,savePets,saveOnLeave,close,currentTick:()=>state==='initialized'?(world.getShlGlobals()?.field368??null):null,redToyCarOut:()=>state==='initialized'&&redToyCarOut(),snapshot,reportSnapshot,diagnostics,presentation:diagnostics=>presenter.stats?.(diagnostics)??null,rateCounters:()=>({frames:presenter.frames?.()??null,ticks:world.getShlGlobals()?.field368??null,drawing:presenter.drawing?.()??null}),debugOptions,gameSpeed:Object.freeze({get rate(){return gameSpeed.rate;},choose:speedControl.choose,subscribe:gameSpeed.subscribe}),soundOptions,keybindOptions,jukebox,hostOptions:browserHostOptions,behaviorOptions:browserBehaviorOptions,mutationOptions:browserMutationOptions,cheatOptions,breedOptions,petEditor:petEditorOptions,voiceOptions,rehoming,vaseSend,pictureGallery,localFiles:Object.freeze({...localFiles,snapshot:async()=>({...await localFiles.snapshot(),skins:localFileSkins(),breeds:customBreeds?.snapshot()??null,pigsBunnies:nativePigsBunniesRoster(world),pets:await localFilePets('list').catch(error=>{console.error(error);return null;})}),skin:localFileSkin,buttonColors:setCaseButtonColors,playscene:localFilePlayscene,switch:localFileSwitch,pets:localFilePets}),owners:Object.freeze({world,heap,application:app,manager,assets,filesystem:fs,messages,windows,surface,input,clientInput,audio,soundOutput,mixerGlobals,desktopWindow:hwnd,desktopCanvas:canvas})});
 }
