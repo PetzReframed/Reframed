@@ -107,6 +107,7 @@ tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
 tests/petz/native-affinity-options.test.mjs
 tests/petz/browser-behavior-affinity-panel.test.mjs
+tests/petz/browser-mutation-panel.test.mjs
 tests/petz/native-affinity-goals.test.mjs
 tests/petz/native-affinity-courtship.test.mjs
 tests/petz/native-affinity-mate.test.mjs
@@ -809,3 +810,5 @@ tests/petz/browser-foreground-window-cache.test.mjs
 tests/petz/browser-frame-presenter-late-frames.test.mjs
 tests/shared/native-int-key-table.test.mjs
 tests/petz/browser-frame-writes.test.mjs
+tests/babyz/render-songs.test.mjs
+tests/babyz/babyz-installed-books.test.mjs

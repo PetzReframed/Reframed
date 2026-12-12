@@ -1,6 +1,6 @@
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeDepthOrder, prepareNativeShading } from "./texture-body.js";
-import { prepareTraceModel } from "./renderer.js";
-import { NativeSurfaceLookups } from "./line-surface.js";
+import { prepareTraceModel } from "../shared/renderer.js";
+import { NativeSurfaceLookups } from "../shared/line-surface.js";
 import { materializeNativeIndividualResources } from "./native-individual-resources.js";
 import { createNativeLiveCartesianCache } from "./native-live-cartesian-cache.js";
 import { NativeRandom } from "./goal-selection.js";

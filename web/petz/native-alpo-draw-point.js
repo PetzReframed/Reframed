@@ -1,3 +1,4 @@
+import {isMountedWallDecoration} from './native-wall-decorations.js';
 import {isNativeMiniGameTable} from './native-mini-game-tables.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {nativeEditorOutlineKind} from './native-editor-outline.js';
@@ -190,8 +191,10 @@ export function createNativeAlpoDrawPoint(actor, world) {
     if ((Number(enabled) & 255) === 0) return;
     const attachment = s.field3b64;
     if (nil(attachment) || nil(castNativeStartupArea(attachment, world))) return;
-    // Wall decorations disable physics when mounted. Cropping hides them and
-    // ledge occupants without changing their authored/saved room positions.
+    // A full Classic client can still be narrower than the previous room.
+    // Keep wall coordinates through entry and subsequent offscreen checks.
+    if (isMountedWallDecoration(s) && !isNativePlaypenAreaTable(attachment.field0)) return;
+    // A cropped viewport also keeps other fixed sprites and ledge occupants.
     if (world.nativeRoomViewportCropped === true && nil(s.field3c38) &&
         (s.flag3669 === 0 || !nil(s.field367c))) return;
     // Entry may still have an intro's narrow viewport while wider artwork

@@ -1,0 +1,185 @@
+// The house page's microphone button and the words the baby hears (babyz/voice-recognition.md#in-the-browser). The
+// button sits on the bar where Sprite_BBar_X1 draws it: lit while the pointer is over it or while the microphone is
+// on, pressed while a press holds it, with the level meter beside it (draw_button_bar, Babyz.exe VA 0x656414). A press
+// plays the bar's sound and turns the microphone on or off, connecting first (on_mic_button_pressed, VA 0x652c4f).
+// Here connecting is turning on Petz 5's voice commands (web/shared/browser-voice-capture.js) with Babyz's own
+// option, BABYZ_VOICE_KEY, and the words the page carries (tools/babyz/voice_words.py). Where the original warns in a
+// message box, and from the Voice Rec... button, the shared Voice Commands panel opens. A heard word becomes its
+// concept and the page event babyz-voice-word, detail {word, text, concept, name}: the word's place in the flat list,
+// its text and its concept's number and name, and the start and end of a loud sound without a word the event
+// babyz-voice-sound. The baby's entry playback reacts to both (web/babyz/entry-playback.mjs).
+// The engine runs only from the game server, so the button stays hidden on a page opened from disk or another server.
+import {BABYZ_VOICE_KEY} from "./storage.mjs";
+
+// The player's lines of the page.
+const HEARD = text => `Heard “${text}”.`;
+// The panel's sentences that name Petz 5 or its File menu, by the names of Babyz's own in web/content/ui-en.json.
+const OWN_TEXT = ["voice.intro", "voice.downloadingProgress", "voice.error.storage"];
+
+// RealMicLevelCB turns the engine's level into a meter step: level × 8 / 10, rounded half up, 0 for none (VA
+// 0x507895-0x50796a), so level 10 is step 8. The capture's level runs from 0 to 10.
+export function meterStep(level) {
+  return Math.round(Math.min(10, Math.max(0, level)) * 8 / 10);
+}
+
+// The flat list ConstructDictionary defines, concept by concept, entry by entry and word by word, each word with its
+// place as its id (babyz/voice-recognition.md#numbers-and-the-flat-list).
+export function voiceWords(data) {
+  const words = [];
+  for (const row of data.concepts) {
+    for (const entry of row.entries) {
+      for (const [, text] of entry.words) words.push({id: words.length, text, concept: row.concept, name: row.name});
+    }
+  }
+  return words;
+}
+
+// The word RealRecoWordCB keeps of a recognition: the last of the heard words (VA 0x507f0b-0x508084). Its concept is
+// the one of the word at that place, where GetConceptForVoiceRecWordIndex looks the place up as a word's number; the
+// two agree for every installed list.
+export function heardWord(words, ids) {
+  return ids.length ? words[ids.at(-1)] ?? null : null;
+}
+
+// The speech engine needs the game server's /api/voice-engine and /shared/ files, a worker, an audio worklet and the
+// microphone, which a browser offers only to a secure page.
+export function voiceEngineCanRun(view) {
+  return /^https?:$/.test(view.location?.protocol ?? "") && view.isSecureContext === true &&
+    typeof view.Worker === "function" && typeof view.AudioWorkletNode === "function" &&
+    typeof view.navigator?.mediaDevices?.getUserMedia === "function";
+}
+
+// The game side the capture talks to (browser-voice-capture.js): the words to listen for, no names, and the heard ids.
+// The capture also reports, without ids, when its level reaches 3 or drops below it: the page event babyz-voice-sound,
+// detail {loud}. While the level is 3 or more, HandleVoiceRec pushes event 42, a sound without a word, once every 28
+// frames (VA 0x611ab5-0x611af6), which the baby's entry playback counts.
+export function babyzVoiceGame(doc, words) {
+  const listed = words.map(({id, text, concept}) => ({id, text, concept}));
+  const snapshot = () => ({words: listed, names: [], focus: null});
+  return {voiceOptions: {
+    enable: snapshot,
+    disable: snapshot,
+    snapshot,
+    words({ids = [], level = 0} = {}) {
+      const word = heardWord(words, ids);
+      if (word) {
+        const detail = {word: word.id, text: word.text, concept: word.concept, name: word.name};
+        doc.dispatchEvent(new CustomEvent("babyz-voice-word", {detail}));
+      } else if (!ids.length) doc.dispatchEvent(new CustomEvent("babyz-voice-sound", {detail: {loud: level > 2}}));
+      return true;
+    },
+  }};
+}
+
+// The shared modules, from the game server.
+async function loadShared() {
+  const [capture, panel, i18n] = await Promise.all([import("/shared/browser-voice-capture.js"),
+    import("/shared/browser-voice-panel.js"), import("/shared/browser-i18n.js")]);
+  return {createBrowserVoiceCommands: capture.createBrowserVoiceCommands,
+          createBrowserVoicePanel: panel.createBrowserVoicePanel, createBrowserI18n: i18n.createBrowserI18n};
+}
+
+// The catalog with Babyz's sentences in place of Petz 5's. The placeholders are handed back as themselves.
+function babyzCatalog(createBrowserI18n) {
+  const {t} = createBrowserI18n();
+  const kept = {percent: "{percent}", detail: "{detail}"};
+  return createBrowserI18n({messages: Object.fromEntries(OWN_TEXT.map(key => [key, t("babyz." + key, kept)]))});
+}
+
+export async function bindBabyzVoice(doc, {view = globalThis, load = loadShared} = {}) {
+  const data = doc.getElementById("babyz-voice-words"), button = doc.getElementById("babyz-mic-button");
+  const line = doc.getElementById("babyz-voice");
+  if (!data || !button || !line || !voiceEngineCanRun(view)) return null;
+  let shared;
+  try {
+    shared = await load();
+  } catch {
+    // A server without the shared voice files: the page goes on without the button.
+    return null;
+  }
+  const words = voiceWords(JSON.parse(data.textContent));
+  const voice = shared.createBrowserVoiceCommands({view, application: babyzVoiceGame(doc, words),
+                                                   storageKey: BABYZ_VOICE_KEY, vocabularyPath: null});
+  const panel = shared.createBrowserVoicePanel({container: doc.body, voice,
+                                                i18n: babyzCatalog(shared.createBrowserI18n)});
+  const bar = button.parentElement;
+  const lit = bar.querySelector('img[data-mic-state="lit"]'), held = bar.querySelector('img[data-mic-state="pressed"]');
+  const meter = Array.from(bar.querySelectorAll("img[data-mic-level]"));
+  const heard = doc.getElementById("babyz-voice-heard");
+  // The button's state as do_highlighting_detection and do_depression_detection set it: 0, 1 lit, 2 pressed.
+  let state = 0, pointer = null, over = false;
+
+  function render() {
+    const s = voice.snapshot(), on = s.mic === "on", step = on ? meterStep(s.level) : 0;
+    // draw_button_bar shows Mic_<corner>_L in state 1, and in state 0 while the microphone is on, and Mic_<corner>_D
+    // in state 2. It shows the meter's frame of steps 1 to 8 and none at 0.
+    lit.hidden = !(state === 1 || (state === 0 && on));
+    held.hidden = state !== 2;
+    for (const image of meter) image.hidden = Number(image.dataset.micLevel) !== step;
+    button.setAttribute("aria-pressed", String(on));
+  }
+  function handFree() {
+    // The bar acts only for a free hand (house-travel.mjs).
+    const scene = doc.querySelector("section.house-room:not([hidden]) .scene");
+    return !scene || (!scene.dataset.heldToy && !scene.querySelector('[data-held="true"]'));
+  }
+  async function press() {
+    doc.dispatchEvent(new CustomEvent("babyz-house-bar-press"));
+    let s = voice.snapshot();
+    if (s.mic !== "off") {
+      voice.micOff();
+      return;
+    }
+    if (!s.enabled) {
+      s = await voice.enable();
+      // The original warns when it cannot connect; the panel also shows the first download's progress.
+      if (s.engine !== "ready") panel.open();
+      if (!s.enabled) return;
+    }
+    s = await voice.micOn();
+    if (s.mic !== "on") panel.open();
+  }
+
+  button.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0 || !handFree()) return;
+    pointer = event.pointerId;
+    state = 2;
+    render();
+    void press();
+  });
+  button.addEventListener("pointerenter", () => {
+    over = true;
+    if (pointer === null && handFree()) {
+      state = 1;
+      render();
+    }
+  });
+  button.addEventListener("pointerleave", () => {
+    over = false;
+    if (pointer === null) {
+      state = 0;
+      render();
+    }
+  });
+  doc.addEventListener("pointerup", event => {
+    if (event.pointerId !== pointer) return;
+    pointer = null;
+    state = over ? 1 : 0;
+    render();
+  });
+  // Keyboard presses: Enter or Space on the button, which the original's mouse-only bar does not have.
+  button.addEventListener("click", event => {
+    if (event.detail === 0 && handFree()) void press();
+  });
+  doc.getElementById("babyz-voice-options").addEventListener("click", () => panel.open());
+  doc.addEventListener("babyz-voice-word", event => {
+    heard.textContent = HEARD(event.detail.text);
+  });
+  voice.subscribe(render);
+  button.hidden = false;
+  line.hidden = false;
+  render();
+  return voice;
+}
+
+if (typeof document !== "undefined") void bindBabyzVoice(document, {view: window});

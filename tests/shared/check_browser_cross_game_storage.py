@@ -16,7 +16,7 @@ BOOTSTRAP_CONTENT = frozenset({
 PET_NAME = 'Chooser pet.pet'
 PETZ_OPTIONS = """async seed => {
  const key='petz-native.application.v1:80000002:CrossGame';
- const {BROWSER_VOICE_ENGINE_CACHE:cache}=await import('/petz/browser-voice-engine-store.js');
+ const {BROWSER_VOICE_ENGINE_CACHE:cache}=await import('/shared/browser-voice-engine-store.js');
  const {createBrowserOptionCheckpoint}=await import('/petz/browser-option-checkpoint.js');
  if(seed){
   const owner=createBrowserOptionCheckpoint({storage:localStorage});

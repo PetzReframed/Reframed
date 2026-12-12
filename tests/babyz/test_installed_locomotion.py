@@ -1,0 +1,337 @@
+"""Compare the traced locomotion of the baby with a supplied Babyz installation (babyz/autonomous-play.md#locomotion).
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_locomotion`. Each case decodes the
+instructions at the addresses that the locomotion section of the documentation cites, so a different build fails instead
+of passing silently.
+"""
+import os
+from pathlib import Path
+import re
+import struct
+import unittest
+
+from server.petz.assets import PeFile, lnz_sections
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the baby's locomotion with a Babyz installation")
+class InstalledLocomotionTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import capstone
+        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+        cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def at(self, *addresses):
+        """The instruction that starts at each address, as (mnemonic, operands)."""
+        found = []
+        for address in addresses:
+            instruction = next(self.decoder.disasm(self.read(address, 15), address))
+            found.append((instruction.mnemonic, instruction.op_str))
+        return found
+
+    def double(self, address):
+        return struct.unpack("<d", self.read(address, 8))[0]
+
+    def test_slots_name_the_locomotion_routines(self):
+        # LocomoteToPoint2, LocomoteToSprite1, TryToWalk0, ResetLocomoteVariables0, AreWeAbleToCrawl,
+        # IsLocomotionTargetReached and GetDevelopmentStageForSkill.
+        for offset, target in ((0x7e8, 0x52c272), (0x7ec, 0x52c36c), (0x83c, 0x52d557), (0x858, 0x52d84a),
+                               (0x634, 0x44a141), (0x6b4, 0x563a63), (0x624, 0x44a03c)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
+    def test_moving_plans_reset_the_fields_and_enter_the_locomote_state(self):
+        # ResetLocomoteVariables0: reach distance 100, turns from -128 to 128 and an angle tolerance of 128.
+        self.assertEqual(self.at(0x52d856, 0x52d863, 0x52d870, 0x52d87d),
+                         [("mov", "dword ptr [eax + 0x4608], 0x64"), ("mov", "dword ptr [ecx + 0x460c], 0xffffff80"),
+                          ("mov", "dword ptr [edx + 0x4610], 0x80"), ("mov", "dword ptr [eax + 0x4614], 0x80")])
+        # LocomoteToPoint2 keeps the point. Both Locomote routines ResetStack(0, 5) and enter state 27, and TryToWalk0
+        # enters state 52.
+        self.assertEqual(self.at(0x52c281), [("mov", "dword ptr [eax + 0x456c], ecx")])
+        for push, call in ((0x52c35c, 0x52c361), (0x52c438, 0x52c43d)):
+            self.assertEqual(self.at(push, call), [("push", "0x1b"), ("call", "0x5885da")])
+        self.assertEqual(self.at(0x52d570, 0x52d575), [("push", "0x34"), ("call", "0x5885da")])
+        # State 27 keeps a point target inside the shell rectangle and moves on to state 33.
+        self.assertEqual(self.at(0x560fc8, 0x56104c, 0x561622, 0x561627),
+                         [("cmp", "edx, dword ptr [ecx + 0x5c0]"), ("cmp", "edx, dword ptr [ecx + 0x5cc]"),
+                          ("push", "0x21"), ("call", "0x5885da")])
+
+    def test_the_target_point_keeps_to_the_room_and_below_the_horizon(self):
+        self.assertEqual(self.at(0x56191e, 0x561943, 0x5619d0, 0x5619e1),
+                         [("cmp", "eax, dword ptr [edx + 0x5c0]"), ("cmp", "ecx, dword ptr [eax + 0x5c8]"),
+                          ("call", "dword ptr [edx + 0x78]"), ("add", "ecx, 0x1e")])
+        # Reaching a point held below the horizon enters state 54 unless the target is in a shelf.
+        self.assertEqual(self.at(0x562c01, 0x562c10), [("call", "dword ptr [edx + 0x450]"), ("push", "0x36")])
+        # State 54 fails the step after its third action at a 25 percent chance.
+        self.assertEqual(self.at(0x5639a8, 0x5639c0, 0x5639cf), [("cmp", "edx, 2"), ("cmp", "edx, 0x19"),
+                                                                 ("push", "4")])
+
+    def test_the_closet_detour(self):
+        # A baby overlapping the closet whose bottom lies more than 10 below the baby's aims beside its target.
+        self.assertEqual(self.at(0x561e9e), [("cmp", "edx, 0xa")])
+        # Sprite_Case::create_case_type_instance keeps the closet that the detour avoids.
+        self.assertEqual(self.at(0x680eb3), [("mov", "dword ptr [0x7c905c], eax")])
+        self.assertEqual(self.at(0x5621f2, 0x5621f8, 0x562256, 0x56225c),
+                         [("fld", "qword ptr [0x6ce220]"), ("fdiv", "qword ptr [0x6caf10]"),
+                          ("fld", "qword ptr [0x6ce220]"), ("fdiv", "qword ptr [0x6ce240]")])
+        self.assertEqual((self.double(0x6ce220), self.double(0x6caf10), self.double(0x6ce240)),
+                         (3.141592653589793, 2.0, 4.0))
+        self.assertEqual(self.at(0x5623ec, 0x562448), [("mov", "dword ptr [ebp - 0x1f4], 0xc8"),
+                                                       ("mov", "dword ptr [ebp - 0x1f8], 0x64")])
+
+    def test_reaching_the_target_ends_the_step(self):
+        self.assertEqual(self.at(0x562b6d), [("call", "dword ptr [edx + 0x6b4]")])
+        self.assertEqual(self.at(0x562cd6, 0x562cec), [("push", "3"), ("call", "dword ptr [eax + 0x5c]")])
+        # A turn in place (mode 11) ends the step once the turn lies in the range.
+        self.assertEqual(self.at(0x5629a5, 0x562a28, 0x562a3e),
+                         [("cmp", "dword ptr [ecx + 0x462c], 0xb"), ("push", "3"), ("call", "dword ptr [eax + 0x5c]")])
+        # IsLocomotionTargetReached: the distance to universal ball 15 against field 0x4608, shortened from 1 to 100 by
+        # how far the baby faces into the room, and the turn range and angle tolerance.
+        self.assertEqual(self.at(0x563ab5, 0x563ae9, 0x563b1c, 0x563b50, 0x563b8c),
+                         [("mov", "eax, dword ptr [edx + 0x4608]"), ("mov", "ecx, dword ptr [eax + 0x460c]"),
+                          ("mov", "edx, dword ptr [ecx + 0x4610]"), ("mov", "eax, dword ptr [edx + 0x4614]"),
+                          ("push", "0xf")])
+        self.assertEqual(self.at(0x563d18, 0x563d51, 0x563d87, 0x563dbb),
+                         [("cmp", "dword ptr [ebp - 0x2c], 0x64"), ("cmp", "dword ptr [ebp - 0xb4], 0x46"),
+                          ("sub", "ecx, 0x40"), ("fdiv", "qword ptr [0x6ce238]")])
+        self.assertEqual(self.double(0x6ce238), 64.0)
+        self.assertEqual(self.at(0x563e34, 0x563e3a), [("cmp", "dword ptr [ebp - 0xc], 0x40"),
+                                                       ("cmp", "dword ptr [ebp - 0xc], -0x40")])
+
+    def test_the_locomotion_action(self):
+        # AreWeAbleToCrawl: a stage of at least 1 in skill 0, read from PetzInfo offset 0x95448.
+        self.assertEqual(self.at(0x44a14a, 0x44a154, 0x44a15f),
+                         [("push", "0"), ("call", "dword ptr [edx + 0x624]"), ("cmp", "dword ptr [ebp - 4], 1")])
+        self.assertEqual(self.at(0x44a067), [("mov", "eax, dword ptr [eax + edx*4 + 0x95448]")])
+        self.assertEqual(self.at(0x562ec6), [("call", "dword ptr [eax + 0x634]")])
+        # Action 35 for a large turn: a percentage below 0, so it never plays.
+        self.assertEqual(self.at(0x562f5a, 0x562f63, 0x562f84, 0x562fbb),
+                         [("cmp", "dword ptr [ebp - 0x36c], 0x50"), ("cmp", "dword ptr [ebp - 0x134], 0xc8"),
+                          ("setl", "al"), ("mov", "dword ptr [eax + 0x4668], 0x23")])
+        # The distance scaled by how far the baby faces into the room, the turn rate and the tired draw.
+        self.assertEqual(self.at(0x563041, 0x56305a, 0x56306e, 0x56307b),
+                         [("fdiv", "qword ptr [0x6ce238]"), ("push", "0x64"), ("call", "0x4ae5f2"),
+                          ("call", "dword ptr [edx + 0x9d8]")])
+        # A control sprite: a baby that cannot crawl fails the step, one that can plays 384.
+        self.assertEqual(self.at(0x5630ac, 0x5630ee, 0x563104, 0x56317f),
+                         [("mov", "edx, dword ptr [ecx + 0x39fc]"), ("push", "4"), ("call", "dword ptr [edx + 0x5c]"),
+                          ("mov", "dword ptr [ecx + 0x4668], 0x180")])
+        # A crawler: 72 beyond 200 in mode other than 9 without the tired draw, otherwise 15 at 99 percent and 71.
+        self.assertEqual(self.at(0x56319e, 0x5631ad, 0x5631c6, 0x5631e5, 0x5631f4, 0x5631f6),
+                         [("cmp", "dword ptr [ebp - 0x154], 0xc8"), ("cmp", "dword ptr [eax + 0x462c], 9"),
+                          ("mov", "dword ptr [ebp - 0x378], 0x48"), ("cmp", "edx, 0x63"), ("and", "al, 0xc8"),
+                          ("add", "eax, 0x47")])
+        # A baby that cannot crawl plays 432.
+        self.assertEqual(self.at(0x56320d), [("mov", "dword ptr [ebp - 0x37c], 0x1b0")])
+
+    def test_turning_in_place(self):
+        # A turn of more than 30 at a distance between field 0x46b0 and twice it, or mode 11, enters state 45.
+        self.assertEqual(self.at(0x5632d7, 0x563305, 0x56331b, 0x563330, 0x563347, 0x56335c),
+                         [("cmp", "dword ptr [eax + 0x462c], 0xb"), ("cmp", "dword ptr [ebp - 0x380], 0x1e"),
+                          ("cmp", "ecx, dword ptr [eax + 0x46b0]"), ("shl", "eax, 1"),
+                          ("mov", "dword ptr [ecx + 0x7618], edx"), ("push", "0x2d")])
+        # State 45 plays action 363 or 364 by the turn's sign, or 584 with a control sprite, and returns to state 33.
+        self.assertEqual(self.at(0x5636c6, 0x5636c9, 0x56370d, 0x5637b2),
+                         [("setle", "al"), ("add", "eax, 0x16b"), ("add", "edx, 0x248"), ("push", "0x21")])
+        # The rotation fudger at field 0x1d0, named "rotation".
+        self.assertEqual(self.at(0x4d0f52, 0x4d0f62, 0x4d0f69),
+                         [("push", "0x786f38"), ("lea", "ecx, [ecx + eax + 0x1d0]"), ("call", "0x4ae3e2")])
+        self.assertEqual(self.read(0x786f38, 9), b"rotation\x00")
+        # XBallz::MoveFrameRect moves the rectangle by the change in the frame's projected top-left.
+        self.assertEqual(self.at(0x485102), [("push", "ebp")])
+
+    def test_slots_name_the_routines_of_the_locomotion_states(self):
+        # CheckForCustomLocomoteConditions, which state 33 calls at a completed pop, the slot state 27 asks before it
+        # fusses, and SetTargetLocation and MakeFocusRectBall, which a script's target sprite uses.
+        for offset, target in ((0x6c0, 0x5644c3), (0x6b0, 0x564391), (0xd8, 0x4d8ee7), (0x130, 0x4d68d1)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
+    def test_the_walk_toward_a_toy(self):
+        # The routines the goal that plays with a toy and its plans call (babyz/autonomous-play.md#walking-toward-a-toy):
+        # FilterCryingForIt, AmIOKToDoStuff, FindPlayToy, GetNearestActionForCorePose, PetGetsTiredAndHungry,
+        # RequestBabyVocalization, PickUpSprite3, SwatSprite1, IsSpriteAboveHorizon1, IsPointAboveHorizon1 and the
+        # test of whether the baby can grasp.
+        for offset, target in ((0x588, 0x551748), (0x8c8, 0x560933), (0x9f0, 0x5952d4), (0x994, 0x5942ad),
+                               (0x8f0, 0x58bbc3), (0x5bc, 0x434cc7), (0x800, 0x52c6ba), (0x830, 0x52d2a5),
+                               (0x46c, 0x5d68ce), (0x470, 0x5d691e), (0x62c, 0x44a0bb)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        # BabyGoalPlayWithSprite::Execute asks for sound PickFrom2(23, 111).
+        self.assertEqual(self.at(0x54b106, 0x54b108, 0x54b10a), [("push", "0x6f"), ("push", "0x17"),
+                                                                 ("call", "0x4f8f5f")])
+        # BabyPlanPickUpSprite sets the angle tolerance to 32 and the screen area to 2.
+        self.assertEqual(self.at(0x56f935, 0x56f9b4), [("mov", "dword ptr [eax + 0x4614], 0x20"),
+                                                       ("mov", "dword ptr [ecx + 0x4618], 2")])
+        # BabyPlanSwatSprite draws rand2(30, 50), sets the tolerance to 32 and the reach to two thirds of field 0x46b0.
+        self.assertEqual(self.at(0x576c94, 0x576c96, 0x576c98, 0x576d53, 0x576d60, 0x576d66, 0x576d69),
+                         [("push", "0x32"), ("push", "0x1e"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [eax + 0x4614], 0x20"), ("mov", "eax, dword ptr [ecx + 0x46b0]"),
+                          ("shl", "eax, 1"), ("mov", "ecx, 3")])
+        # State 27 pushes action 695 for a baby that fusses in a dirty diaper.
+        self.assertEqual(self.at(0x561293), [("push", "0x2b7")])
+
+    def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
+        # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall
+        # after CheckAlignment's correction of more than 6 either way.
+        self.assertEqual(self.at(0x4e4e95, 0x4e4e9d, 0x4e4ea3, 0x4e4f74, 0x4e4fb0),
+                         [("call", "0x4826b6"), ("cmp", "dword ptr [ebp - 0x30], 6"),
+                          ("cmp", "dword ptr [ebp - 0x30], -6"), ("call", "0x485294"), ("call", "0x485102")])
+        # glueScriptsBall1 and glueScripts0 glue the next frame, and endBlockAlign0 the first frame of a repeat, to the
+        # ball that GetGlueBall gives.
+        self.assertEqual(self.at(0x4e046e, 0x4e047b, 0x4e0483, 0x4e0494, 0x4e055f, 0x4e0570, 0x4e0575),
+                         [("call", "0x4d48af"), ("push", "-1"), ("call", "0x4d48af"),
+                          ("mov", "dword ptr [ebp - 0x44], ecx"), ("cmp", "dword ptr [ebp - 0x54], 0x40000012"),
+                          ("call", "0x4d48af"), ("mov", "dword ptr [ebp - 0x44], eax")])
+        # GetGlueBall's default, which Linez::SetValid takes from [Default Glue Ball] or else from key ball 1.
+        self.assertEqual(self.at(0x4d490f, 0x4b8c7a, 0x4b8cb0, 0x4b8cc9),
+                         [("mov", "edx, dword ptr [ecx + 0x3edc]"), ("cmp", "dword ptr [eax + 0x3edc], 0"),
+                          ("mov", "ecx, dword ptr [eax + edx + 0xa88]"), ("mov", "dword ptr [edx + 0x3edc], eax")])
+        # PushStoredAction ends each action with alignScripts0 and actionDone0, playAction2 pushes its action once for
+        # each repeat, and alignScripts0 marks the next frame.
+        self.assertEqual(self.at(0x4d8df9, 0x4d8dfe, 0x4dfb99, 0x4e03ba),
+                         [("push", "0x40000001"), ("push", "0x40000003"), ("call", "dword ptr [eax + 0xc4]"),
+                          ("mov", "byte ptr [edx + 0x33f8], 1")])
+        # The marked frame moves with MoveFrameRect, takes CheckAlignment's correction and is glued by the default.
+        self.assertEqual(self.at(0x4e37cc, 0x4e3808, 0x4e384e, 0x4e3856, 0x4e385c, 0x4e3910, 0x4e3939),
+                         [("mov", "byte ptr [edx + 0x33f8], 0"), ("call", "0x485102"), ("call", "0x4826b6"),
+                          ("cmp", "dword ptr [ebp - 0x30], 6"), ("cmp", "dword ptr [ebp - 0x30], -6"),
+                          ("call", "0x4d48af"), ("call", "0x485294")])
+        # CheckAlignment gives 0 when either frame has no heading, 9999.
+        self.assertEqual(self.at(0x482778, 0x48278d), [("cmp", "dword ptr [ecx + edx*4], 0x270f")] * 2)
+        # The baby's slots: PushStoredAction and UpdateFudgers.
+        for offset, target in ((0xc4, 0x4d8c29), (0x198, 0x4e5b6b)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        # BABYMASTER has no [Default Glue Ball], and its key ball 1 is the chest, ball 10.
+        sections = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
+        self.assertNotIn("default glue ball", sections)
+        self.assertEqual(sections["key balls"][1].split(), ["10", "chest"])
+
+    def test_the_location_clipping_keeps_the_baby_on_the_floor(self):
+        # After the move PopScript calls DoLocationClipping while field 0x39dc is 0, and then SetDrawRect.
+        self.assertEqual(self.at(0x4e5111, 0x4e5137, 0x4e5170),
+                         [("cmp", "dword ptr [ecx + 0x39dc], 0"), ("call", "dword ptr [edx + 0x150]"),
+                          ("call", "dword ptr [eax + 0x3c]")])
+        # GetShouldIDoHorizon, the horizon at the rectangle's centre against its top, and the rectangle within 4 pixels
+        # of the shell rectangle's left or right edge.
+        self.assertEqual(self.at(0x4e70f0, 0x4e7162, 0x4e7168, 0x4e719e, 0x4e71a4, 0x4e71b2, 0x4e71ba),
+                         [("call", "dword ptr [edx + 0x68]"), ("call", "dword ptr [edx + 0x78]"),
+                          ("cmp", "dword ptr [ecx + 4], eax"), ("sub", "eax, dword ptr [edx + 0x5c0]"),
+                          ("cmp", "eax, 5"), ("mov", "eax, dword ptr [ecx + 0x5c8]"), ("cmp", "eax, 5")])
+        # The four paws, universal balls 6 to 9, each after its in-air flag.
+        self.assertEqual(self.at(0x4e71de, 0x4e720e, 0x4e72a1, 0x4e72d0, 0x4e7363, 0x4e7392, 0x4e742b, 0x4e745a),
+                         [("push", "8"), ("push", "6"), ("push", "0x10"), ("push", "7"), ("push", "0x20"),
+                          ("push", "8"), ("push", "0x40"), ("push", "9")])
+        # The shell rectangle's four edges.
+        self.assertEqual(self.at(0x4e758f, 0x4e75f5, 0x4e765a, 0x4e76bf),
+                         [("cmp", "eax, dword ptr [edx + 0x5c0]"), ("cmp", "eax, dword ptr [edx + 0x5c4]"),
+                          ("cmp", "eax, dword ptr [edx + 0x5c8]"), ("cmp", "eax, dword ptr [edx + 0x5cc]")])
+        # GetShouldIDoHorizon reads the shell byte 0x2b, baby byte 0x51ec and fields 0x5454 and 0x5444, and
+        # GetIfPawIsInAir the frame's flags.
+        self.assertEqual(self.at(0x58cc2e, 0x58cc57, 0x58cc81, 0x58ccb0, 0x4e7754, 0x4e776a),
+                         [("mov", "cl, byte ptr [eax + 0x2b]"), ("mov", "cl, byte ptr [eax + 0x51ec]"),
+                          ("mov", "ecx, dword ptr [eax + 0x5454]"), ("mov", "ecx, dword ptr [eax + 0x5444]"),
+                          ("mov", "ax, word ptr [edx + 0xc]"), ("and", "edx, dword ptr [ebp + 8]")])
+        # The baby's slots: DoLocationClipping, GetShouldIDoHorizon, MapFromUBall and GetIfPawIsInAir.
+        for offset, target in ((0x150, 0x4e7031), (0x68, 0x58cc15), (0x154, 0x58b9c8), (0x158, 0x4e771f)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
+    def test_the_after_tilt(self):
+        # The base -7 that XBallz::XBallz sets, which CalcAfterTilt reads with key ball 12 and lowers by a tenth of the
+        # angle's distance from 64 or -64 (babyz/live-drawing.md#the-after-tilt).
+        self.assertEqual(self.at(0x4839a6, 0x486fb3, 0x486fcc, 0x486fdf, 0x487177, 0x487189, 0x48719d, 0x4871aa),
+                         [("mov", "dword ptr [edx + 0xbabc], 0xfffffff9"), ("mov", "ecx, dword ptr [eax + 0xbabc]"),
+                          ("mov", "eax, 0xc"), ("cmp", "dword ptr [edx + eax + 0xa88], 0"), ("mov", "edx, 0x40"),
+                          ("mov", "ecx, 0xa"), ("add", "eax, 0x40"), ("mov", "ecx, 0xa")])
+        # GetCartesianCoordinates keeps the result as the tilt at ball state offset 0x4c while byte 0x50 is clear.
+        self.assertEqual(self.at(0x4883d3, 0x4883fa, 0x488402),
+                         [("mov", "cl, byte ptr [eax + 0x50]"), ("call", "0x486fa7"),
+                          ("mov", "dword ptr [ecx + 0x4c], eax")])
+        # BABYMASTER's key ball 12, the facer, is ball 32.
+        sections = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
+        self.assertEqual(sections["key balls"][12].split(), ["32", "aftertilt", "facer", "ball"])
+
+    def ordered(self, start, size, *patterns):
+        """Asserts that the `size` bytes of the routine at `start` hold each byte pattern, given in hex, after the one
+        before it."""
+        body, at = self.read(start, size), 0
+        for pattern in patterns:
+            found = body.find(bytes.fromhex(pattern), at)
+            self.assertGreaterEqual(found, 0, f"{start:#x} lacks {pattern}")
+            at = found + 1
+
+    def test_the_toys_a_walk_goes_to(self):
+        # The toy's slots that the walk reads (babyz/autonomous-play.md#walking-toward-a-toy). GetRooted, slot 0x334 of
+        # a sprite's table, answers false in AlpoSprite's and reads byte 0x452d in Sprite_Seed's.
+        alpo, seed = 0x6daa8c, 0x6eec44
+        self.assertEqual(struct.unpack("<I", self.read(alpo + 0x334, 4))[0], 0x419810)
+        self.assertEqual(self.read(0x419810, 13), bytes.fromhex("558bec51894dfc32c08be55dc3"))
+        self.assertEqual(struct.unpack("<I", self.read(seed + 0x334, 4))[0], 0x6a94e7)
+        self.assertEqual(self.read(0x6a94e7 + 7, 9), bytes.fromhex("8b45fc8a802d450000"))
+        # The baby's slots: GetSpriteLocation1, which calls the sprite's slot 0x40, XSprite::GetDrawPoint, and
+        # GetAFavoriteSprite.
+        for offset, target in ((0x420, 0x5d5961), (0x9c8, 0x5903f9)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        self.ordered(0x5d5961, 48, "ff5240")
+
+    def test_the_pick_up(self):
+        # PickUpSprite3 and SwatSprite1 ResetStack(0, 5) and enter states 36 and 47 (babyz/toys.md#playing-with-the-toy).
+        for offset, target in ((0x800, 0x52c6ba), (0x830, 0x52d2a5), (0x49c, 0x5d7cea), (0x918, 0x58da55),
+                               (0x170, 0x4d5f6d)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        self.assertEqual(self.read(0x52c830, 4), bytes.fromhex("6a056a00"))
+        self.assertEqual(self.at(0x52c842, 0x52c847), [("push", "0x24"), ("call", "0x5885da")])
+        self.assertEqual(self.read(0x52d35f, 4), bytes.fromhex("6a056a00"))
+        self.assertEqual(self.at(0x52d371, 0x52d376), [("push", "0x2f"), ("call", "0x5885da")])
+        # Step 4 of plan 23: the look mode, the resume step 0 and PickUpSprite3(sprite, 0, 0).
+        self.ordered(0x56f854, 1100, "ff9214050000", "c7404c00000000", "ff9260080000", "6a006a00", "ff9200080000")
+        # State 36 measures from universal ball 22 and takes a toy within 200 pixels by the angle to it.
+        self.assertEqual(self.read(0x55c5ff, 16), bytes.fromhex("6a168b45e88b108b4de8ff9254010000"))
+        self.assertEqual(self.read(0x55c809, 9), bytes.fromhex("817ddcc80000000f8f"))
+        choice = self.read(0x55c866, 0x55c915 - 0x55c866)
+        signed = [value - 256 if value > 127 else value
+                  for value in (found[0] for found in re.findall(rb"\x83\x7d\xd0(.)[\x7c\x7e\x7f]", choice, re.DOTALL))]
+        self.assertEqual(signed, [-90, -60, -60, -30, -30, -15, -15, 15, 15, 30, 30, 60])
+        self.assertEqual([found[0] for found in re.findall(rb"\x83\x7d\xdc(.)\x7d", choice, re.DOTALL)], [50, 20])
+        self.assertEqual([struct.unpack("<I", found)[0]
+                          for found in re.findall(rb"\xc7[\x80-\x82]\x20\x54\x00\x00(.{4})", choice, re.DOTALL)],
+                         [259, 259, 256, 247, 250, 253])
+        # Its update: cue 2, the simulation with its limit of 30, AttachSprite, cue 0's second AttachSprite and the
+        # step's status 3 or 4.
+        self.assertEqual(self.read(0x55c97f, 6), bytes.fromhex("6a028b4de8e8"))
+        self.assertEqual(self.read(0x55c9e3, 6), bytes.fromhex("ff9218090000"))
+        self.assertEqual(self.read(0x55ca02, 5), bytes.fromhex("837dc41e7f"))
+        self.assertEqual([self.read(address, 6) for address in (0x55ca87, 0x55ce2b)],
+                         [bytes.fromhex("ff909c040000")] * 2)
+        self.assertEqual([self.read(address, 2) for address in (0x55ce71, 0x55ce8f)], [b"\x6a\x03", b"\x6a\x04"])
+        # MapFromUBall's table: universal balls 20, 22 and 23 are balls 119, 120 and 121.
+        self.assertEqual([struct.unpack("<i", self.read(0x794694 + ball * 4, 4))[0] for ball in (20, 22, 23)],
+                         [119, 120, 121])
+
+    def test_the_swat(self):
+        # Plan 38 draws rand2(30, 50), resumes at step 0, calls SwatSprite1 and compares GetDistanceToSprite1 with
+        # field 0x46b0 (babyz/toys.md#playing-with-the-toy).
+        self.ordered(0x576c4e, 1800, "6a326a1e", "c7414c00000000", "ff9030080000", "ff921c040000", "b0460000")
+        # State 47 pushes action 422, tests universal ball 7 at cue 6 against the toy's rectangle widened by 20 and 10
+        # and a percent below 90, gives a toy that is not rooted a velocity from a draw modulo 50 and 100 less half its
+        # size, adjective 8, uses the toy, and pushes action 422 less one at a percent below 50.
+        self.ordered(0x55f9d6, 0x2e1, "68a6010000", "6a068b4df8e8", "6a078b45f88b108b4df8ff9254010000", "83e814",
+                     "83c114", "83ea0a", "83c00a", "83fa5a", "ff9234030000", "be32000000", "6a08", "ff9038020000",
+                     "992bc2d1f8b9640000002bc8", "ff9274030000", "ff9254030000", "83fa32", "05a6010000")
+        # ProjectPoint moves x back by the first table's value and y on by the second's, each times the length and
+        # divided by 256 toward zero.
+        self.ordered(0x4f8da1, 120, "904e7c00", "c1f808", "94527c00", "c1f808")
+
+    def test_the_goal_draws_its_phase_for_a_held_toy(self):
+        # BabyGoalPlayWithSprite::Execute reads the baby's control sprite at field 0x39fc and draws a percent below 75
+        # and one below 90 for its phase, and for a toy it does not hold a percent below 20 for the swat, else plan 23.
+        self.ordered(0x54ae20, 2600, "fc390000", "83fa4b", "83fa5a", "83fa14", "6a17")
+
+
+if __name__ == "__main__":
+    unittest.main()

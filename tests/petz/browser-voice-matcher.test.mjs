@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';import {gunzipSync} from 'node:zlib';import {fileURLToPath} from 'node:url';
-import {createBrowserVoiceMatcher,normalizeVoiceText,voicePhonemes,voiceSoundDistance,voiceEditDistance,voiceMatchScore,validateBrowserVoiceAliases,parseVoiceDictionary,voiceWordSounds} from '../../web/petz/browser-voice-matcher.js';
+import {createBrowserVoiceMatcher,normalizeVoiceText,voicePhonemes,voiceSoundDistance,voiceEditDistance,voiceMatchScore,validateBrowserVoiceAliases,parseVoiceDictionary,voiceWordSounds} from '../../web/shared/browser-voice-matcher.js';
 // Synthetic vocabulary (ids are base-list indices; names are 1000 + i).
 const words=['sit','sit down','beg','come','here','stay','ball','get the ball','wheres the ball','get','good','no','roll over','speak','hide','dead'].map((text,id)=>({id,text}));
 const id=text=>words.find(w=>w.text===text).id;

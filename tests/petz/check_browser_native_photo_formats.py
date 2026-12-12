@@ -56,6 +56,7 @@ def adopt(page,poll,tick,name):
    if attempt==3:raise
    wait(20)
  page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+ page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
  wait_native(page,SLOT_TAKEN,free);wait(40);help_boxes();press_adoption(page,poll,tick,2)
  until=time.monotonic()+180;named=0
  while native(page,AREA)!='Family Room':

@@ -11,7 +11,7 @@
 body { margin: 0; background: var(--paper); }
 main { max-width: 66rem; margin-inline: auto; padding-inline: clamp(1rem, 5vw, 3rem); }
 main { padding-block: clamp(1rem, 3vw, 2rem); }
-ul { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: clamp(1rem, 3vw, 2rem); list-style: none; padding: 0; margin: 0; }
+ul { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(1rem, 3vw, 2rem); list-style: none; padding: 0; margin: 0; }
 li { min-width: 0; background: #fffef9; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 4px 12px #1435370b; }
 a { color: inherit; }
 a[data-game] { display: block; border-radius: 16px 16px 0 0; text-decoration: none; }
@@ -22,10 +22,17 @@ a[data-game] { display: block; border-radius: 16px 16px 0 0; text-decoration: no
 [data-game="oddballz"] .tile { background-color: #c6bfdf; background-image: repeating-linear-gradient(135deg, transparent 0 9px, #6554831a 9px 10px); background-size: auto; }
 [data-game="oddballz"] .tile::before { background: #e3dcef; box-shadow: 0 0 0 1px #6e5a972b, 0 0 0 22px #d4cbe7, 0 0 0 23px #66518c42, 0 0 0 46px #dacfea55; }
 [data-game="oddballz"] .tile::after { border-color: #9d8eb66b; }
+[data-game="babyz"] .tile { background-color: #f1cfc2; background-image: repeating-linear-gradient(0deg, transparent 0 11px, #9e5a4417 11px 12px), repeating-linear-gradient(90deg, transparent 0 11px, #9e5a4417 11px 12px); background-size: auto; }
+[data-game="babyz"] .tile::before { background: #f8e2d8; box-shadow: 0 0 0 1px #9a5a452b, 0 0 0 22px #f3d6ca, 0 0 0 23px #8f4f3a38, 0 0 0 46px #f6dcd055; }
+[data-game="babyz"] .tile::after { border-color: #c08f7d6b; }
+/* A game not yet open to players (index.html says how to open it): greyed, with a label in place of the play button. */
+.soon .tile { filter: grayscale(1); opacity: .6; }
+.soon .name { color: #5c6668; }
+.soon-label { display: inline-flex; padding: .55rem .85rem; background: #e6e6de; color: #465254; border-radius: 6px; font-size: .875rem; font-weight: 600; }
 .tile img { width: 96px; height: 96px; image-rendering: pixelated; }
 .card-heading, .downloads { display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap; margin-inline: clamp(1rem, 2vw, 1.5rem); }
 .card-heading { padding-block: 1.25rem; }
-.name { font-size: clamp(1.45rem, 3vw, 2rem); line-height: 1.2; font-weight: 650; letter-spacing: -.045em; }
+.name { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.2; font-weight: 650; letter-spacing: -.045em; }
 .play { display: inline-flex; align-items: center; gap: .55rem; padding: .55rem .85rem; background: #184c4e; color: white; border-radius: 6px; font-size: .875rem; font-weight: 600; }
 a[data-game]:is(:hover,:focus-visible) .play { background: #096669; }
 .downloads { justify-content: flex-start; border-top: 1px solid #dedfd5; padding-block: .5rem; font-size: .8125rem; }

@@ -3,8 +3,8 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 The rows of the Options menu that open a window or act at once: the original's General Options, Screen Saver
-Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options and Keybind
-Options; and how the keyboard, the wheel and the middle button reach the game.
+Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options
+and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
 
 English settings labels, section titles, buttons and choices capitalize each word.
 Acronyms, product names, keyboard mnemonics and substituted names retain their
@@ -69,7 +69,7 @@ has a preview, a scroll bar and the wallpaper name. See
 
 The window has the size grip of the windows a menu opens ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
-Cancel and Help keep their distance from the bottom edge and their places
+OK, Cancel and Help keep their distance from the bottom edge and their places
 across; the groups, the port's included, and Reset stay. The port's pet rules
 are in [Behavior Options](#behavior-options). Language offers English only, with
 its labels in the JSON catalog; a choice applies at once and Cancel restores the
@@ -81,9 +81,7 @@ Options and Sound Effects groups are not shown (see below) and take no room.
 
 The layout changes the parsed template, preserving the native control IDs
 and dialog procedure. The original resources are unchanged. Only the places of
-the native controls and their visibility change: OK (`1`) stays in the template,
-hidden and still the default button, for the IDOK that the X, Escape and Enter
-send. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
+the native controls and their visibility change: OK (`1`) is the visible default button. The X, Escape and Enter also send IDOK. The preview frame (`0x405`) shows the chosen wallpaper in the Playpen
 Wallpaper group. Sound Effects controls remain hidden;
 Sound Options provides the visible sound controls. Neither a click nor the
 closing OK step reads a box the port hides: its option keeps the value the game
@@ -272,7 +270,7 @@ timer's commands, and the arm returns 1. The jump table at `4049f2` (index
 `404a13`. `native-general-options.js` ports the rest.
 
 The layout puts Gameplay at the upper left, Display beside it and the Playpen
-Wallpaper preview in the right column. Cancel and Help sit below the visible
+Wallpaper preview in the right column. OK, Cancel and Help sit below the visible
 controls. The native procedure ends both IDOK and Cancel with result 0, so
 the browser uses the command to tell whether to keep or restore the opening
 settings. The room set changes when the player accepts the dialog. Room
@@ -322,11 +320,11 @@ Escape send. Its default is IDCANCEL (2), DefDlgProc's, and every other dialog
 keeps it; `browser-native-application.js` answers IDOK (1) for dialog
 procedure `40b0b0` only. So X and Escape run the original OK body here and the
 extension's browser preferences are kept with them. Enter, where the keyboard
-is not on a button, presses the default button, the hidden OK, and so keeps
+is not on a button, presses the default OK button and so keeps
 them too; on a button (a native check box among them) the platform leaves the
-key to the browser, which presses that button. With OK hidden, the platform
+key to the browser, which presses that button. The platform
 gives the keyboard to the first visible, enabled WS_TABSTOP control when
-WM_INITDIALOG answers TRUE, as the Windows dialog manager does: Cancel here.
+WM_INITDIALOG answers TRUE, as the Windows dialog manager does. Here that control is OK.
 
 Why this is enough, read in the port's code that follows the original:
 the game keeps updating behind this dialog (below), and each option is
@@ -467,7 +465,7 @@ does. The port reads them in:
 - Play Environment Sounds: DownloadArea `PlaySoundIndexMaybe`.
 - Front Window: `XSoundPlay` and application activation.
 - Mouse Holes Closed: Area::RunUpdate, the Mouse and PlanLureMouse.
-- Show On-screen Tips: Area::RunUpdate and Alpo physics.
+- Show On-screen Tips: Area::RunUpdate and Alpo physics. Room tips use the game font with white lettering and the same dark outline as pet name tags. Text appears steadily and cycles after at least eight seconds at normal speed. An interaction can bring up a contextual hint sooner.
 - Petz Door Locked: the Door's RunUpdate and RunClicks.
 - Startup in Desktop Mode: application startup.
 - Weather: the weather maker (`4f1a70`/`4f1b80`).
@@ -584,7 +582,7 @@ Evidence: `tests/petz/test_native_general_options.py` pins:
 `tests/petz/native-application-settings-save.test.mjs` checks that the one write for a byte is the write the whole
 Shell save makes for it, under the same condition. `tests/petz/browser-general-options-extension.test.mjs` checks the
 layout on the rows of dialog 128 (the grid, the 4-unit gaps, the columns ending together, a hidden row's gap closed,
-Room downloads under the columns) and the window on the real dialog platform: no OK button, the keyboard on Cancel,
+Room downloads under the columns) and the window on the real dialog platform: initial keyboard focus on OK,
 the X, Escape and Enter sending IDOK and Cancel IDCANCEL.
 
 `tests/petz/check_browser_native_options.py` runs both items on the production
@@ -1023,7 +1021,7 @@ on [Affinity Goals](../pets/affinity.md#the-group-in-behavior-options).
 view leaves 718 pixels below the menu row and the window area's 12-pixel margins, and 690 keeps a little of that free.
 The panel's largest height is its room (`maxHeight: 100%`), so in a smaller room the window is that room's height and
 never goes past the game view. Its text is a column (flex layout) in which only the two lists stretch. The note, the
-tab row, Extra Options, the error line and the Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
+tab row, Extra Options, the error line and the OK, Cancel and Help row keep their height, with the gaps they had. Each list scrolls inside itself, with the "?" boxes of its lines in it, so opening a box in a list never makes the
 window taller, and the window's text has no scroll bar of its own at that height.
 
 - The Affinity Goals list grows to six lines (118 pixels) at most, and the Goals list takes the rest. At 690 pixels the
@@ -1033,7 +1031,7 @@ window taller, and the window's text has no scroll bar of its own at that height
 - When the window is short of height (a "?" box of Extra Options opened, or a smaller room on a phone), both lists
   give up height, down to four lines (76 pixels) each, before the text scrolls. At 690 pixels that leaves about 215
   pixels of opened "?" boxes before the text scrolls (counted from the heights above, not measured in a browser). The
-  text then scrolls and the Cancel and Help row stays at the window's bottom.
+  text then scrolls and the OK, Cancel and Help row stays at the window's bottom.
 - The size grip gives the Goals list the height a taller window adds (`data-window-grow`), as before, up to the bottom
   of the window's area (about 26 pixels more at 690). It cannot make the window shorter than it opened.
 - The heights are written in the window's own lines (`calc(76lh / 13)`, after a pixel value for a browser without the
@@ -1041,7 +1039,7 @@ window taller, and the window's text has no scroll bar of its own at that height
   `classicTabs` shows a tab as a block.
 
 On a phone (`web/shared/browser-mobile-layout.js`) the window is as tall as the room the phone gives it, its text
-keeps the column, and the Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
+keeps the column, and the OK, Cancel and Help row stays at its bottom. The phone layout needs nothing of its own for this
 window. It sets the window's width, its largest height, a 16-pixel font on 22-pixel lines and touch-sized rows and
 buttons (44 pixels), and it flattens only the Hosts Options list, so both of these lists keep their own scrolling
 there and their scroll position is kept across a new layout. On 22-pixel lines a list's least height is about 129
@@ -1064,6 +1062,75 @@ Limits: the window, its tabs, its switches, its writes and its "?" boxes are cov
 page (`tests/petz/browser-behavior-panel.test.mjs`); no browser run of the "?" boxes is recorded yet. The window has
 no search box.
 
+## Mutation Options
+
+**Mutation Options...** (command 61211; port addition) is the row after Behavior Options. It opens a port panel like
+Behavior Options that sets the chance of each mutation a kitten or puppy can get when it is born, the same chances for
+natural litters and for Tools > Breed ([the litter's LnZ genes](../pets/breeding-and-litters.md#the-litters-lnz-genes)).
+Changes apply while the game keeps running. **Cancel** restores the chances the window opened with. Escape and the
+title-bar X keep the changes, a number typed into a box and not yet entered too. The window keeps one note ("Each
+number is the chance, for every kitten or puppy born, that this part may come out different from its parents."); its
+**Help** button, after Cancel on its row, opens the window's Help page, Mutation Options ([Help buttons of the port's
+windows](help-and-profile.md#help-buttons-of-the-ports-windows)).
+
+Below the note is one group box, **Mutation Chances**, with a line for each mutation of
+[native-mutation-rates.js](../../../web/petz/native-mutation-rates.js), in its order:
+
+| Line | What the chance is for | Default |
+| --- | --- | --- |
+| Eye Color | gene 12, which the litter's mutation `4c80f0` writes into the mother's side of the litter's genome | 10 |
+| Eyelid Color | gene 13, the same way | 10 |
+| Coat Color 1 to 4 | genes 14 to 17, the coat colours of the four colour areas, the same way | 10 each |
+| Markings | gene 19, the share of the marking groups `DoMixSpot` keeps, the same way | 10 |
+| Spots | gene 20, the share of the spots `DoMixSpot` keeps, the same way | 10 |
+| Eye Shade | the shift of the chosen eye colour by up to five places in the eye colour list | 20 |
+| Odd Eyes (Reframed) | one eye of another colour ([native-eye-pair-inheritance.js](../../../web/petz/native-eye-pair-inheritance.js)) | 1 |
+
+The first nine are the original game's chances, and Odd Eyes is the port's own. Each line is the mutation's name, a
+number box from 0 to 100, "%", for Odd Eyes the "(Reframed)" mark (its box names the mark as its description), and a
+"?" that shows under the line what can come out different and the default chance, in the ToolTip colours of Behavior
+Options' "?" boxes. The lines are one CSS grid of five columns (name, box, "%", mark, "?"), so the boxes, the "%" signs,
+the mark and the "?" buttons each stand in a column whatever the length of a name. The mark's column takes the room
+left, so every "?" ends its line. The window has no fixed height: it is as tall as its lines.
+
+**The number boxes.** A box is the classic sunken edit box of the port's other number fields (Tools > Breed's): the
+classes `nd-edit nd-sunken`, 21 pixels high and 60 wide, in the window's 11-pixel font. The page's own stylesheet
+(`web/petz/style.css`) gives every input `box-sizing: border-box`, 10 pixels of padding and a 1-pixel border rounded by
+8 pixels, and its classic rule for the port panels covers only their buttons and drop-down lists. A number box without
+the classic classes is therefore a tall, rounded white box, and at a width of 4em (44 pixels) the padding, the border
+and the browser's spin buttons leave about 7 pixels for the digits: "10" shows as "1". The classic rule
+(`.nd-window .nd-edit` in `web/shared/browser-classic-dialog-style.js`) takes that padding, border and rounding back: 3
+pixels of padding a side, no border, the sunken frame drawn as an inset shadow. 60 pixels then leave 54 for "100" and
+the spin buttons, which the style of the classic page dialogs (`web/shared/browser-classic-dialog-layout.js`) hides once
+one of those dialogs has been opened.
+
+**How a change reaches the game.** A box's number applies when the box is left or Enter is pressed, and each step of
+its spin buttons applies. A box left with anything but a whole number from 0 to 100 shows its chance again. Each change
+sends all ten chances through the application's `mutationOptions` (the worker's `mutationSnapshot` and `mutationApply`
+commands in the worker runtime), one write at a time with the newest waiting, as Behavior Options' writes are
+(`browserLatestWrites`). The game reads the chances as `world.nativeMutationRates`, through `mutationRate`, which
+`browser-native-application.js` sets from the record
+([browser-mutation-options.js](../../../web/petz/browser-mutation-options.js)) at start and after each change. Cancel
+sends the opening chances through the same queue, and the window stays open with the error if that fails, so Cancel
+can be tried again.
+
+The chances are kept per browser in one record, `petz-port.mutation-options`
+(`{"version": 1, "rates": {"12": 10, ..., "eyeShade": 20, "heterochromia": 1}}`). A record that cannot be read, or of
+another version, counts as the defaults, and a rate that is not a whole number from 0 to 100 as its default. Like the
+other `petz-port.` settings it is in Backup and Restore and is cleared by Reset rooms and settings. A deployment hides or
+disables the window by `menu.options.mutation_options` or `command.61211`; see
+[deployment settings](../../setup/deployment-settings.md).
+
+On a phone (`web/shared/browser-mobile-layout.js`) every label and box of the window gets the phone's 44-pixel rows and
+every button at least 96 pixels, as in the other port panels. The labels hold only their text (the box is named by
+`for`), and the phone layout restyles labels, boxes and buttons in place, so the grid keeps its five columns there.
+
+Limits: the window, its boxes, its writes, its "?" boxes, the record and the wiring are covered by Node tests with a
+stand-in page ([browser-mutation-panel.test.mjs](../../../tests/petz/browser-mutation-panel.test.mjs)). The browser
+check of the classic panels (`tests/petz/check_browser_classic_panels.py`) measures the window's Help row, the size,
+rounding and column of its number boxes, the room "100" has in them and the column of its "?" buttons, on a desktop
+page in Edge. No run of that check with this window, and no phone run, is recorded yet.
+
 ## Options > Keybind Options
 
 The camera shortcut defaults to Space. The four arrow keys default to the original
@@ -1071,8 +1138,7 @@ toy-driving controls (forward, backward, left and right). Each can be assigned a
 letter, digit, arrow key or Space, or left unassigned; a key cannot serve two actions.
 These are physical browser keys. Mouse and touch controls stay as they are.
 
-Changes save immediately. Escape and the title-bar close button keep them; the window has no Close button (the close
-button is its Close). Cancel restores
+Changes save immediately. OK, Escape and the title-bar X keep them. Cancel restores
 the opening snapshot, waiting for any pending worker preview first.
 Reset Defaults restores Space and the four arrows and can itself be cancelled.
 The window keeps one line ("Choose a single key for each control."); its **Help** button, after Cancel on its row,
@@ -1183,8 +1249,9 @@ preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-stor
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the
 installed game, the automatic update check once its settings are read. Ticking it turns them all off; clearing it
 puts back the switches as they were before it was ticked, or turns them all on when none was. Each switch it moves
-applies at once, as a click on that switch does. The servers stay as they are. A window without any online switch has
-no such box.
+applies at once, as a click on that switch does. While **Disable Online** is checked, the service switches,
+server fields and Reset buttons are greyed out. Server addresses stay unchanged. A window without any online
+switch has no such box.
 
 With the current site, Send report works as it always did: the page's own `POST /api/crash-reports` with the settings
 of its runtime configuration. With another server, each report window asks that server for its settings as it opens

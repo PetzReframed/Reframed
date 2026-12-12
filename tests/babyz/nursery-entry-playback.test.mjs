@@ -356,6 +356,7 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
     href: "#entry-reference-0", dataset: {floorCell: "320", roomFloors: "100"}, closest: () => scene,
     getAttribute(name) { return name === "href" ? this.href : this.transform; },
     setAttribute(name, value) { if (name === "href") this.href = value; else this.transform = value; },
+    removeAttribute() {},
     getScreenCTM: screen(60, 110),
     ownerSVGElement: {getScreenCTM: screen(0, 0), viewBox: {baseVal: {x: 0, y: 0, width, height}},
                       createSVGPoint: () => ({matrixTransform({left, top}) {
@@ -370,7 +371,7 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
   const baby = {room, timers, resumes: 0, goals: [], words};
-  bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, goal => {
+  baby.binding = bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, goal => {
     baby.resumes++;
     baby.goals.push(goal);
   });
@@ -408,6 +409,28 @@ test("a completed landing resumes the planner one update after its final frame u
   assert.deepEqual(baby.timers, []);
 });
 
+test("a baby the player carries to another room before its landing ends draws its goals there", () => {
+  // The lift turned the goals off, and leaving cancels the landing whose end would have turned them on again
+  // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md). Word 8 hides the arriving baby for five
+  // updates, words 4 and 400 place it, and word 0 draws its next goal.
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"], {words: [8, 4, 400, 0]});
+  baby.press(60, 110);
+  baby.release(60, 110);
+  assert.equal(baby.room.href, "#landing-0");
+  baby.binding.stop();
+  assert.deepEqual(baby.timers, []);
+  baby.binding.arrive("Kitchen");
+  assert.deepEqual(baby.words, [0]);
+  for (let update = 0; update < 4; update++) baby.tick();
+  assert.deepEqual(baby.goals, []);
+  // Goal 9 ends in the update after the baby shows, and the goal after it is drawn: the idle goal alone for a baby so
+  // near the room's left edge.
+  baby.tick();
+  assert.deepEqual(baby.goals, ["idle"]);
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.timers, []);
+});
+
 test("after a landing, Babble and LookAroundAtToys need the draw rectangle 100 pixels inside the left, right and bottom edges", () => {
   const names = rect => searchGoals(rect, [0, 0, 1024, 768]).map(goal => goal.name);
   const all = ["babble", "idle", "lookAroundAtToys"];
@@ -438,7 +461,8 @@ test("the goal draw walks the inclusive rand2(0, total) through the weights in r
 test("the goal drawn after a landing starts its frames in the hand-off update and a new grab stops them", () => {
   const frames = ["entry-reference-0", "held-reference-0", "landing-0", "landing-1", "planner-0", "planner-1"];
   // In a 400 by 300 room the rectangle (133, 133)-(167, 167) of a baby landed at (150, 150) lies inside the inset.
-  const baby = heldBaby(frames, {width: 400, height: 300, words: [0, 1004, 804, 0]});
+  // Babble's first Execute draws its phoneme after the goal's draw.
+  const baby = heldBaby(frames, {width: 400, height: 300, words: [0, 0, 1004, 804, 0]});
   const land = (x, y) => {
     baby.press(60, 110);
     baby.release(x, y);
@@ -473,7 +497,7 @@ test("the goal drawn after a landing starts its frames in the hand-off update an
 
 test("with reduced motion the drawn goal shows its last frame in the hand-off update", () => {
   const frames = ["entry-reference-0", "held-reference-0", "landing-0", "landing-1", "planner-0", "planner-1"];
-  const baby = heldBaby(frames, {width: 400, height: 300, reduced: true});
+  const baby = heldBaby(frames, {width: 400, height: 300, reduced: true, words: [0, 0]});
   baby.press(60, 110);
   baby.release(150, 150);
   assert.equal(baby.room.href, "#landing-1");

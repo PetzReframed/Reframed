@@ -463,4 +463,100 @@ class VoiceFileTests(unittest.TestCase):
         self.assertEqual(seen['indexes'], [('bundle', 1), ('help', 1)])
 
 
+class BabyzPageTests(unittest.TestCase):
+    """/babyz/: the prepared page and its text files go as brotli, gzip or plain from the prepared directory's own
+    http-compression/ (tools/babyz/hosted_nursery.py writes it), from the startup check; its recordings stay plain."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(); self.addCleanup(self.temp.cleanup)
+        root = Path(self.temp.name); self.page = root / 'babyz'; (self.page / 'assets').mkdir(parents=True)
+        self.module_raw, self.song = b'export const babble = "' + b'ba ' * 1000 + b'";\n', b'RIFF' + bytes(4000)
+        self.module = hashlib.sha256(self.module_raw).hexdigest() + '.mjs'; song = hashlib.sha256(self.song).hexdigest() + '.wav'
+        self.html = (f'<script type="module" src="./assets/{self.module}"></script>'
+                     f'<script type="application/json" id="audio">{{"clips":["./assets/{song}"]}}</script>' + '<p>nursery</p>' * 400).encode()
+        (self.page / 'index.html').write_bytes(self.html); (self.page / 'assets' / self.module).write_bytes(self.module_raw)
+        (self.page / 'assets' / song).write_bytes(self.song)
+        self.song_route = '/babyz/assets/' + song
+        manifest = prepare(self.page, root / 'made', 'babyz')
+        self.assertEqual([entry['path'] for entry in manifest['entries']], ['assets/' + self.module, 'index.html'])
+        # A stand-in brotli file for the page (the server never decodes one).
+        self.packed = b'stand-in for a brotli stream'; digest = hashlib.sha256(self.packed).hexdigest()
+        manifest['entries'][1].update(br=digest + '.br', brSize=len(self.packed), brSha256=digest)
+        (root / 'made' / (digest + '.br')).write_bytes(self.packed); (root / 'made' / compression.MANIFEST).write_text(json.dumps(manifest))
+        (root / 'made').rename(self.page / 'http-compression')
+        self.indexes = production.babyz_compression(self.page)
+        self.assertEqual([(index.kind, len(index.records)) for index in self.indexes], [('babyz', 2)])
+        self.base = base_module.handler_for(SimpleNamespace(breeds={}, scenes={}, resource_root=root), runtime_config={}, web_root=self.page,
+                                            crash_report_config=CrashReportConfig(enabled=False, directory=root / 'reports'))
+        self.routes = production.load_babyz_nursery(self.page)
+        self.server = production.GameServer(('127.0.0.1', 0), production.production_handler(self.base, compression=self.indexes, babyz_nursery=self.routes))
+        self.thread = threading.Thread(target=self.server.serve_forever, kwargs={'poll_interval': .01}, daemon=True); self.thread.start()
+        self.addCleanup(self.close)
+
+    def close(self):
+        self.server.shutdown(); self.server.server_close(); self.thread.join(2)
+
+    def get(self, path, **headers):
+        connection = HTTPConnection('127.0.0.1', self.server.server_port, timeout=5)
+        try:
+            connection.request('GET', path, headers=headers)
+            response = connection.getresponse()
+            return response.status, dict(response.getheaders()), response.read()
+        finally: connection.close()
+
+    def test_the_page_is_sent_as_brotli_gzip_or_plain_each_with_its_own_validator(self):
+        status, br, body = self.get('/babyz/', **{'Accept-Encoding': 'gzip, deflate, br, zstd'})
+        self.assertEqual((status, body, br['Content-Encoding'], br['Vary']), (200, self.packed, 'br', 'Accept-Encoding'))
+        self.assertEqual((br['Content-Type'], br['Cache-Control']), ('text/html; charset=utf-8', 'no-cache'))
+        status, gz, zipped = self.get('/babyz/', **{'Accept-Encoding': 'gzip'})
+        self.assertEqual((status, gzip.decompress(zipped), gz['Content-Encoding']), (200, self.html, 'gzip'))
+        status, plain, body = self.get('/babyz/')
+        self.assertEqual((status, body), (200, self.html)); self.assertNotIn('Content-Encoding', plain)
+        self.assertEqual(plain['ETag'], '"' + hashlib.sha256(self.html).hexdigest() + '"')
+        self.assertEqual(gz['ETag'], '"' + hashlib.sha256(zipped).hexdigest() + '"')
+        self.assertEqual(len({br['ETag'], gz['ETag'], plain['ETag']}), 3)
+        status, cached, body = self.get('/babyz/', **{'Accept-Encoding': 'br', 'If-None-Match': br['ETag']})
+        self.assertEqual((status, body, cached['Vary']), (304, b'', 'Accept-Encoding'))
+        self.assertEqual(self.get('/babyz/', **{'Accept-Encoding': 'identity;q=0'})[0], 406)
+        self.assertIn('Content-Security-Policy', br)
+
+    def test_a_module_gets_gzip_and_stays_immutable(self):
+        status, headers, body = self.get('/babyz/assets/' + self.module, **{'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((status, gzip.decompress(body), headers['Content-Encoding']), (200, self.module_raw, 'gzip'))
+        self.assertEqual((headers['Content-Type'], headers['Cache-Control']), ('text/javascript', 'public, max-age=31536000, immutable'))
+        self.assertEqual(headers['ETag'], '"' + hashlib.sha256(body).hexdigest() + '"')
+
+    def test_prepared_files_are_not_hashed_on_each_request(self):
+        calls = []
+        real = hashlib.sha256
+        with unittest.mock.patch.object(compression.hashlib, 'sha256', side_effect=lambda *a: calls.append(1) or real(*a)):
+            for accept in ('br', 'gzip', 'identity'):
+                self.assertEqual(self.get('/babyz/', **{'Accept-Encoding': accept})[0], 200)
+            self.assertEqual(calls, [])
+
+    def test_a_recording_stays_plain_and_answers_its_byte_ranges(self):
+        status, headers, body = self.get(self.song_route, **{'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((status, body, headers['Content-Type']), (200, self.song, 'audio/wav')); self.assertNotIn('Content-Encoding', headers)
+        status, headers, body = self.get(self.song_route, Range='bytes=0-3', **{'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((status, body, headers['Content-Range']), (206, b'RIFF', f'bytes 0-3/{len(self.song)}'))
+
+    def test_the_folder_of_the_representations_is_never_served(self):
+        for route in ('/babyz/http-compression/http-compression.json', '/babyz/assets/../http-compression/http-compression.json'):
+            with self.subTest(route=route):
+                self.assertEqual(self.get(route, **{'Accept-Encoding': 'gzip, br'})[0], 404)
+
+    def test_a_directory_without_representations_is_served_plain(self):
+        for name in sorted((self.page / 'http-compression').iterdir()): name.unlink()
+        (self.page / 'http-compression').rmdir()
+        self.assertEqual(production.babyz_compression(self.page), ())
+        self.server.RequestHandlerClass = production.production_handler(self.base, babyz_nursery=production.load_babyz_nursery(self.page))
+        status, headers, body = self.get('/babyz/', **{'Accept-Encoding': 'gzip, br'})
+        self.assertEqual((status, body, headers['ETag']), (200, self.html, '"' + hashlib.sha256(self.html).hexdigest() + '"'))
+        self.assertNotIn('Content-Encoding', headers)
+
+    def test_damaged_representations_stop_the_start(self):
+        (self.page / 'http-compression' / compression.MANIFEST).write_bytes(b'{half a copy')
+        with self.assertRaises(ValueError):
+            production.babyz_compression(self.page)
+
+
 if __name__ == '__main__': unittest.main()

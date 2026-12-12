@@ -1,0 +1,13 @@
+# A drama variable forgets its second oldest occurrence
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A drama variable keeps the frames it occurred at, newest first, and drops its oldest frame once that frame is too old to count. The routine that adds a frame drops the second oldest instead and keeps the old one. This page gives the defect, its evidence and why the port keeps it.
+
+**Defect.** `DramaVariableToken::SetJustOccured` (VA `0x45354e`) walks the list from its oldest place to its newest and moves each frame one place toward the end, then puts the shell's frame count first (VA `0x4536f0`). At the oldest place it first asks `TooOldToCareAnymore` (VA `0x4537e0`) whether that frame lies more than two periods back, a period being counted in seconds of 14 frames. While it does not, the list grows by one and the oldest frame moves into the new place. When it does, the routine jumps straight to the next place (`jmp 0x4535e9` at VA `0x453632`) without growing the list or moving anything there. So the oldest frame stays where it is, and the second oldest is overwritten when the frame before it moves down. With two or more frames, every frame added after the oldest has become too old costs the second oldest frame, and the list never drops the old one.
+
+**Effect.** `GetNumTimesOccuredInLastPeriod` (VA `0x453711`) counts the frames of the last period, and `GetUrgencyOfOccuring` (VA `0x45377a`) answers 100 less a share for each of them. The old frame never counts, because it lies more than two periods back. The lost one may still lie in the last period, so the variable can count one occurrence too few and answer a higher urgency. Drama variable 1 has a period of 240 seconds, so its old frame is one that lies more than 6,720 frames back ([drama variable 1](../../autonomous-play.md#drama-variable-1)).
+
+**Port.** The house page keeps the original. `setJustOccurred` in [entry playback](../../../../web/babyz/entry-playback.mjs) follows the same steps for drama variable 1, the only variable the page reads, so the reaction to a sound without a word picks action 111 or a curious sound as the original does.
+
+**Check.** With `BABYZ_GAME_DIR` set, the [goal manager comparison](../../../../tests/babyz/test_installed_goal_manager.py) decodes the test of the oldest place, the jump, the age test and the store of the new frame. Run it with `python -m unittest tests.babyz.test_installed_goal_manager`. [`idle-goal.test.mjs`](../../../../tests/babyz/idle-goal.test.mjs) checks the page's list after an occurrence with a frame too old. Run it with `node --test tests/babyz/idle-goal.test.mjs`. The behaviour was not reproduced in the running original game.

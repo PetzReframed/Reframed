@@ -1,7 +1,9 @@
 """The game chooser, Petz 5 from the chooser and the Oddballz page, in a browser at a desktop and a phone size.
 
-Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two game cards, side by side on desktop
-and stacked on a phone, without sideways scrolling. The chooser is isolated like the game page
+Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two game cards and the greyed card of
+Babyz, which is not open to players yet, the three in one row on desktop and stacked on a phone, without sideways
+scrolling and with every name inside its card. The greyed card is no link, has no downloads and cannot be focused.
+The chooser is isolated like the game page
 and without a console error. The keyboard reaches both tiles and opens one; on the phone they are tapped. The
 Oddballz tile opens /oddballz/: the page shows no development status, writes its version record to
 its own database (read back here from the browser's IndexedDB), and its link goes back to the chooser. With the
@@ -51,6 +53,13 @@ CHOOSER = """()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.ro
   tiles:[...document.querySelectorAll('a[data-game]')].map(a=>{const tile=a.querySelector('.tile'),img=a.querySelector('img'),style=getComputedStyle(tile);
    return{game:a.dataset.game,href:a.getAttribute('href'),name:a.querySelector('.name').textContent,link:box(a),card:box(a.closest('li')),tile:box(tile),icon:box(img),picture:[img.naturalWidth,img.naturalHeight,img.complete],
     background:style.backgroundColor,rendering:getComputedStyle(img).imageRendering};})};}"""
+# The greyed card (li.soon) and every card's name, which must stay inside its card.
+SOON = """()=>{const box=e=>{const r=e.getBoundingClientRect();return[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)];};
+ const card=document.querySelector('li.soon'),group=card.querySelector('[data-game]'),img=card.querySelector('img');
+ return{game:group.dataset.game,disabled:group.getAttribute('aria-disabled'),focusable:card.querySelectorAll('a,button,input,select,textarea,[href],[tabindex]').length,tabIndex:group.tabIndex,
+  name:card.querySelector('.name').textContent,label:card.querySelector('.soon-label').textContent,card:box(card),picture:[img.naturalWidth,img.naturalHeight,img.complete],
+  filter:getComputedStyle(card.querySelector('.tile')).filter,downloads:card.querySelectorAll('.downloads').length,
+  names:[...document.querySelectorAll('nav .name')].map(e=>{const r=e.getBoundingClientRect(),c=e.closest('li').getBoundingClientRect();return[e.textContent,r.left>=c.left-0.5&&r.right<=c.right+0.5];})};}"""
 FOCUS = "()=>{const a=document.activeElement;return{href:a?.getAttribute('href'),ring:a?getComputedStyle(a).outlineStyle+' '+getComputedStyle(a).outlineWidth:null};}"
 # The Oddballz page before its start button is pressed: no title area (no header strip, name or status line), the mark
 # on the game window that its version record is kept (a failure of the saved data leaves its key instead), the way back
@@ -151,8 +160,13 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
         look = page.evaluate(CHOOSER); width = look['view'][0]
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
-        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz')], look
+        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz Reframed')], look
         assert look['scroll'][0] == width, look
+        soon = page.evaluate(SOON)
+        assert (soon['game'], soon['disabled'], soon['focusable'], soon['tabIndex'], soon['name'], soon['label'], soon['downloads'], soon['filter'], soon['picture']) == (
+            'babyz', 'true', 0, -1, 'Babyz Reframed', 'Coming soon', 0, 'grayscale(1)', [192, 192, True]), soon
+        assert soon['names'] == [['Petz Reframed', True], ['Oddballz Reframed', True], ['Babyz Reframed', True]], soon
+        assert page.get_by_role('group', name='Babyz Reframed Coming soon', exact=True).is_visible()
         assert look['tiles'][0]['background'] != look['tiles'][1]['background'], look
         for t in look['tiles']:
             x, y, w, h = t['tile']
@@ -179,14 +193,15 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert box['height'] >= 44 and 0 <= box['x'] and box['x'] + box['width'] <= width, box
                 hrefs.append(release + file)
         assert page.locator('nav a').count() == len(hrefs)
-        first, second = (t['card'] for t in look['tiles'])
+        first, second, third = (*(t['card'] for t in look['tiles']), soon['card'])
         if touch:
-            assert first[1] + first[3] < second[1] and first[0] == second[0] and first[2] == second[2], look
+            assert first[1] + first[3] < second[1] and second[1] + second[3] < third[1] and first[0] == second[0] == third[0] and first[2] == second[2] == third[2], (look, soon)
         else:
-            assert first[0] + first[2] < second[0] and first[1] == second[1] and abs(first[2] - second[2]) <= 1, look
+            assert first[0] + first[2] < second[0] and second[0] + second[2] < third[0] and first[1] == second[1] == third[1], (look, soon)
+            assert abs(first[2] - second[2]) <= 1 and abs(second[2] - third[2]) <= 1 and 0 <= first[0] and third[0] + third[2] <= width, (look, soon)
         if out: page.screenshot(path=str(out / f'chooser-{size}.png'), full_page=True)
         tiles = page.locator('a[data-game]')
-        result = {'chooser': look}
+        result = {'chooser': look, 'soon': soon}
         if not touch:
             focused = []
             for href in hrefs:
@@ -195,6 +210,10 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert focus == {'href': href, 'ring': 'solid 3px'}, focus
                 focused.append(focus)
             result['keyboard'] = focused
+            # Past the last installer the greyed card takes no focus.
+            page.keyboard.press('Tab')
+            assert page.evaluate("()=>document.activeElement?.closest('li.soon')??null") is None
+            page.locator('#oddballz-linux').focus()
             # Return from the last installer to Oddballz and launch it with Enter.
             for _ in range(3):
                 page.keyboard.press('Shift+Tab')
@@ -333,7 +352,7 @@ def chooser_off(browser, origin, runtime, size):
     try:
         game, played = playing(context, origin, runtime, '/')  # through the site root, which redirects to /petz/
         assert played['title'] == 'Petz Reframed' and played['path'] == ('/petz/?runtime=main' if runtime == 'main' else '/petz/') and played['chooserTiles'] == 0 and played['isolated'] is True, played
-        absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
+        absent = game.evaluate("async()=>{const out={};for(const path of ['/games/','/games/chooser.js','/games/chooser.css','/petz5/','/oddballz/','/oddballz/app.js','/oddballz/storage.js','/oddballz/playpen.js','/oddballz/sound-wave.js','/oddballz/shelf-sound.js','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png','/api/oddballz/bundle/manifest.json','/chooser.js','/chooser.css','/chooser.html','/no-such-address/']){const r=await fetch(path,{cache:'no-store'});out[path]=[r.status,await r.text()];}return out;}")
         assert set(map(tuple, absent.values())) == {(404, '{"error": "Not found"}')}, absent
         stored = game.evaluate(STORED); assert not oddballz(stored['names'] + stored['keys'] + stored['cacheNames']), stored
         return {'petz5': played, 'notServed': sorted(absent)}

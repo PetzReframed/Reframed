@@ -22,6 +22,7 @@
 // with each group that hiding empties, so no separator is orphaned, and with
 // nothing hidden every original separator stays (Go To draws a run of them as one).
 import {createUiAvailability,menuControlKey} from '../shared/ui-availability.js';
+import {adoptionMenuRows} from './native-adoption-pet-menu.js';
 import {createBrowserNativePopupLook} from './browser-native-popup-look.js';
 import {NATIVE_TOY_COLOR_COUNT} from './native-toy-color-menu.js';
 // WinMenu::EndMenu 407ee0 ends with SendMessageA(owner,WM_COMMAND row) or (861,
@@ -35,7 +36,10 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // MF_MOUSESELECT for the pointer | the row's MF_GRAYED/MF_DISABLED/MF_CHECKED, MF_BITMAP, MF_OWNERDRAW, MF_POPUP), the
  // menu holding the row), as the Windows menu loop does (the Editor's 16c5f opens its sliders from it).
  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
- const highlighted=(element,index,mouse)=>{const entry=active;if(!entry?.track||entry.closing)return;const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
+ const highlighted=(element,index,mouse)=>{const entry=active;
+  if(!entry||entry.closing)return;
+  if(!entry.track){if(element===entry.panel&&entry.rows[index]?.children)entry.openChoices(index);return;}
+  const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
  const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
  // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
@@ -55,15 +59,16 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  function hold(panel){panel.tabIndex=-1;panel.focus({preventScroll:true});}
  // The access key: the character after the first single & (&& is a literal &).
  function mnemonic(text){for(let i=0;i<text.length-1;i++)if(text[i]==='&'){if(text[i+1]!=='&')return text[i+1].toUpperCase();i++;}return null;}
- function finish(index=-1){
+ function finish(index=-1,choice=null){
   if(!active||active.closing)return;const entry=active;
   if(entry.track)return finishTrack(entry,typeof index==='object'?index:null);
-  if(index>=0){const row=entry.rows[index];if(!row||row.state&3||row.type&0x800||row.children)return;}
-  entry.closing=true;entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
+  const row=choice??entry.rows[index];
+  if(index>=0&&(!row||row.state&3||row.type&0x800||row.children))return;
+  entry.closing=true;look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
   world.getShlGlobals().flag554=0;
   world.global6587ed=0;world.global6587ec=0;if(world.getCapture())world.releaseCapture();
   active=null; //407f8e clears the live popup only after capture/window cleanup.
-  if(index>=0)sendFinal(entry.hwnd,0x111,entry.rows[index].id,0);
+  if(index>=0)sendFinal(entry.hwnd,0x111,row.id,0);
   else sendFinal(entry.hwnd,0x861,0x84a50000,0);
  }
  function finishTrack(entry,row){
@@ -106,6 +111,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser native popup requires recovered zero popup flags.');
   if(active)return 1;
   const rows=resources.menuItems(menu);if(rows.length===0)return 1;if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
+  const items=adoptionMenuRows(world,rows);
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';
   // 407cc0 hooks the thread's keyboard (WH_KEYBOARD 408bb0): every key press goes to
@@ -114,15 +120,43 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // over every row, wrapping (-1 steps to the last or the first); WM_CHAR 0xd ends it
   // with row +40 unless that row is grayed (MessageBeep(-1), which a browser cannot
   // sound; the menu stays). Any other key is ignored. Nothing is selected at WM_CREATE.
-  const outside=e=>{if(!panel.contains(e.target))finish();},key=e=>{
-   e.stopPropagation();const name=e.key,selected=look.state(panel).selected;
-   if(name==='Escape'||name==='Alt'){e.preventDefault();finish();}
-   else if(name==='ArrowDown'||name==='ArrowUp'){e.preventDefault();let index=selected+(name==='ArrowDown'?1:-1);if(index<0)index=rows.length-1;else if(index>=rows.length)index=0;look.keySelect(panel,index);}
-   else if(name==='Enter'){e.preventDefault();if(!(selected>=0&&rows[selected].state&3))finish(selected);}
-   else unused(e,name);
+  // Pick A Pet uses the custom popup's synchronous command delivery even
+  // when a breed opens a second panel. Only a leaf chooses the preview.
+  function openChoices(index){
+   const state=look.state(panel),row=items[index];
+   if(!row?.children||row.state&3||active?.panel!==panel)return;
+   if(state.subIndex===index)return state.sub;
+   look.select(panel,index);
+   const child=panelAt(0,0,'track');child.dataset.nativeSubmenuPanel='true';
+   for(const choice of row.children){
+    const button=look.row({text:choice.text,state:choice.state});
+    button.dataset.commandId=String(choice.id);
+    button.addEventListener('click',()=>finish(index,choice));child.appendChild(button);
+   }
+   container.appendChild(child);look.cascade(panel,state.rows[index].el,child);look.reveal(child);
+   return child;
+  }
+  const outside=e=>{if(!look.contains(panel,e.target))finish();},key=e=>{
+   e.stopPropagation();const name=e.key,state=look.state(panel),level=state.sub??panel,selected=look.state(level).selected;
+   const options=state.sub?items[state.subIndex].children:items;
+   if(state.sub&&(name==='ArrowLeft'||name==='Escape')){e.preventDefault();look.closeSubmenu(panel);look.keySelect(panel,state.selected);}
+   else if(name==='Escape'||name==='Alt'){e.preventDefault();finish();}
+   else if(name==='ArrowDown'||name==='ArrowUp'){e.preventDefault();let index=selected+(name==='ArrowDown'?1:-1);if(index<0)index=options.length-1;else if(index>=options.length)index=0;look.keySelect(level,index);}
+   else if((name==='ArrowRight'||name==='Enter'||name===' ')&&options[selected]?.children){
+    e.preventDefault();const child=openChoices(selected);if(child)look.keySelect(child,0);
+   }else if(name==='Enter'||(state.sub&&name===' ')){
+    e.preventDefault();
+    if(state.sub){if(selected>=0)finish(state.subIndex,options[selected]);}
+    else finish(selected);
+   }else unused(e,name);
   };
-  active={panel,rows,hwnd,outside,key};
-  rows.forEach((row,index)=>{if(row.type&0x800){panel.appendChild(look.separator());return;}const button=rowButton(row);button.dataset.commandId=String(row.id);button.addEventListener('click',()=>finish(index));panel.appendChild(button);});
+  active={panel,rows:items,hwnd,outside,key,openChoices};
+  items.forEach((row,index)=>{
+   if(row.type&0x800){panel.appendChild(look.separator());return;}
+   const button=rowButton(row);button.dataset.commandId=String(row.id);
+   if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=row.text;}
+   button.addEventListener('click',()=>row.children?openChoices(index):finish(index));panel.appendChild(button);
+  });
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);look.reveal(panel);hold(panel);return 1;
  }
  function trackPopupMenu(menu,flags,x,y,reserved,hwnd,rect){

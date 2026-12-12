@@ -100,6 +100,7 @@ def run(browser,origin,runtime,out,fallback=False):
         wait=lambda n:poll('t=>entryModule.applicationSession.snapshot().application.tick>=t',tick()+n,timeout=90)
         state=lambda:native(page,STATE)
         wait(20);baseline=state();save('baseline',state=baseline)
+        # Non-default skins add twelve fitted toolbar frames to the original 47.
         assert baseline['frameCount']==47 and baseline['size']==1
         def picker():
             page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
@@ -142,7 +143,7 @@ def run(browser,origin,runtime,out,fallback=False):
                 invalid=state();preserved(invalid);save('invalid-rejected',filename=name,warning=actual,state=invalid)
             choose(good,'distinctive-skin.bmp');wait(5)
             selected=state();save('selected',state=selected)
-            assert selected['path'].lower()=='c:\\uploads\\distinctive-skin.bmp' and selected['sample']==COLOR and selected['frames']!=baseline['frames'] and selected['frameCount']==47
+            assert selected['path'].lower()=='c:\\uploads\\distinctive-skin.bmp' and selected['sample']==COLOR and selected['frames']!=baseline['frames'] and selected['frameCount']==59
             # The upload is stored once it is packed (browser-native-upload-storage.js), a moment after the game has it.
             until=time.monotonic()+120
             while not any(r['path']==selected['path'] and r['size']==len(good) for r in page.evaluate(STORED)):assert time.monotonic()<until,page.evaluate(STORED);page.wait_for_timeout(200)
@@ -174,7 +175,7 @@ def run(browser,origin,runtime,out,fallback=False):
         assert selected['path']!=baseline['path'] and selected['path']=='C:\\Petz\\Skinz\\distinctive-skin.bmp'
         assert selected['sample']==COLOR and selected['sample']!=baseline['sample']
         assert selected['frames']!=baseline['frames'] and selected['film']!=baseline['film']
-        assert selected['frameCount']==47 and selected['center']==baseline['center'] and selected['size']==baseline['size']
+        assert selected['frameCount']==59 and selected['center']==baseline['center'] and selected['size']==baseline['size']
         assert selected['stack']=={'frames':0,'bytes':0} and not selected['modal']
         assert any(r['path']==selected['path'] and r['size']==len(good) and r['folder']=='skinz' for r in page.evaluate(LOCAL)) and page.evaluate(STORED)==[]
         page.screenshot(path=str(out/'selected.png'))

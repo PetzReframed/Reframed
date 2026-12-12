@@ -1,6 +1,6 @@
 import {
   transformNativeActorPoint, validateNativeActorRotations, validateNativeCoordinateTransforms,
-} from "./texture-orientation.js";
+} from "../shared/texture-orientation.js";
 
 // Point-only projection of native-initial-frame-sizing's active-ball path:
 // signed axis scale -> auxiliary -> primary rotation -> signed-short store.

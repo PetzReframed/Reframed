@@ -64,7 +64,7 @@
 //     game's own sentence for the finished download, or none}).
 //   - opened(folder): the row chosen when a folder is opened (default none); pending(): changes wait for a reload;
 //     usage(): the usage line.
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {LocalFileError} from './browser-local-files-core.js';
@@ -73,7 +73,7 @@ export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
 // A size as the window says it: KB below 1 MiB (at least 1 for a file, which is never empty), MB with one decimal below
 // 1 GiB, and GB with one decimal from there, which no file comes near and a browser's quota does.
 export const localFilesSize=(t,n)=>n<MiB?t('localFiles.size.kb',{size:n>0?Math.max(1,Math.round(n/1024)):0}):n<GiB?t('localFiles.size.mb',{size:(n/MiB).toFixed(1)}):t('localFiles.size.gb',{size:(n/GiB).toFixed(1)});
-export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createLocalFilesWindow({container,folders:listed=[],bounds,openStore,download=null,tool=null,folderActions=[],topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
@@ -100,6 +100,10 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click()),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
   fileInput.addEventListener('change',()=>{const files=[...(fileInput.files??[])];fileInput.value='';if(files.length&&alive())void add(files);});
   const toolbar=row(uploadButton,downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
+  const folderButtons=folderActions.map(action=>{
+   const control=button(action.label,()=>action.open(control),()=>p.folder===action.folder&&(!action.allowed||action.allowed()));
+   toolbar.append(control);return control;
+  });
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
   // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
   // show() leaves one of them visible. lines(): a fixed number of text lines, scrolling inside.
@@ -147,16 +151,16 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   lines(results,4);usage.dataset.localFilesUsage='true';Object.assign(usage.style,{margin:'6px 0 0',color:'#404040'});lines(usage,2);
   const below=summary?.(doc)??null;if(below)below.dataset.localFilesSummary='true'; //the game's own place below the usage line
   // Reload game, at the left: always there in a game that has it; while it cannot be pressed, its reason stands
-  // beside it. A game without it has no footer. The caption's X and Escape close the window.
+  // beside it. Both games have Close and Help at the right.
   const footer=node('div'),reloadButton=reloads?button(t('localFiles.action.reload'),()=>reload(),()=>reloadWhy()===''):null,reloadReason=node('span');reloadReason.dataset.localFilesReloadReason='true';
   if(reloadButton){reloadButton.dataset.localFilesReload='true';reloadReason.id='local-files-reload-reason';reloadButton.setAttribute('aria-describedby',reloadReason.id);}
-  Object.assign(reloadReason.style,{flex:'1 1 auto',minWidth:'0',color:'#404040',overflowWrap:'anywhere'});Object.assign(footer.style,{display:'flex',flexWrap:'nowrap',alignItems:'center',gap:'6px',marginTop:'10px'});if(reloadButton)footer.append(reloadButton,reloadReason);
+  Object.assign(reloadReason.style,{flex:'1 1 auto',minWidth:'0',color:'#404040',overflowWrap:'anywhere'});if(reloadButton)footer.append(reloadButton,reloadReason);
   const intro=node('p',t(introKey));Object.assign(intro.style,{margin:'0',alignSelf:'center'});const top=stack(intro,banner);top.style.margin='0 0 6px';panes.append(question,renameRow);
   // A game's own control on the first line stands at its right end; the line's text takes the rest and wraps.
   const above=topTool?.(doc)??null;let first=top;if(above){first=row(top,above);first.dataset.localFilesTop='true';first.style.margin='0 0 6px';Object.assign(top.style,{margin:'0',flex:'1 1 200px'});above.style.marginLeft='auto';}
   // A taller window (its size grip, browser-window-resize.js) gives the two lists its room; the footer stays at the bottom.
-  folders.dataset.windowGrow=list.dataset.windowGrow=footer.dataset.windowFooter='true';
-  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]),...(reloadButton?[footer]:[]));
+  folders.dataset.windowGrow=list.dataset.windowGrow='true';
+  body.append(first,toolbar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]),classicOptionsFooter(doc,t,{row:footer,keep:close,hint:'localFiles.help'}));
   overlay.addEventListener('keydown',e=>{e.stopPropagation();
    if(e.key==='Escape'){e.preventDefault();if(p.question&&!p.busy)answer(false);else if(p.renaming){p.renaming=null;render();focusList();}else close();return;}
    if(e.key==='Tab'){const elements=[...dialog.querySelectorAll('button,input,select,textarea,[tabindex="0"]')].filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&view.getComputedStyle(x).visibility!=='hidden');if(!elements.length){e.preventDefault();dialog.focus();return;}const first=elements[0],last=elements.at(-1);if(e.shiftKey&&(doc.activeElement===first||doc.activeElement===dialog)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(doc.activeElement===last||doc.activeElement===dialog)){e.preventDefault();first.focus();}}});
@@ -232,6 +236,7 @@ export function createLocalFilesWindow({container,folders:listed=[],bounds,openS
   async function save(){const entry=chosen();if(!entry?.key||typeof download!=='function'||hooks.downloads?.(p.folder)===false)return;await run(async()=>{const file=await hooks.read(entry);if(!file)throw new LocalFileError('missing');download({name:file.name,bytes:file.bytes});return file.done??t('localFiles.done.downloaded',{name:file.name});});if(alive())focusList();}
   function render(){
    if(!alive())return;
+   folderButtons.forEach((control,i)=>{control.hidden=p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),rows=hooks.entries(p.folder);
    if(!rows.some(e=>e.id===p.chosen))p.chosen=null;
    const listTop=p.scrollTo?.list??list.scrollTop,foldersTop=p.scrollTo?.folders??folders.scrollTop; //scrollTo: where a reopened window's lists were

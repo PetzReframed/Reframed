@@ -253,7 +253,8 @@ and `espinfo.inf` fields, which is not the removed manifest key).
 | `web/oddballz/` | The Oddballz page: `index.html`, `app.js`, `storage.js` (everything Oddballz keeps in a browser), `art.js` (palette, colour look-up, filmstrip and bitmap readers), `playpen.js` (the stage, its size and its drawing), `bundle.js` (the bundle's loader), `lnz.js` (a creature's LNZ as the program reads it), `ballz.js` (version 11 animations, the turning tables, the pose of a frame), `shape.js` (the shape an animation is given when it loads), `draw.js` (the order of a frame's balls, their shades, the frame with its lines and pupils), `raster.js` (the span tables, a ball, a line), `texture.js` (a ball's texture), `script.js` (script libraries and the script interpreter), `creature.js` (the creature as its scripts move it: its BallState, frames, poses, rectangle, the brain's stand-in), `style.css`, `content/status.json`, `icons/` |
 | `tools/oddballz/assets/bundle.py` | `python -m tools.oddballz.assets bundle`: what the page loads, written from the tree |
 | `build/resources/oddballz/bundle/` | The bundle (generated, ignored by Git) |
-| `tools/oddballz/make_site_icons.py` | Writes `web/oddballz/icons/` from the game's icon in the tree |
+| `tools/oddballz/make_site_icons.py` | Writes `web/oddballz/icons/` from the game's icon in the tree, in the frame of Petz Reframed's site icon |
+| `tools/babyz/make_site_icons.py` | Writes `web/babyz/icons/`, the picture of Babyz's card on the game chooser, from the icon of `Babyz.exe` in the installation `BABYZ_GAME_DIR` names, with the functions of the Oddballz tool; the written files are the icon's tracked form, as Babyz has no tracked asset tree |
 
 ## The disk
 

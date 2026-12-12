@@ -893,7 +893,7 @@ with them. The first time a player turns Voice Commands on, the recognizer worke
 model and the pronouncing dictionary (16 files, 75.8 MB; 38.5 MB on the wire with brotli) from the server's
 `/voice/` folder ([what the server offers](../../setup/docker.md#voice-files)) and keeps them in the browser, in the Cache
 Storage cache `petz-voice-engine-v1`
-([`browser-voice-engine-store.js`](../../../web/petz/browser-voice-engine-store.js)).
+([`browser-voice-engine-store.js`](../../../web/shared/browser-voice-engine-store.js)).
 
 - **Checked before kept.** `/api/voice-engine` lists each file with its size and SHA-256
   (`server/petz/voice_engine_files.py`, part of the server's code). A file is written to the cache only after its bytes

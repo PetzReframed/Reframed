@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
 import { bindBabyPicking, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
@@ -49,6 +50,8 @@ class FakeNode {
   descendants() { return this.children.flatMap(child => [child, ...child.descendants()]); }
   matches(selector) {
     return selector.split(",").some(part => {
+      const compound = /^(\.[\w-]+)(\[.+\])$/.exec(part.trim());
+      if (compound) return this.matches(compound[1]) && this.matches(compound[2]);
       const data = /^\[data-([\w-]+)(?:="([^"]*)")?\]$/.exec(part.trim());
       if (data) {
         const key = data[1].replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
@@ -65,22 +68,39 @@ class FakeNode {
     return null;
   }
   setPointerCapture(pointerId) { this.captured = pointerId; }
+  cloneNode(deep) {
+    return new FakeNode(this.tagName, {id: this.id, dataset: this.dataset, attributes: this.attributes,
+                                       children: deep ? this.children.map(child => child.cloneNode(true)) : []});
+  }
+  append(child) {
+    this.children.push(child);
+    child.parent = this;
+  }
+  after(node) {
+    this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, node);
+    node.parent = this.parent;
+  }
 }
 
 const image = (dataset, [x, y, width, height], display) =>
   new FakeNode("image", {dataset, attributes: {x, y, width, height, ...(display ? {display} : {})}});
 
-// An authored Kitchen: a food closet whose door spans (400, 20)-(540, 120) with two slots, the Spoon in slot 0 and a
-// Sponge in slot 1, a jar of capacity 3 out of the refrigerator and the Spoon, held at its ball 0, dipping with ball 18
-// at (0, 10) of its own coordinates. Every frame of the jar starts hidden, as on the page.
-function kitchen() {
-  const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", takes: "spoon"}});
-  const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1"}});
+// An authored Kitchen: a food closet whose door spans (400, 20)-(540, 120) with three slots, the Spoon in slot 0, a
+// Sponge in slot 1 and a Peas Food Jar in slot 2, which takes the Spoon and both jars back over the same rectangle, a
+// jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
+// with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
+// localStorage is the browser's storage the page keeps its foods in, if any.
+function kitchen(localStorage = undefined) {
+  const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
+  const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
+  const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
+                                                takes: "peas-food-jar"}});
   const contents = new FakeNode("g", {dataset: {closetShown: "open"}, attributes: {display: "none"},
-                                      children: [spoonItem, spongeItem]});
-  const closet = new FakeNode("svg", {id: "kitchen-closet", dataset: {
+                                      children: [spoonItem, spongeItem, peasItem]});
+  const closet = new FakeNode("svg", {id: "kitchen-closet", attributes: {class: "closet-contents"}, dataset: {
     open: "false", opening: "400,20,540,120", closing: "400,20,415,120;498,20,505,120;530,20,540,120",
-    slots: "420,30,460,70;460,30,497,70"}, children: [contents]});
+    slots: "420,30,460,70;460,30,497,70;420,75,460,110", keeps: "banana-food-jar,peas-food-jar,spoon",
+    drop: "400,20,540,120"}, children: [contents]});
   const shut = new FakeNode("img", {dataset: {closetShown: "shut"}});
   const opened = new FakeNode("img", {dataset: {closetShown: "open"}});
   opened.hidden = true;
@@ -88,13 +108,24 @@ function kitchen() {
                      image({foodFrame: "resting-1"}, [0, 4, 20, 26], "none"), image({foodFrame: "grabbed"}, [0, 0, 20, 30], "none"),
                      image({foodFrame: "grabbed-1"}, [0, 4, 20, 26], "none")];
   const jarHit = new FakeNode("rect", {attributes: {x: "0", y: "0", width: "20", height: "30"}});
-  const jar = new FakeNode("g", {id: "banana-food-jar", dataset: {holdMagic: "10,15", flavor: "0", capacity: "3", taken: "0"},
+  const jar = new FakeNode("g", {id: "banana-food-jar", dataset: {holdMagic: "10,15", flavor: "0", capacity: "3", taken: "0",
+                                                                  foodKind: "banana-food-jar"},
                                  attributes: {transform: "translate(100 170)"}, children: [jarHit, ...jarFrames]});
   const stored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "0", food: "banana-food-jar",
                                               places: "[[0,0,0]]"}, attributes: {display: "none"}});
+  const shelves = new FakeNode("g", {dataset: {fridgeShown: "open"}, attributes: {display: "none"}, children: [stored]});
   const fridge = new FakeNode("svg", {id: "kitchen-fridge", dataset: {open: "false", container: "0,0,1,1",
                                                                        opening: "0,0,1,1", closing: "", slots: "0,0,1,1"},
-                                      children: [stored]});
+                                      children: [shelves]});
+  // The model of the Peas Food Jar: hidden, with its stored frames beside it.
+  const peasFrames = ["grabbed", "dropped", "resting"].map(foodFrame => image({foodFrame}, [0, 0, 20, 30], "none"));
+  const peas = new FakeNode("g", {id: "peas-food-jar", dataset: {holdMagic: "10,15", flavor: "0", capacity: "10", taken: "0",
+                                                                 foodKind: "peas-food-jar", foodModel: ""},
+                                  attributes: {display: "none", transform: "translate(0 0)"},
+                                  children: [new FakeNode("rect", {attributes: {x: "0", y: "0", width: "20", height: "30"}}),
+                                             ...peasFrames]});
+  const peasStored = new FakeNode("g", {dataset: {food: "peas-food-jar", places: "[[0,0,0]]"}, attributes: {display: "none"}});
+  const model = new FakeNode("svg", {attributes: {class: "movable-toy"}, children: [peas, peasStored]});
   const poses = ["empty", "bitten", "full-banana-food-jar"].map((spoonPose, index) =>
     new FakeNode("g", {dataset: {spoonPose}, attributes: index ? {display: "none"} : {}}));
   const spoonHit = new FakeNode("rect", {attributes: {x: "-5", y: "-10", width: "10", height: "30"}});
@@ -110,24 +141,29 @@ function kitchen() {
   spoon.ownerSVGElement = room;
   // The floor lies at y 250 under every column.
   const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {roomFloors: "250,250,250", floorCell: "200"}});
-  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room]});
+  const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room, model]});
   const doc = new FakeNode("document", {children: [scene]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const timers = [];
   const clock = {
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
+    localStorage,
   };
   const events = [];
   for (const type of ["babyz-closet-take", "babyz-food-dip"]) doc.addEventListener(type, event => events.push([type, event.detail]));
+  let refills = 0;
+  doc.addEventListener("babyz-closet-refill", () => refills++);
   bindKitchenCloset(doc, clock);
   bindKitchenFridge(doc, clock);
   bindSpoon(doc, clock);
+  bindClosetDrops(doc);
   const pointer = (type, [clientX, clientY], target) =>
     ({type, clientX, clientY, target, timeStamp: 0, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   const at = (node, type, point) => node.dispatchEvent(pointer(type, point, node));
   return {
-    doc, closet, contents, spoonItem, spongeItem, shut, opened, jar, jarFrames, spoon, spoonHit, poses, scene, timers, events,
+    doc, closet, contents, spoonItem, spongeItem, peasItem, shut, opened, jar, jarFrames, peas, shelves, spoon, spoonHit,
+    poses, scene, timers, events, refills: () => refills,
     press: point => at(scene, "pointerdown", point),
     pressJar: point => at(jar, "pointerdown", point),
     releaseJar: point => at(jar, "pointerup", point),
@@ -176,14 +212,39 @@ test("the hand takes a new, empty Spoon from its slot, which stays empty for 14 
   // The slot draws its toy again after 14 updates, which the spoon's own updates run beside.
   for (let update = 1; update < TAKEN_UPDATES; update++) k.tick();
   assert.equal(k.spoonItem.getAttribute("display"), "none");
+  // The update that finds the count at 1 plays the closet's sound and draws the toy again.
+  assert.equal(k.refills(), 0);
   k.tick();
   assert.equal(k.spoonItem.getAttribute("display"), null);
+  assert.equal(k.refills(), 1);
   // Released, the spoon falls to the floor: its draw rectangle's bottom, 20, goes to 251.
   k.move([300, 100]);
   k.release([300, 100]);
   assert.equal(k.spoon.getAttribute("transform"), "translate(300 231)");
   assert.equal(k.scene.dataset.heldToy, undefined);
   assert.deepEqual(k.timers, []);
+});
+
+test("a gentle release over the open food closet puts the spoon back, a fast one lets it fall", () => {
+  const k = kitchen();
+  // Shut, the closet takes nothing back.
+  assert.equal(closetTaking(k.scene, "spoon", [430, 50]), null);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  // Fast: 81 from where the hand was at the last update, so the spoon falls.
+  k.move([480, 100]);
+  k.release([480, 100]);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(480 231)");
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.press([425, 40]);
+  // Gentle, with the draw point (430, 50), the middle of (425, 35)-(435, 65), inside the open closet.
+  k.move([430, 45]);
+  k.release([430, 45]);
+  assert.deepEqual([k.spoon.getAttribute("display"), k.scene.dataset.heldToy], ["none", undefined]);
+  // The slot gives a new Spoon again.
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.press([425, 40]);
+  assert.deepEqual([k.spoon.getAttribute("display"), k.scene.dataset.heldToy], [null, "spoon"]);
 });
 
 test("the spoon dips into the food on the floor, takes its portions and loses a full spoonful", () => {
@@ -254,6 +315,105 @@ test("a food carried with portions taken shows the grabbed group of its level", 
   assert.equal(k.jarFrame(), "grabbed-1");
 });
 
+test("the food closet gives a new food, and a gentle release over the open closet puts a food away", () => {
+  const k = kitchen();
+  const sounds = [];
+  for (const type of ["babyz-fridge-food-pickup", "babyz-fridge-food-drop"]) {
+    k.doc.addEventListener(type, event => sounds.push([type.replace("babyz-fridge-food-", ""), event.detail.food]));
+  }
+  const on = (node, type, [clientX, clientY], timeStamp) =>
+    node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
+                        bubbles: true});
+  const shownFrames = node => node.descendants().filter(child => child.dataset.foodFrame &&
+                                                                 child.getAttribute("display") === null)
+    .map(child => child.dataset.foodFrame);
+  k.press([520, 110]);
+  // Slot 2 gives a copy of the model in the hand, held at its hold magic (10, 15), with its pickup and Grabbed0.
+  k.press([425, 80]);
+  const copy = k.doc.getElementById("peas-food-jar-closet-1");
+  assert.deepEqual([copy.getAttribute("display"), copy.dataset.foodModel, copy.dataset.held, k.scene.dataset.heldToy],
+                   [null, undefined, "true", "peas-food-jar-closet-1"]);
+  assert.equal(copy.getAttribute("transform"), "translate(415 65)");
+  assert.deepEqual(shownFrames(copy), ["grabbed"]);
+  assert.deepEqual(sounds, [["pickup", "peas-food-jar"]]);
+  assert.equal(k.peasItem.getAttribute("display"), "none");
+  // The model stays hidden, and the copy's stored frames wait hidden on the refrigerator's shelves.
+  assert.deepEqual([k.peas.getAttribute("display"), k.peas.dataset.held], ["none", undefined]);
+  const stored = k.shelves.children.at(-1);
+  assert.deepEqual([stored.dataset.food, stored.dataset.stored, stored.dataset.slot, stored.getAttribute("display")],
+                   ["peas-food-jar-closet-1", undefined, undefined, "none"]);
+  // A fast release lets it fall to the floor at y 250, without the drop sound.
+  on(copy, "pointermove", [300, 100], 0);
+  on(copy, "pointerup", [300, 100], 0);
+  assert.equal(copy.getAttribute("transform"), "translate(290 221)");
+  k.tick();
+  k.tick();
+  assert.deepEqual(shownFrames(copy), ["resting"]);
+  assert.equal(sounds.length, 1);
+  // Taken from the floor and released gently with its draw point (430, 85) inside the open closet, it goes away with
+  // its drop sound.
+  on(copy, "pointerdown", [300, 236], 1000);
+  on(copy, "pointermove", [430, 85], 1100);
+  on(copy, "pointerup", [431, 86], 1130);
+  assert.deepEqual([copy.getAttribute("display"), copy.dataset.putAway, k.scene.dataset.heldToy], ["none", "", undefined]);
+  assert.deepEqual(sounds.at(-1), ["drop", "peas-food-jar"]);
+  // Once the slot gives its toy again, it gives that food anew, with nothing taken from it.
+  for (let update = 0; update < TAKEN_UPDATES; update++) k.tick();
+  assert.equal(k.peasItem.getAttribute("display"), null);
+  copy.dataset.taken = "4";
+  k.press([425, 80]);
+  assert.equal(k.doc.getElementById("peas-food-jar-closet-2"), null);
+  assert.deepEqual([copy.getAttribute("display"), copy.dataset.putAway, copy.dataset.taken, k.scene.dataset.heldToy],
+                   [null, undefined, "0", "peas-food-jar-closet-1"]);
+  // A cancelled hold puts it back in the closet.
+  on(copy, "pointercancel", [0, 0], 1200);
+  assert.deepEqual([copy.getAttribute("display"), copy.dataset.putAway, k.scene.dataset.heldToy], ["none", "", undefined]);
+  // The refrigerator's own jar goes into the closet the same way.
+  on(k.jar, "pointerdown", [110, 185], 2000);
+  on(k.jar, "pointermove", [430, 85], 2100);
+  on(k.jar, "pointerup", [430, 86], 2130);
+  assert.deepEqual([k.jar.getAttribute("display"), k.jar.dataset.putAway], ["none", ""]);
+  assert.deepEqual(sounds.at(-1), ["drop", "banana-food-jar"]);
+});
+
+test("a reload brings back a food the closet gave where it rests, until it goes back in the closet", () => {
+  const records = new Map();
+  const localStorage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))};
+  const on = (node, type, [clientX, clientY], timeStamp) =>
+    node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
+                        bubbles: true});
+  const kept = id => JSON.parse(records.get("babyz:Kitchen:foods")).find(entry => entry.id === id);
+  let k = kitchen(localStorage);
+  k.press([520, 110]);
+  k.press([425, 80]);
+  // Held, the copy is not kept yet. Released fast, it falls to translate(290 221): its rectangle (0, 0)-(20, 30)
+  // lies at (290, 221)-(310, 251).
+  assert.equal(records.size, 0);
+  let copy = k.doc.getElementById("peas-food-jar-closet-1");
+  on(copy, "pointermove", [300, 100], 0);
+  on(copy, "pointerup", [300, 100], 0);
+  assert.deepEqual(kept("peas-food-jar-closet-1"), {id: "peas-food-jar-closet-1", rect: [290, 221, 310, 251]});
+  // A reload copies the model again under the same id, at rest there with nothing taken from it, and its stored
+  // frames wait hidden on the shelves.
+  k = kitchen(localStorage);
+  copy = k.doc.getElementById("peas-food-jar-closet-1");
+  assert.deepEqual([copy.getAttribute("display"), copy.getAttribute("transform"), copy.dataset.foodModel, copy.dataset.taken],
+                   [null, "translate(290 221)", undefined, "0"]);
+  assert.deepEqual(copy.children.filter(child => child.dataset.foodFrame && child.getAttribute("display") === null)
+    .map(child => child.dataset.foodFrame), ["resting"]);
+  assert.equal(k.shelves.children.at(-1).dataset.food, "peas-food-jar-closet-1");
+  assert.equal(k.shelves.children.at(-1).getAttribute("display"), "none");
+  assert.equal(k.peas.getAttribute("display"), "none");
+  // Put back in the open closet, it is gone: the next reload leaves it out.
+  k.press([520, 110]);
+  on(copy, "pointerdown", [300, 236], 1000);
+  on(copy, "pointermove", [430, 85], 1100);
+  on(copy, "pointerup", [431, 86], 1130);
+  assert.equal(kept("peas-food-jar-closet-1"), undefined);
+  k = kitchen(localStorage);
+  assert.equal(k.doc.getElementById("peas-food-jar-closet-1"), null);
+});
+
 // The seated baby of kitchen-feeding.test.mjs, with the spoon's bite group and layered actions.
 const GROUPS = {
   "chair-drop-": [3, "6,42", "chair-lift-"], "chair-sit-": [2, "42,42", "chair-lift-"],
@@ -278,10 +438,18 @@ function seatedBaby({words = [], fullness} = {}) {
   nodes["layered-bite"] = layer(0, [[0, "2430,2431"], [0, "2420"]]);
   nodes["layered-chew"] = layer(3, [[1, "2400"]]);
   nodes["layered-swallow"] = layer(2, [[0, "2440"]]);
+  nodes["layered-hand-bite"] = layer(0, [[0, "2420"]]);
   // The spoon: ball 4 lies 4 above its translation and its draw rectangle is centred on it.
   const spoon = {id: "spoon", transform: "translate(0 0)", dataset: {mouthBall: "0,-4", drawRect: "-5,-10,5,10", food: ""},
                  getAttribute() { return this.transform; }};
   nodes.spoon = spoon;
+  // A cracker from the Cracker Box: edible, of flavor -1, its resting frame (-5, -3)-(5, 3) about its translation.
+  const frameOf = {x: -5, y: -3, width: 10, height: 6};
+  const cracker = {id: "kitchen-cracker-1-closet-1", transform: "translate(0 0)",
+                   dataset: {toyKind: "cracker", edible: "100", flavor: "-1"},
+                   getAttribute(name) { return name === "transform" ? this.transform : null; },
+                   querySelectorAll: () => [{getAttribute: name => frameOf[name] ?? null}]};
+  nodes[cracker.id] = cracker;
   if (fullness !== undefined) nodes["baby-care"] = {dataset: {fullness: String(fullness)}};
   const screen = (left, top) => () => ({inverse: () => ({left, top})});
   const room = {
@@ -302,11 +470,12 @@ function seatedBaby({words = [], fullness} = {}) {
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, spoon, timers, words, events: []};
-  // The spoon module's part: the bite empties the spoon.
+  const baby = {room, scene, spoon, cracker, timers, words, events: []};
+  // The spoon module's part: the bite empties the spoon. The movable toy module's: an eaten treat leaves the hand.
   const onFeeding = (type, detail) => {
     baby.events.push([type, detail]);
     if (type === "spoon-bite") spoon.dataset.food = "";
+    if (type === "treat-eaten") delete scene.dataset.heldToy;
   };
   bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -328,6 +497,11 @@ function seatedBaby({words = [], fullness} = {}) {
     scene.dataset.heldToy = "spoon";
     spoon.transform = `translate(${point[0]} ${point[1] + 4})`;
     spoon.dataset.hand = `${point[0]},${point[1] + 4}`;
+  };
+  // The hand holds the cracker with its draw point at (x, y).
+  baby.feed = ([x, y]) => {
+    scene.dataset.heldToy = cracker.id;
+    cracker.transform = `translate(${x} ${y})`;
   };
   baby.of = type => baby.events.filter(([name]) => name === type).map(([, detail]) => detail);
   // Seat the baby: four updates show action 433's last frame on the seat, with its mouth at (150, 85).
@@ -371,6 +545,33 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
   assert.equal(baby.of("spoon-restore").length, 1);
+});
+
+test("a cracker held at the seated baby's mouth is bitten from the hand, leaves it and is swallowed as one meal", () => {
+  // The draws of the spoonful's test: state 25's, the chew count, the eyes, the repeats of action 433 and four chews,
+  // one at the completed action with the look's word before it.
+  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  baby.feed([150, 85]);
+  // The 7th update offers the cracker, edible 100, and state 25 ends after its third update.
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(baby.tick(), "chair-sit-1");
+  // State 23 measures from the cracker's draw point, 0 from the mouth, opens the mouth and bites at once: layered
+  // action 344 plays the chomp, and the cracker is deleted from the hand. The baby plays action 443, then 433 twice.
+  assert.equal(baby.tick(), "spoon-bite-0");
+  assert.deepEqual(baby.events, [["script-sound", "2420"], ["treat-eaten", {toy: "kitchen-cracker-1-closet-1"}]]);
+  assert.equal(baby.scene.dataset.heldToy, undefined);
+  assert.equal(baby.tick(), "spoon-bite-1");
+  assert.deepEqual(["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"].map(() => baby.tick()),
+                   ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]);
+  assert.deepEqual(baby.of("meal"), []);
+  // The last chew swallows the Food Blob, which took the cracker's flavor, -1.
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
+  assert.deepEqual(baby.words, []);
+  // With no spoon nothing is restored, and the empty hand offers nothing more.
+  baby.words.push(...Array(8).fill(0));
+  for (let update = 0; update < 8; update++) baby.tick();
+  assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
 });
 
 test("an open mouth with no spoon offered ends state 23 at the completed action", () => {

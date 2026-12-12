@@ -1,3 +1,4 @@
+import {withAdoptionVariant} from './native-adoption-variants.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeLoadInfoRows,nativeLoadInfoStorage,createNativeBreedLoadInfo,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -22,7 +23,7 @@ export function createNativeAdoptionPetInsertion(world){
   if(known(table)){if(slot===0x468)return call('initializeNativeBreedNormal',actor,...args);if(slot===0x8c8)return createNativePetActionMapping(world).invoke(actor,table,slot,...args);}
   return call('invokeUnknownNativeAdoptionInsertionVirtual',actor,table,slot,...args);
  }
- function insert(actor,id,playAction,showErrors){
+ function insert(actor,id,playAction,showErrors,variant=null){
   const h=nativeRuntimeMemoryFor(actor),s=actor.execution;if(!h||!isNativeAdoptionSpriteTable(s?.field0))fail('canonical actual adoption sprite');
   const bytes=call('getNativeAdoptionPetInsertionStackBytes',0x530);if(!(bytes instanceof Uint8Array)||bytes.length!==0x530)fail('1328 automatic bytes');const raw=h.registerStackStorage(bytes),descriptor=nativeLoadInfoStorage(h.bytes(raw,0,0x430));
   createNativeBreedLoadInfo(world).construct(descriptor,-1,null);virtual(actor,0x4c,1);
@@ -42,8 +43,8 @@ export function createNativeAdoptionPetInsertion(world){
   const selected=()=>s['field'+(0x3ce4+(s.field3d04<<4)).toString(16)].fieldc;
   const admitted=selected();
   if(!nil(admitted)){
-   if(world.nativeBunnyLooks?.withAdoption)world.nativeBunnyLooks.withAdoption(()=>virtual(admitted,0x468,descriptor,Number(!low(playAction))));
-   else virtual(admitted,0x468,descriptor,Number(!low(playAction)));
+   const initialize=()=>virtual(admitted,0x468,descriptor,Number(!low(playAction)));
+   withAdoptionVariant(admitted,variant,()=>world.nativeBunnyLooks?.withAdoption?world.nativeBunnyLooks.withAdoption(initialize):initialize());
    const live=selected();live.execution.field39a8|=0x200;
    if(low(playAction))virtual(selected(),0x8c8,0x265,1,2);
    s.field3d04=-1;h.releaseStackStorage(raw);return true;

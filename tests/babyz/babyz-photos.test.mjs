@@ -1,0 +1,242 @@
+// The Babyz photos (web/babyz/photos.mjs): the gallery in Babyz's own database, its numbering, the Picture Gallery
+// button, the photos Back Up and Restore carry (backup.mjs, backup version 2) and the reset that removes them
+// (storage.mjs). The database is a model of IndexedDB with names (tests/shared/shared-tab-idb-model.mjs for each), and
+// the JPEG XL codec runs in Node without its worker (babyz/photos-and-baby-book.md, babyz/storage.md).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {exportBabyzBackup, restoreBabyzBackup} from "../../web/babyz/backup.mjs";
+import {BABYZ_PHOTO_LIMIT, babyzPhotoStore, bindBabyzPhotoLibrary, createBabyzPhotoGallery} from "../../web/babyz/photos.mjs";
+import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
+import {BABYZ_GALLERY_DATABASE, babyzEntries, keepBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {ODDBALLZ_GALLERY_DATABASE} from "../../web/oddballz/storage.js";
+import {createBackupArchiveWriter} from "../../web/shared/browser-file-backup.js";
+import * as gameGallery from "../../web/shared/browser-game-photo-gallery.js";
+import * as nativePhotos from "../../web/shared/browser-native-photo-storage.js";
+import {bindBrowserPhotoLibrary} from "../../web/shared/browser-photo-library.js";
+import {browserPictureGalleryBmp} from "../../web/shared/browser-picture-gallery.js";
+import {createBrowserPictureKeeper} from "../../web/shared/browser-picture-keep.js";
+import {loadBrowserPictureJxl} from "../../web/shared/browser-picture-jxl.js";
+import {encodePhotoPng} from "../../web/shared/browser-photo-encoding.js";
+import {sharedIndexedDB} from "../shared/shared-tab-idb-model.mjs";
+import {unzipSync} from "../../web/vendor/fflate.js";
+import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
+
+const keeper = createBrowserPictureKeeper({Worker: null, quiet: 0});
+const OTHERS = [["petz-port.language", "en"], ["oddballz.sound-output", "{}"]];
+const capture = rgba => encodePhotoPng(browserPictureGalleryBmp(2, 1, rgba).subarray(14));
+const RED = capture(Uint8Array.of(255, 0, 0, 255, 0, 0, 255, 255)), BLUE = capture(Uint8Array.of(0, 0, 255, 255, 255, 0, 0, 255));
+
+// A browser's IndexedDB with named databases: open without a version and an aborted upgrade leave a missing database
+// missing, as babyzGalleryExists needs, and deleteDatabase removes one.
+function browserDatabases() {
+  const databases = new Map();
+  const indexedDB = {
+    open(name, version) {
+      const model = databases.get(name) ?? sharedIndexedDB(), inner = model.indexedDB("tab").open(name, version);
+      let aborted = false;
+      const outer = {transaction: {abort() { aborted = true; }}};
+      inner.onupgradeneeded = event => {
+        outer.result = inner.result;
+        outer.onupgradeneeded?.(event);
+      };
+      inner.onsuccess = () => {
+        if (aborted) {
+          outer.error = new DOMException("The upgrade was aborted.", "AbortError");
+          outer.onerror?.({preventDefault() {}});
+          return;
+        }
+        databases.set(name, model);
+        outer.result = inner.result;
+        outer.onsuccess?.();
+      };
+      return outer;
+    },
+    deleteDatabase(name) {
+      const request = {};
+      queueMicrotask(() => {
+        databases.delete(name);
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  };
+  return {indexedDB, names: () => [...databases.keys()], model: name => databases.get(name)};
+}
+
+// The shared modules as the page loads them from /shared/, with the codec of this test.
+const MODULES = {
+  "browser-native-photo-storage.js": {...nativePhotos,
+    openBrowserNativePhotoStorage: options => nativePhotos.openBrowserNativePhotoStorage({...options, keeper})},
+  "browser-game-photo-gallery.js": {createGamePhotoGallery: options =>
+    gameGallery.createGamePhotoGallery({...options, keeper, BroadcastChannel: null})},
+};
+const load = async name => MODULES[name] ?? import("../../web/shared/" + name);
+
+// A browser: its localStorage with a kept baby beside the other games' names, and its databases.
+async function browser() {
+  const save = authoredBaby(), storage = memoryStorage([...OTHERS, ["babyz:Nursery:window:NURSERY_L_WIND", "1"]]);
+  keepBaby(storage, await sha256(save), {room: "Nursery", save});
+  const {indexedDB, names, model} = browserDatabases();
+  return {storage, indexedDB, names, model, photos: babyzPhotoStore({indexedDB, load}),
+    gallery: () => createBabyzPhotoGallery({indexedDB, load})};
+}
+
+const unzip = async file => unzipSync(new Uint8Array(await file.arrayBuffer()));
+const names = async gallery => (await gallery.items()).map(item => item.name).sort();
+
+test("a photo is babyz<n>.jxl, the first free number below 256, in Babyz's own database", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const {names: databases, model, photos, gallery} = await browser();
+  // Asking for the store without making it neither loads nor makes it.
+  assert.equal(await photos.open(), null);
+  assert.deepEqual(databases(), []);
+  const album = await gallery();
+  assert.equal((await album.save(RED)).name, "babyz0.jxl");
+  assert.deepEqual(databases(), [BABYZ_GALLERY_DATABASE]);
+  const files = model(BABYZ_GALLERY_DATABASE), [first] = files.rows("files");
+  for (let n = 1; n < BABYZ_PHOTO_LIMIT - 1; n++) {
+    const name = "babyz" + n + ".jxl";
+    files.put("files", {...first, ordinal: 1000 + n, key: name, name});
+  }
+  assert.equal((await album.save(BLUE)).name, "babyz255.jxl");
+  assert.equal(await album.save(BLUE), null);
+  assert.equal(files.rows("files").length, BABYZ_PHOTO_LIMIT);
+  assert.deepEqual(files.rows("files").find(row => row.key === first.key), first);
+});
+
+test("a backup carries the photos as their files, and Restore adds them to another browser's gallery", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), album = await source.gallery();
+  const red = await album.save(RED), blue = await album.save(BLUE);
+  const [labelled] = await album.items();
+  await album.annotate(labelled, {label: "First bath", favorite: true});
+  const made = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  assert.deepEqual([made.babies, made.settings, made.photos], [1, 1, 2]);
+  const members = await unzip(made.file), manifest = JSON.parse(new TextDecoder().decode(members["backup.json"]));
+  assert.equal(manifest.version, 2);
+  assert.deepEqual(members["Babyz/Photos/babyz0.jxl"], red.file);
+  assert.deepEqual(members["Babyz/Photos/babyz1.jxl"], blue.file);
+  assert.deepEqual(manifest.photos.map(({id, path, size}) => [id, path, size]), [
+    [await sha256(red.file), "Photos\\babyz0.jxl", red.file.length], [await sha256(blue.file), "Photos\\babyz1.jxl", blue.file.length]]);
+  // Another browser gets the photos, without the gallery's name and star, and its own names as the backup's.
+  const target = await browser();
+  assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target.storage, photos: target.photos}),
+    {babies: 1, settings: 1, photos: 2});
+  assert.deepEqual(babyzEntries(target.storage), babyzEntries(source.storage));
+  const restored = await target.gallery();
+  assert.deepEqual(await names(restored), ["babyz0.jxl", "babyz1.jxl"]);
+  assert.ok((await restored.items()).every(item => item.label === null && !item.favorite));
+  const photo = (await restored.items()).find(item => item.name === "babyz0.jxl");
+  assert.deepEqual((await restored.download(photo)).bytes, red.file);
+  // A second Restore keeps the photos the gallery holds.
+  assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target.storage, photos: target.photos}),
+    {babies: 1, settings: 1, photos: 0});
+  assert.deepEqual(await names(restored), ["babyz0.jxl", "babyz1.jxl"]);
+});
+
+test("Restore refuses a photo the store refuses, and a browser without photos backs up none", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const source = await browser(), empty = await exportBabyzBackup({storage: source.storage, photos: source.photos});
+  assert.equal(empty.photos, 0);
+  assert.equal(JSON.parse(new TextDecoder().decode((await unzip(empty.file))["backup.json"])).photos, undefined);
+  assert.deepEqual(source.names(), []);
+  // A member that is not a JPEG XL file, listed with its own SHA-256 and size.
+  await (await source.gallery()).save(RED);
+  const members = await unzip((await exportBabyzBackup({storage: source.storage, photos: source.photos})).file);
+  const manifest = JSON.parse(new TextDecoder().decode(members["backup.json"])), wrong = Uint8Array.of(1, 2, 3);
+  const writer = createBackupArchiveWriter();
+  writer.add("backup.json", {bytes: new TextEncoder().encode(JSON.stringify({...manifest,
+    photos: [{...manifest.photos[0], id: await sha256(wrong), size: wrong.length}]}))});
+  for (const [member, bytes] of Object.entries(members)) {
+    if (member !== "backup.json") writer.add(member, {bytes: member.startsWith("Babyz/Photos/") ? wrong : bytes});
+  }
+  const target = await browser(), before = [...target.storage.values];
+  await assert.rejects(restoreBabyzBackup({file: new File(writer.finish(), "backup.zip"), storage: target.storage,
+    photos: target.photos}));
+  assert.deepEqual([...target.storage.values], before);
+  assert.deepEqual(target.names(), []);
+});
+
+test("Reset removes Babyz's photo database with its names, and leaves another game's", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const {storage, indexedDB, names: databases, photos, gallery} = await browser();
+  await (await gallery()).save(RED);
+  (await nativePhotos.openBrowserNativePhotoStorage({name: ODDBALLZ_GALLERY_DATABASE, indexedDB, keeper})).close();
+  assert.deepEqual(databases().sort(), [BABYZ_GALLERY_DATABASE, ODDBALLZ_GALLERY_DATABASE].sort());
+  assert.equal(await resetBabyzStorage(storage, {indexedDB}), 2);
+  assert.deepEqual(databases(), [ODDBALLZ_GALLERY_DATABASE]);
+  assert.equal(await photos.open(), null);
+  assert.deepEqual([...storage.values], OTHERS);
+});
+
+// The page's Picture Gallery button and dialog (tools/babyz/nursery_browser.py storage_panel).
+function galleryPage() {
+  const element = extra => {
+    const listeners = {};
+    return Object.assign({hidden: false, addEventListener: (type, handler) => { (listeners[type] ??= []).push(handler); },
+      dispatch: type => Promise.all((listeners[type] ?? []).map(handler => handler({}))), focus() {}}, extra);
+  };
+  const dialog = element({open: false, show() { this.open = true; }, close() { this.open = false; this.dispatch("close"); }});
+  const nodes = {"babyz-photos-open": element({hidden: true}), "babyz-photos": dialog,
+    "babyz-photos-status": {textContent: ""}, "babyz-photos-close": element({})};
+  return {nodes, doc: {getElementById: id => nodes[id] ?? null, defaultView: {}}};
+}
+
+const settle = async until => {
+  for (let turn = 0; turn < 100 && !until(); turn++) await new Promise(resolve => setImmediate(resolve));
+};
+
+test("the Picture Gallery button opens Babyz's photos in the page's dialog, its choices under Babyz's names", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  const {storage, indexedDB} = await browser(), page = galleryPage(), said = [], panels = [];
+  let refuse = true;
+  const panelLoad = async name => {
+    if (refuse) throw new Error("not served");
+    if (name !== "browser-photo-library.js") return load(name);
+    return {bindBrowserPhotoLibrary: (doc, win, t, getGallery, options) => bindBrowserPhotoLibrary(doc, win, t, getGallery,
+      {...options, createPanel: async panel => {
+        panels.push(panel);
+        return {open: async () => {}, close() {}};
+      }})};
+  };
+  bindBabyzPhotoLibrary(page.doc, {storage, indexedDB, say: text => said.push(text), load: panelLoad});
+  const opener = page.nodes["babyz-photos-open"];
+  assert.equal(opener.hidden, false);
+  // Modules the page cannot load are said on the status line, and the next press tries again.
+  await opener.dispatch("click");
+  await settle(() => said.length);
+  assert.deepEqual(said, ["The Picture Gallery could not be opened: not served"]);
+  refuse = false;
+  await opener.dispatch("click");
+  await settle(() => panels.length);
+  assert.equal(page.nodes["babyz-photos"].open, true);
+  const [panel] = panels;
+  assert.equal(panel.container, page.nodes["babyz-photos"]);
+  assert.equal(panel.photoAlbum, true);
+  panel.preferences.set("petz-port.gallery-sort", "name");
+  assert.equal(storage.getItem("babyz:petz-port.gallery-sort"), "name");
+  assert.equal(panel.preferences.get("petz-port.gallery-sort"), "name");
+  assert.equal((await panel.gallery.save(RED)).name, "babyz0.jxl");
+  assert.deepEqual(await names(panel.gallery), ["babyz0.jxl"]);
+});
+
+// The page's storage controls with a location (babyz-storage.test.mjs has the page without one).
+function storagePage(protocol) {
+  const on = node => Object.assign(node, {addEventListener: (type, handler) => { node[type] = handler; }});
+  const nodes = {"babyz-storage": {dataset: {room: "Nursery"}}, "babyz-storage-status": {textContent: ""},
+    "babyz-back-up": on({disabled: true}), "babyz-restore": on({disabled: true}), "babyz-restore-file": on({files: [], value: ""})};
+  return {nodes, doc: {getElementById: id => nodes[id] ?? null, addEventListener() {}, location: {protocol}}};
+}
+
+test("a served page backs up its photos, and a page opened from disk keeps none", async () => {
+  await loadBrowserPictureJxl({encoder: true});
+  for (const [protocol, photos] of [["http:", ["Babyz/Photos/babyz0.jxl"]], ["file:", []]]) {
+    const {storage, indexedDB, gallery} = await browser(), page = storagePage(protocol), downloads = [];
+    await (await gallery()).save(RED);
+    bindBabyzStorage(page.doc, {getStorage: () => storage, getSession: () => memoryStorage(), getIndexedDB: () => indexedDB,
+      loadShared: load, download: file => downloads.push(file)});
+    await page.nodes["babyz-back-up"].click();
+    assert.equal(downloads.length, 1, page.nodes["babyz-storage-status"].textContent);
+    assert.deepEqual(Object.keys(await unzip(downloads[0])).filter(member => member.startsWith("Babyz/Photos/")), photos);
+  }
+});

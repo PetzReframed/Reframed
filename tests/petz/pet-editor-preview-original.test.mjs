@@ -10,8 +10,8 @@ import {createNativeResourceModuleRegistry,createNativeStartupResourcesFromPaylo
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
-import {projectModel} from '../../web/petz/renderer.js';
-import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {projectModel} from '../../web/shared/renderer.js';
+import {rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
 import {ballManipulation,groupManipulation,groupMovement,groupLayout,screenMovement} from '../../web/petz/editor/ball-editor.js';
 import {viewRounding} from '../../web/petz/editor/view-basis.js';
 

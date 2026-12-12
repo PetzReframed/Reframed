@@ -57,7 +57,7 @@ from server.petz.native_voice_resources import native_voice_resources
 from server.petz.voice_engine import KEPT_ROUTES, VOICE_ROOT, kept_voice_file, load_voice_engine_dir, voice_engine_file, voice_engines
 
 # Worker scripts of the voice commands option (see send_data).
-VOICE_WORKER_SCRIPTS = frozenset({"/petz/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
+VOICE_WORKER_SCRIPTS = frozenset({"/shared/browser-voice-recognizer-worker.js", "/voice/engine/moonshine.mjs"})
 
 WEB_ROOT = Path(__file__).resolve().parents[2] / "web"
 PET_SAMPLE_ROOT = WEB_ROOT.parent / "local" / "pet-samples"
@@ -126,15 +126,15 @@ STATIC = {
     **{"/tests/" + name: (TEST_ROOT / (name + ".html"), HTML) for name in ("pet-save", "breed-file", "scripts", "renderer")},
 }
 # The game chooser (PETZ_GAME_CHOOSER, server/shared/game_chooser.py; on by default): its page (web/games/) and the page of
-# Oddballz, the second game (web/oddballz/). These routes are answered only when the chooser is on (do_GET); "/petz/" is
-# Petz 5's page either way.
+# Oddballz, the second game (web/oddballz/), with the icon of Babyz's card (web/babyz/icons/, tools/babyz/make_site_icons.py).
+# These routes are answered only when the chooser is on (do_GET); "/petz/" is Petz 5's page either way.
 CHOOSER_STATIC = {
     GAMES_PAGE: ("games/index.html", HTML), **web_files("games"),
     ODDBALLZ_PAGE: ("oddballz/index.html", HTML),
     **{route: file for route, file in ODDBALLZ_FILES.items() if route not in ODDBALLZ_DRAWING},
     "/oddballz/content/status.json": ("oddballz/content/status.json", JSON_TEXT),
     "/oddballz/content/help/contents.json": ("oddballz/content/help/contents.json", JSON_TEXT),
-    **web_files("oddballz/icons"),
+    **web_files("oddballz/icons"), **web_files("babyz/icons"),
 }
 STATIC.update(CHOOSER_STATIC)
 # Each game's combined changelog (its dated files, read on request): Petz 5's wherever the site runs, Oddballz's only
@@ -209,6 +209,34 @@ def listed_file(directory: Path | None, name: str, *, outside_error: str | None 
     except (FileNotFoundError, NotADirectoryError, RuntimeError):
         pass
     return None
+
+
+def source_module(route: str) -> Path | None:
+    """Find a module added after startup using only paths from directory listings."""
+    if route.startswith("/petz/"):
+        directory = WEB_ROOT / "petz"
+        parts = route.removeprefix("/petz/").split("/")
+    elif route.startswith("/shared/"):
+        directory = WEB_ROOT / "shared"
+        parts = [route.removeprefix("/shared/")]
+    else:
+        return None
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+\.js", parts[-1]):
+        return None
+    try:
+        for part in parts[:-1]:
+            if not re.fullmatch(r"[a-zA-Z0-9_-]+", part):
+                return None
+            child = _directory_entries(directory, directory.stat().st_mtime_ns).get(os.path.normcase(part))
+            if child is None or not child.is_dir():
+                return None
+            resolved = child.resolve(strict=True)
+            if resolved.parent != directory:
+                return None
+            directory = resolved
+    except (FileNotFoundError, NotADirectoryError, RuntimeError):
+        return None
+    return listed_file(directory, parts[-1])
 
 
 RESTORED_ROOM_PREFIX = "/petz/restored-rooms/"
@@ -454,7 +482,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             self.send_header('Content-Length', '0')
             self.end_headers()
 
-        def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None) -> None:
+        def send_data(self, status: int, body: bytes, content_type: str, *, content_encoding=None, vary=None,
+                      content_range=None) -> None:
             cache_control, etag = self.response_cache(status, body, content_type)
             if status == 200 and self.command == "GET" and etag is not None:
                 condition = ",".join(self.headers.get_all("If-None-Match", [])).strip()
@@ -483,6 +512,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_header("Vary", vary)
             if status not in (204, 304):
                 self.send_header("Content-Length", str(len(body)))
+            if content_range is not None:
+                self.send_header("Content-Range", content_range)
             self.send_header("Cache-Control", cache_control)
             shared = self.shared_cache(status)
             if shared is not None:
@@ -878,6 +909,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 elif parsed.path in STATIC:
                     filename, content_type = STATIC[parsed.path]
                     self.send_file(web_root / filename, content_type)
+                elif (prepared_runtime is None and web_root == WEB_ROOT and parsed.path.endswith(".js")
+                      and (target := source_module(parsed.path)) is not None):
+                    self.send_file(target, JAVASCRIPT)
                 elif parsed.path == "/api/rehoming/pets":
                     try:
                         if parsed.query:

@@ -80,7 +80,7 @@ def run(browser, origin, hidden_origin, runtime):
         page.get_by_role('menubar').get_by_role('menuitem', name='Options', exact=True).click()
         page.locator('[role=menubar] [role=menu]').wait_for(state='visible')
         out['optionsRows'] = page.evaluate(OPTIONS_ROWS); page.keyboard.press('Escape')
-        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
+        assert out['optionsRows'] == ['General Options...', 'Hosts Options...', 'Sound Options...', 'Voice Commands Options...', 'Behavior Options...', 'Mutation Options...', 'Keybind Options...', 'Online Options...', '-', 'Cheat Options...', 'Debug Options...', '-', 'Cleanup'], out['optionsRows']
         assert page.locator('[data-ui-control="menu.options.frame_rate"],[data-port-command="frame-rate"]').count() == 0
 
         # Debug Options no longer holds the FPS select.
@@ -152,7 +152,7 @@ def run(browser, origin, hidden_origin, runtime):
         # title bar X keeps the change and Cancel restores the opening choices.
         panel = open_behavior(page)
         assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
-        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 1 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()

@@ -6,7 +6,10 @@ from html.parser import HTMLParser
 import json
 from pathlib import Path, PurePosixPath
 import re
+import shutil
 from tempfile import TemporaryDirectory
+
+from tools.shared.prepare_http_compression import prepare
 
 
 class _InlineAssets(HTMLParser):
@@ -107,10 +110,11 @@ def write_hosted_nursery(page: str, output: Path) -> None:
                 target.write_bytes(content)
             return f"./assets/{filename}"
 
-        # The renderer emits quoted image src values and JSON strings for its audio bank.
+        # The renderer emits quoted image src values, JSON strings for its audio bank and the Family Room's songs as
+        # quoted attribute values, which a page fetches only when it plays one.
         def media(match):
             mime, encoded = match.groups()
-            url = asset(b64decode(encoded, validate=True), "png" if mime == "image/png" else "wav")
+            url = asset(b64decode(encoded, validate=True), {"image/png": "png", "audio/wav": "wav"}.get(mime, "flac"))
             return f'"{url}"'
 
         placements = {}
@@ -137,7 +141,7 @@ def write_hosted_nursery(page: str, output: Path) -> None:
                 module = ' type="module"' if kind == 'mjs' else ''
                 parts.append(f'<script{module} src="{url}"></script>')
                 continue
-            body = re.sub(r'"data:(image/png|audio/wav);base64,([A-Za-z0-9+/=]+)"', media, body)
+            body = re.sub(r'"data:(image/png|audio/wav|audio/flac);base64,([A-Za-z0-9+/=]+)"', media, body)
             body = re.sub(r' style="([^"]+)"', placement, body)
             if kind == 'css':
                 styles.append(len(parts))
@@ -149,4 +153,10 @@ def write_hosted_nursery(page: str, output: Path) -> None:
             url = asset("\n".join(rules).encode(), "css")
             parts[index] = f'<link rel="stylesheet" href="{url}">'
         (stage / "index.html").write_text("".join(parts), encoding="utf-8")
+        # The page's and its text files' gzip and brotli, which the production server sends (deploy/server.py
+        # babyz_compression). Made beside the page, which the tool keeps apart from what it compresses, then moved into
+        # it; the server serves only the files the page names, never this folder. Brotli needs Node.js.
+        sidecars = Path(temp) / "http-compression"
+        prepare(stage, sidecars, "babyz", brotli="node" if shutil.which("node") else None)
+        sidecars.rename(stage / "http-compression")
         stage.rename(output)

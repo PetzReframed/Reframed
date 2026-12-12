@@ -104,7 +104,9 @@ def application_startup_payload(s, *, fonts, breed_ids=None):
  paths.update(m['container'] for key in ['familyToys','adoptionToys'] for m in p[key]['modules'] if m['container'].endswith('.toy'))
  p['sounds']={k:native_sound_resource_packet(s,k) for k in ['common','dog','cat']}
  p['application']=native_state_name_sources(s);p['media']=native_shell_media_sources(s)
- p['files']=[]
+ # Default.bmp travels in the Case startup packet. The other original skins mount as selectable files.
+ p['files']=[{'path':'C:/Petz/'+path,'encoded':base64.b64encode((s.root/path).read_bytes()).decode()}
+             for path in ('Skinz/Travel.bmp','Skinz/Mythos Case.bmp')]
  # The bundled clothing modules are files too, so the catalog scan (\Resource\Clothes, *.clo) lists them for the Salon's closet.
  paths.update(m['container'] for m in GARMENT_INVENTORY)
  for directory in ['Toyz','Area','Catz','Dogz','Clothes']:

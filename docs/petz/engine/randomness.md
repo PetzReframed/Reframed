@@ -134,7 +134,7 @@ unresolved.
 
 ## Native CRT random stream
 
-`NativeRandom` in [goal-selection.js](../../../web/petz/goal-selection.js) supplies the
+`NativeRandom` in [native-random.js](../../../web/shared/native-random.js) supplies the
 MSVCRT `rand`/`srand` stream used by the native imports, rather than a uniformly
 scaled research random number. Its full unsigned 32-bit state advances as:
 

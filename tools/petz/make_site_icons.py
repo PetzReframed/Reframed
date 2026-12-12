@@ -63,16 +63,22 @@ def lit(x, y, g):
     return nx < 0 if abs(nx) > abs(ny) else ny < 0
 
 
-def framed():
-    """40 x 40: a raised yellow frame with rounded corners (black edge, three yellow with a white glint on the lit
-    sides and an olive shade on the others, black edge), one clear pixel, then the paw. None is transparent."""
-    g = P + 12; art = [[None] * g for _ in range(g)]
+def frame(g):
+    """g x g: a raised yellow frame with rounded corners (black edge, three yellow with a white glint on the lit
+    sides and an olive shade on the others, black edge), clear inside. None is transparent. The Oddballz and Babyz
+    page icons put their game's icon in it (tools/oddballz/make_site_icons.py)."""
+    art = [[None] * g for _ in range(g)]
     for y in range(g):
         for x in range(g):
             d = depth(x, y, g, 7)
             if 0 <= d < 1 or 4 <= d < 5: art[y][x] = BLACK
             elif 1 <= d < 4: art[y][x] = WHITE if d < 2 and lit(x, y, g) else OLIVE if d >= 3 and not lit(x, y, g) else YELLOW
-    return paw_at(art, 6)
+    return art
+
+
+def framed():
+    """40 x 40: the frame, one clear pixel, then the paw."""
+    return paw_at(frame(P + 12), 6)
 
 
 def small():
@@ -125,13 +131,18 @@ def ico(images):
     return head + entries + body
 
 
-out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
-for name, colour in BACKGROUNDS.items(): (out / f'logo-512-{name}.png').write_bytes(png(exact(ART, 512, 9, colour)))
-png48 = png(exact(ART, 48, 1)); (out / 'icon-48.png').write_bytes(png48)
-(out / 'icon-96.png').write_bytes(png(exact(ART, 96, 2)))
-(out / 'icon-192.png').write_bytes(png(exact(ART, 192, 4)))
-(out / 'icon-512.png').write_bytes(png(exact(ART, 512, 12)))
-png16, png32 = png(tiny()), png(exact(small(), 32, 1))
-(out / 'favicon-16.png').write_bytes(png16); (out / 'favicon-32.png').write_bytes(png32)
-(out / 'favicon.ico').write_bytes(ico([(16, png16), (32, png32), (48, png48)]))
-print('wrote', sorted(p.name for p in out.iterdir() if p.suffix in ('.png', '.ico')))
+def main():
+    out = Path(sys.argv[1]); out.mkdir(parents=True, exist_ok=True)
+    for name, colour in BACKGROUNDS.items(): (out / f'logo-512-{name}.png').write_bytes(png(exact(ART, 512, 9, colour)))
+    png48 = png(exact(ART, 48, 1)); (out / 'icon-48.png').write_bytes(png48)
+    (out / 'icon-96.png').write_bytes(png(exact(ART, 96, 2)))
+    (out / 'icon-192.png').write_bytes(png(exact(ART, 192, 4)))
+    (out / 'icon-512.png').write_bytes(png(exact(ART, 512, 12)))
+    png16, png32 = png(tiny()), png(exact(small(), 32, 1))
+    (out / 'favicon-16.png').write_bytes(png16); (out / 'favicon-32.png').write_bytes(png32)
+    (out / 'favicon.ico').write_bytes(ico([(16, png16), (32, png32), (48, png48)]))
+    print('wrote', sorted(p.name for p in out.iterdir() if p.suffix in ('.png', '.ico')))
+
+
+if __name__ == '__main__':
+    main()

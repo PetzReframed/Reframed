@@ -11,7 +11,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 | [The Help menu and Petz Profile](help-and-profile.md) | The Help menu's topics and windows, and the Petz Profile window and command. |
 | [Menus and the pointer](menus.md) | The game's menus as the port shows them: the menu bar, popup menus and their keyboard, the native Go To and Options page menus, Select Skinz and the pointer. |
 | [Mods catalog and resource packs](mods.md) | The Mods window, the browser installer, skin, music and room packs, and the catalog. |
-| [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Keybind Options, the keyboard and Options > Cleanup. |
+| [Options windows](options-windows.md) | General Options, Screen Saver Options, Behavior Options, Mutation Options, Keybind Options, the keyboard and Options > Cleanup. |
 | [The pet editor (Tools > Editor)](pet-editor.md) | The editor that opens one of the player's pets or a template pet over the whole window while the game is saved and paused: the chooser, the swap and the way back, where the pet's bytes come from, and the editor's tools and limits. |
 | [Petz Photo, postcards and pictures](petz-photo.md) | The Case camera and the Petz Photo dialog, postcards, and how pet pictures are rendered and stored. |
 | [The pet picture renderer](pet-picture-renderer.md) | The still and animations the rehoming bot posts of a waiting pet, drawn by the editor's preview outside the game: the pose, the choice of animations, the limits, the folder the bot reads, the service and what the pictures leave out. |

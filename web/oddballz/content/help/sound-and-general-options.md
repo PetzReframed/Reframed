@@ -10,7 +10,7 @@ In Sound Options you choose how loud each kind of sound is.
 
 Tick Mute Oddballz in their eggs to silence the noises your eggs make while no Oddball is out.
 
-You hear each change at once. Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every setting back as it was when you opened the window.
+You hear each change at once. Click OK or the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every setting back as it was when you opened the window.
 
 ## General Options
 
@@ -19,7 +19,7 @@ General Options has the options of the original game, which the General Options 
 - Draw name tags on Oddballz shows your Oddball's name above its head once you have named it.
 - Backup reminders turns the Backup reminder window on or off.
 
-Each change takes effect at once, so the window has no OK button. Click on the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.
+Each change takes effect at once. Click OK or the X in the title bar, or press Esc, to keep your changes. Click on Cancel to put every option back as it was when you opened the window.
 
 ### Game Speed
 

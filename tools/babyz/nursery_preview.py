@@ -82,6 +82,70 @@ def resting_2d_toy(game_dir: Path, toy: str, center: tuple[int, int]) -> tuple[d
     return frame, *centering_offset(frame, center)
 
 
+def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tuple[int, ...] = (),
+                  groups: tuple[int, ...] = (0,), fills: dict[int, int] | None = None) -> list[dict]:
+    """Draw a single-pose 3D toy at each of `rolls`, in engine units of 256 a turn, without the `hidden` balls, with
+    the added balls of `groups` and the palette index `fills` gives a ball instead of its own. Each drawing holds its
+    frame `bounds` and every ball's position in `points`, both relative to the model origin, and its `shapes` drawn
+    around that origin."""
+    model = RESTING_3D_TOYS[toy][0]
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    executable = (game_dir / "Babyz.exe").read_bytes() if toy in DOLLS else None
+    loaded = {}
+    poses = []
+    for roll in rolls:
+        if toy in DOLLS:
+            report = doll_materials(module, executable, colors, model, toy, roll)
+        else:
+            report = toy_materials(module, colors, model, toy, roll, groups=groups)
+        frame = report["restingFrame"]
+        textures = []
+        for texture in report["textures"]:
+            key = texture["name"], texture["mode"], tuple(texture["tile"])
+            if key not in loaded:
+                loaded[key] = load_texture(module, *key, colors)
+            textures.append(loaded[key])
+        turns = report["textureTurns"]
+
+        def material(ball, turn):
+            # A texture index outside the toy's list draws the ball untextured.
+            texture = textures[ball["texture"]] if 0 <= ball["texture"] < len(textures) else None
+            edge = ball["outlineColor"]["rgb"] if ball["outlineColor"] else None
+            return Material(ball["outline"], edge, ball["fuzz"], ball["fill"]["index"], texture, tuple(turn))
+
+        balls, materials = {}, {}
+        every_ball = report["balls"] + report["addedBalls"]
+        for index, (point, ball) in enumerate(zip(report["restingModelPose"]["points"], every_ball, strict=True)):
+            half = frame["ballHalfWidths"][index]
+            # DisplayBallzFrame draws an active, unomitted ball with a positive half-width (VA 0x48d346-0x48d527).
+            if not ball["omitted"] and ball.get("active", True) and half > 0 and index not in hidden:
+                bx, by, bz = point["restingXYZ"]
+                if fills and index in fills:
+                    # XBallz::SetBallColor gives the ball another palette color.
+                    ball = {**ball, "fill": {"index": fills[index], "rgb": colors[fills[index]]}}
+                # XBallz::ZOrder draws larger depths first and keeps ball order for ties. room_shapes sorts ascending.
+                balls[index] = (-bz, bx, by, half, ball["fill"]["rgb"])
+                materials[index] = material(ball, turns[index])
+        paints = {}
+        for paint in report["restingPaint"]:
+            spec = report["paintBalls"][paint["paint"]]
+            parent = materials.get(paint["parent"])
+            # DrawPaintBallz moves a paint texture with its textured parent's angles (VA 0x48bb79-0x48bbd4).
+            turn = parent.turn if parent and parent.textured() else (0, 0)
+            paints.setdefault(paint["parent"], []).append(
+                (paint["rect"], paint["fill"]["rgb"], material({**spec, "outlineColor": None}, turn)))
+        lines = [PoseLine(line["start"], line["end"], line["fillIndex"], line["startWidthPercent"],
+                          line["endWidthPercent"], fuzz=line["fuzz"], outline=line["fullOutline"],
+                          left=line["leftColor"]["index"] if line["leftColor"] else -1,
+                          right=line["rightColor"]["index"] if line["rightColor"] else -1)
+                 for line in report["lines"]]
+        poses.append({"bounds": tuple(frame["boundsLTRB"]),
+                      "points": [tuple(point["restingXYZ"][:2]) for point in report["restingModelPose"]["points"]],
+                      "shapes": room_shapes(balls, lines, report["drawLinesBeforeBalls"], colors, 0, 0,
+                                            paints=paints, materials=materials)})
+    return poses
+
+
 def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[int, int],
                    width: int, height: int, hidden: tuple[int, ...] = (), groups: tuple[int, ...] = (0,),
                    fills: dict[int, int] | None = None) -> dict | None:
@@ -91,14 +155,9 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
     # Host::InitFillToyz creates no toy when the module cannot be loaded (VA 0x5e3709).
     if not (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file():
         return None
-    model, element, roll = RESTING_3D_TOYS[toy]
-    module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    if toy in DOLLS:
-        report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
-    else:
-        report = toy_materials(module, colors, model, toy, roll, groups=groups)
-    frame = report["restingFrame"]
-    left, top, right, bottom = frame["boundsLTRB"]
+    _, element, roll = RESTING_3D_TOYS[toy]
+    pose, = posed_3d_toys(game_dir, colors, toy, (roll,), hidden, groups, fills)
+    left, top, right, bottom = pose["bounds"]
     w, h = right - left, bottom - top
     # The first PopScript keeps the zeroed sprite rectangle's top-left and takes the frame size. SetDrawPoint
     # centers it on the point, and each later update holds its midpoint.
@@ -106,45 +165,8 @@ def resting_3d_toy(game_dir: Path, colors: list[str], toy: str, center: tuple[in
     if w <= width and h <= height:
         # ClipToPlaypen moves the rectangle inside the room on the toy's first update.
         x, y = max(0, min(x, width - w)), max(0, min(y, height - h))
-    textures = [load_texture(module, texture["name"], texture["mode"], tuple(texture["tile"]), colors)
-                for texture in report["textures"]]
-    turns = report["textureTurns"]
-
-    def material(ball, turn):
-        # A texture index outside the toy's list draws the ball untextured.
-        texture = textures[ball["texture"]] if 0 <= ball["texture"] < len(textures) else None
-        edge = ball["outlineColor"]["rgb"] if ball["outlineColor"] else None
-        return Material(ball["outline"], edge, ball["fuzz"], ball["fill"]["index"], texture, tuple(turn))
-
-    balls, materials = {}, {}
-    every_ball = report["balls"] + report["addedBalls"]
-    for index, (point, ball) in enumerate(zip(report["restingModelPose"]["points"], every_ball, strict=True)):
-        half = frame["ballHalfWidths"][index]
-        # DisplayBallzFrame draws an active, unomitted ball with a positive half-width (VA 0x48d346-0x48d527).
-        if not ball["omitted"] and ball.get("active", True) and half > 0 and index not in hidden:
-            bx, by, bz = point["restingXYZ"]
-            if fills and index in fills:
-                # XBallz::SetBallColor gives the ball another palette color.
-                ball = {**ball, "fill": {"index": fills[index], "rgb": colors[fills[index]]}}
-            # XBallz::ZOrder draws larger depths first and keeps ball order for ties. room_shapes sorts ascending.
-            balls[index] = (-bz, bx, by, half, ball["fill"]["rgb"])
-            materials[index] = material(ball, turns[index])
-    paints = {}
-    for paint in report["restingPaint"]:
-        spec = report["paintBalls"][paint["paint"]]
-        parent = materials.get(paint["parent"])
-        # DrawPaintBallz moves a paint texture with its textured parent's angles (VA 0x48bb79-0x48bbd4).
-        turn = parent.turn if parent and parent.textured() else (0, 0)
-        paints.setdefault(paint["parent"], []).append(
-            (paint["rect"], paint["fill"]["rgb"], material({**spec, "outlineColor": None}, turn)))
-    lines = [PoseLine(line["start"], line["end"], line["fillIndex"], line["startWidthPercent"],
-                      line["endWidthPercent"], fuzz=line["fuzz"], outline=line["fullOutline"],
-                      left=line["leftColor"]["index"] if line["leftColor"] else -1,
-                      right=line["rightColor"]["index"] if line["rightColor"] else -1) for line in report["lines"]]
     return {"name": toy, "id": element, "rect": (x, y, x + w, y + h), "origin": (x - left, y - top),
-            "points": [tuple(point["restingXYZ"][:2]) for point in report["restingModelPose"]["points"]],
-            "shapes": room_shapes(balls, lines, report["drawLinesBeforeBalls"], colors, 0, 0,
-                                  paints=paints, materials=materials)}
+            "points": pose["points"], "shapes": pose["shapes"]}
 
 
 def draw_shapes(indices: bytearray | list[int | None], width: int, height: int, shapes: str,

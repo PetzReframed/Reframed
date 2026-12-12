@@ -195,5 +195,20 @@ class BrotliIndexTests(unittest.TestCase):
         entry['path'] = 'engine/moonshine.mjs'; write()
         with self.assertRaisesRegex(ValueError, 'voice'): compression.CompressionIndex(voice, out, 'voice')
 
+    def test_babyz_index_takes_the_page_and_its_content_addressed_text_files(self):
+        page = Path(self.temp.name) / 'babyz'; out = Path(self.temp.name) / 'babyz-encoded'; raw = b'export const babble = 1;\n' * 400
+        (page / 'assets').mkdir(parents=True); (page / 'index.html').write_bytes(b'<p>nursery</p>\n' * 400)
+        name = 'assets/' + digest(raw) + '.mjs'; (page / name).write_bytes(raw)
+        manifest = prepare(page, out, 'babyz')
+        self.assertEqual([entry['path'] for entry in manifest['entries']], ['assets/' + digest(raw) + '.mjs', 'index.html'])
+        index = compression.CompressionIndex(page, out, 'babyz')
+        self.assertEqual((index.codings(page / 'index.html'), index.codings(page / name)), (('gzip',), ('gzip',)))
+        # A recording, or a text file not named by its content, is no input of a page's representations.
+        for path in ('assets/' + digest(raw) + '.wav', 'assets/' + '0' * 64 + '.mjs'):
+            with self.subTest(path=path):
+                (page / path).write_bytes(raw)
+                manifest['entries'][0]['path'] = path; (out / compression.MANIFEST).write_text(json.dumps(manifest))
+                with self.assertRaisesRegex(ValueError, 'Ineligible compressed Babyz input'): compression.CompressionIndex(page, out, 'babyz')
+
 
 if __name__ == '__main__': unittest.main()

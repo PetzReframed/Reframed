@@ -1,5 +1,6 @@
 // The game chooser (web/games/index.html, chooser.css, chooser.js): the page a deployment with PETZ_GAME_CHOOSER=true
-// serves at /games/. Each tile is a plain link to its game's page and works without the script.
+// serves at /games/. Each tile of a playable game is a plain link to its game's page and works without the script; a game
+// not yet open to players (Babyz) has a greyed card that is no link.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -19,12 +20,14 @@ function page(){
 const releases='https://github.com/PetzReframed/Reframed/releases/latest/download/';
 const platforms=[['Windows','windows-x64.exe'],['macOS','macos-universal.dmg'],['Linux','linux-x64.deb']];
 const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.png'],
- ['oddballz','/oddballz/','Oddballz','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
+ ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
+// The greyed card: [id, name, icon].
+const soon=['babyz','Babyz Reframed','/babyz/icons/icon-192.png'];
 const downloadUrls=game=>platforms.map(([,file])=>releases+game+'-'+file);
 
 test('each game has a playable tile and three static installer links',()=>{
  const cards=[...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match=>match[1]);
- assert.equal(cards.length,games.length);
+ assert.equal(cards.length,games.length+1);
  for(const [i,[id,href,name,file,icon]] of games.entries()){
   const elements=tags(cards[i]),anchors=elements.filter(e=>e.tag==='a');
   assert.deepEqual(anchors.map(e=>e.attributes.href),[href,...downloadUrls(file)]);
@@ -45,11 +48,26 @@ test('each game has a playable tile and three static installer links',()=>{
  assert.doesNotMatch(html,/tabindex/);
 });
 
+test('the game not yet open to players has a greyed card: its icon and name, a label, no link and no downloads',()=>{
+ const [id,name,icon]=soon,card=[...html.matchAll(/<li\b([^>]*)>([\s\S]*?)<\/li>/g)].at(-1),elements=tags(card[2]);
+ assert.match(card[1],/^ class="soon"$/);
+ assert.deepEqual(elements.filter(e=>['a','button','input','select'].includes(e.tag)),[]);
+ assert.doesNotMatch(card[2],/href=|tabindex|data-i18n="chooser\.(?:play|download)"/);
+ assert.deepEqual(elements[0],{tag:'div',text:'',attributes:{'data-game':id,role:'group','aria-labelledby':id+'-name '+id+'-soon','aria-disabled':'true'}});
+ assert.deepEqual(elements.find(e=>e.tag==='img').attributes,{src:icon,alt:'',width:'96',height:'96'});
+ assert.equal(elements.find(e=>e.attributes.id===id+'-name').text,name);
+ assert.deepEqual(elements.find(e=>e.attributes.id===id+'-soon').attributes,{class:'soon-label',id:id+'-soon','data-i18n':'chooser.soon'});
+ const css=read('games/chooser.css');
+ assert.match(css,/ul \{[^}]*grid-template-columns: repeat\(3, minmax\(0,1fr\)\)/);
+ assert.match(css,/\.soon \.tile \{ filter: grayscale\(1\); opacity: \.6; \}/);
+ assert.match(css,/\[data-game="babyz"\] \.tile \{ background-color:/);
+});
+
 test('the chooser loads only local resources and has no inline scripts or styles',()=>{
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.filter(e=>e.tag!=='a').flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=/);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('games/chooser.css');
@@ -59,7 +77,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed and Oddballz in your browser or download them for your desktop.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
@@ -69,6 +87,7 @@ test('the texts come from the catalogue, and the page already carries the same E
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.title'),[['chooser.title','Choose a game']]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(2).fill(['chooser.download','Download']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.soon'),[['chooser.soon','Coming soon']]);
  for(const [key,text] of before)assert.equal(english[key],text,key);
  mountGameChooser(doc,{t:key=>'<'+key+'>'});
  assert.deepEqual(doc.querySelectorAll('[data-i18n]').map(e=>e.textContent),before.map(([key])=>'<'+key+'>'));

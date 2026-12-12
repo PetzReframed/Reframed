@@ -1,5 +1,5 @@
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
-import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt, nativeAngleTrig } from "./texture-orientation.js";
+import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt, nativeAngleTrig } from "../shared/texture-orientation.js";
 import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";

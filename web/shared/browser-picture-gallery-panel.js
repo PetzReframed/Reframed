@@ -34,7 +34,7 @@
 // ever set as text. Drawn as the other port panels; on a phone-sized page the grid has three columns and every target
 // is 44 pixels; sideways the grid has four, with the selection bar under it, and the viewer's buttons stand beside the
 // picture (the order of the Tab key is the same).
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {browserRefusalText} from './browser-refusal.js';
@@ -417,7 +417,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    say([made.skipped.length?t('pictureGallery.leftOut',{count:made.skipped.length}):'',made.instead?t('pictureGallery.insteadMany',{count:made.instead}):''].filter(Boolean).join(' '),1);if(!made.count)return;offer(made.file);
   }
   // A file made after the press's activation is gone: a Save button for a second press.
-  function offer(file,note){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();downloaded(file,note);}});bottom.append(save);save.focus();}
+  function offer(file,note){for(const old of bottom.querySelectorAll('[data-gallery-save]'))old.remove();const save=classicPushButton(doc,t('pictureGallery.save',{name:file.name}));save.dataset.gallerySave='';save.addEventListener('click',()=>{if(download(file)){save.remove();downloaded(file,note);}});texts.after(save);save.focus();}
   async function use(item){const bytes=await gallery.bmp(item);close(item.kind==='photo'&&normalize?await normalize(bytes):bytes);}
   async function put(item){
    const owner=game();if(!owner||!running()){say(t('pictureGallery.notRunning'));return;}
@@ -491,7 +491,8 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   // under Add pictures... and Download (the picker has no such column and keeps the panel's own width).
   function alignSide(){if(choose||phone()){side.style.width='';return;}const a=downloadButton.getBoundingClientRect(),b=deleteButton.getBoundingClientRect();if(a.width&&b.width)side.style.width=Math.round(b.right-a.left)+'px';}
   if(view.ResizeObserver){p.resize=new view.ResizeObserver(()=>{if(p.resizeQueued)return;p.resizeQueued=true;view.requestAnimationFrame(()=>{p.resizeQueued=false;if(!alive())return;alignSide();if(p.viewing)scale();else{const before=layout.columns+':'+layout.width;measure();draw(before!==layout.columns+':'+layout.width);}});});p.resize.observe(grid);p.resize.observe(big);}
-  main.append(grid,viewer,side);bottom.append(texts); //the caption's X and Escape close the window
+  main.append(grid,viewer,side);bottom.append(texts);
+  classicOptionsFooter(doc,t,{row:bottom,keep:()=>close(),hint:'pictureGallery.help'});
   body.append(top,main,bottom);placeBar();overlay.append(dialog);container.append(overlay);alignSide();sortBox.fill();drawFormats();showBox.fill();detailsButton.setAttribute('aria-pressed',String(p.details));
   say(t('pictureGallery.reading'));
   try{await reload();say(photoAlbum||running()?'':t('pictureGallery.notRunningLine'));}catch(error){onError(error);say(t('pictureGallery.failed',{message:browserRefusalText(error,t)}));}

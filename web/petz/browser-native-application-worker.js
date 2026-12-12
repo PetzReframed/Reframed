@@ -155,6 +155,8 @@ const commands={
  hostApply:value=>application.hostOptions.apply(value),
  behaviorSnapshot:()=>application.behaviorOptions.snapshot(),
  behaviorApply:value=>application.behaviorOptions.apply(value),
+ mutationSnapshot:()=>application.mutationOptions.snapshot(),
+ mutationApply:value=>application.mutationOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
  cheatApply:value=>application.cheatOptions.apply(value),
  cheatHostStatus:()=>application.cheatOptions.hostStatus(),
@@ -187,6 +189,7 @@ const commands={
  pictureGalleryRemovePhoto:request=>application.pictureGallery.removePhoto(request),
  localFilesSync:entry=>application.localFiles.sync(entry),
  // Its Skinz folder's check box (the Case's skin): Select Skinz's own command, answered with the ticked skin.
+ localFilesButtonColors:colors=>application.localFiles.buttonColors(colors),
  localFilesSkin:request=>application.localFiles.skin(request),
  localFilesSwitch:request=>application.localFiles.switch(request),
  localFilesPlayscene:(action,request)=>application.localFiles.playscene(action,request),

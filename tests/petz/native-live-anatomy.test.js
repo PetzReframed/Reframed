@@ -1,7 +1,7 @@
 import { prepareNativeLiveAnatomyFrames } from "/petz/native-live-anatomy.js";
 import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 import { prepareBodyModel, bodyTextureRequests } from "/petz/texture-body.js";
-import { drawModel, prepareTraceModel, projectModel } from "/petz/renderer.js";
+import { drawModel, prepareTraceModel, projectModel } from "/shared/renderer.js";
 
 const rules = {
   cat: {

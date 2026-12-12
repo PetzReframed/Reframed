@@ -84,6 +84,20 @@ class TestStore:
 
 
 class ServerTests(unittest.TestCase):
+    def test_source_modules_added_after_the_route_index_load(self):
+        with patch.dict(STATIC):
+            for route in ("/petz/native-application-page.js", "/petz/editor/ball-editor.js",
+                          "/shared/browser-application-menu-platform.js"):
+                del STATIC[route]
+                with self.subTest(route=route), self.fetch(route) as response:
+                    self.assertEqual(response.headers.get_content_type(), "text/javascript")
+                    self.assertEqual(response.read(), (WEB_ROOT / route[1:]).read_bytes())
+            for route in ("/petz/module-that-does-not-exist.js", "/petz/editor/../native-application-page.js",
+                          "/shared/../petz/native-application-page.js", "/petz/editor//ball-editor.js",
+                          "/petz/editor/ball-editor.js/extra.js"):
+                with self.subTest(route=route), self.fetch(route) as response:
+                    self.assertEqual(response.status, 404)
+
     def test_desktop_area_modules_are_served_to_game_startup(self):
         for name in ('desktop-screen-saver', 'desktop-showcase-storage', 'native-desktop-area', 'native-screen-saver-area'):
             path = f'petz/{name}.js'
@@ -413,7 +427,7 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(len(connections), 32)
 
     def test_static_and_headers(self):
-        for path in ("/", "/petz/app.js", "/petz/native-frame-pose.js", "/tests/petz/native-frame-pose.test.js", "/petz/simulation-clock.js", "/tests/petz/simulation-clock.test.js", "/petz/renderer.js", "/petz/motion.js", "/petz/eyelids.js", "/petz/audio.js", "/petz/style.css", "/scripts", "/petz/scripts.js",
+        for path in ("/", "/petz/app.js", "/petz/native-frame-pose.js", "/tests/petz/native-frame-pose.test.js", "/petz/simulation-clock.js", "/tests/petz/simulation-clock.test.js", "/shared/renderer.js", "/petz/motion.js", "/petz/eyelids.js", "/petz/audio.js", "/petz/style.css", "/scripts", "/petz/scripts.js",
                      "/petz/native-mouse-update.js", "/petz/native-mouse-trait-mapping.js", "/petz/native-mouse-activity.js", "/petz/native-runtime-continuation.js", "/petz/browser-native-task-driver.js", "/petz/native-live-pet-save.js", "/petz/native-shell-label-lifetime.js", "/petz/native-filmstrip-cache-destruction.js", "/petz/native-area-backdrop-ownership.js", "/petz/native-application-menu-command.js", "/petz/native-application-menu-preparation.js", "/petz/native-mouse-state-active.js", "/petz/native-mouse-state-navigation.js", "/petz/native-mouse-state-interaction.js", "/petz/native-mouse-state-contact.js", "/petz/browser-native-close-confirmation.js", "/petz/native-mouse-pet-proximity.js", "/petz/native-mouse-object-collision.js", "/petz/native-mouse-proximity.js", "/petz/native-mouse-target-selection.js", "/petz/native-mouse-navigation-geometry.js", "/petz/native-footprint.js",
                      "/petz/native-goal-cursor-affection-execution.js",
                      "/petz/native-goal-emotional-execution.js",
@@ -511,8 +525,8 @@ class ServerTests(unittest.TestCase):
                      "/petz/native-ball-frame-destruction.js", "/tests/petz/native-ball-frame-destruction.test.js",
                      "/petz/native-ballz-frame-allocation.js", "/tests/petz/native-ballz-frame-allocation.test.js",
                      "/tests/renderer", "/tests/petz/renderer.test.js", "/petz/script-vm.js", "/petz/transitions.js",
-                     "/tests/scripts", "/tests/petz/script-vm.test.js", "/textures", "/petz/textures.js", "/petz/texture-placement.js",
-                     "/petz/texture-orientation.js", "/petz/texture-body.js", "/petz/ball-surface.js", "/petz/color-state.js", "/petz/paintball-geometry.js", "/petz/paintball-surface.js", "/pets", "/petz/pets.js", "/petz/pet-save.js",
+                     "/tests/scripts", "/tests/petz/script-vm.test.js", "/textures", "/petz/textures.js", "/shared/texture-placement.js",
+                     "/shared/texture-orientation.js", "/petz/texture-body.js", "/shared/ball-surface.js", "/petz/color-state.js", "/shared/paintball-geometry.js", "/petz/paintball-surface.js", "/pets", "/petz/pets.js", "/petz/pet-save.js",
                      "/tests/pet-save", "/tests/petz/pet-save.test.js", "/petz/pet-preview.js", "/petz/byte-patches.js", "/petz/pet-document.js",
                      "/petz/breed-file.js", "/tests/breed-file", "/tests/petz/breed-file.test.js",
                      "/petz/individual-model.js", "/petz/script-trace.js", "/petz/goal-selection.js", "/petz/tug-goal.js", "/petz/food-acceptance.js", "/petz/sprite-scene.js", "/petz/toy-search.js", "/petz/sprite-context.js", "/petz/favorite-toy.js", "/petz/toy-probe.js", "/petz/pet-willingness.js", "/petz/sprite-relationships.js", "/petz/native-goals.js",

@@ -144,10 +144,10 @@ import { createNativeRawBodyLegs } from "/petz/native-raw-body-legs.js";
 import { createNativeRawFaceHead } from "/petz/native-raw-face-head.js";
 import { createNativeRawEarsFeet } from "/petz/native-raw-ears-feet.js";
 import { readRawFrameGroupHeader, decodeRawBallFrame } from "/petz/raw-frame-data.js";
-import { rotateNativeAddedOffset } from "/petz/texture-orientation.js";
+import { rotateNativeAddedOffset } from "/shared/texture-orientation.js";
 import { createTransitionModel } from "/petz/transitions.js";
 import { normalizePetzAngle, YawMotion, headAimTrace } from "/petz/motion.js";
-import { createNativeDepthOrderState } from "/petz/renderer.js";
+import { createNativeDepthOrderState } from "/shared/renderer.js";
 import { startNativeLayeredAction, stepNativeSecondaryFrames, applyNativeFudgerTarget,
   prepareNativePrimaryProgram, prepareNativeStoredAction, stepNativePrimaryCommands,
   dispatchNativeSceneContacts,
@@ -8228,7 +8228,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       if (actionId !== 205) equal(trace.frameCueMasks[glueIndex], 1 << 22);
       const model = await geometry(trace.frameIds);
       if (actionId === 205) equal(model.frameHeadings.slice(4, 6), [61, 59]);
-      const { prepareTraceModel, projectModel, drawModel } = await import("/petz/renderer.js");
+      const { prepareTraceModel, projectModel, drawModel } = await import("/shared/renderer.js");
       const glued = prepareTraceModel(model, trace);
       for (const angle of [-80, -30, 0, 90]) {
         const before = projectModel(glued, (glueIndex - 1) / 15, angle, .9)[50];
@@ -8281,7 +8281,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       equal(model.baseBallCount, 67);
       assert(model.frames.every(frame => frame.length === model.balls.length &&
         frame.every(point => point.length === 3 && point.every(Number.isFinite))), "Incomplete breed frame geometry");
-      const { drawModel } = await import("/petz/renderer.js");
+      const { drawModel } = await import("/shared/renderer.js");
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");
       drawModel(ctx, model, { time: 0, angle: -30, scale: .9, x: 320, y: 380, centered: true });
@@ -8317,7 +8317,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: aiming.frameIds }),
     });
-    const { drawModel } = await import("/petz/renderer.js");
+    const { drawModel } = await import("/shared/renderer.js");
     const pixels = motionFrames => {
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");
@@ -8350,7 +8350,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
-    const { projectModel } = await import("/petz/renderer.js");
+    const { projectModel } = await import("/shared/renderer.js");
     const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 12 / 15, 0, 1);
     const plain = projectModel(model, 12 / 15, 0, 1);
     assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Original dog's turning was not projected");
@@ -8375,7 +8375,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
-    const { projectModel } = await import("/petz/renderer.js");
+    const { projectModel } = await import("/shared/renderer.js");
     const turned = projectModel({ ...model, motionFrames: trace.motionFrames }, 7 / 15, 0, 1);
     const plain = projectModel(model, 7 / 15, 0, 1);
     assert(turned.some((point, i) => Math.abs(point.x - plain[i].x) > 50), "Timed yaw was not projected");
@@ -8398,7 +8398,7 @@ if (new URLSearchParams(location.search).get("installed") === "1") {
       body: JSON.stringify({ frameIds: trace.frameIds }),
     });
     equal(model.frames.length, trace.motionFrames.length);
-    const { drawModel } = await import("/petz/renderer.js");
+    const { drawModel } = await import("/shared/renderer.js");
     const pixels = motionFrames => {
       const canvas = new OffscreenCanvas(640, 480);
       const ctx = canvas.getContext("2d");

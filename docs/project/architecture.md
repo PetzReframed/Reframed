@@ -18,8 +18,9 @@ and its formats are in [Oddballz: formats and the bundle](../oddballz/formats-an
   deployment settings and mounts `web/petz/native-application-page.js`), Canvas
   rendering, browser platform services and local save; also the separate
   `/pets`, `/scripts` and `/textures` research inspectors.
-- `web/petz/renderer.js`: isolated model projection and tapered-line renderer, shared
-  by the research inspectors and browser regression tests.
+- `web/shared/renderer.js`: isolated model projection and tapered-line renderer, shared
+  by the research inspectors, browser regression tests and Babyz's live drawing of the
+  dolls and the baby (`web/babyz/ball-model-drawing.mjs`).
 - `web/petz/script-vm.js`: bounded, browser-native control-flow trace runner.
 - `web/petz/transitions.js`: transition eligibility, bounded ordered path search and
   special-state handling.

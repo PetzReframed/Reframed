@@ -1,5 +1,5 @@
 import { createNativeInitialFrameSizing } from "/petz/native-initial-frame-sizing.js";
-import { transformNativeActorPoint } from "/petz/texture-orientation.js";
+import { transformNativeActorPoint } from "/shared/texture-orientation.js";
 
 export default async function runNativeInitialFrameSizingTests(test, equal) {
   const check = (value, message = "assertion") => equal(Boolean(value), true, message);

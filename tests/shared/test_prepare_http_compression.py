@@ -389,6 +389,25 @@ class BrotliTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Resource size or checksum mismatch: ' + model + 'graph/Gr.fst'):
             tool.prepare(voice, self.out, 'voice')
 
+    def test_babyz_kind_lists_the_page_and_its_text_files_not_its_pictures_or_recordings(self):
+        page = Path(self.temp.name) / 'babyz'; (page / 'assets').mkdir(parents=True)
+        (page / 'index.html').write_bytes(b'<svg><g data-frame="0"></g></svg>\n' * 300)
+        files = {extension: (extension + ' content ').encode() * 300 for extension in ('js', 'mjs', 'css', 'json', 'png', 'wav', 'flac')}
+        names = {extension: hashlib.sha256(body).hexdigest() + '.' + extension for extension, body in files.items()}
+        for extension, body in files.items():
+            (page / 'assets' / names[extension]).write_bytes(body)
+        result = tool.prepare(page, self.out, 'babyz', brotli='node')
+        self.assertEqual((result['kind'], 'sourceManifestSha256' in result), ('babyz', False))
+        self.assertEqual([entry['path'] for entry in result['entries']],
+                         sorted(['index.html', *('assets/' + names[extension] for extension in ('js', 'mjs', 'css', 'json'))]))
+        self.assertTrue(all('br' in entry for entry in result['entries']))
+        verified = self.node('--root', page, '--out', self.out, '--verify')
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+        # A text file is taken only as the bytes its name is the SHA-256 of.
+        (page / 'assets' / names['mjs']).write_bytes(files['js'])
+        with self.assertRaisesRegex(ValueError, 'Resource size or checksum mismatch: assets/' + names['mjs']):
+            tool.prepare(page, self.out, 'babyz')
+
 
 if __name__ == '__main__':
     unittest.main()

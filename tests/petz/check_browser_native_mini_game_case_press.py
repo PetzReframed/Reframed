@@ -51,6 +51,7 @@ def main(runtime):
             point = native(page, BUTTON, ['global66aacc', 0x3c60 + free * 16]); page.mouse.move(point['x'], point['y']); page.mouse.down(); wait(2); page.mouse.up()
             poll("()=>document.querySelector('[data-native-popup=true]')!==null")
             page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+            page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
             until = time.monotonic() + 120
             while native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]===null", free):
                 assert time.monotonic() < until; page.wait_for_timeout(100)

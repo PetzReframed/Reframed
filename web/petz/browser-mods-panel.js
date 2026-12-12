@@ -8,7 +8,7 @@
 // Pack and catalog text is untrusted: it is only ever set as text, and a preview is a checked PNG shown by an <img>.
 // Drawn as the other port panels (browser-classic-dialog-style.js); the phone layout reflows it through
 // data-browser-options (browser-mobile-layout.js).
-import {classicPortPanel,classicPushButton} from '../shared/browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from '../shared/browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from '../shared/browser-game-area.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 export const BROWSER_MOD_CATEGORIES=Object.freeze(['breeds','toyz','playscenes','skins','music','clothes','textures','sounds','hosts','translations','themes','other']);
@@ -69,7 +69,8 @@ export function createBrowserModsPanel({container,service,boot,references=()=>[]
   const progressRow=node('div'),meter=node('meter'),progressText=node('span'),cancel=classicPushButton(doc,t('mods.action.cancel'));progressRow.dataset.modsProgress='true';progressRow.setAttribute('role','status');progressRow.setAttribute('aria-live','polite');Object.assign(progressRow.style,{display:'none',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'6px 0'});meter.min=0;meter.max=1;meter.value=0;meter.setAttribute('aria-label',t('mods.progress'));meter.style.width='120px';cancel.addEventListener('click',()=>p.abort?.abort());progressRow.append(meter,progressText,cancel);
   const status=node('p'),error=node('p'),reportText=node('textarea'),copy=button(t('mods.action.copy'),()=>copyReport(),()=>reportText.value!=='');status.setAttribute('role','status');status.dataset.modsStatus='true';error.setAttribute('role','alert');error.dataset.modsError='true';Object.assign(error.style,{color:'#a00000',whiteSpace:'pre-wrap',margin:'4px 0'});
   reportText.readOnly=true;reportText.hidden=true;reportText.className='nd-edit nd-sunken nd-scroll';reportText.setAttribute('aria-label',t('mods.report'));Object.assign(reportText.style,{boxSizing:'border-box',width:'100%',height:'74px',font:'11px monospace'});copy.hidden=true;
-  body.append(tabs,banner,filters,importRow,updatesRow,list,note,details,progressRow,status,error,reportText,row(copy)); //the caption's X and Escape close the window; a taller window (its size grip) gives the list its room
+  body.append(tabs,banner,filters,importRow,updatesRow,list,note,details,progressRow,status,error,reportText,row(copy));
+  body.append(classicOptionsFooter(doc,t,{keep:close,hint:'mods.help'}));
   // A button that was pressed may be gone or disabled afterwards: the keyboard (Escape, Tab) stays in the window.
   function enable(){for(const {element,allowed}of controls)element.disabled=p.busy||!allowed();dialog.setAttribute('aria-busy',String(p.busy));const focused=doc.activeElement;if(alive()&&(!focused||focused===doc.body||!focused.isConnected||focused.disabled&&dialog.contains(focused)))dialog.focus();}
   function message(text){status.textContent=text;}

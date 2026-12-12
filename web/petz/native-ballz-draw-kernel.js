@@ -13,7 +13,7 @@ import {createNativeMemoryDestruction} from './native-memory-destruction.js';
 import {nativeMemoryStorageSpan} from './native-memory-storage.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeBallzPaint,writeNativePaintOffsets} from './native-ballz-paint.js';
-import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from './texture-orientation.js';
+import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from '../shared/texture-orientation.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeFilledCircle} from './native-filled-circle.js';
 import {createNativeThinCircle} from './native-thin-circle.js';

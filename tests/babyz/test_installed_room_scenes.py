@@ -2,6 +2,7 @@
 (babyz/rooms.md)."""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -151,6 +152,16 @@ CODE = (
     (PLAYER, 0x1000155b, "8b15b4440010"),
     (PLAYER, 0x100013ab, "6870a400108bcfffd36685c07c126870a400108bcfffd3508bcfff1580440010"),
     (PLAYER, 0x100023dc, "8b97503b00008d8f503b00006a0050ff5218"),
+    # Area::RealGoToArea sorts the room's sprites with Host::FixZOrder(true) and Oberon::Run with FixZOrder(false) in
+    # every run, which compares two neighbours only where one of them has byte 0x4404 set or their rectangles do not
+    # overlap. AlpoSprite::SetZNow sets that byte, and each sort clears it.
+    (EXE, 0x687c15, "6a018b8d64ffffffe8f3e3f5ff"), (EXE, 0x5f32f3, "6a008b4dc8e8182dffff"),
+    (EXE, 0x5e6131, "8b450825ff00000085c00f85bb0000008b4dd08a91044400008855b08b45b025ff00000085c00f859f0000008b4df08a9104"
+                    "4400008855ac8b45ac25ff00000085c00f85830000008b4df08b118b4df0ff92c40200008945a48b45d08b108b4dd0ff92c4"
+                    "0200008945a88b45a88b4da48b103b51087d358b45a88b4da48b50043b510c7d278b45a88b4da48b50083b117e1a8b45a88b"
+                    "4da48b500c3b51047e0cc78520ffffff00000000eb0ac78520ffffff0100000033c083bd20ffffff000f94c025ff00000085"
+                    "c07571"),
+    (EXE, 0x40fb90, "558bec51894dfc8b45fc8a4d08888804440000"), (EXE, 0x5e6437, "c6810444000000"),
 )
 # Babyz.exe string literals the code above pushes.
 LITERALS = {0x7b216c: "HangingA", 0x7b219c: "RestingA", 0x7b21a8: "HangingA", 0x7b21b4: "GrabbedA", 0x7b21c0: "MountedA",
@@ -209,10 +220,10 @@ MODULE_VTABLES = {
 }
 # The drawn rectangles of each room's first visit, in draw order.
 LAYERS = {
-    ("Attic", True): [("ATTIC_WINDOW", (374, 0, 658, 239)), ("Brown Rag Doll", (518, 405, 607, 511)),
+    ("Attic", True): [("ATTIC_WINDOW", (374, 0, 658, 239)), ("Brown Rag Doll", (518, 405, 607, 512)),
                       ("Blue Pillow", (568, 541, 714, 589)), ("Stuffed Man", (772, 585, 815, 630)),
                       ("White Pillow", (209, 597, 328, 635))],
-    ("Attic", False): [("ATTIC_WINDOW", (374, 0, 658, 239)), ("Brown Rag Doll", (429, 395, 518, 501))],
+    ("Attic", False): [("ATTIC_WINDOW", (374, 0, 658, 239)), ("Brown Rag Doll", (429, 395, 518, 502))],
     ("Back Yard", True): [("BACKYARD_DINO", (123, 184, 342, 461)), ("Tulip Seeds", (799, 429, 845, 478)),
                           ("Watering Can", (880, 391, 987, 481)), ("Beach Ball", (561, 572, 630, 640)),
                           ("Rubber Duo Ball", (470, 614, 503, 646))],
@@ -234,14 +245,14 @@ LAYERS = {
                                 ("BathTub", (283, 410, 521, 520))],
     ("Family Room", True): [("RECORD_CLOSET_MASK", (378, 0, 401, 183)), ("FAMILYROOM_WIND", (0, 0, 125, 240)),
                             ("FAMILYROOM_FIRE", (542, 125, 732, 240)), ("Cuckoo Clock", (899, 13, 962, 84)),
-                            ("Tall Green Plant", (873, 136, 1005, 421)), ("Teddy Bear", (185, 343, 266, 442)),
+                            ("Tall Green Plant", (873, 136, 1005, 421)), ("Teddy Bear", (185, 341, 266, 443)),
                             ("Plane", (837, 411, 904, 464)), ("Record Player", (550, 444, 709, 536)),
                             ("Train", (892, 474, 994, 552))],
     ("Family Room", False): [("RECORD_CLOSET_MASK", (378, 0, 401, 183)), ("FAMILYROOM_WIND", (0, 0, 125, 240)),
-                             ("FAMILYROOM_FIRE", (542, 125, 732, 240)), ("Teddy Bear", (185, 343, 266, 442)),
+                             ("FAMILYROOM_FIRE", (542, 125, 732, 240)), ("Teddy Bear", (185, 341, 266, 443)),
                              ("Record Player", (366, 393, 525, 485))],
     ("Playroom", True): [("PLAYROOM_STATIC_WINDOW", (0, 0, 300, 240)), ("PLAYROOM_WIND", (874, 0, 1024, 250)),
-                         ("Big Teddy Bear", (725, 183, 875, 367)), ("Floor Piano", (807, 495, 970, 539)),
+                         ("Big Teddy Bear", (725, 179, 875, 371)), ("Floor Piano", (807, 495, 970, 539)),
                          ("Drum", (672, 493, 738, 555)), ("Rubber Star Ball", (199, 582, 235, 618)),
                          ("Firetruck", (542, 586, 631, 644)), ("Rattle", (340, 617, 430, 663))],
     ("Playroom", False): [("PLAYROOM_STATIC_WINDOW", (0, 0, 300, 240)), ("PLAYROOM_WIND", (874, 0, 1024, 250)),
@@ -383,6 +394,7 @@ class InstalledRoomSceneTests(unittest.TestCase):
                         self.assertEqual((left, top, right, bottom), (x0, y0, x1, y1), row)
 
     def test_preview_and_hosted_page_from_the_installation(self):
+        poop = []
         with TemporaryDirectory() as temp:
             for room in ROOMS:
                 with self.subTest(room=room):
@@ -404,6 +416,20 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
                     self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
                                      ",".join(map(str, decode_surface_map(surface)["horizon"])))
+                    # Where the pose view holds the poop, the script bank holds the farts' recordings (slots 158-161
+                    # and 162-165), and the pose view's one listener, a script file of its own, plays them
+                    # (babyz/autonomous-play.md#poop-on-the-pages).
+                    if 'id="events-662-0"' in html:
+                        poop.append(room)
+                        bank = json.loads(re.search(r'id="held-audio"[^>]*>(.*?)</script>', html)[1])["script"]
+                        for slots in ("158,159,160,161", "162,163,164,165"):
+                            self.assertTrue(bank[slots] and None not in bank[slots], slots)
+                        listeners = [path.name for path in (site / "assets").glob("*.js")
+                                     if 'addEventListener("babyz-script-sound"' in path.read_text(encoding="utf-8")]
+                        self.assertEqual(len(listeners), 1)
+                        self.assertEqual(html.count(listeners[0]), 1)
+        # The rooms with carried toys or models hold the reach, and with it the poop.
+        self.assertTrue(poop)
 
 
 if __name__ == "__main__":

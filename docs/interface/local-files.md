@@ -71,8 +71,7 @@ size of the player's files against the most the deployment lets a player keep he
 ones the Editor saves and are not counted there; the most files is 1,000 unless
 `PETZ_LOCAL_FILES_MAX_FILES` says otherwise). Below that line, in Petz 5, the
 [storage summary](#the-storage-summary) says what this browser keeps. At the bottom is **Reload game**, on
-the left (Petz 5 only). The window has no Close button: the title-bar X and Escape
-close it.
+the left (Petz 5 only). Close and Help sit on the right in both games. The title-bar X and Escape also close the window.
 
 The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
@@ -221,8 +220,10 @@ saved and closed. The next start reads it once and removes it at once.
 
 ### The folders
 
+**Button Colors** opens one picker for **Text & Icons**, **Background** and **Divider Lines**. Choose a swatch, use the wheel, or enter a hex, RGB or HSV value. Switch between the three controls to preview the combination. **Default** resets only the selected control. By default, divider lines follow the background color or use the skin's original lines. **OK** saves all three choices in this browser and applies them across skins. The Case search field uses the same colors, even when it is already open. **Cancel** discards the changes.
+
 **The Case's skin.** In the Skinz folder the check box column is the Case's skin, a
-single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp` and
+single choice: exactly one skin is ticked, the one the Case wears. The folder lists the player's skins, the game's own `Default.bmp`, `Travel.bmp` and `Mythos Case.bmp`, and
 the skins of enabled [mod packs](../petz/interface/mods.md#options--mods) (read-only rows, "From a mod").
 Ticking another skin puts it on the Case at once: click its box, press Space on the
 row, or double-click the row (on a touch screen, tap its box).
@@ -712,7 +713,8 @@ uses too:
 | --- | --- |
 | [`web/shared/browser-local-files-core.js`](../../web/shared/browser-local-files-core.js) | The refusal (`LocalFileError`, stable codes), the bounds (`LOCAL_FILE_LIMITS`, `localFileLimits`), the name rule (`localFileNameWith`: the kind's ending and a reserved pattern are the game's), a song's rewriting (`cleanLocalWave`) and its head check, the reading of the off list |
 | [`web/shared/browser-local-files-store-core.js`](../../web/shared/browser-local-files-store-core.js) | `openLocalFilesStoreCore({name, indexedDB, limits, keeper, kinds, create})`: the two object stores, the transactions, `list`, `records`, `read`, `loadFiles`, `inspect`, `handles`, `backupEntry`, `put`, `rename`, `remove`, `fits`, `restoreFiles`, `convert`, the packed and plain rows, damage reporting |
-| [`web/shared/browser-local-files-window.js`](../../web/shared/browser-local-files-window.js) | The window: `createLocalFilesWindow`, all of its elements, lists, buttons, questions, keys and lines ([the window](#file--local-files)). A game hands it its folders and a session of hooks. `web/petz/browser-local-files-panel.js` is Petz 5's (same exports as before), `web/oddballz/local-files-page.js` Oddballz's |
+| [`web/shared/browser-local-files-window.js`](../../web/shared/browser-local-files-window.js) | The window: `createLocalFilesWindow`, all of its elements, lists, buttons, questions, keys and lines ([the window](#file--local-files)). A game hands it its folders and a session of hooks. `web/petz/browser-local-files-panel.js` is Petz 5's (same exports as before), `web/oddballz/local-files-page.js` Oddballz's, [`web/babyz/local-files.mjs`](../../web/babyz/local-files.mjs) Babyz's |
+| [`web/babyz/local-files-plan.mjs`](../../web/babyz/local-files-plan.mjs) | Babyz's file forms apart from the page: the bitmaps Photos takes, the camera photo written as the original's file, the `.babybook` file read and written as the original does, and a book's folder as a ZIP. Babyz keeps no store of its own: photos go to the Picture Gallery and books to the Baby Book's records ([Babyz's Local Files](../babyz/photos-and-baby-book.md#local-files)) |
 | `web/petz/browser-local-files-types.js`, `browser-local-files-store.js` | Petz 5's part, under the same exports as before: the folder table, the skin, PNG, playscene, breed and palette checks; the database's name, the start-up keys, the off list's key, a backup's paths and its check of a backup's files, the breed ownership kept with Mods, the breed inventory, the move from the breed files' first store |
 
 The core is given a game's kinds as a small table of functions (`kinds`: which

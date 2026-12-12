@@ -215,6 +215,7 @@ def run_name(browser, origin, runtime):
         button(free)  # Pick A Pet, then Alley Cat from the breed menu
         popup = page.locator('[data-native-popup="true"]'); popup.wait_for(state='visible', timeout=60000)
         popup.locator('[data-command-id]', has_text='Alley Cat').first.click()
+        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
         button(2)  # Adopt Now
         selector = '[data-native-dialog-id="163"]'

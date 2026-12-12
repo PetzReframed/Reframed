@@ -1,36 +1,36 @@
-"""The prepared Kitchen's food closet: the right cabinet door a press opens and shuts, the toys of the closet's first
-scroll step, and the Spoon the hand takes from it (babyz/kitchen.md#the-food-closet)."""
+"""The prepared Kitchen's food closet: the right cabinet door a press opens and shuts, the closet's toys and buttons,
+which it shares with every category closet (closet.py), and the Spoon and the foods the hand takes from it
+(babyz/kitchen.md#the-food-closet)."""
 
 from pathlib import Path
-import struct
 
-from server.petz.assets import AssetError, PeFile
-from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, layers_image, rect_list, slug
+from server.petz.assets import PeFile
+from tools.babyz.closet import (CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_items, closet_keeps,
+                                closet_sounds)
+# The voice words read a module's strings through this module.
+from tools.babyz.closet import module_string  # noqa: F401
+from tools.babyz.closet import slot_rects as closet_slots
+from tools.babyz.kitchen_fridge import FOODS, bounds, frames_of, layers_image, rect_list, slug
 from tools.babyz.nursery_preview import draw_frame, named_frame
-from tools.babyz.room_inventory import catalogue, closet_accepts
+from tools.babyz.page_modules import inline_module
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
-DOOR, CLOSET = "KITCHEN_R_CAB", "KITCHEN_CLOSET"
+KEY = "kitchen-closet"
+DOOR, CLOSET = "KITCHEN_R_CAB", CLOSETS[KEY].filmstrip
 # SpriteKitchenFoodCloset::SpriteKitchenFoodCloset gives the closet category bit 0x8000 and three slots in each of the
 # two scroll steps it shows, takes no clothing and stands its toys on their bottoms (VA 0x67f578).
-CATEGORY, COLUMNS, ROWS = 0x8000, 3, 2
+CATEGORY, COLUMNS, ROWS = CLOSETS[KEY].category, CLOSETS[KEY].columns, CLOSETS[KEY].rows
 # Area_Kitchen::InitTempAlpo passes the slot edges from the top-left of the EntireArea frame (constructor call at
 # Kitchen RVA 0x6391), and SpriteContainer::FixRects adds that corner (VA 0x6650ae, the food closet's slot +0x268).
-SLOT_EDGES = ((17, 10, 70, 54), (70, 7, 123, 51), (123, 4, 176, 48), (15, 74, 68, 119), (68, 71, 121, 116),
-              (121, 68, 174, 113))
+SLOT_EDGES = CLOSETS[KEY].slots
 # SpriteKitchenFoodCloset::get_away_frame_offset gives 2 in every slot (VA 0x67f70e).
 AWAY_OFFSET = 2
-# The one toy the page lets the hand take from the closet.
+# The page lets the hand take the Spoon and the foods from the closet. The closet needs the Spoon.
 TAKEN = "Spoon"
-
-
-def module_string(module: PeFile, number: int) -> str:
-    """String `number` of a module's string table, which keeps sixteen strings to a block."""
-    block, at = module.get("6", str(number // 16 + 1)), 0
-    for _ in range(number % 16):
-        at += 2 + 2 * struct.unpack_from("<H", block, at)[0]
-    length, = struct.unpack_from("<H", block, at)
-    return block[at + 2:at + 2 + 2 * length].decode("utf-16-le")
+# The closet's toys that the hand carries as the other rooms' toys (web/babyz/intercom.mjs): the Sponge, whose update
+# scrubs only stains (babyz/toys.md#the-sponge), the Rag, whose update scrubs the baby (babyz/toys.md#the-rag), and the
+# Cracker Box and the Cookie Jar, which give the hand their treats (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
+CARRIED = {toy: TOY_KINDS[toy] for toy in ("Sponge", "Rag", "Cracker Box", "Cookie Jar")}
 
 
 def door_regions(rect: tuple[int, int, int, int]):
@@ -48,50 +48,17 @@ def door_regions(rect: tuple[int, int, int, int]):
 
 
 def slot_rects(area: dict) -> list[tuple[int, int, int, int]]:
-    return [(area["left"] + left, area["top"] + top, area["left"] + right, area["top"] + bottom)
-            for left, top, right, bottom in SLOT_EDGES]
+    return closet_slots(area, CLOSETS[KEY])
 
 
 def catalogue_order(game_dir: Path) -> list[str]:
-    """The installed toy modules the closet lists, in its order. LoadToyzData keeps the order of the shared toy list
-    for toys missing from the saved closet names (VA 0x661a59), and SortAndCheckLists sorts that list by ID, highest
-    first (qsort comparator VA 0x5df6d3; the ID is LoadInfo's first field, VA 0x5ebc23). Equal IDs, which the
-    reference installation does not have, keep the order of the module names."""
-    entries = []
-    for path in sorted((game_dir / "Resource/Toyz").glob("*.toy")):
-        try:
-            records = catalogue(PeFile(path)) or ()
-        except AssetError:
-            continue
-        entries.extend((-record["id"], path.stem) for record in records if closet_accepts(record, CATEGORY, False))
-    return [toy for _, toy in sorted(entries)]
-
-
-def closet_items(game_dir: Path, colors: list[str], slots: list[tuple[int, int, int, int]]) -> list[str]:
-    """The toys of the first scroll step, each in its away frame at its slot."""
-    items = []
-    for slot, toy in enumerate(catalogue_order(game_dir)[:COLUMNS * ROWS]):
-        try:
-            module = PeFile(game_dir / "Resource/Toyz" / f"{toy}.toy")
-            away = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
-            start = named_frame(away, toy, "AwayA")
-        except (AssetError, KeyError):
-            # SpriteCloset::Draw leaves out a toy whose away filmstrip is not loaded (VA 0x66262f).
-            continue
-        # Draw shows AwayA plus the offset, at most the last frame, with the frame's bottom on the slot's bottom and
-        # its middle on the slot's middle, each halved toward zero.
-        frame = away[min(start + AWAY_OFFSET, len(away) - 1)]
-        left, _, right, bottom = slots[slot]
-        dx = int((left + right) / 2) - int((frame["left"] + frame["right"]) / 2)
-        takes = f' data-takes="{slug(toy)}"' if toy == TAKEN else ""
-        items.append(f'<g data-closet-item="{slug(toy)}" data-slot="{slot}"{takes} '
-                     f'transform="translate({dx} {bottom - frame["bottom"]})">{frame_image(frame, colors, "")}</g>')
-    return items
+    """The installed toy modules the closet lists, in its order (closet.py)."""
+    return [entry.path.stem for entry in closet_entries(game_dir, CLOSETS[KEY])]
 
 
 def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, closet: dict) -> str:
-    """The food closet's parts of the page: shut (its layer of the first visit), open with the toys of its first scroll
-    step, and the slots and door regions the closet module reads. Empty when the room has no right cabinet door or the
+    """The food closet's parts of the page: shut (its layer of the first visit), open with its toys and buttons, and
+    the slots and door regions the closet module reads. Empty when the room has no right cabinet door or the
     installation no Spoon."""
     if (not any((r.kind, r.name) == ("FLH", DOOR) for r in room.resources)
             or not (game_dir / "Resource/Toyz" / f"{TAKEN}.toy").is_file()):
@@ -107,12 +74,17 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     shut = layers_image([closet], colors, width, height, ' data-closet-shown="shut"')
     opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
                           ' data-closet-shown="open" hidden')
+    takes = {TAKEN: "spoon", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
+    defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes)
     return (f'{shut}{opened}<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" '
             f'data-open="false" data-opening="{rect_list([opening])}" data-closing="{rect_list(closing)}" '
-            f'data-slots="{rect_list(slots)}"><defs><clipPath id="closet-clip"><rect x="{left}" y="{top}" '
-            f'width="{right - left}" height="{bottom - top}"/></clipPath></defs><g data-closet-shown="open" '
-            f'display="none" clip-path="url(#closet-clip)">{"".join(closet_items(game_dir, colors, slots))}</g></svg>')
+            f'data-slots="{rect_list(slots)}" data-columns="{COLUMNS}" data-limit="{limit}"'
+            f'{closet_keeps(game_dir, CLOSETS[KEY], area, takes)}><defs>{defs}'
+            f'<clipPath id="closet-clip"><rect x="{left}" y="{top}" width="{right - left}" height="{bottom - top}"/>'
+            f'</clipPath></defs><g data-closet-shown="open" display="none" clip-path="url(#closet-clip)">{items}</g>'
+            f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>')
 
 
-def closet_script() -> str:
-    return f'<script type="module">{(WEB / "kitchen-closet.mjs").read_text(encoding="utf-8")}</script>'
+def closet_script(game_dir: Path, language: str) -> str:
+    """The closets' sounds and the food closet's module. It follows the page's script, whose playFoley it uses."""
+    return closet_sounds(game_dir, language) + inline_module(WEB / "kitchen-closet.mjs")

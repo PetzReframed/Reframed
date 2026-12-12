@@ -1429,6 +1429,7 @@ hides and never shows one of them.
 | Options > Behavior Options... | `menu.options.behavior_options` | `command.61207` |
 | Options > Behavior Options > Goals: Cats hunt and eat mice (Catz tab); Extra Options: Prevent neglect while put away, Prevent neglect while game is closed, Petz grow up while game is closed | `menu.options.behavior_options.cats_eat_mice`, `.neglect_put_away`, `.neglect_offline`, `.grow_while_away` (earlier `menu.options.general_options.<same name>`) | — |
 | Options > Behavior Options > Catz > Goals: Cats eat fish from bowls | `menu.options.behavior_options.cats_eat_fish` | — |
+| Options > Mutation Options... | `menu.options.mutation_options` | `command.61211` |
 | Options > Voice Commands Options... | `menu.options.voice_commands` | `command.61203` |
 | Options > Mods... (only with `PETZ_MODS_ENABLED=true`) | `menu.options.mods` | `command.61205` |
 | Options > General Options: Presentation FPS | `menu.options.frame_rate` | `command.61020`, `command.61040`, `command.61060` (20, 40, 60) |
@@ -1580,11 +1581,11 @@ Every response carries `Permissions-Policy: microphone=(self)`. The page's
 Content-Security-Policy is `script-src 'self' 'wasm-unsafe-eval'`. This lets
 the page and the game worker compile the WebAssembly pixel kernels
 (`native-wasm-kernels.js`); it does not allow `eval` or the Function
-constructor. The two voice worker scripts (`/petz/browser-voice-recognizer-worker.js`
+constructor. The two voice worker scripts (`/shared/browser-voice-recognizer-worker.js`
 and `/voice/engine/moonshine.mjs`) are sent `script-src 'self'
 'wasm-unsafe-eval' 'unsafe-eval'`, because the engine's Emscripten bindings
 also use the Function constructor. The Vosk engine runs inside
-`/petz/browser-voice-recognizer-worker.js` and uses no further worker: that worker
+`/shared/browser-voice-recognizer-worker.js` and uses no further worker: that worker
 runs the engine module from its checked, kept text with the Function
 constructor, under this same policy, so no script is imported from `/voice/vosk/`. A proxy must
 keep these headers. If a proxy

@@ -164,6 +164,19 @@ def voice_inventory(root):
     return {name: row for name, row in voice_engine.kept_files().items() if name.startswith('vosk/')}
 
 
+def babyz_inventory(root):
+    """A prepared Babyz page (tools/babyz/hosted_nursery.py): index.html and its text files, each named by its SHA-256
+    (assets/<sha256>.js, .mjs, .css or .json). Its PNG pictures and WAV or FLAC recordings stay plain, as the game's own
+    pictures and sounds do; a recording is also answered by byte range, which needs the plain file."""
+    inventory = {'index.html': None}
+    assets = root / 'assets'
+    for path in sorted(assets.iterdir()) if assets.is_dir() else ():
+        match = re.fullmatch(r'([a-f0-9]{64})\.(?:js|mjs|css|json)', path.name)
+        if match:
+            inventory['assets/' + path.name] = (path.stat().st_size, match[1])
+    return inventory
+
+
 def earlier(directory):
     """Representations an earlier run left in directory, by raw SHA-256; an unreadable manifest lists none."""
     try:
@@ -251,8 +264,10 @@ def prepare(root, out, kind, brotli=None, cache=None):
         inventory, manifest_hash = {'model.json': (len(raw), digest(raw))}, None
     elif kind == 'voice':
         inventory, manifest_hash = voice_inventory(root), None
+    elif kind == 'babyz':
+        inventory, manifest_hash = babyz_inventory(root), None
     else:
-        raise ValueError('Compression kind must be engine, bundle, oddballz, help, voice or ant-model')
+        raise ValueError('Compression kind must be engine, bundle, oddballz, help, voice, ant-model or babyz')
     out.mkdir(parents=True, exist_ok=True)
     caches = [(directory, earlier(directory)) for directory in ([out] if cache is None else [out, Path(cache).resolve()])]
     entries, observed, representations = [], {}, {}
@@ -321,7 +336,7 @@ def prepare(root, out, kind, brotli=None, cache=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model'), required=True)
+    parser.add_argument('--kind', choices=('engine', 'bundle', 'oddballz', 'help', 'voice', 'ant-model', 'babyz'), required=True)
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--brotli', default='auto', help='node, none, a directory prepared by tools/shared/http_brotli.mjs, or auto (Node when installed)')

@@ -1,5 +1,5 @@
-// Reference copy of web/petz/texture-orientation.js before the seventeenth speed pass; texture-orientation-seventeenth-fast.test.mjs compares the current module with it.
-import { texturePlacement } from "../../web/petz/texture-placement.js";
+// Reference copy of web/shared/texture-orientation.js before the seventeenth speed pass; texture-orientation-seventeenth-fast.test.mjs compares the current module with it.
+import { texturePlacement } from "../../web/shared/texture-placement.js";
 import { normalizePetzAngle } from "../../web/petz/motion.js";
 
 const identity = () => [[256, 0, 0], [0, 256, 0], [0, 0, 256]];

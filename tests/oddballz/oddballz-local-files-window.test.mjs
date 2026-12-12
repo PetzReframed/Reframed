@@ -84,8 +84,8 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);
  // Oddballz has no Reload game button: palettes and pictures wait for a reload of the page, the rest applies at once.
- // No window has a Close button either: the caption's X closes it.
- assert.equal(v.one('[data-local-files-reload]'),null);assert.equal(v.button('Close'),null);
+ // The footer still offers Close and Help.
+ assert.equal(v.one('[data-local-files-reload]'),null);assert.ok(v.button('Close'));assert.ok(v.button('Help'));
  v.one(`[aria-label="${t('dialog.closeWindow')}"]`).click();assert.equal(f.panel.isOpen,false);
  // A page without the command or without a game window has no window.
  const bare=localFilesDocument();assert.equal(bindOddballzLocalFiles(bare.doc,f.world,t,{open:()=>{}}),null);
