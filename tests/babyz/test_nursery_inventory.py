@@ -20,7 +20,7 @@ from tests.shared.scp_fixture import DONE, END, SEQUENCE, START, TO_END, TO_STAR
 from tools.babyz.base_pose import decode_animation_group, decode_baby_animation_group, decode_base_pose
 from tools.babyz.milk_materials import resting_milk_points
 from tools.babyz.nursery_inventory import bookshelf_inventory, nursery_inventory
-from tools.babyz.nursery_picture import frame_photo
+from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
 from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_toy_view, matching_saved_appearance, saved_baby_identity,
                                         saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
@@ -29,7 +29,7 @@ from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_c
                                       entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
 from tools.babyz.pose_lines import PoseLine, base_polygons, room_overlay, room_primitives, room_shapes
-from tools.babyz.pose_tears import attached_position
+from tools.babyz.pose_tears import after_tilt, attached_position, rotation_coefficients
 
 
 def raster(node) -> dict:
@@ -712,7 +712,8 @@ class NurseryInventoryTests(unittest.TestCase):
               patch("tools.babyz.nursery_browser.movable_toy_view",
                     side_effect=lambda *args: f'<g id="{args[4]}{args[6]}"/>'),
               patch("tools.babyz.nursery_browser.saved_toy_bottom", side_effect=lambda *args: args[3][3]),
-              patch("tools.babyz.nursery_browser.resting_3d_toy", side_effect=resting) as placed):
+              patch("tools.babyz.nursery_browser.resting_3d_toy", side_effect=resting) as placed,
+              patch("tools.babyz.nursery_browser.doll_model", return_value={})):
             write_browser_preview(self.root, page, toy_placements=self.root / "room.lkv")
         self.assertEqual([call.args[3] for call in placed.call_args_list], [(10, 25), (20, 50), (20, 50), (15, 40)])
         self.assertEqual(re.findall(r'<g id="([^"]+)"', page.read_text(encoding="utf-8")),
@@ -779,6 +780,19 @@ class NurseryInventoryTests(unittest.TestCase):
         html = (self.root / "photos.html").read_text(encoding="utf-8")
         self.assertIn('data-storage-key="babyz:Nursery:picture:red-0"', html)
         self.assertIn(f'data-storage-key="babyz:Nursery:picture:red-19:import:{sha256(backdrop()).hexdigest()}"', html)
+
+    def test_a_picture_frames_picture_fills_the_inset_of_the_frame_nine_on_and_is_cut_to_the_frame(self):
+        # The Attic's picture frames (babyz/toys.md#the-yellow-red-and-blue-picture-frame): the inset, 9 by 4 at (3, -1)
+        # from the frame's corner, gets the picture fitted as a photo, cut to the frame's 8 by 6 image.
+        room = ["#000000"] * 256
+        room[1], room[247] = "#445566", "#1e2e3e"
+        pixels = [None] * 48
+        draw_framed_picture(pixels, {"left": 10, "top": 20, "width": 8, "height": 6},
+                            {"left": 13, "top": 19, "width": 9, "height": 4}, backdrop(), room)
+        expected = [None] * 48
+        for row, values in enumerate(([96, 96, 96, 247, 1], [96, 96, 96, 1, 247], [96] * 5)):
+            expected[row * 8 + 3:row * 8 + 8] = values
+        self.assertEqual(pixels, expected)
 
     def test_first_fill_ball_and_powered_intercom_use_their_resting_groups(self):
         toy_dir = self.root / "Resource/Toyz"
@@ -1171,15 +1185,30 @@ class NurseryInventoryTests(unittest.TestCase):
     def test_room_entry_rotation_uses_signed_xz_coefficients_before_centering(self):
         self.assertEqual(entry_trig(-32), (181, -181))
         self.assertEqual(entry_trig(32), (181, 181))
-        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(32)), (28, -17, 19))
-        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(-32)), (-20, -17, 28))
-        self.assertEqual(entry_point((7, -17, 34), 256, entry_trig(0)), (7, -17, 34))
+        self.assertEqual(entry_point((7, -17, 34), 256, (entry_trig(32), rotation_coefficients(0))), (28, -17, 19))
+        self.assertEqual(entry_point((7, -17, 34), 256, (entry_trig(-32), rotation_coefficients(0))), (-20, -17, 28))
+        self.assertEqual(entry_point((7, -17, 34), 256, (entry_trig(0), rotation_coefficients(0))), (7, -17, 34))
+        # The after-tilt then turns the point in Y and Z: -13 gives the coefficients (243, -80).
+        self.assertEqual(rotation_coefficients(-13), (243, -80))
+        self.assertEqual(entry_point((7, -17, 34), 256, (entry_trig(0), rotation_coefficients(-13))), (7, -27, 26))
         self.write_entry_animation_fixture()
         html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0, room_pose=True, entry_rotation=32)
         defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
         self.assertEqual([ball_circle(frame[0])[0] for frame in defs], [0, 9])
         with self.assertRaisesRegex(AssetError, "between -32 and 32"):
             entry_trig(33)
+
+    def test_after_tilt_leans_an_unturned_model_most_and_a_quarter_turned_one_least(self):
+        # XBallz::CalcAfterTilt (VA 0x486fa7): the base -7 less a tenth of the turn's distance from a quarter turn,
+        # the turn first brought from -128 to 128 (200 is -56).
+        self.assertEqual([after_tilt(yaw) for yaw in (0, 16, 32, -32, 64, -64, 96, 128, -128, 200)],
+                         [-13, -11, -10, -10, -7, -7, -10, -13, -13, -7])
+        # A facer turned a quarter about the upright axis heads (0, 0, 100) sideways, which adds a quarter turn. A
+        # facer only rolled keeps it ahead, and one pitched a quarter points it along the upright axis, which adds
+        # nothing.
+        self.assertEqual(after_tilt(0, (0x4000, 0)), -7)
+        self.assertEqual(after_tilt(64, (0x4000, 0)), -13)
+        self.assertEqual([after_tilt(0, words) for words in ((0, 0x40), (0x0040, 0))], [-13, -13])
 
     def test_room_irises_draw_with_parent_eye_and_clamp_projected_offset(self):
         balls = {0: (1, 10, 20, 9, "white"), 1: (-5, 4, 28, 3, "blue"),
@@ -1540,12 +1569,15 @@ class NurseryInventoryTests(unittest.TestCase):
         dark = {"index": 0, "rgb": "#112233"}
         light = {"index": 1, "rgb": "#445566"}
         self.assertEqual(report["scales"], {"points": 130, "balls": 160})
-        self.assertEqual(report["restingFrame"], {"ballHalfWidths": [2, 7], "boundsLTRB": [-16, -13, 8, 11],
-                                                 "ballOffsetsFromDrawTopLeft": [[18, 18], [12, 12]]})
-        self.assertEqual(report["restingModelPose"], {"rotationXYZ": [0, 0, 64], "points": [
-            {"baseXYZ": [-8, 4, -1], "scaledXYZ": [-5, 2, -1], "restingXYZ": [2, 5, -1]},
-            {"baseXYZ": [3, -6, 7], "scaledXYZ": [1, -4, 3], "restingXYZ": [-4, -1, 3]},
+        self.assertEqual(report["restingFrame"], {"ballHalfWidths": [2, 7], "boundsLTRB": [-16, -14, 8, 10],
+                                                 "ballOffsetsFromDrawTopLeft": [[18, 19], [12, 12]]})
+        # The roll turns (-5, 2) to (2, 5) and (1, -4) to (-4, -1). The after-tilt of a resting toy, -13 without a
+        # facer, then turns Y and Z by (243, -80): (5, -1) to (5, 0) and (-1, 3) to (-2, 2).
+        self.assertEqual(report["restingModelPose"], {"rotationXYZ": [0, 0, 64], "tilt": -13, "points": [
+            {"baseXYZ": [-8, 4, -1], "scaledXYZ": [-5, 2, -1], "restingXYZ": [2, 5, 0]},
+            {"baseXYZ": [3, -6, 7], "scaledXYZ": [1, -4, 3], "restingXYZ": [-4, -2, 2]},
         ]})
+        self.assertEqual(report["actorTilt"], {"base": -7, "referenceBall": -1})
         self.assertFalse(report["drawLinesBeforeBalls"])
         self.assertEqual(report["balls"][0], {"baseSize": 12, "sizeDifference": -3, "omitted": True,
                          "fill": dark, "outlineColor": light, "speckleColor": None, "fuzz": 0,

@@ -39,6 +39,31 @@ def attached_position(parent: dict, offset: tuple[int, int, int]) -> tuple[int, 
     return offset_position(parent["position"], parent["words"], offset)
 
 
+# XBallz::XBallz gives every ball model, the baby's and each 3D toy's, the after-tilt base -7 (VA 0x4839a6).
+AFTER_TILT_BASE = -7
+
+
+def after_tilt(yaw: int, facer_words=None) -> int:
+    """The tilt XBallz::CalcAfterTilt gives a ball model turned by `yaw`, both in 256ths of a turn (VA 0x486fa7):
+    the base less a tenth of the turn's distance from a quarter turn either way, -13 unturned. With the frame record
+    words of the facer, key ball 12, the heading of (0, 0, 100) turned by its frame angles adds to the turn first.
+    GetCartesianCoordinates keeps the tilt in the ball state (VA 0x4883fa-0x488402) and turns every point by it in Y
+    and Z after the sprite's turn and roll (VA 0x4885d6-0x48860d), as tools/babyz/pose_preview.py entry_point and
+    tools/babyz/milk_materials.py resting_milk_points do."""
+    angle = yaw
+    if facer_words is not None:
+        x, _, z = offset_position((0, 0, 0), facer_words, (0, 0, 100))
+        if x or z:
+            heading = math.atan2(x, z) * 256 / math.tau
+            angle += int(math.copysign(math.floor(abs(heading) + 0.5), heading))
+    # NormalizeAngleFunc keeps the angle from -128 to 128 (VA 0x4f8c16).
+    while angle < -128:
+        angle += 256
+    while angle > 128:
+        angle -= 256
+    return AFTER_TILT_BASE - abs(64 - angle if angle > 0 else angle + 64) // 10
+
+
 @dataclass(frozen=True)
 class AttachedBall:
     index: int

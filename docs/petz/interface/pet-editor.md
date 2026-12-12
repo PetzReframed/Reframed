@@ -106,7 +106,7 @@ written only by Put back into the game (below).
 
 The preview is drawn in the browser from the game's own resources, so the visual editor works the same on every
 server; nothing of the pet is sent. It is the repository's individual preview (`individualRenderer` of
-`web/petz/individual-model.js` over `texture-body.js` and `renderer.js`), fed on the page by
+`web/petz/individual-model.js` over `texture-body.js` and `web/shared/renderer.js`), fed on the page by
 `web/petz/editor/preview-model.js`:
 
 1. **The game's resources.** The game holds, for every breed it can load, the resource packet its pets are made from
@@ -149,7 +149,7 @@ What the repository renderer decides about the preview:
 - The view turns the pet as the game turns an actor. Turn, Pitch and Roll (degrees on the sliders, each rounded to
   1/256 of a turn) are the actor rotation the renderer is built with (`individualRenderer` `actorRotation`, passed to
   `prepareBodyModel` as one `actorRotations` entry per frame, tilt 0): the scaled frames are turned before their
-  signed-short store (`texture-orientation.js` `rotateNativeActorPoint`, the native stages XZ, XY, YZ), coats, eye
+  signed-short store (`web/shared/texture-orientation.js` `rotateNativeActorPoint`, the native stages XZ, XY, YZ), coats, eye
   bases and paintballs turn with them, and the eyes are drawn in every view. Turn is about the vertical axis; Pitch,
   the native XY stage after it, turns the pet in the picture's plane; Roll, the YZ stage, tips it toward or away from
   the viewer. The presets are turns without pitch or roll, and the game's automatic tilt is not added.

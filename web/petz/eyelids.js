@@ -1,8 +1,8 @@
 import { advanceAim, normalizePetzAngle } from "./motion.js";
-import { rotationBasis } from "./texture-orientation.js";
+import { rotationBasis } from "../shared/texture-orientation.js";
 import { randomSample } from "./goal-selection.js";
 import { nativeCircleRows as surfaceCircleRows, NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall,
-  rasterNativeClippedCircle, validateClippedMaterial, rgbColor } from "./ball-surface.js";
+  rasterNativeClippedCircle, validateClippedMaterial, rgbColor } from "../shared/ball-surface.js";
 
 const round = value => (value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5)) || 0;
 const angle = (y, x) => x === 0 && y === 0 ? 0 : round(Math.atan2(y, x) * 256 / (2 * Math.PI));

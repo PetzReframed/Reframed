@@ -175,15 +175,16 @@ def load_texture(module: PeFile, name: str, mode: int, tile: tuple[int, int], pa
     return Texture(width, height, pixels, mode > 0, mode >= 2, TRANSPARENT in pixels, tile)
 
 
-def texture_turn(words, xz: int = 0, xy: int = 0, yz: int = 0) -> tuple[int, int]:
+def texture_turn(words, xz: int = 0, xy: int = 0, yz: int = 0, tilt: int = 0) -> tuple[int, int]:
     """Texture angles of a ball's first drawing: where its Z axis points after its frame and sprite turns.
 
-    SetBallTextureInfo turns the basis by RotateBallPoint and converts the X and Y leans of the Z axis to 256
-    units per turn (VA 0x48b33a)."""
+    SetBallTextureInfo turns the basis by RotateBallPoint, which ends with the sprite's turns and its after-tilt
+    (VA 0x4871c2), and converts the X and Y leans of the Z axis to 256 units per turn (VA 0x48b33a)."""
     x, y, z = offset_position((0, 0, 0), words, (0, 0, 256))
     x, z = rotate_pair(x, z, rotation_coefficients(xz))
     x, y = rotate_pair(x, y, rotation_coefficients(xy))
     y, z = rotate_pair(y, z, rotation_coefficients(yz))
+    y, z = rotate_pair(y, z, rotation_coefficients(tilt))
     return _round(math.atan2(x, z) * 256 / math.tau), _round(math.atan2(y, z) * 256 / math.tau)
 
 

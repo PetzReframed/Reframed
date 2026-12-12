@@ -1,3 +1,5 @@
+import { nativeSignedRound } from "../shared/native-arithmetic.js";
+
 export const NATIVE_COLOR_STATE_BYTES = 0xa44;
 export const NATIVE_COLOR_GROUP_COUNT = 15;
 
@@ -14,14 +16,7 @@ export function nativeDefinitionColor(value) {
   return ({ 0: 244, 255: 245, 8: 248, 9: 7 })[value] ?? value;
 }
 
-export function nativeSignedRound(value) {
-  if (!Number.isFinite(value)) throw new Error("Native signed rounding requires a finite value.");
-  const integer = Math.trunc(value);
-  const fraction = value - integer;
-  const rounded = fraction >= .5 ? integer + 1 : fraction <= -.5 ? integer - 1 : integer;
-  if (!signed32(rounded)) throw new Error("Native signed rounding exceeds the supported integer range.");
-  return rounded || 0;
-}
+export { nativeSignedRound };
 
 export function createNativeShadeState() {
   return { shades: Array(512).fill(0), depthOffsets: Array(512).fill(9999) };

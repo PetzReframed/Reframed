@@ -1,6 +1,6 @@
 import { createNativeFramePose } from "/petz/native-frame-pose.js";
 import { stepNativeAddedPose } from "/petz/texture-body.js";
-import { rotateHeadPoint } from "/petz/texture-orientation.js";
+import { rotateHeadPoint } from "/shared/texture-orientation.js";
 import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 import { createCartesianLifecycleHost } from "/petz/cartesian-lifecycle-host.js";
 import { createNativeAddedBallInitialization } from "/petz/native-added-ball-initialization.js";

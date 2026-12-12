@@ -162,9 +162,9 @@ class KitchenSceneTests(unittest.TestCase):
             ("KITCHEN_MAGNET_Z", (236, 163, 242, 175)),
             # The plant stands on its point. The box and the chair centre RestingA on theirs.
             ("Yellow Flowers Plant", (340, 170, 346, 190)), ("Cracker Box", (843, 404, 853, 410)),
-            ("High Chair", (573, 401, 593, 441)), ("Milk Bottle", (377, 500, 397, 536))])
+            ("High Chair", (573, 401, 593, 441)), ("Milk Bottle", (377, 501, 397, 535))])
         self.assertEqual([(layer["name"], layer["rect"]) for layer in toys(False)], [
-            ("Cracker Box", (282, 361, 292, 367)), ("Milk Bottle", (354, 365, 374, 401)),
+            ("Cracker Box", (282, 361, 292, 367)), ("Milk Bottle", (354, 366, 374, 400)),
             ("High Chair", (573, 401, 593, 441))])
         indices = bytearray(1024 * 768)
         draw_layers(indices, 1024, 768, larger)
@@ -221,6 +221,8 @@ class KitchenSceneTests(unittest.TestCase):
             write_kitchen_page(self.root, page)
         html = page.read_text(encoding="utf-8")
         self.assertTrue(pose_view.call_args.kwargs["chair"])
+        # The page draws the baby's frames live where they convert (babyz/live-drawing.md#on-the-pages).
+        self.assertTrue(pose_view.call_args.kwargs["live"])
         self.assertEqual(held.call_args.kwargs["script_sounds"], [(2395, 2396)])
         # The bottle leaves the props' image, and the chair stays in it.
         names = [layer["name"] for layer in drawn.call_args.args[3]]
@@ -228,12 +230,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertNotIn("Milk Bottle", names)
         # The chair's RestingA lies at (573, 401)-(593, 441), so its draw point is (583, 421) and the seat 50 above it.
         self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
-        # The authored bottle at (364, 383) in the smaller layout: its frame spans (-10, -16)-(10, 20) about the
+        # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]
         self.assertIn('data-hold-ball="0,0" data-nipple-ball="0,-4" data-flavor="5" data-medicine="-1" '
                       'transform="translate(364 381)"', bottle)
-        self.assertIn('<rect x="-10" y="-16" width="20" height="36" fill="none" pointer-events="all"', html)
+        self.assertIn('<rect x="-10" y="-15" width="20" height="34" fill="none" pointer-events="all"', html)
         # The second pose leaves out ball 3, which the suckle state hides.
         self.assertEqual([call.kwargs.get("hidden", ()) for call in toy.call_args_list], [(), (3,)])
         self.assertRegex(html, r'<g data-bottle-pose="whole">.+</g><g data-bottle-pose="suckled" display="none">.+</g></g>')
@@ -379,7 +381,8 @@ class KitchenSceneTests(unittest.TestCase):
         without = resting_3d_toy(self.root, COLORS, "Milk Bottle", (100, 100), 200, 200, hidden=(1,))
         self.assertEqual((without["rect"], without["origin"], without["points"]),
                          (whole["rect"], whole["origin"], whole["points"]))
-        self.assertEqual(whole["points"], [(0, 0), (0, 10), (0, -8), (0, -4)])
+        # The resting roll and the after-tilt bring (-10, 0, 0), (8, 0, -2) and (4, 0, -2) to these points.
+        self.assertEqual(whole["points"], [(0, 0), (0, 9), (0, -7), (0, -4)])
         self.assertNotEqual(without["shapes"], whole["shapes"])
 
     def test_food_closet_door_slots_catalogue_and_toys(self):

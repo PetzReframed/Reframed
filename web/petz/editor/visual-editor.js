@@ -1,6 +1,6 @@
 import { inspectLnzFields, changeLnzNumbers, overrideColorIndex, lnzRecordAt } from "./lnz-fields.js";
 import { individualRenderer } from "../individual-model.js";
-import { projectModel, lineVertices, ballVisibleAtFrame } from "../renderer.js";
+import { projectModel, lineVertices, ballVisibleAtFrame } from "../../shared/renderer.js";
 import { eyelidExpressionTargets } from "../eyelids.js";
 import { actorBasis, viewRounding } from "./view-basis.js";
 import { createPreviewModels } from "./preview-model.js";

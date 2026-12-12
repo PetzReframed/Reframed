@@ -2,7 +2,7 @@ import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "./native
 import { normalizePetzAngle } from "./motion.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
-import { nativeAngleTrig, rotateRawOffset } from "./texture-orientation.js";
+import { nativeAngleTrig, rotateRawOffset } from "../shared/texture-orientation.js";
 
 // Original Petz 5.exe: 8679424 bytes, SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.

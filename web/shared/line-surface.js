@@ -1,6 +1,6 @@
 import { NativeFuzzLookup, fuzzLevel, nativeBallSize, nativeViewportContains, rgbColor } from "./ball-surface.js";
-import { randomSample } from "./goal-selection.js";
-import { nativeSignedRound } from "./color-state.js";
+import { randomSample } from "./native-random.js";
+import { nativeSignedRound } from "./native-arithmetic.js";
 import { TILE_SIZE, validateTextureSource } from "./texture-placement.js";
 
 const MAX_EXTENT = 2048;
@@ -63,13 +63,19 @@ export function nativeLineGeometry({ a, b, startRadius, endRadius, startWidth, e
     x: Math.max(clip.left, Math.min(clip.right, point.x)),
     y: Math.max(clip.top, Math.min(clip.bottom, point.y)),
   } : point);
-  if (clip && vertices.every(point => point.x === vertices[0].x && point.y === vertices[0].y)) return null;
+  const quad = quadGeometry(vertices, fuzz);
+  return quad && { ...quad, startWidth: first, endWidth: last };
+}
+
+// The surface rectangle of a quadrilateral, widened by its fuzz. Four corners on one point draw nothing
+// (Vertex4List::CalcBounds, Babyz.exe VA 0x4a66ca). An unclipped line's corners never meet.
+function quadGeometry(vertices, fuzz) {
+  if (vertices.every(point => point.x === vertices[0].x && point.y === vertices[0].y)) return null;
   const minX = Math.min(...vertices.map(point => point.x)), top = Math.min(...vertices.map(point => point.y));
   const width = Math.max(...vertices.map(point => point.x)) - minX + fuzz + 1;
   const height = Math.max(...vertices.map(point => point.y)) - top + 1;
   validateSurfaceSize(width, height);
-  return { vertices, left: minX - Math.trunc(fuzz / 2), top, width, height, fuzz,
-    startWidth: first, endWidth: last };
+  return { vertices, left: minX - Math.trunc(fuzz / 2), top, width, height, fuzz };
 }
 
 function walkEdge(a, b, visit) {
@@ -178,15 +184,39 @@ export class NativeSurfaceLookups {
   }
 }
 
-export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
-  source = null, ...options }) {
+function lineMaterial({ color, leftColor, rightColor, outline, lookup }) {
   const fill = rgbColor(color), left = leftColor === null ? fill : rgbColor(leftColor);
   const right = rightColor === null ? fill : rgbColor(rightColor);
   if (outline === -2) outline = leftColor === null && rightColor === null ? -1 : 0;
   if (![-1, 0, 1].includes(outline)) throw new Error("Native line outline must be -2 (automatic), -1, 0 or 1.");
   if (!(lookup instanceof NativeLineFuzzLookup)) throw new Error("Native lines require an initialized line-fuzz lookup.");
+  return { fill, left, right, outline, lookup };
+}
+
+export function rasterNativeLine({ color, leftColor = null, rightColor = null, outline = -2, lookup,
+  source = null, ...options }) {
+  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
   const geometry = nativeLineGeometry(options);
   if (!geometry) return null;
+  return { ...fillQuad(geometry, material, source),
+    offsetX: geometry.left - options.a.x, offsetY: geometry.top - options.a.y };
+}
+
+// A filled quadrilateral given by its four corners, with a line's colors, outline modes and fuzz, placed in the
+// coordinates of its corners. Babyz fills the faces of [Polygons] so (DoDrawPolygon). Petz 5 has no faces.
+export function rasterNativeQuad({ vertices, color, leftColor = null, rightColor = null, outline = -2, lookup,
+  fuzz = 0 }) {
+  const material = lineMaterial({ color, leftColor, rightColor, outline, lookup });
+  if (!Array.isArray(vertices) || vertices.length !== 4) throw new Error("A native quadrilateral requires four corners.");
+  validateEndpoints(vertices[0], vertices[1]);
+  validateEndpoints(vertices[2], vertices[3]);
+  const geometry = quadGeometry(vertices.map(({ x, y }) => ({ x, y })), fuzzLevel(fuzz));
+  if (!geometry) return null;
+  return { ...fillQuad(geometry, material, null), offsetX: geometry.left, offsetY: geometry.top };
+}
+
+// Fills each row between the quadrilateral's edges, walked from its last corner back to its first.
+function fillQuad(geometry, { fill, left, right, outline, lookup }, source) {
   const { width, height, fuzz } = geometry;
   let placement = null;
   if (source !== null) {
@@ -233,6 +263,5 @@ export function rasterNativeLine({ color, leftColor = null, rightColor = null, o
     walkEdge(vertices[0], vertices[3], (x, y) => pixel(x, y, left));
     walkEdge(vertices[1], vertices[2], (x, y) => pixel(x, y, right));
   }
-  return { width, height, data, placement,
-    offsetX: geometry.left - options.a.x, offsetY: geometry.top - options.a.y };
+  return { width, height, data, placement };
 }

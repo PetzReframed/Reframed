@@ -1,5 +1,5 @@
 import { normalizePetzAngle } from "./motion.js";
-import { nativeAngleTrig } from "./texture-orientation.js";
+import { nativeAngleTrig } from "../shared/texture-orientation.js";
 
 // XBallz::GetRawOffset 4552b0..45551e (622 bytes), original Petz 5.exe SHA256
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.

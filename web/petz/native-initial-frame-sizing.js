@@ -1,4 +1,4 @@
-import { rotateNativeActorPoint, nativeAngleTrig } from "./texture-orientation.js";
+import { rotateNativeActorPoint, nativeAngleTrig } from "../shared/texture-orientation.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
 

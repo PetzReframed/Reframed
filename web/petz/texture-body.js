@@ -1,17 +1,17 @@
 import { drawModel, modelDrawSequence, projectModel, validateWhiskers, validateNativeDepthOrder,
   createNativeDepthOrderState, setNativeDepthOrderGroup, stepNativeDepthOrderState,
-  validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "./renderer.js";
+  validateNativeDepthOrderState, validateAddedActivityFrames, ballActiveAtFrame, ballVisibleAtFrame } from "../shared/renderer.js";
 import { rawOrientationTrace, rotateRawPoint, rotateRawOffset, rotateNativeAddedOffset, rotateHeadPoint,
-  transformNativeActorPoint, validateNativeCoordinateTransforms, validateNativeActorRotations, nativeActorTilt } from "./texture-orientation.js";
-import { sampleTexture, validateTextureSource } from "./texture-placement.js";
+  transformNativeActorPoint, validateNativeCoordinateTransforms, validateNativeActorRotations, nativeActorTilt } from "../shared/texture-orientation.js";
+import { sampleTexture, validateTextureSource } from "../shared/texture-placement.js";
 import { eyelidPose, irisGazeOffset, irisPosition, rasterEye, rasterNativeEye, applyScriptLookCommand, retargetScriptLookAfterGlue,
   nativeBallScreenPoint, refreshTrackedLookTargets } from "./eyelids.js";
 import { randomSample } from "./goal-selection.js";
 import { setNativeFudgerTargets, setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment,
   normalizePetzAngle, stepNativeFudger, setNativeFudgerSwing } from "./motion.js";
 import { createTransitionModel } from "./transitions.js";
-import { NativeFuzzLookup, nativeBallSize, nativeBallMaterial, nativeViewportContains, rasterNativeBall, rgbColor } from "./ball-surface.js";
-import { NativeLineFuzzLookup, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "./line-surface.js";
+import { NativeFuzzLookup, nativeBallSize, nativeBallMaterial, nativeViewportContains, rasterNativeBall, rgbColor } from "../shared/ball-surface.js";
+import { NativeLineFuzzLookup, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "../shared/line-surface.js";
 import { paintballTextureRequests, preparePaintballRendering, rasterNativePaintball } from "./paintball-surface.js";
 import { createNativeShadeState, stepNativeShadeState, nativeShadeMaterials, nativeSignedRound } from "./color-state.js";
 import { prepareNativeLiveEarFrames } from "./native-live-pose.js";

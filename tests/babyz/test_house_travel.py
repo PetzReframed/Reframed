@@ -168,10 +168,12 @@ class HousePageTests(unittest.TestCase):
             write_house_page(self.root, output, **options)
         # Only the Kitchen builds the pose view, and every other room shows that one. It holds the Nursery's crib,
         # the reach for an offered toy (babyz/toys.md#the-offer-and-the-reach-on-the-pages) and the Clothes Closet's
-        # changing table (babyz/clothing.md#the-changing-table-on-the-pages).
+        # changing table (babyz/clothing.md#the-changing-table-on-the-pages), and the page draws its frames live
+        # (babyz/live-drawing.md#on-the-pages).
         self.assertEqual(pose_view.call_count, 1)
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
-        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table")], [True, True, True])
+        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live")],
+                         [True, True, True, True])
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"

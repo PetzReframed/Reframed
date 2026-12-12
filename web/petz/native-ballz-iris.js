@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtim
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
-import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from './texture-orientation.js';
+import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from '../shared/texture-orientation.js';
 import {nativeSignedRound as round} from './color-state.js';
 import {normalizePetzAngle} from './motion.js';
 // Complete459ba0..45a56c. The local XColor is reused for the iris and eyelid;

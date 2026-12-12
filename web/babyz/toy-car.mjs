@@ -1,0 +1,288 @@
+// The Red Toy Car's own update, which drives it by itself or by the arrow keys: Sprite_Auto_R1 of Red Toy Car.toy
+// (babyz/toys.md#the-red-toy-car). The movable toy module binds the car as it binds every carried toy and gives this
+// module a body: the car's frames and place, the room's floor and the car's sounds (web/babyz/intercom.mjs). The page
+// writes both modules into itself as they are, so neither imports anything. The addresses are the module's VAs.
+
+// The headings, 0 to 3, whose names end the car's group names (0x1000a11c-0x1000a16c).
+export const HEADINGS = ["SE", "SW", "NW", "NE"];
+// The move of the drawn rectangle in each heading, by the speed truncated toward zero (table 0x1000287c).
+const STEPS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+// The angle in each heading at which the car pushes a toy it runs into (0x1000301e-0x10003064).
+const PUSH_ANGLES = [0.25, 0.75, -0.75, -0.25].map(turn => turn * Math.PI);
+// The speed of each goal: 0 rests, 1 drives at SlowSpeed 10, 2 backs at -10, 3 drives at FastSpeed 20, 4 turns at
+// TurnSpeed 10 and 5 beeps (0x10005568-0x10005578).
+const GOAL_SPEEDS = [0, 10, -10, 20, 10, 0];
+// The arrow keys in the order SetNewGoalList asks for them, with the goal each gives (0x10002a80-0x10002b30).
+const ARROW_GOALS = [["ArrowUp", 1], ["ArrowDown", 2], ["ArrowLeft", 4], ["ArrowRight", 4]];
+
+// Each update moves the speed toward a goal's by half a unit at most (0x10005a20).
+export function stepToward(speed, goal) {
+  return speed < goal ? speed + Math.min(goal - speed, 0.5) : speed - Math.min(speed - goal, 0.5);
+}
+
+// The group of a turn from a heading to the next one clockwise or anticlockwise (0x10001da7-0x10001e95).
+export function turningGroup(heading, target) {
+  return "Turning" + HEADINGS[heading] + HEADINGS[target === (heading + 1) % 4 ? target : (heading + 3) % 4];
+}
+
+// SetNewGoalList (0x10002a80): an arrow key held gives its goal and the player 20 goals of control, which then pass
+// as rests. Otherwise one of five lists, the last five goals drawn from all six, each but a turn now and then twice.
+export function goalList(car, keys, draw) {
+  for (const [key, goal] of ARROW_GOALS) {
+    if (!keys.has(key)) continue;
+    car.user = 20;
+    if (goal === 4) car.left = key === "ArrowLeft";
+    return [goal];
+  }
+  if (car.user) {
+    car.user--;
+    return [0];
+  }
+  const list = draw(5);
+  if (list < 4) return [[1, 4, 1, 4, 1, 4], [2, 4, 2, 4, 2, 4], [1, 1, 4], [3, 3, 4]][list];
+  const goals = [];
+  for (let count = 0; count < 5; count++) {
+    const goal = draw(6);
+    goals.push(...(draw(2) && goal !== 4 ? [goal, goal] : [goal]));
+  }
+  return goals;
+}
+
+const overlaps = ([l, t, r, b], [left, top, right, bottom]) => l < right && t < bottom && r > left && b > top;
+
+// The car's update on the body the movable toy module gives, one in each update of the page while the car is in a
+// shown room. `keys` are the arrow keys the player holds.
+export function driveCar(body, keys) {
+  const {clock} = body;
+  const car = {state: -1, target: -1, goals: [], needGoal: true, speed: 0, user: 0, left: false};
+  // The bump's wait, a turn's realignment, the engine and its wait, the frames still to show, and whether the next
+  // one is centred on the drawn rectangle.
+  let bumpWait = 0, realign = false, engineOn = false, engineWait = 0, queue = [], centre = false;
+  const group = name => body.frames(name + HEADINGS[body.heading()]);
+  // InitToyExtraCode keeps the second frame of each Beeping group, at which the car beeps (0x10001490).
+  const beepFrames = HEADINGS.map(heading => body.frames("Beeping" + heading)[1]);
+  const userGoal = () => ARROW_GOALS.some(([key]) => keys.has(key));
+  const push = (frames, times = 1) => {
+    for (let count = 0; count < times; count++) queue.push(...frames);
+  };
+  // FixAlignment (0x100012c0): after a turn, the next frame is centred on the drawn rectangle's middle.
+  function fixAlignment() {
+    if (!realign) return;
+    realign = false;
+    queue = [];
+    centre = true;
+  }
+  // A car that drives by itself backs off from what it ran into: it drops its frames, then beeps, drives the other
+  // way and turns (0x10002552-0x100027fb, 0x100030f2-0x10003202).
+  function backOff() {
+    queue = [];
+    car.goals = [5, car.speed > 0 ? 2 : 1, 4];
+    car.state = -1;
+    car.speed = 0;
+    car.needGoal = true;
+    engineWait = 0;
+    engineOn = false;
+  }
+  // The first toy of the room, in drawing order, whose drawn rectangle overlaps `rect`, edges apart, and then the
+  // baby. GetHostList gives BumpLove the room's sprites in an order that was not traced.
+  function hit(rect) {
+    const hits = [];
+    body.scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
+    const order = hits.length ? Array.from(body.scene.querySelectorAll(".movable-toy [role=button]")) : [];
+    const [first] = hits.sort((a, b) => order.indexOf(a.toy) - order.indexOf(b.toy));
+    if (first) return first;
+    const baby = body.babyRect();
+    return baby && overlaps(rect, baby) ? {} : null;
+  }
+  // BumpLove (0x10002ea0), while the car drives: its drawn rectangle less 20 pixels at the sides and the bottom and
+  // 40 at the top meets a sprite. A free toy smaller than 100 takes twice the car's speed in its heading, give or take
+  // half a radian by rand2(-50, 50) hundredths, and is used. A car that drives by itself backs off and waits 20
+  // updates before it bumps again. Either way it crashes.
+  function bump() {
+    if (bumpWait) {
+      bumpWait--;
+      return;
+    }
+    const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
+    const found = hit([x + left + 20, y + top + 40, x + right - 20, y + bottom - 20]);
+    if (!found) return;
+    if (found.push && found.size < 100 && found.free) {
+      const angle = PUSH_ANGLES[body.heading()] + (body.draw(101) - 50) * 0.01;
+      found.push(2 * car.speed * Math.cos(angle), 2 * car.speed * Math.sin(angle));
+    }
+    if (!car.user) {
+      backOff();
+      bumpWait = 20;
+    }
+    body.dispatch("crash");
+  }
+  // While frames are to come, the speed moves toward the goal's, and a car that drives bumps (0x100017a0-0x10001af4).
+  function running() {
+    const goal = GOAL_SPEEDS[car.state];
+    if (goal === undefined) return;
+    if (car.state >= 1 && car.state <= 3) bump();
+    car.speed = stepToward(car.speed, goal);
+  }
+  // With no frame to come, a rest, a turn or a beep first drives on until the speed is the goal's, then shows its
+  // resting frame 1 to 5 times, its turn or its Beeping group 1 to 3 times. A drive takes the next goal
+  // (0x10001b36-0x10001ff8).
+  function finished() {
+    const {state} = car;
+    if (state >= 1 && state <= 3) car.needGoal = true;
+    if (state !== 0 && state !== 4 && state !== 5) return;
+    fixAlignment();
+    if (car.speed !== GOAL_SPEEDS[state]) {
+      car.speed = stepToward(car.speed, GOAL_SPEEDS[state]);
+      push(group("Driving"));
+    } else if (state === 0) {
+      push(group("Resting"), car.user ? 1 : 1 + body.draw(5));
+      car.needGoal = true;
+      body.savePosition();
+    } else if (state === 4) {
+      push(body.frames(turningGroup(body.heading(), car.target)));
+      body.face(car.target);
+      car.needGoal = true;
+      realign = true;
+    } else {
+      push(group("Beeping"), 1 + body.draw(3));
+      car.needGoal = true;
+    }
+  }
+  // The next goal (0x10001fff-0x100021a2). A drive shows its Driving group 1 to 5 times, once under the player's
+  // control, and a turn takes the heading to its right or left, the arrow's way or by a draw.
+  function nextGoal() {
+    car.needGoal = false;
+    if (userGoal()) car.goals = [];
+    if (!car.goals.length) car.goals = goalList(car, keys, body.draw);
+    car.state = car.goals.shift();
+    if (car.state >= 1 && car.state <= 3) {
+      fixAlignment();
+      push(group("Driving"), car.user ? 1 : 1 + body.draw(5));
+    } else if (car.state === 4) {
+      const turn = car.user ? car.left ? -1 : 1 : body.draw(2) ? 1 : -1;
+      car.target = (body.heading() + turn + 4) % 4;
+    }
+  }
+  // The beep of the car's constructor plays at the second frame of a Beeping group (0x100021a4-0x100021e2).
+  function beep() {
+    if (beepFrames.includes(body.current())) body.dispatch("beep" + body.beep);
+  }
+  // The engine starts, runs and stops with the speed, each sound followed by a wait of 16 or 18 updates
+  // (0x10002225-0x10002311).
+  function engine() {
+    if (engineWait) engineWait--;
+    else if (car.speed === 0) {
+      if (!engineOn) return;
+      body.dispatch("stop");
+      engineOn = false;
+      engineWait = 16;
+    } else if (engineOn) {
+      body.dispatch("run");
+      engineWait = 18;
+    } else {
+      body.dispatch("start");
+      engineWait = 16;
+      engineOn = true;
+    }
+  }
+  // The move of an update (0x10002318-0x10002821). The drawn rectangle may not rise above the floor's horizon at its
+  // new draw point less half its height (DownloadArea::GetHorizonAt, VA 0x416420). The original also keeps it in the
+  // room's world boundary, 200 pixels beyond the window's sides and bottom (Area::GetWorldBoundary, VA 0x68722e). The
+  // page keeps it in the room's picture, where the hand can reach it. A car that drives by itself and meets an edge
+  // backs off and crashes. Under the player's control it stays against the edge.
+  function drive() {
+    const d = Math.trunc(car.speed), [sx, sy] = STEPS[body.heading()];
+    const [x, y] = body.translation(), {left, top, right, bottom} = body.bounds(body.current());
+    const [width, height] = body.room;
+    let [l, t, r, b] = [x + left + d * sx, y + top + d * sy, x + right + d * sx, y + bottom + d * sy];
+    const ceiling = body.horizonAt(Math.trunc((2 * x + left + right) / 2) + d * sx) - Math.trunc((bottom - top) / 2);
+    let bumped = false;
+    if (r > width) [l, r, bumped] = [l + width - r, width, true];
+    if (b > height) [t, b, bumped] = [t + height - b, height, true];
+    if (l < 0) [l, r, bumped] = [0, r - l, true];
+    if (t < ceiling) [t, b, bumped] = [ceiling, b + ceiling - t, true];
+    body.place([l - left, t - top]);
+    if (!bumped || car.user) return;
+    backOff();
+    body.dispatch("crash");
+  }
+  // UpdateFilmstripAndRect shows the next frame (VA 0x641db8). Filmstrip::Update centres it on the drawn rectangle's
+  // middle after FixAlignment and otherwise keeps the frame's offset, and an update without a frame ends the
+  // centring (VA 0x4ab497).
+  function advance() {
+    const next = queue.shift();
+    if (next && centre) {
+      const [x, y] = body.translation(), old = body.bounds(body.current()), bounds = body.bounds(next);
+      body.place([Math.trunc((2 * x + old.left + old.right) / 2) - Math.trunc((bounds.left + bounds.right) / 2),
+                  Math.trunc((2 * y + old.top + old.bottom) / 2) - Math.trunc((bounds.top + bounds.bottom) / 2)]);
+    }
+    if (next) body.show(next);
+    centre = false;
+  }
+  // RunUpdate (0x100016f0). A car in the hand only beeps and lets its engine run down. Pressing an arrow key ends the
+  // car's own goal once its frames have shown.
+  function tick() {
+    if (body.away()) return;
+    clock.setTimeout(tick, 30);
+    if (body.hidden()) return;
+    const held = body.held();
+    if (!held) {
+      if (userGoal() && !car.user && !car.needGoal) car.needGoal = true;
+      if (queue.length) running();
+      else if (!car.needGoal) finished();
+      if (!queue.length && car.needGoal) nextGoal();
+    }
+    beep();
+    engine();
+    if (held) return;
+    if (car.speed !== 0 && !(car.state === 4 && car.needGoal)) drive();
+    advance();
+  }
+  const driver = {
+    // RunClicksGrabbed (0x10002890): the hand shows the grabbed frame, and the car forgets its goals and stops.
+    grab() {
+      queue = [];
+      Object.assign(car, {goals: [], speed: 0, state: -1, needGoal: true});
+    },
+    // RunClicksDropped (0x100028e0): the dropped and the resting frame, a beep next, and the engine off.
+    drop() {
+      queue = [...group("Dropped"), ...group("Resting")];
+      Object.assign(car, {goals: [5], speed: 0, state: -1, needGoal: true});
+      engineWait = 0;
+      engineOn = false;
+    },
+    shown: () => !body.away() && !body.hidden(),
+  };
+  body.attach(driver);
+  clock.setTimeout(tick, 30);
+  return driver;
+}
+
+const bound = new WeakSet();
+
+// NonTestingKeyIsPressed reads the keyboard while the game's window is in front (XSystem, VA 0x47d940). The page reads
+// the arrow keys while it has the focus and a field does not take them, and they do not scroll it while a car is in a
+// shown room.
+export function bindToyCars(doc) {
+  if (bound.has(doc)) return;
+  bound.add(doc);
+  const keys = new Set(), drivers = [];
+  const typing = target => Boolean(target?.closest?.("input, textarea, select, [contenteditable]"));
+  doc.addEventListener("keydown", event => {
+    if (!ARROW_GOALS.some(([key]) => key === event.key) || typing(event.target)) return;
+    keys.add(event.key);
+    if (drivers.some(driver => driver.shown())) event.preventDefault();
+  });
+  doc.addEventListener("keyup", event => keys.delete(event.key));
+  doc.defaultView?.addEventListener("blur", () => keys.clear());
+  doc.addEventListener("babyz-toy-car-bind", event => {
+    const body = event.detail;
+    if (body.driven) return;
+    body.driven = true;
+    drivers.push(driveCar(body, keys));
+  });
+  // The movable toy module may have bound the cars before this module ran: it binds them again when asked.
+  doc.dispatchEvent(new Event("babyz-toy-car-ready"));
+}
+
+if (typeof document !== "undefined") bindToyCars(document);

@@ -1,6 +1,6 @@
 import { nativeBallScreenPoint } from "./eyelids.js";
 import { normalizePetzAngle } from "./motion.js";
-import { nativeAngleTrig } from "./texture-orientation.js";
+import { nativeAngleTrig } from "../shared/texture-orientation.js";
 import { tryEqualNativeHeapRecordDwords } from "./native-actor-storage.js";
 
 // Original Petz 5.exe SHA256:
