@@ -1,5 +1,6 @@
 import {dispatchNativeMusicBoxTrackMessage} from './native-music-box.js';
-import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
+import {adoptionVariants} from './native-adoption-variants.js';
+import {NATIVE_ADOPTION_RANDOM_COMMAND,nativeAdoptionEligibleBreedCount,adoptionVariantRow} from './native-adoption-pet-menu.js';
 import {createNativeAreaInitialization} from './native-area-initialization.js';
 import {createNativeApplicationAreaMessages} from './native-application-area-messages.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
@@ -33,6 +34,15 @@ export function createNativeApplicationCaseMessages(world){
     if(!nil(manager.field4.fieldc)){virtual(manager.field4.fieldc,0x48,heap.bytes(lParam,24,4),heap.bytes(lParam,28,4));virtual(manager.field4.fieldc,0x4c,heap.bytes(lParam,32,4),heap.bytes(lParam,36,4));virtual(manager.field4.fieldc,0x4c,heap.bytes(lParam,8,4),heap.bytes(lParam,12,4));virtual(manager.field4.fieldc,0x60,heap.bytes(lParam,16,4),heap.bytes(lParam,20,4),m.getInt32(8,true),m.getInt32(12,true));}return 1;
    }
    const command=wParam&65535;
+   const variant=message===273&&adoptionVariants.find(v=>v.command===command);
+   if(variant){
+    const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
+    if(!nil(adoption)&&manager.field4.fieldc===adoption){
+     const row=adoptionVariantRow(world,variant);
+     if(row>=0)call('insertNativeAdoptionPet4ddfe0',world.global66aacc,3000+row,1,1,variant);
+    }
+    return 1;
+   }
    if(message===273&&command===NATIVE_ADOPTION_RANDOM_COMMAND){
     const adoption=createNativeAreaLookup(world).find(manager,'Adoption Center');
     if(!nil(adoption)&&manager.field4.fieldc===adoption){

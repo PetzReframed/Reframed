@@ -1,3 +1,4 @@
+import {hiddenWallDecoration} from './native-wall-decorations.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeCaseTable} from './native-case-construction.js';
@@ -108,7 +109,7 @@ function collect(world,target,ox,oy){
  const seen=new Set();
  function actorGeometry(actor){
   if(seen.has(actor))return;seen.add(actor);
-  const s=actor.execution;if(!s||s.flag1c8)return;
+  const s=actor.execution;if(!s||s.flag1c8||hiddenWallDecoration(actor))return;
   if(s.flag3667){
    add('hit','',rect(s,0x140));
    const grab=rect(s,0x3bb0);

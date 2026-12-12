@@ -103,7 +103,7 @@ def box_checks(browser, origins, runtime, out_dir):
         panel.get_by_role('tab', name='Dogz', exact=True).click(); assert not box.is_visible(); panel.get_by_role('tab', name='Catz', exact=True).click()
         box.check(); flag(page, True); poll("k=>localStorage.getItem(k)==='true'", KEY)  # a change applies (and is stored) at once
         box.uncheck(); flag(page, False); poll("k=>localStorage.getItem(k)==='false'", KEY)  # and so does the change back
-        assert panel.get_by_role('button', name='OK', exact=True).count() == 0 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
+        assert panel.get_by_role('button', name='OK', exact=True).count() == 1 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
         box.check(); flag(page, True)
         close_behavior(panel, 'Cancel')
         flag(page, False); assert page.evaluate(STORED) == 'false', 'Cancel restores the opening value'

@@ -176,6 +176,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 
 | Bug | Summary |
 | --- | --- |
+| [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md) | Only numeric frame indices can select the needle image. |
 | [The baby was drawn back to front](bugs/port/the-baby-was-drawn-back-to-front.md) | The room pose drew the deepest balls last, so the back of the head covered the face. |
 | [A keyboard lift left the Floor Piano's keys playing](bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md) | Enter or Space lifted the piano while a press played its keys, and the press went on playing them on the lifted piano. |
 | [A baby lifted from its crib or high chair drew its next goal too early](bugs/port/a-baby-lifted-from-its-crib-or-high-chair-drew-its-next-goal-too-early.md) | The page drew the next goal in the landing's hand-off, where the original draws it in the next update. |

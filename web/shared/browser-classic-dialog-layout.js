@@ -170,7 +170,7 @@ const shown=node=>!node.disabled&&!node.closest?.('[hidden]')&&node.style.displa
 // the fit above is left out; false, and whatever it changed must be as the layout left it.
 // resizable (port addition): the size grip of the port's windows (browser-window-resize.js), made anew with each
 // layout, so that the window is never smaller than this template; its controls follow classicTemplateReflow.
-export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',anchor=null,phone=null,resizable=false}={}){
+export function layoutClassicDialog(dialog,template,{id=null,heading=null,client=null,adopt=()=>null,extras=[],flat=[],closeLabel='Close window',onClose=null,anchor=null,phone=null,resizable=false}={}){
  const doc=dialog.ownerDocument,view=doc.defaultView;installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const u=classicDialogUnits(doc,template.font),frame=classicDialogFrame(template.style,template.exStyle??0),outer={width:u.x(template.width)+frame.left+frame.right,height:u.y(template.height)+frame.top+frame.bottom};
  let state=states.get(dialog);
@@ -182,7 +182,7 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
   dialog.classList.add('nd-window');if(frame.border===3)dialog.classList.add('nd-frame3');else if(frame.border===1)dialog.classList.add('nd-frame1');
   if(frame.caption)dialog.insertBefore(title,dialog.firstChild);
   state={title,caption,close,client:area,created:[],controls:[],defaultId:0,fit:()=>{}};states.set(dialog,state);
-  close?.addEventListener('click',()=>requestCancel(dialog));
+  close?.addEventListener('click',onClose??(()=>requestCancel(dialog)));
   if(frame.caption)browserCaptionMove(title,dialog,{area:()=>doc.documentElement,buttons:close?[close]:[]});
   dialog.addEventListener('keydown',event=>{
    if(event.defaultPrevented||event.isComposing)return;const s=states.get(dialog);
@@ -264,7 +264,7 @@ export function layoutClassicDialog(dialog,template,{id=null,heading=null,client
 // pixels) it has 16-pixel text and 44-pixel buttons, as the port's pickers have.
 // resizable: a reading window (Oddballz's Help) has the port windows' size grip (browser-window-resize.js); a
 // question or a notice keeps its size, as a message box does.
-export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',buttons=[],combos=[],edits=[],panes=[],width=null,resizable=false}={}){
+export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Close window',onClose=null,buttons=[],combos=[],edits=[],panes=[],width=null,resizable=false}={}){
  const doc=dialog.ownerDocument;if(states.has(dialog))return states.get(dialog);
  installClassicDialogStyle(doc);installPageDialogStyle(doc);
  const bar=doc.createElement('div'),close=doc.createElement('button'),caption=heading??doc.createElement('span'),body=doc.createElement('div');
@@ -274,7 +274,7 @@ export function classicFlowDialog(dialog,{heading=null,title='',closeLabel='Clos
  dialog.classList.add('nd-window','nd-frame3');dialog.dataset.classicFlow='true';if(width)dialog.style.width=`min(${width}px,calc(100vw - 16px))`;
  for(const node of buttons)node.classList.add('nd-push');for(const node of combos)node.classList.add('nd-combo');
  for(const node of edits)node.classList.add('nd-edit','nd-sunken');for(const node of panes)node.classList.add('nd-sunken','nd-scroll','nd-pane');
- close.addEventListener('click',()=>requestCancel(dialog));browserCaptionMove(bar,dialog,{area:()=>doc.documentElement,buttons:[close]});
+ close.addEventListener('click',onClose??(()=>requestCancel(dialog)));browserCaptionMove(bar,dialog,{area:()=>doc.documentElement,buttons:[close]});
  if(resizable)browserWindowGrip(dialog,{area:()=>doc.documentElement});
  const state={dialog,title:bar,caption,close,body};states.set(dialog,state);return state;
 }

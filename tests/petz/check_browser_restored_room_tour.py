@@ -93,6 +93,14 @@ def set_widescreen(page, enabled):
     checkbox.set_checked(enabled)
     close_general(page)
     dialog.wait_for(state='hidden')
+    if previous and not enabled:
+        # Closing Options can precede the classic canvas and its new Case coordinates.
+        page.locator('[data-wide-room=true]').wait_for(state='detached')
+        page.wait_for_function("""() => {
+            const client = document.querySelector('[data-petz-main-window] [data-desktop-client]');
+            const canvas = client?.querySelector('canvas');
+            return canvas && canvas.width !== 1920 && canvas.width === client.clientWidth;
+        }""")
     return previous
 
 

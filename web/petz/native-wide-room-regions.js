@@ -1,3 +1,4 @@
+import {refreshWallDecorations} from './native-wall-decorations.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {wideRoomArtBase} from './wide-room-art.js';
@@ -198,6 +199,7 @@ export function createNativeWideRoomRegions(world){
   active=null;
   if(previous.surface)clearWideRoomSurfaceHorizons(previous.surface);
   for(const {record,saved}of previous.records)for(const field of savedFields)record[field]=saved[field];
+  if(!travel)refreshWallDecorations(world,previous.area);
   // Loose toys survive room travel and keep raw pointers to their supports.
   // Keep those supports registered until Classic or an edition change, rather
   // than briefly enabling fall physics while the next backdrop loads.
@@ -245,6 +247,7 @@ export function createNativeWideRoomRegions(world){
     field1c:Math.min(...all.map(r=>r[0])),field20:Math.min(...all.map(r=>r[1])),field24:Math.max(...all.map(r=>r[2])),field28:Math.max(...all.map(r=>r[3]))});
   }
   installation.bounds=bounds;
+  refreshWallDecorations(world,installation.area);
  }
  function fit(){
   if(!active)return false;

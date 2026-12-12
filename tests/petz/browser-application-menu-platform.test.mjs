@@ -141,6 +141,24 @@ test('both room sets show one localized Cleanup command with shared visibility a
  }
  api.hostServices.destroyMenu(handle);
 });
+test('Put All Petz Away follows Cleanup and dispatches independently in both room sets',async t=>{
+ const {api,handle}=await menuResourceFixture(t),key='menu.options.put_all_petz_away';
+ for(const roomSet of [undefined,'restored'])for(const policy of [{},{hidden:['menu.options.cleanup']},{disabled:[key]},{hidden:[key]}]){
+  const f=fixture(),sent=[];f.binding.dispose();
+  const hwnd={},platform=createBrowserApplicationMenuPlatform(api,{uiConfiguration:{roomSet,...policy},sendMessage:(...args)=>sent.push(args)});
+  const binding=platform.attachMenu(handle,f.root,hwnd);
+  f.root.children.find(n=>n.dataset.uiControl==='menu.options').fire('click');
+  const rows=f.panel().children,row=rows.find(n=>n.dataset.uiControl===key);
+  if(policy.hidden?.includes(key)){assert.equal(row,undefined);assert.equal(platform.allowsCommand(hwnd,61212),false);}
+  else{
+   if(!policy.hidden)assert.equal(rows[rows.indexOf(row)-1].dataset.uiControl,'menu.options.cleanup');
+   assert.equal(row.disabled,Boolean(policy.disabled));row.fire('click');
+   assert.deepEqual(sent.filter(([,m])=>m===0x111).map(r=>r.slice(1)),policy.disabled?[]:[[0x111,61212,0]]);
+  }
+  binding.dispose();
+ }
+ api.hostServices.destroyMenu(handle);
+});
 // The installed game's window, of either game, has __REFRAMED_DESKTOP__ (desktop/src/main.rs), whose navigation handler
 // hands these three addresses to the system browser.
 test('Petz Web opens the three community sites in the browser or desktop handler',async t=>{
@@ -283,7 +301,7 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
 });
 
 test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207]]){
+ for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207],['mutation',61211]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){
@@ -295,7 +313,7 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
 });
 
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
- for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mods',61205,'mods','Mods...']]){
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mutation',61211,'mutation_options','Mutation Options...'],['mods',61205,'mods','Mods...']]){
   const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
@@ -467,12 +485,12 @@ test('Petz orders Options and separates only the visible groups',()=>{
   const f=fixture();f.binding.dispose();
   const root={},options={},native=[['Cleanup',20011],['Screen Saver Options...',20012],['General Options...',20010]];
   const resources={menuItems:h=>h===root?[{text:'Options',children:options,flags:0}]:native.map(([text,id])=>({text,id,flags:0}))};
-  const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
+  const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','mutation','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
   const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{desktopScreenSaver},optionsPanels,sendMessage:()=>0});
   const binding=platform.attachMenu(root,f.root,{}, {main:true});
   f.root.children[0].fire('click');
   assert.deepEqual(f.panel().children.map(row=>row.tag==='hr'?'-':row.textContent),[
-   'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Keybind Options...','Online Options...',
+   'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Mutation Options...','Keybind Options...','Online Options...',
    ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Cleanup']);
   binding.dispose();
  }

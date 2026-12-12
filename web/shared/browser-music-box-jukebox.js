@@ -1,7 +1,7 @@
 import {smallGameControlsMedia} from './browser-game-area.js';
 // The Jukebox: the panel of Petz 5's Music Box, which Oddballz's Pop Box uses too (web/oddballz/pop-box-jukebox.js).
 // The game behind it is the caller's: runtime() answers snapshot(session) and command(session,action,index).
-import {classicPortPanel,classicPushButton} from './browser-classic-dialog-style.js';
+import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {soundLevelRow} from './browser-trackbar-wheel.js';
 const styled=new WeakSet();
 // Scoped to the Jukebox: the page's form rules (style.css: rounded borders, a 3-pixel tan focus
@@ -65,9 +65,10 @@ export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,stora
   const setVolume=value=>{volumeRevision++;volumePending=value;lastVolume=value;void volumeDrain();};
   // Sound Options' own row for a level, with its wheel (browser-trackbar-wheel.js).
   const level=soundLevelRow(doc,t('soundOptions.channel.music'),value=>t('soundOptions.percent',{value}),setVolume);level.row.style.marginTop='10px';
-  status.setAttribute('role','status');error.setAttribute('role','alert');Object.assign(status.style,{flex:'1 1 auto',margin:'0'});Object.assign(error.style,{margin:'6px 0 0',color:'#a00000',whiteSpace:'pre-wrap'});Object.assign(footer.style,{display:'flex',alignItems:'center',gap:'6px',marginTop:'10px'});
+  status.setAttribute('role','status');error.setAttribute('role','alert');Object.assign(status.style,{flex:'1 1 auto',margin:'0'});Object.assign(error.style,{margin:'6px 0 0',color:'#a00000',whiteSpace:'pre-wrap'});
   const own=extras?doc.createElement('div'):null;if(own){own.dataset.jukeboxExtras='';own.style.marginTop='10px';extras({doc,node:own,button:text=>classicPushButton(doc,text),close});}
-  footer.dataset.windowFooter='true'; //at the window's bottom when its size grip makes it taller (browser-window-resize.js); the list fits itself (fit)
+  footer.append(status);
+  classicOptionsFooter(doc,t,{row:footer,keep:close,hint:'jukebox.help'});
   body.append(label,frame,buttons,level.row,...(own?[own]:[]),error,footer);overlay.append(dialog);container.append(overlay);
   const p={overlay,dialog,previous,session:initial.session,timer:null,busy:false,pending:null,revision:0,shown:-1,toggle:null,sync:false,state:initial,level,error};active=p;
   // A level written in another window shows here at once. Not while a move of this bar is being written or waits:
@@ -109,7 +110,6 @@ export function createBrowserMusicBoxJukebox({container,runtime,sound,i18n,stora
   // Repeat cycles all, one, off as players do; its name and look say the mode (lit, lit with a 1 badge, unlit).
   const repeatShows=()=>{repeater.dataset.jukeboxRepeat=repeat;face(repeater,'repeat',t('jukebox.repeat.'+repeat));};
   const repeater=iconButton('repeat',()=>{repeat=NEXT_REPEAT[repeat];try{store?.setItem(BROWSER_JUKEBOX_REPEAT_KEY,repeat);}catch{}repeatShows();command('repeat');},t('jukebox.repeat.'+repeat));repeater.style.marginLeft='8px';repeatShows();
-  footer.append(status); //the caption's X and Escape close the window
   list.addEventListener('click',e=>choose([...list.children].indexOf(e.target)));
   list.addEventListener('dblclick',e=>{if([...list.children].includes(e.target))command('play');});
   list.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey)return;const row=list.children[0]?.offsetHeight,page=row>0?Math.round(list.clientHeight/row):8,next=jukeboxListKey(e.key,{index:p.shown,count:list.children.length,page,names:p.state.tracks});if(next===null)return;e.preventDefault();choose(next);});

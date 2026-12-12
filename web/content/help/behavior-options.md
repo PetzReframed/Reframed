@@ -5,7 +5,7 @@ Your Petz decide by themselves what to do next: play with a toy, chase another P
 1. Click on the Options menu and choose Behavior Options...
 2. Click on the tab for Dogz, Catz, Pigz or Bunnyz.
 3. Untick a goal to stop that kind of Petz starting it by itself, or tick it to let them start it again. Enable all and Disable all tick or untick every goal on the tab. Lines marked (Reframed) keep their tick.
-4. Click on Close when you are done.
+4. Click OK to keep your changes or Cancel to undo them.
 
 An unticked goal can still happen when another Petz or the game draws your Petz into it. Visiting Hosts of that kind follow the tab too. Greyed goals are always on, and every goal is on to begin with.
 

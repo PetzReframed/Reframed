@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
+import { adoptionVariants, withAdoptionVariant } from '../../web/petz/native-adoption-variants.js';
 import { createNativeBreedGenome } from '../../web/petz/native-breed-genome.js';
 function fixture(name, chances=[], samples=[]) {
   const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)});
@@ -60,4 +61,16 @@ test('Persian and Siamese preserve their distinct20/90 percent color gates',()=>
     const f=fixture(name,[false]);f.run();assert.deepEqual(f.calls.filter(x=>x[0]==='chance'),[['chance',gate]]);
     assert.equal(f.gene(0,40).field4,100);
   }
+});
+
+test('Mostly Flealess rolls both Messiness alleles at High and leaves the original and other genes alone',()=>{
+ const variant=adoptionVariants.find(v=>v.command===0xef02);
+ for(const expected of [80,89,100]){
+  const f=fixture('Alley Cat.cat'),original=fixture('Alley Cat.cat');
+  f.world.nextRandom=()=>4*(expected-80);
+  withAdoptionVariant(f.actor,variant,f.run);original.run();
+  assert.deepEqual(f.calls,original.calls.map(([kind,i,k])=>[kind,i,kind==='behavior'&&i===11?3:k]));
+  const messiness=(g,h)=>nativeGenomeValues(g.heap.pointerWords(g.genome[h?'fieldc':'field0'])[1].field4)[11].field4;
+  for(const h of [0,1]){assert.equal(messiness(f,h),expected);assert.equal(messiness(original,h),100);}
+ }
 });

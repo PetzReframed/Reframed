@@ -55,8 +55,12 @@ test('with uploads off: the three answers, Copy and Download, no Send or attachm
  assert.equal(s.send.hidden,true);assert.equal(all(s.dialog).filter(n=>n.tag==='input').length,0);assert.equal(s.note.textContent,'bugReport.uploadsOff');
  assert.deepEqual(all(s.dialog).filter(n=>n.tag==='button'&&n!==s.closer).map(n=>[n.textContent,n.className]),[['bugReport.copy','nd-push'],['error.download','nd-push'],['error.send','nd-push'],['bugReport.cancel','nd-push']]);
  assert.ok(s.text.value.startsWith('Petz Reframed bug report\nCode: BUG-'),s.text.value);
- for(const value of ['','  \n\t ']){s.happened.value=value;s.happened.fire('input');await click(s.download);await click(s.copy);assert.equal(downloads.length,0);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[]);assert.equal(s.status.textContent,'bugReport.needHappened');assert.equal(s.happened.getAttribute('aria-invalid'),'true');assert.equal(doc.activeElement,s.happened);}
- s.happened.value='The dog walked through the wall';s.happened.fire('input');assert.equal(s.happened.getAttribute('aria-invalid'),null);s.steps.value='1. Open the Case';s.steps.fire('input');
+ const warning=all(s.happened.parent).find(n=>n.getAttribute('role')==='alert');
+ assert.ok(warning);assert.equal(warning.textContent,'');assert.equal(s.happened.getAttribute('aria-describedby'),warning.id);
+ assert.ok(s.details.parent.children.at(-1)===s.copy.parent);
+ for(const value of ['','  \n\t ']){s.happened.value=value;s.happened.fire('input');await click(s.download);await click(s.copy);assert.equal(downloads.length,0);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[]);assert.equal(warning.textContent,'bugReport.needHappened');assert.equal(s.status.textContent,'');assert.equal(s.happened.getAttribute('aria-invalid'),'true');assert.equal(doc.activeElement,s.happened);}
+ s.happened.value=' ';s.happened.fire('input');assert.equal(warning.textContent,'bugReport.needHappened');
+ s.happened.value='The dog walked through the wall';s.happened.fire('input');assert.equal(warning.textContent,'');assert.equal(s.happened.getAttribute('aria-invalid'),null);s.steps.value='1. Open the Case';s.steps.fire('input');
  assert.ok(s.text.value.includes('\nRoom: Family Room\n')&&s.text.value.includes('\nWhat happened:\n  The dog walked through the wall\n\nSteps to make it happen again:\n  1. Open the Case\n'),s.text.value);
  await click(s.copy);assert.deepEqual(doc.defaultView.navigator.clipboard.written,[s.text.value]);assert.equal(s.status.textContent,'error.copied');
  await click(s.download);assert.equal(downloads.length,1);assert.match(downloads[0].name,/^petz-bug-BUG-[0-9A-F]{8}\.log$/);assert.equal(new TextDecoder().decode(downloads[0].bytes),s.text.value);
@@ -77,7 +81,7 @@ test('with uploads on, the picture and the measured saved game ZIP are offered u
  assert.equal(picture.checked,false);assert.equal(picture.disabled,false);assert.equal(saved.checked,false);assert.equal(saved.disabled,true);assert.equal(size.textContent,'bugReport.measuringSavedData');
  assert.equal(all(s.dialog).find(n=>n.tag==='canvas').attributes['aria-label'],'bugReport.picture');assert.equal(s.send.hidden,false);assert.equal(s.note.textContent,'bugReport.sendNote');
  await tick();attachments.release();await tick();assert.equal(saved.disabled,false);assert.equal(size.textContent,t('bugReport.includeSavedData',{size:t('bugReport.sizeKb',{size:1})}));
- await click(s.send);assert.equal(posts.length,0);assert.equal(s.status.textContent,'bugReport.needHappened');
+ await click(s.send);assert.equal(posts.length,0);assert.ok(all(s.happened.parent).some(n=>n.textContent==='bugReport.needHappened'));
  s.happened.value='It froze';s.happened.fire('input');picture.checked=true;saved.checked=true;await click(s.send);
  assert.equal(posts.length,1);assert.equal(posts[0].url,'/api/crash-reports');assert.equal(posts[0].options.credentials,'omit');assert.match(posts[0].body.code,/^BUG-[0-9A-F]{8}$/);assert.deepEqual(posts[0].body.attachments,{screenshot:PNG,savedData:ZIP});assert.equal(posts[0].body.report,s.text.value);assert.ok(posts[0].body.report.includes('\nWhat happened:\n  It froze\n'));
  assert.deepEqual(attachments.calls.filter(c=>c[0]==='prepare').map(c=>c[1]),[{savedData:true},{screenshot:true}],'the measured ZIP is the one sent: no second export');

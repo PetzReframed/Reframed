@@ -30,7 +30,7 @@ function fixture() {
   const door = createNativeAdoptionDoor(world).construct(allocate(0x3ca4));
   door.execution.field3c24 = strip([['DoorA',30,40,50,60,2], ['LockA',35,45,6,7]]);
   door.execution.field3c24.field112 = 1; s.field3d1c = door;
-  return { heap, world, actor, s, door, api: createNativeAdoptionGeometry(world) };
+  return { heap, world, actor, s, door, strip, api: createNativeAdoptionGeometry(world) };
 }
 const rect = (state, offset) => [0,4,8,12].map(i => state[`field${(offset + i).toString(16)}`]);
 
@@ -46,6 +46,20 @@ test('button low-WORD offsets, shared CatF icon dimensions and real Door geometr
   assert.deepEqual(rect(f.door.execution, 0x140), [31,40,81,100]);
   assert.deepEqual(rect(f.door.execution, 0x3c68), [30,40,80,100]);
   assert.equal(f.heap.diagnostics().heapAllocations, before);
+});
+
+test('restored pet icons use the authored inset inside both Pick A Pet buttons', () => {
+  const { world, s, strip, api, actor } = fixture();
+  world.restoredRoomSet = { 'Adoption Center': {} };
+  s.field3c24 = strip([['ButtA',182,228,98,21,2], ['ButtB',182,250,98,21,2],
+    ['ButtC',449,228,98,21], ['ButtD',449,250,98,21], ['IconA',186,230,19,18], ['IconB',186,252,19,18]]);
+  s.field3d08 = strip([['CatF',135,122,19,18,2]]);
+  for (const pressed of [0, 1]) {
+    s.field3cb0 = s.field3cb4 = pressed;
+    api.update(actor, 1);
+    assert.deepEqual(rect(s, 0x3cc4), [186,230,205,248]);
+    assert.deepEqual(rect(s, 0x3cd4), [186,252,205,270]);
+  }
 });
 
 test('clean geometry is a no-op and only low-byte force enables recomputation', () => {

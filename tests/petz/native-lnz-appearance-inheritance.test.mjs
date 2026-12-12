@@ -10,3 +10,13 @@ test('allele resize failure preserves published capacity and old vector exactly'
 test('mutation composes actual selector defaults and shared RNG without range/value overrides',()=>{const f=fixture(),out=f.c.record(0xa0,20);delete f.w.getNativeAppearanceRange476b30;delete f.w.combineNativeAppearanceValue4768c0;f.w.global6413d8=-1;f.api.mutate(f.body,out,f.ctx,23);assert.equal(out.field4,23);assert.equal(out.fieldc,100);assert.equal(out.flag10,1);assert.equal(out.flag11,0);assert.equal(out.flag12,0);assert.equal(f.draws.length,2);assert.ok(f.w.global6413d8>=0);});
 test('parent asset load failure reports bounded native path error6 with retained ID/vector publications',()=>{const f=fixture(3);f.w.getNativeAppearanceRange476b30=()=>1;const descriptor=nativeLoadInfoStorage(f.a(0x430));descriptor.field202.set([66,114,101,101,100,0]);f.w.findNativeAppearanceBreed4bb880=()=>descriptor;f.w.loadNativeChildDownload463600=()=>null;const state={};f.w.getRawMemoryErrorState=()=>state;assert.throws(()=>f.api.gather(f.body,f.ctx),e=>e.nativeCode===6);assert.equal(state.parameter,'Breed');assert.equal(f.c.record(0,12).field4,2);assert.equal(f.h.readPointer(f.c.record(0,12).field0,0),null);});
 test('gather reloads incoming context after destination library cleanup callback',()=>{const f=fixture(2),raw=f.a(0xf8),v=createNativeHeapRecordViews(f.h,raw);for(const o of[0,12,24,0xec,0xf0,0xf4])v.pointers.add(o);const alternate=v.record(0,0xf8);for(const o of[0,12,24]){const x=v.record(o,12);x.field0=f.a(0);x.field4=x.field8=0;}alternate.fieldf0=f.ctx.fieldf0;alternate.fieldf4=f.ctx.fieldf4;alternate.fieldec={};let scratch;f.w.getNativeLnzAppearanceInheritanceStackBytes=n=>scratch=new Uint8Array(n);f.body.fielddc8={field0:{address:123}};f.w.deleteNativeResourceLibraryVirtual=()=>{f.h.writePointer(scratch,16,alternate);f.ctx.fieldf0=null;};f.api.gather(f.body,f.ctx);assert.equal(alternate.field4,0);assert.equal(f.body.fielddc8,null);});
+
+test('each eligible appearance gene uses its own mutation percentage',()=>{
+ const f=fixture(),out=f.c.record(0xa0,20);
+ f.w.nativeMutationRates={13:0,14:100};
+ f.w.getNativeAppearanceRange476b30=(_s,_i,min,max,def)=>{min.field0=max.field0=def.field0=2;return 0;};
+ f.w.nextRandom=()=>0;f.api.mutate(f.body,out,f.ctx,13);
+ assert.equal(f.left[13].field4,13);
+ f.w.nextRandom=()=>396;f.api.mutate(f.body,out,f.ctx,14);
+ assert.equal(f.left[14].field4,2);
+});

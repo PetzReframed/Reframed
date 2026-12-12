@@ -40,8 +40,7 @@ export async function restoreOddballzBackground(scene,requested,onUnavailable){
  }
 }
 
-// General Options' Playpen Background slider (dialog 613: app.js bindOddballzGeneralOptions). The window has no OK
-// (port addition): a background the player moves the slider to is shown in the playpen as soon as its picture has
+// General Options' Playpen Background slider (dialog 613: app.js bindOddballzGeneralOptions). A background the player moves the slider to is shown in the playpen as soon as its picture has
 // loaded, and chosen() is told, which saves its row (46) through accept. Opening the window only shows the current
 // one, and a picture still loading when the window closes is not shown. revert (Cancel) puts back the background the
 // window opened with, and its row when it changed.

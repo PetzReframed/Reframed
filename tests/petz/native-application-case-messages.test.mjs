@@ -46,3 +46,17 @@ test('explicit adoption breed commands remain deterministic and native random in
  const g=randomAdoptionFixture(),error=Object.assign(Error('insert failed'),{nativeCode:7});g.world.nextRandom=()=>32767;g.world.insertNativeAdoptionPet4ddfe0=()=>{throw error;};
  assert.throws(()=>g.api.dispatch(g.manager,{},273,NATIVE_ADOPTION_RANDOM_COMMAND,0,g.output),e=>e===error);assert.equal(g.heap.stackDiagnostics().frames,0);
 });
+
+test('the alternate adoption command resolves the live enabled breed file only inside Adoption Center',()=>{
+ for(const [active,off] of [[true,false],[true,true],[false,false]]){
+  const f=randomAdoptionFixture({count:4,active});
+  f.world.global66a598=f.heap.hostServices.allocateNativePetConstruction(4*0x430);
+  f.heap.bytes(f.world.global66a598,0x430+0x202,260).set(new TextEncoder().encode('Resource\\Catz\\Alley Cat.cat\0'));
+  f.world.nativeContentSwitch={breedOff:i=>i===1&&off};
+  assert.equal(f.api.dispatch(f.manager,{},273,0xef02,0,f.output),1);
+  if(active&&!off){
+   assert.deepEqual(f.calls[0].slice(0,4),[f.sprite,3001,1,1]);
+   assert.deepEqual(f.calls[0][4].behavior,{11:3});
+  }else assert.equal(f.calls.length,0);
+ }
+});

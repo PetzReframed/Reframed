@@ -465,21 +465,19 @@ bug report and the failure report on the shared placing.
 
 ### One Close, and Help
 
-A port window that has a title-bar close box has no Close push button: in both games the close box
-(named "Close window") and Escape close Sound Options, Keybind Options, Voice Commands, Cheat Options, Debug Options,
-About Host, Tools > Breed..., the Editor's chooser, Mods, Local Files, the Picture Gallery, the Music Box and Pop Box
-panels and the Help (both games). In Sound Options and Keybind Options the close box and Escape keep the changes, as
-their Close did, and Cancel puts them back. Hosts Options, Behavior Options and Online Options (both games' Online
-Options) apply every change at once, so they have no OK and no Cancel: their one push button is **Close**, which, like
-their close box and Escape, only closes the window and puts nothing back (the label is the one Restore's and
-Oddballz's gallery holder's closing buttons have). Report a Bug keeps Cancel until the report is sent; then Cancel goes and
-the close box closes. Kept, with the reason: Restore keeps Close (it has no close box);
-Backup and the backup reminder already had the close box alone; Oddballz's gallery holder keeps Close while its
-pictures are read or could not be (it has no close box then); and every dialog of the original games keeps its own
-buttons, but General Options in both games: its options apply as they are changed, so it has no OK, keeps Cancel and
-Help, and its close box, Escape and Enter keep the changes
-([Petz 5](../petz/interface/options-windows.md#options-general-options),
-[Oddballz](../oddballz/page-and-storage.md#general-options)). Escape closes each window as before. A definition the Help opens (a popup link, WinHelp's popup window) has
+Settings with a rollback use **OK**, **Cancel**, **Help**, in that order.
+OK and the title-bar X keep changes. Cancel restores the opening choices.
+This applies to [General Options](../petz/interface/options-windows.md#options-general-options)
+in Petz and [Oddballz](../oddballz/page-and-storage.md#general-options), Sound Options,
+Keybind, Behavior, Mutation, Oddballz Toy Options and Case Button Colors.
+
+Panels with actions that cannot be undone on dismissal use **Close**, **Help**.
+Close and the X leave the current choices in place. Refresh and other panel actions
+stay to the left. The [shared footer](../../web/shared/browser-classic-dialog-style.js)
+keeps the buttons in order when space is tight. Help opens the relevant manual page
+or expands instructions in the window. Confirmation prompts keep their own actions.
+
+A definition the Help opens (a popup link, WinHelp's popup window) has
 neither caption nor button: Escape, a press outside it or its link again closes it.
 
 Port windows whose explanation ran past a couple of lines keep one short line and have a **Help** button that opens

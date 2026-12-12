@@ -70,7 +70,7 @@ class StrayRace(Exception):
     """The walk-in strays were admitted before the steering hook was installed."""
 
 
-def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None):
+def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=False, screenshot=None, mostly_flealess=False):
     """after(page, poll, tick, clothing), if given, runs in the Family Room once the adoption is
     saved, before the context closes; its result is reported as 'after'."""
     # The pet's name is the role 'adopted' (tests/petz/test-pets.js); it is typed with a '/' the edit filter drops.
@@ -140,7 +140,22 @@ def adopt(browser, origin, breed, stray, worker=False, after=None, random_name=F
             assert len(menu) == 31 and menu[0] == [0xef01, 'Random'] and menu[1] == [3000, 'Bulldog'] and [3015, 'Alley Cat'] in menu and 'Pig' not in [m[1] for m in menu], menu
             command = next(c for c, label in menu if label == breed)
             page.locator(f'[data-native-popup="true"] [data-command-id="{command}"]').click()
+            if breed == 'Alley Cat':
+                choices = page.locator('[data-native-submenu-panel] [role=menuitem]')
+                choices.first.wait_for()
+                assert choices.all_text_contents() == ['Original', 'Mostly Flealess']
+                choices.nth(1 if mostly_flealess else 0).click()
             poll(occupied, chosen, where='native')
+            if breed == 'Alley Cat':
+                genes = native(page, """(R,C,G,i)=>{
+                    const {world,heap}=R.owners,pet=world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)];
+                    const genome=pet.execution.field4b64.field5bb88;
+                    return [genome.field0,genome.fieldc].map(half=>{
+                        const values=heap.pointerWords(half)[1].field4,bytes=heap.bytes(values,11*20+4,4);
+                        return new DataView(bytes.buffer,bytes.byteOffset,4).getInt32(0,true);
+                    });
+                }""", chosen)
+                assert genes[0] == genes[1] and (80 <= genes[0] <= 100 if mostly_flealess else genes[0] == 100), genes
         poll("t=>entryModule.applicationSession.snapshot().application.tick>=t", tick() + 40)
         before = native(page, slots)
         clothing = native(page, CLOTHING, chosen)
@@ -218,6 +233,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--breed', default='Alley Cat', help='breed chosen with Pick A Pet')
+    group.add_argument('--mostly-flealess', action='store_true', help='choose the Mostly Flealess Alley Cat')
     group.add_argument('--stray', help='breed of the steered walk-in stray to adopt')
     group.add_argument('--clothed', action='store_true', help='the five clothed breeds, then a clothed stray')
     parser.add_argument('--worker', action='store_true', help='the default worker runtime instead of ?runtime=main')
@@ -240,7 +256,7 @@ def main():
                 for breed, stray in cases:
                     for attempt in range(4):
                         try:
-                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker, random_name=args.random_name)), flush=True); break
+                            print(json.dumps(adopt(browser, origin, breed, stray, args.worker, random_name=args.random_name, mostly_flealess=args.mostly_flealess)), flush=True); break
                         except StrayRace:
                             if attempt == 3: raise
                             print(json.dumps({'breed': breed, 'strayRace': attempt + 1}), flush=True)

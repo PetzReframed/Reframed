@@ -111,9 +111,23 @@ function fixture({i18n,help=null,editor}={}){
  const hosts={...createBrowserHostSettings()},keybinds={...createBrowserKeybindSettings()};
  const api=createBrowserOptionsPanels({container:f.container,i18n,debug,sound,cheats,hosts,keybinds,editor,help,reset:async scope=>calls.push(['reset',scope]),onError:error=>calls.push(['error',error.message])});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),all=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog').querySelectorAll('button,input,select,textarea')??[],button=name=>all().find(e=>e.tag==='button'&&e.textContent===name),input=name=>all().find(e=>e.getAttribute('aria-label')===name);
- // x(): the caption's close box, a panel's only Close.
+ // x(): the caption's close box.
  return{...f,api,calls,debug,sound,cheats,hosts,keybinds,overlay,all,button,input,x:()=>all().find(e=>e.className==='nd-close')};
 }
+
+test('The options footer orders the keep action, optional rollback and Help, with the same result as X',async()=>{
+ const pages=[],f=fixture({help:name=>pages.push(name)});
+ for(const [kind,page,rollback]of [['sound','sound-and-general-options',true],['keybind','keybind-options',true],['hosts','hosts-options',false],['debug','debug-options',false]]){
+  await f.api.open(kind);
+  const row=f.button('Help').parentElement;
+  assert.deepEqual(row.children.map(b=>b.textContent),rollback?['OK','Cancel','Help']:['Close','Help']);
+  f.button('Help').fire('click');assert.equal(pages.at(-1),page);assert.ok(f.overlay());
+  if(kind==='sound'){const slider=f.input('Master Volume');slider.value='41';slider.fire('input');}
+  row.children[0].fire('click');await settle();assert.ok(!f.overlay());
+  if(kind==='sound')assert.equal((await f.sound.snapshot()).volume,41);
+ }
+ f.api.dispose();
+});
 
 test('Sound changes take effect immediately; Cancel restores the opening values, and the caption X and Escape keep edits',async()=>{
  const f=fixture();await f.api.open('sound');assert.equal(f.button('Apply'),undefined);
@@ -420,9 +434,7 @@ test('Debug shows the backup reminder button only for a supplied callback, and a
  const f=fixture();await f.api.open('debug');assert.equal(f.button('Show Backup Reminder Now'),undefined);f.api.close();
  f.debug.backupReminder=async()=>{f.calls.push('reminder');f.api.close();};await f.api.open('debug');
  const button=f.button('Show Backup Reminder Now');assert.deepEqual([button.tag,button.className,button.disabled],['button','nd-push',false]);
- // Beside the other actions, before the diagnostics. The panel has no Close button (its caption's X closes it): its
- // last button is Reset game.
- assert.equal(button.parentElement,f.button('Copy Diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Reset Game');assert.equal(f.button('Close'),undefined);
+ assert.equal(button.parentElement,f.button('Copy Diagnostics').parentElement);assert.equal(f.all().filter(e=>e.tag==='button').at(-1).textContent,'Close');assert.ok(f.button('Reset Game'));
  button.fire('click');await settle();assert.deepEqual(f.calls,['reminder']);assert.equal(f.overlay(),undefined,'the callback closed the panel');f.api.dispose();
 });
 
@@ -495,23 +507,23 @@ test('Hosts: a deployment hides or disables Most hosts at once and Hosts visit e
  const body=g.input('Disable All Hosts').parentElement.parentElement;assert.equal(body.children.some(e=>String(e.textContent).includes('more than two pets')),false,'no explanation without them');g.api.dispose();await settle();
 });
 
-test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has neither Close nor Help',async()=>{
+test('Keybind Options and the Editor chooser keep one line and have a Help button, on a row they have, that opens their Help page; Debug has Close and Help',async()=>{
  const asked=[],editor={snapshot:async()=>({ready:true,busy:false,breeds:[],pets:[]}),open:async()=>({opened:false})};
  const f=fixture({help:(page,dialog)=>asked.push([page,dialog===f.overlay().children.find(e=>e.getAttribute('role')==='dialog')]),editor});
  const words=()=>{const out=[];const visit=n=>{out.push(n.textContent);for(const c of n.children)visit(c);};visit(f.overlay());return out;};
  await f.api.open('keybind');assert.ok(words().includes('Choose a single key for each control.'));
  // No Close button: the caption's X keeps the chosen keys, Cancel puts them back. Help comes last, in the footer
  // beside Cancel, both of the classic size.
- assert.deepEqual(f.button('Help').parentElement.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['Cancel','23px','75px'],['Help','23px','75px']]);
+ assert.deepEqual(f.button('Help').parentElement.children.map(e=>[e.textContent,e.style.height,e.style.minWidth]),[['OK','23px','75px'],['Cancel','23px','75px'],['Help','23px','75px']]);
  f.button('Help').fire('click');assert.deepEqual(asked,[['keybind-options',true]]);assert.ok(f.overlay(),'Help leaves the window open');await f.api.close();
  // The rest of each explanation is in the windows' Help pages (web/content/help/keybind-options.md and pet-editor.md).
  await f.api.open('editor');assert.ok(words().includes('Opens a copy of a pet in the editor, which pauses the game.'));assert.ok(!words().some(text=>text.startsWith('The game makes the pet as')));
  // The chooser's Help is at the right end of its Refresh row, the window's last row of buttons (its footer, after the
  // error line): no row of its own.
  const help=f.button('Help'),last=help.parentElement,rows=last.parentElement.children;
- assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Help']);assert.deepEqual([last.style.display,help.style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
- assert.equal(f.button('Close'),undefined);help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
- await f.api.open('debug');assert.equal(f.button('Close'),undefined);assert.equal(f.button('Help'),undefined);f.api.dispose();
+ assert.deepEqual(last.children.map(e=>e.textContent),['Refresh','Close','Help']);assert.deepEqual([last.style.display,f.button('Close').style.marginLeft,last.dataset.windowFooter],['flex','auto','true']);assert.deepEqual([rows.at(-1),rows.at(-2).getAttribute('role')],[last,'alert']);
+ assert.ok(f.button('Close'));help.fire('click');assert.deepEqual(asked.at(-1),['pet-editor',true]);await f.api.close();
+ await f.api.open('debug');assert.ok(f.button('Close'));assert.equal(f.button('Help').dataset.windowHelp,'debug-options');f.api.dispose();
 });
 
 // The chooser's line under Open says why the editor did not open: the refusal is a code (the game's, as
@@ -534,7 +546,7 @@ test('Online Options applies each change at once and has no OK: a box as it is c
  const requests=[],writes=[];let updates={server:'https://mirror.example/releases',autoUpdate:false};
  const desktopFetch=async(path,opts)=>{assert.equal(path,'/__desktop/update-settings');assert.equal(opts.headers['X-Reframed-Update-Settings'],'1');requests.push(opts.method);
   if(opts.method==='PUT'){updates=JSON.parse(opts.body);writes.push(updates);}return Response.json(updates);};
- const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,desktopFetch});
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports:createBrowserReportSetting(options),desktopFetch});
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
  const seen=[];rehome.subscribe(value=>seen.push(['enabled',value]));rehome.subscribeServer(value=>seen.push(['server',value]));
  await panels.open('online');
@@ -546,7 +558,7 @@ test('Online Options applies each change at once and has no OK: a box as it is c
  input('Rehome Server').fire('keydown',{key:'Enter'});input('Rehome Server').fire('change');assert.equal(rehome.serverUrl,'https://pool.example');assert.equal(rehome.usesCustomServer,true);
  assert.deepEqual(seen,[['enabled',false],['server','https://pool.example']],'one notice a change: the rehoming window and the worker are told once');
  // The installed game's update settings are written whole as each part changes.
- const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();
+ const reset=all().filter(e=>e.textContent==='Reset');reset[2].fire('click');await settle();
  assert.deepEqual(writes,[{autoUpdate:false,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'}],'Reset applies at once');
  input('Check For Updates Automatically').checked=true;input('Check For Updates Automatically').fire('change');await settle();
  assert.deepEqual(writes.at(-1),{autoUpdate:true,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'});
@@ -596,21 +608,32 @@ test('Online Options\' Disable online check box, left of Close, turns every onli
  await panels.open('online');
  const off=input('Disable Online'),slot=off.parentElement.parentElement,row=slot.parentElement;
  assert.equal(off.type,'checkbox');assert.equal(off.checked,false,'clear while a switch is on');
- assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(slot.style.marginRight,'auto','at the row\'s left end');
- assert.deepEqual(row.children.slice(1).map(e=>e.textContent),['Close']);
+ assert.equal(row.dataset.windowFooter,'true');assert.equal(row.children[0],slot);assert.equal(row.children[1].style.marginLeft,'auto','at the row\'s left end');
+ assert.deepEqual(row.children.filter(e=>e.tag==='button').map(e=>e.textContent),['Close','Help']);
+ const hint=row.children.at(-1);assert.ok(hint.hidden);
+ button('Help').fire('click');assert.equal(hint.hidden,false);assert.match(hint.textContent,/Disable Online/);
+ button('Help').fire('click');assert.equal(hint.hidden,true);
+ function checkOffline(value){
+  for(const name of ['Enable Rehome','Allow Sending Reports','Rehome Server','Report Server'])assert.equal(input(name).disabled,value,name);
+  for(const reset of all().filter(e=>e.textContent==='Reset'))assert.equal(reset.disabled,value);
+  assert.equal(input('Enable Rehome').parentElement.parentElement.className==='nd-disabled',value);
+  for(const control of [input('Disable Online'),button('Close'),button('Help')])assert.ok(!control.disabled);
+ }
+ checkOffline(false);
  // Ticked: every switch off at once; the servers stay.
  toggle(input('Allow Sending Reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
- toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);
+ toggle(off,true);checkOffline(true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);
  assert.deepEqual([input('Rehome Server').value,input('Report Server').value],['https://game.example','https://game.example'],'the servers stay');
  assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);assert.deepEqual(Object.fromEntries(rows),{'petz-port.rehome-enabled':'false',[REPORTS_KEY]:'false'});
  // Cleared: the switches as they were before it was ticked (Rehome on, reports off), at once.
- toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
- // Every switch turned off by hand ticks it; one turned on again clears it.
- toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);toggle(input('Enable Rehome'),true);assert.equal(off.checked,false);
+ toggle(off,false);checkOffline(false);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
+ // Turning off the last service locks the sections until the master switch is cleared.
+ toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);checkOffline(true);
+ toggle(off,false);checkOffline(false);toggle(input('Allow Sending Reports'),false);
  button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[true,false],'Close puts nothing back');
  // Reopened with every switch off, the box shows ticked; cleared with nothing to put back, it turns every switch on.
  await panels.open('online');toggle(input('Disable Online'),true);button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);
- await panels.open('online');assert.equal(input('Disable Online').checked,true);toggle(input('Disable Online'),false);
+ await panels.open('online');assert.equal(input('Disable Online').checked,true);checkOffline(true);toggle(input('Disable Online'),false);checkOffline(false);
  assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,true]);assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);panels.close();
  // A window with no online switch (no Rehome, no reports, no desktop updates) has no such box.
  const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable Online'),undefined);none.close();
@@ -656,7 +679,8 @@ test('Online Options writes the installed game\'s update settings one at a time,
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),toggle=(e,value)=>{e.checked=value;e.fire('change');};
  await panels.open('online');const box=input('Check For Updates Automatically');assert.equal(box.checked,true);
  toggle(box,false);await settle();assert.equal(bodies.length,1);
- toggle(box,true);toggle(box,false);input('Update Server').value='https://other.example/releases';input('Update Server').fire('change');await settle();
+ assert.equal(box.disabled,true);assert.equal(input('Update Server').disabled,true);assert.equal(button('Reset').disabled,true);
+ toggle(input('Disable Online'),false);input('Update Server').value='https://other.example/releases';input('Update Server').fire('change');toggle(box,false);await settle();
  assert.equal(bodies.length,1,'the later changes wait for the write under way');
  finish.shift()();await settle();assert.deepEqual(bodies,[{autoUpdate:false,server:'https://mirror.example/releases'},{autoUpdate:false,server:'https://other.example/releases'}],'then one write, with the newest');
  button('Close').fire('click');assert.equal(input('Update Server'),undefined,'Close does not wait for it');

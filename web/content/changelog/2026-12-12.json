@@ -1,0 +1,48 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Wall decorations keep their positions when you switch room sets or sizes. If a window or the screen edge gets in the way, the decoration hides until its spot is available again."
+    },
+    {
+      "type": "add",
+      "message": "Pick A Pet now opens a side menu for breeds with multiple versions. Choose Original or Mostly Flealess for an Alley Cat. Mostly Flealess rolls Messiness from 80 to 100 instead of always starting at 100."
+    },
+    {
+      "type": "fix",
+      "message": "Report a Bug now shows the missing description warning beside “What happened?” and clears it when you fill in the field. Report details and status messages sit above the buttons."
+    },
+    {
+      "type": "fix",
+      "message": "Disable Online now greys out the service switches, server addresses and Reset buttons in Online Options."
+    },
+    {
+      "type": "fix",
+      "message": "Options windows now show OK, Cancel and Help when changes can be undone, or Close and Help for immediate actions. The title-bar X keeps your settings, including Case button colors."
+    },
+    {
+      "type": "fix",
+      "message": "The Case search and menu buttons match the camera button’s size. The window icon shows or hides the menu bar. The search field updates immediately when you change the button colors."
+    },
+    {
+      "type": "add",
+      "message": "In File > Local Files > Skinz, use the classic Button Colors dialog to preview and change Case text and icons, backgrounds, and divider lines together."
+    },
+    {
+      "type": "fix",
+      "message": "Carrying Case controls fit the skin in all three sizes. The medium and large Case share the same button layout, with all three right-hand arrows in one column. The camera, arrows, and labels stay centered when pressed, and the selected background covers the folded toolbar."
+    },
+    {
+      "type": "fix",
+      "message": "Unlit Menorah candles stay still and no longer show stray sparks."
+    },
+    {
+      "type": "fix",
+      "message": "Pet icons stay inside both Pick A Pet buttons in the Petz 4 Adoption Center."
+    },
+    {
+      "type": "fix",
+      "message": "Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold now play breed sounds that were missing during pickup, play and other reactions."
+    }
+  ]
+}

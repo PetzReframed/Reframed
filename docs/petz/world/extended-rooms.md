@@ -472,6 +472,7 @@ the larger backdrop loads.
 
 ## Bugs
 
+- [Wall decorations moved when changing room sizes](bugs/port/wall-items-on-room-switch.md)
 - [Exiting a widescreen room tried to resize a destroyed window](bugs/port/widescreen-close-retired-window.md)
 
 - [Restored Beach ambience kept daytime colours at night](bugs/port/restored-beach-daytime-fixtures-at-night.md)

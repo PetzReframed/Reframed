@@ -171,7 +171,8 @@ export function bindRecords(doc, clock = globalThis) {
     step();
   }
   function showNeedle([index, x, y]) {
-    needleUse.setAttribute("href", `#record-needle-${index}`);
+    if (!Number.isSafeInteger(index) || index < 0) return;
+    needleUse.setAttribute("href", `#record-needle-${Number(index)}`);
     needleNode.setAttribute("transform", `translate(${x} ${y})`);
   }
   const playing = () => Boolean(audio) && !audio.paused && !audio.ended;

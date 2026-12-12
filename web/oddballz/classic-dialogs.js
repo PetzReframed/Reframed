@@ -81,7 +81,11 @@ export const ODDBALLZ_GENERAL_PORT_CONTROLS=Object.freeze({nameTags:61609,backup
 export function oddballzGeneralOptionsTemplate(t=createBrowserI18n().t){
  const template=oddballzDialogTemplate(613),top=Math.max(...template.controls.map(item=>item.y+item.height))+4,ids=ODDBALLZ_GENERAL_PORT_CONTROLS;
  const button=(id,title,x,y,width,height,style)=>({id,className:{ordinal:128},title,x,y,width,height,style,exStyle:0});
- return{...template,height:template.height+120,controls:[...template.controls,
+ return{...template,height:template.height+120,controls:[...template.controls.map(item=>{
+  if(item.id===1)return {...item,y:127};
+  if(item.id===10)return {...item,y:164};
+  return item;
+ }),
   button(ids.nameTagsGroup,t('general.nameTags.title'),4,top,160,26,0x50000007),button(ids.nameTags,'',8,top+10,146,12,0x50010003),
   button(ids.backupsGroup,t('general.backups.title'),4,top+30,160,26,0x50000007),button(ids.backupReminders,'',8,top+40,146,12,0x50010003),
   button(ids.displayGroup,t('general.display.title'),4,top+60,160,26,0x50000007),button(ids.rateOverlay,'',8,top+70,146,12,0x50010003),
@@ -99,11 +103,9 @@ export const ODDBALLZ_DIALOG_PLANS=Object.freeze([
  // belongs to the original's Fullscreen mode, where the playpen's window is gone and the Oddballz roam the desktop
  // with the logo in a corner. The page's full screen (the Shelf's window-size button, the menu bar's icon) is the
  // same playpen filling the screen, so the box has nothing to switch.
- // OK (1) is not shown either: every option applies as it is changed (app.js bindOddballzGeneralOptions), Cancel puts
- // back what the window opened with, and the close box, Escape and Enter keep it. The port's Name Tags, Backups, Display and
- // Game Speed groups stand where the groups left out were (oddballzGeneralOptionsTemplate).
+ // The right column uses the same OK, Cancel, Help order as the Petz options panels.
  {id:613,dialog:'odd-general-dialog',heading:'#odd-general-title',client:'form',template:oddballzGeneralOptionsTemplate(),
-  controls:{1:false,2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10053:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview',
+  controls:{1:'#odd-general-ok',2:'#odd-general-cancel',10:'#odd-general-help',10056:'#odd-general-grub-row',10059:'#odd-general-popup-row',14:'#odd-general-feed-row',10058:'#odd-general-tips-row',10064:false,10063:false,10053:false,10060:'#odd-background-range',10062:'#odd-background-name',10061:'#odd-background-preview',
    [ODDBALLZ_GENERAL_PORT_CONTROLS.nameTags]:'#odd-general-name-tags-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.backupReminders]:'#odd-general-backup-reminders-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.rateOverlay]:'#odd-general-fps-overlay-row',[ODDBALLZ_GENERAL_PORT_CONTROLS.speed]:'#odd-general-speed',[ODDBALLZ_GENERAL_PORT_CONTROLS.speedValue]:'#odd-general-speed-value'},
   parents:{10054:'#odd-general-background',[ODDBALLZ_GENERAL_PORT_CONTROLS.nameTagsGroup]:'#odd-general-name-tags-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.backupsGroup]:'#odd-general-backups-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.displayGroup]:'#odd-general-display-group',[ODDBALLZ_GENERAL_PORT_CONTROLS.speedGroup]:'#odd-general-speed-group'},
   flat:['#odd-general-background','#odd-general-name-tags-group','#odd-general-backups-group','#odd-general-display-group','#odd-general-speed-group','form>div']},
@@ -222,7 +224,7 @@ export function layoutOddballzDialog(doc,plan,{closeLabel='Close window',page=pl
  const given=original.controls.map(answer),{template,out}=withoutEmptyGroups(original,given,plan.stay),adopt=(item,index)=>out[index]?false:given[index];
  const extras=(plan.extras??[]).map(extra=>({...extra,node:find(extra.node)})).filter(extra=>extra.node),flat=(plan.flat??[]).flatMap(selector=>[...dialog.querySelectorAll(selector)]);
  const stage=doc.getElementById('oddballz-stage'),first=!dialog.dataset.nativeDialogId;
- const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,anchor:stage?()=>stage.getBoundingClientRect():null,phone:plan.id===614?photoPhone(dialog):null,resizable:plan.resizable!==false});
+ const layout=layoutClassicDialog(dialog,template,{id:page,heading:find(plan.heading),client:plan.client?find(plan.client):null,adopt,extras,flat,closeLabel,onClose:plan.id===606||plan.id===613?()=>find('form').requestSubmit():null,anchor:stage?()=>stage.getBoundingClientRect():null,phone:plan.id===614?photoPhone(dialog):null,resizable:plan.resizable!==false});
  if(first)Object.assign(dialog.style,CLASSIC,{padding:'0',maxWidth:'none',maxHeight:'none',overflow:'hidden',colorScheme:'light'});
  const control=id=>layout.controls.find(c=>c.id===id&&c.adopted);
  if(plan.id===613){

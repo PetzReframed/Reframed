@@ -124,3 +124,7 @@ What the page leaves out:
 - Whether the song stops when the player leaves the Family Room.
 - Which routine, if any, plays `Record.toy`'s own sound list and its `RECORD_DROP` recording.
 - How close a rendered song sounds to the original's DirectMusic playback.
+
+## Bugs
+
+- [The record player accepted text as a needle frame](bugs/port/record-player-needle-frame.md)

@@ -191,24 +191,13 @@ PETS_AT = """async(R,C,G,[x,y])=>{const {isNativeBreedVtable}=await import('/pet
 
 
 def travel(page, poll, tick, global_name, offset, destination, avoid=None, before_select=None):
-    """Go To through the button at `offset` of the sprite `global_name`, then the menu row `destination`. A pet standing
-    in front of the button takes the press, as it would a player's (a walk-in stray in the Adoption Center): only while
-    a pet's bounds cover the pressed point is the press repeated (eight times at most). A press that no pet could have
-    taken must open the menu."""
+    """Open Go To with a real press and choose the destination.
+
+    As with the camera, a pet can move over the button between down and up.
+    Check coverage at release while the pet is still there.
+    """
     opened = "()=>document.querySelector('[data-native-track-popup=true]')!==null"
-    for attempt in range(8):
-        point = native(page, BUTTON, [global_name, offset, avoid])
-        over = native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else []
-        press(page, poll, tick, global_name, offset, avoid)
-        if not over:
-            try: poll(opened)
-            except AssertionError as error:  # say what stood there when the wait ran out
-                raise AssertionError({'goTo': 'the menu did not open', 'button': hex(offset), 'pressed': point, 'petsOverTheButtonNow': native(page, PETS_AT, [(point['rect'][0] + point['rect'][2]) // 2, (point['rect'][1] + point['rect'][3]) // 2]) if point else None}) from error
-            break
-        until = time.monotonic() + 15
-        while time.monotonic() < until and not page.evaluate(opened): page.wait_for_timeout(100)
-        if page.evaluate(opened): break
-        if attempt == 7: raise AssertionError({'goTo': 'the menu did not open in eight presses', 'button': hex(offset), 'petsOverTheButton': over})
+    press_until(page, poll, tick, global_name, offset, lambda: page.evaluate(opened), avoid)
     rows = page.evaluate(ROWS); groups = page.evaluate(GROUPS)
     held = native(page, "R=>R.owners.world.getShlGlobals().flag554")
     frozen = tick(); page.wait_for_timeout(500); frozen_after = tick()

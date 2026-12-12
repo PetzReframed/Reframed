@@ -73,6 +73,8 @@ export function createNativeAdoptionGeometry(world) {
         const key = `field${(offset + field).toString(16)}`;
         s[key] = (s[key] + (field & 4 ? dy : dx)) | 0;
       }
+      // In the restored artwork IconA and IconB already mark the full inset.
+      if (world.restoredRoomSet?.['Adoption Center']) continue;
       //4ddcc3..4ddcf6 captures right before the left store and bottom before
       //the right store. Each global is reloaded at its actual native point.
       const xFirst = globalOffset('global64a3e0');

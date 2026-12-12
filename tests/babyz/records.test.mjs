@@ -63,7 +63,7 @@ const withLabel = () => [new FakeNode("title"), new FakeNode("use")];
 // An authored Family Room: three songs, a cabinet (200, 0)-(380, 100) of two columns and two rows of slots, a player
 // (40, 150)-(120, 210) and a floor at y 250. A record's frames lie around its hold magic (300, 300): grabbed (0),
 // dropped (1, 2), resting (3), and on the player resting (4) and Play (5, 6), with the offset that puts each there.
-function familyRoom({stored = null, storage = null, random = 0} = {}) {
+function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11} = {}) {
   const files = ["One.mid", "Two.mid", "Three.mid"];
   const songs = files.map(file => ({file, banner: `Song: "${file.slice(0, -4)}"`}));
   const data = {
@@ -71,7 +71,7 @@ function familyRoom({stored = null, storage = null, random = 0} = {}) {
             4: [289, 296, 22, 8], 5: [289, 296, 22, 8], 6: [289, 296, 22, 8]},
     groups: {grabbed: [0], dropped: [1, 2], resting: [3]},
     onPlayer: {resting: [[4, -245, -137]], play: [[5, -245, -137], [6, -245, -137]]},
-    needle: {resting: [[10, 30, -20]], playing: [[11, 31, -20], [12, 32, -20]]},
+    needle: {resting: [[10, 30, -20]], playing: [[firstNeedle, 31, -20], [12, 32, -20]]},
     cabinet: [200, 0, 380, 100],
     slots: [[210, 10, 240, 40], [250, 10, 280, 40], [210, 50, 240, 90], [250, 50, 280, 90]],
     columns: 2, scroll: 0, player: [40, 150, 120, 210], holdMagic: [300, 300], colors: 3, songs};
@@ -206,6 +206,18 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
                    [false, true, room.songs[1].banner]);
   assert.deepEqual(room.events, ["pickup", "drop", "cabinet", "pickup", "drop"]);
   assert.equal(room.pending(), 0);
+});
+
+test("invalid needle frames leave the last local symbol in place until the next frame", () => {
+  for (const firstNeedle of ["11", "invalid", null, -1, 1.5]) {
+    const room = familyRoom({firstNeedle});
+    room.press([220, 20], 1000);
+    room.move([55, 163], 1100);
+    room.release([55, 163], 1200);
+    assert.equal(room.href(room.needle), "#record-needle-10");
+    room.update();
+    assert.equal(room.href(room.needle), "#record-needle-12");
+  }
 });
 
 test("a record released gently on the player plays its song, and a press on the record takes it off", () => {

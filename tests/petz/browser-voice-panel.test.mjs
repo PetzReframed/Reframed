@@ -72,8 +72,8 @@ test('Voice partial catalog retains English defaults and subscription/keyboard b
 });
 
 test('Voice standalone English output keeps original words and optional suffixes',()=>{
- // No Close button: the caption's X (and Escape) close the panel.
- const f=fixture();assert.equal(f.status(),'Voice commands are off.');assert.equal(f.button('Close'),undefined);
+ // Close and the caption X both keep the active settings.
+ const f=fixture();assert.equal(f.status(),'Voice commands are off.');assert.ok(f.button('Close'));assert.ok(f.button('Help'));
  f.update({enabled:true,engine:'ready',mic:'on',focus:TEST_PETS.maleCat.name,transcript:'sit',matches:[{text:'sit'}],milliseconds:500,practice:{target:{text:'come'},message:'Again'}});
  assert.equal(f.status(),`Listening. Voice focus: ${TEST_PETS.maleCat.name}.`);assert.ok(f.find('p','Heard “sit” → sit (0.50 s)'));assert.ok(f.find('p','Try speaking the word: come\nAgain'));f.api.dispose();
 });

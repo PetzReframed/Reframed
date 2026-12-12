@@ -25,10 +25,9 @@ test('host information follows room and mode; empty rooms never open a panel',()
 test('the caption X restores focus, Tab stays in the panel, and replacement does not leave overlays',()=>{
  const f=dom(),api=createBrowserHostAbout({container:f.container,info:()=>nativeRoomHostInfo('southSeas','original')});
  api.open();api.open();assert.equal(f.container.children.filter(n=>n.dataset.hostAbout).length,1);
- // No Close button: the window has no control of its own, so the dialog keeps the focus.
  const overlay=f.container.children.find(n=>n.dataset.hostAbout),dialog=overlay.children[0],buttons=overlay.querySelectorAll('button');
- assert.deepEqual(buttons.map(n=>n.className),['nd-close']);assert.equal(f.doc.activeElement,dialog);
- f.prior.focus();overlay.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,dialog);
+ assert.deepEqual(buttons.map(n=>n.className),['nd-close','nd-push','nd-push']);assert.equal(f.doc.activeElement,dialog);
+ f.prior.focus();overlay.fire('keydown',{key:'Tab',shiftKey:true});assert.equal(f.doc.activeElement,buttons[2]);
  buttons[0].fire('click');assert.equal(f.doc.activeElement,f.prior);assert.equal(f.container.children.length,1);api.dispose();
 });
 

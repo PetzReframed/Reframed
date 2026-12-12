@@ -1159,10 +1159,10 @@ export const oddballzMenuBarOf=doc=>oddballzMenubars.get(doc)?.menuBar??null;
 // playpen's (style.css lets it through the panel's layer).
 // eggVoices (createOddballzNoCreatureMute) adds Oddballz's own box after those, "Mute Oddballz in their eggs", through
 // the panel's checks: set at once and put back by Cancel, as the background mute is.
-export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null,eggVoices=null){
+export function bindOddballzSoundOptions(doc,t,sound,backgroundMute=null,signal=null,eggVoices=null,viewer=null){
  const control=doc.getElementById('oddballz-sound'),container=doc.getElementById('oddballz-window')?.parentElement;
  if(!control||!sound||!container?.ownerDocument)return null;
- const panels=createBrowserOptionsPanels({container,i18n:{t},soundChannels:ODDBALLZ_SOUND_CHANNELS,
+ const panels=createBrowserOptionsPanels({container,i18n:{t},soundChannels:ODDBALLZ_SOUND_CHANNELS,help:viewer?.panelHelp,
   sound:{snapshot:()=>sound.snapshot(),apply:levels=>sound.apply(levels),subscribe:listener=>sound.subscribe?.(listener),backgroundMute:backgroundMute&&{enabled:()=>backgroundMute.enabled,set:value=>backgroundMute.set(value),allowed:()=>true},
    checks:eggVoices?[{labelKey:'oddballz.sound.muteNoCreature',enabled:()=>eggVoices.enabled,set:value=>eggVoices.set(value)}]:[]}});
  control.addEventListener('click',()=>void panels.open('sound'));
@@ -1270,7 +1270,7 @@ export function bindOddballzRestoreColors(doc,world,redraw){
 
 // Dialog 613, General Options. The original publishes its check boxes on OK (retail control 14 reads shell+43a at
 // 11b8:685b and saves it to profile row 0x30 at 6b65). In the port every option takes effect as it is changed, as in
-// Petz 5's General Options, and the window has no OK (classic-dialogs.js): a check box sets its Shell word and saves its
+// Petz 5's General Options. A check box sets its Shell word and saves its
 // profile row at once, the Playpen Background slider's choice shows in the playpen and saves row 46 once its picture
 // has loaded (background-options.js), and the port's three boxes, Draw name tags on Oddballz, Backup reminders and Show
 // FPS / TPS overlay, each in a group of its own, set their settings at once (nameTags: name-tags.js; backupReminders:
@@ -1969,7 +1969,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
   if(help){doc.getElementById('oddballz-help-topics').hidden=false;syncOddballzMenubar(doc);}
   const dispatchHelp=bindOddballzShelfHelp(playpen.world,help&&(()=>doc.getElementById('oddballz-help-topics').click()));
   bindOddballzCleanup(doc,playpen.world,()=>paint(playpen.draw(indexedSurface)));
-  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices);
+  bindOddballzSoundOptions(doc,t,waveOutput?.soundOptions,soundLevels.backgroundMute,lifetime.signal,soundLevels.eggVoices,help);
   const dispatchFullScreen=bindOddballzFullScreenCommand(playpen.world,doc,lifetime.signal);
   const dispatchMenuBar=bindOddballzMenuBarCommand(playpen.world,menuBar,t);
   popBoxPanel=bindOddballzPopBoxJukebox(doc,playpen.world,t,{sound:waveOutput?.soundOptions,storage:soundLevels.storage,signal:lifetime.signal});

@@ -94,7 +94,7 @@ still throws on a failed write as before; that was not changed. No node test
 reaches the game's first scene, so the Petz 5 line itself was not run by its
 writer; the probe is tested in `tests/shared/browser-game-page-fill.test.mjs`.
 
-Press **M** to show or hide the menu bar. The medium and large Toy Case also have a gear below Search for the same action. The gear is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. The gear's glyph and the switch that shows or hides the bar are both games' (`web/shared/browser-menu-bar-gear.js`): Oddballz's Shelf has the same gear on its button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
+Press **M** to show or hide the menu bar. The medium and large Toy Case also have a window icon in the lower right for the same action. The button is part of the Toy Case's picture, as the Case's own buttons are: a toy or pet in front of the Case covers it, and a click on the covered part goes to that toy or pet (`web/petz/browser-case-controls.js`). You can change the shortcut in **Options → Keybind Options**. The game remembers your choice for regular rooms. Each visit to Desktop starts with the bar hidden. Both games use the same menu bar switch (`web/shared/browser-menu-bar-gear.js`). Oddballz uses a gear on Shelf button 3 ([The Shelf's gear](../../oddballz/page-and-storage.md#the-shelfs-gear)). The FPS, TPS and GPU display sits in the menu bar beside the game controls.
 
 ### Download and save icons
 
@@ -200,10 +200,12 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 
 ## Options menu organization
 
-The menu groups General Options, Sound Options, Keybind Options and Voice
-Commands together. Hosts Options, Behavior Options and Cleanup
-follow in a second group. Mods has its own group when available; Cheat Options and Debug Options
-are last. Separators appear only between groups that contain visible rows.
+The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
+Behavior Options, Mutation Options, Keybind Options and Online Options together, in that order. Screen Saver
+Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
+Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
+(`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
+contain visible rows.
 This ordering affects presentation only: native menu positions, command IDs,
 callbacks and deployment visibility/disable keys remain intact.
 
@@ -403,20 +405,22 @@ immediately along with the playing sound. Only the slider
 under the pointer changes, and the wheel does not scroll the page. These
 controls belong to `web/petz/browser-options-panels.js`. The panel window (overlay, focus, Escape, Tab, busy state, error line, buttons) and the Sound Options panel are `web/shared/browser-options-panels.js`, which Oddballz's Sound Options uses too with its own three categories (a game's own check boxes come after the background mute through the panel's `checks`, each `{labelKey, enabled(), set(value)}`, set at once and put back by Cancel as the background mute is: Oddballz gives one, Mute Oddballz in their eggs, whose gain is Oddballz's own (`web/oddballz/shelf-sound.js`); Petz 5 gives none, and its panel is unchanged); Petz 5's module calls it with `BROWSER_SOUND_CHANNELS` and gives it the Keybind, Hosts, Cheat and Debug panels as builders. The output levels and the background mute are `web/shared/browser-sound-output.js` (exported from `web/petz/browser-sound-options.js` as before, with Petz 5's categories and key), and the trackbar wheel is `web/shared/browser-trackbar-wheel.js`. Petz 5's behaviour and tests are unchanged; see [Oddballz](../../oddballz/page-and-storage.md#the-chooser-and-the-oddballz-page). The shared photo builder (`createBrowserPhotoDialogControls`) can also make a Background box of its own where a caller names a place for one (Oddballz); Petz 5 names none and keeps the original dialog's box.
 
-**Leaving an options panel: X and Escape keep**. In every panel
-built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Cheat and Debug Options;
-both games: Online Options; Oddballz: Sound Options) the title-bar X and Escape keep what was changed. Only a Cancel
-button puts it back (the panel's `dismiss`), and Sound, Keybind and Behavior Options have one. What that means in each panel:
+**Leaving an options panel** In every panel
+built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Mutation, Cheat and Debug
+Options; both games: Online Options; Oddballz: Sound Options) OK or Close, the title-bar X and Escape keep what was changed. Only a
+Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior and Mutation Options have one. What
+that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
   preview write that failed is tried again and the panel stays open with the error if it fails again.
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
 - [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- [Mutation Options](options-windows.md#mutation-options) applies each number when its box is left or Enter is pressed. Cancel restores the chances the window opened with. X, Escape and opening another panel keep the changes, a number typed and not yet entered too.
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
   still under way (Hosts Options below and [Online Options](options-windows.md#online-options)).
-- Cheat and Debug Options have nothing to put back and close as before; their X is their only Close.
+- Cheat and Debug Options use Close and Help. Closing leaves actions already taken in effect.
 
 Inner meanings of Escape that are kept: the Neglect confirmation of Cheat Options takes Escape itself and answers
 No (the panel never sees the key); an open drop-down list takes Escape as the browser does. No panel has a key
@@ -457,8 +461,7 @@ runtimes (audio always plays on the page).
 
 The port's settings panels (Sound Options, Debug Options, Cheat Options and
 Voice Commands) are drawn as classic Windows dialogs, like General Options:
-the same Windows 2000 "Windows Standard" colours, a 3-pixel frame, an 18-pixel caption with its close button
-(the panel's only Close), MS Sans Serif 8 text (Microsoft Sans
+the same Windows 2000 "Windows Standard" colours, a 3-pixel frame, an 18-pixel caption with its close button, MS Sans Serif 8 text (Microsoft Sans
 Serif), classic 3D group boxes, check boxes, trackbars for the volume sliders,
 combo boxes with the classic drop-down button, sunken edit boxes and 75 by 23
 push buttons. Their controls and behaviour are unchanged. The panels no longer
@@ -698,8 +701,7 @@ control for a pair of pets: kids of two pets are made in
 remain actions of the cheat service without a button (the pair actions,
 below). The window keeps one line, "Use File > Save Petz to keep pet changes."; what each action does for the player
 is in its Help page, Cheat Options, which its **Help** button, at the right end of the Refresh row, opens ([Help
-buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). It has no Close button: the
-title-bar X and Escape close it.
+buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). Close, the title-bar X and Escape close it.
 
 **Toys.** **Unlock supported toys** adds missing, implemented toy entries to
 the suitcase through its native catalog and persistence path. It neither
@@ -1054,6 +1056,8 @@ choices take precedence. Runtime reads use cached policy; page changes reach
 the main or worker application through its command boundary.
 
 ## File > Select Skinz
+
+Choose Default, Travel or Mythos Case from the installed skins, or browse for a custom bitmap. The open and folded upright Case fit the controls inside the original 85-pixel panel on custom skins.
 
 The original's **Select Skinz...** puts an imported bitmap on the Case (the
 suitcase). In the port the Case's skin is chosen in

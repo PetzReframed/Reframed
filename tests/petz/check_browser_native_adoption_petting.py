@@ -75,6 +75,7 @@ def run(page, origin):
         press(0)
         poll("()=>document.querySelector('[data-native-popup=true]')!==null")
         page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
         poll(f"i=>({pet})(i)!==null", 0)
     wait(80)  # walk in through the Door
     host = page.evaluate(f"i=>{{const p=({pet})(i),h=p.execution.field3b64;return h?{{rva:h.field0?.rva??null,module:h.field0?.module?.container??null}}:null;}}", slot)
