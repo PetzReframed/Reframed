@@ -6,8 +6,8 @@ import {appendBall,positionBall,omitBalls,connectBalls,editLine,removeLine} from
 import {actorBasis,viewRounding,viewPoint} from '../../web/petz/editor/view-basis.js';
 import {PetEditorRefusal,petEditorErrorText} from '../../web/petz/editor/pet-editor-refusal.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
-import {projectModel} from '../../web/petz/renderer.js';
-import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {projectModel} from '../../web/shared/renderer.js';
+import {rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
 // Tools > Editor: the edits of a definition's ball and line tables (ball-editor.js) on a small definition written
 // here (three base balls, one added ball, one line, Windows line endings). Added balls keep every existing ID, an
 // omission is a native [Omissions] row and is restored by commenting it out, a removed line is commented out, and

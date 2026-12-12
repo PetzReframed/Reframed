@@ -1,6 +1,6 @@
 import { decodeLnzText, encodeLnzText } from "./lnz-text.js";
 import { inspectLnzFields, changeLnzNumbers } from "./lnz-fields.js";
-import { rotateRawPoint } from "../texture-orientation.js";
+import { rotateRawPoint } from "../../shared/texture-orientation.js";
 import { actorBasis, viewPoint } from "./view-basis.js";
 import { PetEditorRefusal } from "./pet-editor-refusal.js";
 

@@ -19,9 +19,12 @@ SAVE_COPY_MODULE = WEB / "babyz/save-copy.mjs"
 STORAGE_MODULE = WEB / "babyz/storage-page.mjs"
 # The category closets, which the Kitchen's food closet and the record cabinet also import (babyz/rooms.md#the-closets).
 CLOSET_MODULE = WEB / "babyz/closet.mjs"
+# The dolls and the baby's frames drawn live with the shared ball renderer, whose modules it imports
+# (babyz/live-drawing.md#on-the-pages).
+LIVE_MODULE = WEB / "babyz/live-models.mjs"
 # The entries of a playable room's import map: the renaming form, the storage controls, the Back Up and Restore
-# that the controls load at their first use, and the closets.
-ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE)
+# that the controls load at their first use, the closets and the live drawing.
+ROOM_MODULES = (SAVE_COPY_MODULE, STORAGE_MODULE, WEB / "babyz/backup.mjs", CLOSET_MODULE, LIVE_MODULE)
 # The house page's map adds the travel between its rooms (babyz/travel.md).
 HOUSE_MODULE = WEB / "babyz/house-travel.mjs"
 HOUSE_MODULES = (*ROOM_MODULES, HOUSE_MODULE)

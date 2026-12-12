@@ -529,7 +529,7 @@ class ImageInputsTests(unittest.TestCase):
             for other in (b'tests/shared/test_changelog.py', b'docs/tools/check.py', b'.github/wiki/publish.sh'):
                 self.assertEqual(answer(request, b'docs/project.md\0' + other + b'\0')[0], 'image=false\n')
             nursery = (b'tools/babyz/nursery_browser.py\0tools/babyz/pose_lines.py\0'
-                       b'tools/babyz/pose_tears.py\0tests/babyz/test_nursery_inventory.py\0')
+                       b'tools/babyz/pose_tears.py\0tools/babyz/diaper_genie.py\0tests/babyz/test_nursery_inventory.py\0')
             for tool in ('test_migration_inventory.py', 'ci_unittest.py', 'node-component-skips.mjs', 'required-node-test.mjs'):
                 change = ('tools/shared/' + tool).encode() + b'\0'
                 self.assertEqual(answer(request, change)[0], 'image=false\n')

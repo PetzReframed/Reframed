@@ -80,6 +80,9 @@ class CribPageTests(unittest.TestCase):
         self.assertEqual(crib_attribute('<g id="crib-sit-0" data-states="24,24">'),
                          ' data-crib-ledges="715,0,880,250,785,285;595,0,790,250,675,285;785,0,980,250,900,285"')
         self.assertEqual(crib_attribute('<g id="chair-sit-0">'), "")
+        # A crib's sitting group drawn live is one the page makes from the live frames' list.
+        live = '<script type="application/json" id="baby-live">{"groups":[["crib-sit-0",5691,{}]]}</script>'
+        self.assertEqual(crib_attribute(live), crib_attribute('<g id="crib-sit-0" data-states="24,24">'))
 
     def test_the_energy_line_starts_from_the_save_or_from_the_fresh_brain_value(self):
         self.assertEqual(energy_output(), '<output id="baby-energy" aria-live="polite" data-energy="50" '

@@ -243,6 +243,7 @@ Commands in these guides run from the root of the repository.
 - [Sleep and the Nursery's crib](babyz/sleep.md)
 - [Toys: the hand, the offer and the baby's play](babyz/toys.md)
 - [The dolls' models](babyz/doll-models.md)
+- [The baby drawn live](babyz/live-drawing.md)
 - [Browser storage, Back Up and Restore](babyz/storage.md)
 - [Voice recognition and the ViaVoice controls](babyz/voice-recognition.md)
 - [Photos and the Baby Book](babyz/photos-and-baby-book.md)

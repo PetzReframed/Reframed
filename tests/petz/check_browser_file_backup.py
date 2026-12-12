@@ -32,6 +32,8 @@ MODULE_ROUTES = frozenset({
     "/petz/native-goals.js",
     "/petz/pet-save.js",
     "/shared/browser-file-backup.js",
+    # goal-selection.js draws through the shared random source.
+    "/shared/native-random.js",
     # pet-save.js's checks are refusals of the catalog: the refusal module and the catalog's lookup.
     "/shared/browser-refusal.js",
     "/shared/browser-i18n.js",

@@ -15,7 +15,7 @@ import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '
 import {createBrowserPetEditorPreview} from '../../web/petz/browser-pet-editor-tool.js';
 import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
 import {individualRenderer} from '../../web/petz/individual-model.js';
-import {rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
 import {eyelidExpressionTargets,eyelidPose} from '../../web/petz/eyelids.js';
 import {createNativeBitmapPaletteTables,createNativeTextureCodec} from '../../web/petz/native-texture-codec.js';
 

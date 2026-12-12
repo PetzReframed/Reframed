@@ -482,7 +482,7 @@ with sync_playwright() as p:
       const {eyelidExpressionTargets, nativeCircleRows, blinkTrace, eyelidAimTrace, irisAimTrace, rasterEye,
         refreshTrackedLookTargets, petEyelidUpdateTrace} = await import('/petz/eyelids.js');
       const {headAimTrace} = await import('/petz/motion.js');
-      const {drawModel} = await import('/petz/renderer.js');
+      const {drawModel} = await import('/shared/renderer.js');
       const get = async url => {
         const response = await fetch(url);
         if (!response.ok) throw Error(`Eye inventory failed: ${response.status} ${url}`);

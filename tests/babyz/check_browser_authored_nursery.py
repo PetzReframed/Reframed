@@ -1,6 +1,7 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
-from the hand, the baby's voice and the changing table over HTTP."""
+from the hand, the baby's voice, a frame of the baby drawn live, the idle goal's crawl, the baby turned back into the
+room, the changing table and the diaper genie over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -25,11 +26,12 @@ from server.shared.server import handler_for
 from server.petz.textures import png_image
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.diaper_genie import genie_layer, genie_scripts
 from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
-from tools.babyz.page_modules import CLOSET_MODULE, ROOM_MODULES, import_map, inline_module, module_script
+from tools.babyz.page_modules import CLOSET_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
 from tools.babyz.pose_preview import BABY_VOICE_LISTENER
 if not __package__: import os as _os, sys as _sys; _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), '..', 'shared')); import browser_launch_guard  # started as a script: keeps Chromium off the GPU (tests/shared/browser_launch_guard.py)
 
@@ -237,11 +239,14 @@ def check_input(browser, url, touch):
 
 
 @contextmanager
-def authored_nursery_server():
+def authored_nursery_server(live=""):
+    """The authored Nursery served through the production handler, with `live`, the markup of a live baby, before the
+    playback's module."""
     root = Path(__file__).resolve().parents[2]
     with TemporaryDirectory() as temp:
         route = Path(temp) / "babyz"
         page = (root / "tests/babyz/fixtures/nursery.html").read_text(encoding="utf-8")
+        page = page.replace("<!-- inline playback -->", live + "<!-- inline playback -->")
         png = png_image(2, 1, bytes([0, 1]), ["#0c2238", "#d22b41"])
         backdrop = f'<img class="backdrop" width="2" height="1" style="position:absolute;pointer-events:none" src="{image_source(png)}" alt="Nursery">'
         page = page.replace("<!-- authored backdrop -->", backdrop)
@@ -268,6 +273,45 @@ def authored_nursery_server():
             finally:
                 server.shutdown()
                 thread.join()
+
+
+# The live baby of tests/babyz/live-models.test.mjs: two balls of one depth in frame 11, scales of 256 so that the balls
+# keep their coordinates and half their diameters, in a gray palette where index i is #iiiiii. The pose view lists the
+# entry's second frame for the page to make, with the landing ball and the pickup center
+# (babyz/live-drawing.md#on-the-pages).
+LIVE_BABY = {
+    "name": "Authored baby", "palette": ["#" + f"{index:02x}" * 3 for index in range(256)], "roll": 0,
+    "scales": {"points": 256, "balls": 256}, "drawSmallBalls": False, "drawLinesBeforeBalls": False,
+    "balls": [{"diameter": 10, "shown": True, "fill": fill, "outline": -1, "outlineColor": -1, "fuzz": 0,
+               "texture": None} for fill in (40, 90)],
+    "lines": [], "paintBalls": [], "textures": [], "polygons": [], "eyes": [], "baseBallCount": 2, "addedGroups": [],
+    "origin": [0, 0], "frames": {"11": {"frame": [[0, 0, 5, 0, 0, 0], [4, 0, 5, 0, 0, 0]]}},
+    "groups": [["entry-reference-1", 11, {}]], "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0}}
+
+
+def check_live_baby(browser, url):
+    """The page makes the group of a live frame that the pose view lists, with the data that comes from the frame's
+    balls, and draws the frame into it when the baby's place shows it."""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    try:
+        page.goto(url, wait_until="load")
+        made = page.evaluate("""() => Object.fromEntries([...document.getElementById('entry-reference-1').attributes]
+          .map(attribute => [attribute.name, attribute.value]))""")
+        # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
+        # (14, 10), ball 1 for the landing and ball 0 for the pickup center.
+        assert made == {"id": "entry-reference-1", "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]",
+                        "data-hold-center": "2,0", "data-landing-ball": "4,0", "data-frame-height": "20",
+                        "data-grab-center": "0,0", "data-live-frame": "11"}, made
+        page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
+        fills = ("[...document.querySelectorAll('#entry-reference-1 path')]"
+                 ".map(path => path.getAttribute('fill')).sort()")
+        poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
+        assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
+        assert not errors, errors
+    finally:
+        page.close()
 
 
 def kitchen_frame(frame_id, fill, *, pickup="held-reference-", states=None, sound=None):
@@ -812,6 +856,208 @@ def check_changing_table(browser, url):
         context.close()
 
 
+# The cry of a baby that wants off the changing table as the pose view holds it (tools/babyz/entry_animation.py,
+# babyz/clothing.md#the-cry-on-the-changing-table): each of metascript 633's nine scripts plays metascript 630, which
+# puts vocal action 112 or 113 on the baby's layer, and then one action.
+TABLE_CRY_SCRIPTS = {
+    633: [[["playAction2", 630, 1], ["playAction2", action, ["rand2", 2, 4] if script < 3 or action == 425 else 1]]
+          for script, action in enumerate((356, 356, 356, 428, 425, 427, 441, 483, 582))],
+    630: [[["playLayeredVocalAction3", vocal, 1, 0]] for vocal in (112, 113)]}
+
+
+@contextmanager
+def authored_diaper_server():
+    """An authored Clothes Closet of 320 by 160 for diaper changing, served through the production handler: the
+    changing table of authored_table_server with the groups of the cry on the table, metascripts 633 and 630 and the
+    baby's voice, whose vocal actions 112 and 113 each say one recording after their first frame. The room holds a
+    hidden dirty diaper, the model of the diaper a take-off gives the hand (babyz/clothing.md#the-diaper-in-the-hand),
+    whose 20-pixel frames put its hold anchor, (300, 300), on their middle, and the diaper genie of
+    tools/babyz/diaper_genie.py with authored frames, Closed at (250, 100)-(280, 130) and Genie_State1 at
+    (250, 85)-(280, 130). The genie's open slots name one recording and its close slots another."""
+    root = Path(__file__).resolve().parents[2]
+    width, height = 320, 160
+    frames = [table_frame("entry-reference-0", "teal"), table_frame("held-reference-0", "purple"),
+              table_frame("table-drop-0", "olive", states="6,27"), table_frame("table-drop-1", "maroon"),
+              table_frame("table-stretch-0", "orange", states="27,27"),
+              table_frame("table-441-0", "pink", states="27,27"), table_frame("table-441-1", "silver"),
+              table_frame("table-27-41-0", "gold", states="27,41"), table_frame("table-425-0", "lime", states="41,41"),
+              table_frame("table-41-27-0", "khaki", states="41,27")]
+    actions = {"431": ["table-drop-"], "356": ["table-stretch-"], "441": ["table-441-"], "425": ["table-425-"]}
+    layered = "".join(f'<g id="layered-{action}" data-frames="2" data-voice=""><g data-layer-frame="1" '
+                      f'data-sound="{action}" data-script="0"></g></g>' for action in (112, 113))
+    scripts = {"actions": TABLE_CRY_SCRIPTS, "frames": {}}
+    opening, closing, voice = clip_sources([authored_tone(660), authored_tone(220), authored_tone(440)])
+    held = {"script": {"clips": [voice], "112": [0], "113": [0]}}
+    diaper = image_source(png_image(20, 20, bytes(400), ["#c0a060"]))
+    model = movable_toy_element(width, height, "Dirty White Diaper", "dirty-diaper", "", "Clothes Closet",
+                                ' data-gravity="15"', 0, 0,
+                                toy_frames(("RestingDirty", "GrabbedDirty", "DroppedDirty"), 290, 290, 20, diaper),
+                                hidden=True)
+    shut, opened = (image_source(png_image(30, rows, bytes(30 * rows), [color]))
+                    for rows, color in ((30, "#5070b0"), (45, "#90b0e0")))
+    genie = genie_layer(f'<image data-genie-frame="Closed" x="250" y="100" width="30" height="30" href="{shut}"/>'
+                        f'<image data-genie-frame="Genie_State1" x="250" y="85" width="30" height="45" '
+                        f'href="{opened}" display="none"/>', width, height)
+    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+                      for name in ("intercom.mjs", "entry-playback.mjs"))
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored diaper changing fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px; touch-action: none }}
+  .scene > svg {{ position: absolute; inset: 0; width: 100%; height: 100% }}
+  .scene .movable-toy, .scene .diaper-genie {{ pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80">
+  <svg viewBox="0 0 {width} {height}" aria-label="Clothes Closet"><rect width="{width}" height="{height}" fill="beige"/>
+    <rect width="140" height="120" fill="tan"/>
+    <defs>{"".join(frames)}<g id="table-actions" data-actions='{json.dumps(actions, separators=(",", ":"))}'></g></defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(200 120)" data-floor-cell="{width}"
+         data-room-floors="140"/></svg>
+  {genie}
+  {model}
+</div>
+<output id="baby-touch"></output>
+<svg width="0" height="0" aria-hidden="true"><defs>{layered}
+  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>
+  <g id="baby-scripts" data-scripts="{escape(json.dumps(scripts))}"></g></defs></svg>
+<svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
+<output id="pose-number">0</output>
+<button id="pose-play">Play entry</button>
+<script type="application/json" id="held-audio" data-diaper-status="1">{json.dumps(held)}</script>
+<script>{play_foley("Clothes Closet")}
+const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);</script>
+{BABY_VOICE_LISTENER}
+{genie_scripts({"clips": [opening, closing], "open": [0, 0, 0, 0], "close": [1, 1, 1]})}
+{modules}
+</html>
+"""
+    with served_page(page) as url:
+        yield url
+
+
+def check_diaper_changing(browser, url):
+    """Lay the baby on the changing table and take its dirty diaper off, which puts the diaper in the hand. Carried
+    over the diaper genie it opens the genie, and a gentle release there throws it away with the room's record of it.
+    Then open and shut the genie with a press, Enter and Space, let the baby cry once it wants off the table, and
+    reload, which shows the genie as it was left (babyz/clothing.md#the-diaper-genie-on-the-pages)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(PLAY_LOG)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose, genie = page.locator("#room-entry-pose"), page.locator("#diaper-genie")
+        copy = page.locator("#clothes-closet-dirty-diaper-closet-1")
+        page.evaluate("""() => {
+          window.heard = [];
+          window.voices = [];
+          for (const type of ['babyz-closet-take', 'babyz-dirty-diaper-pickup', 'babyz-dirty-diaper-drop',
+                              'babyz-diaper-genie-open', 'babyz-genie-drop', 'babyz-diaper-genie-close',
+                              'babyz-diaper']) {
+            document.addEventListener(type, () => window.heard.push(type), true);
+          }
+          document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
+          // Every draw is word 52, whose (52 >> 2) % 100 is 13.
+          Math.random = () => 52 / 32768;
+        }""")
+        opening, closing = page.evaluate("""() => JSON.parse(document.getElementById('diaper-genie-audio').textContent)
+          .clips.map(clip => new URL(clip, location.href).href)""")
+        voice = page.evaluate("""() => new URL(JSON.parse(document.getElementById('held-audio').textContent)
+          .script.clips[0], location.href).href""")
+        shown = """() => Array.from(document.querySelectorAll('#diaper-genie [data-genie-frame]'))
+          .filter(frame => !frame.hasAttribute('display')).map(frame => frame.dataset.genieFrame)"""
+        toys = "() => JSON.parse(localStorage.getItem('babyz:Clothes Closet:toys'))"
+        record = "() => localStorage.getItem('babyz:Clothes Closet:toy:clothes-closet-dirty-diaper-closet-1')"
+        # Ball 70 at (60, 65) lies within the table's bounds, so the release lays the baby there with action 431. The
+        # update that finds it finished starts state 3, which plays action 356 and draws a wait of rand2(15, 60) = 28
+        # seconds, and counts that update as its first.
+        page.mouse.move(200, 120)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(60, 60)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#table-drop-0")
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#table-stretch-0")
+        # A press 10 below ball 70 takes the dirty diaper off, and the hand takes a copy of the room's hidden dirty
+        # diaper, which the room keeps among its copies.
+        page.mouse.move(60, 90)
+        page.mouse.down()
+        expect(page.locator("#baby-touch")).to_have_text("Diaper taken off.")
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(toys) == {"away": [], "copies": ["clothes-closet-dirty-diaper-closet-1"]}
+        # The diaper hangs from its middle, so its draw point is the hand's. Carried into the shut genie's Closed,
+        # widened by 5 on each side and 90 below, it opens the genie.
+        page.mouse.move(265, 113, steps=5)
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(shown) == ["Genie_State1"]
+        # The update after the take-off plays action 441 and sets status 2. Let go after a pause, so that the hand's
+        # last two samples lie less than 30 pixels apart, the diaper goes into the genie, which shuts, and leaves the
+        # room with its record.
+        page.wait_for_timeout(100)
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-441-0")
+        page.mouse.move(265, 115)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(copy).to_have_count(0)
+        expect(genie).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate(shown) == ["Closed"]
+        assert page.evaluate(toys) is None
+        assert page.evaluate(record) is None
+        heard = page.evaluate("window.heard")
+        assert heard == ["babyz-closet-take", "babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-diaper",
+                         "babyz-genie-drop", "babyz-diaper-genie-close"], heard
+        # With the hand empty, a press opens the genie, and Enter and Space shut and open it while it has the focus.
+        page.mouse.click(265, 115)
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        genie.focus()
+        page.keyboard.press("Enter")
+        expect(genie).to_have_attribute("aria-pressed", "false")
+        page.keyboard.press("Space")
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        plays = page.evaluate("window.plays")
+        assert plays == [opening, closing, opening, closing, opening], plays
+        # The baby wants out at the first completed action after 28 x 14 = 392 updates on the table. Until then each
+        # update ends action 356 and plays it again, after the rest of action 441, and the baby says nothing.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-441-1")
+        page.clock.run_for(30 * 389)
+        expect(pose).to_have_attribute("href", "#table-stretch-0")
+        assert page.evaluate("window.voices") == []
+        # At the 393rd update the 75 percent chance starts metascript 633. Its script 13 % 9 = 4 plays metascript 630,
+        # whose script 13 % 2 = 1 puts vocal action 113 on the baby's layer, and then action 425 rand2(2, 4) = 3 times
+        # in state 41. The vocal action's recording goes out as the baby's voice. At 633's end the 20 percent chance
+        # stops the cry with action 356, and the next completed action cries again.
+        cry = []
+        for _ in range(7):
+            page.clock.run_for(30)
+            cry.append(pose.get_attribute("href"))
+        assert cry == ["#table-27-41-0", "#table-425-0", "#table-425-0", "#table-425-0", "#table-41-27-0",
+                       "#table-stretch-0", "#table-27-41-0"], cry
+        assert page.evaluate("window.voices") == ["113"]
+        assert page.evaluate("window.plays")[5:] == [voice]
+        # The room keeps the genie's state, and a reload shows it open, without its sound.
+        assert page.evaluate("() => localStorage.getItem('babyz:Clothes Closet:genie')") == "1"
+        page.reload()
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(shown) == ["Genie_State1"]
+        assert opening not in page.evaluate("window.plays")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def check_picture(browser, url):
     from playwright.sync_api import expect
 
@@ -1219,6 +1465,564 @@ def check_idle_goal(browser, url):
         expect(pose).to_have_attribute("href", "#idle-2-3-0")
         assert page.evaluate("window.goals") == ["idle", "lookAroundAtToys"]
         assert page.evaluate("window.words") == []
+    finally:
+        context.close()
+
+
+# The crawl's groups as the pose view gives them where it holds the crawl (tools/babyz/entry_animation.py CRAWL_GROUPS):
+# each frame's id, fill, the states of a group's first frame and the point of its glue ball, the first and the last
+# frame of each lap 8 pixels apart as frames 670 and 682 (babyz/autonomous-play.md#the-crawl).
+CRAWL_FRAMES = (("idle-3-4-0", "orange", "3,4", "7,-26"), ("idle-4-5-0", "olive", "4,5", "7,-26"),
+                ("idle-4-5-1", "olive", None, "5,-20"), ("idle-crawl-0-0", "maroon", "5,5", "5,-20"),
+                ("idle-crawl-0-1", "maroon", None, "5,-12"), ("idle-crawl-2-0", "navy", "5,5", "5,-20"),
+                ("idle-crawl-2-1", "navy", None, "5,-12"))
+
+
+def check_crawl(browser, url):
+    """The idle goal's crawl on the floor, with the random source fixed: the baby crawls a few updates, moving 8 pixels
+    from lap to lap, and a press lifts it mid-crawl and letting it go lands it."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        crawl_scripts = {**IDLE_SCRIPTS, "variants": {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]}}
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(crawl_scripts))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        page.evaluate("""frames => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          // The landing ends in state 3, and a reach frame keeps the baby on the floor. The crawl's frames carry their
+          // glue ball and the paws.
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states, glue] of [...frames, ['reach-0', 'silver', '30,30', null]]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            if (states) frame.dataset.states = states;
+            else delete frame.dataset.states;
+            if (glue) {
+              Object.assign(frame.dataset, {glueBall: glue, paws: '0,0 0,0 0,0 0,0',
+                                            pickupSequence: 'held-reference-'});
+            }
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          Math.random = () => 0;
+        }""", [list(frame) for frame in CRAWL_FRAMES])
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        # Word 819 draws the idle goal. Action 10 plays action 11's first script (word 0) and stores action 9's first
+        # (word 0), which loops once (word 0) over action 11 (word 0) and two crawls (word 4), of the first script
+        # (word 0) and the third (word 8), behind the transitions from state 3 to 5. Then the chance fails (word 120)
+        # and the recall plays the stored script once (word 0) with one crawl of the first script (words 0 to 0).
+        page.evaluate("""() => {
+          window.words = [819, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0];
+          Math.random = () => (window.words.length ? window.words.shift() : 0) / 32768;
+        }""")
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#idle-3-4-0")
+        place = pose.get_attribute("transform")
+        shown = []
+        for _ in range(4):
+            page.clock.run_for(30)
+            shown.append(pose.get_attribute("href"))
+        assert shown == ["#idle-4-5-0", "#idle-4-5-1", "#idle-crawl-0-0", "#idle-crawl-0-1"], shown
+        assert pose.get_attribute("transform") == place
+        x, y = (float(value) for value in place[len("translate("):-1].split())
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#idle-crawl-2-0")
+        expect(pose).to_have_attribute("transform", f"translate({x:g} {y + 8:g})")
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#idle-crawl-0-0")
+        expect(pose).to_have_attribute("transform", f"translate({x:g} {y + 16:g})")
+        assert page.evaluate("window.words") == []
+        # A press on the crawling baby, on the ball nearest its pickup center, lifts it, and letting it go lands it.
+        grab = page.evaluate("""() => {
+          const pose = document.getElementById('room-entry-pose');
+          const frame = document.getElementById(pose.getAttribute('href').slice(1));
+          const [gx, gy] = frame.dataset.grabCenter.split(',').map(Number);
+          const [, bx, by] = JSON.parse(frame.dataset.hitBalls)
+            .reduce((best, ball) => Math.hypot(ball[1] - gx, ball[2] - gy) < Math.hypot(best[1] - gx, best[2] - gy)
+              ? ball : best);
+          const point = pose.ownerSVGElement.createSVGPoint();
+          [point.x, point.y] = [bx, by];
+          const screen = point.matrixTransform(pose.getScreenCTM());
+          return [screen.x, screen.y];
+        }""")
+        page.mouse.move(*grab)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+    finally:
+        context.close()
+
+
+# A live baby whose crawl moves it by its turn, as the baby's own does (babyz/autonomous-play.md#the-crawl): two balls,
+# the glue ball 0 and ball 1 above it, in a gray palette, under an after-tilt of -32. A lap's last frame, 31, has the
+# balls 8 units deeper than its first, 30, so that MoveFrameRectBall moves the baby 6 pixels down from lap to lap at
+# turn 0, 7 up at turn 128 and 8 sideways at 64 and -64, to the left at 64. The pose view lists the groups of both
+# crawl scripts for the page to make, with the pickup.
+TURN_BABY = {
+    **LIVE_BABY, "actorTilt": {"base": -32, "referenceBall": -1},
+    "balls": [{**ball, "diameter": 16} for ball in LIVE_BABY["balls"]],
+    "frames": {"30": {"frame": [[0, 0, 0, 0, 0, 0], [0, -24, 0, 0, 0, 0]]},
+               "31": {"frame": [[0, 0, -8, 0, 0, 0], [0, -24, -8, 0, 0, 0]]}},
+    "groups": [[f"idle-crawl-{script}-{index}", 30 + index,
+                {"data-pickup-sequence": "held-reference-", **({"data-states": "5,5"} if not index else {})}]
+               for script in (0, 2) for index in (0, 1)],
+    "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0, "data-glue-ball": 0, "data-paws": [0, 0, 0, 0]}}
+# The groups a page that holds the crawl holds as well for the other actions of the idle goal, Babble and
+# LookAroundAtToys (tools/babyz/entry_animation.py): the sitting actions 2, 1 and 3 and the transitions between their
+# states (IDLE_GROUPS but the lifts), action 2 from another state than 24 behind transition 286 ("planner-") and the
+# reach's transition from state 24 to 3. Each frame's id, fill and the states of its group.
+SITTING_FRAMES = (("idle-sit-0", "purple", "24,24"), ("planner-0", "gray", "3,24"), ("reach-24-3-0", "green", "24,3"),
+                  ("idle-3-2-0", "coral", "3,2"), ("idle-2-0", "khaki", "2,2"), ("idle-2-3-0", "brown", "2,3"),
+                  ("idle-4-0", "indigo", "4,4"), ("idle-4-3-0", "lime", "4,3"), ("idle-2-4-0", "aqua", "2,4"),
+                  ("idle-4-2-0", "fuchsia", "4,2"))
+
+
+def check_turn_back(browser, url):
+    """The idle goal's crawl drawn live, with the random source fixed: a baby crawling down to the room's bottom edge
+    turns to face into the room, turn 128, and crawls back up, and after many more goals, whose prepared frames it shows
+    at turn 0, it is still in the room (babyz/autonomous-play.md#turning-back-into-the-room)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        crawl_scripts = {**IDLE_SCRIPTS, "variants": {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]}}
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(crawl_scripts))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        # The transitions of the crawl's path stay prepared, as in check_crawl, and so does the way back to state 4. The
+        # goals after the turn back play the other actions of SITTING_FRAMES as the words go round, prepared here too.
+        page.evaluate("""frames => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states, glue] of [...frames, ['idle-5-4-0', 'teal', '5,4', '0,0'],
+                                                  ['reach-0', 'silver', '30,30', null]]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            if (states) frame.dataset.states = states;
+            else delete frame.dataset.states;
+            if (glue) {
+              Object.assign(frame.dataset, {glueBall: glue, paws: '0,0 0,0 0,0 0,0',
+                                            pickupSequence: 'held-reference-'});
+            }
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          Math.random = () => 0;
+        }""", [list(frame) for frame in CRAWL_FRAMES if not frame[0].startswith("idle-crawl-")]
+           + [[*frame, None] for frame in SITTING_FRAMES])
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        # The idle goal crawls as in check_crawl, and the words go round again for every goal after it.
+        page.evaluate("""() => {
+          const words = [819, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0];
+          let next = 0;
+          Math.random = () => words[next++ % words.length] / 32768;
+        }""")
+
+        def rect():
+            # The baby's frame rectangle in the room: its drawn balls plus five pixels about its model origin.
+            return page.evaluate("""() => {
+              const pose = document.getElementById('room-entry-pose');
+              const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute('transform')).map(Number);
+              const balls = JSON.parse(document.getElementById(pose.getAttribute('href').slice(1)).dataset.hitBalls);
+              const side = (pick, axis, sign) => pick(...balls.map(b => b[axis] + sign * b[3])) + sign * 5;
+              return [side(Math.min, 1, -1) + x, side(Math.min, 2, -1) + y, side(Math.max, 1, 1) + x,
+                      side(Math.max, 2, 1) + y];
+            }""")
+
+        for _ in range(4):
+            page.clock.run_for(30)
+            if pose.get_attribute("href") == "#idle-crawl-0-0":
+                break
+        expect(pose).to_have_attribute("href", "#idle-crawl-0-0")
+        # The baby crawls at the bottom edge: its rectangle, 41 pixels high, ends 7 pixels above the room's bottom, so
+        # the next update turns it toward the line above it, turn 128, drops the rest of the lap and shows the first
+        # frame of the crawl pushed without its transition, with its glue ball where the frame before had it.
+        x = float(pose.get_attribute("transform")[len("translate("):-1].split()[0])
+        page.evaluate(f"document.getElementById('room-entry-pose').setAttribute('transform', 'translate({x:g} 300)')")
+        assert rect()[3] == 313, rect()
+        glue_point = """() => {
+          const pose = document.getElementById('room-entry-pose');
+          const [x, y] = pose.getAttribute('transform').slice('translate('.length, -1).split(' ').map(Number);
+          const frame = document.getElementById(pose.getAttribute('href').slice(1));
+          const [gx, gy] = frame.dataset.glueBall.split(',').map(Number);
+          return [x + gx, y + gy];
+        }"""
+        glued = page.evaluate(glue_point)
+        page.clock.run_for(30)
+        assert pose.get_attribute("href") in ("#idle-crawl-0-0", "#idle-crawl-2-0"), pose.get_attribute("href")
+        expect(pose).to_have_attribute("data-turn", "128")
+        assert page.evaluate(glue_point) == glued, (page.evaluate(glue_point), glued)
+        page.clock.run_for(30)
+        assert pose.get_attribute("href").startswith("#idle-crawl-"), pose.get_attribute("href")
+        expect(pose).to_have_attribute("data-turn", "128")
+        # Many goals later the baby is still in the room, and it has shown the prepared frames of theirs at turn 0
+        # (entry-playback.mjs pop).
+        page.evaluate("""() => {
+          window.prepared = [];
+          document.addEventListener('babyz-baby-frame', ({detail: {place}}) => {
+            const id = place.getAttribute('href').slice(1);
+            if (document.getElementById(id).dataset.liveFrame === undefined) {
+              window.prepared.push([id, place.getAttribute('data-turn')]);
+            }
+          });
+        }""")
+        for _ in range(300):
+            page.clock.run_for(30)
+        left, top, right, bottom = rect()
+        assert left < 320 and top < 320 and right > 0 and bottom > 0, (left, top, right, bottom)
+        assert not errors, errors
+        prepared = page.evaluate("window.prepared")
+        assert prepared and all(turn == "0" for _, turn in prepared), prepared
+    finally:
+        context.close()
+
+
+# A live baby that holds the walk toward a toy and the spins as the pose view gives them
+# (tools/babyz/entry_animation.py walk_groups and spin_script): the transitions to state 26 and back through state 23,
+# one frame each, the two scripts of action 432, two frames each, and the spins, actions 363 and 364, five frames each.
+# TURN_BABY's frames stand in for all of them. A lap of the walk ends in frame 31, whose glue ball lies 8 units deeper
+# than in frame 30, so the lap after it moves the baby 7 pixels up at turn 128. The first frame of each script of the
+# walk and of each spin carries the mark of a frame the queue reads for the alignment only, and every frame the points
+# of the balls that stand in for the pivot balls 71 and 72 and the belly.
+WALK_BABY = {
+    **TURN_BABY,
+    "groups": [
+        *[[f"walk-{start}-{end}-0", 30, {"data-states": f"{start},{end}", "data-pickup-sequence": "held-reference-"}]
+          for start, end in ((3, 23), (4, 23), (23, 26), (26, 23), (23, 4))],
+        *[[f"walk-432-{script}-{index}", 30 + index,
+           {"data-pickup-sequence": "held-reference-",
+            **({"data-states": "26,26", "data-align": ""} if not index else {})}]
+          for script in (0, 1) for index in (0, 1)],
+        *[[f"spin-{action}-{index}", 30,
+           {"data-pickup-sequence": "held-reference-",
+            **({"data-states": "4,4", "data-align": ""} if not index else {})}]
+          for action in (363, 364) for index in range(5)]],
+    "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0, "data-glue-ball": 0, "data-pivots": [0, 1, 0]}}
+# The scripts of that baby: the walk's rotation aims from its first frame on, and a spin's from its third frame to its
+# fifth, about the pivot ball it sets before the third.
+WALK_SCRIPTS = {
+    **IDLE_SCRIPTS,
+    "spins": {363: {"group": "spin-363-", "aim": [2, 4], "pivot": [2, 71]},
+              364: {"group": "spin-364-", "aim": [2, 4], "pivot": [2, 72]}},
+    "pivotBalls": [71, 72, 4],
+    "walk": {"groups": [{"group": "walk-432-0-", "aim": [0, 2]}, {"group": "walk-432-1-", "aim": [0, 2]}],
+             "aimBall": 4}}
+
+
+def check_walk(browser, url):
+    """The goal that plays with a toy, with the random source fixed: the baby walks with action 432 behind the
+    transitions through state 23, a baby outside the room turns toward the toy at once, the walk ends within reach of
+    the toy, and the babble that follows spins the baby back to the player (babyz/autonomous-play.md#walking-toward-a-toy,
+    #turning-in-place)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(WALK_SCRIPTS))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        # The landing ends in state 3 and a reach frame keeps the baby on the floor, as in check_crawl. The babble's
+        # action 2 and the transitions to it stay prepared (SITTING_FRAMES).
+        page.evaluate("""frames => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states] of [...frames, ['reach-0', 'silver', '30,30']]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            frame.dataset.states = states;
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          // A pose view that holds the walk gives every frame, prepared or live, the points of its glue ball and of
+          // the pivot balls (tools/babyz/pose_preview.py): state 33 measures the reach from the chest of the frame
+          // shown, which is the landing's last when the walk starts.
+          for (const frame of landing.parentNode.querySelectorAll('[data-hit-balls]')) {
+            frame.dataset.glueBall ??= '0,0';
+            frame.dataset.pivots ??= '0,0 0,0 0,0';
+          }
+          window.goals = [];
+          document.addEventListener('babyz-resume-after-held', event => window.goals.push(event.detail.goal));
+          Math.random = () => 0;
+        }""", [list(frame) for frame in SITTING_FRAMES])
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+
+        def place():
+            return [float(value) for value in pose.get_attribute("transform")[len("translate("):-1].split()]
+
+        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place. The filter of the goal
+        # draws for brain value 3, for its match, for the shelf's toys and for the toy (words 0). Word 1804, a 451 of
+        # the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
+        # pick-up plan, word 200, a 50, asks for no sound, word 40, a 10, leaves the baby standing, and every draw
+        # after them is 0. The page lists the frames it shows with the turn of each.
+        x, y = place()
+        toy_y = y - 20
+        page.evaluate("""([x, y]) => {
+          document.querySelector('.scene').insertAdjacentHTML('beforeend',
+            `<svg class="movable-toy" style="position:absolute;width:0;height:0;pointer-events:none">` +
+            `<g id="walk-toy" data-toy-kind="ball" data-draw-rect="-10,-10,10,10" transform="translate(${x} ${y})">` +
+            `<circle r="10"/></g></svg>`);
+          window.shown = [];
+          document.addEventListener('babyz-baby-frame', ({detail: {place, read}}) => {
+            if (read === undefined) window.shown.push([place.getAttribute('href').slice(1),
+                                                       Number(place.getAttribute('data-turn') ?? 0)]);
+          });
+          const words = [0, 0, 0, 0, 1804, 80, 200, 40];
+          Math.random = () => (words.length ? words.shift() : 0) / 32768;
+        }""", [x, toy_y])
+        # The walk's action follows the transitions from the landing's state 3 to state 23 and on to 26, and its first
+        # frame is read for the alignment only.
+        for _ in range(3):
+            page.clock.run_for(30)
+        shown = [frame for frame, _ in page.evaluate("window.shown")]
+        assert shown == ["walk-3-23-0", "walk-23-26-0", "walk-432-0-1"], shown
+        assert page.evaluate("window.goals") == ["playWithSprite"], page.evaluate("window.goals")
+        # A baby whose rectangle lies below the room turns toward the toy straight above it at once, turn 128 either
+        # way round, and walks up, 7 pixels a lap, until its chest lies within the reach, which is 14 pixels for a baby
+        # that faces away from the player.
+        page.evaluate(f"document.getElementById('room-entry-pose').setAttribute('transform', 'translate({x:g} 360)')")
+        page.clock.run_for(30)
+        assert abs(float(pose.get_attribute("data-turn"))) > 126, pose.get_attribute("data-turn")
+        heights = [place()[1]]
+        for _ in range(60):
+            page.clock.run_for(30)
+            if not pose.get_attribute("href").startswith("#walk-432-"):
+                break
+            heights.append(place()[1])
+        # The update that finds the baby within reach ends the goal beside the toy, as the page does not play the
+        # pick-up, and draws the babble, which finds the baby turned away: it spins back to the player behind the
+        # transitions from state 26 to the spins' state 4.
+        expect(pose).to_have_attribute("href", "#walk-26-23-0")
+        assert len(set(heights)) > 5, heights
+        assert all(after <= before for before, after in zip(heights[1:], heights[2:])), heights
+        assert abs(place()[0] - x) <= 1 and toy_y < heights[-1] <= toy_y + 25, (place(), heights, toy_y)
+        assert abs(float(pose.get_attribute("data-turn"))) > 96, pose.get_attribute("data-turn")
+        for _ in range(200):
+            page.clock.run_for(30)
+            if not pose.get_attribute("href").startswith(("#walk-", "#spin-")):
+                break
+        # The spins turn the baby until its turn lies from -30 to 30, and the babble's action then plays from state 4,
+        # prepared and so at turn 0.
+        expect(pose).to_have_attribute("href", "#idle-4-3-0")
+        expect(pose).to_have_attribute("data-turn", "0")
+        assert page.evaluate("window.goals") == ["playWithSprite", "babble"], page.evaluate("window.goals")
+        shown = page.evaluate("window.shown")
+        spins = [turn for frame, turn in shown if frame.startswith("spin-36")]
+        assert spins and abs(spins[-1]) <= 30, shown
+        assert [frame for frame, _ in shown if frame.startswith("walk-2")] == ["walk-23-26-0", "walk-26-23-0",
+                                                                                "walk-23-4-0"], shown
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+# WALK_BABY with the pick-up as the pose view gives it (tools/babyz/entry_animation.py pick_groups): action 247, five
+# frames from state 4 to 17, the first read for the alignment only, cue 2 on the second and cue 3 on the fourth, and
+# the transition from state 17 back to 4. Every frame also carries the points of the balls that stand in for ball 119,
+# where the baby holds a toy, and ball 120, which it measures the toy from: the model's first ball.
+PICK_BABY = {
+    **WALK_BABY,
+    "groups": [
+        *WALK_BABY["groups"],
+        *[[f"pick-247-{index}", 30,
+           {"data-pickup-sequence": "held-reference-", **({"data-states": "4,17", "data-align": ""} if not index else {}),
+            **({"data-cue-mask": str(1 << {1: 2, 3: 3}[index])} if index in (1, 3) else {})}]
+          for index in range(5)],
+        ["pick-17-4-0", 30, {"data-states": "17,4", "data-pickup-sequence": "held-reference-"}]],
+    "ballPoints": {**WALK_BABY["ballPoints"], "data-pivots": [0, 1, 0, 0, 0]}}
+PICK_SCRIPTS = {**WALK_SCRIPTS, "pivotBalls": [71, 72, 4, 119, 120],
+                "pickUp": {"groups": {247: "pick-247-"}, "holdBall": 119, "measureBall": 120}}
+
+
+def check_pick_up(browser, url):
+    """The pick-up, with the random source fixed: a baby beside the toy it wants plays action 247 behind the transitions
+    to state 4, takes the toy in the update that shows the frame after cue 2's, carries it by the ball it holds it at,
+    and lets it go when the goal ends (babyz/toys.md#playing-with-the-toy)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(PICK_SCRIPTS))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        # The room and the prepared frames of check_walk. Every frame carries the points of the five balls the pose
+        # view of a pick-up gives: the baby measures the toy from ball 120 of the frame shown, the landing's last.
+        page.evaluate("""frames => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states] of [...frames, ['reach-0', 'silver', '30,30']]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            frame.dataset.states = states;
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          for (const frame of landing.parentNode.querySelectorAll('[data-hit-balls]')) {
+            frame.dataset.glueBall ??= '0,0';
+            frame.dataset.pivots ??= '0,0 0,0 0,0 0,0 0,0';
+          }
+          window.goals = [];
+          document.addEventListener('babyz-resume-after-held', event => window.goals.push(event.detail.goal));
+          Math.random = () => 0;
+        }""", [list(frame) for frame in SITTING_FRAMES])
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+        # A movable toy 20 pixels square, 10 pixels below the baby's place and so below the horizon: the walk ends at
+        # once, within reach of the baby's chest and straight ahead of a baby turned to the player. The draws are those
+        # of check_walk, and every draw after them is 0. The page lists the frames it shows and the toy's events.
+        x, y = (float(value) for value in pose.get_attribute("transform")[len("translate("):-1].split())
+        page.evaluate("""([x, y]) => {
+          document.querySelector('.scene').insertAdjacentHTML('beforeend',
+            `<svg class="movable-toy" style="position:absolute;width:0;height:0;pointer-events:none">` +
+            `<g id="pick-toy" data-toy-kind="ball" data-toy-size="50" data-draw-rect="-10,-10,10,10" ` +
+            `transform="translate(${x} ${y})"><circle r="10"/></g></svg>`);
+          window.shown = [];
+          document.addEventListener('babyz-baby-frame', ({detail: {place, read}}) => {
+            if (read === undefined) window.shown.push(place.getAttribute('href').slice(1));
+          });
+          window.toyEvents = [];
+          for (const type of ['babyz-toy-baby-hold', 'babyz-toy-baby-drop']) {
+            document.addEventListener(type, event => window.toyEvents.push([type, event.detail.toy]));
+          }
+          const words = [0, 0, 0, 0, 1804, 80, 200, 40];
+          Math.random = () => (words.length ? words.shift() : 0) / 32768;
+        }""", [x, y + 10])
+        # Action 247 follows the transitions from the landing's state 3 to state 4, and its first frame is read for the
+        # alignment only. Its second frame carries cue 2: the frame after it holds ball 119 within 20 pixels of the
+        # toy's rectangle, so the update that shows that frame takes the toy.
+        for _ in range(4):
+            page.clock.run_for(30)
+        shown = page.evaluate("window.shown")
+        assert shown == ["idle-3-2-0", "idle-2-4-0", "pick-247-1", "pick-247-2"], shown
+        events = page.evaluate("window.toyEvents")
+        assert events == [["babyz-toy-baby-hold", "pick-toy"]], events
+        # The middle of the toy's rectangle lies on ball 119's point of the frame shown, here and a frame later.
+        apart = """() => {
+          const place = node => /^translate\\((\\S+) (\\S+)\\)$/.exec(node.getAttribute('transform')).slice(1).map(Number);
+          const pose = document.getElementById('room-entry-pose');
+          const [x, y] = place(pose), [tx, ty] = place(document.getElementById('pick-toy'));
+          const [px, py] = document.getElementById(pose.getAttribute('href').slice(1)).dataset.pivots.split(' ')[3]
+            .split(',').map(Number);
+          return [tx - x - px, ty - y - py];
+        }"""
+        assert all(abs(value) < 1 for value in page.evaluate(apart)), page.evaluate(apart)
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#pick-247-3")
+        assert all(abs(value) < 1 for value in page.evaluate(apart)), page.evaluate(apart)
+        # The action's end ends the plan's step. The goal draws its phase for the held toy, lets the toy go and ends,
+        # and the goal that follows takes the baby back from state 17.
+        for _ in range(3):
+            page.clock.run_for(30)
+        events = page.evaluate("window.toyEvents")
+        assert events == [["babyz-toy-baby-hold", "pick-toy"], ["babyz-toy-baby-drop", "pick-toy"]], events
+        goals = page.evaluate("window.goals")
+        assert goals[0] == "playWithSprite" and len(goals) > 1, goals
+        assert "pick-17-4-0" in page.evaluate("window.shown"), page.evaluate("window.shown")
+        assert not errors, errors
     finally:
         context.close()
 
@@ -2564,6 +3368,8 @@ def main():
                             "goal a second landing draws")
     group.add_argument("--idle-goal-only", action="store_true",
                        help="Run the idle goal's metascripts on the floor until its plan ends and the next goal starts")
+    group.add_argument("--crawl-only", action="store_true",
+                       help="Let the idle goal's crawl move the baby a few updates, then lift it mid-crawl")
     group.add_argument("--yard-balls-only", action="store_true",
                        help="Throw the Back Yard's Beach Ball and Duo Ball onto sandy ground, then reload")
     group.add_argument("--sponge-only", action="store_true",
@@ -2574,6 +3380,9 @@ def main():
                        help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
     group.add_argument("--changing-table-only", action="store_true",
                        help="Lay the baby on the changing table, take its dirty diaper off and lift it off the table")
+    group.add_argument("--diaper-changing-only", action="store_true",
+                       help="Take the dirty diaper off the baby on the changing table and throw it in the diaper genie, "
+                            "open and shut the genie, and let the baby cry to get off the table")
     group.add_argument("--rag-only", action="store_true",
                        help="Take the Rag from the Kitchen's food closet, scrub the baby, set it down and put it back")
     group.add_argument("--cracker-box-only", action="store_true",
@@ -2582,16 +3391,24 @@ def main():
                        help="Set the Cookie Jar down, open its lid, take a cookie out and put it back, and shut the lid")
     group.add_argument("--treat-only", action="store_true",
                        help="Seat the baby in the high chair and feed it a cracker from the hand")
+    group.add_argument("--live-baby-only", action="store_true",
+                       help="Make the group of a frame drawn live and draw the frame when the baby shows it")
+    group.add_argument("--turn-back-only", action="store_true",
+                       help="Turn a baby crawling out at the bottom edge back into the room and keep it there")
+    group.add_argument("--walk-only", action="store_true",
+                       help="Walk the baby to a toy on the floor, spin it back to the player and pick a toy up")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
         try:
             full = not (args.mobile_only or args.landing_only or args.picture_only or args.save_only or args.storage_only
                         or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
-                        or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
+                        or args.goals_only or args.idle_goal_only or args.crawl_only or args.local_files_only
+                        or args.yard_balls_only
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
-                        or args.changing_table_only or args.rag_only or args.cracker_box_only
-                        or args.cookie_jar_only or args.treat_only)
+                        or args.changing_table_only or args.diaper_changing_only or args.rag_only
+                        or args.cracker_box_only or args.cookie_jar_only or args.treat_only or args.live_baby_only
+                        or args.turn_back_only or args.walk_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -2608,6 +3425,8 @@ def main():
                 check_goal_manager(browser, url)
             if full or args.idle_goal_only:
                 check_idle_goal(browser, url)
+            if full or args.crawl_only:
+                check_crawl(browser, url)
             if full or args.picture_only:
                 check_picture(browser, url)
             if full:
@@ -2625,6 +3444,9 @@ def main():
             if full or args.changing_table_only:
                 with authored_table_server() as table:
                     check_changing_table(browser, table)
+            if full or args.diaper_changing_only:
+                with authored_diaper_server() as diapers:
+                    check_diaper_changing(browser, diapers)
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)
@@ -2653,6 +3475,25 @@ def main():
             if full or args.baby_voice_only:
                 with authored_voice_server() as voice:
                     check_baby_voice(browser, voice)
+            if full or args.live_baby_only:
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(LIVE_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_live_baby(browser, served)
+            if full or args.turn_back_only:
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(TURN_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_turn_back(browser, served)
+            if full or args.walk_only:
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(WALK_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_walk(browser, served)
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(PICK_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_pick_up(browser, served)
         finally:
             browser.close()
 

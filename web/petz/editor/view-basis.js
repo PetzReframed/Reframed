@@ -1,4 +1,4 @@
-import { rotateNativeActorPoint } from "../texture-orientation.js";
+import { rotateNativeActorPoint } from "../../shared/texture-orientation.js";
 
 // Tools > Editor (port addition): the view the preview is drawn in, as a matrix. The view turns the pet as the game
 // turns an actor: the preview's renderer is built with the view's actor rotation (individual-model.js

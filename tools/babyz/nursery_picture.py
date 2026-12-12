@@ -1,4 +1,5 @@
-"""Draw an explicitly supplied 8-bit frame photo into the prepared Nursery's palette."""
+"""Draw an explicitly supplied 8-bit frame photo into the prepared Nursery's palette, and a picture frame's own picture
+into its frames for a room's palette."""
 
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap
@@ -46,3 +47,16 @@ def frame_photo(data: bytes, width: int, height: int, palette: list[str]) -> byt
         start = (y + row) * width + x
         inset[start:start + w] = bytes(pixels[(row * sh // h) * sw + col * sw // w] for col in range(w))
     return bytes(inset)
+
+
+def draw_framed_picture(pixels: list, frame: dict, inset: dict, picture: bytes, palette: list[str]) -> None:
+    """Draw `picture` over the image of `frame`, `pixels` of its width and height, as Sprite_Pict::Draw draws a picture
+    frame (VA 0x6a3cfa): after the frame, in the inset that FixRects takes from the bounds of the filmstrip's frame nine
+    places on, `inset` (VA 0x6a3425), fitted with DrawPictureTo's rules (VA 0x6a3978-0x6a3bff), as frame_photo fits a
+    photo."""
+    w, h = inset["width"], inset["height"]
+    photo = frame_photo(picture, w, h, palette)
+    left, top = inset["left"] - frame["left"], inset["top"] - frame["top"]
+    for row in range(max(0, -top), min(h, frame["height"] - top)):
+        for col in range(max(0, -left), min(w, frame["width"] - left)):
+            pixels[(top + row) * frame["width"] + left + col] = photo[row * w + col]

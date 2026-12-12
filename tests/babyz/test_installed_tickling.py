@@ -1,0 +1,106 @@
+"""Compare the tickling rules of the Babyz pages with a supplied Babyz installation.
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_tickling`. Each case reads the bytes at
+the addresses that `web/babyz/entry-playback.mjs` and the sections Tickling and Bubbles and the baby of
+`babyz/autonomous-play.md` cite, so a different build fails instead of passing silently.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+
+
+def balls(*ranges):
+    return {ball for low, high in ranges for ball in range(low, high + 1)}
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the tickling rules.")
+class InstalledTicklingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def same(self, address, code):
+        self.assertEqual(self.read(address, len(code) // 2).hex(), code, hex(address))
+
+    def test_baby_slots_and_the_place_of_the_tickling_in_every_update(self):
+        # HandleMiscEnvironment, HandleBiorhythms, HandleTickling, CheckForScrubbingOrTickling, WhichBallBeingPet,
+        # PetRegionSwitch, SetTicklingMode, GetTicklingModeHistory, IsPetGettingMoreIntimate, WhichRegionBeingPet,
+        # GetCursorMovement, HasUserStoppedTickling, CleanUpAfterTickling, UpdateTicklingCursor, AmITickling and
+        # GetTiredLevel.
+        for offset, target in ((0x688, 0x5564a8), (0x694, 0x55a218), (0x69c, 0x55b5e3), (0x714, 0x5cb095),
+                               (0x720, 0x5ce666), (0x728, 0x5ceb52), (0x72c, 0x5ce46c), (0x730, 0x5ce4bd),
+                               (0x734, 0x5ce4d7), (0x738, 0x5ce90d), (0x73c, 0x5cea10), (0x740, 0x5cebc2),
+                               (0x744, 0x5ced53), (0x74c, 0x5cee54), (0x758, 0x5cef82), (0x9d8, 0x59872f)):
+            found = struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0]
+            self.assertEqual(found, target, hex(offset))
+        # RunUpdate calls the environment, then the tickling, then the biorhythms, each through its slot.
+        self.same(0x588098, "ff9288060000")
+        self.same(0x58812e, "ff929c060000")
+        self.same(0x58814c, "ff9294060000")
+
+    def test_the_regions_of_the_balls(self):
+        # WhichRegionBeingPet reads a byte for ball + 1 and jumps through five cases, which give regions 0, 3, 7, 1
+        # and 6 in the order of the byte's values.
+        self.same(0x5ce94e, "ff249587e95c00")
+        cases = struct.unpack("<5I", self.read(0x5ce987, 20))
+        self.assertEqual(cases, (0x5ce955, 0x5ce967, 0x5ce970, 0x5ce95e, 0x5ce979))
+        for address, region in ((0x5ce955, 0), (0x5ce95e, 1), (0x5ce967, 3), (0x5ce970, 7), (0x5ce979, 6)):
+            self.same(address, "c745f8" + struct.pack("<I", region).hex())
+        table = self.read(0x5ce99b, 117)
+        self.assertEqual(table[0], 0)
+        found = {}
+        for ball in range(116):
+            found.setdefault((0, 3, 7, 1, 6)[table[ball + 1]], set()).add(ball)
+        head = balls((0, 3), (5, 6), (59, 62), (64, 65), (71, 72), (102, 107))
+        diaper = balls((4, 4), (66, 67), (70, 70))
+        body = balls((7, 29), (35, 46), (63, 63), (68, 69), (73, 80), (82, 86), (96, 97), (110, 115))
+        self.assertEqual(found, {3: head, 7: diaper, 1: body, 6: set(range(116)) - head - diaper - body})
+
+    def test_the_actions_of_the_three_regions(self):
+        # State 49 pushes action 686 for region 1, 683 for region 7 and 689 for region 3.
+        self.same(0x5cdb4b, "68ae020000")
+        self.same(0x5cdb8b, "68ab020000")
+        self.same(0x5cdbcb, "68b1020000")
+
+    def test_a_bubble_at_the_paws_is_used_and_pops(self):
+        # babyz/autonomous-play.md#bubbles-and-the-baby. The bubble's GetBumpable, GetBumpuseable, SetUsed and Pop.
+        for offset, target in ((0x224, 0x40f0b0), (0x228, 0x40f0d0), (0x354, 0x65ab10), (0x3d0, 0x65abd0)):
+            found = struct.unpack("<I", self.read(0x6dc134 + offset, 4))[0]
+            self.assertEqual(found, target, hex(offset))
+        # SetUsed pops when byte 0x4508 is clear, and otherwise only when percentChance(90) fails.
+        self.same(0x65ab10, "558bec51894dfc8b45fc33c98a880845000085c9741b6a5a8b55fc8b028b4dfcff9094030000"
+                            "25ff00000085c07402eb0e8b4dfc8b118b4dfcff92d00300008be55dc20400")
+        # Only the bubble suit marks a bubble it makes.
+        self.same(0x65b443, "c68108450000" "01")
+        # HandleCollisions asks slot +0x334 and GetBumpable before the velocity, and GetBumpuseable and
+        # percentChance(80) before SetUsed.
+        for address, code in ((0x559f89, "ff9234030000"), (0x559fc9, "ff9224020000"), (0x55a0e0, "ff9274030000"),
+                              (0x55a113, "ff9228020000"), (0x55a122, "6a50"), (0x55a175, "ff9054030000")):
+            self.same(address, code)
+
+    def test_the_byte_that_ends_the_tickling_is_cleared_only_when_the_baby_is_made(self):
+        # HandleTickling reads byte 0x51e5. The reach's grab, HandleBeingHelpedToStand and PossiblyChompDownOnFood set
+        # it, and InitBabySprite clears it (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
+        self.same(0x55b723, "8a82e5510000")
+        for address in (0x55ec98, 0x59df37, 0x5a04c7):
+            self.same(address, "c680e551000001")
+        self.same(0x583df3, "c682e551000000")
+        # Nothing else in the file holds this displacement, so no other instruction addresses the byte by it.
+        data, wanted = self.exe.data, bytes.fromhex("e5510000")
+        places, at = [], data.find(wanted)
+        while at >= 0:
+            rva, _, raw = next(s for s in self.exe.sections if s[2] <= at < s[2] + s[1])
+            places.append(IMAGE_BASE + rva + at - raw - 2)
+            at = data.find(wanted, at + 1)
+        self.assertEqual(places, [0x55b723, 0x55ec98, 0x583df3, 0x59df37, 0x5a04c7])

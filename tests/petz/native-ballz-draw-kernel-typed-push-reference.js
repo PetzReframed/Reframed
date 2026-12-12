@@ -14,7 +14,7 @@ import {createNativeRawMemory,NATIVE_RAW_MEMORY_VTABLE} from '../../web/petz/nat
 import {createNativeMemoryDestruction} from '../../web/petz/native-memory-destruction.js';
 import {createNativeBallzPen} from '../../web/petz/native-ballz-pen.js';
 import {createNativeBallzPaint} from '../../web/petz/native-ballz-paint.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/petz/texture-orientation.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../../web/shared/texture-orientation.js';
 import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
 import {createNativeFilledCircle} from '../../web/petz/native-filled-circle.js';
 import {createNativeThinCircle} from '../../web/petz/native-thin-circle.js';

@@ -12,7 +12,7 @@ import { decodeLnzText, encodeLnzText } from '../../../web/petz/editor/lnz-text.
 import { lnzSections } from '../../../web/petz/custom-breed-file.js';
 import { NATIVE_BASE_BODY_AREAS } from '../../../web/petz/native-lnz-ball-groups.js';
 import { individualRenderer } from '../../../web/petz/individual-model.js';
-import { projectModel, ballVisibleAtFrame } from '../../../web/petz/renderer.js';
+import { projectModel, ballVisibleAtFrame } from '../../../web/shared/renderer.js';
 import { eyelidExpressionTargets, blinkTrace } from '../../../web/petz/eyelids.js';
 import { decodeRawFrameDirectory } from '../../../web/petz/raw-frame-directory.js';
 import { decodeRawBallFrame } from '../../../web/petz/raw-frame-data.js';

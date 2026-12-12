@@ -883,11 +883,15 @@ class InstalledClosetToyTests(unittest.TestCase):
                 dx, dy = centering_offset(frames[named_frame(frames, film, "RestingA")], points[name])
                 self.assertIn(f'transform="translate({dx} {dy})"', element)
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                 ["RestingA", *["GrabbedA"] * counts["GrabbedA"], *["DroppedA"] * counts["DroppedA"]])
+                                 ["RestingA", *["GrabbedA"] * counts["GrabbedA"], *["DroppedA"] * counts["DroppedA"],
+                                  *["UsedA"] * counts["UsedA"]])
         # Host::FixZOrder draws the Plane, whose rectangle ends higher, before the Train.
         self.assertLess(html.index('id="family-room-plane"'), html.index('id="family-room-train"'))
         sounds = json.loads(re.search(r'id="family-room-toy-audio">(.*?)</script>', html)[1])
-        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds}, {"plastic": 3, "plasticPickup": 3})
+        # The room's Cuckoo Clock adds its own five recordings and flavor 12's wooden ones
+        # (babyz/toys.md#the-cuckoo-clock).
+        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds},
+                         {"plastic": 3, "plasticPickup": 3, "cuckooClock": 5, "wood": 3, "woodPickup": 3})
 
     def test_duo_ball_by_its_own_code_and_from_the_playroom_closet(self):
         game = Path(GAME_DIR)
@@ -1006,7 +1010,7 @@ class InstalledClosetToyTests(unittest.TestCase):
         dx, dy = centering_offset(rest, points["Beach Ball"])
         self.assertIn(f'transform="translate({dx} {dy})"', element)
         self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                         ["RestingA", "GrabbedA", "DroppedA", *["UsedG"] * 48, *["UsedH"] * 24])
+                         ["RestingA", "GrabbedA", "DroppedA", *["UsedG"] * 48, *["UsedH"] * 24, *["UsedA"] * 48])
         start = html.index('id="back-yard-duo-ball"')
         element = html[start:html.index("</svg>", start)]
         self.assertIn('data-room="Back Yard" data-toy-size="39" ', element)
@@ -1016,12 +1020,15 @@ class InstalledClosetToyTests(unittest.TestCase):
                          ["RestingA", "GrabbedA", "DroppedA", *[group for group, count in rolls.items()
                                                                 for _ in range(count)]])
         self.assertLess(html.index('id="back-yard-beach-ball"'), html.index('id="back-yard-duo-ball"'))
+        # The page also holds the sounds of the room's Watering Can and Tulip Seeds (tests/babyz/test_installed_garden.py).
         sounds = json.loads(re.search(r'id="back-yard-toy-audio">(.*?)</script>', html)[1])
+        balls = ("pickup", "duoBall", "beachBall", "ground")
+        self.assertEqual(set(sounds), {*balls, "wateringCan", "tulipSeeds"})
         self.assertEqual({bank: {key: value for key, value in sounds[bank].items() if key != "clips"}
-                          for bank in sounds},
+                          for bank in balls},
                          {"pickup": {"pickup": [0, 1]}, "duoBall": {"drop": [0]},
                           "beachBall": {"pickup": [0, 1], "drop": [2, 3]}, "ground": {"sandy": list(range(7))}})
-        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds},
+        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in balls},
                          {"pickup": 2, "duoBall": 1, "beachBall": 4, "ground": 7})
 
     def test_sponge_by_its_own_code(self):
@@ -1127,8 +1134,8 @@ class InstalledClosetToyTests(unittest.TestCase):
         self.assertEqual(slot_of("??_7Sprite_Chew@@6BXSound@@@", 0x354),
                          exports["?SetUsed@Sprite_Chew@@UAEXPAVAlpoSprite@@@Z"])
         toy = PeFile(game / "Resource/Toyz/Rubber Ducky.toy")
-        # Its LoadInfo flags hold the medicine cabinet's category, 0x4000, whose doors the pages do not open, and no
-        # shown closet's.
+        # Its LoadInfo flags hold the medicine cabinet's category, 0x4000, and no other
+        # closet's (babyz/rooms.md#the-medicine-cabinet).
         record, = catalogue(toy)
         self.assertEqual(record["flags"], 0x4083)
         # Its own list holds its five squeaks.
@@ -1241,7 +1248,8 @@ class InstalledClosetToyTests(unittest.TestCase):
                 self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
                 self.assertIn('data-toy-size="100"', element[:element.index(">")])
                 self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
-                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6])
+                                 ["RestingA", "GrabbedA", *["DroppedA"] * 6,
+                                  *(group for group in ("ChewA", "ChewB", "ChewC") for _ in range(PLUSH_GROUPS[group]))])
                 self.assertIn(f'data-takes="{kind}"', html)
 
 

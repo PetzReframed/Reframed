@@ -4,7 +4,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js';
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
-import {nativeCircleRows} from '../../web/petz/ball-surface.js';
+import {nativeCircleRows} from '../../web/shared/ball-surface.js';
 function fixture(memoryOptions={}){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5),...memoryOptions}),world={...heap.hostServices};
  const alloc=n=>world.allocateNativePetConstruction(n);world.global663328=alloc(96);world.global663530=alloc(8385);world.global66561c=0;

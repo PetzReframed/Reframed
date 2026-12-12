@@ -1,6 +1,6 @@
 import { prepareNativeLiveEarFrames } from "/petz/native-live-pose.js";
 import { prepareBodyModel, bodyTextureRequests } from "/petz/texture-body.js";
-import { drawModel, prepareTraceModel, projectModel } from "/petz/renderer.js";
+import { drawModel, prepareTraceModel, projectModel } from "/shared/renderer.js";
 
 const pairs = { cat: [[24, 9], [24, 11]], dog: [[52, 5], [52, 29], [5, 6], [29, 30]] };
 function reference(species, source, percent) {

@@ -491,7 +491,7 @@ frame-point virtuals, the script queue's stack words and the pet update's per-ca
 (`createNativePetUpdate`, `createNativeWorldUpdate`). The profile names where the survivors are made, not what
 holds them across two scavenges: that is not identified.
 
-**Pen and paint rotations** (`web/petz/texture-orientation.js`, `web/petz/native-ballz-draw-kernel.js`). The
+**Pen and paint rotations** (`web/shared/texture-orientation.js`, `web/petz/native-ballz-draw-kernel.js`). The
 kernel's pen (`458740`) and paint (`474640`) turn each point through three rotations that took and returned arrays
 of three, about four arrays a point and three points a textured ball. `rotateNativeAddedOffsetInPlace`,
 `rotateHeadPointInPlace` and `rotateNativeActorPointInPlace` turn the point in one `Int32Array` with the array
