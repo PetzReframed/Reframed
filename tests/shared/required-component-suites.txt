@@ -75,6 +75,7 @@ tests/babyz/picture-frames.test.mjs
 tests/babyz/toy-car.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/closets.test.mjs
+tests/babyz/medicine-cabinet.test.mjs
 tests/babyz/diaper-genie.test.mjs
 tests/babyz/babyz-photos.test.mjs
 tests/babyz/babyz-camera.test.mjs

@@ -45,7 +45,7 @@ process.stdout.write(JSON.stringify(numbers.map(number => {
 """
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
-            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws")
+            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots")
 
 
 def frames_of(html: str) -> dict[str, ET.Element]:

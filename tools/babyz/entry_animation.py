@@ -164,6 +164,10 @@ CRAWL_SCRIPTS = ("idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-")
 # between states 3 and 24, which action 2 takes. The last two rows name no group of the page's.
 TURNED_GROUPS = (*(row for row in IDLE_GROUPS if row[3] != 6), ("idle-3-24-", None, 3, 24),
                  ("idle-24-3-", None, 24, 3))
+# The spins in place (babyz/autonomous-play.md#turning-in-place): BabyStateSpinOnAFoot pushes action 363 for a turn
+# above the aim and action 364 otherwise (VA 0x563655), both in state 4. A page that holds the crawl holds them too.
+SPIN_STATE = 4
+SPIN_GROUPS = {363: "spin-363-", 364: "spin-364-"}
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
 # ReactToVoiceInterpretation, RequestBabyVocalization and action 66 name (VA 0x43582f, 0x43584c, 0x435869, 0x59a088,
@@ -385,6 +389,59 @@ def crawl_groups(sources, master):
     return groups, {str(CRAWL_ACTION): list(CRAWL_SCRIPTS)}
 
 
+def spin_script(action_id, sources):
+    """The only script of a spin as (frames in the form held_motion_prefix gives them with `sounds`, the indexes of the
+    frames that enableFudgeAim1(0) and disableFudgeAim1(0) come before, and the index of the frame that
+    setRotationPivotBall1 comes before with its ball), or nothing when the action does not play in SPIN_STATE with one
+    script, the script holds another command or lacks one of the three. The aim commands switch the rotation fudger's
+    aim on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f), and the pivot is the ball that
+    XBallz::MoveFrameRect then keeps in place (VA 0x485102)."""
+    matches = [source for _, source in sources if action_id in source.actions]
+    if len(matches) != 1:
+        return None
+    source = matches[0]
+    action = source.actions[action_id]
+    if (action.start_state, action.end_state) != (SPIN_STATE, SPIN_STATE) or len(action.scripts) != 1:
+        return None
+    frames, mask, on, off, pivot = [], 0, None, None, None
+    script = source.scripts[action.scripts[0]]
+    for op in script.instructions:
+        if op.command in ("startPos", "endPos"):
+            continue
+        if op.command == "cueCode1" and len(op.arguments) == 1 and op.arguments[0] in (0, 24):
+            mask |= 1 << op.arguments[0]
+        elif op.command == "enableFudgeAim1" and tuple(op.arguments) == (0,) and on is None:
+            on = len(frames)
+        elif op.command == "disableFudgeAim1" and tuple(op.arguments) == (0,) and on is not None and off is None:
+            off = len(frames)
+        elif (op.command == "setRotationPivotBall1" and len(op.arguments) == 1 and type(op.arguments[0]) is int
+              and pivot is None):
+            pivot = (len(frames), op.arguments[0])
+        elif op.command in ("frame", "sequence2"):
+            for frame in motion_frames(replace(script, instructions=(op,))):
+                frames.append((frame, mask, False, ()))
+                mask = 0
+        else:
+            return None
+    if not frames or on is None or off is None or pivot is None:
+        return None
+    return frames, (on, off), pivot
+
+
+def spin_groups(sources):
+    """The spins' groups as chair_frames gives them, and by action ID each spin's group with the indexes of its aim
+    commands and its pivot as spin_script gives them, or nothing when one of the spins does not play."""
+    groups, spins = [], {}
+    for action_id, prefix in SPIN_GROUPS.items():
+        found = spin_script(action_id, sources)
+        if found is None:
+            return [], {}
+        frames, aim, pivot = found
+        groups.append((prefix, SPIN_STATE, SPIN_STATE, frames))
+        spins[str(action_id)] = {"group": prefix, "aim": list(aim), "pivot": list(pivot)}
+    return groups, spins
+
+
 def _load_type_0_sources(module: PeFile, executable: bytes):
     """The baby's scripts for load type 0, BABY and its child script CU where the module holds it, and BABY."""
     specs = command_table(executable)
@@ -399,6 +456,13 @@ def crawl_frames(module: PeFile, executable: bytes) -> list[int]:
     """The frames the crawl's groups show for load type 0, whose child script is CU, in their order and each once, or
     nothing when the crawl does not play (crawl_groups)."""
     groups, _ = crawl_groups(*_load_type_0_sources(module, executable))
+    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
+
+
+def spin_frames(module: PeFile, executable: bytes) -> list[int]:
+    """The frames the spins' groups show for load type 0 in their order and each once, or nothing when the spins do not
+    play (spin_groups)."""
+    groups, _ = spin_groups(_load_type_0_sources(module, executable)[0])
     return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
 
 
@@ -631,6 +695,8 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                                                        end_state=sitting, variant=0)
                                 if complete_rise and complete_sit:
                                     planner = True
+                                    # The index of action 2's first frame among them, which the queue aligns.
+                                    candidate["plannerSit"] = len(rise)
                                     ids.extend(f"planner-{i}" for i in range(len(rise) + len(sit)))
                                     held.extend(rise + sit)
                             chair = chair_frames(sources, master) if include_chair else []
@@ -782,6 +848,14 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     candidate["scripts"].setdefault("variants", {}).update(crawl_scripts)
                                     candidate["crawl"] = True
                                     idle = idle + crawl
+                                    # The spins join the crawl when both play: the page gets each spin's group with
+                                    # its aim and pivot commands, and the pivot balls whose points its frames carry.
+                                    spins, spin_scripts = spin_groups(sources)
+                                    if spins:
+                                        candidate["scripts"]["spins"] = spin_scripts
+                                        candidate["scripts"]["pivotBalls"] = sorted(
+                                            {spin["pivot"][1] for spin in spin_scripts.values()})
+                                        idle = idle + spins
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 for prefix, start, end, frames in idle:

@@ -149,6 +149,8 @@ const TREAT_BAND = 25;
 // The Red Toy Car's headings, 0 to 3, whose names end its group names (Red Toy Car RVA 0xa11c-0xa16c), as
 // web/babyz/toy-car.mjs names them.
 const CAR_HEADINGS = ["SE", "SW", "NW", "NE"];
+// The ball of the baby that the Blue Brush measures the top of the head from (babyz/toys.md#the-blue-brush).
+const HEAD_TOP_BALL = 35;
 
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
@@ -176,7 +178,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const sponge = kind === "sponge";
   // The Rag keeps ToySprite's release and rest, and its own grab does ToySprite's twice. It has the Sponge's hold
   // anchor and foley, and its update scrubs a baby it overlaps in the hand (babyz/toys.md#the-rag).
-  const rag = kind === "rag";
+  const rag = kind === "rag" || kind === "towel";
+  // The Towel has the Rag's code with a hold anchor of its own (babyz/toys.md#the-towel).
+  const towel = kind === "towel";
+  // The Blue Brush is a Sprite_Brus, with ToySprite's grab, release and rest and AlpoSprite's hold anchor. Its update
+  // strokes the top of a baby's head in the hand (babyz/toys.md#the-blue-brush).
+  const brush = kind === "blue-brush";
+  // The Thermometer's own grab shows its Off group, and its release and rest DroppedA and RestingA. Its update reads
+  // the baby's health over the baby's head, which the pages do not have (babyz/toys.md#the-thermometer).
+  const thermometer = kind === "thermometer";
+  // The Medicine Bottle's own grab, release and rest show its CapOn groups while it holds its dropper. A press on
+  // its upper part takes the dropper out, which the pages do not carry (babyz/toys.md#the-medicine-bottle).
+  const bottle = kind === "medicine-bottle";
   // The Cracker Box is a Sprite_TBox, a toy that keeps a treat inside, with ToySprite's grab, release and rest and its
   // own hold anchor and foley. A treat is a Sprite_Trea of the box's module with ToySprite's slots but for its hold
   // anchor (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
@@ -203,10 +216,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // headings. Its update drives it, which web/babyz/toy-car.mjs runs (babyz/toys.md#the-red-toy-car).
   const car = kind === "toy-car";
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
-    box || treat || diaper || pillow || pictureFrame || car;
+    box || treat || diaper || pillow || pictureFrame || car || brush || thermometer || bottle;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
-  const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : "A";
+  const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
   // (babyz/toys.md#the-rattle).
@@ -217,7 +230,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     : frames(toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
-  let grabbed = frames(toySprite ? "Grabbed" + suffix : "OnGrabbed");
+  let grabbed = frames(thermometer ? "Off" : toySprite ? "Grabbed" + suffix : "OnGrabbed");
   let dropped = frames(toySprite ? "Dropped" + suffix : "OnDropped");
   // The car's resting, grabbed and dropped frames are those of the heading it faces.
   function face(next) {
@@ -228,7 +241,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
-  const scrubbing = rag ? frames("Scrubbing") : [];
+  const scrubbing = rag ? frames("Scrubbing") : brush ? frames("UsedA") : [];
   const lidOpen = jar ? frames("FloorLidOpen")[0] : null;
   // A pillow that a closet gives the hand grows into it with TakeOutA, and a toy let go over a pillow presses it down
   // with UsedA (babyz/toys.md#the-white-and-blue-pillow).
@@ -283,7 +296,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // 0x1339-0x1356, babyz/toys.md#the-rag). A new Red Toy Car draws it as the Duo Ball does (Red Toy Car RVA
   // 0x14d8-0x14ed). The offer test reads it from the element.
   let drawnSize = null;
-  const lowestSize = {"duo-ball": 35, rag: 10, "toy-car": 35}[kind];
+  const lowestSize = {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40}[kind];
   if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
@@ -335,9 +348,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // 25 (Cracker Box RVA 0x20c0, 0x11f0), as the Cookie Jar's and the cookie's do (Cookie Jar RVA 0x1b10, 0x11f0). A
     // pillow's draws 30 to 34 and 15 to 25 (White and Blue Pillow RVA 0x133c-0x1351, 0x13b0-0x13c5), a picture
     // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9), and the Red Toy Car's 30 to
-    // 34 and 25 to 35 (Red Toy Car RVA 0x1512-0x1544).
+    // 34 and 25 to 35 (Red Toy Car RVA 0x1512-0x1544). The Towel's draws the Rag's, the Blue Brush's 29 to 33 and 15 to
+    // 25, and the Thermometer's and the Medicine Bottle's the Intercom's (babyz/toys.md#the-towel,
+    // babyz/toys.md#the-blue-brush, babyz/toys.md#the-thermometer, babyz/toys.md#the-medicine-bottle).
     const [low, bounce] = kind === "firetruck" || ducky || treat || pictureFrame ? [28, 15] : plush ? [28, 25]
-      : sponge || rag ? [80, 10] : box ? [28, 5] : pillow ? [30, 15] : car ? [30, 25] : [60, 50];
+      : sponge || rag ? [80, 10] : brush ? [29, 15] : box ? [28, 5] : pillow ? [30, 15] : car ? [30, 25] : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -486,7 +501,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // its crackers' (module RVA 0x25c0, 0x2540-0x25a0) and the Cookie Jar's (module RVA 0x1600). The cookie's is
     // (315, 308) (Cookie Jar RVA 0x1e90). A diaper's is Clot::GetHoldMagic, the Drum's code (VA 0x598b90).
     if (kind === "cookie") return [315, 308];
-    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !diaper
+    // The Towel's is (300, 350) and the Thermometer's (330, 300) (Towel RVA 0x11f0, Thermometer GetHoldMagic). The
+    // Medicine Bottle's is (300, 300) (Medicine Bottle RVA 0x1210).
+    if (towel) return [300, 350];
+    if (thermometer) return [330, 300];
+    return toySprite && !drum && !trainOrPlane && !ducky && !sponge && !rag && !box && !treat && !diaper && !bottle
       ? [128, 90] : [300, 300];
   }
   function carry([x, y]) {
@@ -906,6 +925,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
     return [x + left - 5, y + top - 5, x + right + 5, y + bottom + 5];
   }
+  // Sprite_Brus::IsBrushingTopOfHead (VA 0x6970ec): the baby's draw rectangle down to 20 rows above the point of its
+  // universal ball 11, ball 35 (BabySprite::MapFromUBall, table at VA 0x794694). A frame that does not hold the ball
+  // gives none.
+  function babyHeadRect() {
+    const pose = scene.querySelector("#room-entry-pose"), baby = babyRect();
+    if (!baby) return null;
+    const balls = JSON.parse(toy.ownerDocument.getElementById(pose.getAttribute("href").slice(1)).dataset.hitBalls);
+    const ball = balls.find(([index]) => index === HEAD_TOP_BALL);
+    if (!ball) return null;
+    const [, , y] = /^translate\((\S+) (\S+)\)$/.exec(pose.getAttribute("transform")).map(Number);
+    return [baby[0], baby[1], baby[2], y + ball[2] - 20];
+  }
   // The Rag's update while the hand holds it (Rag RVA 0x1410-0x1638). ToySprite::RunUpdate shows its next frame. With
   // no frame to come, the stack's read position at 0x98 no longer below its count at 0x90 (Rag RVA 0x1435-0x144c,
   // Filmstrip::Update VA 0x4ab497), it takes each shown character of the room but its holder whose draw rectangle,
@@ -916,11 +947,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function scrubTick() {
     scrubTimer = null;
     if (scrubQueue.length) show(scrubQueue.shift());
-    const baby = !scrubQueue.length && liftTimer === null ? babyRect() : null;
+    const baby = scrubQueue.length || liftTimer !== null ? null : brush ? babyHeadRect() : babyRect();
     const [left, top, right, bottom] = drawRect();
-    if (baby && left < baby[2] - 5 && top < baby[3] - 5 && right > baby[0] + 5 && bottom > baby[1] + 5) {
+    // Sprite_Brus::RunUpdate (VA 0x696d55) has the same test of the frames to come and the same walk of the room's
+    // characters. For a baby it asks IsBrushingTopOfHead, pushes UsedA and plays foley type 5, one of its four
+    // strokes. So the brush strokes once in every eleven updates, the length of its UsedA group.
+    const inset = brush ? 0 : 5;
+    if (baby && left < baby[2] - inset && top < baby[3] - inset && right > baby[0] + inset && bottom > baby[1] + inset) {
       scrubQueue = [...scrubbing];
-      toy.dispatchEvent(new Event("babyz-" + kind + "-scrub", {bubbles: true}));
+      toy.dispatchEvent(new Event("babyz-" + kind + (brush ? "-stroke" : "-scrub"), {bubbles: true}));
     }
     scrubTimer = clock.setTimeout(scrubTick, 30);
   }
@@ -950,7 +985,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       speed = 0;
       if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
     } else lift(0, sequence);
-    if (rag) scrubTimer = clock.setTimeout(scrubTick, 30);
+    if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + kind + "-pickup", {bubbles: true}));
     return true;
@@ -1060,6 +1095,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
         if (beating) beat();
         return;
       }
+    }
+    if (bottle) {
+      // Sprite_MedBottle_X1::RunClicks answers a new press on a bottle that holds its dropper, anywhere in its draw
+      // rectangle but the bottom 40 rows, while the hand holds nothing: it makes a Medicine Dropper in the hand, and
+      // the bottle stays where it is (Medicine Bottle RVA 0x12c0-0x14c7). The pages do not carry the dropper, so such
+      // a press takes nothing, and the hand takes the bottle by its bottom 40 rows
+      // (babyz/toys.md#the-medicine-bottle).
+      const at = handPoint(event);
+      const [left, top, right, bottom] = drawRect();
+      if (!at || within(at, [left, top, right, bottom - 40])) return;
     }
     if (box) {
       // Host::RunClicks runs the treat inside before the box (VA 0x5e3873), and Sprite_TBox::FixRects gives the last

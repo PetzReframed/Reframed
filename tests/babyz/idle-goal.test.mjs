@@ -3,8 +3,8 @@
 // the reach and the idle goal's groups (babyz/autonomous-play.md#metascripts).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindBabyPicking, createBabyState, resolveRand, runMetascript, searchGoals, setJustOccurred,
-  urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
+import {aimFudger, bindBabyPicking, createBabyState, normalizeTurn, resolveRand, runMetascript, searchGoals,
+  setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -224,6 +224,13 @@ const CRAWL_VARIANTS = {15: ["idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-"]}
 const CRAWL_GLUE = {"idle-3-4-0": "7,-26", "idle-4-0": "7,-26", "idle-4-5-0": "7,-26", "idle-4-5-1": "5,-20",
                     "idle-crawl-0-0": "5,-20", "idle-crawl-0-1": "5,-12", "idle-crawl-2-0": "5,-20",
                     "idle-crawl-2-1": "5,-12", "idle-5-4-0": "5,-12", "idle-5-4-1": "7,-12"};
+// The spins in place (tools/babyz/entry_animation.py SPIN_GROUPS), five frames each here: the script switches the
+// rotation's aim on before the third frame and off before the fifth, and sets the pivot, ball 71 or 72, before the
+// third. Each frame carries the glue ball where transition 16 leaves it and the two pivot balls' points, ball 71
+// moved by (2, 3) in the frames shown while the aim is on.
+const SPIN_GROUPS = {"spin-363-": [5, "4,4"], "spin-364-": [5, "4,4"]};
+const SPINS = {363: {group: "spin-363-", aim: [2, 4], pivot: [2, 71]},
+               364: {group: "spin-364-", aim: [2, 4], pivot: [2, 72]}};
 
 // A room 1024 by 768 with its floor at y 600, as in toy-offer.test.mjs. `sit` is the frame count of action 2 in state
 // 24, `toys` the movable toys shown in the room and `entry` the states the preparer gives the entry frames. With
@@ -236,9 +243,13 @@ const CRAWL_GLUE = {"idle-3-4-0": "7,-26", "idle-4-0": "7,-26", "idle-4-5-0": "7
 // the overlays the list names, each by "<frame>-<set>". With `state` the room shares the baby's state with other rooms
 // (createBabyState), as on the house page. `now` is the clock's Date.now(). With `crawl` it holds the crawl, and with
 // `live` the page draws the crawl's frames live: the document takes the playback's babyz-baby-frame as
-// web/babyz/live-models.mjs does, here without moving the baby at a new turn.
+// web/babyz/live-models.mjs does, here without moving the baby at a new turn. With `align` the first frame of each of
+// the crawl's groups and of the transition from state 3 to 4 carries the preparer's mark of a frame the queue reads for
+// the alignment only, and the first frame of transition 14 cue 24. With `spins` the pose view holds the spins, drawn
+// live, their first frames marked.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
-                   cry = false, tears = null, diaper = "0", now = () => 0, state, crawl = false, live = false} = {}) {
+                   cry = false, tears = null, diaper = "0", now = () => 0, state, crawl = false, live = false,
+                   align = false, spins = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -281,6 +292,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {})},
     ...(voice ? {followUp: 73} : {}),
+    ...(spins ? {spins: SPINS, pivotBalls: [71, 72]} : {}),
     ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
@@ -308,7 +320,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
-                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {})};
+                  ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
+                  ...(spins ? SPIN_GROUPS : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
@@ -320,6 +333,20 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   if (live) {
     for (const [prefix, [count]] of Object.entries(CRAWL_GROUPS)) {
       for (let i = 0; i < count; i++) nodes[prefix + i].dataset.liveFrame = String(i);
+    }
+  }
+  if (align) {
+    for (const prefix of ["idle-3-4-", ...Object.keys(CRAWL_GROUPS)]) nodes[prefix + "0"].dataset.align = "";
+    nodes["idle-4-5-0"].dataset.cueMask = String(1 << 24);
+  }
+  if (spins) {
+    for (const [prefix, [count]] of Object.entries(SPIN_GROUPS)) {
+      for (let i = 0; i < count; i++) {
+        Object.assign(nodes[prefix + i].dataset, {
+          glueBall: "7,-12", paws: "0,-40 0,-40 0,-40 0,-40", liveFrame: String(100 + i),
+          pivots: i === 2 || i === 3 ? "12,3 -10,0" : "10,0 -10,0"});
+      }
+      nodes[prefix + "0"].dataset.align = "";
     }
   }
   const timers = [];
@@ -371,6 +398,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     },
     timers,
     resumes: () => events.filter(([type]) => type === "resume").map(([, goal]) => goal),
+    // How many times a frame's cue 24 played the movement sound.
+    cues: () => events.filter(([type]) => type === "cue").length,
     // The crying stages the page announced (babyz-crying-stage).
     stages: () => events.filter(([type]) => type === "crying-stage").map(([, detail]) => detail.stage),
     // The diaper statuses the page sent for its storage (babyz-diaper), and the status the movement sounds read.
@@ -479,14 +508,13 @@ test("a baby crawling out of the room turns back into it once, and a press lifts
   assert.equal(baby.turn(), "0");
   // The room is 768 pixels high and the rectangle 34. At y 741 the rectangle less 10 pixels a side reaches the room
   // less the rectangle's height, with the rectangle's bottom 10 pixels from the room's: the rule turns the baby from its
-  // draw point toward that line, turn 128, keeps the rest of the shown transition, whose frames are live, drops the
-  // rest of the queue and pushes the crawl without its transition, its third script (word 8).
+  // draw point toward that line, turn 128, empties the queue, the rest of the shown transition included, and pushes
+  // the crawl without its transition, its third script (word 8). The crawl's first frame is shown, glued by the glue
+  // ball to the frame before: 2 pixels right and 6 up.
   baby.moveTo(500, 741);
-  assert.deepEqual(baby.update(), ["idle-4-5-1"]);
-  assert.equal(baby.turn(), "128");
-  assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
-  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(500 741)"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(502 735)"]);
+  assert.deepEqual(baby.words, []);
   // The rule turns the baby once until state 31 starts again.
   baby.moveTo(500, 750);
   assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
@@ -494,6 +522,108 @@ test("a baby crawling out of the room turns back into it once, and a press lifts
   // A press lifts the baby facing the player, as its held frames are prepared.
   baby.pointer("pointerdown", 500, 750);
   assert.deepEqual([baby.href(), baby.turn()], ["#held-reference-0", "0"]);
+});
+
+test("the first frame of an action is read for the alignment only, and the update shows the frame after it", () => {
+  // The idle goal crawls as above. The pop that starts it reads the only frame of the transition from state 3 to 4
+  // and the first frame of transition 14 for their alignment, runs the cue of the second and shows the frame after.
+  const baby = idleBaby({crawl: true, align: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 120, 0, 0, 0, 0, 0]});
+  assert.deepEqual(baby.land(), [["landing-1"], ["idle-4-5-1"]]);
+  assert.equal(baby.cues(), 1);
+  assert.equal(baby.at(), "translate(500 590)");
+  // Each lap shows its second frame, with its glue ball where the frame read before it puts it: the first lap's
+  // first frame has the chest where transition 14 left it, and the next laps' 8 pixels lower.
+  assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
+  assert.equal(baby.at(), "translate(500 590)");
+  assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
+  assert.equal(baby.at(), "translate(500 598)");
+  assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
+  assert.equal(baby.at(), "translate(500 606)");
+  assert.deepEqual(baby.words, []);
+});
+
+test("the rotation fudger speeds up toward its aim the shorter way round, slows down and lands on it", () => {
+  assert.deepEqual([129, 128, -128, -129].map(normalizeTurn), [-127, 128, -128, 127]);
+  // At a rate of 1000 the fudger gains 10/3 of a unit an update up to 10 and keeps nine tenths of its speed. From
+  // turn 128 the shorter way to 0 counts as the way up, through the fold at 128.
+  const fudger = {target: 0, velocity: 0, top: 10, step: 10 / 3};
+  let turn = 128;
+  const turns = Array.from({length: 4}, () => turn = aimFudger(fudger, turn));
+  assert.deepEqual(turns, [-125, -119, -110, -100]);
+  assert.equal(fudger.velocity, 9);
+  // Within one step of the aim at rest it lands on it, and from 4 units away it takes one step first.
+  const near = {target: 0, velocity: 0, top: 10, step: 10 / 3};
+  assert.equal(aimFudger(near, 2), 0);
+  assert.equal(aimFudger(near, -4), -1);
+  assert.equal(aimFudger(near, -1), 0);
+  assert.equal(near.velocity, 0);
+});
+
+test("a baby turned away spins in place toward the player before its plan goes on", () => {
+  // The baby crawls out at the room's bottom edge and is turned back to turn 128 as above, and is then moved into
+  // the room, where the babble can be drawn.
+  const baby = idleBaby({crawl: true, live: true, spins: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 8]});
+  baby.land();
+  baby.update();
+  baby.moveTo(500, 741);
+  assert.deepEqual(baby.update(), ["idle-crawl-2-0"]);
+  baby.moveTo(500, 400);
+  assert.deepEqual(baby.update(), ["idle-crawl-2-1"]);
+  // The update that finds the crawl at its end ends the idle goal and draws the babble (word 0) with its phoneme
+  // (word 0). Its step 0 finds the baby turned 128 away and locomotes to the cursor in mode 11: state 27 draws for
+  // its look (word 0) and finds the queue at its end, state 33 finds the turn outside -30 to 30, makes the tired draw
+  // (word 0) and enters state 45, which pushes action 363 for a turn above the aim behind transition 16 to state 4.
+  baby.words.push(0, 0, 0, 0);
+  assert.deepEqual(baby.updates(2), [["idle-5-4-0"], ["idle-5-4-1"]]);
+  assert.deepEqual(baby.resumes().slice(-1), ["babble"]);
+  assert.deepEqual(baby.words, []);
+  // The spin's first frame is read for the alignment only. The baby keeps its turn until the script switches the
+  // rotation's aim on.
+  assert.deepEqual(baby.update(), ["spin-363-1"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["128", "translate(500 400)"]);
+  // With the aim on the turn moves toward 0, the way up through the fold, and the pivot, ball 71, stays where the
+  // frame before had it: 2 pixels right and 3 down of where this frame carries it.
+  assert.deepEqual(baby.update(), ["spin-363-2"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-125", "translate(498 397)"]);
+  assert.deepEqual(baby.update(), ["spin-363-3"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(498 397)"]);
+  // The script switches the aim off before the last frame, and the pivot holds to the action's end.
+  assert.deepEqual(baby.update(), ["spin-363-4"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-119", "translate(500 400)"]);
+  // State 45 returns to state 33, which finds the turn still outside the range, draws (word 0) and spins again:
+  // action 364 for a turn below the aim, about ball 72, which these frames carry at one point. The fudger keeps the
+  // speed the last spin left.
+  baby.words.push(0);
+  assert.deepEqual(baby.updates(3), [["spin-364-1"], ["spin-364-2"], ["spin-364-3"]]);
+  assert.deepEqual([baby.turn(), baby.at()], ["-100", "translate(500 400)"]);
+  assert.deepEqual(baby.words, []);
+  // The spins go on until state 33 finds the turn within the range and ends the plan's step: the babble plays action
+  // 2 behind the transition from state 4 to 3, whose prepared frame is shown at turn 0.
+  baby.words.push(...Array(40).fill(0));
+  let turn = Number(baby.turn()), shown = baby.update();
+  for (let count = 0; count < 80 && shown[0].startsWith("spin-"); count++) {
+    turn = Number(baby.turn());
+    shown = baby.update();
+  }
+  assert.ok(Math.abs(turn) <= 30, `the spins ended at turn ${turn}`);
+  assert.deepEqual(shown, ["idle-4-3-0"]);
+  assert.equal(baby.turn(), "0");
+});
+
+test("a page without the spins turns a baby turned away to the player at once", () => {
+  // As above without the spins: the babble's step 0 turns the baby to 0 and goes on to action 2 in the same update,
+  // behind the transitions from the crawl's state 5 to state 3.
+  const baby = idleBaby({crawl: true, live: true, words: [804, 0, 0, 0, 0, 4, 0, 8, 8]});
+  baby.land();
+  baby.update();
+  baby.moveTo(500, 741);
+  baby.update();
+  baby.moveTo(500, 400);
+  baby.update();
+  baby.words.push(0, 0);
+  assert.deepEqual(baby.update(), ["idle-5-4-0"]);
+  assert.equal(baby.turn(), "0");
+  assert.deepEqual(baby.words, []);
 });
 
 test("a baby not lifted since it entered the room is pushed down until its paws on the ground reach the horizon", () => {

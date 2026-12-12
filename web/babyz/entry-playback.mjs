@@ -308,10 +308,16 @@ function emptyGoal() {
 const percent = page => (page.random() >> 2) % 100;
 // Step 0 of the babble, the cry, LookAroundAtToys and the poop goes on to step 4 for a turn below 60 either way
 // (GetSpriteRotation1, slot +0x47c, VA 0x568ab9, 0x569f7e-0x569fbd, 0x56f074-0x56f0b3, 0x572915-0x57295d). A larger
-// turn locomotes the baby to the cursor first, whose turns in place in states 27, 33 and 45 the page does not play: it
-// turns the baby back to 0 at once and goes on (babyz/autonomous-play.md#turning-back-into-the-room).
+// turn resets the locomotion variables, sets locomotion mode 11 with the turns from -30 to 30 as its range and calls
+// LocomoteToSprite1 with the cursor (slots +0x858 and +0x7ec, VA 0x52d84a, 0x52c36c): the baby spins in place in states
+// 27, 33 and 45 until its turn lies in the range, and state 33 then ends step 0 with status 3, so the plan goes on to
+// step 4 (babyz/autonomous-play.md#turning-in-place). A page that does not hold the spins turns the baby back to 0 at
+// once and goes on.
 function faceUserFirst(goals, plan, page) {
-  if (Math.abs(page.turn?.() ?? 0) >= 60) page.faceUser();
+  if (Math.abs(page.turn?.() ?? 0) >= 60) {
+    if (page.locomoteToCursor?.()) return;
+    page.faceUser();
+  }
   goals.setupGoToStep(plan, 4);
 }
 
@@ -782,6 +788,49 @@ export function inFrontOfFace(head, point, turn = 0) {
   return Math.abs(turn) <= 100 && near && Math.abs(apart) < 40;
 }
 
+export function normalizeTurn(angle) {
+  // NormalizeAngleFunc (VA 0x4f8c16) folds an angle into -128 to 128 and keeps both ends.
+  while (angle < -128) angle += 256;
+  while (angle > 128) angle -= 256;
+  return angle;
+}
+
+export function aimFudger(fudger, value) {
+  // One update of a fudger of the angle type that aims (Fudger::DoFudgeModeAim, VA 0x4ae85b, with no lead): the value
+  // after it, in 256ths of a turn. `fudger` keeps the aim `target`, the `velocity` the last update left, the top speed
+  // `top` and the speed change of an update `step` (Fudger::SetAimRate, VA 0x4ae5f2: a hundredth of the rate, and a
+  // third of that). The fudger speeds up toward the target, the shorter way round, until the distance it would take to
+  // stop reaches the target, then slows down, and lands on the target once its speed and what is left are within one
+  // step. It keeps nine tenths of its speed after each update (SetDefaultAimRate, VA 0x4ae569). The tests against the
+  // target compare the plain values, and a remainder of one half or more rounds away from zero.
+  const {target, top, step} = fudger;
+  let speed = fudger.velocity, stopping = 0, next;
+  if (speed !== 0) {
+    let slowed = speed, count = 0;
+    do {
+      stopping += slowed;
+      slowed += speed > 0 ? -step : step;
+    } while ((speed > 0) === (slowed > 0) && ++count < 10000);
+  }
+  let way = target;
+  while (way < value) way += 256;
+  way -= value;
+  if (way > 128) way -= 256;
+  if (speed > step || speed < -step || target < value + speed - step || value + speed + step < target) {
+    if ((value <= target && target <= value + stopping) || (target <= value && value + stopping <= target)) {
+      speed -= speed <= 0 ? -step : step;
+    } else speed += way < 1 ? -step : step;
+    speed = Math.max(-top, Math.min(top, speed));
+    const moved = value + speed, whole = Math.trunc(moved);
+    next = Math.abs(moved - whole) >= 0.5 ? whole + Math.sign(moved) : whole;
+  } else {
+    speed = 0;
+    next = target;
+  }
+  fudger.velocity = speed * 0.9;
+  return normalizeTurn(next) || 0;
+}
+
 // The page has no personality. GetTraitValue2 takes trait 0 from Personality::GetBehavioralAttitude, which gives
 // 50 to a personality without goal attitudes (0x5b59e4-0x5b59eb), and the page uses that value.
 const TRAIT_ZERO = 50;
@@ -884,13 +933,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // pushed to the horizon until it enters a room (babyz/autonomous-play.md#the-crawl).
   let horizonPush = true;
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
-  // (babyz/autonomous-play.md#turning-back-into-the-room). Only the rule that turns a baby crawling out of the room
-  // back into it sets another (animateOnscreen). The prepared frames exist at turn 0 only, so the page turns the baby
-  // back to 0 before it shows one (pop), when the baby leaves the floor (stopDescent) and where a plan turns the baby
-  // toward the player (faceUserFirst). Byte 0x7568, which keeps the rule from turning the baby again until state 31
-  // starts again (turnedBack).
+  // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
+  // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), and the alignment
+  // of two actions whose headings differ adds the difference (alignWith). The prepared frames exist at turn 0 only, so
+  // the page turns the baby back to 0 before it shows one (pop), when the baby leaves the floor (stopDescent) and, on
+  // a page without the spins, where a plan turns the baby toward the player (faceUserFirst). Byte 0x7568, which keeps
+  // the rule from turning the baby again until state 31 starts again (turnedBack).
   let turn = 0;
   let turnedBack = false;
+  // The rotation fudger at field 0x1d0 as far as the spins need it (aimFudger): its aim target, null while it does not
+  // aim (mode 0, Fudger::Reset, VA 0x4ae49d, which keeps the velocity), and `on` while the shown action's script has
+  // switched the aim on (enableFudgeAim1(0), the baby's byte 0x204 clear).
+  const rotation = {target: null, velocity: 0, top: 10, step: 10 / 3, on: false};
   // The turn the baby's place shows, its data-turn, which the place lacks until the turn first changes.
   let shownTurn = 0;
   function showTurn() {
@@ -901,9 +955,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    // Every frame off the floor is shown at turn 0 (turn).
+    // Every frame off the floor is shown at turn 0 (turn), and a locomotion ends with the floor's state.
     turn = 0;
     showTurn();
+    Object.assign(rotation, {target: null, on: false});
     if (seat?.state === "suckle") {
       // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
       // bottle's foley.
@@ -1033,9 +1088,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
-    reach: reachFor, reachFails, random,
+    reach: reachFor, reachFails, random, locomoteToCursor,
     // The turn the plans' step 0 tests, and the turn back to the player that stands in for their locomotion to the
-    // cursor (faceUserFirst).
+    // cursor on a page without the spins (faceUserFirst).
     turn: () => turn,
     faceUser() {
       turn = 0;
@@ -1101,11 +1156,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const groupStates = prefix => doc.getElementById(prefix + "0").dataset.states.split(",").map(Number);
   // The end state of the last action queued, or the neutral state.
   const queuedEnd = () => seat.queue.findLast(entry => entry.action)?.action.end ?? seat.neutral;
-  function push(prefix, events = null) {
+  function push(prefix, events = null, spin = null) {
     // PushScript appends the action behind the transition from the neutral state (babyz/autonomous-play.md). After an
     // action still queued, as the actions of a metascript follow one another, the page takes that action's end state,
     // and after a suppressed transition none. `events` holds the commands between the action's frames, each marked
     // with the index of the frame it comes before (the poop's actions, babyz/autonomous-play.md#poop-on-the-pages).
+    // `spin` holds those of a spin: the indexes of the frames that enableFudgeAim1(0) and disableFudgeAim1(0) come
+    // before, and that of the frame setRotationPivotBall1 comes before with its ball
+    // (babyz/autonomous-play.md#turning-in-place).
     const start = groupStates(prefix)[0];
     const from = queuedEnd();
     const steps = TRANSITIONS.filter(name => doc.getElementById(name + "0")).map(name => [name, ...groupStates(name)]);
@@ -1118,7 +1176,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       ids.forEach((id, index) => {
         const at = name === prefix && events ?
           Array.from(events.children).filter(child => Number(child.dataset.at) === index) : [];
-        seat.queue.push(at.length ? {id, action, events: at} : {id, action});
+        const entry = at.length ? {id, action, events: at} : {id, action};
+        if (name === prefix && spin) {
+          if (index === spin.aim[0]) entry.aim = true;
+          if (index === spin.aim[1]) entry.aim = false;
+          if (index === spin.pivot[0]) entry.pivot = spin.pivot[1];
+        }
+        seat.queue.push(entry);
       });
     }
   }
@@ -1154,10 +1218,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     seat.queue.push(...rest);
   }
-  function pop() {
-    // PopScript shows one frame per update. Finding the queue empty sets the neutral state to the end state of the
-    // last action and lets the state push and pop again in the same update (babyz/autonomous-play.md). A metascript's
-    // commands run in the pop until it plays an action, whose frames go before the rest of it, or ends.
+  function nextEntry() {
+    // The next frame of the queue. A metascript's commands run in the pop until it plays an action, whose frames go
+    // before the rest of it, or ends.
     let entry = seat.queue.shift();
     while (entry?.program) {
       const plays = runMetascript(entry.program, seat.state === "table" ? {...playable, ...tableActions} : playable,
@@ -1169,6 +1232,61 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
       entry = seat.queue.shift();
     }
+    return entry;
+  }
+  const glueOf = id => doc.getElementById(id).dataset.glueBall?.split(",").map(Number);
+  function pivotPoint(id, ball) {
+    // The point of a spin's pivot ball in a frame, at the turn the frame's data was worked out at.
+    const index = scripts?.pivotBalls?.indexOf(ball) ?? -1;
+    const point = index < 0 ? null : doc.getElementById(id).dataset.pivots?.split(" ")[index];
+    return point ? point.split(",").map(Number) : null;
+  }
+  function begin(entry) {
+    // The frame PopScript reads becomes the frame before the next. actionDone0 at the end of the action before it has
+    // switched the rotation's aim off and cleared the pivot (byte 0x204, field 0x36e4, VA 0x4ddc5f), and a spin's
+    // commands before the frame switch the aim and set the pivot (push).
+    if (entry.action !== seat.shown?.action) {
+      rotation.on = false;
+      seat.pivot = null;
+    }
+    if (entry.aim !== undefined) rotation.on = entry.aim;
+    if (entry.pivot !== undefined) seat.pivot = entry.pivot;
+    seat.shown = entry;
+  }
+  function alignWith(entry) {
+    // PopScript reads the first frame after alignScripts0 for the alignment only (VA 0x4e37c6-0x4e395e,
+    // babyz/autonomous-play.md#the-script-queue). XBallzData::CheckAlignment adds the difference of the two frames'
+    // headings to the turn when it is more than 6 either way and both frames have a heading (VA 0x4826b6), and
+    // XBallz::MoveFrameRectBall puts the frame's default glue ball where the frame before had it (VA 0x485294), each
+    // at the turn its frame was read at. The module that draws the live frames works the frame's data out at the turn
+    // without drawing it (web/babyz/live-models.mjs). A prepared frame exists at turn 0 only.
+    const [last, first] = [seat.shown.id, entry.id].map(id => doc.getElementById(id).dataset);
+    const from = glueOf(seat.shown.id);
+    if (last.heading !== undefined && first.heading !== undefined) {
+      const apart = Number(first.heading) - Number(last.heading);
+      if (Math.abs(apart) > 6) turn = normalizeTurn(turn + apart);
+    }
+    if (first.liveFrame === undefined) turn = 0;
+    else {
+      showTurn();
+      doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail: {place: roomPose, read: entry.id}}));
+    }
+    const to = glueOf(entry.id);
+    if (!from || !to) return;
+    const [x, y] = translation();
+    roomPose.setAttribute("transform", `translate(${x + from[0] - to[0]} ${y + from[1] - to[1]})`);
+  }
+  function pop() {
+    // PopScript shows one frame per update. Finding the queue empty sets the neutral state to the end state of the
+    // last action and lets the state push and pop again in the same update (babyz/autonomous-play.md).
+    //
+    // On the floor the first frame of an action, which the pose view marks data-align, is read for the alignment only
+    // (alignWith): its commands run, and the pop reads on to the next frame, which it shows. Where the queue ends with
+    // that frame, the pop shows it and finds the queue at its end at once. The frame after ResetStack(2, 5) is not
+    // aligned (animateOnscreen). The crib, the high chair, the changing table and the floor sleep show every frame:
+    // their states place the baby after each pop, and their updates were not checked against a pop that reads on.
+    seat.showed = false;
+    let entry = nextEntry();
     if (!entry) {
       if (seat.shown) seat.neutral = seat.shown.action.end;
       return true;
@@ -1176,14 +1294,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // On the floor the frame rectangle before the pop, which the clipping measures the paws in, where the pose view
     // gives the paws (moveWithFrame).
     const before = seat.state === "floor" ? seat.shown : null;
+    const rect = before && doc.getElementById(reduced() ? entry.action.last : entry.id).dataset.paws ? drawRect()
+      : null;
+    let aligned = null;
+    while (before && !seat.noAlign && doc.getElementById(entry.id).dataset.align !== undefined) {
+      alignWith(entry);
+      begin(entry);
+      frameCommands(entry);
+      aligned = entry;
+      const following = nextEntry();
+      if (!following) break;
+      entry = following;
+    }
+    seat.noAlign = false;
+    const done = aligned === entry;
     const next = reduced() ? entry.action.last : entry.id;
-    const rect = before && doc.getElementById(next).dataset.paws ? drawRect() : null;
-    seat.shown = entry;
-    // A prepared frame exists at turn 0 only: the baby turns back to 0 before it shows one, which stands in for the
-    // turns in place of state 45 that the page does not play (babyz/autonomous-play.md#turning-back-into-the-room).
+    if (!done) begin(entry);
+    // ScriptSprite::UpdateFudgers moves the turn toward the rotation's aim in the pop of each frame shown while a
+    // spin's script has the aim on (VA 0x4e5b6b, aimFudger).
+    if (before && rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
+    // A prepared frame exists at turn 0 only: the baby turns back to 0 before it shows one.
     if (turn && doc.getElementById(next).dataset.liveFrame === undefined) turn = 0;
+    // The points of the pivot ball and of the glue ball in the frame before, shown or read for the alignment, at that
+    // frame's turn: showing a frame of the same group works its data out again (moveWithFrame).
+    const pivot = before && !done && seat.pivot != null ? pivotPoint((aligned ?? before).id, seat.pivot) : null;
+    const glue = before && glueOf(before.id);
     const shift = showFrame(next);
-    if (before) moveWithFrame(before, entry, rect, shift);
+    seat.showed = true;
+    if (before) moveWithFrame(before, entry, rect, aligned ? null : shift, pivot, glue);
+    if (done) seat.neutral = entry.action.end;
+    else frameCommands(entry);
+    return done;
+  }
+  function frameCommands(entry) {
+    // The commands PopScript runs as it reads a frame.
     const data = doc.getElementById(entry.id).dataset;
     if (data.scuffle === "true") onScuffle?.((random() >> 2) % 100 < 50 ? "first" : "otherwise");
     if (Number(data.cueMask) & (1 << 24)) onCue?.();
@@ -1201,7 +1345,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const plays = high === undefined ? low : resolveRand(low, high, random);
       if (voice && canTalk()) pushLayered(layeredVocal, plays);
     }
-    return false;
   }
   function showFrame(id) {
     // Shows a frame of the script queue at the baby's turn. The module that draws the live frames
@@ -1213,23 +1356,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
     return detail.shift;
   }
-  function moveWithFrame(before, entry, old, shift = [0, 0]) {
+  function moveWithFrame(before, entry, old, shift, pivot, from) {
     // A frame on the floor moves the baby as PopScript moves its frame rectangle (babyz/autonomous-play.md#the-crawl).
     // Within an action XBallz::MoveFrameRect keeps the model origin in place (VA 0x485102), as the page draws every
-    // frame about it, and the crawl's frames carry the balls along the depth axis. Each action ends with alignScripts0,
-    // and the first frame after it is aligned: CheckAlignment, which is 0 at every step of the crawl's path, and
-    // XBallz::MoveFrameRectBall, which puts the new frame's default glue ball where the frame before had it
-    // (VA 0x4e37c6-0x4e395e, 0x4826b6, 0x485294). The page aligns the actions of the crawl's path, to state 5, in it
-    // and back, and shows that first frame, which the original reads for the alignment only. Each glue ball lies at the
-    // turn its frame was shown at. Any other frame that comes at a new turn moves the model origin by `shift`, as
-    // MoveFrameRect works the frame before out again at the new turn (showFrame).
-    const glue = id => doc.getElementById(id).dataset.glueBall?.split(",").map(Number);
-    const [from, to] = [glue(before.id), glue(entry.id)];
+    // frame about it, and the crawl's frames carry the balls along the depth axis. A frame that comes at a new turn
+    // moves the model origin by `shift`, as MoveFrameRect works the frame before out again at the new turn (showFrame).
+    // While a spin's script has set a rotation pivot, MoveFrameRect instead keeps that ball where the frame before had
+    // it, `pivot`, through MoveFrameRectBall (field 0x36e4, VA 0x485294), each at the turn of its frame.
+    //
+    // A pop that aligned the action has moved the baby already (alignWith) and passes no shift. The first frame of an
+    // action that the pose view does not mark, or that follows ResetStack(2, 5), is shown and glued here on the
+    // crawl's path, to state 5, in it and back: by the default glue ball, as glueScriptsBall1 glues the frame after
+    // ResetStack(2, 5) (VA 0x4d4997).
+    const to = glueOf(entry.id);
     const [x, y] = translation();
-    if (before.action !== entry.action && from && to &&
-        [before.action, entry.action].some(action => action.start === 5 || action.end === 5)) {
+    const now = pivot && pivotPoint(shownId(), seat.pivot);
+    if (now) roomPose.setAttribute("transform", `translate(${x + pivot[0] - now[0]} ${y + pivot[1] - now[1]})`);
+    else if (shift && before.action !== entry.action && from && to &&
+             [before.action, entry.action].some(action => action.start === 5 || action.end === 5)) {
       roomPose.setAttribute("transform", `translate(${x + from[0] - to[0]} ${y + from[1] - to[1]})`);
-    } else if (shift[0] || shift[1]) roomPose.setAttribute("transform", `translate(${x + shift[0]} ${y + shift[1]})`);
+    } else if (shift?.[0] || shift?.[1]) {
+      roomPose.setAttribute("transform", `translate(${x + shift[0]} ${y + shift[1]})`);
+    }
     if (old) clip(old);
   }
   function clip(old) {
@@ -2263,7 +2411,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const id = shownId();
     const [start, end] = groupStates(id.replace(/\d+$/, ""));
     seat = {state: "floor", queue: [], neutral: end, shown: {id, action: {start, end, last: id}}, script: end, ticks: 0,
-            offered: null, chews: 0, layer: null, reach: null, look: null, popped: -1};
+            offered: null, chews: 0, layer: null, reach: null, look: null, locomote: null, popped: -1};
   }
   // Action 2 starts in state 24: from state 24 the page plays its group, the crib's or the idle goal's, or else the
   // entry's frames when the entry action is action 2, and from any other state the frames of transition 286 and
@@ -2300,6 +2448,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     turnedBack = false;
     Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
     keepRest();
     pushPlay(action);
     popFloor();
@@ -2315,6 +2464,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     Object.assign(seat, {reach: null});
+    endLocomotion();
     keepRest();
     const toys = Array.from(scene.querySelectorAll?.(".movable-toy:not([display]) [data-toy-kind]") ?? []);
     seat.look = {action, toys, index: 0, count: 0};
@@ -2355,17 +2505,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // side along a side longer than 20, that does not overlap the shell rectangle at g_ShlGlobals + 0x5c0 turns the
     // baby, while byte 0x7568 is clear, which it then sets (VA 0x53dcca-0x53dcdb). The baby turns from its draw point
     // toward a point past the edge it left by field 0x46b0, or at the draw point along an edge it did not leave
-    // (PtToPtAngle, an angle of 0x7fff giving 0). ResetStack(2, 5) keeps at most five more frames of the shown action
-    // and drops the rest of the queue (VA 0x59129f, 0x4d4997), SupressNextAutoTransition leaves the next push without
-    // its transition (VA 0x4d8ed2), and an awake baby pushes the crawl, action 15.
+    // (PtToPtAngle, an angle of 0x7fff giving 0). ResetStack(2, 5) empties the queue, the rest of the shown action
+    // included: it counts that action's frames and clears the list again (VA 0x59129f, 0x4d4997). It pushes no
+    // alignScripts0, so the next frame is shown, glued to the frame before by the default glue ball
+    // (glueScriptsBall1). SupressNextAutoTransition leaves the next push without its transition (VA 0x4d8ed2), and an
+    // awake baby pushes the crawl, action 15.
     //
     // The original turns a baby whose rectangle has all but left the shell. The page tests the room less the
     // rectangle's size on each side instead, so that the baby turns back while its rectangle comes within 10 pixels of
     // the room's edge, still in reach. A rectangle that only meets that line gets the original's draw point as its
     // target and so turn 0, which would crawl the baby on out of reach, so the page takes the line as passed. It takes
-    // field 0x46b0, whose value for the baby is not established, as 0, keeps those five frames only where it draws them
-    // live, as it shows them at the new turn, and runs the rule only where the crawl's frames are live
-    // (babyz/bugs/original/an-idle-baby-crawls-out-of-view-before-it-turns-back.md).
+    // field 0x46b0, whose value for the baby is not established, as 0, and runs the rule only where the crawl's frames
+    // are live (babyz/bugs/original/an-idle-baby-crawls-out-of-view-before-it-turns-back.md).
     const crawl = scripts?.variants?.[15];
     if (turnedBack || !crawl || doc.getElementById(crawl[0] + "0")?.dataset.liveFrame === undefined) return;
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
@@ -2383,13 +2534,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                     bottom <= shellTop ? shellTop : top >= shellBottom ? shellBottom : point[1]];
     const angle = pointAngle(point, target);
     turn = angle === 0x7fff ? 0 : angle;
-    const kept = [];
-    for (const entry of seat.queue) {
-      if (entry.action !== seat.shown.action || kept.length === 5) break;
-      kept.push(entry);
-    }
-    seat.queue = kept.every(entry => doc.getElementById(entry.id).dataset.liveFrame !== undefined) ? kept : [];
-    seat.suppress = true;
+    seat.queue = [];
+    seat.neutral = seat.shown.action.end;
+    Object.assign(seat, {suppress: true, noAlign: true});
     pushPlay(15);
   }
   function popFloor() {
@@ -2400,7 +2547,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (ScriptSprite::PopScript, VA 0x4dd9a8, 0x4ddc5f).
     if (seat.popped === seat.ticks) return null;
     const done = pop();
-    if (!done) seat.popped = seat.ticks;
+    if (seat.showed) seat.popped = seat.ticks;
     seat.script = done ? seat.neutral : seat.shown.action.start;
     return done;
   }
@@ -2408,6 +2555,70 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ResetStack(0, 5) keeps the rest of the shown action, whose end state the next pushed action starts from.
     resetStack();
     if (!seat.queue.length) seat.neutral = seat.shown.action.end;
+  }
+  // The turn toward the player (babyz/autonomous-play.md#turning-in-place), where the pose view holds the spins,
+  // actions 363 and 364, and the page draws them live: by action ID, each spin's group and the indexes of the frames
+  // its aim and pivot commands come before (push).
+  const spins = scripts?.spins;
+  const spinsLive = Boolean(spins) && [363, 364].every(
+    action => doc.getElementById(spins[action].group + "0")?.dataset.liveFrame !== undefined);
+  function endLocomotion() {
+    // The exits of states 33 and 45 reset the rotation fudger, which then aims nowhere (BabyStatePerformLocomote and
+    // BabyStateSpinOnAFoot, VA 0x561687, 0x563655, Fudger::Reset, VA 0x4ae49d).
+    seat.locomote = null;
+    rotation.target = null;
+  }
+  function locomoteToCursor() {
+    // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst): locomotion mode 11 with the turns
+    // from -30 to 30 as its range, and LocomoteToSprite1 with the cursor, which keeps the rest of the shown action and
+    // enters state 27 (ResetStack(0, 5), VA 0x52c36c). BabyStateLocomote's entry (VA 0x560eb3) draws a percent for a
+    // baby in a dirty diaper, whose fussing action the page leaves out, and another for the way the baby looks, which
+    // the page does not draw. Its update runs in the same call (locomote). The page answers false where it cannot
+    // play the spins, and the plan goes on at once.
+    if (seat?.state !== "floor" || !spinsLive) return false;
+    Object.assign(seat, {reach: null, look: null});
+    keepRest();
+    if ((baby.diaper?.status ?? 0) === 1) random();
+    random();
+    rotation.target = null;
+    seat.locomote = {state: 27, low: -30, high: 30};
+    locomote();
+    return true;
+  }
+  function locomote() {
+    // States 27, 33 and 45 in locomotion mode 11. State 27 pops the rest of the shown action and enters state 33 when
+    // a pop finds the queue at its end. State 33's entry clears byte 0x7568, and its completed pop ends the plan's
+    // step with status 3 once the turn lies in the mode's range (VA 0x561687, SetPlanStepStatus). Otherwise it makes
+    // the tired draw every baby makes there, aims at the middle of the range and enters state 45 with the turn's
+    // difference from the aim. BabyStateSpinOnAFoot's entry (VA 0x563655) sets the rotation fudger's rate to 1000 and
+    // its target to the aim, and pushes action 363 for a difference above 0 and action 364 otherwise, behind the
+    // transition to their state 4. Its completed pop returns to state 33, which tests the turn again. A state's
+    // entry and its first update run in one call, so each goes on to the next pop, which the update refuses once a
+    // frame was shown (popFloor).
+    //
+    // State 33 would first turn a baby whose rectangle lies outside the shell toward its target at once, which the
+    // page leaves out, as its rule that turns a crawling baby back keeps the baby in the room (animateOnscreen).
+    const move = seat.locomote;
+    for (;;) {
+      if (!popFloor()) return;
+      if (move.state !== 33) {
+        if (move.state === 45) rotation.target = null;
+        move.state = 33;
+        turnedBack = false;
+        continue;
+      }
+      if (turn >= move.low && turn <= move.high) {
+        endLocomotion();
+        goals.setPlanStepStatus(3);
+        return;
+      }
+      random();
+      const aim = move.low + Math.trunc((move.high - move.low) / 2);
+      const spin = spins[normalizeTurn(turn - aim) < 1 ? 364 : 363];
+      Object.assign(rotation, {target: normalizeTurn(aim), top: 10, step: 10 / 3});
+      push(spin.group, null, spin);
+      move.state = 45;
+    }
   }
   function ballPoint(key) {
     const [x, y] = translation();
@@ -2443,6 +2654,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     keepRest();
     turnedBack = false;
     Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
+    endLocomotion();
     push("reach-");
     reachPop(seat.reach);
   }
@@ -2481,6 +2693,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // starts and pops there, and the state then runs its first update, whose pop is refused when the first one showed
     // a frame (BabySprite::RunUpdate, VA 0x588098, 0x5881df).
     const reach = seat.reach;
+    if (seat.locomote) {
+      locomote();
+      return;
+    }
     if (seat.look) {
       lookUpdate();
       return;

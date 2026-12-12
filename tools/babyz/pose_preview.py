@@ -255,6 +255,20 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if "key balls" in saved_sections:
                 with suppress(AssetError):
                     glue = _key_ball_references(master, saved_sections, len(materials), (1,), "glue ball")[0]
+        # The balls the spins turn the baby about, whose points the frames carry beside the glue ball's
+        # (babyz/autonomous-play.md#turning-in-place).
+        pivot_balls = candidate.get("scripts", {}).get("pivotBalls", [])
+        if glue < 0 or any(ball >= len(materials) for ball in pivot_balls):
+            pivot_balls = []
+        # The frames the script queue reads for the alignment only: the first frame of each action it plays
+        # (babyz/autonomous-play.md#the-script-queue). The frames of the landing's goal hold transition 286 and action 2.
+        aligned = {"planner-0", f'planner-{candidate.get("plannerSit", 0)}'}
+        if candidate.get("states"):
+            aligned.add("entry-reference-0")
+        # The last frame of each group, which the alignment of the next action compares its first frame with.
+        ids = [f"entry-reference-{index}" for index in range(len(candidate["frames"]))] + candidate.get("heldIds", [])
+        last_frames = {name for name, after in zip(ids, [*ids[1:], ""])
+                       if name.rstrip("0123456789") != after.rstrip("0123456789")}
         eye_colors = [{"colorIndex": int(row[0])} for row in materials]
         specs = None
         if "eyes" in saved_sections:
@@ -430,6 +444,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
                         entry_point(moved[ball]["position"], scales["points"], turn) for ball in PAW_BALLS))
                     hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
+                    if pivot_balls:
+                        pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
+                            entry_point(moved[ball]["position"], scales["points"], turn) for ball in pivot_balls))
+                        hit_attribute += f' data-pivots="{pivots}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
             # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
             # prefix followed by the frame's number.
@@ -465,6 +483,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 fixed["data-pickup-sequence"] = "held-reference-"
             elif pose_id.startswith("held-repickup-"):
                 fixed["data-pickup-sequence"] = "held-repickup-"
+            # The queue reads an action's first frame for the alignment only, and where the page holds the crawl it
+            # compares the heading of that frame with the heading of the frame before, the last of its action
+            # (XBallzData::CheckAlignment, VA 0x4826b6). A frame without a heading carries none.
+            if interactive and (pose_id in aligned or chair_group and pose_id == chair_group + "0"):
+                fixed["data-align"] = ""
+            if (glue >= 0 and pose.get("alignment") is not None
+                    and ("data-align" in fixed or pose_id in last_frames)):
+                fixed["data-heading"] = str(pose["alignment"])
             if glue >= 0 and (air := pose["flags"] & PAWS_IN_AIR):
                 fixed["data-air"] = str(air)
             if index >= entry_count and (cue_mask := candidate["heldCueMasks"][index-entry_count]):
@@ -554,13 +580,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     live_data = ""
     if live_form:
         # The balls whose points a group's data gives, as the prepared groups' data above gives them: the landing ball
-        # with the frame's height, the pickup center, with the reach the head and the hand, and with the crawl the glue
-        # ball and the paws.
+        # with the frame's height, the pickup center, with the reach the head and the hand, with the crawl the glue
+        # ball and the paws, and with the spins their pivot balls.
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
             ("data-head-ball", 63, bool(candidate.get("reachGroups")) and len(materials) > 91),
             ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
-            ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0)) if wanted}
+            ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
+            ("data-pivots", list(pivot_balls), bool(pivot_balls))) if wanted}
         form = json.dumps({**live_form, "origin": [cx, cy], "groups": live_groups, "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'

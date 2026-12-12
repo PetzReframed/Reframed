@@ -146,6 +146,12 @@ class InstalledLocomotionTests(unittest.TestCase):
         # XBallz::MoveFrameRect moves the rectangle by the change in the frame's projected top-left.
         self.assertEqual(self.at(0x485102), [("push", "ebp")])
 
+    def test_slots_name_the_routines_of_the_locomotion_states(self):
+        # CheckForCustomLocomoteConditions, which state 33 calls at a completed pop, the slot state 27 asks before it
+        # fusses, and SetTargetLocation and MakeFocusRectBall, which a script's target sprite uses.
+        for offset, target in ((0x6c0, 0x5644c3), (0x6b0, 0x564391), (0xd8, 0x4d8ee7), (0x130, 0x4d68d1)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
     def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
         # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall
         # after CheckAlignment's correction of more than 6 either way.

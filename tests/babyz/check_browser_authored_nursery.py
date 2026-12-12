@@ -1689,17 +1689,25 @@ def check_turn_back(browser, url):
                 break
         expect(pose).to_have_attribute("href", "#idle-crawl-0-0")
         # The baby crawls at the bottom edge: its rectangle, 41 pixels high, ends 7 pixels above the room's bottom, so
-        # the next update turns it toward the line above it, turn 128, and shows the rest of the lap, which it keeps.
+        # the next update turns it toward the line above it, turn 128, drops the rest of the lap and shows the first
+        # frame of the crawl pushed without its transition, with its glue ball where the frame before had it.
         x = float(pose.get_attribute("transform")[len("translate("):-1].split()[0])
         page.evaluate(f"document.getElementById('room-entry-pose').setAttribute('transform', 'translate({x:g} 300)')")
         assert rect()[3] == 313, rect()
+        glue_point = """() => {
+          const pose = document.getElementById('room-entry-pose');
+          const [x, y] = pose.getAttribute('transform').slice('translate('.length, -1).split(' ').map(Number);
+          const frame = document.getElementById(pose.getAttribute('href').slice(1));
+          const [gx, gy] = frame.dataset.glueBall.split(',').map(Number);
+          return [x + gx, y + gy];
+        }"""
+        glued = page.evaluate(glue_point)
         page.clock.run_for(30)
-        expect(pose).to_have_attribute("href", "#idle-crawl-0-1")
+        assert pose.get_attribute("href") in ("#idle-crawl-0-0", "#idle-crawl-2-0"), pose.get_attribute("href")
         expect(pose).to_have_attribute("data-turn", "128")
-        # The crawl pushed without its transition starts its lap where the turned lap left the glue ball, 7 pixels up.
+        assert page.evaluate(glue_point) == glued, (page.evaluate(glue_point), glued)
         page.clock.run_for(30)
         assert pose.get_attribute("href").startswith("#idle-crawl-"), pose.get_attribute("href")
-        expect(pose).to_have_attribute("transform", f"translate({x:g} 293)")
         expect(pose).to_have_attribute("data-turn", "128")
         # Many goals later the baby is still in the room, and it has shown the prepared frames of theirs at turn 0
         # (entry-playback.mjs pop).

@@ -1127,8 +1127,8 @@ class InstalledClosetToyTests(unittest.TestCase):
         self.assertEqual(slot_of("??_7Sprite_Chew@@6BXSound@@@", 0x354),
                          exports["?SetUsed@Sprite_Chew@@UAEXPAVAlpoSprite@@@Z"])
         toy = PeFile(game / "Resource/Toyz/Rubber Ducky.toy")
-        # Its LoadInfo flags hold the medicine cabinet's category, 0x4000, whose doors the pages do not open, and no
-        # shown closet's.
+        # Its LoadInfo flags hold the medicine cabinet's category, 0x4000, and no other
+        # closet's (babyz/rooms.md#the-medicine-cabinet).
         record, = catalogue(toy)
         self.assertEqual(record["flags"], 0x4083)
         # Its own list holds its five squeaks.

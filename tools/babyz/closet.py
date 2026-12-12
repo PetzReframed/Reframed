@@ -10,6 +10,7 @@ from typing import NamedTuple
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, rect_list, slug
 from tools.babyz.nursery_browser import sound_bank
+from tools.babyz.nursery_inventory import WINDOW_FOLEY_SLOTS
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.page_modules import CLOSET_MODULE, module_script
 from tools.babyz.room_inventory import catalogue, closet_accepts, closet_names
@@ -32,6 +33,9 @@ class Closet(NamedTuple):
     insets: tuple[int, ...] | None = (0,) * 8
     # The closets whose position the buttons also move.
     linked: tuple[str, ...] = ()
+    # For a closet behind doors, the frame it shows while they are shut and the frame whose bounds are the doors'
+    # rectangle.
+    door: tuple[str, str] | None = None
 
 
 def edges(lefts, tops, rights, bottoms) -> tuple[tuple[int, int, int, int], ...]:
@@ -76,17 +80,21 @@ CLOSETS = {
     # SpriteChangeroomDiaperCloset (VA 0x67e238), RVA 0x332c and 0x3757.
     "diaper-closet": Closet("CHANGEROOM_DIAPERCLOS", 0x800000, 1, 3, True, True, (0,) * 3, edges(
         (5, 68, 131), (5, 4, 3), (68, 131, 195), (58, 57, 56))),
+    # SpriteChangeRoomMedicineCabinet (VA 0x67e788), RVA 0x371a, behind the Medicine_Cabinet_Doors prop. It stands its
+    # toys on their bottoms with the away offset 0. Shut it shows CabClosed, and the doors take the bounds of
+    # MedCab_State1 (Sprite_Bi_State_Alpo::Init, VA 0x658ba9).
+    "medicine-cabinet": Closet("CHANGEROOM_MEDCAB", 0x4000, 1, 3, False, True, (0,) * 3, edges(
+        (34, 91, 148), (6, 5, 4), (91, 148, 205), (59, 58, 56)), door=("CabClosed", "MedCab_State1")),
     # SpriteChangeroomMiscCloset (VA 0x67eb18), whose rows show AwayA plus 0, 0, 1, 2 and 2 (VA 0x7abb04),
     # RVA 0x35ed and 0x373e.
     "misc-closet": Closet("CHANGEROOM_MISCCLOS", 0x400000, 3, 5, True, True, (0, 0, 1, 2, 2), edges(
         (0, 56, 112) * 5, (13, 13, 13, 13, 83, 83, 83, 83, 153, 153, 153, 153, 223, 223, 223), (56, 112, 168) * 5,
         (74, 74, 74, 147, 147, 147, 217, 217, 217, 287, 287, 287, 351, 351, 351))),
 }
-# The closets each room page shows. The medicine cabinet, whose doors are not traced, and the Kitchen's food closet,
-# which its own page binds, are not among them.
+# The closets each room page shows. The Kitchen's food closet, which its own page binds, is not among them.
 ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "Playroom": ("playroom-closet",),
-                "Clothes Closet": ("clothes-closet", "bottom-clothes-closet", "socks-closet", "diaper-closet",
-                                   "misc-closet")}
+                "Clothes Closet": ("clothes-closet", "bottom-clothes-closet", "socks-closet", "medicine-cabinet",
+                                   "diaper-closet", "misc-closet")}
 # The toys the pages carry, by module, and the kind of the room's toy that a closet copies for the hand
 # (web/babyz/intercom.mjs).
 TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
@@ -95,7 +103,9 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar",
              "White Pillow": "white-pillow", "Blue Pillow": "blue-pillow",
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
-             "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car"}
+             "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",
+             "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer",
+             "Medicine Bottle": "medicine-bottle"}
 # The folders of the shared toy list, which the original fills from the toy and clothing modules.
 FOLDERS = (("Resource/Toyz", "*.toy"), ("Resource/Clothes", "*.clo"))
 # SpriteCloset::on_depressed_up_button and on_depressed_down_button play slot 0 of SOUNDS_CASE, CaseButt01.wav, when
@@ -235,20 +245,46 @@ def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, st
     return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([bounds(area)])}"' if kinds else ""
 
 
+def door_regions(rect: tuple[int, int, int, int]):
+    """Where a press opens the medicine cabinet's shut doors, and the two strips where one shuts the open doors.
+    Medicine_Cabinet_Doors::RunClicks: shut, anywhere in the doors' rectangle. Open, its left and its right seventh,
+    the width divided toward zero (Clothes Closet RVA 0x1e50-0x21ed)."""
+    left, top, right, bottom = rect
+    seventh = (right - left) // 7
+    return rect, ((left, top, left + seventh, bottom), (right - seventh, top, right, bottom))
+
+
+# The parts a closet behind doors shows while the doors are shut and while they are open (web/babyz/closet.mjs).
+DOOR_SHUT, DOOR_OPEN = 'data-door-shown="shut"', 'data-door-shown="open" display="none"'
+
+
 def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, key: str,
                 takes: dict[str, str]) -> str:
-    """A closet without a door, drawn above the room's image: the entries of its first position, clipped to its
-    EntireArea frame, and its buttons. A closet with neither gives nothing."""
+    """A closet drawn above the room's image: the entries of its first position, clipped to its EntireArea frame, and
+    its buttons. A closet without a door that has neither gives nothing. A closet behind doors starts shut."""
     closet = CLOSETS[key]
     frames = frames_of(room, closet.filmstrip)
     area = frames[named_frame(frames, closet.filmstrip, "EntireArea")]
     slots = slot_rects(area, closet)
     defs, items, limit = closet_items(game_dir, colors, key, slots, takes)
     buttons = closet_buttons(room, colors, closet)
-    if not items and not buttons:
+    if not items and not buttons and not closet.door:
         return ""
     left, top, right, bottom = bounds(area)
     linked = f' data-linked="{",".join(closet.linked)}"' if closet.linked else ""
+    if closet.door:
+        # Shut, the closet draws its shut frame at the EntireArea corner. Open, it draws EntireArea, then its entries
+        # clipped to it (SpriteCloset::Draw, VA 0x66262f). The doors draw nothing of their own.
+        shut, door = (frames[named_frame(frames, closet.filmstrip, name)] for name in closet.door)
+        opening, closing = door_regions(bounds(door))
+        return (f'<svg class="closet-contents" id="{key}" data-door-closet="" data-open="false" '
+                f'viewBox="0 0 {width} {height}" data-opening="{rect_list([opening])}" '
+                f'data-closing="{rect_list(closing)}" data-slots="{rect_list(slots)}" '
+                f'data-columns="{closet.columns}" data-limit="{limit}"{closet_keeps(game_dir, closet, area, takes)}>'
+                f'<defs>{defs}<clipPath id="{key}-clip"><rect x="{left}" y="{top}" width="{right - left}" '
+                f'height="{bottom - top}"/></clipPath></defs>{frame_image(shut, colors, DOOR_SHUT)}'
+                f'{frame_image(area, colors, DOOR_OPEN)}<g {DOOR_OPEN} clip-path="url(#{key}-clip)">{items}</g>'
+                f'{buttons}</svg>')
     return (f'<svg class="closet-contents" id="{key}" data-room-closet="" viewBox="0 0 {width} {height}" '
             f'data-slots="{rect_list(slots)}" data-columns="{closet.columns}" data-limit="{limit}"{linked}'
             f'{closet_keeps(game_dir, closet, area, takes)}>'
@@ -257,9 +293,17 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
 
 
 def shown_closets(room_name: str, room: PeFile) -> list[str]:
-    """The keys of the closets the room's page shows: those whose filmstrip the room holds."""
-    return [key for key in ROOM_CLOSETS.get(room_name, ())
+    """The keys of the closets the room's page shows: those whose filmstrip the room holds, with the frames of its
+    doors for a closet behind doors."""
+    held = [key for key in ROOM_CLOSETS.get(room_name, ())
             if any((r.kind, r.name) == ("FLH", CLOSETS[key].filmstrip) for r in room.resources)]
+    return [key for key in held if not CLOSETS[key].door or
+            set(CLOSETS[key].door) <= {frame["name"] for frame in frames_of(room, CLOSETS[key].filmstrip)}]
+
+
+def door_closets(room_name: str, room: PeFile) -> list[str]:
+    """The filmstrips of the room's closets behind doors, which the page draws apart from the room's image."""
+    return [CLOSETS[key].filmstrip for key in shown_closets(room_name, room) if CLOSETS[key].door]
 
 
 def closet_toys(game_dir: Path, room_name: str, room: PeFile) -> list[str]:
@@ -289,6 +333,28 @@ if (!document.documentElement.hasAttribute("data-closet-sounds")) {{
   const closetSounds = JSON.parse(document.getElementById("closet-audio").textContent);
   document.addEventListener("babyz-closet-scroll", () => playFoley(closetSounds, "scroll", 0));
   document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));
+}}
+</script>"""
+
+
+# Area_ClothesCloset builds the medicine cabinet's doors with the room's window sound list (Clothes Closet RVA 0x1d00,
+# string at RVA 0xf7a4), the diaper genie's. Sprite_Bi_State_Alpo::PlayFoleySound plays slot (rand() >> 2) % 4 of it
+# as the doors open, foley type 0, and 4 + (rand() >> 2) % 3 as they shut, type 1 (VA 0x659ab3).
+DOOR_SOUND_LISTS = {"Clothes Closet": "SOUNDS_AREA_CLOTHESCLOSET_WINDOW"}
+
+
+def door_sounds(room_name: str, room: PeFile, language: str) -> str:
+    """The sounds of the doors of a room's closet. It follows the page's script, whose playFoley it uses, and listens
+    on the room's own scene."""
+    slug = room_name.lower().replace(" ", "-")
+    sounds = sound_bank(room, room, language, DOOR_SOUND_LISTS[room_name], WINDOW_FOLEY_SLOTS)
+    return f"""<script type="application/json" id="{slug}-door-audio">{json.dumps(sounds)}</script>
+<script>
+{{
+  const doorScene = document.querySelector('.scene[data-room="{room_name}"]');
+  const doorSounds = JSON.parse(document.getElementById("{slug}-door-audio").textContent);
+  doorScene.addEventListener("babyz-closet-door-open", () => playFoley(doorSounds, "open"));
+  doorScene.addEventListener("babyz-closet-door-close", () => playFoley(doorSounds, "close"));
 }}
 </script>"""
 

@@ -258,6 +258,8 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Playroom", "Rubber Star Ball"): 50, ("Playroom", "Firetruck"): 100, ("Playroom", "Rattle"): 41,
                     ("Playroom", "Floor Piano"): 100, ("Playroom", "Drum"): 100, ("Family Room", "Train"): 100,
                     ("Family Room", "Plane"): 100, ("Clothes Closet", "Rubber Ducky"): 35,
+                    ("Clothes Closet", "Blue Brush"): 46, ("Clothes Closet", "Rag"): 13,
+                    ("Clothes Closet", "Towel"): 100,
                     ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100,
                     ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
@@ -265,11 +267,12 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
 # 0x699a8d-0x699a9f, babyz/clothing.md#the-diaper-in-the-hand).
 NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 15}
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
-# hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
-# movable toy module draws for each copy (web/babyz/intercom.mjs).
+# hand in a room whose first fill does not place one. A new Rubber Duo Ball, Rag and Blue Brush draw their size, which
+# the movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
                 "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
-                "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100}
+                "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
+                "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100}
 # A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
 # \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
 # Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
@@ -374,6 +377,18 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             # The Rag's Scrubbing group plays while the hand rubs the baby with it (babyz/toys.md#the-rag).
             "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
+            # The Towel has the Rag's code and groups (babyz/toys.md#the-towel).
+            "Towel": ("towel", "TOWEL_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
+            # The Blue Brush's UsedA group plays while the hand brushes the top of the baby's head with it
+            # (babyz/toys.md#the-blue-brush).
+            "Blue Brush": ("blue-brush", "BRUS_D1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
+            # The hand shows the Thermometer's Off group. Its On groups show a reading of the baby's health, which
+            # the pages do not have (babyz/toys.md#the-thermometer).
+            "Thermometer": ("thermometer", "THERMOMETER_X1", None, ("RestingA", "Off", "DroppedA")),
+            # The Medicine Bottle shows its CapOn groups while it holds its dropper, which the pages do not take out
+            # (babyz/toys.md#the-medicine-bottle).
+            "Medicine Bottle": ("medicine-bottle", "MEDBOTTLE_X1", None,
+                                ("RestingCapOn", "GrabbedCapOn", "DroppedCapOn")),
             "Cracker Box": ("cracker-box", "CRACKER_BOX_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             **{f"Cracker {n}": (f"cracker-{n}", f"CRACKER_X{n}", None, ("RestingA", "GrabbedA", "DroppedA"))
                for n in range(1, 5)},
@@ -621,6 +636,50 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("rag-drop", 'playFoley(toySounds.rag, "own")'),
                   ("rag-scrub", 'playFoley(toySounds.rag, "wipe")'),
                   ("rag-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Towel" in names:
+        # The Towel's foley has the Rag's bytes and its list the Rag's layout: five drops, then six wipes
+        # (babyz/toys.md#the-towel).
+        towel = PeFile(resources / "Toyz/Towel.toy")
+        sounds["towel"] = sound_bank(towel, towel, language, "SOUNDS_TOWEL_X1", RAG_SOUNDS)
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [("towel-pickup", 'playFoley(toySounds.towel, "own")'),
+                  ("towel-drop", 'playFoley(toySounds.towel, "own")'),
+                  ("towel-scrub", 'playFoley(toySounds.towel, "wipe")'),
+                  ("towel-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Blue Brush" in names:
+        # The Blue Brush's own foley plays one of the four strokes of its own list for foley type 5, a stroke on the
+        # baby's head, and passes the rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the
+        # wooden drop for a slow drop and a contact (Blue Brush RVA 0x1270, babyz/toys.md#the-blue-brush).
+        brush = PeFile(resources / "Toyz/Blue Brush.toy")
+        sounds["blueBrush"] = sound_bank(brush, brush, language, "SOUNDS_BRUS_D1", {"stroke": range(4)})
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        calls += [("blue-brush-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  ("blue-brush-drop", 'playFoley(toySounds.wood, "contact")'),
+                  ("blue-brush-contact", 'playFoley(toySounds.wood, "contact")'),
+                  ("blue-brush-stroke", 'playFoley(toySounds.blueBrush, "stroke")')]
+    if "Medicine Bottle" in names:
+        # The Medicine Bottle keeps AlpoSprite::PlayFoleySound with its flavor 13: one of global slots 39 to 41 for a
+        # pickup and one of slots 23 to 25 for a slow drop and a contact (babyz/toys.md#the-medicine-bottle).
+        sounds["flavor13"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FLAVOR_13_SOUNDS)
+                              if shared else {})
+        calls += [("medicine-bottle-pickup", 'playFoley(toySounds.flavor13, "pickup")'),
+                  ("medicine-bottle-drop", 'playFoley(toySounds.flavor13, "contact")'),
+                  ("medicine-bottle-contact", 'playFoley(toySounds.flavor13, "contact")')]
+    if "Thermometer" in names:
+        kind = "thermometer"
+        # The Thermometer keeps AlpoSprite::PlayFoleySound with its flavor 8: the plastic pickup, and the plastic drop
+        # for a slow drop and a contact (babyz/toys.md#the-thermometer).
+        sounds.setdefault("plasticPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                      {"pickup": PLASTIC_PICKUP}) if shared else {})
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
     if "Cracker Box" in names:
         # One of the box's two pickups for a pickup, and one of its four drops for a slow drop, a contact and the next
         # treat it makes. The Kitchen's grounds are quiet, so the ground's contact before a drop plays nothing
@@ -907,6 +966,9 @@ SPONGE_SOUNDS = {"own": range(5)}
 # The Rag's PlayFoleySound has the Sponge's bytes, and its update plays type 5 for each scrub (Rag RVA 0x1640-0x16d1,
 # 0x15db-0x15eb, babyz/toys.md#the-rag).
 RAG_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
+# Flavor 13, the Medicine Bottle's, gives a pickup one of global slots 39 to 41 and a slow drop and a contact one of
+# slots 23 to 25 (AlpoSprite::PlayFoleySound, VA 0x643791).
+FLAVOR_13_SOUNDS = {"pickup": range(39, 42), "contact": range(23, 26)}
 # The Cracker Box's PlayFoleySound plays slot 4 + (rand() >> 2) % 2 of its own list for foley type 0, a pickup, and
 # for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 4. It gives the
 # other types to AlpoSprite::PlayFoleySound (Cracker Box RVA 0x21a0-0x2244).

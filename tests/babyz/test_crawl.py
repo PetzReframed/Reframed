@@ -17,7 +17,8 @@ from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_model import live_frames
-from tools.babyz.entry_animation import TURNED_GROUPS, chair_frames, crawl_groups, frame_poses, held_motion_prefix
+from tools.babyz.entry_animation import (TURNED_GROUPS, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
+                                        spin_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -102,20 +103,68 @@ class TurnedFrameTests(unittest.TestCase):
         self.assertEqual(chair_frames([("BABY", master)], master, TURNED_GROUPS), [])
 
     def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
-        # The entry's frames come first, then the crawl's and the turned baby's that are not among them, each once.
+        # The entry's frames come first, then the crawl's, the turned baby's and the spins' that are not among them,
+        # each once.
         with (patch("tools.babyz.baby_model.entry_animation",
                     return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
               patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
               patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
+              patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]),
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
               patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3)})
+                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8)})
             self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
             # Without the crawl a baby is never turned.
             crawl.return_value = []
             self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6"])
+
+
+def spin_master():
+    """A master script with the spins as the original's holds them: actions 363 and 364 in state 4, each showing
+    frames, cue 24, the rotation's aim switched on and the pivot ball set, more frames, the aim switched off, cue 24
+    and its last frames."""
+    def spin(offset, first, pivot):
+        return script(offset, ("sequence2", (first, first + 1)), ("cueCode1", (24,)), ("enableFudgeAim1", (0,)),
+                      ("setRotationPivotBall1", (pivot,)), ("sequence2", (first + 2, first + 3)),
+                      ("disableFudgeAim1", (0,)), ("cueCode1", (24,)), ("frame", (first + 4,)))
+    return SimpleNamespace(scripts={0: spin(0, 40, 71), 1: spin(1, 50, 72)}, actions={
+        363: Action(363, 4, 4, (0, 0, 0), (0,)), 364: Action(364, 4, 4, (0, 0, 0), (1,))})
+
+
+class SpinGroupTests(unittest.TestCase):
+    def test_each_spin_gives_its_frames_and_the_frames_its_aim_and_pivot_commands_come_before(self):
+        groups, spins = spin_groups([("BABY", spin_master())])
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("spin-363-", 4, 4, [40, 41, 42, 43, 44]), ("spin-364-", 4, 4, [50, 51, 52, 53, 54])])
+        # Cue 24 sets its bit on the frame after it.
+        self.assertEqual([[mask for _, mask, *_ in frames] for *_, frames in groups],
+                         [[0, 0, 1 << 24, 0, 1 << 24]] * 2)
+        self.assertEqual(spins, {"363": {"group": "spin-363-", "aim": [2, 4], "pivot": [2, 71]},
+                                 "364": {"group": "spin-364-", "aim": [2, 4], "pivot": [2, 72]}})
+
+    def test_a_spin_needs_its_aim_its_pivot_state_4_and_no_other_command(self):
+        # Action 364 is missing.
+        master = spin_master()
+        del master.actions[364]
+        self.assertEqual(spin_groups([("BABY", master)]), ([], {}))
+        # A spin plays in another state.
+        master = spin_master()
+        master.actions[363] = Action(363, 3, 3, (0, 0, 0), (0,))
+        self.assertEqual(spin_groups([("BABY", master)]), ([], {}))
+        # A script sets no pivot, never switches the aim off, or holds a command the page does not play.
+        for ops in ((("enableFudgeAim1", (0,)), ("frame", (1,)), ("disableFudgeAim1", (0,))),
+                    (("enableFudgeAim1", (0,)), ("setRotationPivotBall1", (71,)), ("frame", (1,))),
+                    (("enableFudgeAim1", (0,)), ("setRotationPivotBall1", (71,)), ("frame", (1,)),
+                     ("disableFudgeAim1", (0,)), ("soundPlay1", (5,)))):
+            master = spin_master()
+            master.scripts[0] = script(0, *ops)
+            with self.subTest(ops=ops):
+                self.assertEqual(spin_groups([("BABY", master)]), ([], {}))
+        # The master and the child both define a spin.
+        self.assertEqual(spin_groups([("BABY", spin_master()), ("CU", spin_master())]), ([], {}))
 
 
 class FramePoseTests(unittest.TestCase):

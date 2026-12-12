@@ -12,7 +12,7 @@ from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.changing_table import table_attribute
-from tools.babyz.closet import closet_scripts, closet_toys, room_closets
+from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
@@ -29,11 +29,13 @@ from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room
 CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattle": "the rattle",
            "Floor Piano": "the piano", "Drum": "the drum", "Train": "the train", "Plane": "the plane",
            "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball",
-           "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow"}
+           "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow", "Blue Brush": "the blue brush",
+           "Rag": "the rag", "Towel": "the towel"}
 # The toys the pages carry only from a closet.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
-               "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car"}
+               "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
+               "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle"}
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
@@ -41,6 +43,15 @@ RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly 
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
 CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
+# The medicine cabinet's doors open at a press and shut at a press on their left or right edge
+# (babyz/rooms.md#the-medicine-cabinet).
+CABINET_INSTRUCTIONS = (" Press the medicine cabinet to open it, and press its left or right edge to shut it. A toy goes "
+                        "back in only while it is open.")
+# The cabinet's toys and the baby (babyz/toys.md#the-towel, babyz/toys.md#the-blue-brush,
+# babyz/toys.md#the-medicine-bottle).
+WIPE_INSTRUCTIONS = " Hold {} over the baby to give the baby a wipe."
+BRUSH_INSTRUCTIONS = " Hold the blue brush over the top of the baby's head to brush its hair."
+BOTTLE_INSTRUCTIONS = " Press the lower half of the medicine bottle to carry it."
 CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
                            "back.")
 # A toy let go gently over a pillow presses the pillow down (babyz/toys.md#the-white-and-blue-pillow).
@@ -110,8 +121,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
     closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models])
+    # A closet behind doors shows its shut and its open frame itself, so it leaves the room's image.
+    doors = door_closets(room, module) if closets else []
     if closets:
         record_scripts += closet_scripts(game_dir, language)
+    if doors:
+        record_scripts += door_sounds(room, module, language)
     # The diaper genie opens and shuts, so it leaves the room's image and draws above it, where nothing drawn after it
     # reaches its rectangle.
     genie_layer = ""
@@ -120,7 +135,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         record_scripts += genie_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
-              if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)]
+              if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
+              and layer["name"] not in doors]
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -169,6 +185,15 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOSET_INSTRUCTIONS
     if "data-takes=" in closets:
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if doors:
+        instructions += CABINET_INSTRUCTIONS
+    wipes = [CARRIED[toy] for toy in ("Rag", "Towel") if toy in {*dict(carried), *models}]
+    if wipes:
+        instructions += WIPE_INSTRUCTIONS.format(either(wipes))
+    if "Blue Brush" in {*dict(carried), *models}:
+        instructions += BRUSH_INSTRUCTIONS
+    if "Medicine Bottle" in {*dict(carried), *models}:
+        instructions += BOTTLE_INSTRUCTIONS
     if set(PILLOWS) & {*dict(carried), *models}:
         instructions += PILLOW_INSTRUCTIONS
     if "Red Toy Car" in {*dict(carried), *models}:

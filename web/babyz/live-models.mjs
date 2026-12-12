@@ -197,7 +197,9 @@ function makeLiveGroups(doc, form) {
 // the next live frame starts from ball order, as the prepared frames are drawn. The module runs before the playback's,
 // which finds every group in place when it starts. The playback sends babyz-baby-frame, whose listener runs at once,
 // when it shows a frame of its script queue: the module draws it then, so that the playback reads the frame's data at
-// its turn, and answers in the event's detail how far a new turn moves the model origin (turnShift).
+// its turn, and answers in the event's detail how far a new turn moves the model origin (turnShift). An event whose
+// detail names a group to `read` draws nothing: the module works that group's data out at the place's turn, for a
+// frame the playback reads for an alignment only (babyz/autonomous-play.md#the-script-queue).
 export function bindLiveModels(doc) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -215,6 +217,13 @@ export function bindLiveModels(doc) {
   const written = new WeakMap();
   const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
                                                             lookAtUser: Boolean(gaze?.checked)});
+  function write(group, turn) {
+    // The data of a live group from its frame's balls at a turn.
+    if ((written.get(group) ?? 0) === turn) return;
+    const attributes = liveFrameAttributes(form, group.dataset.liveFrame, form.ballPoints, turn);
+    for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
+    written.set(group, turn);
+  }
   function show(place) {
     const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
     const last = shown.get(place);
@@ -226,12 +235,7 @@ export function bindLiveModels(doc) {
       shown.set(place, frame);
       return frame;
     }
-    if ((written.get(group) ?? 0) !== turn) {
-      for (const [name, value] of Object.entries(liveFrameAttributes(form, number, form.ballPoints, turn))) {
-        group.setAttribute(name, value);
-      }
-      written.set(group, turn);
-    }
+    write(group, turn);
     const frame = {id, group, number, turn, picture: drawBabyFrame(form, number, last?.picture?.depthOrder, turn)};
     group.innerHTML = markup(frame);
     shown.set(place, frame);
@@ -240,7 +244,13 @@ export function bindLiveModels(doc) {
   doc.addEventListener("babyz-baby-frame", event => {
     // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), so a new turn
     // moves the model origin by turnShift. The frame before a prepared frame lies at turn 0.
-    const {place} = event.detail, last = shown.get(place), now = show(place);
+    const {place, read} = event.detail;
+    if (read !== undefined) {
+      const group = doc.getElementById(read);
+      if (group?.dataset.liveFrame !== undefined) write(group, Number(place.getAttribute("data-turn") ?? 0));
+      return;
+    }
+    const last = shown.get(place), now = show(place);
     if (last?.number !== undefined && last.turn !== now.turn) {
       event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number);
     }

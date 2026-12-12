@@ -11,6 +11,7 @@ the documentation cites are decoded, so that a different build fails instead of 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_crawl`. Nothing is written to the
 installation.
 """
+import json
 import os
 from pathlib import Path
 import re
@@ -24,7 +25,7 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
 from tools.babyz.entry_animation import (IDLE_GROUPS, chair_frames, crawl_frames, crawl_groups, frame_poses,
-                                        turned_frames)
+                                        spin_frames, spin_groups, turned_frames)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import rotation_coefficients
@@ -91,6 +92,43 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(crawl_frames(self.module, self.executable),
                          [*range(1123, 1130), *range(670, 696), *range(743, 752)])
 
+    def test_the_spins_play_actions_363_and_364_about_balls_71_and_72(self):
+        # Each spin shows 21 frames in state 4. Its script switches the rotation's aim on and sets the pivot before the
+        # eighth frame and switches the aim off before the fourteenth, each after cue 24.
+        sources, _ = self.sources()
+        groups, spins = spin_groups(sources)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("spin-363-", 4, 4, list(range(1062, 1083))), ("spin-364-", 4, 4, list(range(1083, 1104)))])
+        self.assertEqual(spins, {"363": {"group": "spin-363-", "aim": [7, 13], "pivot": [7, 71]},
+                                 "364": {"group": "spin-364-", "aim": [7, 13], "pivot": [7, 72]}})
+        self.assertEqual([[index for index, (_, mask, *_) in enumerate(frames) if mask == 1 << 24]
+                          for *_, frames in groups], [[7, 13]] * 2)
+        self.assertEqual(spin_frames(self.module, self.executable), list(range(1062, 1104)))
+
+    def test_the_nursery_holds_the_spins_and_marks_the_frames_the_queue_reads_for_the_alignment(self):
+        groups = frames_of(self.nursery_view())
+        scripts = json.loads(groups["baby-scripts"].get("data-scripts"))
+        self.assertEqual(scripts["pivotBalls"], [71, 72])
+        self.assertEqual({action: spin["group"] for action, spin in scripts["spins"].items()},
+                         {"363": "spin-363-", "364": "spin-364-"})
+        # The first frame of each action the queue plays carries the mark, and no later one: of the frames of the
+        # landing's goal, the first of transition 286 and the first of action 2, behind the transition's five.
+        for prefix in ("spin-363-", "spin-364-", *CRAWL_PREFIXES, "reach-"):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(groups[prefix + "0"].get("data-align"), "")
+                self.assertIsNone(groups[prefix + "1"].get("data-align"))
+        self.assertEqual([index for index in range(24) if groups[f"planner-{index}"].get("data-align") == ""], [0, 5])
+        # The headings the alignment compares, at the ends of the crawl's groups, and both pivot balls' points in
+        # every frame of a spin.
+        ends = [[groups[name].get("data-heading") for name in (prefix + "0", last)]
+                for prefix, last in zip(CRAWL_PREFIXES, ("idle-4-5-6", "idle-crawl-0-12", "idle-crawl-2-12",
+                                                         "idle-5-4-8"))]
+        self.assertEqual(ends, [["62", "59"], ["59", "59"], ["59", "59"], ["59", "62"]])
+        self.assertIsNone(groups["idle-crawl-0-5"].get("data-heading"))
+        for index in range(21):
+            self.assertRegex(groups[f"spin-363-{index}"].get("data-pivots"), r"^-?\d+,-?\d+ -?\d+,-?\d+$")
+
     def test_the_alignment_turns_no_frame_of_the_crawls_path(self):
         # CheckAlignment takes the heading of the new frame less the old one's, 0 when either is 9999, and PopScript
         # turns the baby only beyond 6 (VA 0x4826b6, 0x4e37c6-0x4e395e). The pairs checked are every group followed by
@@ -119,15 +157,19 @@ class InstalledCrawlTests(unittest.TestCase):
         prepared, form, numbers = self.live_view()
         crawl = [str(number) for number in crawl_frames(self.module, self.executable)]
         turned = [str(number) for number in turned_frames(self.module, self.executable)]
+        spins = [str(number) for number in spin_frames(self.module, self.executable)]
         # The page draws live the sitting action 2, the crawl and the frames a turned baby idles with: the idle goal's
         # sitting actions and the transitions between their states, 286 and 287 among them, 232 frames, those of action
-        # 2 among them. It works out the glue ball and the paws.
+        # 2 among them, and the 42 frames of the spins, 316 frames in all. It works out the glue ball, the paws and the
+        # spins' pivot balls.
         self.assertEqual(len(turned), 232)
         self.assertLessEqual(set(map(str, range(5691, 5710))), set(turned))
-        self.assertEqual(sorted(map(int, form["frames"])), sorted({*map(int, crawl), *map(int, turned)}))
+        self.assertEqual(sorted(map(int, form["frames"])),
+                         sorted({*map(int, crawl), *map(int, turned), *map(int, spins)}))
+        self.assertEqual(len(form["frames"]), 316)
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,
-                                              "data-paws": [90, 91, 59, 60]})
+                                              "data-paws": [90, 91, 59, 60], "data-pivots": [71, 72]})
         self.assertEqual(set(form["frames"]), set(numbers.values()))
         groups = frames_of(prepared)
         drawn = list(form["frames"])
