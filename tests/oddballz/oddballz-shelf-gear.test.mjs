@@ -1,7 +1,7 @@
 // The Shelf's button 3 as the menu bar's gear (port addition). In the original it is Create Starter Kit, a gift box
 // (SHLF's Shlf_Button3A and its pressed frame); its release (1150:166f..16dd) tells the creatures event 12, leaves Shell
 // command 5 and clicks, and 11b0:286e answers command 5 with the Starter Kit's confirmation and maker (11b0:4717,
-// 11b0:3e13). On the page the button shows Petz 5's gear in the Shelf's own picture (web/oddballz/shelf-gear.js) and
+// 11b0:3e13). On the page the button shows a gear in the Shelf's own picture (web/oddballz/shelf-gear.js) and
 // command 5 shows or hides the menu bar with Petz 5's switch (shared/browser-menu-bar-gear.js, app.js
 // bindOddballzMenuBarCommand), kept in Oddballz's preferences. The Shelf, the world and the page are stand-ins, but for
 // the finger's test, which runs the world's own update and the page's own touch input; the gear on the served page is
@@ -79,7 +79,7 @@ function expected(frame,before,pressed){
 }
 const firstDifference=(a,b)=>{const i=a.findIndex((v,n)=>b[n]!==v);return i<0?null:{at:i,got:a[i],want:b[i]};};
 
-test('the gear is Petz 5\'s glyph, shared by both games and made twice as large for the Shelf',()=>{
+test('the Shelf doubles the original gear while sharing the Petz menu bar switch',()=>{
  assert.deepEqual([BROWSER_GEAR_GLYPH.length,BROWSER_GEAR_GLYPH[0].length],[12,13]);
  // Scale2x keeps its eight teeth and its hole and rounds the steps of its diagonals.
  assert.deepEqual(ODDBALLZ_SHELF_GEAR,[
@@ -89,10 +89,7 @@ test('the gear is Petz 5\'s glyph, shared by both games and made twice as large 
   'XXXXXXXX..........XXXXXXXX','XXXXXXX.X........X.XXXXXXX','XXXXXX..XX......XX..XXXXXX','.XXXXX..XX......XX..XXXXX.',
   '....XXXXXX......XXXXXX....','....XXXXXXX....XXXXXXX....','...XXXXXXXXXXXXXXXXXXXX...','..XXXXXXXXXXXXXXXXXXXXXX..',
   '..XXXXX..XXXXXXXX..XXXXX..','...XX.....XXXXXX.....XX...','..........XXXXXX..........','...........XXXX...........']);
- // Petz 5's Case draws the same rows from the shared module, and switches its bar with the shared switch: no copy.
- const caseSearch=source('petz/browser-case-search.js'),platform=source('petz/browser-application-window-platform.js');
- assert.match(caseSearch,/import \{BROWSER_GEAR_GLYPH\} from '\.\.\/shared\/browser-menu-bar-gear\.js';/);
- assert.match(caseSearch,/GEAR_PICTURE=buttonPicture\(BROWSER_GEAR_GLYPH\)/);assert.doesNotMatch(caseSearch,/GEAR_ROWS|'\.\.\.\.\.XXX\.\.\.\.\.'/);
+ const platform=source('petz/browser-application-window-platform.js');
  assert.match(platform,/createBrowserMenuBarSwitch\(bar,\{storage:optionStorage,/);assert.doesNotMatch(platform,/petz-port\.menu-bar-visible/);
  assert.equal(BROWSER_MENU_BAR_VISIBLE_KEY,'petz-port.menu-bar-visible');
 });

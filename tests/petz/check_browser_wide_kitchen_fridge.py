@@ -77,7 +77,21 @@ CLOSED_EDGE = """(R,C,G,points)=>{
   return points.map(([y])=>{const i=(1079-y)*s.field1c+448*3;return data[i+2]<<16|data[i+1]<<8|data[i];});
 }"""
 
-DISPLAYED = """([samples,open,capture,closedEdge,diagnostic=false])=>{
+# A pet can perch on the dishwasher across the narrow strip being checked.
+# Translate its native sprite bounds to the same canvas as the golden samples.
+PET_BOUNDS = """async R=>{
+  const {isNativeBreedVtable}=await import('/petz/native-breed-startup-values.js');
+  const {world,manager}=R.owners,{field2bc:x,field2c0:y}=world.getShlGlobals();
+  const bounds=[];
+  for(const actor of manager.actors.slice(0,manager.actorCount)){
+    const e=actor?.execution;
+    if(e?.field3b64===world.global66a820&&isNativeBreedVtable(e.field0))
+      bounds.push([x+e.field140,y+e.field144,x+e.field148,y+e.field14c]);
+  }
+  return bounds;
+}"""
+
+DISPLAYED = """([samples,open,capture,closedEdge,pets,diagnostic=false])=>{
   const workspace=document.querySelector('[data-wide-room-presented-key]:not([data-wide-room-loading])');
   const rows=samples.wings[workspace?.dataset.wideRoomPresentedKey];
   if(!rows)return diagnostic?{presented:workspace?.dataset.wideRoomPresentedKey??null}:false;
@@ -86,11 +100,14 @@ DISPLAYED = """([samples,open,capture,closedEdge,diagnostic=false])=>{
   const w=samples.left+1,h=samples.height,sample=new OffscreenCanvas(w,h),ctx=sample.getContext('2d');
   ctx.drawImage(canvas,448-samples.left,0,w,h,0,0,w,h);
   const data=ctx.getImageData(0,0,w,h).data;
-  const matching=rows.filter(([x,y,closed,opened])=>{
+  const visible=rows.filter(([x,y])=>!pets.some(([l,t,r,b])=>
+    x+448-samples.left>=l&&x+448-samples.left<r&&y>=t&&y<b));
+  const matching=visible.filter(([x,y,closed,opened])=>{
     const i=(y*w+x)*4;
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closed);
   }).length;
-  if(matching<rows.length*.9)return diagnostic?{part:'wing',matching,total:rows.length,key:workspace.dataset.wideRoomPresentedKey}:false;
+  if(visible.length<Math.max(30,rows.length*.5)||matching<visible.length*.9)
+    return diagnostic?{part:'wing',matching,visible:visible.length,total:rows.length,pets,key:workspace.dataset.wideRoomPresentedKey}:false;
   const edgeMatches=samples.edge.filter(([y,opened],k)=>{
     const i=(y*w+samples.left)*4;
     return (data[i]<<16|data[i+1]<<8|data[i+2])===(open?opened:closedEdge[k]);
@@ -146,7 +163,8 @@ def check_wide_kitchen_fridge(page, wait_ticks, restored=False):
         deadline = time.monotonic() + 20
         while True:
             closed_edge = [] if desired else native(page, CLOSED_EDGE, samples['edge'])
-            result = page.evaluate(DISPLAYED, [samples, desired, capture, closed_edge]) if closed_edge is not None else False
+            pets = native(page, PET_BOUNDS)
+            result = page.evaluate(DISPLAYED, [samples, desired, capture, closed_edge, pets]) if closed_edge is not None else False
             if result:
                 break
             if time.monotonic() >= deadline:
@@ -155,7 +173,7 @@ def check_wide_kitchen_fridge(page, wait_ticks, restored=False):
                     out.mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=out / f'{name} fridge failed.png')
                 raise AssertionError({'publishedFridgePixels': 'open' if desired else 'closed',
-                                      'details': page.evaluate(DISPLAYED, [samples, desired, False, closed_edge, True])})
+                                      'details': page.evaluate(DISPLAYED, [samples, desired, False, closed_edge, pets, True])})
             page.wait_for_timeout(100)
         if capture:
             out = Path(screenshots)

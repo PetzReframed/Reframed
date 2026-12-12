@@ -44,10 +44,15 @@ export function bindOddballzHelp(doc,{t,container,load,fetch:fetchImpl,retail=tr
  let trigger=menu,joined=false;
  const viewer=createBrowserHelpViewer({container,load,game:ODDBALLZ_HELP,i18n:{t},onError,focus:true,onClose:()=>{if(trigger?.isConnected)focus(trigger);},
   portPages:async help=>{const styles=oddballzHelpStyles(help);return(await loadBrowserHelpPages(fetchImpl,ODDBALLZ_HELP_PAGES)).map(({name,source})=>browserHelpPortTopic(source,help,name,styles));}});
- const ask=(control,command,data=null)=>{trigger=control;void viewer.request({file:FILE,command,data}).then(()=>{
+ const joinWindow=()=>{
   const layer=viewer.element;if(joined||!layer)return;joined=true;
   layer.addEventListener('cancel',event=>{event.preventDefault();viewer.quit();});join?.(layer);
- });};
+ };
+ const ask=(control,command,data=null)=>{trigger=control;void viewer.request({file:FILE,command,data}).then(joinWindow);};
+ viewer.panelHelp=async(name,over)=>{
+  trigger=doc.activeElement;
+  await viewer.page(name,{over});joinWindow();
+ };
  menu.addEventListener('click',()=>ask(menu,HELP_CONTENTS));
  const startup=doc.getElementById('oddballz-startup-help');
  startup?.addEventListener('click',()=>ask(startup,HELP_CONTENTS));

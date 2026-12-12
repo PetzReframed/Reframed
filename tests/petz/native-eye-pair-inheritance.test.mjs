@@ -122,3 +122,20 @@ test('grandchildren inherit a saved parent pair across different original-format
  assert.deepEqual([grandchild.field1e274.field8a8,grandchild.field1e274.field8ac],[1,6]);assert.deepEqual(pair(grandchild.field1e274),[20,120]);assert.deepEqual(pair(grandchild.field3c4e8),[21,121]);
  assert.deepEqual(f.heap.bytes(adult),beforeAdult);assert.deepEqual(f.heap.bytes(juvenile),beforeJuvenile);
 });
+
+test('configured heterochromia chance can suppress a zero roll or accept the highest roll',()=>{
+ const f=fixture();f.mother.execution.field4b64.field1414=f.appearance([20,20],[21,21]);
+ f.world.nativeMutationRates={heterochromia:0};
+ const regular=pair(f.generate(undefined,undefined,0,99,[0]).field1e274);
+ assert.equal(regular[0],regular[1]);
+ f.world.nativeMutationRates.heterochromia=100;
+ const changed=pair(f.generate(undefined,undefined,0,99,[396,0,0]).field1e274);
+ assert.notEqual(changed[0],changed[1]);
+});
+test('eye shade has an independent adjustable chance',()=>{
+ for(const [chance,draws,expected] of [[0,[0,0],10],[100,[0,396,40],15]]){
+  const world={nativeMutationRates:{eyeShade:chance},global6413d8:-1,nextRandom:()=>draws.shift()};
+  assert.equal(createNativeLnzAppearanceSelection(world).combineValue({},12,10,10),expected);
+  assert.equal(draws.length,0);
+ }
+});

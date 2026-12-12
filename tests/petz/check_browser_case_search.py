@@ -51,7 +51,7 @@ STATE = r"""async R=>{const{nativeLoadInfoRows}=await import('/petz/native-breed
  const door=s.field3dc4?.execution,controls=Array.from({length:10},(_,i)=>s['flag'+(0x3e30+i).toString(16)]===1?rect(0x3c74+i*16):null).filter(Boolean);
  return{tick:sh.field368,transform:{left:b.left,top:b.top,sx:b.width/client.clientWidth,sy:b.height/client.clientHeight},open:s.field3c60,
   names:rows.map(r=>t(r.field102)),paths:rows.map(r=>t(r.field202)),caseRow:s.field3de4,caseRange:s.field3e40,caseKnob:s.field3e44,knob:rect(0x3ce4),
-  rect:[s.field140,s.field144,s.field148,s.field14c],grid:[s.field3de8,s.field3dec,s.field3df0,s.field3df4],cells,shown,held,goTo:rect(0x3ca4),controls,door:Number.isInteger(door?.field140)?[door.field140,door.field144,door.field148,door.field14c]:null,
+  rect:[s.field140,s.field144,s.field148,s.field14c],grid:[s.field3de8,s.field3dec,s.field3df0,s.field3df4],cells,shown,held,camera:rect(0x3c94),goTo:rect(0x3ca4),controls,door:Number.isInteger(door?.field140)?[door.field140,door.field144,door.field148,door.field14c]:null,
   search:search===undefined?null:{text:search.text(),view:view&&{row:view.row,range:view.range,count:view.count,rows:[...view.rows]}},sizeButton:rect(0x3cc4)};}"""
 LIST_SIZE = r"""async R=>{const{createNativeOptionStorage}=await import('/petz/native-option-storage.js');const{world:w,heap:h}=R.owners,raw=h.registerStackStorage(new Uint8Array(4));try{createNativeOptionStorage(w).read(w.global6658d0,'Case ListSize',raw,4,3,0);return new DataView(raw.buffer,raw.byteOffset,4).getInt32(0,true);}finally{h.releaseStackStorage(raw);}}"""
 UI = """()=>{const root=document.querySelector('[data-case-search=true]');if(!root)return null;const button=root.querySelector('[data-case-search-button=true]'),field=root.querySelector('[data-case-search-field=true]'),edit=field.querySelector('input'),clear=field.querySelector('[data-case-search-clear=true]');
@@ -105,11 +105,13 @@ def run(browser, origin, runtime, config):
             g, r = s['grid'], s['rect']; y = r[1] - 25 if r[1] - 25 >= 0 else r[3] + 2
             return [g[0] - 2, y, g[2] - 3, y + 23]
 
+        def search_box(s):
+            left, camera = s['grid'][2] + 4, s['camera']
+            return [left, camera[1], left + camera[2] - camera[0], camera[3]]
+
         def placed(s, u):
-            """The button sits 4 pixels right of the grid and 5 pixels above its top, 23 pixels high
-            (the Go To row); a shown field covers none of the Case."""
-            g = s['grid']
-            want_button = screen(s, [g[2] + 4, g[1] - 5, g[2] + 24, g[1] + 18])
+            # The search button matches the camera cell. The field clears the Case.
+            want_button = screen(s, search_box(s))
             assert all(abs(a - b) <= 0.5 for a, b in zip(u['button']['rect'], want_button)), (u['button']['rect'], want_button)
             if u['field']['shown']:
                 f, r = field_rect(s), s['rect']; want_field = screen(s, f)
@@ -140,16 +142,13 @@ def run(browser, origin, runtime, config):
         u = ui()
         assert u and not u['hidden'] and not u['button']['disabled'] and not u['field']['shown'] and u['field']['value'] == '', u
         placed(s, u)
-        g, r, b = s['grid'], s['rect'], [s['grid'][2] + 4, s['grid'][1] - 5, s['grid'][2] + 24, s['grid'][1] + 18]
+        g, r, b = s['grid'], s['rect'], search_box(s)
         assert r[0] <= b[0] and b[2] <= r[2] and r[1] <= b[1] and b[3] <= r[3], (b, r)
         overlap = lambda p, q: p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3]
         shelves = [g[0] - 2, g[1] - 6, g[2] - 3, g[3]]
         for other in s['controls'] + [shelves] + ([s['door']] if s['door'] else []):
             assert not overlap(b, other), (b, other)
-        # In line with the Go To row. Since the port's Case toolbar (2026-11-06, native-case-geometry.js) the Go To cell
-        # (+3ca4) is the drawn button: it takes in the light row baked into the Case body above the buttons and reaches
-        # down to the row's tallest button, a row below Go To's own 23-row frame. The button lies one row inside it at both ends.
-        assert b[1] == s['goTo'][1] + 1 and b[3] == s['goTo'][3] - 1, (b, s['goTo'])
+        assert (b[2] - b[0], b[3] - b[1]) == (22, 24), b
         # The page button draws nothing: the magnifier is part of the Case's picture (browser-case-controls.js), whose
         # pixels the screenshot below compares with the drawn Go To button's.
         assert (u['button']['background'], u['button']['top'], u['button']['left'], u['button']['right'], u['button']['bottom']) == ('rgba(0, 0, 0, 0)', '0px', '0px', '0px', '0px'), u['button']

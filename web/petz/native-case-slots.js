@@ -1,3 +1,4 @@
+import {caseContentStart,caseControlColors} from './native-case-control-colors.js';
 // Port addition: more pets out than the Case's two
 // slots. Petz 5's Case (Sprite_Case) has exactly two pet slots: SpriteReferences
 // +3d98/+3da8 (targets +3da4/+3db4), roster indices +3db8/+3dbc, the selected
@@ -37,9 +38,10 @@ export function nativeCaseMaxPets(value,cap){
 // slot body in the continuous Case grid. Colours are the Case buttons' own, sampled from
 // the drawn Go To and Pick a Pet buttons (also browser-case-search.js): fill 0b609e,
 // raised light top/left and dark bottom/right edges, a light-blue glyph and
-// dark shadow. Pressing reverses the bevel and offsets the glyph by one pixel;
-// disabled arrows use muted blue without shadow.
-const ARROW_GAP=0,ARROW_WIDTH=13;
+// dark shadow. Pressing a joined arrow removes its shadow so the glyph
+// stays centered. Standalone buttons use the original pressed offset.
+const ARROW_GAP=0;
+export const CASE_ARROW_WIDTH=13;
 const COLORS=Object.freeze({fill:[0x0b,0x60,0x9e],edge:[0x58,0xc2,0xf3],glyph:[0x58,0xc2,0xf3],disabled:[0x47,0x7e,0x9e],shadow:[0x0d,0x2f,0x3f]});
 const UP=Object.freeze(['...X...','..XXX..','.XXXXX.','XXXXXXX']),DOWN=Object.freeze([...UP].reverse());
 
@@ -93,7 +95,7 @@ export function createNativeCaseSlots(world,max){
  function scroll(actor,step){const s=exec(actor),st=state(s),page=st.page+step;if(page<0||page>st.length-2)return false;st.page=page;return true;}
  function enabled(s,step){const st=state(s);return step<0?st.page>0:st.page+2<st.length;}
  // Arrow rectangles beside slot buttons 0 (up) and 1 (down), from the Case's live button rectangles.
- function arrow(s,step){const b=step<0?0x3c74:0x3c84,h=nativeRuntimeMemoryFor(s),bytes=h.bytes(h.owner(s),b,16),d=new DataView(bytes.buffer,bytes.byteOffset,16),left=(d.getInt32(8,true)+ARROW_GAP)|0;return{field0:left,field4:d.getInt32(4,true),field8:(left+ARROW_WIDTH)|0,fieldc:d.getInt32(12,true)};}
+ function arrow(s,step){const b=step<0?0x3c74:0x3c84,h=nativeRuntimeMemoryFor(s),bytes=h.bytes(h.owner(s),b,16),d=new DataView(bytes.buffer,bytes.byteOffset,16),left=(d.getInt32(8,true)+ARROW_GAP)|0;return{field0:left,field4:d.getInt32(4,true),field8:(left+CASE_ARROW_WIDTH)|0,fieldc:d.getInt32(12,true)};}
  const inside=(x,y,r)=>x>=r.field0&&x<r.field8&&y>=r.field4&&y<r.fieldc;
  const shown=s=>s.flag3e30===1&&s.flag3e31===1;
  // Case input (4e17a0), beside its button loop: press, then release over the same arrow.
@@ -106,9 +108,9 @@ export function createNativeCaseSlots(world,max){
   return false;
  }
  // Nearest game-palette entries (662cd8, BGRA) to the Case button colours.
- function palette(){
+ function palette(colors){
   const table=world.global662cd8;if(!(table instanceof Uint8Array)||table.length<1024)return null;const out={};
-  for(const[name,[r,g,b]]of Object.entries(COLORS)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
+  for(const[name,[r,g,b]]of Object.entries(colors)){let best=0,score=Infinity;for(let i=0;i<256;i++){const dr=table[i*4+2]-r,dg=table[i*4+1]-g,db=table[i*4]-b,d=dr*dr+dg*dg+db*db;if(d<score){score=d;best=i;}}out[name]=best;}
   return out;
  }
  // Case drawing (4e40e0), after its buttons: both arrows into the destination (the world's 24-bit
@@ -119,7 +121,7 @@ export function createNativeCaseSlots(world,max){
  function draw(actor,destination,clip){
   const s=exec(actor);if(!shown(s))return;
   const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
-  const colors=bits===8?palette():COLORS;if(!colors)return;
+  const rgb=caseControlColors(world,COLORS),colors=bits===8?palette(rgb):rgb;if(!colors)return;
   const bounds=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),pixels=t.lock(destination),bytes=bits>>3;
   const width=(bounds.field8-bounds.field0)|0,height=(bounds.fieldc-bounds.field4)|0;
   let left,right,top,bottom,read=false;
@@ -128,8 +130,10 @@ export function createNativeCaseSlots(world,max){
    for(const step of[-1,1]){
     const r=arrow(s,step),on=enabled(s,step),pressed=state(s).pressed===step,glyph=step<0?UP:DOWN;
     for(let y=r.field4;y<r.fieldc;y++)for(let x=r.field0;x<r.field8;x++)put(x,y,(y===r.field4||x===r.field0)?(pressed?colors.shadow:colors.edge):(y===r.fieldc-1||x===r.field8-1)?(pressed?colors.edge:colors.shadow):colors.fill);
-    const gx=((r.field0+r.field8-glyph[0].length)>>1)+(pressed?1:0),gy=((r.field4+r.fieldc-glyph.length)>>1)+(pressed?1:0);
-    for(let pass=0;pass<2;pass++)for(let j=0;j<glyph.length;j++)for(let i=0;i<glyph[j].length;i++){if(glyph[j][i]!=='X')continue;if(pass===0){if(on)put(gx+i+1,gy+j+1,colors.shadow);}else put(gx+i,gy+j,on?colors.glyph:colors.disabled);}
+    const joined=Boolean(s.field3c24?.toolbarOpenings);
+    const gx=caseContentStart(r.field0,r.field8,glyph[0].length,true)+Number(pressed&&!joined);
+    const gy=caseContentStart(r.field4,r.fieldc,glyph.length,!joined||step>0)+Number(pressed&&!joined);
+    for(let pass=0;pass<2;pass++)for(let j=0;j<glyph.length;j++)for(let i=0;i<glyph[j].length;i++){if(glyph[j][i]!=='X')continue;if(pass===0){if(on&&!(joined&&pressed))put(gx+i+1,gy+j+1,colors.shadow);}else put(gx+i,gy+j,on?colors.glyph:colors.disabled);}
    }
   }finally{t.unlock(destination);}
  }

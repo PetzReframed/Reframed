@@ -11,7 +11,7 @@ hidden and OK leaves its bytes unchanged. With real clicks it toggles Mouse
 Holes Closed and Weather Effects and chooses Always Night: the ShlGlobals bytes and the
 Family Room's day/night controller (Area +690, updated from +4fc by Area::RunUpdate) must
 follow at once, with the dialog open (port addition); Cancel must put them back; the same
-clicks and Escape (IDOK: the window has no OK button) must keep them, with the stored options. The Options menu must
+clicks and Escape (IDOK) must keep them, with the stored options. The Options menu must
 have no Screen Saver Options (0x4e2c, command 20012): only Petz for Windows,
 whose host has the screen saver, shows it (web/petz/desktop-screen-saver.js).
 With Startup in Desktop Mode then stored as 1 (the dialog keeps that box
@@ -111,7 +111,7 @@ def open_general(page):
 
 
 def close_general(page):
-    """Close General Options and keep its changes. The window has no OK button: its options apply as they are changed,
+    """Close General Options and keep its changes. Options apply as they are changed,
     and its caption's X sends IDOK (the dialog platform's closeCommand), the original OK step, as Escape does."""
     page.locator(DIALOG).get_by_label('Close window', exact=True).click()
 
@@ -152,10 +152,10 @@ def run(browser, origin, runtime):
         out['desktopModeDisabled'] = control(page, 0x400).is_disabled()
         assert out['desktopModeDisabled'], out
         out['radios'] = {hex(id): checked(page, id) for id in (0x4F8, 0x4F9, 0x4FA, 0x4FB)}
-        # No OK button (the options apply as they are changed): Cancel and Help stay, and the keyboard starts on Cancel.
+        # The original OK, Cancel and Help buttons are visible. Focus starts on OK.
         out['buttons'] = {hex(id): control(page, id).is_visible() for id in (1, 2, 9)}
-        assert out['buttons'] == {'0x1': False, '0x2': True, '0x9': True}, out
-        page.wait_for_function("s=>Boolean(document.activeElement?.closest?.(s))&&document.activeElement.dataset.nativeControlId==='2'", arg=DIALOG, timeout=15000)
+        assert out['buttons'] == {'0x1': True, '0x2': True, '0x9': True}, out
+        page.wait_for_function("s=>Boolean(document.activeElement?.closest?.(s))&&document.activeElement.dataset.nativeControlId==='1'", arg=DIALOG, timeout=15000)
         out['open'] = native(page, OPTIONS)
         # Petz 4's rows: the 60 shipped wallpapers other than Logo.bmp, then "Logo". With nothing stored the chosen one is
         # "Plain", row 41 (port deviation: the original starts with "Logo").

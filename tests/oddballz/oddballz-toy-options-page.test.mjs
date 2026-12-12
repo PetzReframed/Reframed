@@ -504,9 +504,8 @@ test('a click on the Pop Box opens the panel named Pop Box: every tune with its 
  assert.deepEqual([length.value,length.children.map(option=>[option.value,option.textContent])],['1',[['0','Jingle'],['1','Single'],['2','Extended Remix'],['3','Random']]]);
  assert.equal(length.parentElement.children[0].textContent,'Song Length:');
  length.value='3';length.fire('change');await settled();assert.deepEqual(written,[[107,3]]);
- // There is no Choose Tunes button and no second window: Add Song... is the panel's own. No Close button: the
- // caption's X closes the panel.
- assert.deepEqual(f.walk(n=>n.tag==='button'&&!n.dataset.jukeboxControl).map(button=>button.textContent).filter(Boolean).sort(),['Add Song...']);
+ // There is no Choose Tunes button and no second window: Add Song... stays with the panel controls.
+ assert.deepEqual(f.walk(n=>n.tag==='button'&&!n.dataset.jukeboxControl).map(button=>button.textContent).filter(Boolean).sort(),['Add Song...','Close','Help']);
 });
 
 test('the panel stays while a creature carries the box and closes by itself when the box is back in the Shelf',async()=>{

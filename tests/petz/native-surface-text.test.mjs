@@ -56,6 +56,12 @@ test('memory text translates bounds, uses captured palette/colors, restores sele
  assert.deepEqual(f.events.filter(e=>e[0]==='fg').map(e=>e[2]),[0x123456,0xffffff]);assert.deepEqual(f.events.filter(e=>e[0]==='bg').map(e=>e[2]),[0]);assert.deepEqual(f.events.filter(e=>e[0]==='bk').map(e=>e[2]),[1,2]);assert.equal(f.events.at(-1)[0],'delete');assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
 });
 
+test('custom Case ink keeps all RGB channels and restores the drawing context',()=>{
+ const f=fixture();
+ f.api.draw(f.surface,ansi('Go To'),rect(1,2,40,20),[0,127,231],-1,1,2,0);
+ assert.deepEqual(f.events.filter(e=>e[0]==='fg').map(e=>e[2]),[0xe77f00,0xffffff]);
+});
+
 test('screen text fitting shifts vertically and indexed colors carry PALETTERGB while bitmap remains unselected',()=>{
  const f=fixture(true);f.world.getShlGlobals=()=>({field298:8});f.api.draw(f.surface,ansi('abcdef'),rect(0,0,20,20),245,4,1|16,1,12);
  assert.deepEqual(f.events.find(e=>e[0]==='draw'),['draw',f.screenDC,'ab..',-1,rect(11,-1,31,19),2]);assert.deepEqual(f.events.filter(e=>e[0]==='fg').map(e=>e[2]),[0x2123456,0x2ffffff]);assert.deepEqual(f.events.filter(e=>e[0]==='bg').map(e=>e[2]),[0x2030201,0x2000000]);assert.equal(f.events.filter(e=>e[0]==='bk').length,0);assert.ok(!f.events.some(e=>e[0]==='select'&&e[2]===f.bitmap));assert.equal(f.events.filter(e=>e[0]==='delete').length,2);

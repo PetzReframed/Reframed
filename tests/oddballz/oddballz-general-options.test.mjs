@@ -141,9 +141,9 @@ test('Show FPS / TPS overlay is a box of General Options in a Display group, app
  assert.equal(generalOptions({rateOverlay:null}).nodes['odd-general-display-group'].hidden,true);
 });
 
-test('the window has no OK, and the port\'s four groups stand where the left-out groups were, the window as much shorter',()=>{
- assert.doesNotMatch(/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1],/type="submit"|data-i18n="oddballz\.toys\.ok"/);
- const plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613);assert.equal(plan.controls[1],false,'OK (1) is left out');
+test('the window has OK, and the port\'s four groups stand where the left-out groups were, the window as much shorter',()=>{
+ assert.match(/<dialog id="odd-general-dialog"[^>]*>([\s\S]*?)<\/dialog>/.exec(html)[1],/type="submit" id="odd-general-ok" data-i18n="oddballz\.toys\.ok"/);
+ const plan=ODDBALLZ_DIALOG_PLANS.find(plan=>plan.id===613);assert.equal(plan.controls[1],'#odd-general-ok');
  assert.deepEqual(oddballzDialogTemplate(613).controls.find(c=>c.id===1).title,'OK','the transcribed template keeps it');
  // The template the page lays out: dialog 613 with the four groups and their boxes under its last control.
  const made=oddballzGeneralOptionsTemplate(),{nameTags,backupReminders,nameTagsGroup,backupsGroup,rateOverlay,displayGroup}=ODDBALLZ_GENERAL_PORT_CONTROLS;

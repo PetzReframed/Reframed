@@ -408,6 +408,17 @@ class WalretGrubRewardTests(unittest.TestCase):
                     saved[row][field] = value
                 verify_walret_grub_reward(self.stock, saved)
 
+    def test_walret_can_switch_to_a_favorite_during_the_approach(self):
+        def settled(state, cursor='1004'):
+            paint = dict(updates='19', cursor=cursor, states=state, creature='120,30,200,70', frame='0')
+            return walret_grub_response(paint, 18, 320, 200, settled=True)
+
+        self.assertFalse(settled('41,24'))
+        self.assertFalse(settled('41,25'))
+        self.assertTrue(settled('14,24'))
+        self.assertTrue(settled('41,99'))
+        self.assertFalse(settled('41,99', '1000'))
+
     def test_holding_hand_precedes_move_and_grub_response_requires_a_later_paint(self):
         paint = dict(updates='18', cursor='1004', states='5,0', creature='270,30,350,70', frame='0')
         self.assertEqual(walret_offer_point(paint, 17, 320, 200), (319, 50))

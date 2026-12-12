@@ -271,6 +271,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
 | `behavior-options` | Behavior Options | its window's Help button |
+| `mutation-options` | Mutation Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |
 | `breed-tool` | The Breed Tool | the Breed window's Help button |
 | `pet-editor` | The Pet Editor | the Editor chooser's Help button |
@@ -322,14 +323,14 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
 
-No window gets a row for Help alone: Help goes on a row of buttons the window already has, so it adds no height and no
-scroll bar. In a window with a footer of buttons it comes last there. Breed, the Editor chooser and Cheat Options
-have no footer buttons (the caption's X closes them), and their last row holds Refresh: Refresh stays at its left and
-Help goes at its right end. The buttons keep the classic size (23 pixels high, at least 75 wide), and a footer keeps
-its 6-pixel gaps.
+Help follows OK and Cancel, or Close for windows without a rollback.
+Breed, the Editor chooser and Cheat Options keep Refresh at the left end of the row.
+Debug opens `debug-options`. Sound opens `sound-and-general-options` and Hosts opens `hosts-options`.
+Buttons are 23 pixels high and at least 75 pixels wide with 6-pixel gaps.
 
 The texts the windows had (the Breed window's notes on parents, the mother, the amount, the age, the sex and the
 family tree; the chooser's notes on the pause, the copy and the template pet; Behavior Options' notes on goals and on

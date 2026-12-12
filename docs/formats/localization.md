@@ -40,8 +40,8 @@ Dynamic native headings and painted pledge content remain outside these slices.
 
 The idle File menu reads its title, Picture Gallery, Back Up and Restore captions from the page catalog. During play, Local Files and Save Petz also use catalog text. The Game Speed slider in General Options uses `menu.speed.*` for its label and accessible value, including Pause and 1× (Normal). Menu command numbers and deployment keys are independent of the captions. The import and skin overrides apply only to the original menu rows, so a caption supplied later by the game retains its own text.
 
-The browser-added Options menu entries use six `menu.options.*` catalog keys
-for Sound, Debug, Cheat, Voice, Hosts and Mods, alongside `keybinds.menu`.
+The browser-added Options menu entries use eight `menu.options.*` catalog keys
+for Sound, Debug, Cheat, Voice, Hosts, Behavior, Mutation and Mods, alongside `keybinds.menu`.
 Their labels are resolved only for display; canonical command numbers,
 availability keys, menu grouping and callbacks remain unchanged. English
 fallback, literal markup-looking text and hidden/disabled controls pass 20

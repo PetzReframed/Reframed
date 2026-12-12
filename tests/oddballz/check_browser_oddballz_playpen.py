@@ -511,7 +511,7 @@ def choose_menu_command(page, name, command):
 def general_option(page, box, checked=None):
     """A box of General Options (app.js bindOddballzGeneralOptions): the window opened by its command (the button
     Options > General Options... presses, so that a paused clock does not matter), a click on the box when it is to
-    change (it applies at once: the window has no OK), and the window's X, which closes it and keeps the change.
+    change (it applies at once), and the window's X, which closes it and keeps the change.
     Answers whether the box is ticked."""
     page.evaluate("()=>document.getElementById('oddballz-general').click()")
     dialog = page.locator('#odd-general-dialog'); dialog.wait_for(state='visible', timeout=10000)
@@ -2535,9 +2535,12 @@ def walret_offer_point(data, after_update, width, height):
             min(height - 1, max(0, (top + bottom) // 2)))
 
 
-def walret_grub_response(data, moved_at, width, height):
-    state = data['states'].split(',')[0]
-    return state in ('14', '41') and walret_offer_point(data, moved_at, width, height) is not None
+def walret_grub_response(data, moved_at, width, height, *, settled=False):
+    # While approaching in global 41, food selection can still switch to a
+    # favorite (14). Only local 99 actually performs a trick for the reward.
+    state = data['states']
+    response = state.startswith('14,') or (state == '41,99' if settled else state.startswith('41,'))
+    return response and walret_offer_point(data, moved_at, width, height) is not None
 
 
 # Render only the authored hint on a detached strip. Its font metrics and indexed
@@ -2701,9 +2704,11 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     moved_at = int(held['updates'])
                     decision = until(lambda d: walret_grub_response(d, moved_at, width, height),
                                      'Grub held near Walret elicited a favorite or training response', 24)
-                    training = decision['states'].startswith('41,')
+                    if decision['states'].startswith('41,') and decision['states'] != '41,99':
+                        decision = until(lambda d: walret_grub_response(d, moved_at, width, height, settled=True),
+                                         'Walret performs a trick or switches to a favorite', 240)
+                    training = decision['states'] == '41,99'
                     if training:
-                        until(lambda d: d['states'] == '41,99', 'held Grub elicits Walret trick', 240)
                         seen_from = len(history)
                         page.mouse.up()
                         until(lambda d: d['states'] != '41,99' and d['cursor'] == '1000', 'released trick reward', 24)
@@ -2981,7 +2986,7 @@ def window_grips(browser, origin, out, about=True):
     """The size grip of the windows laid out from Oddballz's dialog templates (browser-classic-dialog-layout.js
     classicTemplateReflow), on a desktop page with the real clock. Options > General Options... (dialog 613) and
     Help > About... (611) are each dragged by their grip 120 pixels right and 90 down: the window grows by that, its
-    top-left corner in place. General Options (no OK: its options apply as they are changed) keeps its column of Cancel
+    top-left corner in place. General Options keeps its column of OK, Cancel
     and Help at the same distance from its bottom edge and in its place across, and its check boxes (the port's Name
     Tags and Backups ones too) and background picker where they were; About gives the
     added height to its credits list, and the Version line and OK below it keep their distance from the bottom edge.
@@ -3022,9 +3027,9 @@ def window_grips(browser, origin, out, about=True):
 
         choose_menu_command(page, 'options', 111)
         general = '#odd-general-dialog'; page.locator(general).wait_for(state='visible', timeout=10000)
-        # No OK (every option applies as it is changed): Cancel and Help are the window's bottom buttons.
-        assert page.locator(general + ' button[type=submit]').count() == 0
-        check('general-options', general, bottom=['#odd-general-cancel', '#odd-general-help'],
+        # All three actions stay aligned at the bottom when resizing.
+        assert page.locator(general + ' button[type=submit]').count() == 1
+        check('general-options', general, bottom=['#odd-general-ok', '#odd-general-cancel', '#odd-general-help'],
               kept=['#odd-general-tips-row', '#odd-general-grub-row', '#odd-general-feed-row', '#odd-general-name-tags-row', '#odd-general-backup-reminders-row', '#odd-general-fps-overlay-row', '#odd-background-preview', '#odd-background-range'])
         page.locator('#odd-general-cancel').click(); page.locator(general).wait_for(state='hidden', timeout=5000)
         if about:

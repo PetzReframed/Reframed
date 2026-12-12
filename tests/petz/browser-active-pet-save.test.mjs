@@ -1,3 +1,5 @@
+import {createNativeApplicationStorage} from '../../web/petz/native-application-construction.js';
+import {createNativeApplicationMenuCommand} from '../../web/petz/native-application-menu-command.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {activeBrowserPetSaveRows,hasActiveBrowserPets,saveActiveBrowserPets} from '../../web/petz/browser-active-pet-save.js';
@@ -53,6 +55,18 @@ function nestedFixture(){
  host.field110=f.world.allocateNativePetConstruction(4);host.field114=1;f.heap.writePointer(host.field110,0,pet);f.setActors([pet]);
  return{...f,lair,host,pet};
 }
+test('Put All Petz Away returns active room pets through native removal, including a resting pet',()=>{
+ const f=nestedFixture(),world=f.world,removed=[];
+ const app=createNativeApplicationStorage(f.heap.registerStaticStorage(new Uint8Array(0x48)));
+ Object.assign(world,{getShlGlobals:()=>null,getNativeApplicationCommandStackBytes:n=>new Uint8Array(n),nativePetNameTags:{removed:a=>removed.push(a)}});
+ const command=()=>createNativeApplicationMenuCommand(world).dispatch(app,null,61212,0);
+ const roomPets=[f.pet,f.actor(1),f.actor(2,{flag366a:0}),f.actor(3)];
+ const others=[f.actor(4,{field3b58:{fieldc:{}}}),f.actor(5,{field39a8:0x200}),f.actor(0,{field3694:1000}),f.actor(1,{flag1c8:1}),f.lair,{execution:{field0:{},get field3694(){assert.fail("Non-pet actor has no pet ID");}}}];
+ f.setActors([...roomPets,...others]);
+ assert.equal(command(),1);assert.deepEqual(removed,roomPets);
+ assert.equal(command(),1);assert.equal(removed.length,roomPets.length);
+ f.setActors([]);assert.equal(command(),1);assert.equal(removed.length,roomPets.length);
+});
 test('active parent in a real canonical Lair is saved, without writing inactive or off-room pets',()=>{
  const f=nestedFixture();f.setActors([f.pet,f.actor(1,{flag1c8:1}),f.actor(2,{field3b58:{fieldc:{}}})]);
  assert.deepEqual(activeBrowserPetSaveRows(f.world).map(r=>r.descriptor.field0),[3000]);assert.equal(hasActiveBrowserPets(f.world),true);

@@ -75,7 +75,7 @@ function roomDialog(uiConfiguration={}){
 test('room downloads preview the preference, restore edits on Cancel, store it on a close that keeps and respect deployment policy',()=>{
  const f=roomDialog();assert.equal(f.box.checked,false);f.box.checked=true;f.box.fire('change');
  assert.deepEqual(f.writes,[[true,true]]);f.node.finish(0,null,{commandId:2});assert.deepEqual(f.writes,[[true,true],[false,true]]);assert.equal(f.listeners.size,0);
- // IDOK, which the caption's X, Escape and Enter send now that the window has no OK button, keeps the choice.
+ // IDOK, which the caption's X, Escape and Enter send, keeps the choice.
  const ok=roomDialog();ok.box.checked=true;ok.box.fire('change');ok.node.finish(0,null,{commandId:1});assert.deepEqual(ok.writes,[[true,true],[true,false]]);
  const locked=roomDialog({disabled:[roomBackgroundKey,roomDownloadKey]});
  assert.ok(locked.box.disabled&&locked.button.disabled);locked.box.checked=true;locked.box.fire('change');locked.button.fire('click');locked.node.finish(0,null,{commandId:2});
@@ -106,7 +106,7 @@ test('room downloads report session bytes, block repeated or unavailable transfe
  f.state.complete=false;f.state.background='cacheTimeout';f.refresh();assert.equal(f.button.disabled,false);
  assert.match(text(),/try again/i);f.button.fire('click');assert.equal(f.attempts,2);f.done();
 });
-// commandId 1 is the IDOK that the caption's X, Escape and Enter send (the window has no OK button); 2 is Cancel.
+// commandId 1 is the IDOK that the caption's X, Escape and Enter send; 2 is Cancel.
 test('Backup reminders apply and are kept at once, Cancel restores the opening choice and a close that keeps leaves it',()=>{
  const values=new Map(),storage={getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)};
  const backupReminders=createBrowserBackupReminderSetting({storage});
@@ -200,7 +200,7 @@ const DIALOG_128=[[1,'OK',171,225,92,15,0x50010001],[2,'Cancel',171,243,92,15,0x
   [0xffff,'Camera Options',4,163,160,39,0x50000007],[0xffff,'Startup',4,206,160,39,0x50000007],[0xffff,'Warnings and Confirmations',4,249,160,27,0x50000007],[0x52f,'Playpen Wallpaper',172,4,92,114,0x50000007],
   [0x527,'W',171,122,93,29,0x50000007],[0x528,'D',171,156,93,67,0x50020007],[0x40b,'Enabled',179,133,78,12,0x50010003],[0x4f8,'Radio1',177,166,75,12,0x50020009],[0x4f9,'Radio1',177,179,75,12,0x50020009],[0x4fa,'Radio1',177,193,75,12,0x50020009],[0x4fb,'Radio1',177,206,75,12,0x50020009]];
 const dialog128=()=>Object.freeze({width:268,height:281,style:0x90c808c0,controls:Object.freeze(DIALOG_128.map(([id,title,x,y,width,height,style])=>Object.freeze({id,title,x,y,width,height,style})))});
-test('the General Options port layout hides the Sound Effects and Camera Options groups, Mouse Holes Closed and OK, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
+test('the General Options port layout hides the Sound Effects and Camera Options groups and Mouse Holes Closed, shows the Playpen Wallpaper group in a third column and keeps every native ID',()=>{
  const template=dialog128(),out=browserGeneralOptionsLayout(template),at=(id,title)=>out.controls.find(c=>c.id===id&&(title===undefined||c.title===title)),shown=c=>Boolean(c.style&0x10000000);
  assert.equal(out.width,452);assert.equal(out.style,template.style);
  assert.deepEqual(out.controls.map(c=>[c.id,c.title]),template.controls.map(c=>[c.id,c.title]),'native IDs, labels and order retained');
@@ -211,10 +211,8 @@ test('the General Options port layout hides the Sound Effects and Camera Options
  // places them in it (preview +8,+13, scroll bar +8,+78, name +10,+100).
  assert.deepEqual([0x52f,0x405,0x3fc,0x3fe].map(id=>[shown(at(id)),at(id).x,at(id).y,at(id).width,at(id).height]),[[true,356,4,92,114],[true,364,17,76,60],[true,364,82,76,17],[true,366,104,71,8]]);
  for(const title of ['Sound Effects','Camera Options'])assert.equal(shown(at(0xffff,title)),false,title);
- // No OK button: the options apply as they are changed. The control stays, hidden and still the default button, for the
- // IDOK that the caption's X, Escape and Enter send; Cancel and Help keep the footer's right end.
- assert.equal(shown(at(1)),false);assert.equal(at(1).style&15,1,'BS_DEFPUSHBUTTON');
- assert.deepEqual([2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[302,out.height-23,70,15],[378,out.height-23,70,15]],'common footer');
+ assert.equal(shown(at(1)),true);assert.equal(at(1).style&15,1,'BS_DEFPUSHBUTTON');
+ assert.deepEqual([1,2,9].map(id=>[at(id).x,at(id).y,at(id).width,at(id).height]),[[226,out.height-23,70,15],[302,out.height-23,70,15],[378,out.height-23,70,15]],'common footer');
  assert.ok(out.controls.filter(shown).every(c=>c.x>=0&&c.x+c.width<=out.width&&c.y+c.height<=out.height));
  assert.equal(template.controls.find(c=>c.id===0x527).y,122,'the parsed template is not changed');
 });
@@ -326,13 +324,13 @@ async function generalOptionsWindow(){
  return{doc,element,control,commands,close:walk(element).find(node=>node.className==='nd-close')};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-test('General Options shows no OK button: focus starts on Cancel, the caption X, Escape and Enter send IDOK, and Cancel sends IDCANCEL',async()=>{
+test('General Options starts on OK, the caption X, Escape and Enter send IDOK, and Cancel sends IDCANCEL',async()=>{
  const f=await generalOptionsWindow();
- assert.equal(f.control(1).style.display,'none','OK is hidden');assert.deepEqual([f.control(2).style.display,f.control(9).style.display],['','']);
- assert.equal(f.doc.activeElement,f.control(2),'WM_INITDIALOG answered TRUE: the first visible, enabled tab stop');
- f.element.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.control(9),'Tab passes over the hidden OK');
+ assert.equal(f.control(1).style.display,'','OK is visible');assert.deepEqual([f.control(2).style.display,f.control(9).style.display],['','']);
+ assert.equal(f.doc.activeElement,f.control(1),'WM_INITDIALOG answered TRUE: the first visible, enabled tab stop');
+ for(const id of [2,9]){f.element.fire('keydown',{key:'Tab'});assert.equal(f.doc.activeElement,f.control(id));}
  f.element.fire('keydown',{key:'Escape'});await settle();assert.deepEqual(f.commands,[1],'Escape: IDOK, which keeps the changes');
- f.element.fire('keydown',{key:'Enter'});await settle();assert.deepEqual(f.commands,[1,1],'Enter presses the hidden default button');
+ f.element.fire('keydown',{key:'Enter'});await settle();assert.deepEqual(f.commands,[1,1],'Enter presses the default button');
  assert.ok(f.close,'the caption has its close button');f.close.fire('click');await settle();assert.deepEqual(f.commands,[1,1,1],'the X: WM_CLOSE unhandled, then IDOK');
  f.control(2).fire('click');await settle();assert.deepEqual(f.commands,[1,1,1,2],'Cancel puts everything back');
 });

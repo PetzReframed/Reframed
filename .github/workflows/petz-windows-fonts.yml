@@ -21,6 +21,7 @@ on:
       - 'web/petz/native-base64.js'
       - 'web/petz/native-palette-spans.js'
       - 'web/petz/native-wasm-kernels.js'
+      - 'web/shared/browser-name-tags.js'
       - 'web/shared/native-runtime-memory.js'
 permissions:
   contents: read
@@ -54,6 +55,7 @@ jobs:
             /web/petz/native-base64.js
             /web/petz/native-palette-spans.js
             /web/petz/native-wasm-kernels.js
+            /web/shared/browser-name-tags.js
             /web/shared/native-runtime-memory.js
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

@@ -11,6 +11,7 @@ import {createNativeBannerUpdate} from './native-banner-update.js';
 import {randomSample} from './goal-selection.js';
 // Banner Host history4b4310..4b4656, eligibility4b47f0..4b48da.
 // Cycle shuffling mutates the actual loaded vector and uses the shared CRT RNG.
+const MIN_TEXT_TIP_TICKS=160; // Eight seconds at the normal 20 updates per second.
 export function createNativeBannerPhases(world,updateScenePhase){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native Banner phases require ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native Banner phases require synchronous ${n}.`);return r;};
  const nil=x=>x===null||x===0;
@@ -60,9 +61,11 @@ export function createNativeBannerPhases(world,updateScenePhase){
   const copy=(to,from)=>{const a=heap.bytes(to),b=heap.bytes(from),av=new DataView(a.buffer,a.byteOffset,a.length),bv=new DataView(b.buffer,b.byteOffset,b.length);for(let i=0;i<576;i+=4)av.setUint32(i,bv.getUint32(i,true),true);};
   const current=heap.bytes(actor,0x3c60,576);
   const dirty=()=>{if(s.field0!==T.root)return call('invokeUnknownNativeBannerPhaseVirtual',actor,s.field0,0x4c,1);return createNativeAlpoDrawPoint(actor,world).dirty(1);};
-  const replace=descriptor=>{copy(current,descriptor);s.field3ea8=s.field3e98;s.field3eac=0;if(!nil(s.field3c24)){const b=s.field3c24;createNativeTextureBitmap(world).destroy(b instanceof Uint8Array?createNativeTextureBitmapStorage(b):b,1);s.field3c24=null;}if(s.field3e68===0)createNativeBannerUpdate(world,updateScenePhase).fitText(actor,current);if(s.field3e68===1)loadBitmap(actor,current);dirty();};
+  const replace=descriptor=>{copy(current,descriptor);
+   s.field3ea8=s.field3e68===0&&current[0]!==0?Math.max(MIN_TEXT_TIP_TICKS,s.field3e98):s.field3e98;
+   s.field3eac=0;if(!nil(s.field3c24)){const b=s.field3c24;createNativeTextureBitmap(world).destroy(b instanceof Uint8Array?createNativeTextureBitmapStorage(b):b,1);s.field3c24=null;}if(s.field3e68===0)createNativeBannerUpdate(world,updateScenePhase).fitText(actor,current);if(s.field3e68===1)loadBitmap(actor,current);dirty();};
   if(s.field3ea8<Math.max(1,(s.field3e98-28)|0)&&eligible(actor,world.global647d28)){replace(world.global647d28);view(heap,world.global647d28,0,576).field208=-1;}
-  if(s.field3ea8!==0){s.field3ea8=Math.max(0,(s.field3ea8-1)|0);if(s.field3eac<4){s.field3eac=(s.field3eac+1)|0;dirty();}return;}
+  if(s.field3ea8!==0){s.field3ea8=Math.max(0,(s.field3ea8-1)|0);if(s.field3e68===1&&s.field3eac<4){s.field3eac=(s.field3eac+1)|0;dirty();}return;}
   let attempts=0;
   for(;;){
    if(s.field3ea4===0){for(let i=0;i<cycle().field4;i++){const n=cycle().field4,a=(randomSample(()=>call('nextRandom'))>>2)%n,b=(randomSample(()=>call('nextRandom'))>>2)%cycle().field4;copy(current,item(a));copy(item(a),item(b));copy(item(b),current);}}

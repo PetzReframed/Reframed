@@ -84,7 +84,7 @@ test('the Case gear\'s clip-path crosses both worker bridges and clips its butto
   ()=>({}),options=>{send=options.send;return{};},()=>({handleOf}),()=>[]);
  connect({buffer:{},roots:{},post:message=>messages.push(structuredClone(message))});
  // The worker's side: a 60 x 50 screen surface (rows bottom-up) with a medium Case at (10, 5)..(50, 45); its gear is at
- // (27, 13), and a toy drawn after the Case covers the gear's last three columns.
+ // (26, 13), and a toy drawn after the Case covers the menu button's last four columns.
  const W=60,H=50,pixels=new Uint8Array(W*H*3),destination={},fill=(l,t,r,b,v)=>{for(let y=t;y<b;y++)for(let x=l;x<r;x++)pixels.fill(v,((H-1-y)*W+x)*3,((H-1-y)*W+x)*3+3);};
  const world={getNativeTextureOrigin:(_s,o)=>Object.assign(o,{field0:0,field4:0}),getNativeTextureRectangle:(_s,o)=>Object.assign(o,{field0:0,field4:0,field8:W,fieldc:H}),getNativeTextureStride:()=>W*3,getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>pixels,unlockNativeTexturePixels:()=>{}};
  const element=()=>({style:{},dataset:{},hidden:false,children:[],appendChild(child){this.children.push(child);}});
@@ -96,8 +96,8 @@ test('the Case gear\'s clip-path crosses both worker bridges and clips its butto
  try{
   page.bridge.presenter.setFrameRate(20);
   send(visible,{width:1,height:1},null,1,records,false);page.send(messages.at(-1));page.run();
-  assert.deepEqual(messages.at(-1).o.map(o=>o.styles?.map(([,k,v])=>[k,v])??[]),[[],[['clipPath',"path('M0 0H17V23H0Z')"]]]);
-  assert.deepEqual([host.children[0].style.left,host.children[0].style.top,host.children[0].hidden,gear.style.clipPath],['27px','13px',false,"path('M0 0H17V23H0Z')"]);
+  assert.deepEqual(messages.at(-1).o.map(o=>o.styles?.map(([,k,v])=>[k,v])??[]),[[],[['clipPath',"path('M0 0H18V24H0Z')"]]]);
+  assert.deepEqual([host.children[0].style.left,host.children[0].style.top,host.children[0].hidden,gear.style.clipPath],['26px','13px',false,"path('M0 0H18V24H0Z')"]);
  }finally{page.bridge.dispose();}
 });
 

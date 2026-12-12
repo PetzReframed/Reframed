@@ -344,8 +344,8 @@ Hanukkah starts on 25 Kislev and lasts eight days
 ([Hebcal](https://www.hebcal.com/holidays/chanukah)). The calculation accounts for
 both lengths of Kislev when the holiday continues into Tevet. It uses the
 [ECMA-402 calendar formatter](https://tc39.es/ecma402/#sec-intl-datetimeformat-constructor).
-Only the two original yellow flame palette entries are masked in each unlit
-candle's column. The wax, holder, animation queue and frame origins are unchanged.
+Unlit candles use a still pose in each held or resting loop, with the flame
+and halo hidden. Lit candles and the drop motion follow the original frames.
 The focused verification is described in [earlier-game toy testing](../testing/earlier-game-toys.md#legacy-toy-conversion-and-source-preservation).
 
 Menorah is available in the published catalog using the preserved Petz 3 module
@@ -950,6 +950,7 @@ not yet observed.
 
 ## Bugs
 
+- [Unlit Menorah candles flickered](bugs/port/menorah-flicker.md) (port)
 - [Dropping a Christmas decoration stopped the game](bugs/port/christmas-decoration-drop-crash.md) (port): Tree ejection did not reach the inherited ornament and light physics handler.
 - [Legacy Easter Basket shifts when restored](bugs/original/easter-basket-shifts-when-restored.md) (original game): Every save and reload moves a resting Easter Basket one pixel right and ten down.
 - [Legacy Easter Basket descends when its Egg is taken](bugs/original/easter-basket-descends-when-its-egg-is-taken.md) (original game): Each refill after its Egg is taken moves the Easter Basket nine pixels down.

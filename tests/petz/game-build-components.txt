@@ -107,6 +107,7 @@ tests/petz/native-behavior-options-started.test.mjs
 tests/petz/browser-behavior-panel.test.mjs
 tests/petz/native-affinity-options.test.mjs
 tests/petz/browser-behavior-affinity-panel.test.mjs
+tests/petz/browser-mutation-panel.test.mjs
 tests/petz/native-affinity-goals.test.mjs
 tests/petz/native-affinity-courtship.test.mjs
 tests/petz/native-affinity-mate.test.mjs

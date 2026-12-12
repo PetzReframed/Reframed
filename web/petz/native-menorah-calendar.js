@@ -29,6 +29,23 @@ const dropped=[
 ];
 const resting=[94.5,102.5,110,117.5,127.5,136.5,144.5,152.5,160.5];
 
+// The flame animation also changes the wax highlights and transparency.
+// Sample a still pose in film coordinates because the crops shift between frames.
+function decodePose(sprite,index){
+ const d=new DataView(sprite.field18.buffer,sprite.field18.byteOffset+(index-sprite.field14)*24,24);
+ const x=d.getInt16(0,true),y=d.getInt16(2,true),w=d.getUint16(10,true),h=d.getUint16(8,true);
+ const stream=sprite.field8,colors=new Int16Array(w*h).fill(-1);
+ let read=d.getUint32(12,true),pixel=0;
+ const end=read+new DataView(stream.buffer,stream.byteOffset+read,4).getUint32(0,true);
+ read+=4;
+ while(read<end){
+  const control=stream[read++],count=(control&127)||128;
+  if(!(control&128)){colors.set(stream.subarray(read,read+count),pixel);read+=count;}
+  pixel+=count;
+ }
+ return (column,row)=>column<x||column>=x+w||row<y||row>=y+h?-1:colors[(row-y)*w+column-x];
+}
+
 export function createMenorahCalendarLighting(now=Date.now){
  const groups=new WeakMap();let minute=-1,night=0;
  return function light(film,index){
@@ -51,21 +68,18 @@ export function createMenorahCalendarLighting(now=Date.now){
   // The put-away thumbnail has no animated flames and retains its original art.
   if(d.getUint32(20,true)!==1||w<75||d.getUint16(8,true)<80)return film;
   const centers=index<=11?grabbed:index<=14?dropped[index-12]:resting;
-  const stream=sprite.field8;let read=d.getUint32(12,true),pixel=0;
-  const end=read+new DataView(stream.buffer,stream.byteOffset+read,4).getUint32(0,true);
-  const out=[];read+=4;
-  while(read<end){
-   const control=stream[read++],count=(control&127)||128;
-   if(control&128){out.push(control);pixel+=count;continue;}
-   for(let i=0;i<count;i++,pixel++){
-    const color=stream[read++],column=x+pixel%w;
-    let candle=0;
+  // GrabbedA and RestingA loop in place. DroppedA needs each distinct pose.
+  const currentPose=decodePose(sprite,index);
+  const still=index<10||index>=17?(group.still??=decodePose(sprite,sprite.field14)):currentPose;
+  const y=d.getInt16(2,true),h=d.getUint16(8,true),out=[];
+  for(let row=y;row<y+h;row++){
+   let candle=0;
+   for(let column=x;column<x+w;column++){
     while(candle<8&&column>(centers[candle]+centers[candle+1])/2)candle++;
     const rank=candle<4?8-candle:9-candle;
     const lit=night>0&&(candle===4||rank<=night);
-    // Only 161 and 251 belong to the original yellow flame and its halo.
-    // Use native transparent runs so every wax and holder pixel stays exact.
-    if(!lit&&(color===161||color===251))out.push(129);
+    const color=(lit?currentPose:still)(column,row);
+    if(color<0||(!lit&&(color===160||color===161||color===164||color===251)))out.push(129);
     else out.push(1,color);
    }
   }

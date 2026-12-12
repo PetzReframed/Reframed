@@ -127,7 +127,7 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   switch(r.kind){
    case'separator':return{width:0,height:M.separator};
    case'goto':return gotoRowSize(r.textWidth);
-   case'pet':return customRowSize(r.textWidth,image(r.source.checkedBitmap),index===state.selected);
+   case'pet':return customRowSize(r.textWidth+(r.source.children?M.cxMenuCheck:0),image(r.source.checkedBitmap),index===state.selected);
    case'paint':return{width:r.textWidth+124,height:18};
    default:return{width:r.textWidth+2*M.textIndent,height:M.textRow};
   }
@@ -226,14 +226,14 @@ export function createBrowserNativePopupLook({doc,readBitmap=null,readPetPortrai
   if(source.children){
    // Windows draws the submenu arrow (DFCS_MENUARROW) in the row's right check-mark cell.
    const arrow=part(r,'arrow',()=>{const a=css(doc.createElement('span'),{position:'absolute',top:'0',height:'7px',width:'4px',pointerEvents:'none'});a.dataset.menuArrow='true';for(let i=0;i<4;i++)a.appendChild(css(doc.createElement('span'),{position:'absolute',left:`${i}px`,top:`${i}px`,width:'1px',height:`${7-2*i}px`,background:'currentColor'}));return a;});
-   css(arrow,{left:`${W-M.cxMenuCheck-1+5}px`,top:`${(((H-M.cyMenuCheck)/2)|0)+3}px`,color:selected?C.highlightText:disabled?C.shadow:C.menuText});
+   css(arrow,{left:`${W-M.cxMenuCheck-1+5}px`,top:`${((((r.kind==='pet'?M.cyMenu:H)-M.cyMenuCheck)/2)|0)+3}px`,color:selected?C.highlightText:disabled?C.shadow:C.menuText});
   }
  }
  function select(element,index,mouse=false){
   const state=panels.get(element);if(!state||state.selected===index)return;
   if(state.sub&&index!==state.subIndex&&index!==-1)closeSubmenu(element);
   const previous=state.selected;state.selected=index;
-  if(state.kind==='custom'){layout(element);return;}
+  if(state.kind==='custom'){layout(element);if(mouse)onSelected?.(element,index,mouse);return;}
   for(const i of [previous,index]){const r=state.rows[i];if(r&&r.kind!=='separator')render(state,r,i===index);}
   onSelected?.(element,index,mouse);
  }

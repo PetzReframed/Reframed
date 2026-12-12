@@ -41,11 +41,48 @@ export class NativeSoundNameError extends Error {}
 // backslash does, and that bark is named as its recording (PS_BARKHAPPY05 in Dogz 5 Snd.dll), so the Dachshund plays
 // the struggle recordings its breed file holds. Only the part before an explicit NUL is read and changed.
 const TYPED_TIME_BARK = "ps_b5:53 PM 7/23/2002arkhappy05";
+// Only these adult rows name absent recordings. The first two breeds have
+// spelling errors. Honey Bear and Scottish Fold reuse their own nearby calls.
+// See engine/bugs/original/missing-cat-sounds.md.
+const CAT_RECORDINGS = new Map([
+  ["dl_pick01", "dl_pick1"], ["dl_pick02", "dl_pick2"], ["dl_pick03", "dl_pick3"],
+  ["em_anggry07", "em_angry07"],
+  ["hb_tbgrunt0", "hb_tbGRUNT2"], ["hb_tbgrunt1", "hb_tbGRUNT3"],
+  ["sf_meow10", "sf_meowl0"], ["sf_meowp0", "sf_meowl0"], ["sf_meowp1", "sf_meowl2"],
+  ["sf_meowp2", "sf_meowl3"], ["sf_meowp5", "sf_meowl4"], ["sf_meowp6", "sf_meowl5"],
+  ["sf_meowp8", "sf_meowl0"], ["sf_meowp9", "sf_meowl2"],
+]);
 export function nativeCorrectedSoundName(value) {
   if (typeof value !== "string") return value;
   const end = value.indexOf("\0"), head = end < 0 ? value : value.slice(0, end);
-  const corrected = head.replace(TYPED_TIME_BARK, "ps_barkhappy05").replaceAll("/", "\\");
+  let corrected = head.replace(TYPED_TIME_BARK, "ps_barkhappy05").replaceAll("/", "\\");
+  const slash = corrected.lastIndexOf("\\"), file = corrected.slice(slash + 1).toLowerCase();
+  const stem = file.endsWith(".wav") && file.slice(0, -4);
+  const replacement = CAT_RECORDINGS.get(stem);
+  if (replacement && corrected.toLowerCase().endsWith("\\" + stem.slice(0, 2) + "\\sounds\\" + file))
+    corrected = corrected.slice(0, slash + 1) + replacement + corrected.slice(-4);
   return corrected === head ? value : corrected + (end < 0 ? "" : value.slice(end));
+}
+
+// The original purebred library omits two breeds named by the sound lists.
+// Reuse the pinned stock modules, leaving local replacements and their order alone.
+export function createNativeCatSoundFallback(breeds) {
+  const stock = new Map();
+  for (const {provider, custom} of breeds) {
+    const module = provider.modules[0];
+    if (!custom) stock.set(module.container, module);
+  }
+  return (modules, path) => {
+    const folder = path.toLowerCase().split("\\").slice(-3, -1).join("\\");
+    for (const module of modules) {
+      if (!module) break;
+      if (folder === "rb\\sounds" && module === stock.get("Catz/Desert Lynx.cat"))
+        return stock.get("Catz/Russian Blue.cat");
+      if (folder === "bw\\sounds" && module === stock.get("Catz/Japanese Bobtail.cat"))
+        return stock.get("Catz/B+W Shorthair.cat");
+    }
+    return null;
+  };
 }
 
 export function createNativeSoundNames(actor, world) {
