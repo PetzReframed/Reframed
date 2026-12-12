@@ -2535,9 +2535,12 @@ def walret_offer_point(data, after_update, width, height):
             min(height - 1, max(0, (top + bottom) // 2)))
 
 
-def walret_grub_response(data, moved_at, width, height):
-    state = data['states'].split(',')[0]
-    return state in ('14', '41') and walret_offer_point(data, moved_at, width, height) is not None
+def walret_grub_response(data, moved_at, width, height, *, settled=False):
+    # While approaching in global 41, food selection can still switch to a
+    # favorite (14). Only local 99 actually performs a trick for the reward.
+    state = data['states']
+    response = state.startswith('14,') or (state == '41,99' if settled else state.startswith('41,'))
+    return response and walret_offer_point(data, moved_at, width, height) is not None
 
 
 # Render only the authored hint on a detached strip. Its font metrics and indexed
@@ -2701,9 +2704,11 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                     moved_at = int(held['updates'])
                     decision = until(lambda d: walret_grub_response(d, moved_at, width, height),
                                      'Grub held near Walret elicited a favorite or training response', 24)
-                    training = decision['states'].startswith('41,')
+                    if decision['states'].startswith('41,') and decision['states'] != '41,99':
+                        decision = until(lambda d: walret_grub_response(d, moved_at, width, height, settled=True),
+                                         'Walret performs a trick or switches to a favorite', 240)
+                    training = decision['states'] == '41,99'
                     if training:
-                        until(lambda d: d['states'] == '41,99', 'held Grub elicits Walret trick', 240)
                         seen_from = len(history)
                         page.mouse.up()
                         until(lambda d: d['states'] != '41,99' and d['cursor'] == '1000', 'released trick reward', 24)
