@@ -13,10 +13,11 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
  def fixture(self, directory, stack):
   root=Path(directory)
   names=['Area/Family Room.env','Area/Adoption Center.env','Area/Editor.env','Area/Nursery.env','Area/Kitchen.env','Area/Arabia.env','Area/Back Yard.env','Area/South Seas.env','Area/Snow Scene.env','Area/Circus.env','Area/Wild West.env','Toyz/Enchanted Box.toy','Toyz/Other.toy','Catz/Test.cat','TranslationKit.txt','TranslationKitUnicode.txt','Wallpaper/Logo.bmp','Downloaded_Textures/Cotton.bmp','Downloaded_Textures/Notes.txt']
+  names.extend(['Skinz/Travel.bmp','Skinz/Mythos Case.bmp'])
   for name in names:
    path=root/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(name.encode('ascii'))
   (root/'Dogz').mkdir();(root/'Clothes').mkdir()
-  store=SimpleNamespace(resource_root=root,breeds={'test':('cat',root/'Catz/Test.cat')})
+  store=SimpleNamespace(root=root,resource_root=root,breeds={'test':('cat',root/'Catz/Test.cat')})
   for name in vars(resources):
    if name.startswith('native_') and callable(getattr(resources,name)):
     stack.enter_context(patch.object(resources,name,return_value={}))
@@ -38,6 +39,8 @@ class ApplicationNurseryClosureTests(unittest.TestCase):
    self.assertEqual(payload['nursery']['modules'][0]['container'],'Area/Nursery.env')
    self.assertEqual(payload['enchantedBox']['modules'][0]['container'],'Toyz/Enchanted Box.toy')
    files={row['path']:base64.b64decode(row['encoded']) for row in payload['files']}
+   for skin in ['Skinz/Travel.bmp','Skinz/Mythos Case.bmp']:
+    self.assertEqual(files['C:/Petz/'+skin],skin.encode('ascii'))
    for relative in ['Area/Nursery.env','Area/Kitchen.env','Area/Snow Scene.env','Area/Circus.env','Toyz/Enchanted Box.toy']:
     self.assertEqual(files['C:/Petz/Resource/'+relative],relative.encode('ascii'))
    self.assertEqual(files['C:/Petz/Resource/Songz/TYenchbx_jingle.wav'],b'verified song fixture')
