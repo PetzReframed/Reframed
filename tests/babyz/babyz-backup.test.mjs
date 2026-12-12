@@ -51,14 +51,14 @@ test("a backup holds each kept baby as its file and the rooms' states, and Resto
   assert.deepEqual(members[`Babyz/Babies/${id}.baby`], save);
   assert.deepEqual(parsed(members[SETTINGS]), {format: "babyz-browser-settings", version: 1,
     entries: [["babyz:Nursery:picture:red-19", PICTURE], ["babyz:Nursery:window:NURSERY_L_WIND", "1"]]});
-  assert.deepEqual(parsed(members["backup.json"]), {format: BABYZ_BACKUP_FORMAT, version: 1,
+  assert.deepEqual(parsed(members["backup.json"]), {format: BABYZ_BACKUP_FORMAT, version: 2,
     babies: [{key: id, id: await sha256(save), size: save.length, room: "Kitchen"}],
     settings: {id: await sha256(members[SETTINGS]), size: members[SETTINGS].length, keys: 2}});
   // Another browser, with another baby and window of its own, gets exactly the backup's.
   const other = authoredBaby({role: "other"});
   const target = memoryStorage([...OTHERS, ["babyz:Nursery:window:NURSERY_R_WIND", "1"]]);
   keepBaby(target, await sha256(other), {room: "Nursery", save: other});
-  assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target}), {babies: 1, settings: 2});
+  assert.deepEqual(await restoreBabyzBackup({file: made.file, storage: target}), {babies: 1, settings: 2, photos: 0});
   assert.deepEqual(babyzEntries(target), babyzEntries(storage));
   assert.deepEqual(OTHERS.map(([key]) => target.getItem(key)), OTHERS.map(([, value]) => value));
 });
@@ -74,6 +74,9 @@ test("Restore refuses another game's backup and an archive that disagrees with i
     return [{...manifest, settings: {id: await sha256(bytes), size: bytes.length, keys: entries.length}}, {...rest, [SETTINGS]: bytes}];
   };
   const listed = "Player backup files do not match its backup.json list.", malformed = "Babies backup has missing or malformed entries.";
+  // A photo entry, checked here for its shape alone: the photo store checks the file (babyz-photos.test.mjs).
+  const PHOTO = "Babyz/Photos/babyz0.jxl", photoBytes = Uint8Array.of(1, 2, 3);
+  const photo = {id: await sha256(photoBytes), path: "Photos\\babyz0.jxl", size: photoBytes.length, ctime: 0, mtime: 0};
   const cases = [
     [archive({format: "petz-player-backup", version: 1, pets: [], playscenes: [], photos: []}, {"Pets/Other game.pet": Uint8Array.of(1)}),
       "This is a Petz Reframed backup. Open File > Restore... in Petz Reframed."],
@@ -81,10 +84,18 @@ test("Restore refuses another game's backup and an archive that disagrees with i
       "This is a backup of Oddballz, not of Babyz. Restore it in Oddballz, with File > Restore... there."],
     [archive({format: "petz-file-library", version: 1}), "This file is not a Babyz backup."],
     [archive({version: 1, babies: manifest.babies}, {[baby]: save}), "This file is not a Babyz backup."],
-    [archive({...manifest, version: 2}, rest), /^This backup was made by a newer Babyz page/],
+    [archive({...manifest, version: 3}, rest), /^This backup was made by a newer Babyz page/],
     [archive({...manifest, version: "1"}, rest), "This file is not a supported Babyz backup."],
     [archive({...manifest, pets: []}, rest), "This file is not a supported Babyz backup."],
-    [archive({format: BABYZ_BACKUP_FORMAT, version: 1}), "This backup holds no baby and no room."],
+    [archive({format: BABYZ_BACKUP_FORMAT, version: 1}), "This backup holds no baby, no room and no photo."],
+    // Version 1 has no photos; version 2 lists at least one, and a page without the photo store refuses them.
+    [archive({...manifest, version: 1, photos: [photo]}, {...rest, [PHOTO]: photoBytes}), "This file is not a supported Babyz backup."],
+    [archive({...manifest, photos: []}, rest), "Photo backup has missing or malformed entries."],
+    [archive({...manifest, photos: [{...photo, path: "PetzPix\\babyz0.jxl"}]}, {...rest, [PHOTO]: photoBytes}),
+      "Photo backup has missing or malformed entries."],
+    [archive({...manifest, photos: [photo]}, rest), listed],
+    [archive({...manifest, photos: [photo]}, {...rest, [PHOTO]: photoBytes}),
+      "This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again."],
     [archive(manifest, {...rest, [`Babyz/Babies/${"0".repeat(64)}.baby`]: save}), listed],
     [archive(manifest, {[SETTINGS]: members[SETTINGS]}), listed],
     [archive({...manifest, babies: [{...manifest.babies[0], size: save.length - 1}]}, rest), listed],
@@ -107,7 +118,7 @@ test("Restore refuses another game's backup and an archive that disagrees with i
   }
 });
 
-test("a section the backup lacks leaves this browser's as it is", async () => {
+test("a section the backup lacks leaves this browser's as it is, from a version 1 backup too", async () => {
   const {id, storage} = await household();
   const members = await unzip((await exportBabyzBackup({storage})).file), manifest = parsed(members["backup.json"]);
   const baby = `Babyz/Babies/${id}.baby`;
@@ -117,11 +128,11 @@ test("a section the backup lacks leaves this browser's as it is", async () => {
   const target = memoryStorage([["babyz:Nursery:window:NURSERY_R_WIND", "1"]]);
   keepBaby(target, await sha256(other), {room: "Nursery", save: other});
   // The babies are replaced as one set; the window stays.
-  assert.deepEqual(await restoreBabyzBackup({file: babyOnly, storage: target}), {babies: 1, settings: 0});
+  assert.deepEqual(await restoreBabyzBackup({file: babyOnly, storage: target}), {babies: 1, settings: 0, photos: 0});
   assert.deepEqual(babyzEntries(target).map(([key]) => key), [babyzBabyKey(id), "babyz:Nursery:window:NURSERY_R_WIND"].sort());
   assert.equal(target.getItem(otherKey), null);
   // The rooms' states are replaced as one set; the baby stays.
-  assert.deepEqual(await restoreBabyzBackup({file: roomsOnly, storage: target}), {babies: 0, settings: 2});
+  assert.deepEqual(await restoreBabyzBackup({file: roomsOnly, storage: target}), {babies: 0, settings: 2, photos: 0});
   assert.deepEqual(babyzEntries(target), babyzEntries(storage));
 });
 
@@ -180,7 +191,7 @@ test("each game's reset and settings restore leave the other games' names", asyn
   await restoreBabyzBackup({file: (await exportBabyzBackup({storage})).file, storage});
   assert.deepEqual(babyz(), kept);
   assert.deepEqual(others(), theirs);
-  assert.equal(resetBabyzStorage(storage), kept.length);
+  assert.equal(await resetBabyzStorage(storage), kept.length);
   assert.deepEqual(babyz(), []);
   assert.deepEqual(others(), theirs);
 });

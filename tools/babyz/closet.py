@@ -1,0 +1,295 @@
+"""The category closets of the prepared rooms (babyz/rooms.md#the-closets): each closet's catalogue in the order it
+shows it, the away frame of each entry in every slot its scroll positions bring it to, and its Up and Down buttons. The
+page's closet module (web/babyz/closet.mjs) shows the entries of the current position and scrolls."""
+
+import json
+from pathlib import Path
+import struct
+from typing import NamedTuple
+
+from server.petz.assets import AssetError, PeFile
+from tools.babyz.kitchen_fridge import bounds, frame_image, frames_of, rect_list, slug
+from tools.babyz.nursery_browser import sound_bank
+from tools.babyz.nursery_preview import named_frame
+from tools.babyz.page_modules import CLOSET_MODULE, module_script
+from tools.babyz.room_inventory import catalogue, closet_accepts, closet_names
+
+
+class Closet(NamedTuple):
+    """One closet's constructor values and the arrays its room passes."""
+    filmstrip: str
+    category: int
+    columns: int
+    rows: int
+    clothing: bool
+    # Justification 1 stands each frame on its slot's bottom, justification 0 hangs it from the slot's top.
+    standing: bool
+    # The frame past AwayA that each row shows.
+    away: tuple[int, ...]
+    # The slot edges, from the top-left of the EntireArea frame.
+    slots: tuple[tuple[int, int, int, int], ...]
+    # The Up and then the Down button's top, bottom, left and right insets, or None for a closet without buttons.
+    insets: tuple[int, ...] | None = (0,) * 8
+    # The closets whose position the buttons also move.
+    linked: tuple[str, ...] = ()
+
+
+def edges(lefts, tops, rights, bottoms) -> tuple[tuple[int, int, int, int], ...]:
+    return tuple(zip(lefts, tops, rights, bottoms))
+
+
+# The constructors of Babyz.exe give each closet's values to SpriteCloset::SpriteCloset (VA 0x65fc81): the category bit,
+# the slots of a row and the rows shown, the clothing flag, the justification and the away offset, which -1 turns
+# into the row (SpriteContainer::get_away_frame_offset, VA 0x664d3d). Each room's InitTempAlpo passes the slot arrays
+# and initialize_buttons the insets (VA 0x6607e4). The rooms.md table lists the addresses.
+CLOSETS = {
+    # SpriteNurseryBookShelf (VA 0x67fc38), Nursery RVA 0x207a and 0x2110.
+    "nursery-bookshelf": Closet("NURSERY_CLOSET", 0x10000, 1, 7, False, True, (0,) * 7, edges(
+        (17, 62, 107, 152, 207, 252, 307), (13, 15, 17, 19, 21, 23, 25), (62, 107, 152, 207, 252, 307, 352),
+        (88, 90, 92, 94, 96, 98, 100))),
+    # SpriteAtticStorageCloset (VA 0x67d7b8), Attic RVA 0x1a35 and 0x1ac5.
+    "attic-closet": Closet("ATTIC_CLOSET", 0x40000, 3, 3, False, True, (0, 1, 2), (
+        (12, 4, 58, 81), (59, 4, 104, 81), (105, 4, 149, 81), (14, 88, 60, 165), (61, 88, 106, 164),
+        (107, 88, 151, 163), (17, 173, 62, 239), (63, 172, 107, 237), (108, 171, 152, 235)), (0, 0, 0, 3, 0, 0, 3, 0)),
+    # SpritePlayroomToyCloset (VA 0x67fff8), Playroom RVA 0x1a60 and 0x1ae5.
+    "playroom-closet": Closet("PLAYROOM_CLOSET", 0x1000, 3, 4, False, True, (0, 1, 2, 3), (
+        (42, 0, 102, 77), (102, 0, 162, 77), (162, 0, 222, 78), (42, 88, 102, 170), (102, 88, 162, 170),
+        (162, 88, 222, 170), (42, 186, 102, 260), (102, 183, 162, 257), (162, 180, 222, 254), (42, 274, 102, 338),
+        (102, 271, 162, 335), (162, 268, 222, 332))),
+    # SpriteKitchenFoodCloset (VA 0x67f578), whose get_away_frame_offset gives 2 (VA 0x67f70e), Kitchen RVA 0x6391 and
+    # 0x6417.
+    "kitchen-closet": Closet("KITCHEN_CLOSET", 0x8000, 3, 2, False, True, (2, 2), (
+        (17, 10, 70, 54), (70, 7, 123, 51), (123, 4, 176, 48), (15, 74, 68, 119), (68, 71, 121, 116),
+        (121, 68, 174, 113)), (0, 3, 0, 0, 3, 0, 0, 0)),
+    # SpriteChangeroomClothesCloset (VA 0x67deb8), Clothes Closet RVA 0x2df1 and 0x3676. The room gives its buttons
+    # the socks closet as callback data 2 and the bottom clothes closet as 3 (Sprite_Tri_State_Button::
+    # set_callback_data, RVA 0x367c-0x370e), and the callback scrolls every closet it holds in turn (VA 0x65fb85).
+    "clothes-closet": Closet("CHANGEROOM_CLOTHESCLOS", 0x2000, 1, 4, True, False, (0,) * 4, edges(
+        (0, 80, 156, 233), (14, 13, 13, 13), (80, 156, 233, 313), (133, 132, 132, 132)),
+        linked=("socks-closet", "bottom-clothes-closet")),
+    # SpriteChangeroomBottomClothesCloset (VA 0x67db38), RVA 0x2f37, without buttons.
+    "bottom-clothes-closet": Closet("CHANGEROOM_CLOTHESCLOS_BOTTOM", 0x100000, 1, 4, True, False, (0,) * 4, edges(
+        (2, 78, 157, 231), (0, 0, 0, 0), (78, 156, 231, 311), (127, 127, 127, 127)), None),
+    # SpriteChangeroomSocksCloset (VA 0x67ee98), RVA 0x307e, without buttons.
+    "socks-closet": Closet("CHANGEROOM_SOCKS_CLOSET", 0x200000, 1, 4, True, True, (0,) * 4, edges(
+        (0, 80, 159, 238), (0, 0, 0, 0), (79, 158, 237, 313), (35, 35, 35, 35)), None),
+    # SpriteChangeroomDiaperCloset (VA 0x67e238), RVA 0x332c and 0x3757.
+    "diaper-closet": Closet("CHANGEROOM_DIAPERCLOS", 0x800000, 1, 3, True, True, (0,) * 3, edges(
+        (5, 68, 131), (5, 4, 3), (68, 131, 195), (58, 57, 56))),
+    # SpriteChangeroomMiscCloset (VA 0x67eb18), whose rows show AwayA plus 0, 0, 1, 2 and 2 (VA 0x7abb04),
+    # RVA 0x35ed and 0x373e.
+    "misc-closet": Closet("CHANGEROOM_MISCCLOS", 0x400000, 3, 5, True, True, (0, 0, 1, 2, 2), edges(
+        (0, 56, 112) * 5, (13, 13, 13, 13, 83, 83, 83, 83, 153, 153, 153, 153, 223, 223, 223), (56, 112, 168) * 5,
+        (74, 74, 74, 147, 147, 147, 217, 217, 217, 287, 287, 287, 351, 351, 351))),
+}
+# The closets each room page shows. The medicine cabinet, whose doors are not traced, and the Kitchen's food closet,
+# which its own page binds, are not among them.
+ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "Playroom": ("playroom-closet",),
+                "Clothes Closet": ("clothes-closet", "bottom-clothes-closet", "socks-closet", "diaper-closet",
+                                   "misc-closet")}
+# The toys the pages carry, by module, and the kind of the room's toy that a closet copies for the hand
+# (web/babyz/intercom.mjs).
+TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
+             "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
+             "Rubber Duo Ball": "duo-ball", "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
+             "Sponge": "sponge", "Rag": "rag", "Cracker Box": "cracker-box", "Cookie Jar": "cookie-jar"}
+# The folders of the shared toy list, which the original fills from the toy and clothing modules.
+FOLDERS = (("Resource/Toyz", "*.toy"), ("Resource/Clothes", "*.clo"))
+# SpriteCloset::on_depressed_up_button and on_depressed_down_button play slot 0 of SOUNDS_CASE, CaseButt01.wav, when
+# the position moves (VA 0x65f962, 0x65fa73), and RunAlways plays slot 1, CaseOpen01.wav, when a taken slot's count
+# is 1 (VA 0x660e24).
+CASE_SOUNDS = {"scroll": range(0, 1), "refill": range(1, 2)}
+
+
+class Entry(NamedTuple):
+    path: Path
+    native: str
+    id: int
+    flags: int
+
+
+def module_string(module: PeFile, number: int) -> str:
+    """String `number` of a module's string table, which keeps sixteen strings to a block."""
+    block, at = module.get("6", str(number // 16 + 1)), 0
+    for _ in range(number % 16):
+        at += 2 + 2 * struct.unpack_from("<H", block, at)[0]
+    length, = struct.unpack_from("<H", block, at)
+    return block[at + 2:at + 2 + 2 * length].decode("utf-16-le")
+
+
+def closet_order(entries: list, saved: list[str]) -> list:
+    """SpriteCloset::LoadToyzData's order (VA 0x661a59): of the entries whose module the saved names hold, the first
+    half, rounded up, then every other entry, then the rest of the saved ones, each part in the list's order."""
+    known = [entry for entry in entries if entry.native in saved]
+    new = [entry for entry in entries if entry.native not in saved]
+    half = (len(known) + 1) // 2
+    return known[:half] + new + known[half:]
+
+
+def closet_entries(game_dir: Path, closet: Closet) -> list[Entry]:
+    """The closet's catalogue in its order. The shared toy list is sorted by ID, highest first (qsort comparator
+    VA 0x5df6d3). Equal IDs, which the reference installation does not have, keep the order of the module names."""
+    entries = []
+    for folder, pattern in FOLDERS:
+        for path in sorted((game_dir / folder).glob(pattern)):
+            try:
+                records = catalogue(PeFile(path)) or ()
+            except AssetError:
+                continue
+            native = "\\" + path.relative_to(game_dir).as_posix().replace("/", "\\")
+            entries.extend(Entry(path, native, record["id"], record["flags"]) for record in records
+                           if closet_accepts(record, closet.category, closet.clothing))
+    entries.sort(key=lambda entry: -entry.id)
+    return closet_order(entries, closet_names(game_dir)[1])
+
+
+def scroll_limit(count: int, closet: Closet) -> int:
+    """LoadToyzData's limit: the rows of the catalogue, rounded up, less the rows shown but one (VA 0x6622d8). The
+    position runs from 0 to the limit less one."""
+    return -(-count // closet.columns) - (closet.rows - 1)
+
+
+def slot_rects(area: dict, closet: Closet) -> list[tuple[int, int, int, int]]:
+    # SpriteContainer::FixRects adds EntireArea's top-left to the slot edges (VA 0x6650ae).
+    return [(area["left"] + left, area["top"] + top, area["left"] + right, area["top"] + bottom)
+            for left, top, right, bottom in closet.slots]
+
+
+def placed(frame: dict, slot: tuple[int, int, int, int], standing: bool) -> tuple[int, int]:
+    """Draw puts the frame's middle on the slot's middle, each halved toward zero, and its bottom on the slot's bottom
+    or its top on the slot's top (VA 0x66262f)."""
+    left, top, right, bottom = slot
+    dx = int((left + right) / 2) - int((frame["left"] + frame["right"]) / 2)
+    return dx, bottom - frame["bottom"] if standing else top - frame["top"]
+
+
+def closet_items(game_dir: Path, colors: list[str], key: str, slots: list[tuple[int, int, int, int]],
+                 takes: dict[str, str]) -> tuple[str, str, int]:
+    """The away frames the closet draws, and its entry in every slot that a position brings it to, shown at position
+    0. `takes` maps a module's name to what the hand takes from its slot. With the limit."""
+    closet = CLOSETS[key]
+    entries = closet_entries(game_dir, closet)
+    limit = scroll_limit(len(entries), closet)
+    defs, items = [], []
+    for number, entry in enumerate(entries):
+        try:
+            module = PeFile(entry.path)
+            away = frames_of(module, module_string(module, 1002).upper() + "_AWAY")
+            start = named_frame(away, entry.path.stem, "AwayA")
+        except (AssetError, KeyError):
+            # SpriteCloset::Draw leaves out an entry whose away filmstrip is not loaded.
+            continue
+        drawn = set()
+        for position in range(max(limit, 1)):
+            slot = number - position * closet.columns
+            if not 0 <= slot < len(slots):
+                continue
+            # Each row shows AwayA plus its offset, at most the last frame.
+            index = min(start + closet.away[slot // closet.columns], len(away) - 1)
+            if index not in drawn:
+                drawn.add(index)
+                defs.append(f'<g id="{key}-{number}-{index}">{frame_image(away[index], colors, "")}</g>')
+            dx, dy = placed(away[index], slots[slot], closet.standing)
+            taken = f' data-takes="{takes[entry.path.stem]}"' if entry.path.stem in takes else ""
+            shown = "" if position == 0 else ' display="none"'
+            items.append(f'<use data-closet-item="{slug(entry.path.stem)}" data-slot="{slot}" data-entry="{number}"'
+                         f'{taken} href="#{key}-{number}-{index}" transform="translate({dx} {dy})"{shown}/>')
+    return "".join(defs), "".join(items), limit
+
+
+def closet_buttons(room: PeFile, colors: list[str], closet: Closet) -> str:
+    """The Up and Down buttons, each with its lit and depressed frames and the rectangle a press takes. A closet
+    without buttons, or a room without their filmstrip, gives none."""
+    name = closet.filmstrip + "_BUTTONS"
+    if closet.insets is None or not any((r.kind, r.name) == ("FLH", name) for r in room.resources):
+        return ""
+    frames = frames_of(room, name)
+    buttons = []
+    for number, button in enumerate(("Up", "Down")):
+        lit = frames[named_frame(frames, name, f"{button}_Lit")]
+        depressed = frames[named_frame(frames, name, f"{button}_Depressed")]
+        # Initialize_Button takes the lit frame's bounds as the draw rectangle, and FixRects moves its edges in by the
+        # insets (VA 0x677053, 0x677a65).
+        top, bottom, left, right = closet.insets[4 * number:4 * number + 4]
+        hit = (lit["left"] + left, lit["top"] + top, lit["right"] - right, lit["bottom"] - bottom)
+        images = (frame_image(lit, colors, 'data-button-state="1" display="none"') +
+                  frame_image(depressed, colors, 'data-button-state="2" display="none"'))
+        buttons.append(f'<g data-closet-button="{button.lower()}" data-hit="{rect_list([hit])}">{images}</g>')
+    return "".join(buttons)
+
+
+def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, str]) -> str:
+    """The attributes that let the closet take back the carried toys whose kinds `takes` gives. SpriteCloset::
+    GetDropTest (VA 0x6618b3) takes a toy whose draw point lies in the closet's rectangle, the EntireArea frame's bounds
+    (SpriteContainer::FixRects, VA 0x6650ae), and whose LoadInfo flags (AlpoSprite::SetLoadInfo, VA 0x63ff80) share a
+    bit with the closet's category. Its other mask, which the clothing closets give, concerns no carried toy."""
+    kinds = []
+    for stem, kind in takes.items():
+        path = game_dir / "Resource/Toyz" / f"{stem}.toy"
+        records = catalogue(PeFile(path)) if path.is_file() else None
+        if any(record["flags"] & closet.category for record in records or ()):
+            kinds.append(kind)
+    return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([bounds(area)])}"' if kinds else ""
+
+
+def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, height: int, key: str,
+                takes: dict[str, str]) -> str:
+    """A closet without a door, drawn above the room's image: the entries of its first position, clipped to its
+    EntireArea frame, and its buttons. A closet with neither gives nothing."""
+    closet = CLOSETS[key]
+    frames = frames_of(room, closet.filmstrip)
+    area = frames[named_frame(frames, closet.filmstrip, "EntireArea")]
+    slots = slot_rects(area, closet)
+    defs, items, limit = closet_items(game_dir, colors, key, slots, takes)
+    buttons = closet_buttons(room, colors, closet)
+    if not items and not buttons:
+        return ""
+    left, top, right, bottom = bounds(area)
+    linked = f' data-linked="{",".join(closet.linked)}"' if closet.linked else ""
+    return (f'<svg class="closet-contents" id="{key}" data-room-closet="" viewBox="0 0 {width} {height}" '
+            f'data-slots="{rect_list(slots)}" data-columns="{closet.columns}" data-limit="{limit}"{linked}'
+            f'{closet_keeps(game_dir, closet, area, takes)}>'
+            f'<defs>{defs}<clipPath id="{key}-clip"><rect x="{left}" y="{top}" width="{right - left}" '
+            f'height="{bottom - top}"/></clipPath></defs><g clip-path="url(#{key}-clip)">{items}</g>{buttons}</svg>')
+
+
+def shown_closets(room_name: str, room: PeFile) -> list[str]:
+    """The keys of the closets the room's page shows: those whose filmstrip the room holds."""
+    return [key for key in ROOM_CLOSETS.get(room_name, ())
+            if any((r.kind, r.name) == ("FLH", CLOSETS[key].filmstrip) for r in room.resources)]
+
+
+def closet_toys(game_dir: Path, room_name: str, room: PeFile) -> list[str]:
+    """The toys the pages carry that the room's closets hold, whose modules are installed, in TOY_KINDS' order."""
+    held = {entry.path.stem for key in shown_closets(room_name, room) for entry in closet_entries(game_dir, CLOSETS[key])}
+    return [toy for toy in TOY_KINDS if toy in held]
+
+
+def room_closets(game_dir: Path, room_name: str, room: PeFile, colors: list[str], width: int, height: int,
+                 carried: list[str]) -> str:
+    """The room's closets, whose slots give the hand the `carried` toys that the room's page carries."""
+    takes = {toy: TOY_KINDS[toy] for toy in carried if toy in TOY_KINDS}
+    return "".join(closet_view(game_dir, room, colors, width, height, key, takes)
+                   for key in shown_closets(room_name, room))
+
+
+def closet_sounds(game_dir: Path, language: str) -> str:
+    """The closets' sounds, once on a page: the scroll and a taken slot filling again. It follows the page's script,
+    whose playFoley it uses, and only its first copy on a page listens."""
+    listing, waves = game_dir / "Resource/BabyzRez.dll", game_dir / "Resource/BabyzSnd.dll"
+    sounds = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_CASE", CASE_SOUNDS)
+              if listing.is_file() and waves.is_file() else {})
+    return f"""<script type="application/json" id="closet-audio">{json.dumps(sounds)}</script>
+<script>
+if (!document.documentElement.hasAttribute("data-closet-sounds")) {{
+  document.documentElement.setAttribute("data-closet-sounds", "");
+  const closetSounds = JSON.parse(document.getElementById("closet-audio").textContent);
+  document.addEventListener("babyz-closet-scroll", () => playFoley(closetSounds, "scroll", 0));
+  document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));
+}}
+</script>"""
+
+
+def closet_scripts(game_dir: Path, language: str) -> str:
+    """The sounds and the module of a room's closets."""
+    return closet_sounds(game_dir, language) + module_script(CLOSET_MODULE)

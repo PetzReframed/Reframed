@@ -10,7 +10,7 @@ chosen in the panel). The goal side is covered with saved pets by
 tests/petz/native-voice-recognition-original.test.mjs.
 
 With Vosk it also covers the Voice Commands Engine as the browser keeps it
-(web/petz/browser-voice-engine-store.js): from an empty store every listed file is
+(web/shared/browser-voice-engine-store.js): from an empty store every listed file is
 fetched once, with the download said in the panel; a second session with voice
 commands left on fetches nothing and hears the same words; File > Local Files
 shows the engine with its size; from the Welcome page's Files button Delete

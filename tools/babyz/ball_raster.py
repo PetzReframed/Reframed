@@ -1,7 +1,7 @@
 """Rasterize balls, connecting lines and paint balls with the native Babyz drawing rules.
 
-Each primitive becomes the colors of its pixels in drawing order. The room shapes emit them as SVG runs of
-one-pixel rows, and the PNG preview fills the same runs. babyz/nursery.md records the routines behind each
+Each primitive becomes the colors of its pixels in drawing order. The room shapes emit them as SVG outlines of
+their one-pixel rows, and the PNG preview fills the same pixels. babyz/nursery.md records the routines behind each
 rule.
 """
 
@@ -506,23 +506,60 @@ def _runs(points) -> list[list[int]]:
     return runs
 
 
+def _pair(x: int, y: int) -> str:
+    # A minus sign separates two numbers of path data as a space does.
+    return f"{x}{'' if y < 0 else ' '}{y}"
+
+
 def _path(runs) -> str:
-    # Each closed run leaves the current point at its start, so later runs move relative to it.
-    parts, previous = [], None
+    # Runs on consecutive rows that overlap join one outline: down along their right ends, back along the last run and
+    # up along their left ends. The outline's inside is exactly their pixels, and it has the same vertical edges as the
+    # runs drawn one by one, so a fill paints the same pixels with fewer commands. A run that overlaps no run of the row
+    # above starts an outline of its own, a run alone keeps the form h<width>v1h-<width>z.
+    outlines, above, current, row = [], [], [], None
     for x, y, width in runs:
-        move = f"M{x} {y}" if previous is None else f"m{x - previous[0]} {y - previous[1]}"
-        parts.append(f"{move}h{width}v1h-{width}z")
+        if y != row:
+            above, current, row = current if row == y - 1 else [], [], y
+        outline = next((o for o in above if o[-1][0] < x + width and x < o[-1][0] + o[-1][2]), None)
+        if outline is None:
+            outlines.append(outline := [])
+        else:
+            above.remove(outline)
+        outline.append((x, y, width))
+        current.append(outline)
+    # Each closed outline leaves the current point at its start, so later outlines move relative to it.
+    parts, previous = [], None
+    for outline in outlines:
+        x, y, width = outline[0]
+        steps, right = [("h", width)], x + width
+        for run_x, _, run_width in outline[1:]:
+            steps += [("v", 1), ("h", run_x + run_width - right)]
+            right = run_x + run_width
+        steps += [("v", 1), ("h", outline[-1][0] - right)]
+        left = outline[-1][0]
+        for x_above, _, _ in reversed(outline[:-1]):
+            steps += [("v", -1), ("h", x_above - left)]
+            left = x_above
+        commands = []
+        for axis, length in steps:
+            if commands and axis == "v" == commands[-1][0] and (length > 0) == (commands[-1][1] > 0):
+                commands[-1][1] += length
+            elif length:
+                commands.append([axis, length])
+        move = f"M{_pair(x, y)}" if previous is None else f"m{_pair(x - previous[0], y - previous[1])}"
+        parts.append(move + "".join(f"{axis}{length}" for axis, length in commands) + "z")
         previous = x, y
     return "".join(parts)
 
 
 def run_path(points) -> str:
-    """SVG path data covering the given pixels with one-pixel-high runs."""
+    """SVG path data covering the given pixels with outlines of their one-pixel-high runs."""
     return _path(_runs(points))
 
 
 def svg_runs(pixels: dict, attribute: str) -> str:
-    """One group with a path of runs per color.
+    """A path of runs per color, carrying the attribute itself when there is one color and in one group with it
+    otherwise: the page holds about a hundred thousand primitives, so a group fewer for each is a smaller document.
 
     When it takes fewer runs, the whole primitive is first painted in its most fragmented color, such as an
     outline, and the other colors are painted over it."""
@@ -539,17 +576,43 @@ def svg_runs(pixels: dict, attribute: str) -> str:
         layers.append((base, whole))
         del runs[base]
     layers.extend(runs.items())
+    if len(layers) == 1:
+        (color, color_runs), = layers
+        return f'<path {attribute} fill="{color}" d="{_path(color_runs)}"/>'
     body = "".join(f'<path fill="{color}" d="{_path(color_runs)}"/>' for color, color_runs in layers)
     return f"<g {attribute}>{body}</g>"
 
 
-RUN = re.compile(r"([Mm])(-?\d+) (-?\d+)h(\d+)v1h-\d+z")
+PATH_PART = re.compile(r"([Mm])(-?\d+) ?(-?\d+)|([hv])(-?\d+)|z")
 
 
 def run_pixels(path: str):
-    """The pixels of a path written by run_path or svg_runs."""
+    """The pixels of a path written by run_path or svg_runs, row by row from the left: the vertical edges a row
+    crosses give the winding that a nonzero fill paints. Each outline closes with a vertical edge to its start."""
+    crossings = {}
+
+    def edge(x, top, bottom):
+        for row in range(min(top, bottom), max(top, bottom)):
+            crossings.setdefault(row, []).append((x, 1 if bottom > top else -1))
+
     x = y = 0
-    for move, dx, dy, width in RUN.findall(path):
-        x, y = (int(dx), int(dy)) if move == "M" else (x + int(dx), y + int(dy))
-        for px in range(x, x + int(width)):
-            yield px, y
+    start = (0, 0)
+    for move, dx, dy, axis, length in PATH_PART.findall(path):
+        if move:
+            x, y = start = (int(dx), int(dy)) if move == "M" else (x + int(dx), y + int(dy))
+        elif axis == "h":
+            x += int(length)
+        elif axis == "v":
+            edge(x, y, y + int(length))
+            y += int(length)
+        else:
+            edge(x, y, start[1])
+            x, y = start
+    for row in sorted(crossings):
+        winding = 0
+        for x, step in sorted(crossings[row]):
+            if not winding:
+                left = x
+            winding += step
+            if not winding:
+                yield from ((px, row) for px in range(left, x))

@@ -37,7 +37,7 @@ export async function resetBrowserGame({scope='rooms',storage,desktopFetch=null,
    if(!removed.ok)throw Error('Cannot clear desktop speech engine files ('+removed.status+').');
   }
   await clearPetStore(indexedDB,'petz-portrait-coverage','masks',false);
-  await cacheStorage?.delete((await import('./browser-voice-engine-store.js')).BROWSER_VOICE_ENGINE_CACHE);
+  await cacheStorage?.delete((await import('../shared/browser-voice-engine-store.js')).BROWSER_VOICE_ENGINE_CACHE);
  }
  const timingKey=namespace+':neglect-timing';
  if(scope==='rooms'){

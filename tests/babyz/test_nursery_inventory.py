@@ -3,6 +3,7 @@ from hashlib import sha256
 from html.parser import HTMLParser
 import json
 from pathlib import Path
+import re
 import struct
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -24,10 +25,10 @@ from tools.babyz.nursery_browser import (global_prop_audio, held_audio, movable_
                                         saved_baby_portrait, saved_body_and_portraits, saved_body_parts, saved_toy_placements, window_audio, write_browser_preview)
 from tools.babyz.nursery_preview import centering_offset, draw_red_picture_frame, draw_resting_toys, write_preview
 from tools.babyz.rename_save import rename_saved_baby
-from tools.babyz.pose_preview import (added_ball, entry_center_overlay, entry_point, entry_pose_view, entry_trig, gaze_target_offset,
-                                      moved_pose_balls)
+from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
+                                      entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
-from tools.babyz.pose_lines import PoseLine, base_polygons, room_primitives, room_shapes
+from tools.babyz.pose_lines import PoseLine, base_polygons, room_overlay, room_primitives, room_shapes
 from tools.babyz.pose_tears import attached_position
 
 
@@ -577,6 +578,9 @@ class NurseryInventoryTests(unittest.TestCase):
                                       ("FLM", "INTERCOM_X1"): bytes([1, 0, 253, 0]) * len(labels)})[0])
         group = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom"))[0]
         self.assertEqual(group.get("transform"), "translate(450 267)")
+        # A first-fill toy takes the size, adjective 8, that the reference saved Nursery holds for it
+        # (babyz/toys.md#the-offer-test).
+        self.assertEqual(group.get("data-toy-size"), "100")
         self.assertEqual([(image.get("data-toy-frame"), image.get("x"), image.get("display"))
                           for image in group], [("OnResting", "14", None), ("OnGrabbed", "13", "none"),
                                                 ("OnDropped", "11", "none"), ("OnDropped", "12", "none")])
@@ -584,10 +588,13 @@ class NurseryInventoryTests(unittest.TestCase):
         module_path = rb"\Resource\Toyz\Intercom.toy"
         record[:len(module_path)] = module_path
         struct.pack_into("<4i", record, 0x210, 101, 80, 169, 185)
+        struct.pack_into("<i", record, 0x220 + 4 * 8, 77)
         placement = saved_toy_placements(record)["Intercom"][0]
         restored = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"],
                                                   "Intercom", placement))[0]
         self.assertEqual(restored.get("transform"), "translate(120 128)")
+        # A saved toy keeps the size its record holds.
+        self.assertEqual(restored.get("data-toy-size"), "77")
         struct.pack_into("<4i", record, 0x210, 169, 80, 101, 185)
         with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle"):
             movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Intercom",
@@ -601,7 +608,9 @@ class NurseryInventoryTests(unittest.TestCase):
         ball = ET.fromstring(movable_toy_view(self.root, 800, 600, ["#123456", "#abcdef"], "Rubber Star Ball"))[0]
         self.assertEqual(ball.get("id"), "star-ball")
         self.assertEqual(ball.get("transform"), "translate(184 267)")
-        self.assertEqual([image.get("data-toy-frame") for image in ball], ["RestingA", "GrabbedA", "DroppedA"])
+        self.assertEqual(ball.get("data-toy-size"), "41")
+        # The hand's groups, then the one rolling group the filmstrip names (babyz/toys.md#the-roll-of-the-balls).
+        self.assertEqual([image.get("data-toy-frame") for image in ball], ["RestingA", "GrabbedA", "DroppedA", "UsedA"])
         record = bytearray(736)
         path = rb"\Resource\Toyz\Rubber Star Ball.toy"
         record[:len(path)] = path
@@ -657,7 +666,8 @@ class NurseryInventoryTests(unittest.TestCase):
         with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
               patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
               patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
-              patch("tools.babyz.nursery_browser.movable_toy_view", return_value='<g id="intercom"/>') as render):
+              patch("tools.babyz.nursery_browser.movable_toy_view", return_value='<g id="intercom"/>') as render,
+              patch("tools.babyz.nursery_browser.saved_toy_bottom", return_value=0)):
             write_browser_preview(self.root, page, toy_placements=host)
             host.write_bytes(record)
             write_browser_preview(self.root, self.root / "single.html", toy_placements=host)
@@ -671,6 +681,43 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertNotIn('id="choose-picture"', html)
         self.assertNotIn("Select the red frame", html)
         self.assertNotIn('id="star-ball"', html)
+
+    def test_saved_room_draws_its_first_fill_toys_by_the_bottoms_of_their_rectangles(self):
+        # A saved Nursery's records place the resting Milk Bottle and dolls about their rectangles' midpoints and the
+        # carried Rattle and Intercom, and the page draws them by their rectangles' bottoms, the records' order deciding
+        # ties. Two records of one toy keep their own ids.
+        self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
+        (self.root / "Resource/Toyz").mkdir(parents=True, exist_ok=True)
+        (self.root / "Resource/Toyz/Rattle.toy").write_bytes(resource_pe({("TXT", "NONE"): b""})[0])
+        host = bytearray()
+        for name, session_id, rect in (("Rattle", 9, (0, 0, 20, 60)), ("Panda Bear", 6, (0, 0, 40, 100)),
+                                       ("Intercom", 2, (10, 10, 10, 40)), ("Panda Bear", 6, (0, 0, 40, 100)),
+                                       ("Milk Bottle", 5, (0, 0, 20, 50)), ("Pink Rag Doll", 4, (0, 0, 30, 80))):
+            record = bytearray(736)
+            path = f"\\Resource\\Toyz\\{name}.toy".encode("ascii")
+            record[:len(path)] = path
+            struct.pack_into("<h2x4i", record, 0x20c, session_id, *rect)
+            host += record
+        (self.root / "room.lkv").write_bytes(host)
+
+        def resting(game_dir, colors, name, center, width, height):
+            x, y = center
+            return {"name": name, "id": name.lower().replace(" ", "-"), "rect": (x - 1, y - 1, x + 1, y + 1),
+                    "origin": center, "shapes": ""}
+
+        page = self.root / "saved-toys.html"
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
+              patch("tools.babyz.nursery_browser.movable_toy_view",
+                    side_effect=lambda *args: f'<g id="{args[4]}{args[6]}"/>'),
+              patch("tools.babyz.nursery_browser.saved_toy_bottom", side_effect=lambda *args: args[3][3]),
+              patch("tools.babyz.nursery_browser.resting_3d_toy", side_effect=resting) as placed):
+            write_browser_preview(self.root, page, toy_placements=self.root / "room.lkv")
+        self.assertEqual([call.args[3] for call in placed.call_args_list], [(10, 25), (20, 50), (20, 50), (15, 40)])
+        self.assertEqual(re.findall(r'<g id="([^"]+)"', page.read_text(encoding="utf-8")),
+                         ["milk-bottle-5", "Intercom-2", "pink-rag-doll-4", "panda-bear-6", "panda-bear-6-2",
+                          "Rattle-9"])
 
     def test_duplicate_picture_frames_have_distinct_controls_and_storage_keys(self):
         self.module.write_bytes(resource_pe({("BMP", "NURSERY"): backdrop()})[0])
@@ -994,6 +1041,11 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(layered_actions(sources), {
             "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
             "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+        # The bite from the hand, action 344, comes with them when the scripts hold it.
+        actions[344] = Action(344, 1, 1, (), (1,))
+        self.assertEqual(layered_actions(sources)["hand-bite"],
+                         (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))))
+        del actions[344]
         # Another command, or a missing action, leaves all of them out.
         actions[341] = Action(341, 1, 1, (), (5,))
         self.assertEqual(layered_actions(sources), {})
@@ -1030,12 +1082,23 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual([ball_circle(g[0])[2] for g in defs[1:]], [7, 8, 8, 7])
         self.assertEqual([g.get("data-cue-mask") for g in defs[1:]], [None, str(1 << 24), None, str(1 << 24)])
         self.assertEqual(defs[-2].get("data-hit-balls"), defs[0].get("data-hit-balls"))
+        # The pose view that plays the baby in the room plays its voice from the page's script sound bank.
+        self.assertEqual(html.count('document.addEventListener("babyz-baby-voice", event => {\n  if (navigator.'
+                                    'userActivation?.hasBeenActive !== false) playFoley(heldSounds.script ?? {}, '
+                                    'event.detail);\n});'), 1)
+        # Its other soundPlay commands, the poop's farts among them, play from the same bank through its one listener,
+        # so a page that holds the pose view (the house page, the Kitchen, the Nursery, a room) plays each once.
+        self.assertEqual(html.count('document.addEventListener("babyz-script-sound", event => playFoley('
+                                    'heldSounds.script ?? {}, event.detail));'), 1)
+        self.assertEqual(html.count(SCRIPT_SOUND_LISTENER), 1)
 
     def test_baby_entry_pose_view_draws_source_frames_with_shared_bounds(self):
         self.write_entry_animation_fixture()
         html = entry_pose_view(self.root, ["#112233", "#445566"], 1, 2, 0)
         self.assertIn('id="pose-play"', html)
         self.assertIn("bindEntryPlayback(document)", html)
+        self.assertNotIn("babyz-baby-voice", html)
+        self.assertNotIn(SCRIPT_SOUND_LISTENER, html)
         svg = ET.fromstring(html[html.index("<svg"):html.index("</svg>") + 6])
         self.assertEqual(svg.get("viewBox"), "-49 -4 49 16")
         first, second = list(svg)
@@ -1123,7 +1186,7 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 3, "green")}
         shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2,
                                                   eyes={0: 1, 2: 3}, frame=7) + "</g>")
-        self.assertEqual([node.tag for node in shapes], ["g", "clipPath", "circle"] * 2)
+        self.assertEqual([node.tag for node in shapes], ["path", "clipPath", "circle"] * 2)
         for start, expected in ((0, ("1", "7", "21", "blue")), (3, ("3", "41", "47", "green"))):
             eye, clip, iris = shapes[start:start+3]
             # The iris is clipped to the eye's drawn pixels.
@@ -1217,10 +1280,10 @@ class NurseryInventoryTests(unittest.TestCase):
                 html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=level)
                 defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
                 for frame in defs:
-                    balls = [ball_circle(node)[2] for node in frame.findall("g[@data-ball]")
+                    balls = [ball_circle(node)[2] for node in frame.findall("*[@data-ball]")
                              if set(raster(node).values()) == {colors[2]}]
                     self.assertEqual(sorted(balls), radii)
-                    self.assertEqual(len(frame.findall("g[@data-line]")), int(level > 0))
+                    self.assertEqual(len(frame.findall("*[@data-line]")), int(level > 0))
         with self.assertRaisesRegex(AssetError, "multiple of ten"):
             entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, tear_level=15)
 
@@ -1237,7 +1300,7 @@ class NurseryInventoryTests(unittest.TestCase):
             defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
             self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
             for frame in defs:
-                tears = [node for node in frame.findall("g[@data-ball]") if int(node.get("data-ball")) >= 14]
+                tears = [node for node in frame.findall("*[@data-ball]") if int(node.get("data-ball")) >= 14]
                 self.assertEqual(sorted(ball_circle(node)[2] for node in tears), [2, 2, 2, 2, 3, 3])
                 self.assertEqual({color for node in tears for color in raster(node).values()}, {color})
 
@@ -1253,7 +1316,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertTrue(any(frame.get("id").startswith("held-") for frame in defs))
         for frame in defs:
             self.assertEqual(sorted(row[0] for row in json.loads(frame.get("data-hit-balls"))), [0, 3])
-            dot, = [node for node in frame.findall("g[@data-ball]") if set(raster(node).values()) == {colors[2]}]
+            dot, = [node for node in frame.findall("*[@data-ball]") if set(raster(node).values()) == {colors[2]}]
             self.assertEqual((dot.get("data-ball"), ball_circle(dot)[2]), ("3", 8))
 
     def test_attachment_size_reference_uses_current_hidden_ball_before_clamping(self):
@@ -1387,6 +1450,27 @@ class NurseryInventoryTests(unittest.TestCase):
             balls = {0: (start_z, 0, 0, 5, "a"), 1: (1, 10, 0, 5, "b")}
             primitives = room_primitives(balls, lines, before, fills, 0, 0)
             self.assertEqual([next(iter(pixels.values())) for _, pixels in primitives], expected)
+
+    def test_an_overlay_on_the_image_without_its_balls_gives_the_image_with_them(self):
+        # Ball 0 lies at the back, ball 1 before it and ball 2 in front of both. Ball 1's overlay holds only its pixels
+        # that ball 2 leaves, and laid on the image of balls 0 and 2 it gives the image of all three, as the tears of a
+        # crying baby lie on its frame (babyz/autonomous-play.md#crying-on-the-pages).
+        balls = {0: (0, 0, 0, 6, "#111111"), 1: (2, 4, 0, 4, "#222222"), 2: (4, 8, 0, 3, "#333333")}
+        image = lambda shown: raster(ET.fromstring("<g>" + room_shapes(shown, [], False, [], 0, 0) + "</g>"))
+        overlay = ET.fromstring(room_overlay(balls, {1}, [], False, [], 0, 0))
+        self.assertEqual(overlay.get("data-overlay"), "")
+        self.assertEqual(set(raster(overlay).values()), {"#222222"})
+        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)}, image(balls))
+        # A line that joins two of the balls, as the tears' lines do, belongs to the overlay too.
+        joined = {**balls, 3: (3, 8, 4, 2, "#444444")}
+        line = [PoseLine(1, 3, -2, 100, 100)]
+        overlay = ET.fromstring(room_overlay(joined, {1, 3}, line, False, [], 0, 0))
+        self.assertIn("#444444", set(raster(overlay).values()))
+        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)},
+                         raster(ET.fromstring("<g>" + room_shapes(joined, line, False, [], 0, 0) + "</g>")))
+        # A ball that a later one covers whole gives no overlay.
+        self.assertEqual(room_overlay({0: (4, 0, 0, 6, "#111111"), 1: (2, 0, 0, 2, "#222222")}, {1}, [], False, [], 0, 0),
+                         "")
 
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()

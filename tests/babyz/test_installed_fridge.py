@@ -352,7 +352,7 @@ class InstalledFridgeTests(unittest.TestCase):
                 self.assertEqual(string_1002(module).upper(), name)
                 away = frames_of(module, name + "_AWAY")
                 self.assertEqual((away[0]["name"], len(away)), ("AwayA", 4))
-        for toy, (slots, _) in FOODS.items():
+        for toy, (slots, flavor) in FOODS.items():
             module = PeFile(GAME / TOYS[toy])
             pe = pefile.PE(str(GAME / TOYS[toy]), fast_load=True)
             with self.subTest(toy=toy):
@@ -360,6 +360,8 @@ class InstalledFridgeTests(unittest.TestCase):
                 self.assertEqual(pe.get_data(0x15ff, len(CONSTRUCTOR) // 2).hex(), CONSTRUCTOR)
                 foley = BOWL_FOLEY if "Bowl" in toy else JAR_FOLEY
                 self.assertEqual(pe.get_data(0x1450, len(foley) // 2).hex(), foley)
+                # InitToyExtraCode gives a new food its flavor, adjective 7: push flavor, push 7.
+                self.assertEqual(pe.get_data(0x115d if "Bowl" in toy else 0x115e, 4).hex(), f"6a{flavor:02x}6a07")
                 # The pickup and drop slots of the foley routine, as the page's sound groups take them.
                 self.assertEqual(slots, {"pickup": range(8, 12), "drop": range(0, 8)} if "Bowl" in toy else
                                  {"pickup": range(6, 10), "drop": range(0, 6)})
@@ -389,7 +391,8 @@ class InstalledFridgeTests(unittest.TestCase):
         data = (GAME / "Resource/Keys/C Kitchen_Fridge_Cabinet.flm's Sprites.lkv").read_bytes()
         flavors = {saved[slot]["name"]: struct.unpack_from("<i", data, 736 * slot + 0x220 + 4 * 7)[0]
                    for slot, toy in FIRST_CONTENTS if toy in FOODS}
-        self.assertEqual(flavors, {toy: flavor for toy, (_, flavor) in FOODS.items()})
+        self.assertEqual(flavors, {toy: flavor for toy, (_, flavor) in FOODS.items() if toy in flavors})
+        self.assertEqual(len(flavors), 3)
 
     def test_sound_lists_name_the_door_and_food_recordings(self):
         def names(module, list_name):
@@ -405,7 +408,9 @@ class InstalledFridgeTests(unittest.TestCase):
             "close": ["ENV_FRIDGECLOSE00", "ENV_FRIDGECLOSE02", "ENV_FRIDGECLOSE13"]})
         for toy, (slots, _) in FOODS.items():
             rows = names(PeFile(GAME / TOYS[toy]), "SOUNDS_" + FILMSTRIPS[toy])
-            prefix = {"Veggies Food Bowl": "FOODBOWL3", "Banana Food Jar": "JAR1", "Carrot Food Jar": "JAR2"}[toy]
+            prefix = {"Veggies Food Bowl": "FOODBOWL3", "Banana Food Jar": "JAR1", "Carrot Food Jar": "JAR2",
+                      "Peas Food Jar": "JAR3", "Bowl of Meat With Gravy": "FOODBOWL2",
+                      "Oatmeal Food Bowl": "FOODBOWL1"}[toy]
             with self.subTest(toy=toy):
                 self.assertEqual([rows[slot] for slot in slots["pickup"]],
                                  [f"{prefix}PICK{number}" for number in range(1, 5)])

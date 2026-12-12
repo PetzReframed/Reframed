@@ -338,6 +338,12 @@ unchanged. A local packet measurement reduced 420,218,400 bytes to 237,616,300
 bytes (43.45%) with exact decompressed hashes; this is a transfer measurement,
 not an image-size or gameplay-speed benchmark.
 
+The optional Babyz page (`BABYZ_NURSERY_DIR`) is not in the image, and it brings its own gzip and brotli: the
+directory its preparer writes holds them in `http-compression/`, readable by every user. The server checks them at
+startup as above, sends the page and its text files the same way and its pictures and recordings plain
+([Compression](../babyz/README.md#compression)). A directory without them is served plain; a damaged set stops the
+start.
+
 The image retains its current engine release and up to two other most recently
 activated distinct validated releases in `/data/engine-releases`, including
 rollback activations. This lets an already open page fetch its older lazy modules

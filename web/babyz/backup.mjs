@@ -1,36 +1,48 @@
 // Back Up and Restore of what this browser keeps of Babyz (babyz/storage.md), in the container Petz 5 and Oddballz
 // back up into (../shared/browser-file-backup.js), opened and checked with the parts the games share
 // (../shared/browser-backup-core.js). The page loads this module when its Back Up or Restore button is first used
-// (storage-page.mjs); it touches no storage but the one it is given.
+// (storage-page.mjs); it touches no storage but the ones it is given.
 //
 // The archive, readable with any ZIP tool:
-// - backup.json, first: {format: "babyz-player-backup", version: 1, babies, settings}. The format is the game's mark:
-//   this Restore refuses Petz 5's and Oddballz's backups and says whose they are.
+// - backup.json, first: {format: "babyz-player-backup", version: 2, babies, settings, photos}. The format is the game's
+//   mark: this Restore refuses Petz 5's and Oddballz's backups and says whose they are.
 // - Babyz/Babies/<id>.baby: each kept baby as last saved, byte for byte, the file the original game reads. backup.json's
 //   babies list each by its id, the SHA-256 of the file, its size and the room it is in.
-// - Babyz/Settings/storage.json: the rooms' states (storage.mjs babyzRoomStateKey), [key, value] pairs in key order,
-//   named in backup.json by SHA-256, size and key count.
-// A section with nothing in it has no entry and no member.
+// - Babyz/Settings/storage.json: the rooms' states (storage.mjs babyzRoomStateKey), the Baby Books among them
+//   (book-plan.mjs), [key, value] pairs in key order, named in backup.json by SHA-256, size and key count. A book is
+//   such a name, so it needs no field of its own and a version 2 Restore that knows no books restores it.
+// - Babyz/Photos/<name>: each photo of the Picture Gallery as its file (photos.mjs), listed in photos as Petz 5's and
+//   Oddballz's backups list theirs, {id, path: "Photos\<name>", size, ctime, mtime}. A photo's gallery name and star are
+//   no part of its file and are not carried.
+// A section with nothing in it has no entry and no member. Version 1, the form before photos, is still restored.
 //
 // Restore checks the whole archive before it writes: backup.json's shape, every member against its entry (size and
-// SHA-256), every baby with the save reader's checks and every key; a member backup.json does not list refuses the
-// backup, as does one it lists that is missing. It then replaces this browser's Babyz names as one set: the backup's
-// babies, or the ones kept here when the backup has none, and the backup's room states, or the ones kept here when it
-// has none. A failed write (the browser's storage quota) puts the previous names back.
+// SHA-256), every baby with the save reader's checks, every photo with the photo store's checks and every key; a member
+// backup.json does not list refuses the backup, as does one it lists that is missing. It then adds the photos to the
+// gallery's store, each whole or not at all, a name the gallery holds already kept as it is. Last it replaces this
+// browser's Babyz names as one set: the backup's babies, or the ones kept here when the backup has none, and the
+// backup's room states, or the ones kept here when it has none. A failed write (the browser's storage quota) puts the
+// previous names back; the photos added before stay.
 import {backupArchiveFilename, createBackupArchiveWriter} from "../shared/browser-file-backup.js";
 import {GAME_BACKUP_FORMATS, GAME_BACKUP_LIST, backupDigest as digest, backupExactKeys as exactKeys, backupSettingsBytes,
   createBackupSettingsStore, openGameBackupArchive, readBackupSettingsMember} from "../shared/browser-backup-core.js";
 import {readBabySaveParts} from "./save-copy.mjs";
 import {BABYZ_ROOMS, babyRecord, babyzBabyKey, babyzRoomStateKey, babyzStorageKey, keptBabies} from "./storage.mjs";
 
-export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 1;
+export const BABYZ_BACKUP_FORMAT = GAME_BACKUP_FORMATS.babyz, BABYZ_BACKUP_VERSION = 2;
 export const BABYZ_BACKUP_SETTINGS_MEMBER = "Babyz/Settings/storage.json", BABYZ_BACKUP_SETTINGS_FORMAT = "babyz-browser-settings";
-export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: 16, babyBytes: 1048576, settingsKeys: 256, settingsBytes: 1048576});
-const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json)$/;
+// photoBytes is the photo store's own bound on a photo (browser-native-photo-storage.js BROWSER_PHOTO_MAX_BYTES).
+// settingsBytes holds the Baby Books with the rooms: two full books of long captions pass 1 MiB, and 16 MiB hold more
+// than ten full books of the longest captions.
+export const BABYZ_BACKUP_LIMITS = Object.freeze({babies: 16, babyBytes: 1048576, settingsKeys: 256, settingsBytes: 16 * 1048576,
+  photos: 256, photoBytes: 64 * 1024 * 1024});
+const MEMBER = /^(?:backup\.json|Babyz\/Babies\/[0-9a-f]{64}\.baby|Babyz\/Settings\/storage\.json|Babyz\/Photos\/[^/\\\x00-\x1f]+)$/;
 const ID = /^[0-9a-f]{64}$/;
 const babyMember = id => "Babyz/Babies/" + id + ".baby";
+const PHOTO_PATHS = "Photos\\", PHOTO_MEMBERS = "Babyz/Photos/", STORE_PHOTO_PATHS = "PetzPix\\";
 const LISTED = "Player backup files do not match its backup.json list.";
 const MALFORMED_BABIES = "Babies backup has missing or malformed entries.";
+const MALFORMED_PHOTOS = "Photo backup has missing or malformed entries.";
 const encoder = new TextEncoder();
 
 function foreign(mark) {
@@ -40,27 +52,49 @@ function foreign(mark) {
   return "This file is not a Babyz backup.";
 }
 
-// Back Up. Answers {file, babies, settings, leftOut}: the ZIP and the number of babies and room-state names it holds;
-// leftOut counts the babyz:baby: names that cannot be read, which stay in this browser as they are.
-export async function exportBabyzBackup({storage}) {
+// The photos of the gallery's store, read whole. photos: photos.mjs babyzPhotoStore, or null where the page keeps none.
+async function keptPhotos(photos) {
+  const album = photos ? await photos.open({create: false}) : null;
+  if (!album) return [];
+  try {
+    return await album.loadFiles();
+  } finally {
+    album.close();
+  }
+}
+
+// Back Up. photos: as above. Answers {file, babies, settings, photos, leftOut}: the ZIP and the number of babies,
+// room-state names and photos it holds; leftOut counts the babyz:baby: names that cannot be read, which stay in this
+// browser as they are.
+export async function exportBabyzBackup({storage, photos = null}) {
   const {babies, unreadable} = keptBabies(storage);
   const settings = createBackupSettingsStore(storage, babyzRoomStateKey).loadEntries();
-  if (!babies.length && !settings.length) throw new Error("This browser keeps nothing of Babyz to back up.");
+  const photoFiles = await keptPhotos(photos);
+  if (!babies.length && !settings.length && !photoFiles.length) throw new Error("This browser keeps nothing of Babyz to back up.");
   if (babies.length > BABYZ_BACKUP_LIMITS.babies) throw new Error("This browser keeps more babies than a backup carries.");
+  if (photoFiles.length > BABYZ_BACKUP_LIMITS.photos) throw new Error("This browser keeps more photos than a backup carries.");
   const settingBytes = settings.length ? backupSettingsBytes(BABYZ_BACKUP_SETTINGS_FORMAT, settings) : null;
+  // Restore takes no more room states than these bounds, so Back Up makes no larger backup. The Baby Books are the
+  // largest of them (book-plan.mjs).
+  if (settings.length > BABYZ_BACKUP_LIMITS.settingsKeys || settingBytes?.length > BABYZ_BACKUP_LIMITS.settingsBytes) {
+    throw new Error("The rooms and Baby Books of this browser are more than a backup carries.");
+  }
   const listed = [];
   for (const baby of babies) {
     listed.push({key: baby.id, id: await digest(baby.save), size: baby.save.length, room: baby.room});
   }
   const manifest = {format: BABYZ_BACKUP_FORMAT, version: BABYZ_BACKUP_VERSION,
     ...(listed.length ? {babies: listed} : {}),
-    ...(settingBytes ? {settings: {id: await digest(settingBytes), size: settingBytes.length, keys: settings.length}} : {})};
+    ...(settingBytes ? {settings: {id: await digest(settingBytes), size: settingBytes.length, keys: settings.length}} : {}),
+    ...(photoFiles.length ? {photos: photoFiles.map(photo => ({id: photo.id, path: PHOTO_PATHS + photo.name,
+      size: photo.bytes.length, ctime: photo.stat.ctime, mtime: photo.stat.mtime}))} : {})};
   const writer = createBackupArchiveWriter();
   writer.add(GAME_BACKUP_LIST, {bytes: encoder.encode(JSON.stringify(manifest))});
   for (const baby of babies) writer.add(babyMember(baby.id), {bytes: baby.save});
   if (settingBytes) writer.add(BABYZ_BACKUP_SETTINGS_MEMBER, {bytes: settingBytes});
+  for (const photo of photoFiles) writer.add(PHOTO_MEMBERS + photo.name, {bytes: photo.bytes});
   return {file: new File(writer.finish(), backupArchiveFilename(BABYZ_BACKUP_FORMAT), {type: "application/zip", lastModified: 0}),
-    babies: babies.length, settings: settings.length, leftOut: unreadable};
+    babies: babies.length, settings: settings.length, photos: photoFiles.length, leftOut: unreadable};
 }
 
 // backup.json's babies, checked for their shape alone.
@@ -76,28 +110,55 @@ function listedBabies(list) {
   return list;
 }
 
-// Restore. Answers {babies, settings}: the number of babies and room-state names it wrote from the backup.
-export async function restoreBabyzBackup({file, storage}) {
+// backup.json's photos, checked for their shape alone; each with the member that holds it. The photo store checks the
+// names and the files (browserPhotoBackupEntries).
+function listedPhotos(list) {
+  if (!Array.isArray(list) || !list.length || list.length > BABYZ_BACKUP_LIMITS.photos) throw new Error(MALFORMED_PHOTOS);
+  return list.map(entry => {
+    const name = typeof entry?.path === "string" && entry.path.startsWith(PHOTO_PATHS) ? entry.path.slice(PHOTO_PATHS.length) : "";
+    if (!exactKeys(entry, ["id", "path", "size", "ctime", "mtime"]) || !name || /[\\/]/.test(name) || !ID.test(entry.id) ||
+        !Number.isSafeInteger(entry.size) || entry.size < 1 || entry.size > BABYZ_BACKUP_LIMITS.photoBytes) throw new Error(MALFORMED_PHOTOS);
+    return {entry, member: PHOTO_MEMBERS + name};
+  });
+}
+
+// Restore. photos: as for Back Up; its store is made only when the backup has a photo to add. Answers {babies,
+// settings, photos}: the number of babies and room-state names it wrote from the backup and of photos it added.
+export async function restoreBabyzBackup({file, storage, photos = null}) {
   const {manifest: listed, members} = await openGameBackupArchive(file, MEMBER, foreign);
   const manifest = listed ?? {}, withBabies = Object.hasOwn(manifest, "babies"), withSettings = Object.hasOwn(manifest, "settings");
+  const withPhotos = Object.hasOwn(manifest, "photos");
   if (Number.isSafeInteger(manifest.version) && manifest.version > BABYZ_BACKUP_VERSION) {
     throw new Error("This backup was made by a newer Babyz page than this one. Update the page, then restore again.");
   }
-  if (!exactKeys(manifest, ["format", "version", ...(withBabies ? ["babies"] : []), ...(withSettings ? ["settings"] : [])]) ||
-      manifest.version !== BABYZ_BACKUP_VERSION) throw new Error("This file is not a supported Babyz backup.");
-  if (!withBabies && !withSettings) throw new Error("This backup holds no baby and no room.");
+  if (!exactKeys(manifest, ["format", "version", ...(withBabies ? ["babies"] : []), ...(withSettings ? ["settings"] : []),
+    ...(withPhotos ? ["photos"] : [])]) || ![1, BABYZ_BACKUP_VERSION].includes(manifest.version) ||
+      withPhotos && manifest.version === 1) throw new Error("This file is not a supported Babyz backup.");
+  if (!withBabies && !withSettings && !withPhotos) throw new Error("This backup holds no baby, no room and no photo.");
   const entries = withBabies ? listedBabies(manifest.babies) : [];
-  const expected = [...entries.map(entry => babyMember(entry.key)), ...(withSettings ? [BABYZ_BACKUP_SETTINGS_MEMBER] : [])];
+  const photoList = withPhotos ? listedPhotos(manifest.photos) : [];
+  const expected = [...entries.map(entry => babyMember(entry.key)), ...(withSettings ? [BABYZ_BACKUP_SETTINGS_MEMBER] : []),
+    ...photoList.map(photo => photo.member)];
   if (expected.length !== members.size || expected.some(member => !members.has(member))) throw new Error(LISTED);
-  // Every member is small: each is read now, with its SHA-256.
-  const ids = new Map(), bytesOf = new Map();
-  for (const [member, found] of members) {
-    const limit = member === BABYZ_BACKUP_SETTINGS_MEMBER ? BABYZ_BACKUP_LIMITS.settingsBytes : BABYZ_BACKUP_LIMITS.babyBytes;
-    if (found.size > limit) throw new Error("This backup holds more than a Babyz page keeps.");
-    const bytes = await found.read();
-    bytesOf.set(member, bytes);
-    ids.set(member, await digest(bytes));
+  if (photoList.length && !photos) {
+    throw new Error("This backup has photos, which this page cannot keep. Open the page from the game's server, then restore again.");
   }
+  // Every member is read now, with its SHA-256: a baby and the settings are small, and a photo is within the photo
+  // store's own bound.
+  const ids = new Map(), bytesOf = new Map(), files = new Map();
+  for (const [member, found] of members) {
+    const limit = member === BABYZ_BACKUP_SETTINGS_MEMBER ? BABYZ_BACKUP_LIMITS.settingsBytes :
+      member.startsWith(PHOTO_MEMBERS) ? BABYZ_BACKUP_LIMITS.photoBytes : BABYZ_BACKUP_LIMITS.babyBytes;
+    if (found.size > limit) throw new Error("This backup holds more than a Babyz page keeps.");
+    const bytes = await found.read(), id = await digest(bytes);
+    bytesOf.set(member, bytes);
+    ids.set(member, id);
+    files.set(id, bytes);
+  }
+  if (photoList.some(({entry, member}) => ids.get(member) !== entry.id)) throw new Error(LISTED);
+  // The photo store's own checks, in the paths below C:\Petz its entries name.
+  const photoEntries = photoList.length ? await photos.entries(photoList.map(({entry}) =>
+    ({...entry, path: STORE_PHOTO_PATHS + entry.path.slice(PHOTO_PATHS.length)})), files) : [];
   const babies = withBabies ? entries.map(entry => {
     const member = babyMember(entry.key), save = bytesOf.get(member);
     if (save.length !== entry.size || ids.get(member) !== entry.id) throw new Error(LISTED);
@@ -111,11 +172,21 @@ export async function restoreBabyzBackup({file, storage}) {
   const settings = withSettings ? readBackupSettingsMember(manifest.settings, bytesOf.get(BABYZ_BACKUP_SETTINGS_MEMBER),
     ids.get(BABYZ_BACKUP_SETTINGS_MEMBER), {format: BABYZ_BACKUP_SETTINGS_FORMAT, accepts: babyzRoomStateKey}) : null;
   if (settings && settings.length > BABYZ_BACKUP_LIMITS.settingsKeys) throw new Error("Settings backup holds more than this game keeps.");
-  // Nothing was written so far. The Babyz names are now replaced as one set.
+  // Nothing was written so far. The photos are added first, in one transaction of their store.
+  let added = 0;
+  if (photoEntries.length) {
+    const album = await photos.open({create: true});
+    try {
+      added = (await album.restoreFiles(photoEntries)).imported;
+    } finally {
+      album.close();
+    }
+  }
+  // The Babyz names are now replaced as one set.
   const store = createBackupSettingsStore(storage, babyzStorageKey);
   const current = store.loadEntries();
   store.restoreEntries([
     ...(babies ? babies.map(baby => [babyzBabyKey(baby.id), babyRecord(baby)]) : current.filter(([key]) => !babyzRoomStateKey(key))),
     ...(settings ?? current.filter(([key]) => babyzRoomStateKey(key)))]);
-  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0};
+  return {babies: babies?.length ?? 0, settings: settings?.length ?? 0, photos: added};
 }

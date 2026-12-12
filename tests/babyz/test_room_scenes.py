@@ -13,6 +13,7 @@ from tests.babyz.test_kitchen_scene import filmstrip, module
 from tests.babyz.test_nursery_props import DOLL, bitmap, doll_skeleton
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture as script_fixture
+from tools.babyz.changing_table import table_attribute
 from tools.babyz.kitchen_preview import draw_layers
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, resting_3d_toy
 from tools.babyz.room_browser import write_room_page
@@ -176,16 +177,27 @@ class RoomSceneTests(unittest.TestCase):
                 left, top, right, bottom = resting_3d_toy(self.root, COLORS, toy, point, 1024, 768)["rect"]
                 self.assertLessEqual(max(abs((left + right) / 2 - point[0]), abs((top + bottom) / 2 - point[1])), 1)
 
+    def test_the_clothes_closet_scene_names_the_changing_table_only_with_its_frames(self):
+        # Area_ClothesCloset::RealInitArea's ledge: its bounds and its sit point (babyz/rooms.md).
+        pose = '<section><g id="table-drop-0"></g></section>'
+        self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187"')
+        self.assertEqual(table_attribute("Clothes Closet", '<section><g id="crib-sit-0"></g></section>'), "")
+        self.assertEqual(table_attribute("Back Yard", pose), "")
+
     def test_page_places_the_baby_on_the_room_floor_and_keeps_it_in_that_room(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
         self.room("Back Yard", {"BACKYARD_DINO": (("Dino", (2, 2, 6, 6), 9),)},
                   {("BMP", "BACKYARD"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "BACKYARD"): surface})
         page = self.root / "back-yard.html"
         site = self.root / "back-yard"
-        with patch("tools.babyz.room_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+        with patch("tools.babyz.room_browser.entry_pose_view",
+                   return_value='<section id="pose"></section>') as pose_view:
             write_room_page(self.root, "Back Yard", page)
             write_room_page(self.root, "Back Yard", site, hosted=True)
         html = page.read_text(encoding="utf-8")
+        # Only the Clothes Closet's pose view holds the changing table.
+        self.assertFalse(pose_view.call_args.kwargs["table"])
+        self.assertIn('<div class="scene" data-room="Back Yard">', html)
         self.assertIn("<title>Babyz Back Yard</title>", html)
         self.assertIn("<h1>Back Yard</h1>", html)
         self.assertIn("in the smaller window layout", html)

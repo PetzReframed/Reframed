@@ -10,6 +10,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap
 from server.petz.ui_assets import sprite_png
+from tools.babyz.baby_book import book_artwork, photo_palette
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_fridge import bounds, frames_of
@@ -22,6 +23,7 @@ from tools.babyz.nursery_preview import draw_frame, named_frame
 from tools.babyz.page_modules import HOUSE_MODULE, HOUSE_MODULES, module_script
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS
+from tools.babyz.voice_words import voice_words
 
 BAR_FILMSTRIP, HOUSE_FILMSTRIP = "BBAR_X1", "HOUSENAV"
 # Oberon::InitOberon starts in the room the game was left in, kept under "Oberon's Area", and otherwise in the
@@ -45,6 +47,25 @@ HOUSE_TILE = 32
 # Sprite_BBar_X1::FixRects gives each button of the bar a 35-pixel square (VA 0x651e6b and the three other
 # orientations' blocks).
 NAV_BUTTON = 35
+# The constructor's offsets from the bar's top-left of the camera button, the bar's third, for the upright bar and the
+# other (VA 0x6511eb, 0x6511f8, 0x650f2d, 0x650f3a), where draw_button_bar draws its Pic_<orientation>_L and _D frames
+# without a shift for the pressed one (the fields at 0x464c, VA 0x650cbd-0x650e9e).
+CAMERA_BUTTON = {"TL": (17, 12), "LL": (13, 43)}
+# The camera's shutter, foley sound 15 of the hand, which the global sound list plays as its sound 62, camera.wav
+# (AlpoSprite::PlayFoleySound, VA 0x643791).
+CAMERA_SOUND = 62
+# The constructor's offsets from the bar's top-left of the microphone button, the bar's sixth, and of the level meter,
+# its seventh, for the upright bar and the other (VA 0x650ba7, the fields at 0x45bc and 0x45e0). FixRects gives the
+# button the bar's 35-pixel square there (VA 0x651bca).
+MIC_BUTTON = {"TL": (17, 187), "LL": (188, 45)}
+MIC_METER = {"TL": (23, 180), "LL": (179, 52)}
+# draw_button_bar draws the meter's Vert frames on a bar of orientation 1 or 3, LL among them, and its Horz frames on
+# the others (VA 0x65729b and the eight cases of the table at VA 0x657fe1).
+METER_FRAMES = {"TL": "Horz", "LL": "Vert"}
+VOICE_MODULE = Path(__file__).resolve().parents[2] / "web/babyz/voice.mjs"
+VOICE_LINE = ('<p id="babyz-voice" hidden>Press the microphone on the bar and talk to the baby. '
+              '<button type="button" id="babyz-voice-options">Voice Rec…</button> '
+              '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
 INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
                 "there. The baby comes along.")
 
@@ -139,8 +160,10 @@ def rect_text(rect: tuple[int, int, int, int]) -> str:
     return ",".join(map(str, rect))
 
 
-def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str) -> tuple[str, dict]:
-    """The button bar with its House Navigation button and the house it opens, and their sounds."""
+def house_controls(game_dir: Path, colors: list[str], width: int, height: int, language: str,
+                   voice: bool = False) -> tuple[str, dict]:
+    """The button bar with its House Navigation button and the house it opens, and their sounds. With `voice` the bar
+    also holds the microphone button and its level meter, hidden until voice.mjs finds that the engine can run."""
     library = PeFile(game_dir / "Resource/BabyzRez.dll")
     bar_frames, house_frames = frames_of(library, BAR_FILMSTRIP), frames_of(library, HOUSE_FILMSTRIP)
     layout = house_layout(bar_frames, house_frames, width, height)
@@ -163,11 +186,34 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     orientation, (px, py) = layout["orientation"], layout["pressed"]
     lit = image(bar_frame("Nav_" + orientation + "_L"), nav[0], nav[1], bar, ' data-bar-state="1" hidden')
     held = image(bar_frame("Nav_" + orientation + "_D"), nav[0] + px, nav[1] + py, bar, ' data-bar-state="2" hidden')
+    # The camera button, the third in the bar's table, lights and shows pressed the same way, drawn before the Nav
+    # button, the fourth. It is hidden until camera.mjs finds that the page keeps photos.
+    cx, cy = CAMERA_BUTTON[orientation]
+    camera_rect = (bar[0] + cx, bar[1] + cy, bar[0] + cx + NAV_BUTTON, bar[1] + cy + NAV_BUTTON)
+    camera = "".join(image(bar_frame(f"Pic_{orientation}_{letter}"), camera_rect[0], camera_rect[1], bar,
+                           f' data-camera-state="{state}" hidden')
+                     for letter, state in (("L", 1), ("D", 2)))
+    camera += (f'<button type="button" id="house-camera-button" aria-label="Camera" aria-controls="babyz-camera" '
+               f'data-rect="{rect_text(camera_rect)}" style="{placed(camera_rect, bar)}" hidden></button>')
+    microphone = ""
+    if voice:
+        # draw_button_bar draws Mic_<corner>_L for a lit button, or a microphone that is on, and Mic_<corner>_D for a
+        # pressed one, the latter without the Nav button's shift, then the meter's frame of the step (VA 0x656414).
+        mx, my = MIC_BUTTON[orientation]
+        mic = (bar[0] + mx, bar[1] + my, bar[0] + mx + NAV_BUTTON, bar[1] + my + NAV_BUTTON)
+        meter_x, meter_y = bar[0] + MIC_METER[orientation][0], bar[1] + MIC_METER[orientation][1]
+        microphone = "".join(image(bar_frame(f"Mic_{orientation}_{letter}"), mic[0], mic[1], bar,
+                                   f' data-mic-state="{state}" hidden')
+                             for letter, state in (("L", "lit"), ("D", "pressed")))
+        microphone += "".join(image(bar_frame(f"{METER_FRAMES[orientation]}_{step}"), meter_x, meter_y, bar,
+                                    f' data-mic-level="{step}" hidden') for step in range(1, 9))
+        microphone += (f'<button type="button" id="babyz-mic-button" aria-label="Microphone" aria-pressed="false" '
+                       f'data-rect="{rect_text(mic)}" style="{placed(mic, bar)}" hidden></button>')
     bar_html = (f'<div class="house-bar" style="{placed(bar, (0, 0, width, height))}">'
                 f'<img style="inset:0;width:100%;height:100%" src="{frame_source(bar_frame(orientation), colors)}" '
-                f'alt="">{lit}{held}<button type="button" id="house-nav-button" aria-label="House Navigation" '
+                f'alt="">{camera}{lit}{held}<button type="button" id="house-nav-button" aria-label="House Navigation" '
                 f'aria-expanded="false" aria-controls="house-nav" data-rect="{rect_text(nav)}" '
-                f'style="{placed(nav, bar)}"></button></div>')
+                f'style="{placed(nav, bar)}"></button>{microphone}</div>')
     images, buttons = [], []
     for (room, rect), (_, _, size, lit_frame, pressed_frame, label) in zip(layout["buttons"], HOUSE_BUTTONS, strict=True):
         # The house's Draw gives each frame its button's rectangle (VA 0x6702b8), so of a larger frame, the Back Yard's
@@ -185,10 +231,12 @@ def house_controls(game_dir: Path, colors: list[str], width: int, height: int, l
     controls = (f'<div class="house-controls" id="house-controls" hidden data-size="{width},{height}" '
                 f'data-first-room="{FIRST_ROOM}">{bar_html}{house_html}</div>')
     # The bar's and the house's handlers play slot 0 of their sound lists (AlpoSprite::PlaySoundIndex through slot
-    # +0x380 at VA 0x652d8d and 0x66b665).
+    # +0x380 at VA 0x652d8d and 0x66b665). The camera plays its shutter.
     waves = game_dir / "Resource/BabyzSnd.dll"
-    sounds = {key: sound_bank(library, PeFile(waves), language, name, {"press": [0]}) if waves.is_file() else {}
-              for key, name in (("bar", "SOUNDS_BBAR_X1"), ("house", "SOUNDS_HOUSENAV"))}
+    sounds = {key: sound_bank(library, PeFile(waves), language, name, actions) if waves.is_file() else {}
+              for key, name, actions in (("bar", "SOUNDS_BBAR_X1", {"press": [0]}),
+                                         ("house", "SOUNDS_HOUSENAV", {"press": [0]}),
+                                         ("camera", "SOUNDS_GLOBAL", {"shutter": [CAMERA_SOUND]}))}
     return controls, sounds
 
 
@@ -200,17 +248,19 @@ def house_baby(scene: str) -> str:
     return scene.replace(marker, '<use data-house-baby="" display="none" ')
 
 
-def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None) -> None:
+def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, saved_baby: Path | None = None,
+                     songs: Path | None = None, voice: bool = False) -> None:
     """The seven rooms in the layout the backdrop's shell takes, each as its own page prepares it, with one baby,
-    one pose view and one set of storage controls."""
+    one pose view and one set of storage controls. With `songs` the Family Room plays its records. With `voice` the
+    page carries the game's voice words (voice_words.py)."""
     rooms = []
-    # The Kitchen comes first: its pose view also holds the high chair's frames and the Nursery's crib's, and every
-    # room shows that one.
+    # The Kitchen comes first: its pose view also holds the high chair's frames, the Nursery's crib's and the Clothes
+    # Closet's changing table's, and every room shows that one.
     write_kitchen_page(game_dir, None, saved_baby=saved_baby, house=rooms, crib=True)
     pose_view, held_sounds = rooms[0].pose_view, rooms[0].held_sounds
     write_browser_preview(game_dir, None, play_nursery=True, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
     for room in ROOMS:
-        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view)
+        write_room_page(game_dir, room, None, saved_baby=saved_baby, house=rooms, pose_view=pose_view, songs=songs)
     parts = {entry.parts.room: entry.parts for entry in rooms}
     sizes = {part.size for part in parts.values()}
     if len(sizes) != 1:
@@ -219,7 +269,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     nursery = PeFile(game_dir / NURSERY_MODULE)
     colors = indexed_bitmap(nursery.get("BMP", "NURSERY"))[3]
     language = next(r.language for r in nursery.resources if (r.kind, r.name) == ("BMP", "NURSERY"))
-    controls, sounds = house_controls(game_dir, colors, width, height, language)
+    controls, sounds = house_controls(game_dir, colors, width, height, language, voice)
     save = baby_name = None
     portraits = ()
     if saved_baby is not None:
@@ -238,13 +288,18 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     # The travel's module comes before the storage's, so that the storage keeps the baby in the room the player starts
     # in, and the pose view's module binds the baby in every room before the rooms' own modules.
     rooms_html = "\n".join(sections)
-    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}
+    main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
 {controls}<output id="baby-touch" aria-live="polite"></output>{pose_view}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     lines = "\n".join(part.lines for part in order if part.lines)
+    voice_data = ""
+    if voice:
+        # The words are data the page reads, so no "<" of theirs may end the element early.
+        words = json.dumps(voice_words(game_dir)).replace("<", "\\u003c")
+        voice_data = f'<script type="application/json" id="babyz-voice-words">{words}</script>'
     tail = f"""{data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
-<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>
+<script type="application/json" id="house-audio">{json.dumps(sounds)}</script>{voice_data}
 <script>
 {play_foley("Babyz")}
 const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);
@@ -253,9 +308,13 @@ document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.sc
 const houseSounds = JSON.parse(document.getElementById("house-audio").textContent);
 document.addEventListener("babyz-house-bar-press", () => playFoley(houseSounds.bar, "press", 0));
 document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));
+document.addEventListener("babyz-camera-shutter", () => playFoley(houseSounds.camera, "shutter", 0));
 {lines}
 </script>{scripts}"""
-    page = room_page("Babyz House", width, main, tail, HOUSE_MODULES)
+    # The voice module comes last: it binds the bar that the travel has put into the room.
+    if voice:
+        tail += module_script(VOICE_MODULE)
+    page = room_page("Babyz House", width, main, tail, (*HOUSE_MODULES, VOICE_MODULE) if voice else HOUSE_MODULES)
     if hosted:
         write_hosted_nursery(page, output)
     else:
@@ -270,11 +329,17 @@ def main() -> None:
                         help="Prepare a static HTTP directory with separately cacheable resources")
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
     parser.add_argument("--saved-baby", type=Path, help="Open the house with the name, appearance and child script of a local .baby")
+    parser.add_argument("--songs", type=Path,
+                        help="Play the Family Room's records with the songs tools/babyz/render_songs.mjs rendered here")
+    parser.add_argument("--voice", action="store_true",
+                        help="Carry the game's voice words, its global list and the toys' lists, in the page and put "
+                             "the microphone on the bar")
     args = parser.parse_args()
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
-        write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby)
+        write_house_page(args.game_dir, args.output, hosted=args.hosted, saved_baby=args.saved_baby, songs=args.songs,
+                         voice=args.voice)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

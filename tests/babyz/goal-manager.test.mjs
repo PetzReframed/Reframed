@@ -1,0 +1,285 @@
+// The baby's goal manager (createGoalManager in web/babyz/entry-playback.mjs): GoalManager's slots, AddGoal's rules,
+// UpdateGoals and the plans' steps, on a page that records what the plans ask of it (babyz/autonomous-play.md).
+import assert from "node:assert/strict";
+import test from "node:test";
+import {createGoalManager} from "../../web/babyz/entry-playback.mjs";
+
+// The page the manager drives: its shell count of updates, the goals its draw adds in turn, the words its generator
+// gives, and the calls the plans make.
+function page({asleep = false, fails = () => false, words = []} = {}) {
+  let frames = 0;
+  const calls = [];
+  const record = name => (...args) => { calls.push([name, ...args]); };
+  return {
+    calls, next: [], words,
+    tick(count = 1) { frames += count; },
+    frames: () => frames,
+    asleep: () => asleep,
+    random() {
+      assert.ok(words.length, "unexpected random draw");
+      return words.shift();
+    },
+    started: record("started"),
+    generate(manager) {
+      calls.push(["generate"]);
+      const goal = this.next.shift();
+      if (goal) manager.addGoal(goal);
+    },
+    playScript: record("playScript"), lookAround: record("lookAround"), highchair: record("highchair"),
+    inCrib: record("inCrib"), sleep: record("sleep"), reach: record("reach"), vocalize: record("vocalize"),
+    lookAtRandomPoint: record("lookAtRandomPoint"), lookAtUser: record("lookAtUser"),
+    lookAtUserEarCock: record("lookAtUserEarCock"),
+    reachFails(toy, seconds) {
+      calls.push(["reachFails", toy, seconds]);
+      return fails(seconds);
+    },
+  };
+}
+const goalsOf = manager => manager.slots.filter(slot => slot.id !== -1)
+  .map(({id, priority, status}) => [id, priority, status]);
+
+test("an empty manager draws a goal, whose plan starts its first action in the same update", () => {
+  // Babble's first Execute draws its phoneme, word 28 phoneme 7. The next update draws the 5 percent vocalization,
+  // which word 20, a 5, fails.
+  const view = page({words: [28, 20]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 0, priority: 75});
+  goals.update();
+  // Babble's step 0 goes to step 4, which plays action 2, and the step runs on in phase 1.
+  assert.deepEqual(view.calls, [["generate"], ["started", "babble"], ["playScript", 2]]);
+  const {id, status, ends, plan} = goals.active();
+  assert.deepEqual([id, status, ends, plan.id, plan.step, plan.status, plan.phoneme], [0, 1, true, 0, 5, 1, 7]);
+  view.calls.length = 0;
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  assert.deepEqual(view.words, []);
+});
+
+test("Babble plays action 2 again until it has run 5 seconds and a 10 percent draw lets it go on", () => {
+  const view = page({words: [28]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 0, priority: 75});
+  goals.update();
+  view.calls.length = 0;
+  // Within 5 seconds the end of the action plays it again without a draw.
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 2]]);
+  // 5 seconds of 14 updates in, the update draws the vocalization and the look, both failed by word 20.
+  view.tick(70);
+  view.words.push(20, 20);
+  goals.update();
+  // Word 356, an 89, is below 90 and plays the action again. Word 360, a 90, lets the plan go on to step 8, which
+  // succeeds, and the next update draws no goal.
+  view.words.push(356);
+  goals.setPlanStepStatus(3);
+  view.words.push(360);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 2], ["playScript", 2], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("Babble vocalizes at 5 percent once its wait has run out and looks at 5 percent more than 2 seconds apart", () => {
+  const view = page({words: [28]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 0, priority: 75});
+  goals.update();
+  view.calls.length = 0;
+  // Word 16, a 4, vocalizes the phoneme, and the next 27 updates draw nothing.
+  view.tick();
+  view.words.push(16);
+  goals.update();
+  for (let update = 0; update < 27; update++) {
+    view.tick();
+    goals.update();
+  }
+  assert.deepEqual(view.calls, [["vocalize", 7]]);
+  // At update 29 the wait has run out. At update 42, the third second, the look's draw follows the vocalization's.
+  view.tick();
+  view.words.push(20);
+  goals.update();
+  for (let update = 30; update < 42; update++) {
+    view.tick();
+    view.words.push(20);
+    goals.update();
+  }
+  view.tick();
+  // Word 0 looks, and word 36, a 9, looks at a random point.
+  view.words.push(20, 0, 36);
+  goals.update();
+  // In the sixth second word 40, a 10, and word 196, a 49, look at the user, and in the ninth word 200, a 50, with an
+  // ear cocked.
+  view.tick(42);
+  view.words.push(20, 0, 40, 196);
+  goals.update();
+  view.tick(42);
+  view.words.push(20, 0, 40, 200);
+  goals.update();
+  assert.deepEqual(view.calls.slice(1), [["lookAtRandomPoint"], ["lookAtUser"], ["lookAtUserEarCock"]]);
+  assert.deepEqual(view.words, []);
+});
+
+test("LookAroundAtToys and the idle goal start action 2 and action 10", () => {
+  for (const [goal, calls] of [[17, [["started", "lookAroundAtToys"], ["lookAround", 2]]],
+                               [14, [["started", "idle"], ["playScript", 10]]]]) {
+    const view = page();
+    const goals = createGoalManager(view);
+    goals.addGoal({id: goal, priority: 75});
+    goals.update();
+    assert.deepEqual(view.calls, calls);
+  }
+});
+
+test("LookAroundAtToys and the idle goal succeed when their state ends the step, and the next goal is drawn", () => {
+  for (const goal of [17, 14]) {
+    const view = page();
+    const goals = createGoalManager(view);
+    goals.addGoal({id: goal, priority: 75});
+    goals.update();
+    view.calls.length = 0;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [["generate"]]);
+    assert.equal(goals.active().id, -1);
+  }
+});
+
+test("a landing deletes the goal its Execute marked and draws the next at once", () => {
+  const view = page();
+  const goals = createGoalManager(view);
+  goals.begin(8, 99);
+  assert.deepEqual(goalsOf(goals), [[8, 99, 1]]);
+  // The held state turns goal processing off, and the goals wait.
+  goals.held();
+  view.next.push({id: 17, priority: 75});
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  goals.resumeAfterHeld(true);
+  assert.deepEqual(view.calls, [["generate"], ["started", "lookAroundAtToys"], ["lookAround", 2]]);
+  assert.deepEqual(goalsOf(goals), [[17, 75, 1]]);
+});
+
+test("the crib's goal replaces the active one, and lifting the baby from the crib deletes it", () => {
+  // Word 0 is the phoneme of the Babble drawn at the end.
+  const view = page({words: [0]});
+  const goals = createGoalManager(view);
+  goals.begin(8, 99);
+  goals.held();
+  goals.addGoal({id: 15, priority: 100});
+  assert.deepEqual(goalsOf(goals), [[15, 100, 0]]);
+  goals.resumeAfterHeld(true);
+  assert.deepEqual(view.calls, [["started", "inCrib"], ["inCrib"]]);
+  // Lifted, the baby has no goal left. The landing resumes the planner, and only the next update draws a goal.
+  goals.held();
+  assert.deepEqual(goalsOf(goals), []);
+  view.calls.length = 0;
+  view.next.push({id: 0, priority: 75});
+  goals.resumeAfterHeld(true);
+  assert.deepEqual(view.calls, []);
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"], ["started", "babble"], ["playScript", 2]]);
+});
+
+test("the high chair's goal starts its state and goes when the baby is lifted", () => {
+  const view = page();
+  const goals = createGoalManager(view);
+  goals.held();
+  goals.addGoal({id: 12, priority: 100});
+  goals.resumeAfterHeld(true);
+  assert.deepEqual(view.calls, [["started", "highchair"], ["highchair"]]);
+  goals.held();
+  assert.equal(goals.active().id, -1);
+});
+
+test("AddGoal places a goal by priority, refuses repeats and priority 0, and trims goals at 50", () => {
+  const goals = createGoalManager(page());
+  goals.addGoal({id: 14, priority: 75});
+  // Below 98 a goal goes after those of its priority and before the first lower one.
+  goals.addGoal({id: 0, priority: 75});
+  goals.addGoal({id: 17, priority: 80});
+  assert.deepEqual(goalsOf(goals), [[17, 80, 0], [14, 75, 0], [0, 75, 0]]);
+  // The same goal at the same or a lower priority is refused. At a higher one the old goal goes.
+  goals.addGoal({id: 14, priority: 75});
+  goals.addGoal({id: 14, priority: 90});
+  assert.deepEqual(goalsOf(goals), [[14, 90, 0], [17, 80, 0], [0, 75, 0]]);
+  goals.addGoal({id: 9, priority: 0});
+  // From 98 a goal goes before one of its own priority. Another sprite makes another goal.
+  goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+  goals.addGoal({id: 26, priority: 99, sprite: "rattle"});
+  assert.deepEqual(goalsOf(goals).map(([id, priority]) => [id, priority]),
+                   [[26, 99], [26, 99], [14, 90], [17, 80], [0, 75]]);
+  assert.equal(goals.active().sprite, "rattle");
+  // TrimGoals(50, 2) keeps two goals of priority 50 after slot 0 and deletes the first.
+  for (const id of [1, 2, 3]) goals.addGoal({id, priority: 50});
+  assert.deepEqual(goalsOf(goals).slice(-2).map(([id]) => id), [2, 3]);
+});
+
+test("an asleep baby takes only priority 100 or goal 9, or a goal into an empty manager", () => {
+  const goals = createGoalManager(page({asleep: true}));
+  goals.addGoal({id: 14, priority: 75});
+  goals.addGoal({id: 0, priority: 99});
+  goals.addGoal({id: 15, priority: 100});
+  goals.addGoal({id: 9, priority: 99});
+  assert.deepEqual(goalsOf(goals).map(([id]) => id), [15, 9, 14]);
+});
+
+test("a running goal a higher one displaces waits with status 2 and resumes when that goal ends", () => {
+  const view = page();
+  const goals = createGoalManager(view);
+  // Goal 40 has no plan on the page, and its Execute leaves byte 0x15c clear.
+  goals.addGoal({id: 40, priority: 60});
+  goals.update();
+  // UpdateGoals returns an active goal at priority 60 to 75.
+  assert.deepEqual(goalsOf(goals), [[40, 75, 1]]);
+  goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+  assert.deepEqual(goalsOf(goals), [[26, 99, 0], [40, 75, 2]]);
+  goals.update();
+  assert.deepEqual(view.calls, [["reach", "ball"]]);
+  goals.planFailure();
+  assert.deepEqual(goalsOf(goals), [[40, 75, 1]]);
+  assert.deepEqual(view.calls, [["reach", "ball"]]);
+});
+
+test("plan 29 checks the reach from the next update and fails after more than 10 seconds of 14 updates", () => {
+  const view = page({fails: seconds => seconds > 10, words: [0]});
+  const goals = createGoalManager(view);
+  goals.deleteAll(-1);
+  goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+  goals.update();
+  view.tick();
+  goals.update();
+  view.tick(152);
+  goals.update();
+  assert.deepEqual(view.calls, [["reach", "ball"], ["reachFails", "ball", 0], ["reachFails", "ball", 10]]);
+  // The 154th update after the start is the 11th second: goal 26 ends, and the next goal is drawn at once.
+  view.next.push({id: 0, priority: 75});
+  view.tick();
+  goals.update();
+  assert.deepEqual(view.calls.slice(3), [["reachFails", "ball", 11], ["generate"], ["started", "babble"],
+                                        ["playScript", 2]]);
+});
+
+test("a fumble's status 4 fails the reach, and the next goal is drawn at once", () => {
+  const view = page();
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 26, priority: 99, sprite: "ball"});
+  goals.update();
+  view.next.push({id: 14, priority: 75});
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls, [["reach", "ball"], ["generate"], ["started", "idle"], ["playScript", 10]]);
+});
+
+test("the floor sleep's plan succeeds when its state ends step 0, and the next goal is drawn at once", () => {
+  const view = page({words: [0]});
+  const goals = createGoalManager(view);
+  goals.begin(8, 99);
+  goals.held();
+  goals.deleteAll(-1);
+  goals.addGoal({id: 32, priority: 99});
+  goals.resumeAfterHeld(true);
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "sleep"], ["sleep"]]);
+  view.next.push({id: 0, priority: 75});
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["generate"], ["started", "babble"], ["playScript", 2]]);
+  assert.deepEqual(goalsOf(goals), [[0, 75, 1]]);
+});

@@ -176,7 +176,7 @@ test('build-only transforms resolve crash-store imports and version the optional
  await fs.writeFile(path.join(web,'browser-crash-attachments.js'),"export async function open(module){return import(module);}");
  const names=['pet','playscene','photo','upload'];
  for(const name of names)await fs.writeFile(path.join(web,'browser-native-'+name+'-storage.js'),'export const storage=true;');
- await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/petz/browser-voice-capture-worklet.js');return new view.Worker('/petz/browser-voice-recognizer-worker.js',{type:'module'});}");
+ await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js');return new view.Worker('/shared/browser-voice-recognizer-worker.js',{type:'module'});}");
  const result=await buildWebRelease({webRoot:web,outRoot:path.join(root,'out')});
  assert.deepEqual(result.transformed,['browser-crash-attachments.js','browser-voice-capture.js']);
  assert.match(await fs.readFile(path.join(web,'browser-crash-attachments.js'),'utf8'),/import\(module\)/);

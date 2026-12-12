@@ -7,6 +7,7 @@ installation.
 """
 from html.parser import HTMLParser
 import json
+import math
 import os
 from pathlib import Path, PureWindowsPath
 import re
@@ -18,9 +19,10 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
-from server.petz.scp import Expression, ScpFile, command_table
+from server.petz.scp import Expression, ScpFile, command_table, motion_frames
 from tools.babyz.entry_animation import transition_action
-from tools.babyz.nursery_browser import STAR_BALL_PICKUP
+from tools.babyz.nursery_browser import (DRUM_SOUNDS, GROUND_SOUNDS, PIANO_SOUNDS, PLASTIC_DROP, PLASTIC_PICKUP,
+                                         RATTLE_SOUNDS, STAR_BALL_PICKUP, filmstrip_group, room_grounds)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import centering_offset, named_frame
 from tools.babyz.room_browser import write_room_page
@@ -41,19 +43,28 @@ EXE_CODE = (
     (0x5566e3, "ff929809000025ff00000085c00f8486070000"),
     # ... while the active goal (goal manager slot +0xc) is not goal 26 and its priority, at 0x38, is below 99.
     (0x556710, "ff520c8378041a0f845f070000"), (0x556737, "ff520c837838630f8d38070000"),
-    # AreWeAbleToGrasp (slot +0x62c), and GetCurrentGoalOf (goal manager slot +0x8) for goal 7 at priority 98 or more.
-    (0x556752, "ff922c0600008845c46aff6a626a006a006a07"), (0x556783, "ff5208"),
-    # An edible adjective, 12, above 0.
-    (0x5567cb, "6a0c"), (0x5567db, "ff923802000033c985c00f9fc1"),
-    # A toy type, adjective 2, of 50 or 35, or a sprite whose slot +0x350 answers.
-    (0x55684e, "6a02"), (0x55685e, "ff903802000083f8320f8480000000"),
-    (0x55688b, "6a02"), (0x55689b, "ff923802000083f8237447"), (0x5568d2, "ff925003000025ff00000085c0"),
-    # An active goal 21, and a crying stage at 0x5490 with the sprite's word concept (slot +0x240) tested by
-    # IsThisWhatIAmCryingAbout (slot +0x5e8) and IsThisSpriteComforting (slot +0x9d0).
-    (0x55693f, "ff500c33c9837804150f94c1884dc0"), (0x556954, "83ba90540000ff0f8492000000"),
-    (0x55698d, "ff9240020000"), (0x5569a2, "ff92e8050000"), (0x5569d8, "ff92d0090000"),
-    # An active goal 39 or percentChance(75) (slot +0x394), and IsThisWhatICurrentlyWant (slot +0x60c).
-    (0x556a20, "ff520c83780427741f6a4b"), (0x556a39, "ff9294030000"), (0x556a89, "ff920c060000"),
+    # The tests that can leave the offer as it is: AreWeAbleToGrasp (slot +0x62c), GetCurrentGoalOf (goal manager slot
+    # +0x8) for goal 7 at priority 98 or more, an edible adjective, 12, above 0, a toy type, adjective 2, of 50 or 35,
+    # a sprite whose slot +0x350 answers, an active goal 21, a crying stage at 0x5490 with the sprite's word concept
+    # (slot +0x240) tested by IsThisWhatIAmCryingAbout (slot +0x5e8) and IsThisSpriteComforting (slot +0x9d0), and an
+    # active goal 39 or percentChance(75) (slot +0x394) with IsThisWhatICurrentlyWant (slot +0x60c).
+    (0x556752, "ff922c0600008845c46aff6a626a006a006a078d45dc508b8d14fdffff8b89fc4500008b9514fdffff8b82fc4500008b10ff"
+               "520833c0837ddc000f95c08845d48b8d14fdffff8b91305400008995b4fdffff83bdb4fdffff0074518b85b0fdffff89850c"
+               "fdffff8b8d14fdffff8b913054000089950cfdffff6a0c8b850cfdffff8b108b8d0cfdffffff923802000033c985c00f9fc1"
+               "81e1ff00000085c9740cc78508fdffff01000000eb0ac78508fdffff000000008a9508fdffff8855c88b8514fdffff8b8830"
+               "540000898dacfdffff83bdacfdffff000f84e20000008b95a8fdffff899504fdffff8b8514fdffff8b8830540000898d04fd"
+               "ffff6a028b9504fdffff8b028b8d04fdffffff903802000083f8320f84800000008b8da4fdffff898d00fdffff8b9514fdff"
+               "ff8b8230540000898500fdffff6a028b8d00fdffff8b118b8d00fdffffff923802000083f82374478b85a0fdffff8985fcfc"
+               "ffff8b8d14fdffff8b91305400008995fcfcffff8b85fcfcffff8b108b8dfcfcffffff925003000025ff00000085c0750cc7"
+               "85f8fcffff00000000eb0ac785f8fcffff010000008b85f8fcffff25ff00000085c0740cc785f4fcffff01000000eb0ac785"
+               "f4fcffff000000008a8df4fcffff884dd08b9514fdffff8b8afc4500008b8514fdffff8b90fc4500008b02ff500c33c98378"
+               "04150f94c1884dc08b9514fdffff83ba90540000ff0f84920000008b859cfdffff8985f0fcffff8b8d14fdffff8b91305400"
+               "008995f0fcffff8b85f0fcffff8b108b8df0fcffffff9240020000508b8514fdffff8b108b8d14fdffffff92e805000025ff"
+               "00000085c075428b8514fdffff8b8830540000898d98fdffff8b9598fdffff528b8514fdffff8b108b8d14fdffffff92d009"
+               "000025ff00000085c0750cc785ecfcffff01000000eb0ac785ecfcffff000000008a85ecfcffff8845d88b8d14fdffff8b89"
+               "fc4500008b9514fdffff8b82fc4500008b10ff520c83780427741f6a4b8b8514fdffff8b108b8d14fdffffff929403000025"
+               "ff00000085c0745c8b8594fdffff8985e8fcffff8b8d14fdffff8b91305400008995e8fcffff8b85e8fcffff8b108b8de8fc"
+               "ffffff9240020000508b8514fdffff8b108b8d14fdffffff920c06000025ff000000"),
     # The tests together: no grasp, an edible sprite with the eat goal or at a 75 percent chance, a spoon or bottle,
     # goal 21, the crying test or the want test leaves the offer as it is.
     (0x556ab7, "8b4dc481e1ff00000085c90f84840000008b55d481e2ff00000085d2740c8b45c825ff00000085c0756b8b4dc881e1ff000000"
@@ -119,8 +130,58 @@ EXE_CODE = (
     # A vocalization (slot +0x5b8), then a fumble sets the plan step's status to 4 (goal manager slot +0x5c) ...
     (0x55ed75, "6a016a088b4de48b118b4de4ff92b80500008b458825ff00000085c0741e6a048b4de48b89fc4500008b55e48b82fc450000"
                "8b10ff525c"),
-    # ... and a completed action in the end state sets it to 3.
+    # ... and returns without the state's pop below, which a grasp goes on to.
+    (0x55edac, "e90f050000"),
+    # The state's entry and its updates, all but its exit (the third argument), go straight to the pop while the reach
+    # has not begun (flag 0x7568 clear). PopScript (slot +0x578) answering true ends the update.
+    (0x55e1c5, "8b551081e2ff00000085d20f84ca000000"), (0x55e2a0, "8b45e433c98a886875000085c90f84fe0a0000"),
+    (0x55edb1, "8d45ec508b4de48b118b4de4ff927805000025ff00000085c07405e9ef040000"),
+    # After the pop, cue 7 (IsCued, 0x4d4774) or a script state equal to the reach state at 0x7624 sets the flag.
+    (0x55eff5, "6a078b4de4e87557f7ff25ff00000085c0752f8b4de433d28a910c76000085d2755f8b45e48b88c4360000898d38feffff"
+               "8b55e48b8538feffff3b8224760000753f8b4de4c68168750000018b55e4c6820c76000001"),
+    # A completed action, bit 0 of PopScript's argument, ...
+    (0x55f0ec, "8b55ec83e20185d20f84a5000000"),
+    # ... in the end state sets the plan step's status to 3.
     (0x55f112, "3b822c760000751e6a038b4de48b89fc4500008b55e48b82fc4500008b10ff525c"),
+    # Short of the end state the reach action at 0x5420 is pushed again (PushScript, slot +0x8e8), the vocalization at
+    # 0x7620 that the next pop plays is set at a 30 percent chance, and the state pops once more.
+    (0x55f138, "8b45e48b8820540000518b55e48b028b4de4ff90e8080000ff152c846c00c1f80299b964000000f7f933c083fa1e0f9cc0"
+               "25ff00000085c0740d8b4de4c78120760000000000008d55ec528b45e48b108b4de4ff927805000025ff00000085c07405"
+               "e921010000"),
+    # ScriptSprite::PopScript sets the script state at 0x36c4 to the start state, at +8, of an action it begins, and to
+    # the end state, at +0xc, of the last one once the queue is empty.
+    (0x4dd9a5, "8b4808898ac4360000"), (0x4ddc5c, "8b480c898ac4360000"),
+    # BabySprite::PopScript answers true without a pop when the baby's field 0x46c4 holds the shell counter at
+    # 0x67c, which a pop that leaves bit 0 of its result clear stores there: one pop per update, unless that pop
+    # found the queue empty.
+    (0x588a54, "8b45fc8b0d58487c008b90c44600003b917c0600007507b001e9c4000000"),
+    (0x588b12, "8b45088b0883e10185c97402eb148b55fca158487c008b887c060000898ac4460000"),
+    # GoalManager::SetPlanStepStatus and PlanFailure run UpdateGoals (slot +0x14) at once.
+    (0x5ac30d, "8b51148b4d08894c02748b55fc8b028b4dfcff5014"), (0x5ac3e3, "c7440234040000008b45fc8b108b4dfcff5214"),
+    # BabySprite::RunUpdate runs HandleMiscEnvironment (slot +0x688) on the baby, 0x3b50 before the part it is called
+    # on, then UpdateGoals (goal manager slot +0x14) and the state machine's UpdateState (slot +0x10).
+    (0x588086, "81e9503b00008b851cfbffff8b90b0c4ffffff9288060000"),
+    (0x588193, "8b88ac0a00008b951cfbffff8b82ac0a00008b10ff52148b851cfbffff8b88a40a00008b951cfbffff8b82a40a00008b10"
+               "ff52108b8d1cfbffff81c1600a00008b851cfbffff8b90600a0000ff5210"),
+    # GoalManager::UpdateGoals draws a goal (GenerateNewGoal, baby slot +0x3d8) while the first goal slot is empty ...
+    (0x5ab21b, "837c1104ff75168b55d88b4a108b45d88b50108b02ff90d8030000"),
+    # ... and for a first goal of status 5 deletes it (slot +0x24), offers a pause goal (MaybeAddPauseGoal, baby slot
+    # +0x3dc) and updates the goals again (slot +0x14).
+    (0x5ab503, "837c0234057562"),
+    (0x5ab534, "6a016a008b55d88b028b4dd8ff50248b4df4518b55f8528b45d88b48108b55d88b42108b10ff92dc0300008b45d88b108b4dd8"
+               "ff5214"),
+    # MaybeAddPauseGoal adds none while no goal is active (GetActiveGoal, slot +0x928).
+    (0x555a3f, "ff902809000085c00f8497070000"), (0x5561e4, "32c0"),
+    # BabyGoalReactToCursorHeldSprite::Execute gives its goal status 5 when its plan's status is 4.
+    (0x54c129, "83bde4fcffff040f849c040000"), (0x54c5d2, "8b4d0cc7413405000000"),
+    # DetachSprites calls SetGrabbing(0, baby) (slot +0x290) and SetSpeed(0) (slot +0x35c) on a toy (GetIsToyz, slot
+    # +0x30). A first argument of -1 skips the speed it would give and the angle, which a second argument of 666 draws
+    # at random (SetAngle, slot +0x364). The toy then goes to Oberon::MoveAlpoToHere(toy, -1) on g_Oberon, 0x7c7410.
+    (0x5d8204, "ff523025ff00000085c074288b4580506a008b4df08b118b4df0ff92900200006a006a008b45f08b108b4df0ff925c030000"),
+    (0x5d8238, "837d08ff0f84a5000000"),
+    (0x5d8295, "817d0c9a0200007524ff152c846c00c1f80225ff0000807907480d00ffffff402d8000000089857cffffffeb098b450c89857c"
+               "ffffffdb857cffffff83ec08dd1c248b4df08b118b4df0ff9264030000"),
+    (0x5d82e7, "6aff8b45f050b910747c00e87cb70100"),
     # AreWeAbleToGrasp answers true. ShouldWeFumbleGrasp answers true at development stage 0 in skill 3, at a 50 percent
     # chance from 1 to 3, at 20 percent from 4 to 6 and false from 7 to 9.
     (0x44a0bb, "558bec51894dfcb0018be55dc3"),
@@ -142,35 +203,567 @@ EXE_CODE = (
     (0x54b187, "c7404429000000"), (0x54b70e, "c7404402000000"),
     # BabyPlanPlayWithHeldSprite::Execute plays that metascript through PlayScript3 (slot +0x814).
     (0x572555, "8b450c8b4828518b55f88b028b4df8ff9014080000"),
+    # AlpoSprite::PlayFoleySound gives flavor 8, the Intercom's and the Firetruck's, a slow drop, type 1, and a contact,
+    # type 4, from global slot 29 + (rand() >> 2) % 3.
+    (0x643899, "6a008b85a4fdffff83c00850ff152c846c00c1f80299b903000000f7f983c21d528d55d852b920847c00e837f1eaff"),
+    (0x643933, "6a008b95a4fdffff83c20852ff152c846c00c1f80299b903000000f7f983c21d528d559c52b920847c00e89df0eaff"),
 )
 # The vtable slots the code above calls, by the exported routine each holds.
 VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {
         0x154: "?MapFromUBall@BabySprite@@UAEHW4UBall@@@Z",
         0x16c: "?GetBallPoint@ScriptSprite@@UAE?AU?$XTPoint@H@@H@Z",
+        0x174: "?GetControlSprite@ScriptSprite@@UBEPAV1@XZ",
+        0x340: "?IsThisAPet@AlpoSprite@@UBE_NPAVXSprite@@@Z",
+        0x344: "?IsThisAMouse@AlpoSprite@@UBE_NPAVXSprite@@@Z",
         0x3a8: "?PtToPtAngle@AlpoSprite@@UBEHPAU?$XTPoint@H@@0@Z",
+        0x3d8: "?GenerateNewGoal@BabySprite@@UAEXXZ",
+        0x3dc: "?MaybeAddPauseGoal@BabySprite@@UAE_NHPAVAlpoSprite@@@Z",
         0x418: "?AreWeAsleep@BabySprite@@UBE_NXZ",
         0x41c: "?GetDistanceToSprite1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
         0x444: "?GetSpriteHoldingSprite1@CharacterSprite@@UBEPAVAlpoSprite@@PAV2@@Z",
         0x47c: "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
         0x49c: "?AttachSprite@CharacterSprite@@UAEXPAVAlpoSprite@@H_NW4E3DToyAttach@@H01W4EStackMode@@@Z",
         0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
+        0x578: "?PopScript@BabySprite@@UAE_NPAH@Z",
         0x62c: "?AreWeAbleToGrasp@BabySprite@@UAE_NXZ",
         0x630: "?ShouldWeFumbleGrasp@BabySprite@@UAE_NXZ",
+        0x688: "?HandleMiscEnvironment@BabySprite@@UAEXXZ",
         0x7b4: "?InCustomListeningContext@BabySprite@@UAE_NXZ",
         0x818: "?ReachOutForCursorHeldSprite1@BabySprite@@UAEXPAVAlpoSprite@@@Z",
+        0x8e8: "?PushScript@BabySprite@@UAEXH@Z",
+        0x928: "?GetActiveGoal@BabySprite@@UAEPBVGoal@@XZ",
         0x994: "?GetNearestActionForCorePose@BabySprite@@UAEHW4ECorePose@@@Z",
         0x998: "?IsSpriteInFrontOfMyFace@BabySprite@@UAE_NPAVAlpoSprite@@@Z",
     },
+    "??_7BabySprite@@6BStateMachine@@@": {0x10: "?UpdateState@StateMachine@@UAEXXZ"},
     "??_7GoalManager@@6B@": {
         0x8: "?GetCurrentGoalOf@GoalManager@@UAEHAAPAVGoalToken@@HPAVAlpoSprite@@1HW4EToyz@@@Z",
         0xc: "?GetActiveGoalToken@GoalManager@@UAEPAVGoalToken@@XZ",
         0x10: "?AddGoal@GoalManager@@UAEXABVGoalToken@@@Z",
+        0x14: "?UpdateGoals@GoalManager@@UAEXXZ",
+        0x24: "?DeleteGoal@GoalManager@@UAEXH_N@Z",
         0x34: "?DeleteAllGoalsBeyondIndex@GoalManager@@UAEXH_N@Z",
         0x58: "?PlanFailure@GoalManager@@UAEXXZ",
         0x5c: "?SetPlanStepStatus@GoalManager@@UAEXW4PlanStatus@@@Z",
     },
+    "??_7ToySprite@@6BXSound@@@": {
+        0x30: "?GetIsToyz@ToySprite@@UBE_NXZ",
+        0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
+        0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
+        0x35c: "?SetSpeed@AlpoSprite@@UAENN@Z",
+        0x364: "?SetAngle@AlpoSprite@@UAENN@Z",
+        0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
+        0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+    },
+    # A toy class's own InitToyExtraCode sits at slot +0x3e8.
+    "??_7Sprite_Doll@@6BXSound@@@": {0x3e8: "?InitToyExtraCode@Sprite_Doll@@UAEX_NPAVHost@@@Z"},
 }
+# The Firetruck's module, by virtual address at its image base 0x10000000 (babyz/toys.md#the-firetruck).
+FIRETRUCK = "Resource/Toyz/Firetruck.toy"
+FIRETRUCK_CODE = (
+    # The constructor gives the toy its vtable at 0x10002594 ...
+    (0x1000119a, "c70694250010"),
+    # ... whose InitToyExtraCode sets a new toy's type to 57, adjective 6 to 0, its flavor to 8 and its size to 100
+    # (SetAdjValue, slot +0x23c) ...
+    (0x10001253, "6a396a02ff903c0200008b166a006a068bceff923c0200008b066a086a078bceff903c0200008b166a646a088bceff923c"
+                 "020000"),
+    # ... and draws its friction, 28 + (rand() >> 2) % 5, and its bounce, 15 + (rand() >> 2) % 11.
+    (0x100012ac, "ffd7c1f80299b905000000f7f98bce83c21c526a0aff933c020000"),
+    (0x10001320, "ffd7c1f80299b90b000000f7f98bce83c20f526a1aff933c020000"),
+    # PlayFoleySound plays foley types 0, 1 and 5 itself and passes the others to AlpoSprite::PlayFoleySound ...
+    (0x1000135b, "8bc183e800747f48741b83e80474778b44244c50518bceff1520200010"),
+    # ... a slow drop, type 1, plays its own slot (rand() >> 2) % 5, then the horn of slot 10 or 11 (PlaySoundIndex,
+    # slot +0x380) ...
+    (0x10001391, "ffd7c1f80299b905000000f7f98bce528d54242052ff9380030000"),
+    (0x100013b6, "ffd7c1f802250100008079054883c8fe4083c00a8bce508d44243450ff9380030000"),
+    # ... and a pickup, type 0, or type 5 plays slot 5 + (rand() >> 2) % 5.
+    (0x100013eb, "ff1584240010c1f80299b905000000f7f903d18bce528d54244452ff9780030000"),
+)
+# The routines of its vtable that are its own, and the imports it calls.
+FIRETRUCK_SLOTS = {0x384: 0x10001350, 0x3e8: 0x10001240}
+FIRETRUCK_IMPORTS = {0x10002020: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", 0x10002484: "rand"}
+# Its own sound list, and the global slots of flavor 8's slow drop and contact.
+FIRETRUCK_ROWS = ["car_drop00.wav", "car_drop01.wav", "car_drop02.wav", "car_drop03.wav", "car_drop04.wav",
+                  "car_pikup00.wav", "car_pikup01.wav", "car_pikup02.wav", "car_pikup03.wav", "car_pikup04.wav",
+                  "horn1.wav", "horn2.wav"]
+PLASTIC_DROPS = ["fo_dropplastic01.wav", "fo_dropplastic02.wav", "fo_dropplastic03.wav"]
+PLAYROOM_FIRETRUCK = (542, 586, 631, 644)
+# The Rattle in the hand and on the floor, in Babyz.exe (babyz/toys.md#the-rattle).
+RATTLE_EXE_CODE = (
+    # Sprite_Rattle::Sprite_Rattle holds the toy by ball 0 (field 0x452c), and ToySprite3D::PutToyInHand puts that
+    # ball's point (XBallz::GetBallOffset) in the hand.
+    (0x6a8125, "c7822c45000000000000"),
+    (0x67c13a, "8b55c08b822c450000508b4dc08b118b4dc0ff5238508b45c0057c380000508d4de8518b4ddce85f96e0ff"),
+    # Sprite_Rattle::RunUpdate aims the roll at -64 while nothing grabs the toy and its speed is below 20 ...
+    (0x6a81db, "8b8890090000894de8837de80075328b55c0dd8210090000dc1d983a6d00dfe0f6c401741c6ac0b80100000069c0b8000000"
+               "8b4dc08d8c0180c6ffffe8e962e0ff"),
+    # ... runs ToySprite3D::RunUpdate, then puts a toy that the hand (g_CursorSprite) grabs in the hand
+    # (slot +0x400) ...
+    (0x6a821c, "8b4dc0e8d729fdff8b4dc081e9503b00008b55c08b82b0c4ffffff908c0200003b05a0717c00751d8b4dc081e9503b00008b"
+               "55c08b82b0c4ffffff9000040000"),
+    # ... measures how far the draw point (slot +0x40) moved since the last update, kept at 0xa20, rounds the distance
+    # with the constants 0 and 0.5 below, plays foley type 5 (slot +0x384) beyond 25 and keeps the new point.
+    (0x6a82e6, "8b45c005200a00008945c48d4df4518b4dc081e9503b00008b55c08b82b0c4ffffff50408945c88b4dc88b55c48b012b0289"
+               "45e08b4dc88b55c48b41042b42048945e48b4de4894dd88b55e08955dc8b45d80faf45d88b4ddc0faf4ddc03c8894dbcdb45"
+               "bc83ec08dd1c24e8a8cd000083c408"),
+    (0x6a83f6, "837dd4197e1c6aff6a058b4dc081e9503b00008b55c08b82b0c4ffffff9084030000"),
+    (0x6a8418, "8d4dec518b4dc081e9503b00008b55c08b82b0c4ffffff50408b088b50048b45c08988200a00008990240a0000"),
+    # AlpoSprite::GetDropped, whose branch the update takes between those, also needs a pointer at 0x44f0.
+    (0x4100a9, "8b45f88b108b4df8ff928c020000f7d81bc04025ff00000085c0741b8b45f88b88f0440000894dfc837dfc007409c745f40100"
+               "0000eb07c745f400000000"),
+    # ToySprite3D::RunClicksDropped rests a toy let go at a speed (slot +0x358) of 30 or less, Rest(true), and tosses a
+    # faster one.
+    (0x67b00a, "ff9258030000dc1db8136e00dfe0f6c441750a8b4df0e81f230000eb0a6a018b4df0e88e230000"),
+    # ToySprite3D::RunUpdate tosses a toy faster than 30 that has bounced (GetBounced, slot +0x2a4) and otherwise rests
+    # one of friction 3, Rest(false).
+    (0x67ac1e, "ff9258030000dc1db8136e00dfe0f6c44175318b4dc081e9503b00008b45c08b90b0c4ffffff92a402000025ff00000085c0"
+               "740e8b4dc081e9503b0000e8e4260000eb2f6a0a8b4dc081e9503b00008b45c08b90b0c4ffffff923802000083f80375106a"
+               "008b4dc081e9503b0000e82e270000"),
+    # ToySprite3D::Toss sets friction 3 and drifts the roll fudger by 16 + (rand() >> 2) % 16 each update, against
+    # the roll when an earlier draw is even (SetDriftTarget).
+    (0x67d34d, "6a036a0a8b45f88b108b4df8ff923c020000ff152c846c00c1f8028945fcff152c846c00c1f802250f00008079054883c8f0"
+               "4083c0108b4dfc81e10100008079054983c9fe41f7d91bc983e10283c1ff0fafc150ba0100000069d2b80000008b45f88d8c"
+               "10d0010000e88912e3ff"),
+    # ToySprite3D::Rest sets friction 40 and aims the rotation at GetRestingX, Y and Z (SetXYZRotation, slot +0x184).
+    (0x67d3c6, "6a286a0a8b45fc8b108b4dfcff923c0200006a008a4508508b4dfc8b118b4dfcff923c040000508a4508508b4dfc8b118b4dfc"
+               "ff9238040000508a4508508b4dfc8b118b4dfcff9234040000508b45fc8b108b4dfcff9284010000"),
+    # ScriptSprite::InitScriptSprite makes fudger 1 the angle fudger "roll" with SetDefaultAimRate(1000, 3, 90, 0) ...
+    (0x4d0fa3, "6a0168446f7800b80100000069c0b80000008b4dac8d8c01d0010000e81ed4fdff6a006a5a6a0368e8030000ba0100000069d2"
+               "b80000008b45ac8d8c10d0010000e880d5fdff"),
+    (0x786f44, "726f6c6c00"),
+    # ... and ScriptSprite::ScriptSprite gives the swing the length 147 and the damping at 0x6cc098.
+    (0x4cf750, "c781d0330000930000008b953cffffffa198c06c008982d83300008b0d9cc06c00898adc330000"),
+    # Fudger::SetAimTarget sets the target and mode 2, normalized for an angle fudger, and leaves the speed.
+    (0x4ae50e, "8b45fc8b4d088948108b55fcc74208020000008b45fc83380174118b4dfc8339027409c745f800000000eb07c745f80100000"
+               "08b55f881e2ff00000085d274158b45fc8b481051e8bca6040083c4048b55fc894210"),
+    # Fudger::DoFudgeModeSwing takes 10 over the length, the target's move since the last one (0x10 less 0x9c) and
+    # the roll in radians.
+    (0x4af0f4, "db80a8000000dc3dc8bc6c00dd5de48b4dd48b55d48b41102b829c0000008945ecdb4508dc0db8137c00dd5df8"),
+    # The static initializers after Fudger::InternalUpdate store 256 / 2π at 0x7c13a8 and 2π / 256 at 0x7c13b8.
+    (0x4af476, "dd05508a6c00dc35a8bc6c00dd1da8137c00"), (0x4af497, "dd05a8bc6c00dc35508a6c00dd1db8137c00"),
+)
+RATTLE_CONSTANTS = {0x6cbcc8: 10.0, 0x6cc098: 0.2, 0x6e13b8: 30.0, 0x6cbca8: 2 * math.pi, 0x6c8a50: 256.0,
+                    0x6c8bc8: 0.0, 0x6cae98: 0.5, 0x6d3a98: 20.0}
+# The Rattle's module, by virtual address at its image base 0x10000000.
+RATTLE = "Resource/Toyz/Rattle.toy"
+# GetRestingX and GetRestingY, the same routine, give 0 for Rest(true). For Rest(false) they draw -8 to 8 when an
+# earlier draw is odd and 120 to 136, turned over by NormalizeAngleFunc, when it is even.
+RATTLE_RESTING_TURN = (
+    "8a4424045684c0740633c05ec204008b35e0340010ffd6c1f802250100008079054883c8fe407416ffd6c1f80299b9110000"
+    "005ef7f98bc283e808c20400ffd6c1f80299b911000000f7f983c27852ff152030001083c4045ec20400")
+RATTLE_CODE = (
+    # Its constructor builds Babyz.exe's Sprite_Rattle and gives it the vtable at 0x10003600.
+    (0x100014c3, "ff15b83400108b8630010000c70600360010"),
+    # InitToyExtraCode gives a new Rattle the type 45, adjective 6 at 0 and the flavor 8 ...
+    (0x10001181, "6a2d6a028bceff903c0200008b166a006a068bceff923c0200008b066a086a078bceff903c020000"),
+    # ... the friction 40 ...
+    (0x100011eb, "6a286a0a8bceff923c020000"),
+    # ... and a bounce of 45 + (rand() >> 2) % 11.
+    (0x1000124d, "8b1effd7c1f80299b90b000000f7f98bce83c22d526a1aff933c020000"),
+    # PlayFoleySound plays nothing until the shell counter passes 1, plays foley types 0, 1 and 5 itself and passes
+    # the others to AlpoSprite::PlayFoleySound ...
+    (0x10001290, "a13c30001083ec28568bf18b085783b97c060000010f8e8e0000008b4c24348bc183e800745a48741b83e8047452"
+                 "8b542438"),
+    # ... a slow drop, type 1, plays its slot 0 or 1 (PickFrom2), then flavor 8's drop through AlpoSprite ...
+    (0x100012d4, "8b3e6a006a006a646a006a016a00ff153430001083c4088bce508d44241c50ff97800300008b4c2438516a018bceff1538"
+                 "300010"),
+    # ... and a pickup or a shake, types 0 and 5, one of its slots 2 to 5 (PickFrom4).
+    (0x10001310, "8b3e6a006a006a646a006a056a046a036a02ff153030001083c4108d54242c8bce5052ff9780030000"),
+    # UpdateSwing swings the roll fudger (0x288) under the point of the sprite that holds the toy (0x3a54) ...
+    (0x10001350, "83ec08568bf18b8e543a000085c90f84ac0000008b01538d5424085752ff50408b388b58048a86ce330000"),
+    # ... toward its x, with the swing's length and damping.
+    (0x100013af, "8b86dc3300008b8ed83300008b96d0330000508a86cc330000515250578b3d403000108d8e88020000ffd7"),
+    (0x10001570, RATTLE_RESTING_TURN), (0x100015d0, RATTLE_RESTING_TURN),
+    # GetRestingZ, the roll that Rest aims at, draws -8 + (rand() >> 2) % 17.
+    (0x10001630, "ff15e0340010c1f80299b911000000f7f98bc283e808c20400"),
+)
+# The routines of its vtable at 0x10003600 that are its own, and the imports it calls.
+RATTLE_SLOTS = {0x19c: 0x10001350, 0x384: 0x10001290, 0x3e8: 0x10001120, 0x434: 0x10001570, 0x438: 0x100015d0,
+                0x43c: 0x10001630}
+RATTLE_IMPORTS = {0x10003038: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                  0x10003034: "?PickFrom2@@YAHHH@Z", 0x10003030: "?PickFrom4@@YAHHHHH@Z",
+                  0x10003040: "?SetSwingTarget@Fudger@@QAEXJ_NHN@Z", 0x10003020: "?NormalizeAngleFunc@@YAHH@Z",
+                  0x100034b8: "??0Sprite_Rattle@@QAE@XZ", 0x100034e0: "rand"}
+RATTLE_ROWS = ["rattledrop1.wav", "rattledrop2.wav", "rattle1.wav", "rattle2.wav", "rattle3.wav", "rattle4.wav"]
+# The saved Playroom's Rattle lies at its larger first-fill rectangle. The smaller layout's is centred on (553, 482).
+PLAYROOM_RATTLE = {False: (340, 617, 430, 663), True: (508, 459, 598, 505)}
+# The Floor Piano's module, by virtual address at its image base 0x10000000 (babyz/toys.md#the-floor-piano).
+PIANO = "Resource/Toyz/Floor Piano.toy"
+PIANO_CODE = (
+    # The factory builds the toy with the module's copy of Sprite_Piano's constructor, then gives it the module's own
+    # vtables: the main one at 0x100035d0 and the Host part's at 0x10003598.
+    (0x10001cc3, "e858f4ffff8b8630010000c706d0350010c786503b000098350010c786883d0000883500108b4804c78431300100007835"
+                 "0010"),
+    # The constructor clears the flag of a playing key (0x4598), the key (0x459c), the count of keys played (0x45a0)
+    # and the hit timer (0x45a4).
+    (0x10001196, "889e98450000899e9c450000"), (0x10001203, "899ea0450000899ea4450000"),
+    # InitToyExtraCode gives a new piano the type 37, adjective 6 at 5, the flavor 8, the size 100, adjective 9 at 50,
+    # the friction 50, adjectives 19, 23 and 24 at 10, the bounce 10 and NiceNoisy at 100 (SetAdjValue, slot +0x23c),
+    # without a draw.
+    (0x10001b70, "8a4424045684c08bf10f84980000008b066a256a02ff903c0200008b166a056a068bceff923c0200008b066a086a078bceff"
+                 "903c0200008b166a646a088bceff923c0200008b066a326a098bceff903c0200008b166a326a0a8bceff923c0200008b066a"
+                 "0a6a138bceff903c0200008b166a0a6a178bceff923c0200008b066a0a6a188bceff903c0200008b166a0a6a1a8bceff923c"
+                 "0200008b066a646a228bceff903c020000"),
+    # FixRects, for a piano in an Area (__RTDynamicCast from Host to Area), keeps the top quarter of the draw rectangle
+    # (slot +0x38) as the grab rectangle at 0x443c and lays the seven keys from 0x4528, 16 bytes each: from 11, 36, 57,
+    # 77, 97, 117 and 137 pixels right of the left edge to 35, 56, 76, 96, 116, 136 and 158, and 44 rows down from the
+    # top. Elsewhere it clears the grab rectangle.
+    (0x100012c3, "8b86f04300003bc30f844501000053682083001068088300105350e8d50b000083c4143bc30f84280100008b06578bceff50"
+                 "388bd08b0a8b7a048bdf8b42088b520c8986444400008bc28996484400002bc3898e3c4400009983e20389be4044000003c2"
+                 "8d51238996304500008d51248996384500008d51388996404500008d51398996484500008d514c8996504500008d514d8996"
+                 "584500008d51608996604500008d51618996684500008d5174c1f8028996704500008d517503c38996784500008986484400"
+                 "008d91880000008d410b8996804500008986284500008d91890000008d472c81c19e00000089be2c45000089be3c45000089"
+                 "be4c45000089be5c45000089be6c45000089be7c45000089be8c450000898634450000898644450000898654450000898664"
+                 "450000898674450000898684450000899688450000898e904500008986944500005f5e5bc20400"),
+    (0x10001416, "899e3c440000899e40440000899e44440000899e48440000"),
+    # RunUpdate runs ToySprite's, gives a piano that nothing grabs (0x44e0) the depth offset -40,000 (0x43f8), lowers
+    # the count of keys played on every 14th shell update, stops the keys when the hit timer is 1 and counts the timer
+    # down to 0.
+    (0x10001440, "568bf1ff15683000108b869009000085c0750ac786a8080000c063ffffa1643000108b088b817c060000b90e00000099f7f9"
+                 "85d275118b86500a000085c07e07488986500a000083be540a0000017569558b2d60300010578bbe640900006834830010"
+                 "8bcfffd56685c07c1268348300108bcfffd5508bcfff155c3000108bbe6409000068348300108bcfffd56685c07c146a00"
+                 "68348300108bcfffd5508bcfff15583000105fc7864c0a000000000000c686480a0000005d8b8e540a0000498bc1898e54"
+                 "0a000085c07f0ac786540a0000000000005ec3"),
+    # RunClicks plays the keys only while nothing grabs the piano (slot +0x28c), the hand neither grabs nor stops a
+    # sprite (s_UserGrab, s_UserStop) and the piano lies in an Area ...
+    (0x10001520, "83ec10535556578bf9897c24108b87b0c4ffff8dafb0c4ffff8bcdff908c02000085c00f85660200008b0d7c30001033db39"
+                 "590c0f85550200008b1578300010395a0c0f85460200008b85f04300003bc30f843802000053682083001068088300105350"
+                 "e82f09000083c4143bc30f841b020000"),
+    # ... and while a key plays, with the button held (g_ShlGlobals 0x5f6, and 0x5f7 for the last update) it plays the
+    # key under the hand (0x614, 0x618) when that is another key, and stops the keys once the hand leaves the draw
+    # rectangle. A released button stops them, and a new press does nothing ...
+    (0x10001594, "8a87480a00003ac3a1643000108b308a86f60500000f843d0100003ac38a86f70500000f840b0100008b55003ac38bcd0f84"
+                 "37010000ff52388b8e140600008b103bca0f8c8f0000003b48080f8d860000008bb6180600008b48043bf17c793b700c7d74"
+                 "8b0d6430001032c033f681c7d80900008b118b8a14060000894c24188b92180600008954241c3ac3751b8d4424188bcf50e8"
+                 "020800004683c71083fe077ce73ac3750233f63bf3897424140f84660100008b4c24103bb14c0a00000f84560100008b1574"
+                 "3000108d4c24148b025051e93c0100008bb5b44400008b3d6030001068348300108bceffd76685c07c1268348300108bce"
+                 "ffd7508bceff155c3000108b8db4440000536834830010ff15703000108b4c2410899d9c450000889d98450000ff156c30"
+                 "00105f5e5d5b83c410c33ac30f84df0000008bb5b44400008b3d6030001068348300108bceffd76685c07caeeb9a"),
+    # ... and while none plays, a new press in the draw rectangle plays the key under it, and a held button nothing.
+    # Every path ends in AlpoSprite::RunClicks.
+    (0x100016ec, "3ac30f84bb000000389ef7050000741a8b55008bcdff52388b4c2410ff156c3000105f5e5d5b83c410c38b45008bcdff50"
+                 "388b8e140600008b103bca0f8c810000003b48087d7c8bb6180600008b48043bf17c6f3b700c7d6a8b156430001032c98b"
+                 "0233d28bb0140600008bb8180600008b44241005dc0900003acb75283b70fc7c123b70047d0d3b387c093b78087d04b101"
+                 "eb0232c94283c01083fa077cda3acb750233d23bd38954241474158b0d743000108d4424148b1152508bcde8910000008b"
+                 "4c2410ff156c3000105f5e5d5b83c410c3"),
+    # stop_playing_keys cuts to RestingA and clears the flag and the key.
+    (0x100017d0, "558b2d60300010568bf15768348300108bbeb44400008bcfffd56685c07c1268348300108bcfffd5508bcfff155c300010"
+                 "8bbeb444000068348300108bcfffd56685c07c146a0068348300108bcfffd5508bcfff1558300010c7869c450000000000"
+                 "00c68698450000005f5e5dc3"),
+    # play_key plays slot key - 1 of the piano's list (PlaySoundIndex, slot +0x380), counts the key and sends event 13
+    # to every character, or event 17 with every third key, then cuts to the key's group through the jump table ...
+    (0x10001840, "83ec148d54240053558b6c2420568bf1578b4d006a008b066a006a64496a0051528bceff90800300008b8ea0450000418bc1"
+                 "898ea045000083f8037c168b44242c6a005056c786a0450000000000006a11eb0a8b4c242c6a0051566a0dff1580300010"
+                 "8b450083c4104883f8060f8734020000ff2485041b0010"),
+    (0x10001b04, "ba1800100a1900105a190010aa190010fa1900104a1a0010931a0010"),
+    # ... the first key's case shows Key1 ...
+    (0x100018ba, "8bbeb44400008b1d6030001068708300108bcfffd36685c07c1268708300108bcfffd3508bcfff155c3000108bbeb44400"
+                 "0068708300108bcfffd36685c00f8ce90100006a006870830010e9d0010000"),
+    # ... and every case ends by keeping the key as the one that plays.
+    (0x10001ad3, "6a0068408300108bcfffd3508bcfff15583000108b5500c686984500000189969c4500005f5e5d5b83c414c20800"),
+    # SetUsed plays a key of 1 + rand() % 7 and HitPiano the key it is given, and both set the hit timer to 4.
+    (0x10001230, "51568bf1ff15bc34001099b907000000f7f98d4424048bce42895424048b54240c5250e8e8050000c786a4450000040000"
+                 "005e59c20400"),
+    (0x10001270, "8b442408568bf1508d4c240c518bcee8bc050000c786a4450000040000005ec20800"),
+    (0x10001eb8, "ff25b8340010"),
+)
+# The names that code reads: the type names of the dynamic cast, RestingA and the seven keys.
+PIANO_STRINGS = {0x10008310: ".?AVHost@@", 0x10008328: ".?AVArea@@", 0x10008334: "RestingA", 0x10008340: "Key7",
+                 0x10008348: "Key6", 0x10008350: "Key5", 0x10008358: "Key4", 0x10008360: "Key3", 0x10008368: "Key2",
+                 0x10008370: "Key1"}
+# The routines of its main vtable and of its Host part's that are its own ...
+PIANO_SLOTS = {0x100035d0: {0x268: 0x100012a0, 0x354: 0x10001230, 0x3e8: 0x10001b70},
+               0x10003598: {0x0: 0x10001520, 0x8: 0x10001440}}
+# ... the slots that hold Babyz.exe's routines through the module's import thunks ...
+PIANO_INHERITED = {0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+                   0x250: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z", 0x254: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z",
+                   0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ",
+                   0x2e8: "?GetHoldMagic@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ",
+                   0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
+                   0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z"}
+# ... and the imports its code calls.
+PIANO_IMPORTS = {0x10003044: "??0ToySprite@@QAE@XZ", 0x10003058: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+                 0x1000305c: "?JumpCut@Filmstrip@@QAEXF@Z", 0x10003060: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z",
+                 0x10003064: "?g_ShlGlobals@@3PAVCShlGlobals@@A", 0x10003068: "?RunUpdate@ToySprite@@UAEXXZ",
+                 0x1000306c: "?RunClicks@AlpoSprite@@UAEXXZ", 0x10003070: "?PushGroup@Filmstrip@@QAEXPBD_N@Z",
+                 0x10003074: "?g_CursorSprite@@3PAVCursorSprite@@A",
+                 0x10003078: "?s_UserStop@AlpoSprite@@2V?$XTSmartPtr@PAVAlpoSprite@@@@A",
+                 0x1000307c: "?s_UserGrab@AlpoSprite@@2V?$XTSmartPtr@PAVAlpoSprite@@@@A",
+                 0x10003080: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                 0x100034b8: "__RTDynamicCast", 0x100034bc: "rand"}
+PIANO_ROWS = [f"piano{n}.wav" for n in range(7, 0, -1)]
+PLASTIC_PICKUPS = ["fo_pickplastic04.wav", "fo_pickplastic05.wav", "fo_pickplastic06.wav"]
+PIANO_EXE_CODE = (
+    # AlpoSprite::SetGrabbing keeps a sprite's depth offset at 0x43fc and gives a grabbed sprite 10,000, and a release
+    # gives the kept one back.
+    (0x642cfe, "8b88f8430000898afc4300008b55d0c782f843000010270000"),
+    (0x642de5, "837d080075148b4dd08b55d08b82fc4300008981f8430000"),
+    # AlpoSprite::PlayFoleySound gives flavor 8 a pickup, type 0, from global slot 42 + (rand() >> 2) % 3.
+    (0x643865, "6a008b85a4fdffff83c00850ff152c846c00c1f80299b903000000f7f983c22a528d55ec52b920847c00e86bf1eaff"),
+)
+# The saved Playroom's Floor Piano lies at its first-fill rectangle, with the adjectives that InitToyExtraCode sets.
+PLAYROOM_PIANO = (807, 495, 970, 539)
+PIANO_ADJECTIVES = {2: 37, 6: 5, 7: 8, 8: 100, 9: 50, 10: 50, 19: 10, 23: 10, 24: 10, 26: 10, 34: 100}
+# The slots of Babyz.exe's Sprite_Piano whose routines the module's own replace, and ToySprite's for the Host part.
+PIANO_EXE_SLOTS = {
+    "??_7Sprite_Piano@@6BXSound@@@": {0x268: "?FixRects@Sprite_Piano@@UAEX_N@Z",
+                                      0x354: "?SetUsed@Sprite_Piano@@UAEXPAVAlpoSprite@@@Z"},
+    "??_7Sprite_Piano@@6BHost@@@": {0x0: "?RunClicks@Sprite_Piano@@UAEXXZ", 0x8: "?RunUpdate@Sprite_Piano@@UAEXXZ"},
+    "??_7ToySprite@@6BHost@@@": {0x0: "?RunClicks@AlpoSprite@@UAEXXZ", 0x8: "?RunUpdate@ToySprite@@UAEXXZ"},
+}
+# The Drum's module, by virtual address at its image base 0x10000000 (babyz/toys.md#the-drum).
+DRUM = "Resource/Toyz/Drum.toy"
+DRUM_CODE = (
+    # The factory builds the toy with the module's copy of Sprite_Drum's constructor, then gives it the module's own
+    # vtables: the main one at 0x100035e0 and the Host part's at 0x100035a8.
+    (0x10001983, "e898f7ffff8b8630010000c706e0350010c786503b0000a8350010c786883d0000983500108b4804c7843130010000883500"
+                 "10"),
+    # The constructor clears the head rectangle (0x4528) and the count of beats (0x4538).
+    (0x100011f3, "89be2845000089be2c45000089be3045000089be3445000089be38450000"),
+    # InitToyExtraCode gives a new drum the type 25, adjective 6 at 0, the flavor 8 and the size 100, draws adjective 9
+    # from 60 to 70, the friction from 60 to 64, adjective 19 from 50 to 60, 23 from 15 to 25, 24 from 20 to 30 and the
+    # bounce from 50 to 60, each as its lowest value plus (rand() >> 2) % its count, and sets NiceNoisy to 100
+    # (SetAdjValue, slot +0x23c).
+    (0x100017d0, "8a4424045684c08bf10f84fc0000008b0653576a196a02ff903c0200008b166a006a068bceff923c0200008b066a086a078b"
+                 "ceff903c0200008b166a646a088bceff923c0200008b3dc03400108b1effd7c1f80299b90b000000f7f98bce83c23c526a09"
+                 "ff933c0200008b1effd7c1f80299b905000000f7f98bce83c23c526a0aff933c0200008b1effd7c1f80299b90b000000f7f9"
+                 "8bce83c232526a13ff933c0200008b1effd7c1f80299b90b000000f7f98bce83c20f526a17ff933c0200008b1effd7c1f802"
+                 "99b90b000000f7f98bce83c214526a18ff933c0200008b1effd7c1f80299b90b000000f7f98bce83c232526a1aff933c0200"
+                 "008b166a646a228bceff923c0200005f5b5ec20800"),
+    # FixRects, for a drum in an Area (__RTDynamicCast from Host to Area) or held by a character (slot +0x18) whose
+    # control sprite (slot +0x174) it is, keeps the draw rectangle (slot +0x38) without its top third as the grab
+    # rectangle at 0x443c, and as the head at 0x4528 the part from the top to a third of the way into the grab
+    # rectangle. Elsewhere it clears both.
+    (0x10001230, "53568bf1578b06ff900c03000033db84c07506385c2410740b8b16538bceff92100300008b86f04300003bc3741d53682083"
+                 "001068088300105350e8d208000083c4143bc30f858a0000008b86f04300003bc3741953682083001068088300105350e8ab"
+                 "08000083c4143bc3753156ff15583000108bf883c4043bfb74218b078bcfff501884c074168b178bcfff92740100003bc675"
+                 "08399ffc3900007436899e3c440000899e40440000899e44440000899e48440000899e28450000899e2c450000899e304500"
+                 "00899e344500005f5e5bc204008b068bceff50388b08898e3c4400008b50088996444400008b4804898e404400008b500c8b"
+                 "f98bca2bcfb856555555899648440000f7e98bc28bcec1e81f03d003d78996404400008b16ff52388b08898e284500008b50"
+                 "088996304500008b4804898e2c4500008b500c8996344500008bbe404400008b8e48440000b8565555552bcff7e98bc2c1e8"
+                 "1f03d003d75f8996344500005e5bc20400"),
+    # RunUpdate runs ToySprite's and lowers the count of beats on every 28th shell update.
+    (0x100013a0, "568bf1ff1560300010a15c3000108b088b817c060000b91c00000099f7f985d275118b86e809000085c07e07488986e80900"
+                 "005ec3"),
+    # RunClicks beats the drum while nothing grabs it (slot +0x28c), it lies in an Area and no sprite has stopped the
+    # press (s_UserStop), or while a character holds it as above, and then only when the hand grabs nothing
+    # (s_UserGrab) and the button is newly down (g_ShlGlobals 0x5f6, and 0x5f7 for the last update) ...
+    (0x100013e0, "83ec18538bd955568b83b0c4ffff8db3b0c4ffff578bce895c2410ff908c0200008b2d5830001085c075328b86f043000085"
+                 "c074286a00682083001068088300106a0050e81907000083c41485c0740d8b0d803000108b410c85c074688b86f043000085"
+                 "c0741f6a00682083001068088300106a0050e8e706000083c41485c00f851802000056ffd58bf883c40485ff0f8408020000"
+                 "8b178bcfff521884c00f84f90100008b078bcfff90740100003bc60f85e70100008b87fc39000085c00f85d90100008b0d7c"
+                 "3000108b410c85c00f85c80100008b155c3000108b3a8a87f6"
+                 "05000084c00f84b20100008a87f705000084c00f85a4010000"),
+    # ... and with the hand (0x614, 0x618) on the head: it plays slot 0 of the drum's list (PlaySoundIndex, slot
+    # +0x380), cuts to the Beats group and pushes it, counts the beat and sends event 13 to every character, or event 17
+    # with every third beat ...
+    (0x100014da, "8b87140600008b8bd80900003bc10f8cef0000003b83e00900000f8de30000008b87180600008b8bdc0900003bc10f8ccf00"
+                 "00003b83e40900000f8dc3000000a1783000108b166a006a008b286a646a008d4424246a00508bceff92800300008bbeb444"
+                 "00008b1d7430001068348300108bcfffd36685c07c1268348300108bcfffd3508bcfff15703000108b8eb44400006a006834"
+                 "830010ff156c3000108b8e38450000418bc1898e3845000083f8037c2d6a0055566a11c7863845000000000000ff15683000"
+                 "108b5c242083c4108bcbff15643000105f5e5d5b83c418c36a0055566a0dff15683000108b5c242083c4108bcbff15643000"
+                 "105f5e5d5b83c418c3"),
+    # ... and a press elsewhere in the draw rectangle of a drum that a character holds takes it from the character
+    # (DetachSprites(-1, 666), slot +0x4a8, then AttachedToGrabbing, slot +0x2f8). Every path ends in
+    # AlpoSprite::RunClicks.
+    (0x100015dd, "8b168bceff52388b8f140600008b103bca0f8c8a0000003b48080f8d810000008bbf180600008b48043bf97c743b780c7d6f"
+                 "8b86f043000085c0741b6a00682083001068088300106a0050e81505000083c41485c0754a56ffd58bf883c40485ff743e8b"
+                 "078bcfff501884c074338b178bcfff92740100003bc675258b87fc39000085c0751b8b07689a0200006aff8bcfff90a80400"
+                 "008b168bceff92f80200008bcbff15643000105f5e5d5b83c418c3"),
+)
+# The names that code reads: the type names of the dynamic cast and the group of a beat.
+DRUM_STRINGS = {0x10008310: ".?AVHost@@", 0x10008328: ".?AVArea@@", 0x10008334: "Beats"}
+# The routines of its main vtable and of its Host part's that are its own ...
+DRUM_SLOTS = {0x100035e0: {0x268: 0x10001230, 0x3e8: 0x100017d0}, 0x100035a8: {0x0: 0x100013e0, 0x8: 0x100013a0}}
+# ... the slots that hold Babyz.exe's routines through the module's import thunks ...
+DRUM_INHERITED = {0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
+                  0x250: "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z", 0x254: "?RunClicksDropped@ToySprite@@UAEXPBD0@Z",
+                  0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ",
+                  0x2e8: "?GetHoldMagic@Sprite_Drum@@UBE?AU?$XTPoint@H@@XZ",
+                  0x2f8: "?AttachedToGrabbing@AlpoSprite@@UAEXXZ",
+                  0x2fc: "?GetGrabRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ",
+                  0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
+                  0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z"}
+# ... and the imports its code calls.
+DRUM_IMPORTS = {0x10003044: "??0ToySprite@@QAE@XZ", 0x10003058: "?GetSpriteHoldingThis@@YAPAVAlpoSprite@@PAV1@@Z",
+                0x1000305c: "?g_ShlGlobals@@3PAVCShlGlobals@@A", 0x10003060: "?RunUpdate@ToySprite@@UAEXXZ",
+                0x10003064: "?RunClicks@AlpoSprite@@UAEXXZ",
+                0x10003068: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                0x1000306c: "?PushGroup@Filmstrip@@QAEXPBD_N@Z", 0x10003070: "?JumpCut@Filmstrip@@QAEXF@Z",
+                0x10003074: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x10003078: "?g_CursorSprite@@3PAVCursorSprite@@A",
+                0x1000307c: "?s_UserGrab@AlpoSprite@@2V?$XTSmartPtr@PAVAlpoSprite@@@@A",
+                0x10003080: "?s_UserStop@AlpoSprite@@2V?$XTSmartPtr@PAVAlpoSprite@@@@A",
+                0x100034c0: "rand", 0x100034c4: "__RTDynamicCast"}
+# The slots of Babyz.exe's Sprite_Drum whose routines the module's own replace, and its hold point.
+DRUM_EXE_SLOTS = {
+    "??_7Sprite_Drum@@6BXSound@@@": {0x268: "?FixRects@Sprite_Drum@@UAEX_N@Z",
+                                     0x2e8: "?GetHoldMagic@Sprite_Drum@@UBE?AU?$XTPoint@H@@XZ"},
+    "??_7Sprite_Drum@@6BHost@@@": {0x0: "?RunClicks@Sprite_Drum@@UAEXXZ", 0x8: "?RunUpdate@Sprite_Drum@@UAEXXZ"},
+}
+# Slot +0x18 of a baby's main vtable and of the hand's, which FixRects and RunClicks ask of the drum's holder.
+HOLDER_SLOTS = {"??_7BabySprite@@6BXSound@@@": 0x67e920, "??_7CursorSprite@@6BXSound@@@": 0x419810}
+DRUM_EXE_CODE = (
+    # Sprite_Drum::GetHoldMagic answers (300, 300).
+    (0x598b90, "558bec83ec0c894df4c745f82c010000c745fc2c010000"),
+    # AlpoSprite::RunAlways sets byte 0x4428, at 0x8d8 of the Host part, in each update ...
+    (0x640d2b, "c681d808000001"),
+    # ... AlpoSprite::UpdateFilmstripAndRect runs the filmstrip's update only while it is set, and clears it ...
+    (0x641de8, "8a882844000085c90f84fc0000008b55dcc6822844000000"),
+    # ... and ToySprite::RunUpdate runs AlpoSprite::RunUpdate, then UpdateFilmstripAndRect (slot +0x2d4) for a toy whose
+    # adjective 5 is -1 (GetAdjValue, slot +0x238).
+    (0x679c84, "558bec51894dfc8b4dfce80174fcff6a058b4dfc81e9503b00008b45fc8b90b0c4ffffff923802000083f8ff75188b4dfc81e9"
+               "503b00008b45fc8b90b0c4ffffff92d4020000"),
+    # A baby's slot +0x18 answers yes, and the hand's no.
+    (0x67e920, "558bec51894dfcb0018be55dc3"),
+    (0x419810, "558bec51894dfc32c08be55dc3"),
+)
+DRUM_ROWS = ["bang.wav"]
+# The saved Playroom's Drum lies at its larger first-fill rectangle. The smaller layout's is centred on (100, 407).
+PLAYROOM_DRUM = {False: (672, 493, 738, 555), True: (67, 376, 133, 438)}
+# The adjectives that InitToyExtraCode sets, adjective 5 at -1 for a 2D toy, and the ranges of those it draws.
+DRUM_ADJECTIVES = {2: 25, 5: -1, 6: 0, 7: 8, 8: 100, 34: 100}
+DRUM_DRAWS = {9: range(60, 71), 10: range(60, 65), 19: range(50, 61), 23: range(15, 26), 24: range(20, 31),
+              26: range(50, 61)}
+# Sprite_Doll's code in Babyz.exe (babyz/toys.md#the-dolls).
+DOLL_EXE_CODE = (
+    # The constructor holds a doll by ball 6 at 0x452c, clears the byte 0x45b4 and the done flag 0x45bd and makes
+    # action 4 the resting action at 0x45b8.
+    (0x69c681, "8b4de8c7812c450000060000008b55e8c682b4450000008b45e8c680bd450000008b4de8c781b845000004000000"),
+    # InitToyExtraCode gives fudger 0, at 0x1d0, the aim rate (300, 2, 90, 0).
+    (0x69c6e6, "6a006a5a6a02682c01000033d269d2b80000008b45f88d8c10d0010000e8611ee1ff"),
+    # RunUpdate: ToySprite3D::RunUpdate, the aims of fudgers 1 and 2 at 0 below the speed 20, the held state for a doll
+    # that the hand grabs, action 16 while a holder's slot +0x18 answers yes, a new pose once nothing holds a doll
+    # that had it, and the state machine's update.
+    (0x69cabb, "558bec83ec10894df48b4df4e82fe1fdff8b45f48b8890090000894dfc837dfc00754e8b55f4dd8210090000dc1d983a6d00"
+               "dfe0f6c40174386a00b80100000069c0b80000008b4df48d8c0180c6ffffe8f519e1ff6a00ba0200000069d2b80000008b45"
+               "f48d8c1080c6ffffe8d919e1ff8b0d74857c00894df88b55f481ea503b00003955f875218b45f483b8240a00000174156a01"
+               "8b4df481e9503b0000e8c2000000e9910000008b4df481e9503b000051e815d0faff83c40485c074388b55f481ea503b0000"
+               "52e8ffcffaff83c4048945f08b45f08b108b4df0ff521825ff00000085c0740f8b45f4c780680a000010000000eb438b4df4"
+               "81e9503b000051e8c7cffaff83c40485c0752d8b55f483ba680a00001075218b4df481e9503b00008b45f48b90b0c4ffffff"
+               "924c0400008b4df48981680a00008b4df481c1200a00008b55f48b82200a0000ff50108be55dc3"),
+    # RunClicks runs AlpoSprite::RunClicks.
+    (0x69cc0e, "558bec51894dfc8b4dfce88236faff8be55dc3"),
+    # NewState changes the state and, for a state other than 1 and 2 with fudger 2 or the roll not at 0, clears the
+    # holder and aligns them at 0 over 5 steps.
+    (0x69cc21, "558bec83ec20894de08b4508508b4de081c1704500008b55e08b8270450000ff5014837d08010f8448010000837d08020f84"
+               "3e0100008b4de08b91c03800008955fc837dfc0075168b45e08b88c4380000894df8837df8000f841601000068042f7b00e8"
+               "a766daff83c404c745ec000000008b55e081c2483a00008955f08b45f08b4dec3b480c74578b55f08b420433c93b45f00f95"
+               "c181e1ff00000085c974088b4df0e8e685d6ff8b55f08b45ec89420c837dec0074288b4dec8b91300100008b42048b4dec8d"
+               "9401300100008955f48b45f4508b4df08b118b4df0ff52048b45e08b88c0380000894de8837de80074386a00ba0200000069"
+               "d2b80000008b45e08d8c10d0010000e83519e1ff6a05b90200000069c9b80000008b55e08d8c0ad0010000e83619e1ff8b45"
+               "e08b88c4380000894de4837de40074386a00ba0100000069d2b80000008b45e08d8c10d0010000e8eb18e1ff6a05b9010000"
+               "0069c9b80000008b55e08d8c0ad0010000e8ec18e1ff8be55dc20400"),
+    # Dispatch runs StateDollHeld (slot +0x448) in state 1 and StateDollResting (slot +0x444) in state 3.
+    (0x69cd9b, "558bec83ec08894dfc8b45fc8b4804894df8837df801742a837df8037402eb428a550c528a4508508b4dfc81e9704500008b"
+               "55fc8b8290baffffff9044040000eb208a4d0c518a5508528b4dfc81e9704500008b45fc8b9090baffffff92480400008be5"
+               "5dc20800"),
+    # StateDollResting pushes the resting action on entry and pops a frame in each update until the queue is done.
+    (0x69ce03, "558bec83ec08894df88b450825ff00000085c074266a006aff8b4df88b91b8450000528b45f88b108b4df8ff92c40000008b"
+               "45f8c680bd450000008b4d0c81e1ff00000085c97402eb2e8b55f833c08a82bd45000085c0751f8b4df8e8c806e4ff8945fc"
+               "8b4dfc83e10185c9740a8b55f8c682bd450000018be55dc20800"),
+    # StateDollHeld: on entry ResetStack(2, 5), action 7 and an aim of fudger 0 at its value plus rand2(-64, 64), on
+    # exit an aim at rand2(-20, 20), and in each update a frame and ball 6 on the hand's point, or a resting pose and
+    # state 3 once the hand lets go.
+    (0x69ce81, "558bec83ec34894dcc8b450825ff00000085c00f84bc0000006a056a028b4dcc8b118b4dccff92980000008b45cc33c98a88"
+               "b4450000f7d91bc983e1fd83c1078b55cc898ab84500006a006aff8b45cc8b88b8450000518b55cc8b028b4dccff90c40000"
+               "008b4dccc681bd450000008b55cc33c08a82b445000085c075578b4dcc8b91bc3800008955e06a406ac0e851c2e5ff83c408"
+               "8b4de003c851e8f4bce5ff83c4048945e033d269d2b80000008b45ccc6841004020000008b4de05133d269d2b80000008b45"
+               "cc8d8c10d0010000e8af15e1ff8b4d0c81e1ff00000085c9744b8b55cc33c08a82b445000085c0753733c969c9b80000008b"
+               "55ccc6840a04020000006a146aece8d7c1e5ff83c4085033c069c0b80000008b4dcc8d8c01d0010000e85c15e1ffe94f0100"
+               "008b1574857c008955dc8b45dc3b45cc74386a056a028b4dcc8b118b4dccff92980000008b45cc8b108b4dccff924c040000"
+               "8b4dcc8981b84500006a038b4dcce82ffcffffe9060100008b4dcce82d05e4ff8945fc8b55fc83e20185d274316a006aff8b"
+               "45cc8b88b8450000518b55cc8b028b4dccff90c40000008b4dcce8fc04e4ff8945fc8b4dccc681bd450000008b55cc8b028b"
+               "4dccff50388b08894dec8b50048955f08b4808894df48b500c8955f88b45cc8b8818370000894dd88b55cc33c08a82b44500"
+               "00f7d81bc024fb83c006508d4dec518b55cc81c27c380000528d45e4508b4dd8e82a87deff33c9c1e1038b1558487c008b84"
+               "0a180600002b45e88945d033c9c1e1038b1558487c008b840a140600002b45e48945d48b4dec034dd4894dec8b55f00355d0"
+               "8955f08b45f40345d48945f48b4df8034dd0894df88d55ec528b45cc8b108b4dccff523c8be55dc20800"),
+    # ChooseRestingPose answers action 3 at percentChance(25), otherwise 9 at a second percentChance(25), otherwise 4.
+    (0x69d103, "558bec51894dfc6a198b45fc8b108b4dfcff929403000025ff00000085c07407b803000000eb256a198b45fc8b108b4dfcff"
+               "929403000025ff00000085c07407b809000000eb05b8040000008be55dc3"),
+    # XBallz::RotateBallPoint passes BallState offsets 0x40, 0x48, 0x44 and 0x4c to sRotatePoint ...
+    (0x48743f, "8b550c83c2408955c88b45c88b480c518b55c88b4204508b4dc88b5108528b45c88b08518b550852e8baf7ffff"),
+    # ... whose first angle turns x and z ...
+    (0x486c2a, "837d0c00745d8b450c8b4d088b148594527c000faf51088b450c8b4d088b0485904e7c000faf012bd0c1fa088955fc8b4d0c"
+               "8b55088b048d904e7c000faf42088b4d0c8b55088b0c8d94527c000faf0a03c1c1f8088b550889028b45088b4dfc894808"),
+    # ... and ScriptSprite::UpdateFudgers keeps fudger 0 at offset 0x40, fudger 1 at 0x48 and fudger 2 at 0x44.
+    (0x4e5b80, "8b88bc380000894de833d269d2b80000008b8584feffff8d8c10d0010000894de48b55e48b45e88942208b4de48379080075"
+               "178b55e433c08a420485c0750b8b4de48b51208955dceb0f8b45e8508b4de4e8b796fcff8945dc8b8d84feffff81c17c3800"
+               "00894de08b55e08b45dc8942408b8d84feffff8b91c43800008955d8b80100000069c0b80000008b8d84feffff8d9401d001"
+               "00008955d48b45d48b4dd88948208b55d4837a080075178b45d433c98a480485c9750b8b55d48b42208945cceb0f8b4dd851"
+               "8b4dd4e83d96fcff8945cc8b9584feffff81c27c3800008955d08b45d08b4dcc8948488b9584feffff8b82c03800008945c8"
+               "b90200000069c9b80000008b9584feffff8d840ad0010000"),
+)
+# The slots of Babyz.exe's Sprite_Doll that Dispatch and RunUpdate call, and its Host part's RunClicks and RunUpdate.
+DOLL_EXE_SLOTS = {
+    "??_7Sprite_Doll@@6BXSound@@@": {0x444: "?StateDollResting@Sprite_Doll@@UAEX_N0@Z",
+                                     0x448: "?StateDollHeld@Sprite_Doll@@UAEX_N0@Z",
+                                     0x44c: "?ChooseRestingPose@Sprite_Doll@@UAEHXZ"},
+    "??_7Sprite_Doll@@6BHost@@@": {0x0: "?RunClicks@Sprite_Doll@@UAEXXZ", 0x8: "?RunUpdate@Sprite_Doll@@UAEXXZ"},
+}
+# The code of the Panda Bear's and the Pink Rag Doll's modules, which is the same in both: the factory's vtables, the
+# adjectives of InitToyExtraCode from the type to the bounce, Comforting at 100, and PlayFoleySound, which plays
+# slot (rand() >> 2) % 7 of the doll's own list for foley types 0, 1 and 4.
+SMALL_DOLL_CODE = (
+    (0x100013af, "c70644260010c786503b00000c260010"),
+    (0x1000115d, "6a186a028bceff923c0200008b066a006a068bceff903c0200008b166a0a6a078bceff923c0200008b066a4b6a088bceff90"
+                 "3c0200008b3d082500108b1effd7c1f80299b90b000000f7f98bce83c237526a09ff933c0200008b166a286a0a8bceff923c"
+                 "0200008b1effd7c1f80299b90b000000f7f983c25a52518bceff933c0200008b1effd7c1f80299b90b000000f7f98bce83c2"
+                 "5a526a13ff933c0200008b1effd7c1f80299b90b000000f7f98bce83c24b526a14ff933c0200008b1effd7c1f80299b90b00"
+                 "0000f7f98bce83c24b526a1aff933c020000"),
+    (0x10001273, "6a646a1d8bceff923c020000"),
+    (0x100012a0, "8b44240483ec1485c0568bf17c3c83f8017e0583f8047532578b3e6a006a006a646a00ff1508250010c1f80299b907000000"
+                 "f7f98bce528d54241c52ff97800300005f5e83c414c208008b4c242051508bceff1530200010"),
+)
+# The Big Teddy Bear's: its vtables, its adjectives, Comforting, the same PlayFoleySound and its own RunUpdate, which
+# sets a speed above the 40.0 at 0x100025b8 to 40 and jumps to Sprite_Doll::RunUpdate.
+BIG_TEDDY_CODE = (
+    (0x100013af, "c7064c260010c786503b000014260010"),
+    (0x10001153, "6a186a028bceff923c0200008b066a006a068bceff903c0200008b166a0a6a078bceff923c0200008b066a646a088bceff90"
+                 "3c0200008b166a646a098bceff923c0200008b066a646a0a8bceff903c0200008b3d082500108b1effd7c1f80299b90b0000"
+                 "00f7f983c25a52518bceff933c0200008b1effd7c1f80299b90b000000f7f98bce83c25a526a13ff933c0200008b1effd7c1"
+                 "f80299b90b000000f7f98bce83c24b526a14ff933c0200008b166a006a1a8bceff923c020000"),
+    (0x1000122e, "6a646a1d8bceff923c020000"),
+    (0x10001270, "8b44240483ec1485c0568bf17c3c83f8017e0583f8047532578b3e6a006a006a646a00ff1508250010c1f80299b907000000"
+                 "f7f98bce528d54241c52ff97800300005f5e83c414c208008b4c242051508bceff1530200010"),
+    (0x100012d0, "dd8110090000dc1db8250010dfe0f6c4417514c7811009000000000000c7811409000000004440ff2534200010"),
+)
+# Each doll's module, code, main and Host part vtables, own slots by table (0 main, 1 Host part), sound list, saved
+# room and the adjectives that InitToyExtraCode sets.
+DOLLS = {
+    "Panda Bear": ("Resource/Toyz/Panda Bear.toy", SMALL_DOLL_CODE, (0x10002644, 0x1000260c),
+                   {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
+                   ("SOUNDS_DOLL_T3", [f"doll3_{n:02}.wav" for n in range(1, 8)]), "Nursery",
+                   {2: 24, 6: 0, 7: 10, 8: 75, 10: 40, 29: 100}),
+    "Pink Rag Doll": ("Resource/Toyz/Pink Rag Doll.toy", SMALL_DOLL_CODE, (0x10002644, 0x1000260c),
+                      {(0, 0x3e8): 0x10001120, (0, 0x384): 0x100012a0},
+                      ("SOUNDS_DOLL_T5", [f"doll5_{n:02}.wav" for n in range(1, 8)]), "Nursery",
+                      {2: 24, 6: 0, 7: 10, 8: 75, 10: 40, 29: 100}),
+    "Big Teddy Bear": ("Resource/Toyz/Big Teddy Bear.toy", BIG_TEDDY_CODE, (0x1000264c, 0x10002614),
+                       {(0, 0x3e8): 0x10001120, (0, 0x384): 0x10001270, (1, 0x8): 0x100012d0},
+                       ("SOUNDS_DOLL_T2", [f"bigteddy{n:02}.wav" for n in range(1, 8)]), "Playroom",
+                       {2: 24, 6: 0, 7: 10, 8: 100, 10: 100, 26: 0, 29: 100}),
+}
+# The slots of the modules' tables that reach Babyz.exe through import thunks, and the Panda Bear's and the Pink Rag
+# Doll's RunUpdate.
+DOLL_INHERITED = {
+    (0, 0x3c): "?SetDrawRect@AlpoSprite@@UAEABU?$XTRect@HJ@@ABU2@@Z",
+    (0, 0x98): "?ResetStack@ScriptSprite@@UAEXW4ResetType@@H@Z",
+    (0, 0xc4): "?PushStoredAction@ScriptSprite@@UAEHJH_N@Z", (0, 0x250): "?RunClicksGrabbed@ToySprite3D@@UAEXPBD@Z",
+    (0, 0x254): "?RunClicksDropped@ToySprite3D@@UAEXPBD0@Z", (0, 0x268): "?FixRects@AlpoSprite@@UAEX_N@Z",
+    (0, 0x2fc): "?GetGrabRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ", (0, 0x394): "?percentChance@AlpoSprite@@UBE_NH@Z",
+    (0, 0x444): "?StateDollResting@Sprite_Doll@@UAEX_N0@Z", (0, 0x448): "?StateDollHeld@Sprite_Doll@@UAEX_N0@Z",
+    (0, 0x44c): "?ChooseRestingPose@Sprite_Doll@@UAEHXZ", (1, 0x0): "?RunClicks@Sprite_Doll@@UAEXXZ",
+}
+SMALL_DOLL_UPDATE = "?RunUpdate@Sprite_Doll@@UAEXXZ"
+# The imports that the factories and the dolls' own routines call.
+DOLL_IMPORTS = {0x100024dc: "??0Sprite_Doll@@QAE@XZ", 0x10002508: "rand",
+                0x10002030: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z"}
+# The DOLL script's poses: each action holds one frame three times in one script state. The transitions between the
+# held state 5 and the resting states, with their frame counts.
+DOLL_POSES = {3: (2, 110), 4: (3, 297), 7: (5, 411), 9: (4, 513), 16: (6, 437)}
+DOLL_TRANSITIONS = {(3, 5): (6, 22), (2, 5): (21, 19), (4, 5): (24, 18), (5, 3): (11, 12), (5, 2): (22, 16),
+                    (5, 4): (23, 11)}
 # MapFromUBall's table: universal balls 1, 7, 17 and 20 are balls 63, 91, 70 and 119.
 UBALL_TABLE = 0x794694
 UBALLS = {1: 63, 7: 91, 17: 70, 20: 119}
@@ -182,10 +775,15 @@ PLANS = {2: "bringSpriteToSprite", 23: "pickUpSprite", 27: "playWithHeldSprite",
 ADJECTIVE_NAMES = 0x77b0c8
 ADJECTIVES = {0: "Type", 2: "Toyz", 5: "3D", 7: "Flavor", 8: "Size", 10: "Friction", 12: "Edible", 26: "Bounce",
               29: "Comforting", 34: "NiceNoisy", 35: "Flies", 38: "Reflective"}
-# The reach and grab actions of the BABY script with their states, and the transitions from the sitting states.
+# The reach and grab actions of the BABY script with their states, the transitions from the sitting states, and those
+# from the reach state back to them.
 REACH_ACTIONS = {268: (22, 22), 281: (22, 9), 366: (28, 28), 368: (28, 7), 372: (30, 30), 374: (30, 35),
                  460: (46, 46), 462: (46, 44)}
-TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267}
+TRANSITIONS = {(3, 30): 371, (24, 3): 287, (3, 2): 357, (2, 22): 267, (30, 3): 373, (3, 24): 286}
+# The Playroom page's reach groups: their states and frame counts. Transition 287 plays frames 5710 to 5714, 371
+# frames 5559 to 5571, action 372 frames 6106 to 6123 and 373 frames 6092 to 6105.
+REACH_GROUPS = {"reach-24-3-": ("24,3", 5), "reach-3-30-": ("3,30", 13), "reach-": ("30,30", 18),
+                "reach-30-3-": ("30,3", 14)}
 # The saved first-fill records of the reference installation: the toy type, size, edible and nice noisy adjectives.
 SAVED = {
     "Nursery": {"Rubber Star Ball": (2, 41, -1, -1), "Intercom": (32, 100, -1, -1), "Milk Bottle": (36, 58, 1, -1),
@@ -195,6 +793,114 @@ SAVED = {
                  "Drum": (25, 100, -1, 100), "Firetruck": (57, 100, -1, -1), "Big Teddy Bear": (24, 100, -1, -1)},
 }
 PLAYROOM_BALL = (199, 582, 235, 618)
+
+# Sprite_Ball::RunUpdate and the routines the roll of the balls rests on, by virtual address
+# (babyz/toys.md#the-roll-of-the-balls).
+ROLL_CODE = (
+    # Sprite_Ball's static initializer copies pi from 0x6e6b18 to 0x7c93a0, which RunUpdate halves.
+    (0x691a72, "a1186b6e00a3a0937c00"),
+    # Sprite_Ball::Sprite_Ball sets the byte that RunUpdate reads as field 0x9d8 of its Host part, 0x4528 of the toy.
+    (0x691c65, "c6822845000001"),
+    # Sprite_Ball::RunUpdate runs AlpoSprite::RunUpdate. While nothing grabs the ball (slot +0x28c), a speed (0x910)
+    # above 3.0 of a ball that has bounced (GetBounced, slot +0x2a4) resets its filmstrip (0x964). With no frame queued
+    # (0x90 <= 0x98) and a speed above 0.0 in a host that is an Area, it pushes UsedB or UsedA for a heading (0x918)
+    # above pi / 2, UsedD or UsedC above 0, UsedF or UsedE above -pi / 2 and UsedH or UsedG otherwise, the first for a
+    # speed above 5.0, each only when GetCommentIndex finds it, and plays foley type 5 with flavor -1 (slot +0x384).
+    # With frames queued it resets the filmstrip at a speed of 0.0 unless the byte is set, and clears the byte
+    # otherwise. Every path ends in UpdateFilmstripAndRect (slot +0x2d4).
+    (0x691c93, "558bec83ec38894dcc8b4dcce8f0f3faff8b4dcc81e9503b00008b45cc8b90b0c4ffffff928c02000085c00f855e0300008b"
+               "45ccdd8010090000dc1d482b6d00dfe0f6c44175318b4dcc81e9503b00008b55cc8b82b0c4ffffff90a402000025ff000000"
+               "85c074106a008b4dcc8b8964090000e81497e1ff8b55cc8b82640900008b4818894dfc8b55fc8b45fc8b8a9000000033d23b"
+               "88980000000f9ec281e2ff00000085d20f84a20200008b45ccdd8010090000dc1dc88b6c00dfe0f6c4410f85860200008b4d"
+               "cc81e9503b0000894df08b55f08b82f04300008945f8837df800742b8b4df08b91f04300008955f46a0068d0b877006848b7"
+               "77006a008b45f450e84432020083c4148945c8eb07c745c800000000837dc8000f842c0200008b4dccdd05a0937c00dc3510"
+               "af6c00dc9918090000dfe0f6c401745c8b55ccdd8210090000dc1d906f6e00dfe0f6c4417509c745e868087b00eb07c745e8"
+               "70087b008b45cc8b8864090000894dec8b55e8528b4dece86692e1ff0fbfc085c07c176a008b4de8518b4dece85192e1ff50"
+               "8b4dece86c94e1ff8b55ccdd05a0937c00dc3510af6c00dc9a18090000dfe0f6c40175728b45ccdd8018090000dc1dc88b6c"
+               "00dfe0f6c441755c8b4dccdd8110090000dc1d906f6e00dfe0f6c4417509c745e078087b00eb07c745e080087b008b55cc8b"
+               "82640900008945e48b4de0518b4de4e8d891e1ff0fbfd085d27c176a008b45e0508b4de4e8c391e1ff508b4de4e8de93e1ff"
+               "8b4dccdd8118090000dc1dc88b6c00dfe0f6c441747a8b55ccdd05a0937c00d9e0dc3510af6c00dc9a18090000dfe0f6c401"
+               "745c8b45ccdd8010090000dc1d906f6e00dfe0f6c4417509c745d888087b00eb07c745d890087b008b4dcc8b916409000089"
+               "55dc8b45d8508b4ddce84891e1ff0fbfc885c97c176a008b55d8528b4ddce83391e1ff508b4ddce84e93e1ff8b45ccdd05a0"
+               "937c00d9e0dc3510af6c00dc9818090000dfe0f6c401755c8b4dccdd8110090000dc1d906f6e00dfe0f6c4417509c745d098"
+               "087b00eb07c745d0a0087b008b55cc8b82640900008945d48b4dd0518b4dd4e8ce90e1ff0fbfd085d27c176a008b45d0508b"
+               "4dd4e8b990e1ff508b4dd4e8d492e1ff6aff6a058b4dcc81e9503b00008b55cc8b82b0c4ffffff9084030000eb418b4dccdd"
+               "8110090000dc1dc88b6c00dfe0f6c44074218b55cc33c08a82d809000085c075126a008b4dcc8b8964090000e80994e1ffeb"
+               "0a8b55ccc682d8090000008b4dcc81e9503b00008b45cc8b90b0c4ffffff92d40200008be55dc3"),
+    # Filmstrip::Reset empties the queue, 0x98 and 0x90 of its data, and leaves the frame shown.
+    (0x4ab434, "c78298000000000000008b45fcc7809000000000000000"),
+    # AlpoSprite::PlayFoleySound plays PlaySurfaceContactSound (slot +0x388) first for a type 1, takes adjective 7 for a
+    # flavor of -1, and sends flavors 8 to 23 through the tables at 0x643f2a and 0x643f16 ...
+    (0x6437cf, "837d080175148b95a4fdffff8b028b8da4fdffffff9088030000837d0cff75196a078b8da4fdffff8b118b8da4fdffffff92"
+               "3802000089450c8b450c8985a0fdffff8b8da0fdffff83e908898da0fdffff83bda0fdffff0f0f87d40400008b85a0fdffff"
+               "33d28a902a3f6400ff2495163f6400"),
+    # ... and the default branch sends types 0 to 21 through the tables at 0x643fb6 and 0x643f8a.
+    (0x643d01, "8b450889858cfdffff83bd8cfdffff150f87f90100008b958cfdffff33c98a8ab63f6400ff248d8a3f6400"),
+    # The tables: flavor 9 takes entry 4, the default branch at 0x643d01, whose type 5 takes entry 10, the return at
+    # 0x643f10.
+    (0x643f16, "4238640067396400993a6400cd3b6400013d640000040102020304040401040104010402"),
+    (0x643f8a, "2c3d6400673d6400a23d6400dd3d6400183e6400533e6400773e6400af3e6400d03e6400f13e6400103f640000010203040a"
+               "0a0a0a0a0a0a0a0a0a05060a0a070809"),
+    # PlaySurfaceContactSound asks the host (0x7c7420) for the ground under the toy's draw point (slots +0x40 and
+    # +0x74, DownloadArea::GetSurfaceAdjAt), and plays global slot 77 + (rand() >> 2) % 7 for an answer of 0 and
+    # 70 + (rand() >> 2) % 7 for 1 and 2 (babyz/toys.md#the-ground-under-a-toy).
+    (0x643fcc, "558bec83ec44894dc433c0a0a8857c0085c00f84a10000008b0d20747c00894dc88d55f4528b45c48b108b4dc4ff5240508b"
+               "45c88945c08b4dc08b118b4dc0ff52748945fc8b45fc8945bc837dbc00740e837dbc007e62837dbc027e30eb5a6a008b4dc4"
+               "83c10851ff152c846c00c1f80299b907000000f7f983c24d528d55e052b920847c00e8a8e9eaffeb2c6a008b45c483c00850"
+               "ff152c846c00c1f80299b907000000f7f983c246528d55cc52b920847c00e87ae9eaff8be55dc3"),
+    # AlpoInfo::CopyAlpoInfo writes a toy's record: its path, its name, field 0x208, the session ID, the draw rectangle
+    # and the 39 adjectives, and no frame.
+    (0x5e2bf8, "558bec83ec18894de868040100006a008b45e850e897230d0083c40c68040100006a008b4de881c10401000051e87e230d00"
+               "83c40c8b550881c212400000528b45e850e880230d0083c4088b4d0881c1123e0000518b55e881c20401000052e864230d00"
+               "83c4088b45088b8818410000894df88b55e88b45f88982080200008b4d08668b91103e0000668955f48b45e8668b4df46689"
+               "880c0200008b55088b028b4d08ff50388945ec8b4de881c110020000894df08b55f08b45ec8b08890a8b55f08b45ec8b4808"
+               "894a088b55f08b45ec8b4804894a048b55f08b45ec8b480c894a0cc745fc00000000eb098b55fc83c2018955fc837dfc277d"
+               "218b45fc508b4d088b118b4d08ff92380200008b4dfc8b55e889848a20020000ebd08be55dc20400"),
+)
+# The constants RunUpdate compares with, and the type names its dynamic cast reads.
+ROLL_CONSTANTS = {0x6d2b48: 3.0, 0x6c8bc8: 0.0, 0x6e6f90: 5.0, 0x6caf10: 2.0, 0x6e6b18: math.pi}
+ROLL_STRINGS = {0x7b0868: "UsedB", 0x7b0870: "UsedA", 0x7b0878: "UsedD", 0x7b0880: "UsedC", 0x7b0888: "UsedF",
+                0x7b0890: "UsedE", 0x7b0898: "UsedH", 0x7b08a0: "UsedG", 0x77b750: ".?AVHost@@", 0x77b8d8: ".?AVArea@@"}
+# The exported routines at the addresses the code above calls or starts at.
+ROLL_ROUTINES = {0x691c93: "?RunUpdate@Sprite_Ball@@UAEXXZ", 0x691b58: "??0Sprite_Ball@@QAE@XZ",
+                 0x641094: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x4ab41f: "?Reset@Filmstrip@@QAEX_N@Z",
+                 0x4ab073: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x4ab297: "?PushGroup@Filmstrip@@QAEXF_N@Z",
+                 0x643791: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                 0x643fcc: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ",
+                 0x5e2bf8: "?CopyAlpoInfo@AlpoInfo@@QAEXABVAlpoSprite@@@Z"}
+# The slots of Sprite_Ball's main table that it calls, and its update in its Host part's table.
+ROLL_SLOTS = {"??_7Sprite_Ball@@6BXSound@@@": {0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ",
+                                               0x2a4: "?GetBounced@AlpoSprite@@UBE_NXZ",
+                                               0x2d4: "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ",
+                                               0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
+                                               0x388: "?PlaySurfaceContactSound@AlpoSprite@@UAEXXZ"},
+              "??_7Sprite_Ball@@6BHost@@@": {0x8: "?RunUpdate@Sprite_Ball@@UAEXXZ"}}
+# The rolling groups of both balls' filmstrips, with their frame counts.
+BALL_ROLLS = {"UsedA": 30, "UsedB": 15, "UsedC": 30, "UsedD": 15, "UsedE": 30, "UsedF": 15, "UsedG": 30, "UsedH": 15}
+# The materials of each room's ground: only the Back Yard's hold one that PlaySurfaceContactSound sounds, 2.
+GROUND_MATERIALS = {"Attic": {"3", "d"}, "Back Yard": {"2", "d", "e"}, "Clothes Closet": {"5", "d"},
+                    "Family Room": {"5", "d"}, "Playroom": {"5", "d"}}
+# DownloadArea's constructor writes the table from a surface map's material to a ground, at 0x0a0c to 0x0a48 of the
+# area, for materials 0 to 15: 0, 1, 2, 0, 0, 0, 5, 0, 0, 0, 0, 1, 3, 0, 0, 0. GetSurfaceAdjAt reads the material under
+# a point (slot +0x70), looks it up and answers 0 for a ground of 3, 1 for 1, 2 and 4, 2 for 5 and 3 for the others
+# (babyz/toys.md#the-ground-under-a-toy).
+GROUND_CODE = (
+    (0x688b27, "c7800c0a0000000000008b4dbcc781100a0000010000008b55bcc782140a0000020000008b45bcc780180a0000000000008b"
+               "4dbcc7811c0a0000000000008b55bcc782200a0000000000008b45bcc780240a0000050000008b4dbcc781280a0000000000"
+               "008b55bcc7822c0a0000000000008b45bcc780300a0000000000008b4dbcc781340a0000000000008b55bcc782380a000001"
+               "0000008b45bcc7803c0a0000030000008b4dbcc781400a0000000000008b55bcc782440a0000000000008b45bcc780480a00"
+               "0000000000"),
+    (0x6894c1, "558bec83ec0c894df48b4508508b4df48b118b4df4ff52708945fc8b45fc8b4df48b94810c0a00008955f8837df803750433"
+               "c0eb2b837df801740c837df8027406837df8047507b801000000eb12837df8057507b802000000eb05b8030000008be55dc2"
+               "0400"),
+)
+GROUND_ROUTINES = {0x6889d5: "??0DownloadArea@@QAE@XZ",
+                   0x6894c1: "?GetSurfaceAdjAt@DownloadArea@@UBE?AW4ESurfaceAdj@@ABU?$XTPoint@H@@@Z"}
+# The Back Yard's Host table keeps DownloadArea's surface routines and Area's physics.
+BACK_YARD_SLOTS = {0x70: "?GetSurfaceAt@DownloadArea@@UBE?AW4ESurface@@ABU?$XTPoint@H@@@Z",
+                   0x74: "?GetSurfaceAdjAt@DownloadArea@@UBE?AW4ESurfaceAdj@@ABU?$XTPoint@H@@@Z",
+                   0x88: "?GetBounceyAt@DownloadArea@@UBENABU?$XTPoint@H@@N@Z",
+                   0xb8: "?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z"}
 
 
 class Tags(HTMLParser):
@@ -254,9 +960,11 @@ class InstalledToyTests(unittest.TestCase):
         for (start, end), action in TRANSITIONS.items():
             self.assertEqual(transition_action(master, start, end), action, (start, end))
         # The table keeps no transition from state 24 to state 30 or from state 3 to state 22, so those reaches start
-        # behind 287 and 371, or behind 357 and 267.
+        # behind 287 and 371, or behind 357 and 267. Nor one from the reach state to state 24, so action 2 after a
+        # fumble starts behind 373 and 286.
         self.assertIsNone(transition_action(master, 24, 30))
         self.assertIsNone(transition_action(master, 3, 22))
+        self.assertIsNone(transition_action(master, 30, 24))
         # Metascripts 53 and 289 play action 52 or 288 two to five times, or once around action 670.
         for metascript, action in ((53, 52), (289, 288)):
             first, second = (master.scripts[offset] for offset in master.actions[metascript].scripts)
@@ -290,27 +998,451 @@ class InstalledToyTests(unittest.TestCase):
         self.assertEqual(tables["Playroom"], tables["Nursery"])
         self.assertEqual(tables["Playroom"], ("?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z", True))
 
-    def test_playroom_page_carries_the_ball_from_its_first_fill(self):
+    def test_balls_roll_by_sprite_ball_s_update_and_keep_no_frame(self):
+        for address, expected in ROLL_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        for address, value in ROLL_CONSTANTS.items():
+            self.assertEqual(struct.unpack("<d", self.code(address, 8))[0], value, hex(address))
+        for address, text in ROLL_STRINGS.items():
+            self.assertEqual(self.text(address), text, hex(address))
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for address, name in ROLL_ROUTINES.items():
+            self.assertEqual(exports[name], address, name)
+        for table, slots in ROLL_SLOTS.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+        # Both balls' filmstrips hold the eight rolling groups, and every frame of each has one rectangle.
+        for toy, film, rect in (("Rubber Star Ball", "BALL_S1", (111, 70, 147, 106)),
+                                ("Rubber Duo Ball", "BALL_D1", (112, 73, 145, 105))):
+            with self.subTest(toy=toy):
+                module = PeFile(self.game / "Resource/Toyz" / f"{toy}.toy")
+                frames = decode_legacy_filmstrip(module.get("FLH", film), module.get("FLM", film))["frames"]
+                self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, film, group)))
+                                  for group in BALL_ROLLS}, BALL_ROLLS)
+                self.assertEqual({(frame["left"], frame["top"], frame["right"], frame["bottom"]) for frame in frames},
+                                 {rect})
+        # Only the Back Yard's ground holds a material that PlaySurfaceContactSound sounds.
+        for room, materials in GROUND_MATERIALS.items():
+            module = room_module(self.game, room)
+            surface = decode_surface_map(module.get("SRF", room.upper().replace(" ", "")))
+            self.assertEqual(set("".join(surface["materials"])), materials, room)
+
+    def test_ground_under_a_ball_sounds_by_download_area_s_table(self):
+        for address, expected in GROUND_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for address, name in GROUND_ROUTINES.items():
+            self.assertEqual(exports[name], address, name)
+        module = room_module(self.game, "Back Yard")
+        slots = host_table(module, coff_symbols(module), "Area_BackYard")
+        self.assertEqual({offset: (slots[offset // 4]["routine"], slots[offset // 4]["inherited"])
+                          for offset in BACK_YARD_SLOTS},
+                         {offset: (name, True) for offset, name in BACK_YARD_SLOTS.items()})
+        # Global slots 70 to 76 are the sandy contacts and 77 to 83 the wet ones, each recorded in BabyzSnd.dll.
+        listing = PeFile(self.game / "Resource/BabyzRez.dll")
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(
+            listing, next(r for r in listing.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL")))[1]]
+        self.assertEqual({ground: [rows[slot] for slot in slots] for ground, slots in GROUND_SOUNDS.items()},
+                         {"wet": [f"fo_wetcontact0{n}.wav" for n in range(1, 8)],
+                          "sandy": [f"fo_sandycontact0{n}.wav" for n in range(1, 8)]})
+        waves = {r.name.upper() for r in PeFile(self.game / "Resource/BabyzSnd.dll").resources if r.kind == "WAV"}
+        for slots in GROUND_SOUNDS.values():
+            for slot in slots:
+                self.assertIn(PureWindowsPath(rows[slot]).stem.upper(), waves)
+        # Of the rooms that carry toys, only the Back Yard's ground sounds, and only sandy.
+        self.assertEqual({room: list(room_grounds(self.game, room)) for room in GROUND_MATERIALS},
+                         {"Attic": [], "Back Yard": ["sandy"], "Clothes Closet": [], "Family Room": [], "Playroom": []})
+
+    def test_firetruck_module_draws_its_physics_and_plays_its_own_sounds(self):
+        module = pefile.PE(str(self.game / FIRETRUCK))
+        base = module.OPTIONAL_HEADER.ImageBase
+        for address, expected in FIRETRUCK_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
+        for slot, routine in FIRETRUCK_SLOTS.items():
+            self.assertEqual(struct.unpack("<I", module.get_data(0x10002594 - base + slot, 4))[0], routine, hex(slot))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in FIRETRUCK_IMPORTS}, FIRETRUCK_IMPORTS)
+        truck = PeFile(self.game / FIRETRUCK)
+        own = next(r for r in truck.resources if (r.kind, r.name) == ("TXT", "SOUNDS_TRUK_F1"))
+        self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(truck, own)[1]],
+                         FIRETRUCK_ROWS)
+        library = PeFile(self.game / "Resource/BabyzRez.dll")
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        self.assertEqual([PureWindowsPath(sound_paths(library, listing)[1][slot].strip()).name.lower()
+                          for slot in PLASTIC_DROP], PLASTIC_DROPS)
+        # The filmstrip names the groups of ToySprite's grab and release handlers, as the ball's does.
+        frames = decode_legacy_filmstrip(truck.get("FLH", "TRUK_F1"), truck.get("FLM", "TRUK_F1"))["frames"]
+        self.assertEqual([frame["name"] for frame in frames if frame["name"]],
+                         ["GrabbedA", "DroppedA", "RestingA", "UsedA"])
+        # The saved Playroom's Firetruck lies at its first-fill rectangle, with a friction and a bounce of those draws.
+        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
+        record, = [offset for offset in range(0, len(data), 736)
+                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Firetruck"]
+        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_FIRETRUCK)
+        adjectives = struct.unpack_from("<39i", data, record + 0x220)
+        self.assertIn(adjectives[10], range(28, 33))
+        self.assertIn(adjectives[26], range(15, 26))
+
+    def test_rattle_turns_rests_tosses_and_shakes_by_the_code_the_page_ports(self):
+        for address, expected in RATTLE_EXE_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        for address, value in RATTLE_CONSTANTS.items():
+            self.assertEqual(struct.unpack("<d", self.code(address, 8))[0], value, hex(address))
+
+    def test_rattle_module_draws_its_physics_plays_its_own_sounds_and_swings_in_the_hand(self):
+        module = pefile.PE(str(self.game / RATTLE))
+        base = module.OPTIONAL_HEADER.ImageBase
+        for address, expected in RATTLE_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
+        for slot, routine in RATTLE_SLOTS.items():
+            self.assertEqual(struct.unpack("<I", module.get_data(0x10003600 - base + slot, 4))[0], routine, hex(slot))
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in RATTLE_IMPORTS}, RATTLE_IMPORTS)
+        rattle = PeFile(self.game / RATTLE)
+        own = next(r for r in rattle.resources if (r.kind, r.name) == ("TXT", "SOUNDS_RATTLE_X1"))
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(rattle, own)[1]]
+        self.assertEqual(rows, RATTLE_ROWS)
+        # The page's pickup and shake take the four rattles, and its slow drop the two drops.
+        self.assertEqual({action: [rows[slot] for slot in slots] for action, slots in RATTLE_SOUNDS.items()},
+                         {"pickup": RATTLE_ROWS[2:], "drop": RATTLE_ROWS[:2]})
+        # The saved Playroom's Rattle lies at its first-fill rectangle with the friction 40 and a bounce of that draw.
+        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
+        record, = [offset for offset in range(0, len(data), 736)
+                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Rattle"]
+        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_RATTLE[False])
+        adjectives = struct.unpack_from("<39i", data, record + 0x220)
+        self.assertEqual((adjectives[2], adjectives[7], adjectives[10]), (45, 8, 40))
+        self.assertIn(adjectives[26], range(45, 56))
+
+    def test_floor_piano_module_plays_its_keys_by_its_own_code(self):
+        module = pefile.PE(str(self.game / PIANO))
+        base = module.OPTIONAL_HEADER.ImageBase
+        for address, expected in PIANO_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
+        for address, text in PIANO_STRINGS.items():
+            self.assertEqual(module.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0")
+        for table, slots in PIANO_SLOTS.items():
+            for slot, routine in slots.items():
+                self.assertEqual(struct.unpack("<I", module.get_data(table - base + slot, 4))[0], routine,
+                                 f"{table:#x}+{slot:#x}")
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in PIANO_IMPORTS}, PIANO_IMPORTS)
+        # The other slots jump to Babyz.exe's routines through the module's import thunks.
+        for slot, routine in PIANO_INHERITED.items():
+            thunk, = struct.unpack("<I", module.get_data(0x100035d0 - base + slot, 4))
+            code = module.get_data(thunk - base, 6)
+            self.assertEqual(code[:2], b"\xff\x25", hex(slot))
+            self.assertEqual(imports.get(struct.unpack("<I", code[2:])[0]), routine, hex(slot))
+        # In Babyz.exe those of the module's own slots hold Sprite_Piano's routines, and ToySprite's Host part holds
+        # AlpoSprite's RunClicks and its own RunUpdate.
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        exe_base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): exe_base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for table, slots in PIANO_EXE_SLOTS.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - exe_base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+        for address, expected in PIANO_EXE_CODE:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, hex(address))
+        piano = PeFile(self.game / PIANO)
+        own = next(r for r in piano.resources if (r.kind, r.name) == ("TXT", "SOUNDS_PIANO_F1"))
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(piano, own)[1]]
+        self.assertEqual(rows, PIANO_ROWS)
+        # The page plays slot key - 1 for each key.
+        self.assertEqual([rows[slot] for slot in PIANO_SOUNDS["key"]], PIANO_ROWS)
+        library = PeFile(self.game / "Resource/BabyzRez.dll")
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        self.assertEqual([PureWindowsPath(sound_paths(library, listing)[1][slot].strip()).name.lower()
+                          for slot in PLASTIC_PICKUP], PLASTIC_PICKUPS)
+        # The filmstrip names the groups of ToySprite's grab and release handlers and a group for each key. The resting
+        # frame and the keys' frames share one rectangle, 44 rows high, which the keys' rectangles cover.
+        name = "PIANO_F1"
+        frames = decode_legacy_filmstrip(piano.get("FLH", name), piano.get("FLM", name))["frames"]
+        groups = ["GrabbedA", "DroppedA", "RestingA", *(f"Key{key}" for key in range(1, 8))]
+        self.assertEqual([frame["name"] for frame in frames if frame["name"]], groups)
+        self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group))) for group in groups},
+                         {"GrabbedA": 7, "DroppedA": 9, **{group: 1 for group in groups[2:]}})
+        bounds = {(frame["left"], frame["top"], frame["right"], frame["bottom"])
+                  for frame in (frames[named_frame(frames, name, group)] for group in groups[2:])}
+        self.assertEqual(bounds, {(49, 81, 212, 125)})
+        # The saved Playroom's piano lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
+        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
+        record, = [offset for offset in range(0, len(data), 736)
+                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Floor Piano"]
+        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_PIANO)
+        adjectives = struct.unpack_from("<39i", data, record + 0x220)
+        self.assertEqual({number: adjectives[number] for number in PIANO_ADJECTIVES}, PIANO_ADJECTIVES)
+
+    def test_drum_module_lays_its_head_and_beats_by_its_own_code(self):
+        module = pefile.PE(str(self.game / DRUM))
+        base = module.OPTIONAL_HEADER.ImageBase
+        for address, expected in DRUM_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected)
+        for address, text in DRUM_STRINGS.items():
+            self.assertEqual(module.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0")
+        for table, slots in DRUM_SLOTS.items():
+            for slot, routine in slots.items():
+                self.assertEqual(struct.unpack("<I", module.get_data(table - base + slot, 4))[0], routine,
+                                 f"{table:#x}+{slot:#x}")
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in DRUM_IMPORTS}, DRUM_IMPORTS)
+        # The other slots jump to Babyz.exe's routines through the module's import thunks.
+        for slot, routine in DRUM_INHERITED.items():
+            thunk, = struct.unpack("<I", module.get_data(0x100035e0 - base + slot, 4))
+            code = module.get_data(thunk - base, 6)
+            self.assertEqual(code[:2], b"\xff\x25", hex(slot))
+            self.assertEqual(imports.get(struct.unpack("<I", code[2:])[0]), routine, hex(slot))
+        # In Babyz.exe those of the module's own slots hold Sprite_Drum's routines, with its hold point beside them,
+        # and a baby and the hand answer the holder's slot +0x18.
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        exe_base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): exe_base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for table, slots in DRUM_EXE_SLOTS.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - exe_base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+        for table, routine in HOLDER_SLOTS.items():
+            self.assertEqual(struct.unpack("<I", exe.get_data(exports[table] - exe_base + 0x18, 4))[0], routine, table)
+        for address, expected in DRUM_EXE_CODE:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, hex(address))
+        drum = PeFile(self.game / DRUM)
+        own = next(r for r in drum.resources if (r.kind, r.name) == ("TXT", "SOUNDS_DRUM_X1"))
+        rows = [PureWindowsPath(row.strip()).name.lower() for row in sound_paths(drum, own)[1]]
+        self.assertEqual(rows, DRUM_ROWS)
+        # The page plays slot 0 for a beat.
+        self.assertEqual([rows[slot] for slot in DRUM_SOUNDS["beat"]], DRUM_ROWS)
+        # The filmstrip names the groups of ToySprite's grab and release handlers and the group of a beat, whose four
+        # frames share the resting frame's rectangle.
+        name = "DRUM_X1"
+        frames = decode_legacy_filmstrip(drum.get("FLH", name), drum.get("FLM", name))["frames"]
+        groups = ["GrabbedA", "DroppedA", "RestingA", "Beats"]
+        self.assertEqual([frame["name"] for frame in frames if frame["name"]], groups)
+        self.assertEqual({group: len(filmstrip_group(frames, named_frame(frames, name, group))) for group in groups},
+                         {"GrabbedA": 1, "DroppedA": 5, "RestingA": 1, "Beats": 4})
+        rest = named_frame(frames, name, "RestingA")
+        self.assertEqual({(frame["left"], frame["top"], frame["right"], frame["bottom"]) for frame in frames[rest:]},
+                         {(245, 280, 311, 342)})
+        # The saved Playroom's drum lies at its first-fill rectangle, with the adjectives of InitToyExtraCode.
+        data = (self.game / "Resource/Keys/Host Playroom's AlpoInfo.lkv").read_bytes()
+        record, = [offset for offset in range(0, len(data), 736)
+                   if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == b"Drum"]
+        self.assertEqual(struct.unpack_from("<4i", data, record + 0x210), PLAYROOM_DRUM[False])
+        adjectives = struct.unpack_from("<39i", data, record + 0x220)
+        self.assertEqual({number: adjectives[number] for number in DRUM_ADJECTIVES}, DRUM_ADJECTIVES)
+        for number, values in DRUM_DRAWS.items():
+            self.assertIn(adjectives[number], values, number)
+
+    def test_dolls_turn_in_the_hand_and_rest_in_a_chosen_pose_by_sprite_doll_s_code(self):
+        for address, expected in DOLL_EXE_CODE:
+            with self.subTest(address=hex(address)):
+                self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
+        exe = pefile.PE(str(self.game / "Babyz.exe"))
+        exe_base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): exe_base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        for table, slots in DOLL_EXE_SLOTS.items():
+            for offset, expected in slots.items():
+                target, = struct.unpack("<I", exe.get_data(exports[table] - exe_base + offset, 4))
+                self.assertEqual(target, exports[expected], f"{table}+{offset:#x}")
+        for doll, (path, code, tables, own, (listing, rows), room, adjectives) in DOLLS.items():
+            with self.subTest(doll=doll):
+                module = pefile.PE(str(self.game / path))
+                base = module.OPTIONAL_HEADER.ImageBase
+                for address, expected in code:
+                    self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+                imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                           for item in entry.imports if item.name}
+                self.assertEqual({address: imports.get(address) for address in DOLL_IMPORTS}, DOLL_IMPORTS)
+
+                def slot_target(table, slot):
+                    return struct.unpack("<I", module.get_data(tables[table] - base + slot, 4))[0]
+
+                for (table, slot), routine in own.items():
+                    self.assertEqual(slot_target(table, slot), routine, f"{table}+{slot:#x}")
+                inherited = dict(DOLL_INHERITED)
+                if (1, 0x8) in own:
+                    # The Big Teddy Bear's own RunUpdate ends in Sprite_Doll's, beyond a speed limit of 40.
+                    self.assertEqual(imports.get(0x10002034), SMALL_DOLL_UPDATE)
+                    self.assertEqual(struct.unpack("<d", module.get_data(0x100025b8 - base, 8))[0], 40.0)
+                else:
+                    inherited[1, 0x8] = SMALL_DOLL_UPDATE
+                for (table, slot), routine in inherited.items():
+                    thunk = module.get_data(slot_target(table, slot) - base, 6)
+                    self.assertEqual(thunk[:2], b"\xff\x25", f"{table}+{slot:#x}")
+                    self.assertEqual(imports.get(struct.unpack("<I", thunk[2:])[0]), routine, f"{table}+{slot:#x}")
+                toy = PeFile(self.game / path)
+                own_list = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", listing))
+                self.assertEqual([PureWindowsPath(row.strip()).name.lower() for row in sound_paths(toy, own_list)[1]],
+                                 rows)
+                # The saved rooms keep the adjectives of InitToyExtraCode, and the two small dolls a bounce of their
+                # draw, 75 to 85.
+                data = (self.game / f"Resource/Keys/Host {room}'s AlpoInfo.lkv").read_bytes()
+                record, = [offset for offset in range(0, len(data), 736)
+                           if data[offset + 260:offset + 0x20c].partition(b"\0")[0] == doll.encode("ascii")]
+                saved = struct.unpack_from("<39i", data, record + 0x220)
+                self.assertEqual({number: saved[number] for number in adjectives}, adjectives)
+                if 26 not in adjectives:
+                    self.assertIn(saved[26], range(75, 86))
+        specs = command_table((self.game / "Babyz.exe").read_bytes())
+        script = ScpFile(PeFile(self.game / "Resource/BabyzRez.dll").get("SCP", "DOLL"), specs)
+        for action, (state, frame) in DOLL_POSES.items():
+            pose = script.actions[action]
+            self.assertEqual((pose.start_state, pose.end_state, len(pose.scripts)), (state, state, 1), action)
+            self.assertEqual(motion_frames(script.scripts[pose.scripts[0]]), [frame] * 3, action)
+        for (start, end), (action, count) in DOLL_TRANSITIONS.items():
+            self.assertEqual(transition_action(script, start, end), action, (start, end))
+            self.assertEqual(len(motion_frames(script.scripts[script.actions[action].scripts[0]])), count, action)
+        # Lifted from the pose of action 4, a doll plays frames 390 to 411, the last of them the held pose's.
+        self.assertEqual(motion_frames(script.scripts[script.actions[6].scripts[0]]), list(range(390, 412)))
+
+    def test_playroom_page_carries_its_first_fill_toys_and_the_reach(self):
         ball = PeFile(self.game / "Resource/Toyz/Rubber Star Ball.toy")
         frames = decode_legacy_filmstrip(ball.get("FLH", "BALL_S1"), ball.get("FLM", "BALL_S1"))["frames"]
         rest = frames[named_frame(frames, "BALL_S1", "RestingA")]
+        truck = PeFile(self.game / FIRETRUCK)
+        frames = decode_legacy_filmstrip(truck.get("FLH", "TRUK_F1"), truck.get("FLM", "TRUK_F1"))["frames"]
+        parked = frames[named_frame(frames, "TRUK_F1", "RestingA")]
+        piano = PeFile(self.game / PIANO)
+        frames = decode_legacy_filmstrip(piano.get("FLH", "PIANO_F1"), piano.get("FLM", "PIANO_F1"))["frames"]
+        piano_rest = frames[named_frame(frames, "PIANO_F1", "RestingA")]
+        drum = PeFile(self.game / DRUM)
+        frames = decode_legacy_filmstrip(drum.get("FLH", "DRUM_X1"), drum.get("FLM", "DRUM_X1"))["frames"]
+        drum_rest = frames[named_frame(frames, "DRUM_X1", "RestingA")]
         with TemporaryDirectory() as temp:
             for smaller, point in ((False, ROOMS["Playroom"].larger[0][1]), (True, ROOMS["Playroom"].smaller[0][1])):
                 with self.subTest(smaller=smaller):
                     page = Path(temp) / f"playroom-{smaller}.html"
                     write_room_page(self.game, "Playroom", page, smaller_layout=smaller)
                     html = page.read_text(encoding="utf-8")
-                    group, = [attrs for tag, attrs in Tags(html).tags if attrs.get("id") == "playroom-star-ball"]
+                    tags = Tags(html).tags
+                    group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-star-ball"]
                     self.assertEqual((group["data-room"], group["data-toy-kind"]), ("Playroom", "star-ball"))
+                    # The offer test reads the size the saved Playroom keeps for the ball.
+                    self.assertEqual(group["data-toy-size"], str(SAVED["Playroom"]["Rubber Star Ball"][1]))
+                    # Its element holds the hand's groups and the rolling groups (babyz/toys.md#the-roll-of-the-balls).
+                    start = html.index('id="playroom-star-ball"')
+                    self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                                     ["RestingA", "GrabbedA", "DroppedA",
+                                      *(group for group, count in BALL_ROLLS.items() for _ in range(count))])
                     dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
                     self.assertEqual((dx, dy), centering_offset(rest, point))
                     if not smaller:
                         # The larger layout's ball lies exactly at its saved rectangle.
                         self.assertEqual((rest["left"] + dx, rest["top"] + dy, rest["right"] + dx, rest["bottom"] + dy),
                                          PLAYROOM_BALL)
+                        # The pose view holds the reach, picked up as the landing is, and the states the page's queue
+                        # needs to put a reach or the goal after a fumble behind its transitions.
+                        poses = {attrs["id"]: attrs for tag, attrs in tags if tag == "g" and "data-hit-balls" in attrs}
+                        for prefix, (states, count) in REACH_GROUPS.items():
+                            ids = [name for name in poses if name.startswith(prefix) and name[len(prefix):].isdigit()]
+                            self.assertEqual(len(ids), count, prefix)
+                            self.assertEqual(poses[f"{prefix}0"]["data-states"], states, prefix)
+                            self.assertEqual({poses[name]["data-pickup-sequence"] for name in ids},
+                                             {"held-reference-"}, prefix)
+                        self.assertEqual((poses["landing-0"]["data-states"], poses["planner-0"]["data-states"]),
+                                         ("6,3", "3,24"))
+                        # Every frame carries the head's ball, from which the offer measures, and the hand's ball, which
+                        # the reach tests against the toy.
+                        self.assertEqual({("data-head-ball" in attrs, "data-hand-ball" in attrs)
+                                          for attrs in poses.values()}, {(True, True)})
+                        # The Firetruck of the larger layout lies at its saved rectangle too, with its size of 100.
+                        group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-firetruck"]
+                        self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
+                                         ("Playroom", "firetruck", str(SAVED["Playroom"]["Firetruck"][1])))
+                        dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
+                        self.assertEqual((parked["left"] + dx, parked["top"] + dy, parked["right"] + dx,
+                                          parked["bottom"] + dy), PLAYROOM_FIRETRUCK)
+                        # So does the Floor Piano, with its size of 100 and its resting frame, the grabbed and dropped
+                        # groups and a frame for each key.
+                        group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-floor-piano"]
+                        self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
+                                         ("Playroom", "floor-piano", str(SAVED["Playroom"]["Floor Piano"][1])))
+                        dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
+                        self.assertEqual((piano_rest["left"] + dx, piano_rest["top"] + dy, piano_rest["right"] + dx,
+                                          piano_rest["bottom"] + dy), PLAYROOM_PIANO)
+                        start = html.index('id="playroom-floor-piano"')
+                        element = html[start:html.index("</svg>", start)]
+                        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                                         ["RestingA", *["GrabbedA"] * 7, *["DroppedA"] * 9,
+                                          *(f"Key{key}" for key in range(1, 8))])
+                    # The toy closet gives the hand a Train and a Plane, which the Playroom's first fill does not place,
+                    # and in the smaller layout a Firetruck and a Floor Piano: each comes as a hidden model of the
+                    # closet's copies, with the size 100 that InitToyExtraCode gives it (babyz/rooms.md#the-closets).
+                    models = ("train", "plane") if not smaller else ("firetruck", "floor-piano", "train", "plane")
+                    for toy in models:
+                        start = html.index(f'id="playroom-{toy}"')
+                        self.assertTrue(html[html.rindex("<svg", 0, start):start].startswith(
+                            '<svg class="movable-toy" display="none" '), toy)
+                        self.assertIn('data-toy-size="100"', html[start:html.index(">", start)])
+                        self.assertIn(f'data-takes="{toy}"', html)
+                    # Both layouts carry the Rattle, which turns through a frame for each roll. Its resting roll shows
+                    # centred on the midpoint of its first-fill rectangle, which the saved larger Playroom keeps.
+                    group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-rattle"]
+                    self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
+                                     ("Playroom", "rattle", str(SAVED["Playroom"]["Rattle"][1])))
+                    left, top, right, bottom = PLAYROOM_RATTLE[smaller]
+                    middle = (left + right) // 2, (top + bottom) // 2
+                    self.assertEqual(group["transform"], f"translate({middle[0]} {middle[1]})")
+                    turns = [attrs for tag, attrs in tags if attrs.get("data-toy-frame") == "Turn"]
+                    self.assertEqual(len(turns), 256)
+                    shown, = [attrs for attrs in turns if "display" not in attrs]
+                    x, y = middle[0] + int(shown["x"]), middle[1] + int(shown["y"])
+                    self.assertEqual((shown["data-roll"], (x, y, x + int(shown["width"]), y + int(shown["height"]))),
+                                     ("-64", PLAYROOM_RATTLE[smaller]))
+                    # Both layouts carry the Drum, at its saved rectangle in the larger one, with its size of 100 and
+                    # its resting frame, the grabbed and dropped groups and the frames of a beat.
+                    group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-drum"]
+                    self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
+                                     ("Playroom", "drum", str(SAVED["Playroom"]["Drum"][1])))
+                    dx, dy = map(int, re.fullmatch(r"translate\((-?\d+) (-?\d+)\)", group["transform"]).groups())
+                    self.assertEqual((drum_rest["left"] + dx, drum_rest["top"] + dy, drum_rest["right"] + dx,
+                                      drum_rest["bottom"] + dy), PLAYROOM_DRUM[smaller])
+                    start = html.index('id="playroom-drum"')
+                    element = html[start:html.index("</svg>", start)]
+                    self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element),
+                                     ["RestingA", "GrabbedA", *["DroppedA"] * 5, *["Beats"] * 4])
+                    # Host::FixZOrder draws them by the bottoms of their rectangles: the piano's, the drum's, the
+                    # ball's, then the Firetruck's and the Rattle's.
+                    drawn = [html.index(f'id="playroom-{toy}"')
+                             for toy in ("floor-piano", "drum", "star-ball", "firetruck", "rattle")
+                             if toy not in models]
+                    self.assertEqual(drawn, sorted(drawn))
                     sounds = json.loads(re.search(r'id="playroom-toy-audio">(.*?)</script>', html)[1])
                     self.assertEqual((sounds["pickup"]["pickup"], len(sounds["pickup"]["clips"])), ([0, 1], 2))
                     self.assertEqual((sounds["ball"]["drop"], len(sounds["ball"]["clips"])), ([0], 1))
+                    self.assertEqual((sounds["plastic"]["contact"], len(sounds["plastic"]["clips"])), ([0, 1, 2], 3))
+                    bank = sounds["rattle"]
+                    self.assertEqual((bank["pickup"], bank["drop"], len(bank["clips"])), ([0, 1, 2, 3], [4, 5], 6))
+                    # The drum's recording for a beat and flavor 8's three plastic pickups.
+                    self.assertEqual((sounds["drum"]["beat"], len(sounds["drum"]["clips"])), ([0], 1))
+                    self.assertEqual((sounds["plasticPickup"]["pickup"], len(sounds["plasticPickup"]["clips"])),
+                                     ([0, 1, 2], 3))
+                    if not smaller:
+                        bank = sounds["firetruck"]
+                        self.assertEqual((bank["pickup"], bank["drop"], bank["horn"], len(bank["clips"])),
+                                         ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11], 12))
+                        # A recording for each key.
+                        self.assertEqual((sounds["piano"]["key"], len(sounds["piano"]["clips"])), (list(range(7)), 7))
         # The pickup's slots 26 and 27 of the global list and the ball's slot 0.
         library = PeFile(self.game / "Resource/BabyzRez.dll")
         listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))

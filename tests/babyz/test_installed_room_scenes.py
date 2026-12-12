@@ -2,6 +2,7 @@
 (babyz/rooms.md)."""
 
 from hashlib import sha256
+import json
 import os
 from pathlib import Path
 import re
@@ -383,6 +384,7 @@ class InstalledRoomSceneTests(unittest.TestCase):
                         self.assertEqual((left, top, right, bottom), (x0, y0, x1, y1), row)
 
     def test_preview_and_hosted_page_from_the_installation(self):
+        poop = []
         with TemporaryDirectory() as temp:
             for room in ROOMS:
                 with self.subTest(room=room):
@@ -404,6 +406,20 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
                     self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
                                      ",".join(map(str, decode_surface_map(surface)["horizon"])))
+                    # Where the pose view holds the poop, the script bank holds the farts' recordings (slots 158-161
+                    # and 162-165), and the pose view's one listener, a script file of its own, plays them
+                    # (babyz/autonomous-play.md#poop-on-the-pages).
+                    if 'id="events-662-0"' in html:
+                        poop.append(room)
+                        bank = json.loads(re.search(r'id="held-audio"[^>]*>(.*?)</script>', html)[1])["script"]
+                        for slots in ("158,159,160,161", "162,163,164,165"):
+                            self.assertTrue(bank[slots] and None not in bank[slots], slots)
+                        listeners = [path.name for path in (site / "assets").glob("*.js")
+                                     if 'addEventListener("babyz-script-sound"' in path.read_text(encoding="utf-8")]
+                        self.assertEqual(len(listeners), 1)
+                        self.assertEqual(html.count(listeners[0]), 1)
+        # The rooms with carried toys or models hold the reach, and with it the poop.
+        self.assertTrue(poop)
 
 
 if __name__ == "__main__":

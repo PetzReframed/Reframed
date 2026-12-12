@@ -105,8 +105,8 @@ The tree was encoded with the official Windows release `jxl-x64-windows-static.z
 `3025d7e308390796d20492322e606bc92decaee7b6bc99d3f7547870ae5db7de` (`cjxl v0.12.0 4128790`).
 
 [FLAC 1.5.0](https://xiph.org/flac/) (the `flac` program is GPL-2.0-or-later, the library BSD-3-Clause), the
-reference encoder, is a development tool in the same position: not in the repository, not shipped, not run by a build
-or by CI, and none of its code is in the project (the project's FLAC decoder and small encoder,
+reference encoder, is a development tool in the same position: not in the repository, not shipped, not run by a build,
+and none of its code is in the project (the project's FLAC decoder and small encoder,
 `web/shared/browser-sound-flac.js`, are written from RFC 9639). `PETZ_FLAC_TOOLS` or `--flac-tools DIR` names its folder.
 It is needed, as `cjxl` is for pictures, to store a PCM sound in the asset tree: `extract`, `python -m
 tools.petz.assets sounds` (the conversion), `accept` of a FLAC sound and adding a legacy download that holds PCM sounds
@@ -115,6 +115,8 @@ the project's own encoder is never taken in its place (only a test asks for it, 
 tree needs only Node.js: the build and `verify` decode the tree's `.flac` files with the project's decoder through
 `tools/petz/sound_flac.mjs`. The streams hold the encoder's vendor string, so the tree's files are those of FLAC
 1.5.0; another version writes other bytes for the same sound (still decoded to the same samples).
+One workflow runs it: the Babyz workflow installs Ubuntu's `flac` package, another version, for the recordings of the
+authored pages it prepares, which hold no tree file ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)).
 `tools/petz/sound_flac_reference.mjs` also uses it: it checks the project's decoder against the
 reference encoder's streams, the project's encoder with `flac -t`, and the tree's `.flac` files against the streams
 this program writes
@@ -146,6 +148,17 @@ shipped binaries. Temporary output cleanup is restricted to the directory
 created by that invocation. Both variants reproduce exactly in that
 verification. [Loader and build checks](../testing/environment.md#webassembly-build-and-fallbacks)
 cover hosts that cannot load or compile WebAssembly.
+
+[spessasynth_core](https://www.npmjs.com/package/spessasynth_core/v/4.4.16) 4.4.16 (Apache-2.0) is a development
+dependency, pinned in `package.json` and installed by `npm ci`. `tools/babyz/render_songs.mjs` uses it to render the
+Babyz songs, the MIDI files of an installation's `Resource\Songz`, to FLAC for the Family Room's Record Player
+([rendering the songs](../babyz/songs.md#rendering-the-songs)). The project's own encoder,
+`web/shared/browser-sound-flac.js`, writes the FLAC. The package brings fflate and stb-vorbis (Apache-2.0), a
+WebAssembly build of the stb_vorbis decoder, with it. The instruments come from the
+[GeneralUser GS](https://github.com/mrbumpy409/GeneralUser-GS) v2.0.3 instrument set by S. Christian Collins, under the
+GeneralUser GS License v2.0. `BABYZ_SOUNDFONT` or `--soundfont` names its `GeneralUser-GS.sf2`, which the tool accepts
+only with the SHA-256 `9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe`. Neither the package nor the
+instrument set is shipped or needed to serve or play the game: a prepared Family Room holds the rendered songs.
 
 ## Production JavaScript bundling
 
@@ -254,7 +267,7 @@ considered and not used: the fetch reads the primary source directly.
   enabled, keeps it with the engine's files, and unpacks it with the browser's `DecompressionStream`
   (about 0.1 s, about 25 MB of worker memory).
 - **Letter-to-sound for other words:** the project's own rules in
-  `web/petz/browser-voice-matcher.js`. The NRL letter-to-sound rules (1976,
+  `web/shared/browser-voice-matcher.js`. The NRL letter-to-sound rules (1976,
   US Government work) were considered; no permissively licensed copy
   was taken in. Against the dictionary the project's rules give the same
   sounds for 21.6% of a 3,033-word sample and a mean sound similarity of

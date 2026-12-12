@@ -158,7 +158,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
 - The sleep goal's own search, `BabyGoalSleep::Filter` (VA `0x54cdad`): the page adds goal 32 only where `BabyStateDropped` adds it.
 - The drift of the brain values and the [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration.
-- The page's baby never cries outside action 628, so the shake test and the rise see crying stage −1, and its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
+- Outside action 628 the page's baby cries only after a heard no on the floor ([crying on the pages](autonomous-play.md#crying-on-the-pages)), and the shake test and the rise read that cry's stage. Its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
 - The page counts the shell's updates, which the test by 14, the time of a cry and the cursor's looks read, from the drop into the crib, where the original counts them from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.
 - A reload does not keep the crib: the baby starts awake in the room the player is in, as at a start of the game.

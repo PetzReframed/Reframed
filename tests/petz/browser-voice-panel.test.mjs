@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createBrowserVoicePanel} from '../../web/petz/browser-voice-panel.js';
+import {createBrowserVoicePanel} from '../../web/shared/browser-voice-panel.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {TEST_PETS} from './test-pets.js';
 

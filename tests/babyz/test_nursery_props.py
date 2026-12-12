@@ -15,8 +15,9 @@ from tools.babyz.ball_raster import (LineFill, Material, Texture, TEXTURE_SHADES
                                      circle_offsets, circle_rows, line_pixels, load_texture, paint_pixels, rect_block,
                                      run_path, run_pixels, svg_runs, texture_turn)
 from tools.babyz.milk_materials import doll_materials, toy_materials
-from tools.babyz.nursery_browser import write_browser_preview
+from tools.babyz.nursery_browser import SavedToyPlacement, movable_toy_view, write_browser_preview
 from tools.babyz.nursery_preview import draw_resting_toys, draw_shapes, first_fill_points, resting_3d_toy
+from tools.babyz.pose_preview import SCRIPT_SOUND_LISTENER
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 
@@ -187,7 +188,7 @@ class NurseryPropTests(unittest.TestCase):
         for toy in ("Panda Bear", "Pink Rag Doll"):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe({("TXT", "AUTHORED"): b"toy"})[0])
 
-    def playable_layers(self, width, height):
+    def playable_layers(self, width, height, **options):
         room = self.root / "Resource/Area/Nursery.env"
         room.parent.mkdir(parents=True)
         room.write_bytes(resource_pe({("BMP", "NURSERY"): b"authored backdrop"})[0])
@@ -202,7 +203,7 @@ class NurseryPropTests(unittest.TestCase):
               patch("tools.babyz.nursery_browser.entry_pose_view", return_value=""),
               patch("tools.babyz.nursery_browser.movable_toy_view",
                     side_effect=lambda *args: f'<svg class="movable-toy" data-toy="{args[4]}"></svg>')):
-            write_browser_preview(self.root, page, play_nursery=True)
+            write_browser_preview(self.root, page, play_nursery=True, **options)
         layers = []
 
         class Layers(HTMLParser):
@@ -296,6 +297,31 @@ class NurseryPropTests(unittest.TestCase):
             [0, 7, 7, 5, 9, 0, 0, 0],
             [0, 0, 0, 0, 0, 0, 0, 0],
         ])
+
+    def test_runs_on_overlapping_rows_share_one_outline_of_exactly_their_pixels(self):
+        # Three rows of a disc: one outline down the right ends and up the left ends, its vertical edges those of the
+        # three runs, so a fill paints the same pixels.
+        disc = {(1, 0), (2, 0), (0, 1), (1, 1), (2, 1), (3, 1), (1, 2), (2, 2)}
+        self.assertEqual(run_path(disc), "M1 0h2v1h1v1h-1v1h-2v-1h-1v-1h1z")
+        # Runs that touch only at a corner start outlines of their own, each later one moving from the previous start.
+        self.assertEqual(run_path({(0, 0), (1, 1)}), "M0 0h1v1h-1zm1 1h1v1h-1z")
+        # A minus sign separates the numbers.
+        self.assertEqual(run_path({(-3, -2)}), "M-3-2h1v1h-1z")
+        # A ring: the right run of its middle row starts an outline, the rows above and below join the left one.
+        ring = {(x, y) for x in range(5) for y in range(3)} - {(1, 1), (2, 1), (3, 1)}
+        self.assertEqual(run_path(ring), "M0 0h5v1h-4v1h4v1h-5v-2zm4 1h1v1h-1z")
+        shapes = {(x, y) for x in range(-6, 7) for y in range(-6, 7) if 9 <= x * x + y * y <= 30 or x == y}
+        for pixels in (disc, ring, shapes):
+            drawn = list(run_pixels(run_path(pixels)))
+            self.assertEqual((len(drawn), set(drawn)), (len(pixels), pixels))
+        # A path of single runs, as earlier pages wrote them, reads the same.
+        self.assertEqual(set(run_pixels("M1 0h2v1h-2zm-1 1h4v1h-4zm1 1h2v1h-2z")), disc)
+        # One color is one path that carries the primitive's attribute; several share a group.
+        self.assertEqual(svg_runs({(0, 0): COLORS[1]}, 'data-ball="2"'),
+                         f'<path data-ball="2" fill="{COLORS[1]}" d="M0 0h1v1h-1z"/>')
+        self.assertEqual(svg_runs({(0, 0): COLORS[1], (1, 0): COLORS[2]}, 'data-ball="2"'),
+                         f'<g data-ball="2"><path fill="{COLORS[1]}" d="M0 0h1v1h-1z"/>'
+                         f'<path fill="{COLORS[2]}" d="M1 0h1v1h-1z"/></g>')
 
     def test_native_circles_take_rows_at_least_half_inside(self):
         # XDrawPort::_initStaticCircleLookup starts each row at the first pixel the circle covers at least half.
@@ -454,14 +480,59 @@ class NurseryPropTests(unittest.TestCase):
         # The Intercom and the clipped Rattle both end at 275. Creation order draws the Rattle last.
         self.assertEqual((at(379, 268), at(366, 269), at(359, 264)), (21, 40, 20))
 
+    def test_playable_nursery_hands_the_pose_view_s_script_sounds_to_the_baby_s_sounds(self):
+        # The baby's voice and the other soundPlay commands of the pose view play from the script bank
+        # (tools/babyz/pose_preview.py), as on the Kitchen's page.
+        self.write_resting_2d_toys()
+        room = self.root / "Resource/Area/Nursery.env"
+        room.parent.mkdir(parents=True)
+        room.write_bytes(resource_pe({("BMP", "NURSERY"): b"authored backdrop"})[0])
+        pose = ('<section id="pose"><g data-sound="118"></g><g data-sound="2395,2396"></g><g data-sound="118"></g></section>'
+                + SCRIPT_SOUND_LISTENER)
+        with (patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
+              patch("tools.babyz.nursery_browser.indexed_bitmap", return_value=(40, 30, bytes(40 * 30), COLORS)),
+              patch("tools.babyz.nursery_browser.png_image", return_value=b"png"),
+              patch("tools.babyz.nursery_browser.sprite_png", return_value=b"png"),
+              patch("tools.babyz.nursery_browser.draw_red_picture_frame", return_value=((0, 0, 1, 1), (0, 0, 1, 1))),
+              patch("tools.babyz.nursery_browser.entry_center_overlay", return_value=""),
+              patch("tools.babyz.nursery_browser.entry_pose_view", return_value=pose),
+              patch("tools.babyz.nursery_browser.movable_toy_view",
+                    side_effect=lambda *args: f'<svg class="movable-toy" data-toy="{args[4]}"></svg>'),
+              patch("tools.babyz.nursery_browser.held_audio", return_value={}) as held):
+            write_browser_preview(self.root, self.root / "nursery.html", play_nursery=True)
+        self.assertEqual(held.call_args.kwargs["script_sounds"], [(118,), (2395, 2396)])
+        # The page plays babyz-script-sound, the poop's farts among them, through its pose view's one listener.
+        html = (self.root / "nursery.html").read_text(encoding="utf-8")
+        self.assertEqual(html.count('document.addEventListener("babyz-script-sound"'), 1)
+        self.assertIn(SCRIPT_SOUND_LISTENER, html)
+
     def test_playable_first_fill_orders_toy_layers_and_exposes_prop_hit_rectangles(self):
         self.write_resting_2d_toys()
+        # The Rattle is carried as the ball and the Intercom are, in its place in the order.
         self.assertEqual(self.playable_layers(480, 275), [
             ("milk-bottle", "img", "Milk Bottle", "239,215,259,251", "translate(249 231)"),
             "Intercom",
-            ("rattle", "img", "Rattle", "350,253,390,275", "translate(359 264)"),
+            "Rattle",
             "Rubber Star Ball",
         ])
+
+    def test_saved_rattle_comes_back_about_its_rectangle_with_its_record(self):
+        # A saved rectangle holds the roll the Rattle was saved at, here upright, 22 by 40 pixels. The page shows the
+        # resting roll, 40 by 22, about that rectangle's midpoint, with the record's size, friction and bounce, and the
+        # placement keeps the browser's record of this toy apart from another import's.
+        placement = SavedToyPlacement(9, (100, 200, 122, 240), 40, 50, 50, 0, 50)
+        group = ET.fromstring(movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement, "-9", (370, 429)))[0]
+        self.assertEqual((group.get("id"), group.get("transform"), group.get("data-toy-size"),
+                          group.get("data-placement"), group.get("data-friction"), group.get("data-elasticity")),
+                         ("rattle-9", "translate(111 220)", "50", "100,200,122,240,40,50", "40", "50"))
+        # A rectangle of the resting frame's size keeps its place, as the other saved toys do, and an inverted one is
+        # refused.
+        placement = placement._replace(rect=(300, 100, 340, 122))
+        group = ET.fromstring(movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement, "-9", (370, 429)))[0]
+        self.assertEqual(group.get("transform"), "translate(320 111)")
+        with self.assertRaisesRegex(AssetError, "Unsupported saved draw rectangle for Rattle"):
+            movable_toy_view(self.root, 480, 275, COLORS, "Rattle", placement._replace(rect=(122, 240, 100, 200)),
+                             "-9", (370, 429))
 
     def test_doll_rests_on_its_resting_action_with_moves_projections_and_added_balls(self):
         self.write_dolls()
@@ -530,8 +601,19 @@ class NurseryPropTests(unittest.TestCase):
             ("milk-bottle", "img", "Milk Bottle", "239,215,259,251", "translate(249 231)"),
             "Intercom", "Rubber Star Ball",
             ("pink-rag-doll", "img", "Pink Rag Doll", "821,441,919,544", "translate(852 519)"),
-            ("rattle", "img", "Rattle", "741,559,781,581", "translate(750 570)"),
+            "Rattle",
             ("panda-bear", "img", "Panda Bear", "376,494,474,597", "translate(407 572)"),
+        ])
+
+    def test_playable_smaller_layout_places_the_other_first_fill_on_the_whole_backdrop(self):
+        self.write_resting_2d_toys()
+        self.write_dolls()
+        # The first fill of a shell no wider than 1000 or no taller than 680 pixels on the 1024 by 768 backdrop: no
+        # Panda Bear, and the Rattle (bottom 440) and the Pink Rag Doll (471) in their other places.
+        self.assertEqual(self.playable_layers(1024, 768, smaller_layout=True), [
+            ("milk-bottle", "img", "Milk Bottle", "239,215,259,251", "translate(249 231)"),
+            "Intercom", "Rubber Star Ball", "Rattle",
+            ("pink-rag-doll", "img", "Pink Rag Doll", "442,368,540,471", "translate(473 446)"),
         ])
 
 

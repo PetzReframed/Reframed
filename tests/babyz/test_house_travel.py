@@ -11,13 +11,15 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import AssetError
+from tests.babyz.test_baby_book import book_executable
 from tests.babyz.test_kitchen_scene import MILK_AWAY, PROPS, filmstrip
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import MILK, bitmap, filmstrip_toy, single_pose
 from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.baby_book import BOOK_BITMAPS, EXECUTABLE
 from tools.babyz.house_browser import HOUSE_BUTTONS, house_baby, house_layout, placed, write_house_page
 from tools.babyz.page_modules import HOUSE_MODULES, module_sources
-from tools.babyz.room_preview import ROOMS
+from tools.babyz.room_preview import ROOMS, first_fill_points
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 
@@ -120,6 +122,11 @@ class HousePageTests(unittest.TestCase):
         # The bar's and the house's frames, each in its own color, and the sound lists the two buttons play.
         bar = [("TL", (0, 0, 20, 40), 1), ("Nav_TL_L", (0, 0, 4, 4), 2), ("Nav_TL_D", (0, 0, 3, 4), 3),
                ("LL", (0, 0, 40, 20), 4), ("Nav_LL_L", (0, 0, 4, 4), 5), ("Nav_LL_D", (0, 0, 4, 4), 6)]
+        # The microphone button's two frames and the meter's eight steps of each kind, which the voice page draws.
+        bar += [(f"Mic_{corner}_{state}", (0, 0, 5, 5), 7) for corner in ("TL", "LL") for state in "LD"]
+        bar += [(f"{kind}_{step}", (0, 0, 6, 3), 8) for kind in ("Horz", "Vert") for step in range(1, 9)]
+        # The camera button's lit and pressed frames, 37 pixels square as in the reference library.
+        bar += [(f"Pic_{corner}_{state}", (0, 0, 37, 37), 9) for corner in ("TL", "LL") for state in "LD"]
         house = [("HouseNav", (0, 0, 60, 40), 10), *((name, (0, 0, 32, 32), 11 + index) for index, name in enumerate(
             ("HouseNav_TL", "HouseNav_TR", "HouseNav_BL", "HouseNav_BR", "HouseNav_T", "HouseNav_B", "HouseNav_L",
              "HouseNav_R", "HouseNav_Tile")))]
@@ -131,24 +138,40 @@ class HousePageTests(unittest.TestCase):
         library.update(filmstrip("HOUSENAV", house))
         library["TXT", "SOUNDS_BBAR_X1"] = b"Sounds root path=Art\\Sprites\\BBar_X1\\Sounds\r\nbutton01.wav\r\n"
         library["TXT", "SOUNDS_HOUSENAV"] = b"Sounds root path=Art\\Sprites\\HouseNav\\Sounds\r\nhousebutton.wav\r\n"
+        # The global sound list, whose sound 62 is the camera's shutter.
+        library["TXT", "SOUNDS_GLOBAL"] = (b"Sounds root path=Art\\Sounds\r\n" + b"unused.wav\r\n" * 62 +
+                                           b"camera.wav\r\n")
         (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(library)[0])
         (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
-            ("WAV", "BUTTON01"): pcm_clip(b"\x01\x02"), ("WAV", "HOUSEBUTTON"): pcm_clip(b"\x03\x04")})[0])
+            ("WAV", "BUTTON01"): pcm_clip(b"\x01\x02"), ("WAV", "HOUSEBUTTON"): pcm_clip(b"\x03\x04"),
+            ("WAV", "CAMERA"): pcm_clip(b"\x05\x06")})[0])
+        # The executable's Baby Book bitmaps (test_baby_book.py).
+        (self.root / EXECUTABLE).write_bytes(book_executable())
 
     def write(self, output: Path, **options) -> None:
         pose = '<section id="pose"><g id="entry-reference-0"></g></section>'
+
+        def undrawn_toys(game_dir, room, module, colors, width, height, larger):
+            # The first-fill toys whose modules exist, in creation order and drawing nothing. The page orders the toys
+            # it carries by their place in this list.
+            return [{"name": toy, "draws": []} for toy, _ in first_fill_points(room, larger)
+                    if (game_dir / "Resource/Toyz" / f"{toy}.toy").is_file()]
+
         with (patch("tools.babyz.kitchen_browser.entry_pose_view", return_value=pose) as pose_view,
               patch("tools.babyz.room_browser.entry_pose_view") as room_pose_view,
               patch("tools.babyz.nursery_browser.entry_pose_view") as nursery_pose_view,
-              patch("tools.babyz.room_browser.room_layers", return_value=[]),
+              patch("tools.babyz.room_browser.room_layers", side_effect=undrawn_toys),
               patch("tools.babyz.nursery_browser.STARTUP_PROPS", ()),
               patch("tools.babyz.nursery_browser.draw_red_picture_frame", return_value=((0, 0, 1, 1), (0, 0, 1, 1))),
               patch("tools.babyz.nursery_browser.movable_toy_view",
                     side_effect=lambda *args: f'<svg class="movable-toy" data-toy="{args[4]}"></svg>')):
             write_house_page(self.root, output, **options)
-        # Only the Kitchen builds the pose view, and every other room shows that one.
+        # Only the Kitchen builds the pose view, and every other room shows that one. It holds the Nursery's crib,
+        # the reach for an offered toy (babyz/toys.md#the-offer-and-the-reach-on-the-pages) and the Clothes Closet's
+        # changing table (babyz/clothing.md#the-changing-table-on-the-pages).
         self.assertEqual(pose_view.call_count, 1)
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
+        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table")], [True, True, True])
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
@@ -169,6 +192,15 @@ class HousePageTests(unittest.TestCase):
                      "kitchen-fridge", "house-controls", "house-nav", "house-nav-button"):
             self.assertEqual(ids[name], 1, name)
         self.assertEqual(page.having("id", "babyz-storage")[0][1]["data-room"], "Playroom")
+        # The Baby Book's bitmaps follow the storage controls, hidden until the book draws them.
+        self.assertTrue("hidden" in page.having("id", "babyz-book-art")[0][1])
+        self.assertEqual([int(attrs["data-book-bitmap"]) for _, attrs in page.having("data-book-bitmap")],
+                         list(BOOK_BITMAPS))
+        self.assertLess(html.index('id="babyz-storage"'), html.index('id="babyz-book-art"'))
+        # Local Files writes a camera photo in the Nursery backdrop's colours (the authored gray palette), the game's.
+        palette = page.having("id", "babyz-photo-palette")[0][1]
+        self.assertTrue("hidden" in palette)
+        self.assertEqual(palette["data-palette"].split(","), ["#" + f"{index:02x}" * 3 for index in range(256)])
         # Each room has the baby's place, out of sight until the travel shows it, with its own floor.
         babies = page.having("data-house-baby")
         self.assertEqual([(tag, attrs["display"], attrs["data-room-floors"]) for tag, attrs in babies],
@@ -185,13 +217,18 @@ class HousePageTests(unittest.TestCase):
         self.assertEqual(html.count("const propSounds ="), 1)
         # The Nursery's ball and the Playroom's are carried, and each room plays its toys' sounds for its own scene.
         self.assertEqual(html.count('data-toy="Rubber Star Ball"'), 2)
+        # Every scene carries its room's name, the Kitchen's too, whose toy lines listen on it for the food closet's
+        # Sponge (babyz/toys.md#the-sponge).
         self.assertEqual([attrs.get("data-room") for tag, attrs in page.tags if tag == "div" and
-                          attrs.get("class") == "scene"], [None if room == "Kitchen" else room for room in ROOM_NAMES])
+                          attrs.get("class") == "scene"], ROOM_NAMES)
         self.assertIn("""const nurseryToys = document.querySelector('.scene[data-room="Nursery"]');""", html)
         self.assertIn("""const toyScene = document.querySelector('.scene[data-room="Playroom"]');""", html)
         self.assertNotIn('document.addEventListener("babyz-star-ball', html)
         self.assertIn('document.addEventListener("babyz-house-room-press", () => playFoley(houseSounds.house, "press", 0));',
                       html)
+        # The baby's voice plays from the pose view's own listener (tools/babyz/pose_preview.py), which this test's
+        # pose view leaves out, and the page adds none.
+        self.assertNotIn("babyz-baby-voice", html)
 
     def test_page_draws_the_upright_bar_and_the_house_of_a_small_room(self):
         output = self.root / "house.html"
@@ -224,9 +261,25 @@ class HousePageTests(unittest.TestCase):
         lit, pressed = (attrs["style"] for _, attrs in page.having("data-bar-state"))
         self.assertTrue(lit.startswith(f"left:{100 * 49 / 20}%;top:{100 * 36 / 40}%;"), lit)
         self.assertTrue(pressed.startswith(f"left:{100 * 50 / 20}%;top:{100 * 36 / 40}%;width:{100 * 3 / 20}%"), pressed)
+        # The camera button lies 17 right of and 12 below the upright bar's top-left, hidden until the camera finds the
+        # photo store. Its lit and pressed 37-pixel frames lie at its corner, the pressed one without a shift, drawn
+        # before the Nav button's.
+        camera = page.having("id", "house-camera-button")[0][1]
+        self.assertEqual((camera["data-rect"], camera["aria-label"], "hidden" in camera), ("1,9,36,44", "Camera", True))
+        self.assertEqual(camera["style"], f"left:{100 * 17 / 20}%;top:{100 * 12 / 40}%;width:{100 * 35 / 20}%;"
+                                          f"height:{100 * 35 / 40}%")
+        frames = page.having("data-camera-state")
+        self.assertEqual([(attrs["data-camera-state"], "hidden" in attrs, attrs["style"]) for _, attrs in frames],
+                         [(state, True, f"left:{100 * 17 / 20}%;top:{100 * 12 / 40}%;width:{100 * 37 / 20}%;"
+                                        f"height:{100 * 37 / 40}%") for state in ("1", "2")])
+        self.assertLess(html.index("data-camera-state"), html.index("data-bar-state"))
         sounds = json.loads(re.search(r'<script type="application/json" id="house-audio">(.*?)</script>', html)[1])
-        self.assertEqual({key: (bank["press"], len(bank["clips"])) for key, bank in sounds.items()},
-                         {"bar": ([0], 1), "house": ([0], 1)})
+        self.assertEqual({key: (bank.get("press", bank.get("shutter")), len(bank["clips"]))
+                          for key, bank in sounds.items()},
+                         {"bar": ([0], 1), "house": ([0], 1), "camera": ([0], 1)})
+        # The shutter plays the global list's sound 62.
+        self.assertIn('document.addEventListener("babyz-camera-shutter", () => '
+                      'playFoley(houseSounds.camera, "shutter", 0));', html)
 
     def test_hosted_page_names_its_files(self):
         site = self.root / "house"
@@ -238,6 +291,58 @@ class HousePageTests(unittest.TestCase):
         self.assertTrue(listing)
         for name in [*listing, *re.findall(r'src="\./assets/([0-9a-f]{64}\.\w+)"', hosted)]:
             self.assertTrue((site / "assets" / Path(name).name).is_file(), name)
+
+    def test_voice_switch_carries_the_converted_words_and_a_page_without_it_has_none(self):
+        # The words of voice_words.py, one of them able to end a script element were it written as it is.
+        words = {"syllables": ["ba"], "concepts": [{"concept": 88, "name": "ball",
+                                                    "entries": [{"talk": [[0, [0]]], "words": [[0, "</script>"]]}]}]}
+        with patch("tools.babyz.house_browser.voice_words", return_value=words) as read:
+            self.write(self.root / "voice.html", voice=True)
+            self.write(self.root / "plain.html")
+        read.assert_called_once_with(self.root)
+        html = (self.root / "voice.html").read_text(encoding="utf-8")
+        carried = re.search(r'<script type="application/json" id="babyz-voice-words">(.*?)</script>', html)[1]
+        self.assertNotIn("<", carried)
+        self.assertEqual(json.loads(carried), words)
+        self.assertNotIn("babyz-voice-words", (self.root / "plain.html").read_text(encoding="utf-8"))
+
+    def test_voice_page_puts_the_microphone_and_its_meter_on_the_bar_hidden_until_the_engine_runs(self):
+        words = {"syllables": [], "concepts": []}
+        with patch("tools.babyz.house_browser.voice_words", return_value=words):
+            self.write(self.root / "voice.html", voice=True)
+        self.write(self.root / "plain.html")
+        html = (self.root / "voice.html").read_text(encoding="utf-8")
+        page = Page(html)
+        # The upright bar spans (-16, -3)-(4, 37), so the button's 35-pixel square lies 17 right and 187 below its
+        # top-left, and the meter's frames 23 right and 180 below, in a box of the bar's 20 by 40 pixels.
+        button = page.having("id", "babyz-mic-button")[0][1]
+        self.assertEqual((button["data-rect"], button["aria-pressed"], "hidden" in button),
+                         ("1,184,36,219", "false", True))
+        self.assertEqual(button["style"], f"left:{100 * 17 / 20}%;top:{100 * 187 / 40}%;width:{100 * 35 / 20}%;"
+                                          f"height:{100 * 35 / 40}%")
+        states = page.having("data-mic-state")
+        self.assertEqual([(attrs["data-mic-state"], "hidden" in attrs) for _, attrs in states],
+                         [("lit", True), ("pressed", True)])
+        for _, attrs in states:
+            self.assertTrue(attrs["style"].startswith(f"left:{100 * 17 / 20}%;top:{100 * 187 / 40}%;"), attrs["style"])
+        levels = page.having("data-mic-level")
+        self.assertEqual([(attrs["data-mic-level"], "hidden" in attrs) for _, attrs in levels],
+                         [(str(step), True) for step in range(1, 9)])
+        for _, attrs in levels:
+            self.assertTrue(attrs["style"].startswith(f"left:{100 * 23 / 20}%;top:{100 * 180 / 40}%;"), attrs["style"])
+        # The Nav button's own frames are still the bar's only data-bar-state images.
+        self.assertEqual([attrs["data-bar-state"] for _, attrs in page.having("data-bar-state")], ["1", "2"])
+        line = page.having("id", "babyz-voice")[0][1]
+        self.assertIn("hidden", line)
+        self.assertEqual([len(page.having("id", name)) for name in ("babyz-voice-options", "babyz-voice-heard")],
+                         [1, 1])
+        # The voice module runs after the travel's, from the page's import map.
+        self.assertLess(html.index('import "babyz-module/babyz/house-travel.mjs";'),
+                        html.index('import "babyz-module/babyz/voice.mjs";'))
+        self.assertIn('"babyz-module/babyz/voice.mjs"', html)
+        plain = (self.root / "plain.html").read_text(encoding="utf-8")
+        for name in ("babyz-mic-button", "data-mic-state", "data-mic-level", "babyz-voice", "babyz/voice.mjs"):
+            self.assertNotIn(name, plain)
 
     def test_house_module_reaches_the_storage_through_its_bare_name(self):
         sources = module_sources(HOUSE_MODULES)

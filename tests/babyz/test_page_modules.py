@@ -107,9 +107,13 @@ class PageModuleTests(unittest.TestCase):
         sources = module_sources(ROOM_MODULES)
         for name in ("babyz/save-copy.mjs", "babyz/storage-page.mjs", "babyz/backup.mjs", "babyz/storage.mjs",
                      "babyz/care-fields.mjs", "shared/browser-backup-core.js", "shared/browser-file-backup.js",
-                     "vendor/fflate.js"):
+                     "vendor/fflate.js", "babyz/photos.mjs", "babyz/camera.mjs", "babyz/camera-plan.mjs",
+                     "babyz/book.mjs", "babyz/book-plan.mjs", "babyz/local-files.mjs", "babyz/local-files-plan.mjs"):
             self.assertIn("babyz-module/" + name, sources)
         self.assertIn('import("babyz-module/babyz/backup.mjs")', sources["babyz-module/babyz/storage-page.mjs"][1])
+        # The photos load the shared gallery from the game's server, beside its codec's files
+        # (babyz/photos-and-baby-book.md).
+        self.assertIn('import("/shared/" + name)', sources["babyz-module/babyz/photos.mjs"][1])
         for name, (media, text) in sources.items():
             if media == "text/javascript":
                 with self.subTest(name=name):

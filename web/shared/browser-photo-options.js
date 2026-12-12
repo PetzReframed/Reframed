@@ -9,16 +9,18 @@ import {browserPictureGalleryKeys} from './browser-application-menu-platform.js'
 // (off by default): the Petz Photo dialog's Toyz and Transparent boxes. Only a choice is written.
 // background (off by default) is the Background box of a game whose program keeps no such option: Oddballz's (Petz 5's
 // box is the original dialog's own, kept by the game). It is not part of store() and snapshot().
+// autoSave (off by default) is the Auto Save Photos box of a game whose program keeps no such option: Babyz's
+// (babyz/camera.mjs). It is not part of store() and snapshot().
 // nameTags (off by default): the Name tags box of both games (shared/browser-name-tags.js); a photo has the animals'
 // name tags only while it is ticked. Part of store() and snapshot(), as Petz 5's worker takes the photo.
-export const BROWSER_PHOTO_FORMAT_KEY='petz-port.photo-format',BROWSER_PHOTO_TOYS_KEY='petz-port.photo-toys',BROWSER_PHOTO_TRANSPARENT_KEY='petz-port.photo-transparent',BROWSER_PHOTO_BACKGROUND_KEY='petz-port.photo-background',BROWSER_PHOTO_NAME_TAGS_KEY='petz-port.photo-name-tags';
+export const BROWSER_PHOTO_FORMAT_KEY='petz-port.photo-format',BROWSER_PHOTO_TOYS_KEY='petz-port.photo-toys',BROWSER_PHOTO_TRANSPARENT_KEY='petz-port.photo-transparent',BROWSER_PHOTO_BACKGROUND_KEY='petz-port.photo-background',BROWSER_PHOTO_NAME_TAGS_KEY='petz-port.photo-name-tags',BROWSER_PHOTO_AUTO_SAVE_KEY='petz-port.photo-auto-save';
 export const BROWSER_PHOTO_FORMATS=Object.freeze(['jxl']),BROWSER_PHOTO_ALPHA_FORMATS=Object.freeze(['jxl']);
 // store(key, text) takes a stored value by its key and snapshot() answers the two boxes as stored texts by key: how
 // the game's worker and the page, which owns the storage, keep each other's copy (browser-native-application-host.js).
 export function createBrowserPhotoFormatSettings({storage=null}={}){
- const format='jxl';let toys=true,transparent=false,background=false,nameTags=false;
+ const format='jxl';let toys=true,transparent=false,background=false,nameTags=false,autoSave=false;
  const read=key=>{try{return storage?.getItem(key);}catch{return null;}},write=(key,value)=>{try{storage?.setItem(key,value);}catch{}};
- if(read(BROWSER_PHOTO_TOYS_KEY)==='false')toys=false;if(read(BROWSER_PHOTO_TRANSPARENT_KEY)==='true')transparent=true;if(read(BROWSER_PHOTO_BACKGROUND_KEY)==='true')background=true;if(read(BROWSER_PHOTO_NAME_TAGS_KEY)==='true')nameTags=true;
+ if(read(BROWSER_PHOTO_TOYS_KEY)==='false')toys=false;if(read(BROWSER_PHOTO_TRANSPARENT_KEY)==='true')transparent=true;if(read(BROWSER_PHOTO_BACKGROUND_KEY)==='true')background=true;if(read(BROWSER_PHOTO_NAME_TAGS_KEY)==='true')nameTags=true;if(read(BROWSER_PHOTO_AUTO_SAVE_KEY)==='true')autoSave=true;
  const listeners=new Set(),tell=()=>{for(const listener of listeners)listener(format);};
  function set(value){
   if(!BROWSER_PHOTO_FORMATS.includes(value))throw TypeError('Unsupported photo format.');
@@ -28,7 +30,8 @@ export function createBrowserPhotoFormatSettings({storage=null}={}){
  function setTransparent(value){value=value===true;if(value===transparent)return;transparent=value;write(BROWSER_PHOTO_TRANSPARENT_KEY,String(value));tell();}
  function setBackground(value){value=value===true;if(value===background)return;background=value;write(BROWSER_PHOTO_BACKGROUND_KEY,String(value));tell();}
  function setNameTags(value){value=value===true;if(value===nameTags)return;nameTags=value;write(BROWSER_PHOTO_NAME_TAGS_KEY,String(value));tell();}
- return Object.freeze({get format(){return format;},get toys(){return toys;},get transparent(){return transparent;},get background(){return background;},get nameTags(){return nameTags;},set,setToys,setTransparent,setBackground,setNameTags,
+ function setAutoSave(value){value=value===true;if(value===autoSave)return;autoSave=value;write(BROWSER_PHOTO_AUTO_SAVE_KEY,String(value));tell();}
+ return Object.freeze({get format(){return format;},get toys(){return toys;},get transparent(){return transparent;},get background(){return background;},get nameTags(){return nameTags;},get autoSave(){return autoSave;},set,setToys,setTransparent,setBackground,setNameTags,setAutoSave,
   store(key,value){if(key===BROWSER_PHOTO_TOYS_KEY)setToys(value==='true');else if(key===BROWSER_PHOTO_TRANSPARENT_KEY)setTransparent(value==='true');else if(key===BROWSER_PHOTO_NAME_TAGS_KEY)setNameTags(value==='true');else set(value);},
   snapshot:()=>({[BROWSER_PHOTO_TOYS_KEY]:String(toys),[BROWSER_PHOTO_TRANSPARENT_KEY]:String(transparent),[BROWSER_PHOTO_NAME_TAGS_KEY]:String(nameTags)}),
   subscribe(listener){if(typeof listener!=='function')throw TypeError('Photo format listener must be a function.');listeners.add(listener);return()=>listeners.delete(listener);}});
