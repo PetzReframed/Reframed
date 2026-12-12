@@ -23,6 +23,7 @@ SELECTIONS = (
     "tests.babyz.test_house_travel",
     "tests.babyz.test_nursery_crib",
     "tests.babyz.test_room_toys",
+    "tests.babyz.test_garden",
     "tests.babyz.test_page_modules",
     "tests.babyz.test_voice_words",
     "tests.babyz.test_baby_voice",

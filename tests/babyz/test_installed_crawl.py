@@ -25,7 +25,8 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
 from tools.babyz.entry_animation import (IDLE_GROUPS, chair_frames, crawl_frames, crawl_groups, frame_poses,
-                                        spin_frames, spin_groups, turned_frames)
+                                        spin_frames, spin_groups, transition_action, turned_frames, walk_frames,
+                                        walk_groups)
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import rotation_coefficients
@@ -64,12 +65,19 @@ class InstalledCrawlTests(unittest.TestCase):
         return entry_pose_view(self.game, colors, 0, 0, 0, room_pose=True, interactive=True, crib=True, reach=True,
                                crawl=True, live=live, entry_rotation=turn)
 
+    def prepared_view(self):
+        """The prepared Nursery pose view with the crawl at turn 0, built once for the tests that read it."""
+        cls = type(self)
+        if not hasattr(cls, "prepared"):
+            cls.prepared = self.nursery_view()
+        return cls.prepared
+
     def live_view(self):
         """The prepared Nursery pose view with the crawl, the form of its live frames and the frame number of each group
         the page draws live, built once for the tests that need them."""
         cls = type(self)
         if not hasattr(cls, "built"):
-            prepared, live = self.nursery_view(), self.nursery_view(live=True)
+            prepared, live = self.prepared_view(), self.nursery_view(live=True)
             form = live_form(self, prepared, live)
             cls.built = prepared, form, live_frame_numbers(self, prepared, live, form)
         return cls.built
@@ -106,15 +114,51 @@ class InstalledCrawlTests(unittest.TestCase):
                           for *_, frames in groups], [[7, 13]] * 2)
         self.assertEqual(spin_frames(self.module, self.executable), list(range(1062, 1104)))
 
+    def test_the_walk_plays_action_432_behind_the_transitions_through_state_23(self):
+        # Action 432 plays in state 26, which BuildTransition reaches through state 23: from state 3 with action 377,
+        # from state 4 with 284, on with 335, and back with 337 and 282. Each of its two scripts shows 15 frames and
+        # switches the rotation's aim on before the third and off before the fourteenth, each beside cue 24.
+        sources, master = self.sources()
+        groups, walk = walk_groups(sources, master)
+        self.assertEqual([(prefix, start, end, len(frames)) for prefix, start, end, frames in groups],
+                         [("walk-3-23-", 3, 23, 21), ("walk-4-23-", 4, 23, 16), ("walk-23-26-", 23, 26, 9),
+                          ("walk-26-23-", 26, 23, 8), ("walk-23-4-", 23, 4, 20), ("walk-432-0-", 26, 26, 15),
+                          ("walk-432-1-", 26, 26, 15)])
+        self.assertEqual([transition_action(master, start, end)
+                          for start, end in ((3, 23), (4, 23), (23, 26), (26, 23), (23, 4))],
+                         [377, 284, 335, 337, 282])
+        self.assertEqual(walk, [{"group": "walk-432-0-", "aim": [2, 13]}, {"group": "walk-432-1-", "aim": [2, 13]}])
+        self.assertEqual([[index for index, (_, mask, *_) in enumerate(frames) if mask == 1 << 24]
+                          for *_, frames in groups[5:]], [[2, 13]] * 2)
+        # The walk's frames are 104 that no other live group shows.
+        frames = walk_frames(self.module, self.executable)
+        self.assertEqual(len(frames), 104)
+        self.assertFalse({*frames} & {*crawl_frames(self.module, self.executable),
+                                      *turned_frames(self.module, self.executable),
+                                      *spin_frames(self.module, self.executable)})
+        # The rotation aims from key ball 9, BABYMASTER's belly, and the reach is measured from universal ball 15, the
+        # chest (ScriptSprite::SetTargetLocation, VA 0x4d8ee7, MapFromUBall's table at VA 0x794694).
+        keys = lnz_sections(self.module.get("LNZ", "BABYMASTER"))["key balls"]
+        self.assertEqual([keys[9].split()[0], keys[1].split()[0]], ["4", "10"])
+        self.assertEqual(struct.unpack("<i", self.read(0x794694 + 15 * 4, 4))[0], 10)
+
     def test_the_nursery_holds_the_spins_and_marks_the_frames_the_queue_reads_for_the_alignment(self):
-        groups = frames_of(self.nursery_view())
+        groups = frames_of(self.prepared_view())
         scripts = json.loads(groups["baby-scripts"].get("data-scripts"))
-        self.assertEqual(scripts["pivotBalls"], [71, 72])
+        # The balls whose points the frames carry: the walk's belly and the spins' pivots.
+        self.assertEqual(scripts["pivotBalls"], [4, 71, 72])
+        self.assertEqual(scripts["walk"], {"groups": [{"group": "walk-432-0-", "aim": [2, 13]},
+                                                      {"group": "walk-432-1-", "aim": [2, 13]}], "aimBall": 4})
         self.assertEqual({action: spin["group"] for action, spin in scripts["spins"].items()},
                          {"363": "spin-363-", "364": "spin-364-"})
+        # GetNearestActionForCorePose lifts a baby in script state 23 or 26 with action 290, the crib's lift from state
+        # 23 (VA 0x594381).
+        self.assertEqual({groups[prefix + "0"].get("data-pickup-sequence")
+                          for prefix in ("walk-23-26-", "walk-26-23-", "walk-23-4-", "walk-432-0-", "walk-432-1-")},
+                         {"crib-lift-back-"})
         # The first frame of each action the queue plays carries the mark, and no later one: of the frames of the
         # landing's goal, the first of transition 286 and the first of action 2, behind the transition's five.
-        for prefix in ("spin-363-", "spin-364-", *CRAWL_PREFIXES, "reach-"):
+        for prefix in ("spin-363-", "spin-364-", *CRAWL_PREFIXES, "reach-", "walk-432-0-", "walk-3-23-"):
             with self.subTest(prefix=prefix):
                 self.assertEqual(groups[prefix + "0"].get("data-align"), "")
                 self.assertIsNone(groups[prefix + "1"].get("data-align"))
@@ -126,8 +170,8 @@ class InstalledCrawlTests(unittest.TestCase):
                                                          "idle-5-4-8"))]
         self.assertEqual(ends, [["62", "59"], ["59", "59"], ["59", "59"], ["59", "62"]])
         self.assertIsNone(groups["idle-crawl-0-5"].get("data-heading"))
-        for index in range(21):
-            self.assertRegex(groups[f"spin-363-{index}"].get("data-pivots"), r"^-?\d+,-?\d+ -?\d+,-?\d+$")
+        for name in (*(f"spin-363-{index}" for index in range(21)), *(f"walk-432-1-{index}" for index in range(15))):
+            self.assertRegex(groups[name].get("data-pivots"), r"^-?\d+,-?\d+ -?\d+,-?\d+ -?\d+,-?\d+$")
 
     def test_the_alignment_turns_no_frame_of_the_crawls_path(self):
         # CheckAlignment takes the heading of the new frame less the old one's, 0 when either is 9999, and PopScript
@@ -158,18 +202,19 @@ class InstalledCrawlTests(unittest.TestCase):
         crawl = [str(number) for number in crawl_frames(self.module, self.executable)]
         turned = [str(number) for number in turned_frames(self.module, self.executable)]
         spins = [str(number) for number in spin_frames(self.module, self.executable)]
+        walk = [str(number) for number in walk_frames(self.module, self.executable)]
         # The page draws live the sitting action 2, the crawl and the frames a turned baby idles with: the idle goal's
         # sitting actions and the transitions between their states, 286 and 287 among them, 232 frames, those of action
-        # 2 among them, and the 42 frames of the spins, 316 frames in all. It works out the glue ball, the paws and the
-        # spins' pivot balls.
+        # 2 among them, the 42 frames of the spins and the 104 of the walk, 420 frames in all. It works out the glue
+        # ball, the paws, the spins' pivot balls and the belly the walk aims from.
         self.assertEqual(len(turned), 232)
         self.assertLessEqual(set(map(str, range(5691, 5710))), set(turned))
         self.assertEqual(sorted(map(int, form["frames"])),
-                         sorted({*map(int, crawl), *map(int, turned), *map(int, spins)}))
-        self.assertEqual(len(form["frames"]), 316)
+                         sorted({*map(int, crawl), *map(int, turned), *map(int, spins), *map(int, walk)}))
+        self.assertEqual(len(form["frames"]), 420)
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,
-                                              "data-paws": [90, 91, 59, 60], "data-pivots": [71, 72]})
+                                              "data-paws": [90, 91, 59, 60], "data-pivots": [4, 71, 72]})
         self.assertEqual(set(form["frames"]), set(numbers.values()))
         groups = frames_of(prepared)
         drawn = list(form["frames"])
@@ -212,7 +257,7 @@ class InstalledCrawlTests(unittest.TestCase):
                 self.assertEqual([int(a) - int(b) for a, b in zip(last.split(","), first.split(","))], shift)
 
     def test_the_glue_ball_moves_the_baby_8_pixels_a_lap_and_14_as_it_sits_back(self):
-        groups = frames_of(self.nursery_view())
+        groups = frames_of(self.prepared_view())
 
         def glue(name):
             return [int(value) for value in groups[name].get("data-glue-ball").split(",")]

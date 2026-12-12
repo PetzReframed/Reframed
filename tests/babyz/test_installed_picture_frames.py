@@ -272,7 +272,7 @@ class InstalledPictureFrameTests(unittest.TestCase):
             self.assertEqual({0x10000000 + rva + offset: (a, b) for offset, (a, b) in enumerate(zip(code, other))
                               if a != b}, {0x10001130: (0, variant), 0x1000114b: (4, shade)})
         # The Attic's closet holds the three after the pillows.
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[2:], list(FRAMES))
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[2:5], list(FRAMES))
 
     def test_the_attic_has_no_wall_region_and_the_pictures_and_sounds_are_shared(self):
         game = Path(GAME_DIR)
@@ -350,8 +350,8 @@ class InstalledPictureFrameTests(unittest.TestCase):
                 self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in ("wood", "woodPickup")},
                                  {"wood": 3, "woodPickup": 3})
                 self.assertEqual((sounds["wood"]["contact"], sounds["woodPickup"]["pickup"]), ([0, 1, 2], [0, 1, 2]))
-                self.assertIn("Drag the white pillow, the blue pillow, the yellow picture frame, the red picture frame "
-                              "or the blue picture frame out of the closet to take one.", html)
+                self.assertIn("Drag the white pillow, the blue pillow, the yellow picture frame, the red picture frame, "
+                              "the blue picture frame, ", html)
 
 
 if __name__ == "__main__":

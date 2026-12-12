@@ -1731,6 +1731,170 @@ def check_turn_back(browser, url):
         context.close()
 
 
+# A live baby that holds the walk toward a toy and the spins as the pose view gives them
+# (tools/babyz/entry_animation.py walk_groups and spin_script): the transitions to state 26 and back through state 23,
+# one frame each, the two scripts of action 432, two frames each, and the spins, actions 363 and 364, five frames each.
+# TURN_BABY's frames stand in for all of them. A lap of the walk ends in frame 31, whose glue ball lies 8 units deeper
+# than in frame 30, so the lap after it moves the baby 7 pixels up at turn 128. The first frame of each script of the
+# walk and of each spin carries the mark of a frame the queue reads for the alignment only, and every frame the points
+# of the balls that stand in for the pivot balls 71 and 72 and the belly.
+WALK_BABY = {
+    **TURN_BABY,
+    "groups": [
+        *[[f"walk-{start}-{end}-0", 30, {"data-states": f"{start},{end}", "data-pickup-sequence": "held-reference-"}]
+          for start, end in ((3, 23), (4, 23), (23, 26), (26, 23), (23, 4))],
+        *[[f"walk-432-{script}-{index}", 30 + index,
+           {"data-pickup-sequence": "held-reference-",
+            **({"data-states": "26,26", "data-align": ""} if not index else {})}]
+          for script in (0, 1) for index in (0, 1)],
+        *[[f"spin-{action}-{index}", 30,
+           {"data-pickup-sequence": "held-reference-",
+            **({"data-states": "4,4", "data-align": ""} if not index else {})}]
+          for action in (363, 364) for index in range(5)]],
+    "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0, "data-glue-ball": 0, "data-pivots": [0, 1, 0]}}
+# The scripts of that baby: the walk's rotation aims from its first frame on, and a spin's from its third frame to its
+# fifth, about the pivot ball it sets before the third.
+WALK_SCRIPTS = {
+    **IDLE_SCRIPTS,
+    "spins": {363: {"group": "spin-363-", "aim": [2, 4], "pivot": [2, 71]},
+              364: {"group": "spin-364-", "aim": [2, 4], "pivot": [2, 72]}},
+    "pivotBalls": [71, 72, 4],
+    "walk": {"groups": [{"group": "walk-432-0-", "aim": [0, 2]}, {"group": "walk-432-1-", "aim": [0, 2]}],
+             "aimBall": 4}}
+
+
+def check_walk(browser, url):
+    """The goal that plays with a toy, with the random source fixed: the baby walks with action 432 behind the
+    transitions through state 23, a baby outside the room turns toward the toy at once, the walk ends within reach of
+    the toy, and the babble that follows spins the baby back to the player (babyz/autonomous-play.md#walking-toward-a-toy,
+    #turning-in-place)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        scripts = f'<svg hidden><g id="baby-scripts" data-scripts="{escape(json.dumps(WALK_SCRIPTS))}"></g></svg>'
+
+        def with_scripts(route):
+            response = route.fetch()
+            body = response.text().replace('<output id="baby-touch"></output>',
+                                           '<output id="baby-touch"></output>' + scripts, 1)
+            headers = {key: value for key, value in response.headers.items()
+                       if key.lower() not in ("content-encoding", "content-length")}
+            route.fulfill(response=response, headers=headers, body=body)
+
+        page.route(url, with_scripts)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose = page.locator("#room-entry-pose")
+        # The landing ends in state 3 and a reach frame keeps the baby on the floor, as in check_crawl. The babble's
+        # action 2 and the transitions to it stay prepared (SITTING_FRAMES).
+        page.evaluate("""frames => {
+          const room = document.getElementById('room-entry-pose').ownerSVGElement;
+          room.setAttribute('viewBox', '0 0 320 320');
+          room.style.height = '320px';
+          const landing = document.getElementById('landing-1');
+          document.getElementById('landing-0').dataset.states = '6,3';
+          for (const [id, fill, states] of [...frames, ['reach-0', 'silver', '30,30']]) {
+            const frame = landing.cloneNode(true);
+            frame.id = id;
+            frame.removeAttribute('data-cue-mask');
+            frame.dataset.states = states;
+            frame.firstElementChild.setAttribute('fill', fill);
+            landing.parentNode.append(frame);
+          }
+          // A pose view that holds the walk gives every frame, prepared or live, the points of its glue ball and of
+          // the pivot balls (tools/babyz/pose_preview.py): state 33 measures the reach from the chest of the frame
+          // shown, which is the landing's last when the walk starts.
+          for (const frame of landing.parentNode.querySelectorAll('[data-hit-balls]')) {
+            frame.dataset.glueBall ??= '0,0';
+            frame.dataset.pivots ??= '0,0 0,0 0,0';
+          }
+          window.goals = [];
+          document.addEventListener('babyz-resume-after-held', event => window.goals.push(event.detail.goal));
+          Math.random = () => 0;
+        }""", [list(frame) for frame in SITTING_FRAMES])
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(160, 150)
+        page.mouse.up()
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#landing-1")
+
+        def place():
+            return [float(value) for value in pose.get_attribute("transform")[len("translate("):-1].split()]
+
+        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place. The filter of the goal
+        # draws for brain value 3, for its match, for the shelf's toys and for the toy (words 0). Word 1804, a 451 of
+        # the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
+        # pick-up plan, word 200, a 50, asks for no sound, word 40, a 10, leaves the baby standing, and every draw
+        # after them is 0. The page lists the frames it shows with the turn of each.
+        x, y = place()
+        toy_y = y - 20
+        page.evaluate("""([x, y]) => {
+          document.querySelector('.scene').insertAdjacentHTML('beforeend',
+            `<svg class="movable-toy" style="position:absolute;width:0;height:0;pointer-events:none">` +
+            `<g id="walk-toy" data-toy-kind="ball" data-draw-rect="-10,-10,10,10" transform="translate(${x} ${y})">` +
+            `<circle r="10"/></g></svg>`);
+          window.shown = [];
+          document.addEventListener('babyz-baby-frame', ({detail: {place, read}}) => {
+            if (read === undefined) window.shown.push([place.getAttribute('href').slice(1),
+                                                       Number(place.getAttribute('data-turn') ?? 0)]);
+          });
+          const words = [0, 0, 0, 0, 1804, 80, 200, 40];
+          Math.random = () => (words.length ? words.shift() : 0) / 32768;
+        }""", [x, toy_y])
+        # The walk's action follows the transitions from the landing's state 3 to state 23 and on to 26, and its first
+        # frame is read for the alignment only.
+        for _ in range(3):
+            page.clock.run_for(30)
+        shown = [frame for frame, _ in page.evaluate("window.shown")]
+        assert shown == ["walk-3-23-0", "walk-23-26-0", "walk-432-0-1"], shown
+        assert page.evaluate("window.goals") == ["playWithSprite"], page.evaluate("window.goals")
+        # A baby whose rectangle lies below the room turns toward the toy straight above it at once, turn 128 either
+        # way round, and walks up, 7 pixels a lap, until its chest lies within the reach, which is 14 pixels for a baby
+        # that faces away from the player.
+        page.evaluate(f"document.getElementById('room-entry-pose').setAttribute('transform', 'translate({x:g} 360)')")
+        page.clock.run_for(30)
+        assert abs(float(pose.get_attribute("data-turn"))) > 126, pose.get_attribute("data-turn")
+        heights = [place()[1]]
+        for _ in range(60):
+            page.clock.run_for(30)
+            if not pose.get_attribute("href").startswith("#walk-432-"):
+                break
+            heights.append(place()[1])
+        # The update that finds the baby within reach ends the goal beside the toy, as the page does not play the
+        # pick-up, and draws the babble, which finds the baby turned away: it spins back to the player behind the
+        # transitions from state 26 to the spins' state 4.
+        expect(pose).to_have_attribute("href", "#walk-26-23-0")
+        assert len(set(heights)) > 5, heights
+        assert all(after <= before for before, after in zip(heights[1:], heights[2:])), heights
+        assert abs(place()[0] - x) <= 1 and toy_y < heights[-1] <= toy_y + 25, (place(), heights, toy_y)
+        assert abs(float(pose.get_attribute("data-turn"))) > 96, pose.get_attribute("data-turn")
+        for _ in range(200):
+            page.clock.run_for(30)
+            if not pose.get_attribute("href").startswith(("#walk-", "#spin-")):
+                break
+        # The spins turn the baby until its turn lies from -30 to 30, and the babble's action then plays from state 4,
+        # prepared and so at turn 0.
+        expect(pose).to_have_attribute("href", "#idle-4-3-0")
+        expect(pose).to_have_attribute("data-turn", "0")
+        assert page.evaluate("window.goals") == ["playWithSprite", "babble"], page.evaluate("window.goals")
+        shown = page.evaluate("window.shown")
+        spins = [turn for frame, turn in shown if frame.startswith("spin-36")]
+        assert spins and abs(spins[-1]) <= 30, shown
+        assert [frame for frame, _ in shown if frame.startswith("walk-2")] == ["walk-23-26-0", "walk-26-23-0",
+                                                                                "walk-23-4-0"], shown
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def other_game_backup(mark, member):
     """An archive in the games' container with another game's mark and one of its members."""
     archive = BytesIO()
@@ -3099,6 +3263,8 @@ def main():
                        help="Make the group of a frame drawn live and draw the frame when the baby shows it")
     group.add_argument("--turn-back-only", action="store_true",
                        help="Turn a baby crawling out at the bottom edge back into the room and keep it there")
+    group.add_argument("--walk-only", action="store_true",
+                       help="Walk the baby to a toy on the floor and spin it back to the player")
     args = parser.parse_args()
     with authored_nursery_server() as url, sync_playwright() as playwright:
         browser = playwright.chromium.launch(args=["--disable-gpu"])
@@ -3110,7 +3276,7 @@ def main():
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
                         or args.changing_table_only or args.diaper_changing_only or args.rag_only
                         or args.cracker_box_only or args.cookie_jar_only or args.treat_only or args.live_baby_only
-                        or args.turn_back_only)
+                        or args.turn_back_only or args.walk_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -3187,6 +3353,11 @@ def main():
                         f'</script>{module_script(LIVE_MODULE)}')
                 with authored_nursery_server(live) as served:
                     check_turn_back(browser, served)
+            if full or args.walk_only:
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(WALK_BABY, separators=(",", ":"))}'
+                        f'</script>{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_walk(browser, served)
         finally:
             browser.close()
 

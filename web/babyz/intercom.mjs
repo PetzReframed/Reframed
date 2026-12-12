@@ -151,6 +151,34 @@ const TREAT_BAND = 25;
 const CAR_HEADINGS = ["SE", "SW", "NW", "NE"];
 // The ball of the baby that the Blue Brush measures the top of the head from (babyz/toys.md#the-blue-brush).
 const HEAD_TOP_BALL = 35;
+// The kind of seed each seed box makes (babyz/toys.md#the-seed-boxes-and-their-seeds).
+const BOX_SEEDS = {"tulip-seeds": "tulip-seed", "daisy-seeds": "daisy-seed", "rose-seeds": "rose-seed"};
+// Sprite_SBox::FixRects makes the band along a seed box's top 20 pixels high, or 15 while the hand holds the box
+// (VA 0x6a991d).
+const SEED_BAND = 20;
+// A seed that sprouts has five stages to grow through, from 5 down to 0, its bloom (Sprite_Seed's constructor,
+// VA 0x6a8718).
+export const SEED_STAGES = 5;
+
+// The group Sprite_Seed pushes when a plant of a variety, 0 to 2 for A to C, reaches a stage: the table at
+// VA 0x7b5848 names the variety's Bloom group for stage 0 and its Used group of the stage's letter, B to F, for stages
+// 1 to 5.
+export function bloomGroup(variety, stage) {
+  return (stage ? "Used" : "Bloom") + "ABC"[variety] + "ABCDEF"[stage];
+}
+
+// The updates a seed waits: 112 to 1007 from its constructor, and 896 to 1007 after a drop, before it sprouts and
+// before each stage (Sprite_Seed's constructor, RunClicksDropped and RunAlways, VA 0x6a8718, 0x6a8f12, 0x6a89ae).
+// `draw` is (rand() >> 2) % its argument.
+export function seedWait(draw, made = false) {
+  return made ? 0x70 + draw(0x380) : 0x380 + draw(0x70);
+}
+
+// Whether a point lies in one of the rectangles of a room's region row, each without its right and bottom edge
+// (Sprite_Seed::RunAlways, VA 0x6a8b7b, helper VA 0x658170).
+export function inRegion([x, y], rects) {
+  return rects.some(([left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom);
+}
 
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
@@ -215,8 +243,19 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Red Toy Car is a ToySprite with its own grab, release, update and foley, whose groups each come in four
   // headings. Its update drives it, which web/babyz/toy-car.mjs runs (babyz/toys.md#the-red-toy-car).
   const car = kind === "toy-car";
+  // The Watering Can is a Sprite_WCan, with ToySprite's grab, release and rest and AlpoSprite's hold anchor. Its update
+  // pours while the hand holds it over a sprite of the room (babyz/toys.md#the-watering-can).
+  const can = kind === "watering-can";
+  // A seed box is a Sprite_SBox, a toy that keeps one seed inside, with ToySprite's grab, release and rest and
+  // AlpoSprite's hold anchor. A seed is a Sprite_Seed of the box's module, with its own grab, release, rest and update
+  // (babyz/toys.md#the-seed-boxes-and-their-seeds).
+  const seedKind = BOX_SEEDS[kind];
+  const seedBox = seedKind !== undefined;
+  const seed = Object.values(BOX_SEEDS).includes(kind);
+  // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
+  const sown = seed && toy.id.includes("-closet-");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
-    box || treat || diaper || pillow || pictureFrame || car || brush || thermometer || bottle;
+    box || treat || diaper || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox || seed;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -239,6 +278,22 @@ export function bindNurseryToy(toy, clock = globalThis) {
     grabbed = frames("Grabbed" + CAR_HEADINGS[next]);
     dropped = frames("Dropped" + CAR_HEADINGS[next]);
   }
+  // A seed's variety, 0 to 2, what it is, a seed, a live plant or a picked one, the stage of a live plant, 5 down to
+  // its bloom at 0, and the updates it still waits (Sprite_Seed's fields 0x4528, 0x452c, 0x452d, 0x4534 and 0x4540,
+  // babyz/toys.md#the-seed-boxes-and-their-seeds).
+  let variety = 0, phase = "seed", stage = SEED_STAGES, wait = 0;
+  // A seed shows its A groups and a picked plant its B groups (Sprite_Seed::RunClicksGrabbed and RunClicksDropped,
+  // VA 0x6a8ecc, 0x6a8f12). A live plant keeps the last frame of the group its stage pushed.
+  function seedLook() {
+    const letter = phase === "dead" ? "B" : "A";
+    [rest] = phase === "live" ? frames(bloomGroup(variety, stage)).slice(-1) : frames("Resting" + letter);
+    grabbed = frames("Grabbed" + letter);
+    dropped = frames("Dropped" + letter);
+  }
+  // The rectangles of the room's region row 2, where a seed sprouts. Only the Back Yard fills that row
+  // (babyz/rooms.md#ledges-and-adjacency-regions).
+  const soil = seed ? (scene.dataset.seedGround ?? "").split(";").filter(Boolean)
+    .map(rect => rect.split(",").map(Number)) : [];
   const keyFrames = piano ? PIANO_KEYS.map((_, index) => frames("Key" + (index + 1))[0]) : [];
   const beats = drum ? frames("Beats") : [];
   const scrubbing = rag ? frames("Scrubbing") : brush ? frames("UsedA") : [];
@@ -278,6 +333,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // in place of the prepared one. The original keeps no heading: a car loaded again faces SW.
   const preparedRest = rest;
   if (car && [0, 1, 2, 3].includes(saved?.heading)) face(saved.heading);
+  // A seed's record keeps what the seed is, so its rectangle fits the frame it shows. What the original keeps of a
+  // seed between visits is not established (babyz/toys.md#not-established).
+  const keptSeed = sown && [0, 1, 2].includes(saved?.variety) && ["seed", "live", "dead"].includes(saved.phase) &&
+    Number.isInteger(saved.stage) && saved.stage >= 0 && saved.stage <= SEED_STAGES &&
+    Number.isInteger(saved.wait) && saved.wait >= 0 && saved.wait < 0x3f0;
+  if (keptSeed) {
+    ({variety, phase, stage, wait} = saved);
+    seedLook();
+  }
   const {left, top, right, bottom} = frameBounds(rest);
   const {width, height} = svg.viewBox.baseVal;
   const rect = saved?.rect;
@@ -285,18 +349,25 @@ export function bindNurseryToy(toy, clock = globalThis) {
     rect[2] - rect[0] === right - left && rect[3] - rect[1] === bottom - top &&
     rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height;
   if (car && !validRect) face(1);
+  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  // Sprite_Seed's constructor draws a new seed's variety and then its first wait (VA 0x6a8718).
+  if (sown && !(keptSeed && validRect)) {
+    [variety, phase, stage] = [draw(3), "seed", SEED_STAGES];
+    wait = seedWait(draw, true);
+    seedLook();
+  }
   if (rest !== preparedRest) {
     preparedRest.setAttribute("display", "none");
     rest.removeAttribute("display");
   }
-  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   // A Duo Ball that a closet gives the hand is a new toy: its InitToyExtraCode draws its size, adjective 8, as 35 +
   // (rand() >> 2) % 11 before its bounce and friction, and the room's record keeps it (Rubber Duo Ball RVA
   // 0x1159-0x117c, babyz/toys.md#the-rubber-duo-ball). A new Rag draws its size as 10 + (rand() >> 2) % 11 (Rag RVA
   // 0x1339-0x1356, babyz/toys.md#the-rag). A new Red Toy Car draws it as the Duo Ball does (Red Toy Car RVA
   // 0x14d8-0x14ed). The offer test reads it from the element.
+  // A new seed draws it as the Rag does (Tulip, Daisy and Rose Seeds RVA 0x128a-0x12ac).
   let drawnSize = null;
-  const lowestSize = {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40}[kind];
+  const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40}[kind];
   if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
@@ -339,6 +410,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     // The Floor Piano's initializer sets friction 50 and bounce 10 without a draw (Floor Piano RVA 0x1bc5-0x1c03).
     if (piano) return {friction: 50, elasticity: 10};
+    // A seed's initializer draws friction 28 to 38 and bounce 15 to 25 (Tulip, Daisy and Rose Seeds RVA 0x12ca-0x12e6,
+    // 0x1303-0x131f).
+    if (seed) {
+      const kept = Number.isInteger(stored.friction) && stored.friction >= 28 && stored.friction <= 38;
+      const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 15 && stored.elasticity <= 25;
+      return {friction: kept ? stored.friction : 28 + draw(11), elasticity: keep ? stored.elasticity : 15 + draw(11)};
+    }
     // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the Drum's does
     // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
     // to 25 (babyz/toys.md#the-firetruck), as the Rubber Ducky's does (RVA 0x119d-0x11b0, 0x122b-0x1240). A plush's
@@ -350,9 +428,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // frame's 28 to 32 and 15 to 25 (Yellow, Red and Blue Picture Frame RVA 0x1195-0x11c9), and the Red Toy Car's 30 to
     // 34 and 25 to 35 (Red Toy Car RVA 0x1512-0x1544). The Towel's draws the Rag's, the Blue Brush's 29 to 33 and 15 to
     // 25, and the Thermometer's and the Medicine Bottle's the Intercom's (babyz/toys.md#the-towel,
-    // babyz/toys.md#the-blue-brush, babyz/toys.md#the-thermometer, babyz/toys.md#the-medicine-bottle).
-    const [low, bounce] = kind === "firetruck" || ducky || treat || pictureFrame ? [28, 15] : plush ? [28, 25]
-      : sponge || rag ? [80, 10] : brush ? [29, 15] : box ? [28, 5] : pillow ? [30, 15] : car ? [30, 25] : [60, 50];
+    // babyz/toys.md#the-blue-brush, babyz/toys.md#the-thermometer, babyz/toys.md#the-medicine-bottle). The Watering
+    // Can's draws 28 to 32 and 15 to 25 (Watering Can RVA 0x118a-0x11c3), and a seed box's 28 to 32 and 5 to 15 (Tulip,
+    // Daisy and Rose Seeds RVA 0x13ba-0x13d6, 0x1410-0x142c).
+    const [low, bounce] = kind === "firetruck" || ducky || treat || pictureFrame || can ? [28, 15] : plush ? [28, 25]
+      : sponge || rag ? [80, 10] : brush ? [29, 15] : box || seedBox ? [28, 5] : pillow ? [30, 15] : car ? [30, 25]
+        : [60, 50];
     const oldFriction = stored.friction ?? preparedFriction;
     const friction = Number.isInteger(oldFriction) && oldFriction >= low && oldFriction <= low + 4
       ? oldFriction : low + draw(5);
@@ -401,6 +482,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
   if (turning) drawn = translation();
+  // A kept seed counts its updates where it lies, so its record follows it from there.
+  if (sown && validRect) lastFreePosition = translation();
   function savePosition() {
     if (away || !positionDirty || !lastFreePosition) return;
     // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading.
@@ -411,6 +494,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (car) Object.assign(record, {heading, beep});
+    if (sown) Object.assign(record, {variety, phase, stage, wait});
     try {
       clock.localStorage?.setItem(storageKey, JSON.stringify(record));
     } catch {
@@ -476,8 +560,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // contact, foley types 1 and 4 (Rubber Star and Duo Ball RVA 0x1326-0x1366, Beach Ball RVA 0x16b7-0x16eb,
   // XSprite::GetDrawPoint VA 0x42c6e0). Both releases and the motion place the toy at lastFreePosition before they
   // sound, the keyboard's from the toy's transform list, so the point comes from it rather than from the attribute.
-  function groundContact() {
-    if (!ball || !materials || !lastFreePosition) return;
+  // The Watering Can's and a seed box's foley do the same for those two types (Watering Can RVA 0x121e-0x1227, Tulip,
+  // Daisy and Rose Seeds RVA 0x1470-0x1479), and AlpoSprite::PlayFoleySound, which a seed keeps, for a slow drop alone
+  // (VA 0x643791).
+  function groundContact(type = 1) {
+    if (!(ball || can || seedBox || (seed && type === 1)) || !materials || !lastFreePosition) return;
     const [x, y] = lastFreePosition, {left, top, right, bottom} = frameBounds(current);
     const material = materialAt(Math.trunc((2 * x + left + right) / 2), Math.trunc((2 * y + top + bottom) / 2));
     const sound = surfaceContact(parseInt(material, 16));
@@ -604,7 +691,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     const history = Array(5).fill(screenCenter(screenX, screenY, initialRect));
     function playContact() {
-      groundContact();
+      groundContact(4);
       toy.dispatchEvent(new Event("babyz-" + kind + "-contact", {bubbles: true}));
     }
     function step() {
@@ -777,6 +864,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // shut, none (Cookie Jar RVA 0x1780-0x1921).
   function band() {
     const [left, top, right, bottom] = drawRect();
+    // A seed box's band is its draw rectangle's top SEED_BAND rows (Sprite_SBox::FixRects, VA 0x6a991d).
+    if (seedBox) return [left, top, right, top + SEED_BAND];
     if (!jar) return [left, top, right, top + TREAT_BAND];
     const below = top + Math.trunc((bottom - top) / 3);
     return current === lidOpen ? [left, below, right, below + Math.trunc(3 * (bottom - top) / 10)] : [0, 0, 0, 0];
@@ -786,8 +875,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // slot +0x3f4 draws its class by rand2(1, 4) (Sprite_TBox VA 0x6aa062, 0x6aa25f, 0x6aa5c7, Cracker Box RVA 0x2080).
   // The Cookie Jar's makes its one cookie without a draw (Cookie Jar RVA 0x1750). The treat inside is not drawn: the
   // box's own frames show its treats. The page draws the class when it binds the box and keeps no record of it.
-  const treats = box ? Array.from(scene.querySelectorAll(
-    `.movable-toy [data-toy-kind="${treatKind}"]:not([id*="-closet-"])`)) : [];
+  // A seed box keeps one seed the same way: Sprite_SBox::GetNewSeed makes a seed when the box becomes a host and again
+  // when the hand takes it out, each a new seed of the box's one class, and plays no sound (VA 0x6a96e1, 0x6a98de,
+  // 0x6a9c46, Tulip, Daisy and Rose Seeds RVA 0x16c0).
+  const treats = box || seedBox ? Array.from(scene.querySelectorAll(
+    `.movable-toy [data-toy-kind="${treatKind ?? seedKind}"]:not([id*="-closet-"])`)) : [];
   const drawClass = () => treats.length > 1 ? draw(treats.length) : 0;
   let treatClass = drawClass();
   // AlpoSprite::RunClicks gives the treat to the hand and moves it into the room, and the empty box makes the next
@@ -797,14 +889,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (!model) return false;
     giveCopy(toy.ownerDocument, model, press, clock);
     treatClass = drawClass();
-    toy.dispatchEvent(new Event("babyz-" + kind + "-drop", {bubbles: true}));
+    if (box) toy.dispatchEvent(new Event("babyz-" + kind + "-drop", {bubbles: true}));
     return true;
   }
   // Sprite_TBox::GetDropTest answers 2 for a toy whose draw point lies in the band when GetTBoxable allows it, as it
   // does a treat, and GetMoreRoom, which is always true for a box (VA 0x6aa08f, 0x67e920). The released treat then goes
   // inside (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
-  if (box) {
-    scene.addEventListener("babyz-treat-drop", event => {
+  // Sprite_SBox::GetDropTest answers 2 the same way for a toy that GetSBoxable allows, a seed that has not sprouted,
+  // whichever box made it (VA 0x6a970e, 0x40e640), and its MoveAlpoInside deletes a seed, type 52, that the hand
+  // brings (VA 0x6a9818).
+  if (box || seedBox) {
+    scene.addEventListener(box ? "babyz-treat-drop" : "babyz-seed-drop", event => {
       if (!away && svg.getAttribute("display") !== "none" && within(event.detail.point, band())) event.preventDefault();
     });
   }
@@ -959,12 +1054,110 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     scrubTimer = clock.setTimeout(scrubTick, 30);
   }
-  function pick(id, sequence = grabbed) {
+  // Sprite_WCan::RunUpdate while the hand holds the can (VA 0x6aa9a8, babyz/toys.md#the-watering-can). The water falls
+  // on the left quarter of the lower half of the can's draw rectangle, and on the left half once it pours. The first
+  // sprite of the room that overlaps that part, edges apart, starts the pour: PourA, the pouring flag and foley type 7,
+  // the loop of the water. While it pours, a sprite under the water pushes PourB when no frame is to come. With no
+  // frame to come and none pushed, the pour ends: PourC, and foley type 6, the last of the water, once the loop has
+  // stopped. The sprites the page asks are the baby the room shows and the toys the hand can carry.
+  let pouring = false, pourTimer = null, pourQueue = [];
+  function endPour() {
+    if (!pouring) return;
+    pouring = false;
+    toy.dispatchEvent(new Event("babyz-" + kind + "-pour-end", {bubbles: true}));
+  }
+  function pourTick() {
+    pourTimer = null;
+    const [left, top, right, bottom] = drawRect();
+    const rect = [left, top + Math.trunc((bottom - top) / 2), left + Math.trunc((right - left) / (pouring ? 2 : 4)),
+                  bottom];
+    const under = [], baby = babyRect();
+    if (baby && baby[0] < rect[2] && baby[1] < rect[3] && rect[0] < baby[2] && rect[1] < baby[3]) under.push(null);
+    toy.dispatchEvent(new CustomEvent("babyz-toy-pour", {bubbles: true, detail: {toy, rect, under}}));
+    if (under.length && !pouring) {
+      pourQueue.push(...frames("PourA"));
+      pouring = true;
+      toy.dispatchEvent(new Event("babyz-" + kind + "-pour", {bubbles: true}));
+    } else if (under.length && !pourQueue.length) pourQueue.push(...frames("PourB"));
+    if (!pourQueue.length && pouring) {
+      pourQueue.push(...frames("PourC"));
+      endPour();
+    }
+    if (pourQueue.length) show(pourQueue.shift());
+    pourTimer = clock.setTimeout(pourTick, 30);
+  }
+  // Sprite_Seed::RunAlways (VA 0x6a89ae, babyz/toys.md#the-seed-boxes-and-their-seeds). A seed that lies in a room, out
+  // of the hand, counts its wait down, and at 0 it sprouts once its draw point lies in the room's region row 2: it
+  // becomes a live plant at stage 5, waits again and pushes the group of that stage. A live plant counts down the same
+  // way and at 0 steps one stage toward its bloom, stage 0. A rushed plant would wait 224 to 279 updates. The Watering
+  // Can's update rushes none, and no other caller of SetRush is established (babyz/toys.md#the-watering-can), so the
+  // page rushes none. The page counts while it shows the room.
+  let growTimer = null, phaseBeforeGrab = phase;
+  function grow(group) {
+    // Filmstrip::PushGroup shows the group's frames, one in each update, and keeps the last (VA 0x4ab297).
+    const sequence = frames(group);
+    [rest] = sequence.slice(-1);
+    const next = index => {
+      show(sequence[index]);
+      if (index + 1 < sequence.length) nextTick("filmstrip", () => next(index + 1));
+      else savePosition();
+    };
+    next(0);
+  }
+  function growSoon() {
+    // A picked plant and a plant in bloom wait for nothing, and a seed sprouts only in a room that fills the row.
+    const growing = phase === "seed" ? soil.length > 0 : phase === "live" && stage > 0;
+    if (sown && growing && !away && growTimer === null) growTimer = clock.setTimeout(growTick, 30);
+  }
+  function growTick() {
+    growTimer = null;
+    if (svg.getAttribute("display") !== "none" && !scene.closest?.("[hidden]") && pointer === null) {
+      const count = () => {
+        if (!wait) return;
+        wait--;
+        positionDirty = true;
+      };
+      if (phase === "seed") {
+        count();
+        // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
+        const [left, top, right, bottom] = drawRect();
+        if (!wait && inRegion([Math.trunc((left + right) / 2), Math.trunc((top + bottom) / 2)], soil)) {
+          [phase, stage, wait] = ["live", SEED_STAGES, seedWait(draw)];
+          positionDirty = true;
+          grow(bloomGroup(variety, stage));
+        }
+      }
+      // The update that makes a seed a plant counts the plant's first wait down once as well.
+      if (phase === "live") {
+        count();
+        if (stage && !wait) {
+          stage--;
+          wait = seedWait(draw);
+          positionDirty = true;
+          grow(bloomGroup(variety, stage));
+        }
+      }
+    }
+    growSoon();
+  }
+  growSoon();
+  function pick(id, sequence = null) {
     // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
     // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md). `sequence` are the frames the
     // hand shows, the grabbed ones but for a toy a closet gives.
     if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]')) return false;
+    // Sprite_Seed::RunAlways lets the hand take a live plant only in bloom (SetGrabable, slot +0x298,
+    // VA 0x6a8e60-0x6a8e86).
+    if (phase === "live" && stage) return false;
+    // Sprite_Seed::RunClicksGrabbed makes a live plant a picked one, which shows its B groups from then on (SetDead,
+    // VA 0x6a8ecc, 0x6a9285).
+    phaseBeforeGrab = phase;
+    if (phase === "live") {
+      phase = "dead";
+      seedLook();
+      positionDirty = true;
+    }
     for (const {id} of pending.values()) clock.clearTimeout(id);
     previousFrame = current;
     previous = toy.getAttribute("transform");
@@ -984,8 +1177,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
       heldAt = [x + holdX, y + holdY];
       speed = 0;
       if (turnTimer === null) turnTimer = clock.setTimeout(turnTick, 30);
-    } else lift(0, sequence);
+    } else lift(0, sequence ?? grabbed);
     if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
+    if (can) pourTimer = clock.setTimeout(pourTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + kind + "-pickup", {bubbles: true}));
     return true;
@@ -997,6 +1191,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (scrubTimer !== null) clock.clearTimeout(scrubTimer);
     scrubTimer = null;
     scrubQueue = [];
+    // A can that leaves the hand stops its water and plays the last of it (Sprite_WCan::RunUpdate, VA 0x6aa9a8).
+    if (pourTimer !== null) clock.clearTimeout(pourTimer);
+    pourTimer = null;
+    pourQueue = [];
+    endPour();
     pointer = null;
     heldAt = null;
     delete scene.dataset.heldToy;
@@ -1005,6 +1204,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.setAttribute("aria-pressed", "false");
     if (cancel) {
       toy.setAttribute("transform", previous);
+      if (phase !== phaseBeforeGrab) {
+        phase = phaseBeforeGrab;
+        seedLook();
+      }
       show(previousFrame);
       queue = queueBeforeGrab;
       if (turning) {
@@ -1015,6 +1218,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
       return;
     }
     pending.clear();
+    // Sprite_Seed::RunClicksDropped draws a seed's wait again (VA 0x6a8f12).
+    if (sown && phase === "seed") {
+      wait = seedWait(draw);
+      positionDirty = true;
+    }
     if (slow) {
       plushFoley();
       groundContact();
@@ -1041,6 +1249,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // The car's own update shows its dropped and resting frames.
     if (driver) driver.drop();
     else advance(0);
+    growSoon();
   }
   function putAway() {
     // SpriteCloset::MoveAlpoInside deletes the toy (VA 0x6615c1). A copy from a closet goes with its place, and the
@@ -1050,6 +1259,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pending.clear();
     clock.clearTimeout(turnTimer);
     turnTimer = null;
+    clock.clearTimeout(growTimer);
+    growTimer = null;
     if (!toy.id.includes("-closet-")) {
       svg.setAttribute("display", "none");
       changeMembership(room, clock, kept => kept.away.includes(entry) || kept.away.push(entry));
@@ -1106,7 +1317,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const [left, top, right, bottom] = drawRect();
       if (!at || within(at, [left, top, right, bottom - 40])) return;
     }
-    if (box) {
+    if (box || seedBox) {
       // Host::RunClicks runs the treat inside before the box (VA 0x5e3873), and Sprite_TBox::FixRects gives the last
       // treat the band as its grab rectangle (slot +0x300, VA 0x6aa29e). So a new press in the band while the hand
       // holds nothing takes the treat out, and the box stays where it is.
@@ -1179,8 +1390,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     // A treat box takes a treat released in its band, and Sprite_TBox::MoveAlpoInside deletes a treat, type 55, that
     // the hand brings (VA 0x6aa199), as a closet's copy goes.
-    const intoBox = new CustomEvent("babyz-treat-drop", {bubbles: true, cancelable: true, detail});
-    if (treat && slow && placed) toy.dispatchEvent(intoBox);
+    // A seed box takes a seed that has not sprouted the same way (Sprite_SBox::MoveAlpoInside, VA 0x6a9818).
+    const intoBox = new CustomEvent(seed ? "babyz-seed-drop" : "babyz-treat-drop",
+                                    {bubbles: true, cancelable: true, detail});
+    if ((treat || (seed && phase === "seed")) && slow && placed) toy.dispatchEvent(intoBox);
     // AlpoSprite::RunClicks asks the sprites from the last drawn to the first (VA 0x6409e6-0x640a98). A free pillow's
     // update sorts it below every toy and above the room's closets (Sprite_Pill::RunUpdate, VA 0x6a5895), so of the
     // pillows the toy lies over the last drawn answers, before any closet, and the toy stays in the room. That pillow
@@ -1272,6 +1485,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (l < right && t < bottom && r > left && b > top) {
         hits.push({toy, size: Number(toy.dataset?.toySize), free: pointer === null, push: pushed});
       }
+    });
+  }
+  // A Watering Can in the hand asks the room's toys which of them lie under its water, edges apart (Sprite_WCan::
+  // RunUpdate, VA 0x6aa9a8). A room that carries the can holds it or its closet's model. The water makes a toy wet,
+  // adjective 14 at 1, which nothing on the pages reads, so the page keeps no mark of it
+  // (babyz/toys.md#the-watering-can).
+  if (scene.querySelector('.movable-toy [data-toy-kind="watering-can"]')) {
+    scene.addEventListener("babyz-toy-pour", event => {
+      const {toy: other, rect: [l, t, r, b], under} = event.detail;
+      if (other === toy || away || svg.getAttribute("display") === "none") return;
+      const [left, top, right, bottom] = drawRect();
+      if (left < r && top < b && l < right && t < bottom) under.push(toy);
     });
   }
   // AlpoSprite::AddVelocity gives the toy the car's push (VA 0x643620), which the page starts as a throw from where the

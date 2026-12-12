@@ -18,7 +18,7 @@ from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.baby_model import live_frames
 from tools.babyz.entry_animation import (TURNED_GROUPS, chair_frames, crawl_groups, frame_poses, held_motion_prefix,
-                                        spin_groups)
+                                        spin_groups, walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -103,19 +103,23 @@ class TurnedFrameTests(unittest.TestCase):
         self.assertEqual(chair_frames([("BABY", master)], master, TURNED_GROUPS), [])
 
     def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
-        # The entry's frames come first, then the crawl's, the turned baby's and the spins' that are not among them,
-        # each once.
+        # The entry's frames come first, then the crawl's, the turned baby's, the spins' and the walk's that are not
+        # among them, each once.
         with (patch("tools.babyz.baby_model.entry_animation",
                     return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
               patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
               patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
-              patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]),
+              patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]) as spins,
+              patch("tools.babyz.baby_model.walk_frames", return_value=[8, 9, 1]),
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
               patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8)})
+                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9)})
             self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
+            # The walk joins the spins, which turn the baby back afterwards.
+            spins.return_value = []
+            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6", "1", "2", "3"])
             # Without the crawl a baby is never turned.
             crawl.return_value = []
             self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6"])
@@ -165,6 +169,61 @@ class SpinGroupTests(unittest.TestCase):
                 self.assertEqual(spin_groups([("BABY", master)]), ([], {}))
         # The master and the child both define a spin.
         self.assertEqual(spin_groups([("BABY", spin_master()), ("CU", spin_master())]), ([], {}))
+
+
+def walk_master():
+    """A master script with the walk as the original's holds it: action 432 in state 26, whose two scripts show
+    frames, switch the rotation's aim on, cue 24, more frames, cue 24, the aim switched off and their last frame, and
+    the transitions between states 3, 4, 23 and 26 that lead to it and back, one frame each, the action ID times
+    10."""
+    def lap(offset, first):
+        return script(offset, ("frame", (first,)), ("enableFudgeAim1", (0,)), ("cueCode1", (24,)),
+                      ("sequence2", (first + 1, first + 2)), ("cueCode1", (24,)), ("disableFudgeAim1", (0,)),
+                      ("frame", (first + 3,)))
+    rows = {377: (3, 23), 284: (4, 23), 335: (23, 26), 337: (26, 23), 282: (23, 4)}
+    scripts = {index: script(index, ("frame", (action_id * 10,))) for index, action_id in enumerate(rows)}
+    actions = {action_id: Action(action_id, start, end, (0, 0, 1), (index,))
+               for index, (action_id, (start, end)) in enumerate(rows.items())}
+    return SimpleNamespace(scripts={**scripts, 5: lap(5, 60), 6: lap(6, 70)},
+                           actions={**actions, 432: Action(432, 26, 26, (0, 0, 0), (5, 6))})
+
+
+class WalkGroupTests(unittest.TestCase):
+    def test_the_walk_plays_each_script_of_action_432_behind_the_transitions_through_state_23(self):
+        master = walk_master()
+        groups, scripts = walk_groups([("BABY", master)], master)
+        self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames])
+                          for prefix, start, end, frames in groups],
+                         [("walk-3-23-", 3, 23, [3770]), ("walk-4-23-", 4, 23, [2840]), ("walk-23-26-", 23, 26, [3350]),
+                          ("walk-26-23-", 26, 23, [3370]), ("walk-23-4-", 23, 4, [2820]),
+                          ("walk-432-0-", 26, 26, [60, 61, 62, 63]), ("walk-432-1-", 26, 26, [70, 71, 72, 73])])
+        # Each script switches the aim on before its second frame and off before its fourth, and cue 24 sets its bit
+        # on the frame after it.
+        self.assertEqual(scripts, [{"group": "walk-432-0-", "aim": [1, 3]}, {"group": "walk-432-1-", "aim": [1, 3]}])
+        self.assertEqual([[mask for _, mask, *_ in frames] for *_, frames in groups[5:]],
+                         [[0, 1 << 24, 0, 1 << 24]] * 2)
+
+    def test_the_walk_needs_every_transition_state_26_its_aim_and_no_other_command(self):
+        # A transition is missing.
+        master = walk_master()
+        del master.actions[337]
+        self.assertEqual(walk_groups([("BABY", master)], master), ([], []))
+        # Action 432 plays in another state.
+        master = walk_master()
+        master.actions[432] = Action(432, 4, 4, (0, 0, 0), (5, 6))
+        self.assertEqual(walk_groups([("BABY", master)], master), ([], []))
+        # A script never switches the aim on, sets a pivot, or holds a command the page does not play.
+        for ops in ((("frame", (1,)),),
+                    (("enableFudgeAim1", (0,)), ("setRotationPivotBall1", (71,)), ("frame", (1,)),
+                     ("disableFudgeAim1", (0,))),
+                    (("enableFudgeAim1", (0,)), ("frame", (1,)), ("disableFudgeAim1", (0,)), ("soundPlay1", (5,)))):
+            master = walk_master()
+            master.scripts[6] = script(6, *ops)
+            with self.subTest(ops=ops):
+                self.assertEqual(walk_groups([("BABY", master)], master), ([], []))
+        # The master and the child both define the action.
+        master = walk_master()
+        self.assertEqual(walk_groups([("BABY", master), ("CU", walk_master())], master), ([], []))
 
 
 class FramePoseTests(unittest.TestCase):

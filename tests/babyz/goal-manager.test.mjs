@@ -309,3 +309,102 @@ test("the babble and LookAroundAtToys turn a baby turned 60 or more either way b
   goals.update();
   assert.deepEqual(view.calls, [["started", "babble"], ["playScript", 2]]);
 });
+
+// The page of the goal that plays with a toy (babyz/autonomous-play.md#walking-toward-a-toy): a toy with its size,
+// whether it is still shown, lies above the horizon or above the baby, and a walk the page can or cannot start.
+function playPage({size = 50, walks = true, words = []} = {}) {
+  const view = page({words});
+  const toy = {size, there: true, horizon: false, above: false};
+  return Object.assign(view, {
+    toy,
+    crying: () => false,
+    requestSound: action => { view.calls.push(["requestSound", action]); },
+    toyThere: sprite => sprite.there,
+    toySize: sprite => sprite.size,
+    toyAboveHorizon: sprite => sprite.horizon,
+    toyAbove: sprite => sprite.above,
+    locomoteToSprite(sprite, options) {
+      view.calls.push(["locomoteToSprite", options]);
+      return walks;
+    },
+  });
+}
+
+test("the goal that plays with a toy picks it up at 80 percent, asks for a sound at 50 and ends beside the toy", () => {
+  // Word 80, a 20, is not below 20: plan 23. Word 0 asks for a sound, word 4 for the second of the two, and word 40,
+  // a 10, leaves byte 0x461c clear.
+  const view = playPage({words: [80, 0, 4, 40]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"], ["requestSound", 111], ["started", "playWithSprite"],
+                                ["locomoteToSprite", {reach: 100, tolerance: 32, area: 2, sit: false}]]);
+  // The goal leaves byte 0x15c clear.
+  const {status, ends, phase, plan} = goals.active();
+  assert.deepEqual([status, ends, phase, plan.id, plan.step], [1, false, 1, 23, 1]);
+  // The walk ends step 0. Step 4, the pick-up, ends the page's plan, and the goal ends with it.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("a toy of size 100 is swatted without a draw, and the swat's walk ends after the seconds its plan drew", () => {
+  // Word 200, a 50, asks for no sound, and word 0 draws 30 seconds.
+  const view = playPage({size: 100, words: [200, 0]});
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"], ["started", "playWithSprite"],
+                                ["locomoteToSprite", {reach: 86, tolerance: 32, area: 1, sit: false}]]);
+  assert.deepEqual([goals.active().plan.id, goals.active().plan.value], [38, 30]);
+  // Each update of the walk draws a percent. Past 30 seconds of 14 updates the plan succeeds.
+  view.tick();
+  view.words.push(0);
+  goals.update();
+  assert.equal(goals.active().id, 23);
+  view.calls.length = 0;
+  view.tick(434);
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("the swat fails for a toy near the horizon or above the baby, and a failed plan starts again three times", () => {
+  // A toy that is gone fails step 0 of the pick-up. Each failure draws rand2(2, 3), word 0, and the goal starts again
+  // with its draws for the plan, word 80, and the sound, word 200, until the fourth failure ends it.
+  const view = playPage({words: [80, 200, 0, 80, 200, 0, 80, 200, 0, 80, 200, 0]});
+  view.toy.there = false;
+  const goals = createGoalManager(view);
+  view.next.push({id: 23, priority: 75, sprite: view.toy});
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"], ...Array(4).fill(["started", "playWithSprite"]), ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+  // A toy above the horizon is not tried again: the failure draws and the goal ends.
+  const high = playPage({words: [80, 200, 0]});
+  Object.assign(high.toy, {there: false, horizon: true});
+  const ended = createGoalManager(high);
+  high.next.push({id: 23, priority: 75, sprite: high.toy});
+  ended.update();
+  assert.deepEqual(high.calls, [["generate"], ["started", "playWithSprite"], ["generate"]]);
+  // The swat's step 0 fails for a toy less than 100 pixels below the horizon, and its step 1 for one above the baby.
+  const swat = playPage({size: 100, words: [200, 0, 0]});
+  swat.toy.horizon = true;
+  const swats = createGoalManager(swat);
+  swat.next.push({id: 23, priority: 75, sprite: swat.toy});
+  swats.update();
+  assert.deepEqual(swat.calls, [["generate"], ["started", "playWithSprite"], ["generate"]]);
+  const above = playPage({size: 100, words: [200, 0]});
+  const walking = createGoalManager(above);
+  above.next.push({id: 23, priority: 75, sprite: above.toy});
+  walking.update();
+  Object.assign(above.toy, {above: true, horizon: true});
+  above.tick();
+  above.words.push(0);
+  walking.update();
+  assert.equal(walking.active().id, -1);
+  assert.deepEqual(above.words, []);
+});

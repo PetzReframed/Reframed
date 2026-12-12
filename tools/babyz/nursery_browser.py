@@ -261,7 +261,8 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Clothes Closet", "Blue Brush"): 46, ("Clothes Closet", "Rag"): 13,
                     ("Clothes Closet", "Towel"): 100,
                     ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100,
-                    ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100}
+                    ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100,
+                    ("Back Yard", "Watering Can"): 100, ("Back Yard", "Tulip Seeds"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
 # 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy sets a diaper's to 15 (VA
 # 0x699a8d-0x699a9f, babyz/clothing.md#the-diaper-in-the-hand).
@@ -272,7 +273,8 @@ NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 1
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
                 "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
-                "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100}
+                "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
+                "Daisy Seeds": 100, "Rose Seeds": 100}
 # A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
 # \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
 # Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
@@ -281,6 +283,16 @@ FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTU
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
 # its size, which no rule of the pages reads, so the model has none.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
+# A seed box's seed is the second class of the box's own module, with a filmstrip of its own
+# (babyz/toys.md#the-seed-boxes-and-their-seeds): the module and the kind of each seed's model, under the name the
+# module's catalogue gives the seed. A new seed draws its size, which the movable toy module draws for each copy.
+SEEDS = {"Tulip": ("Tulip Seeds", "tulip-seed"), "Daisy": ("Daisy Seeds", "daisy-seed"),
+         "Rose": ("Rose Seeds", "rose-seed")}
+# The groups a seed's model holds: a seed's, a picked plant's, and for each of the three varieties the five groups it
+# grows through and its bloom (Sprite_Seed's table at VA 0x7b5848, web/babyz/intercom.mjs).
+SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB",
+               *(f"Used{variety}{stage}" for variety in "ABC" for stage in "BCDEF"),
+               *(f"Bloom{variety}A" for variety in "ABC"))
 # A diaper taken off a baby is a sprite of its garment's module (BabySprite::CreateClothingTakenOffBaby, VA 0x598802),
 # whose filmstrip holds a clean diaper's groups and a dirty one's: the module of each diaper's model
 # (babyz/clothing.md#the-diaper-in-the-hand).
@@ -396,6 +408,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
             "Cookie Jar": ("cookie-jar", "COOKIE_JAR_X1", None, ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")),
             "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            # The Watering Can shows its Pour groups while the hand pours with it (babyz/toys.md#the-watering-can).
+            "Watering Can": ("watering-can", "WCAN_X1", None,
+                             ("RestingA", "GrabbedA", "DroppedA", "PourA", "PourB", "PourC")),
+            # A seed box and its seed, whose filmstrips end in the letter of the box's flower
+            # (babyz/toys.md#the-seed-boxes-and-their-seeds).
+            **{f"{flower} Seeds": (f"{flower.lower()}-seeds", f"SBOX_{flower[0]}1", None,
+                                   ("RestingA", "GrabbedA", "DroppedA")) for flower in SEEDS},
+            **{flower: (f"{flower.lower()}-seed", f"SEED_{flower[0]}1", None, SEED_GROUPS) for flower in SEEDS},
             # A dirty diaper shows the filmstrip's Dirty groups (Sprite_Clot_Diaper::RunClicksGrabbed, VA 0x6abe7b).
             "White Diaper": ("diaper", "CLOT_DIAPERWHITE", None, ("RestingA", "GrabbedA", "DroppedA")),
             "Dirty White Diaper": ("dirty-diaper", "CLOT_DIAPERWHITE", None,
@@ -419,8 +439,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
                                                                   "SWSE")))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
-    module, kind = TREATS.get(toy_name, (toy_name, None))
-    if kind:
+    module, kind = {**TREATS, **SEEDS}.get(toy_name, (toy_name, None))
+    if toy_name in TREATS:
         # A treat's InitToyExtraCode makes it edible, adjective 12 at 100, and leaves its flavor, adjective 7, at the -1
         # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
@@ -452,8 +472,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
     # A treat's model is named for its kind, whatever its class.
-    return movable_toy_element(width, height, kind.capitalize() if kind else toy_name, toy_id, instance, room, settings,
-                               dx, dy, images, hidden, kind)
+    return movable_toy_element(width, height, kind.capitalize() if toy_name in TREATS else toy_name, toy_id, instance,
+                               room, settings, dx, dy, images, hidden, kind)
 
 
 def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, instance: str, room: str, settings: str,
@@ -511,10 +531,12 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("beach-ball-drop", 'playFoley(toySounds.beachBall, "drop")'),
                   ("beach-ball-contact", 'playFoley(toySounds.beachBall, "drop")')]
     balls = {"Rubber Star Ball", "Rubber Duo Ball", "Beach Ball"} & set(names)
-    grounds = room_grounds(game_dir, room) if shared and balls else {}
+    garden = ({"Watering Can"} | {f"{flower} Seeds" for flower in SEEDS} | set(SEEDS)) & set(names)
+    grounds = room_grounds(game_dir, room) if shared and (balls or garden) else {}
     if grounds:
         # A ball's slow drop and contact play the ground's contact first, for the grounds the room has
-        # (babyz/toys.md#the-ground-under-a-toy).
+        # (babyz/toys.md#the-ground-under-a-toy), and so do the Watering Can's and a seed box's, and a seed's slow
+        # drop (babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds).
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
     if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane"} & set(names):
@@ -708,12 +730,44 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         rattle = PeFile(resources / "Toyz/Rattle.toy")
         sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
         # A shake waits for the last one to finish (babyz/toys.md#the-rattle).
-        state = "  let rattleShake = null;\n"
+        state += "  let rattleShake = null;\n"
         calls += [("rattle-pickup", 'playFoley(toySounds.rattle, "pickup")'),
                   ("rattle-drop", '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'),
                   ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("rattle-shake",
                    '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
+    if "Watering Can" in names:
+        # The Watering Can's own foley plays one of its three pickups, and one of its three drops for a slow drop and
+        # a contact. Its update starts the loop of the water as it starts to pour and plays the last of the water once
+        # the loop has stopped (babyz/toys.md#the-watering-can).
+        can = PeFile(resources / "Toyz/Watering Can.toy")
+        sounds["wateringCan"] = sound_bank(can, can, language, "SOUNDS_WCAN_X1", WATERING_CAN_SOUNDS)
+        state += "  let canWater = null;\n"
+        calls += [("watering-can-pickup", 'playFoley(toySounds.wateringCan, "pickup")'),
+                  ("watering-can-drop", 'playFoley(toySounds.wateringCan, "drop")'),
+                  ("watering-can-contact", 'playFoley(toySounds.wateringCan, "drop")'),
+                  ("watering-can-pour",
+                   '{ canWater?.pause(); canWater = playFoley(toySounds.wateringCan, "pour", 0); '
+                   'if (canWater) canWater.loop = true; }'),
+                  ("watering-can-pour-end",
+                   '{ canWater?.pause(); canWater = null; playFoley(toySounds.wateringCan, "pourEnd", 0); }')]
+    for flower, (box, seed) in SEEDS.items():
+        if box not in names:
+            continue
+        # A seed box's foley is the Cracker Box's with its own list: one of its two pickups, and one of its four drops
+        # for a slow drop and a contact. A seed keeps AlpoSprite::PlayFoleySound, and its flavor 27 takes the default
+        # case: global slot 26 or 27 for a pickup, a slow drop and a contact (VA 0x643791,
+        # babyz/toys.md#the-seed-boxes-and-their-seeds).
+        module = PeFile(resources / f"Toyz/{box}.toy")
+        bank, kind = f"{flower.lower()}Seeds", box.lower().replace(" ", "-")
+        sounds[bank] = sound_bank(module, module, language, f"SOUNDS_SBOX_{flower[0]}1", CRACKER_BOX_SOUNDS)
+        sounds.setdefault("pickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                               {"pickup": STAR_BALL_PICKUP}) if shared else {})
+        calls += [(f"{kind}-pickup", f'playFoley(toySounds.{bank}, "pickup")'),
+                  (f"{kind}-drop", f'playFoley(toySounds.{bank}, "drop")'),
+                  (f"{kind}-contact", f'playFoley(toySounds.{bank}, "drop")'),
+                  *((f"{seed}-{event}", 'playFoley(toySounds.pickup, "pickup")')
+                    for event in ("pickup", "drop", "contact"))]
     if "Red Toy Car" in names:
         # The car's own foley and update play its own list: a pickup, a slow drop, a crash for a bump, its engine and
         # its beep, one of twelve. It never runs the default physics, so no contact sounds. Its own update runs in a
@@ -976,6 +1030,10 @@ CRACKER_BOX_SOUNDS = {"drop": range(4), "pickup": range(4, 6)}
 # The Cookie Jar's PlayFoleySound plays slot 8 + (rand() >> 2) % 4 for a pickup, and PlaySurfaceContactSound and then
 # slot (rand() >> 2) % 8 for a slow drop and a contact (Cookie Jar RVA 0x1bf0-0x1c94).
 COOKIE_JAR_SOUNDS = {"drop": range(8), "pickup": range(8, 12)}
+# The Watering Can's PlayFoleySound plays slot 3 + (rand() >> 2) % 3 of its own list for foley type 0, a pickup, and
+# for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 3. Type 7 starts
+# slot 6 as a loop, the water, and type 6 plays slot 7, the last of the water (Watering Can RVA 0x11d0-0x12bf).
+WATERING_CAN_SOUNDS = {"drop": range(3), "pickup": range(3, 6), "pour": range(6, 7), "pourEnd": range(7, 8)}
 # PlaySurfaceContactSound plays global slot 77 + (rand() >> 2) % 7 on a wet ground and 70 + (rand() >> 2) % 7 on a
 # sandy one (VA 0x64402b-0x644080).
 GROUND_SOUNDS = {"wet": range(77, 84), "sandy": range(70, 77)}

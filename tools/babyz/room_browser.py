@@ -16,7 +16,7 @@ from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_s
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
-from tools.babyz.nursery_browser import (HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
+from tools.babyz.nursery_browser import (SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
 from tools.babyz.page_modules import ROOM_MODULES
@@ -30,12 +30,14 @@ CARRIED = {"Rubber Star Ball": "the ball", "Firetruck": "the fire truck", "Rattl
            "Floor Piano": "the piano", "Drum": "the drum", "Train": "the train", "Plane": "the plane",
            "Rubber Ducky": "the rubber ducky", "Rubber Duo Ball": "the duo ball", "Beach Ball": "the beach ball",
            "White Pillow": "the white pillow", "Blue Pillow": "the blue pillow", "Blue Brush": "the blue brush",
-           "Rag": "the rag", "Towel": "the towel"}
+           "Rag": "the rag", "Towel": "the towel", "Watering Can": "the watering can",
+           "Tulip Seeds": "the box of tulip seeds"}
 # The toys the pages carry only from a closet.
 CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Yellow Picture Frame": "the yellow picture frame", "Red Picture Frame": "the red picture frame",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
-               "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle"}
+               "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle",
+               "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds"}
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")
@@ -61,6 +63,19 @@ TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it ther
                       "lift the baby off the table to put a clean diaper on it.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
+# The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).
+CAN_INSTRUCTIONS = " Hold the watering can over the baby or over a toy to pour water on it."
+# A seed box gives a seed at a press on its top and takes back one that has not sprouted. A seed sprouts only on the
+# ground of a room that has some, and the hand takes the plant only in bloom
+# (babyz/toys.md#the-seed-boxes-and-their-seeds).
+SEED_BOX_INSTRUCTIONS = (" Press the top of a box of seeds to take a seed out, and press its lower part and drag to "
+                         "carry the box. Let a seed go slowly over the top of a box to put it back.")
+SEED_INSTRUCTIONS = (" Drop a seed on the grass and leave it there. After a while it sprouts, and it grows a little at "
+                     "a time until it blooms. Once it is in bloom you can pick the flower.")
+NO_GROUND_INSTRUCTIONS = " A seed does not grow in this room."
+# The ground a seed sprouts on: the rectangles of the room's region row 2, which only the Back Yard fills (Back Yard
+# RVA 0x19e0, babyz/rooms.md#ledges-and-adjacency-regions, babyz/toys.md#the-seed-boxes-and-their-seeds).
+SEED_GROUND = {"Back Yard": ((0, 464, 1023, 767), (0, 273, 113, 463), (423, 326, 790, 463), (938, 329, 1023, 463))}
 # A diaper the hand takes off a baby on the changing table, clean or dirty, is a copy of one of these hidden models
 # (babyz/clothing.md#the-diaper-in-the-hand).
 DIAPER_MODELS = ["White Diaper", "Dirty White Diaper"]
@@ -107,10 +122,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # one (babyz/clothing.md#the-diaper-genie-on-the-pages).
     diapers = (DIAPER_MODELS if room == "Clothes Closet" and (game_dir / "Resource/Clothes/White Diaper.clo").is_file()
                else [])
+    # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
+    seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
     toy_layer = toy_data = toy_lines = ""
     if carried or models or diapers:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + diapers)
+                                                   models + seeds + diapers)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -165,8 +182,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if carried:
         # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
         # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
-        # babyz/toys.md#the-drum).
-        names = [CARRIED[toy] for toy, _ in carried if toy not in ("Floor Piano", "Drum")]
+        # babyz/toys.md#the-drum). It takes a seed box only by its lower part
+        # (babyz/toys.md#the-seed-boxes-and-their-seeds).
+        names = [CARRIED[toy] for toy, _ in carried if toy not in ("Floor Piano", "Drum", "Tulip Seeds")]
         if names:
             instructions += (f" Press {either(names)} and drag to carry it. Let go to drop it, or let go while you move "
                              "it to throw it.")
@@ -198,6 +216,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += PILLOW_INSTRUCTIONS
     if "Red Toy Car" in {*dict(carried), *models}:
         instructions += CAR_INSTRUCTIONS
+    if "Watering Can" in {*dict(carried), *models}:
+        instructions += CAN_INSTRUCTIONS
+    if seeds:
+        instructions += SEED_BOX_INSTRUCTIONS + (SEED_INSTRUCTIONS if room in SEED_GROUND else NO_GROUND_INSTRUCTIONS)
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:
@@ -205,7 +227,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
-    scene = f'<div class="scene" data-room="{room}"{table}>{content}</div>'
+    # A room with seeds names the ground they sprout on.
+    ground = (f' data-seed-ground="{";".join(",".join(map(str, rect)) for rect in SEED_GROUND[room])}"'
+              if seeds and room in SEED_GROUND else "")
+    scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts), pose_view, held_sounds))

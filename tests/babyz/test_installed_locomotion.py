@@ -1,8 +1,8 @@
 """Compare the traced locomotion of the baby with a supplied Babyz installation (babyz/autonomous-play.md#locomotion).
 
-Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_locomotion`. The pages do not move the
-baby yet. Each case decodes the instructions at the addresses that the locomotion section of the documentation cites,
-so a different build fails instead of passing silently.
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_locomotion`. Each case decodes the
+instructions at the addresses that the locomotion section of the documentation cites, so a different build fails instead
+of passing silently.
 """
 import os
 from pathlib import Path
@@ -151,6 +151,29 @@ class InstalledLocomotionTests(unittest.TestCase):
         # fusses, and SetTargetLocation and MakeFocusRectBall, which a script's target sprite uses.
         for offset, target in ((0x6c0, 0x5644c3), (0x6b0, 0x564391), (0xd8, 0x4d8ee7), (0x130, 0x4d68d1)):
             self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+
+    def test_the_walk_toward_a_toy(self):
+        # The routines the goal that plays with a toy and its plans call (babyz/autonomous-play.md#walking-toward-a-toy):
+        # FilterCryingForIt, AmIOKToDoStuff, FindPlayToy, GetNearestActionForCorePose, PetGetsTiredAndHungry,
+        # RequestBabyVocalization, PickUpSprite3, SwatSprite1, IsSpriteAboveHorizon1, IsPointAboveHorizon1 and the
+        # test of whether the baby can grasp.
+        for offset, target in ((0x588, 0x551748), (0x8c8, 0x560933), (0x9f0, 0x5952d4), (0x994, 0x5942ad),
+                               (0x8f0, 0x58bbc3), (0x5bc, 0x434cc7), (0x800, 0x52c6ba), (0x830, 0x52d2a5),
+                               (0x46c, 0x5d68ce), (0x470, 0x5d691e), (0x62c, 0x44a0bb)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0], target, hex(offset))
+        # BabyGoalPlayWithSprite::Execute asks for sound PickFrom2(23, 111).
+        self.assertEqual(self.at(0x54b106, 0x54b108, 0x54b10a), [("push", "0x6f"), ("push", "0x17"),
+                                                                 ("call", "0x4f8f5f")])
+        # BabyPlanPickUpSprite sets the angle tolerance to 32 and the screen area to 2.
+        self.assertEqual(self.at(0x56f935, 0x56f9b4), [("mov", "dword ptr [eax + 0x4614], 0x20"),
+                                                       ("mov", "dword ptr [ecx + 0x4618], 2")])
+        # BabyPlanSwatSprite draws rand2(30, 50), sets the tolerance to 32 and the reach to two thirds of field 0x46b0.
+        self.assertEqual(self.at(0x576c94, 0x576c96, 0x576c98, 0x576d53, 0x576d60, 0x576d66, 0x576d69),
+                         [("push", "0x32"), ("push", "0x1e"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [eax + 0x4614], 0x20"), ("mov", "eax, dword ptr [ecx + 0x46b0]"),
+                          ("shl", "eax, 1"), ("mov", "ecx, 3")])
+        # State 27 pushes action 695 for a baby that fusses in a dirty diaper.
+        self.assertEqual(self.at(0x561293), [("push", "0x2b7")])
 
     def test_the_frames_move_the_baby_and_each_action_aligns_to_the_last(self):
         # After a frame PopScript moves the rectangle with MoveFrameRect, or a glued frame with MoveFrameRectBall

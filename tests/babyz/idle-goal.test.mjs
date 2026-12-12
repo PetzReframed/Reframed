@@ -231,6 +231,15 @@ const CRAWL_GLUE = {"idle-3-4-0": "7,-26", "idle-4-0": "7,-26", "idle-4-5-0": "7
 const SPIN_GROUPS = {"spin-363-": [5, "4,4"], "spin-364-": [5, "4,4"]};
 const SPINS = {363: {group: "spin-363-", aim: [2, 4], pivot: [2, 71]},
                364: {group: "spin-364-", aim: [2, 4], pivot: [2, 72]}};
+// The walk toward a toy (tools/babyz/entry_animation.py WALK_GROUPS): the transitions to state 26 and back through
+// state 23, one frame each here, and the two scripts of action 432, four frames each, which switch the rotation's aim
+// on before the second frame and off before the fourth. The last frame of a script carries the glue ball 5 pixels to
+// the right of where the others carry it, so each lap moves the baby 5 pixels right, and every frame carries the belly,
+// the third of the balls whose points the frames give, at the model origin.
+const WALK_GROUPS = {"walk-3-23-": [1, "3,23"], "walk-4-23-": [1, "4,23"], "walk-23-26-": [1, "23,26"],
+                     "walk-26-23-": [1, "26,23"], "walk-23-4-": [1, "23,4"], "walk-432-0-": [4, "26,26"],
+                     "walk-432-1-": [4, "26,26"]};
+const WALK = {groups: [{group: "walk-432-0-", aim: [1, 3]}, {group: "walk-432-1-", aim: [1, 3]}], aimBall: 4};
 
 // A room 1024 by 768 with its floor at y 600, as in toy-offer.test.mjs. `sit` is the frame count of action 2 in state
 // 24, `toys` the movable toys shown in the room and `entry` the states the preparer gives the entry frames. With
@@ -246,10 +255,12 @@ const SPINS = {363: {group: "spin-363-", aim: [2, 4], pivot: [2, 71]},
 // web/babyz/live-models.mjs does, here without moving the baby at a new turn. With `align` the first frame of each of
 // the crawl's groups and of the transition from state 3 to 4 carries the preparer's mark of a frame the queue reads for
 // the alignment only, and the first frame of transition 14 cue 24. With `spins` the pose view holds the spins, drawn
-// live, their first frames marked.
+// live, their first frames marked. With `walk` it also holds the walk toward a toy, drawn live, the first frame of each
+// script of action 432 marked, every frame carries the glue ball, at the model origin where nothing else places it, and
+// the walk's frames the paws, at the model origin too.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, tears = null, diaper = "0", now = () => 0, state, crawl = false, live = false,
-                   align = false, spins = false} = {}) {
+                   align = false, spins = false, walk = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -292,7 +303,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {})},
     ...(voice ? {followUp: 73} : {}),
-    ...(spins ? {spins: SPINS, pivotBalls: [71, 72]} : {}),
+    ...(spins ? {spins: SPINS, pivotBalls: walk ? [71, 72, 4] : [71, 72]} : {}),
+    ...(walk ? {walk: WALK} : {}),
     ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
@@ -321,9 +333,20 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
                   ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
-                  ...(spins ? SPIN_GROUPS : {})};
+                  ...(spins ? SPIN_GROUPS : {}), ...(walk ? WALK_GROUPS : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
+  }
+  if (walk) {
+    for (const [prefix, [count]] of Object.entries(WALK_GROUPS)) {
+      for (let i = 0; i < count; i++) {
+        Object.assign(nodes[prefix + i].dataset, {glueBall: count > 1 && i === count - 1 ? "5,0" : "0,0",
+                                                  liveFrame: String(200 + i), pivots: "0,0 0,0 0,0",
+                                                  paws: "0,0 0,0 0,0 0,0"});
+      }
+      if (count > 1) nodes[prefix + "0"].dataset.align = "";
+    }
+    for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.glueBall ??= "0,0";
   }
   if (crawl) {
     for (const [id, glueBall] of Object.entries(CRAWL_GLUE)) {
@@ -624,6 +647,128 @@ test("a page without the spins turns a baby turned away to the player at once", 
   assert.deepEqual(baby.update(), ["idle-5-4-0"]);
   assert.equal(baby.turn(), "0");
   assert.deepEqual(baby.words, []);
+});
+
+// A movable toy shown in the room, 20 pixels square about its place.
+const floorToy = (x, y) => ({id: "ball", dataset: {toyKind: "ball", drawRect: "-10,-10,10,10"},
+                             getAttribute: name => name === "transform" ? `translate(${x} ${y})` : null});
+// The draws that give the baby the goal that plays with a toy and its pick-up plan. The filter draws for brain value
+// 3, which the page gives as 50, for its match, for the shelf's toys and for the toy (words 0). Word 1804, a 451 of
+// the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
+// pick-up, word 200, a 50, asks for no sound, word 40, a 10, leaves byte 0x461c clear, and state 27 draws for its look
+// (word 0).
+const PLAY_WORDS = [0, 0, 0, 0, 1804, 80, 200, 40, 0];
+
+test("the goal that plays with a toy joins the draw with the toy its filter finds, before the poop", () => {
+  const shell = [0, 0, 1024, 768];
+  const toy = floorToy(500, 690);
+  assert.deepEqual(searchGoals([200, 200, 300, 300], shell, false, true, null, () => toy).slice(-2),
+                   [{name: "playWithSprite", weight: 52, sprite: toy}, {name: "poop", weight: 500}]);
+  assert.equal(searchGoals([200, 200, 300, 300], shell, false, false, null, () => null).length, 3);
+});
+
+test("a baby next to the toy it wants ends its walk at once, and the page ends the goal there", () => {
+  // The baby's chest lies 40 pixels above the toy's draw point, within the reach of 100 halved at turn 0, the toy lies
+  // straight below it, and the baby's draw point lies in screen area 1: state 33 ends the step without a frame. Step
+  // 4, the pick-up, ends the page's plan and its goal, and the next goal, the babble (words 0 for the filter, the
+  // draw and the phoneme), plays action 2 in the same update.
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(500, 690)],
+                         words: [...PLAY_WORDS, 0, 0, 0, 0, 0, 0]});
+  baby.moveTo(500, 650);
+  assert.deepEqual(baby.entered(), ["idle-sit-0"]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
+  assert.deepEqual([baby.turn(), baby.at()], ["0", "translate(500 650)"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a baby walks to a toy with action 432, turning toward it as it goes, until it is within reach", () => {
+  // The toy lies 400 pixels to the baby's right. State 33 makes the tired draw, draws the script of action 432 and
+  // the draw of PetGetsTiredAndHungry (words 0) and pushes the action behind the transitions from state 24 to 26.
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(700, 650)],
+                         words: [...PLAY_WORDS, ...Array(1500).fill(0)]});
+  baby.moveTo(300, 650);
+  assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  assert.deepEqual(baby.updates(2), [["walk-3-23-0"], ["walk-23-26-0"]]);
+  // The first frame of the action is read for the alignment only. The rotation aims at the toy after each frame of
+  // the action: a toy to the right lies at -64. The script's aim is on for two frames a lap, so the turn has not
+  // moved after the first lap, in which the aim had no target before its second frame.
+  assert.deepEqual(baby.updates(3), [["walk-432-0-1"], ["walk-432-0-2"], ["walk-432-0-3"]]);
+  assert.equal(baby.at(), "translate(300 650)");
+  assert.ok(Number(baby.turn()) <= 0 && Number(baby.turn()) >= -1, `the first lap left turn ${baby.turn()}`);
+  // The next lap is glued to the last frame by the glue ball, 5 pixels on.
+  assert.deepEqual(baby.update(), ["walk-432-0-1"]);
+  assert.equal(baby.at(), "translate(305 650)");
+  // The baby walks on, turning at most one unit a frame, until its chest lies within the reach and its turn within 32
+  // of the angle to the toy. The babble that follows finds the baby turned away and spins it back to the player, behind
+  // the transitions from state 26.
+  let shown = baby.update(), turn = Number(baby.turn()), last = turn, place = baby.at();
+  for (let count = 0; count < 400 && shown[0].startsWith("walk-432-"); count++) {
+    last = turn;
+    place = baby.at();
+    shown = baby.update();
+    turn = Number(baby.turn());
+    assert.ok(Math.abs(turn - last) <= 1, `the turn moved from ${last} to ${turn}`);
+  }
+  assert.deepEqual(shown, ["walk-26-23-0"]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
+  assert.ok(Math.abs(last + 64) <= 32, `the walk ended at turn ${last}`);
+  const x = Number(/^translate\((\S+) 650\)$/.exec(place)[1]);
+  assert.ok(x >= 595 && x <= 605, `the walk ended at x ${x}`);
+});
+
+test("a baby goes to the point below the horizon under a toy that rests above it, not to the toy", () => {
+  // The toy rests on furniture with its rectangle's bottom at y 410, above the floor's horizon at y 600, so state 33
+  // goes to the point 30 pixels below the horizon under it, (200, 630). The baby stands 20 pixels to the right of that
+  // point at the same height: the rotation aims to the left, turn 64, where the toy itself lies at 124 at first
+  // and never nearer to 64 than 76. The model's laps carry the baby to the right, away from the point, so the walk
+  // goes on, and the turn settles at 64 with the baby on the floor.
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(200, 400)],
+                         words: [...PLAY_WORDS, ...Array(1500).fill(0)]});
+  baby.moveTo(220, 630);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  baby.updates(450);
+  assert.ok(Math.abs(Number(baby.turn()) - 64) <= 1, `the turn settled at ${baby.turn()}`);
+  assert.match(baby.at(), /^translate\(\S+ 630\)$/);
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+});
+
+test("a walking baby wholly outside the room is moved back to its edge and turns to the toy at once", () => {
+  // The baby stands below the room, its rectangle's top at y 883. Outside the inset only the idle goal and the goal
+  // that plays with a toy take part: word 240, a 60 of the 103, draws the latter. The first frame of the walk that
+  // carries the paws moves the rectangle back to touch the room's lower edge, y 768 (DoLocationClipping), where it
+  // still does not overlap the room, so state 33 turns the baby toward the toy at once at the end of the lap, where
+  // the rotation's aim would have turned it one unit a frame.
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(700, 650)],
+                         words: [0, 0, 0, 0, 240, 80, 200, 40, ...Array(200).fill(0)]});
+  baby.moveTo(500, 900);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["playWithSprite"]);
+  baby.updates(6);
+  assert.match(baby.at(), /^translate\(\S+ 785\)$/);
+  const turn = Number(baby.turn());
+  assert.ok(turn <= -75 && turn >= -100, `the baby turned to ${turn}`);
+});
+
+test("a live plant is rooted and is not a toy the baby chooses, and a picked plant is one", () => {
+  // A seed's toy as web/babyz/intercom.mjs shows it: a live plant shows a frame of its Used or Bloom group, a picked
+  // one RestingB. With the live plant alone the filter draws for brain value 3 and for its match and finds no toy, and
+  // the babble is drawn (words 0).
+  const seed = group => ({...floorToy(500, 690), dataset: {toyKind: "tulip-seed", drawRect: "-10,-10,10,10"},
+                          querySelectorAll: () => [{dataset: {toyFrame: group}, getAttribute: () => null}]});
+  for (const group of ["UsedAC", "BloomBA"]) {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [seed(group)],
+                           words: Array(12).fill(0)});
+    baby.moveTo(500, 650);
+    baby.entered();
+    assert.deepEqual(baby.resumes(), ["babble"], group);
+  }
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [seed("RestingB")],
+                         words: [...PLAY_WORDS, 0, 0, 0, 0, 0, 0]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
 });
 
 test("a baby not lifted since it entered the room is pushed down until its paws on the ground reach the horizon", () => {

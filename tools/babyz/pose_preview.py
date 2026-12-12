@@ -260,6 +260,19 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         pivot_balls = candidate.get("scripts", {}).get("pivotBalls", [])
         if glue < 0 or any(ball >= len(materials) for ball in pivot_balls):
             pivot_balls = []
+        # The walk toward a toy aims the baby from key ball 9, which BABYMASTER names the belly
+        # (ScriptSprite::SetTargetLocation, VA 0x4d8ee7, babyz/autonomous-play.md#walking-toward-a-toy). The frames
+        # carry its point with the pivot balls', and the page's scripts name it.
+        walk = candidate.get("scripts", {}).get("walk")
+        if walk and pivot_balls:
+            belly = _key_ball_references(master, appearance, len(materials), (9,), "belly")[0]
+            if "key balls" in saved_sections:
+                with suppress(AssetError):
+                    belly = _key_ball_references(master, saved_sections, len(materials), (9,), "belly")[0]
+            if belly >= 0:
+                pivot_balls = sorted({*pivot_balls, belly})
+                candidate["scripts"]["pivotBalls"] = pivot_balls
+                walk["aimBall"] = belly
         # The frames the script queue reads for the alignment only: the first frame of each action it plays
         # (babyz/autonomous-play.md#the-script-queue). The frames of the landing's goal hold transition 286 and action 2.
         aligned = {"planner-0", f'planner-{candidate.get("plannerSit", 0)}'}

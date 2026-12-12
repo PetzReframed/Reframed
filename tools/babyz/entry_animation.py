@@ -168,6 +168,18 @@ TURNED_GROUPS = (*(row for row in IDLE_GROUPS if row[3] != 6), ("idle-3-24-", No
 # above the aim and action 364 otherwise (VA 0x563655), both in state 4. A page that holds the crawl holds them too.
 SPIN_STATE = 4
 SPIN_GROUPS = {363: "spin-363-", 364: "spin-364-"}
+# The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): BabyStatePerformLocomote pushes action 432
+# (VA 0x561687), which plays in state 26. BuildTransition reaches that state through state 23, from state 3 with action
+# 377 and from state 4 with action 284, and leaves it through state 23 to state 4 with actions 337 and 282. Each script
+# of action 432 switches the rotation's aim on and off between its frames, as a spin's does. A page that holds the
+# spins holds these groups too.
+WALK_ACTION = 432
+WALK_STATE = 26
+WALK_GROUPS = (("walk-3-23-", None, 3, 23), ("walk-4-23-", None, 4, 23), ("walk-23-26-", None, 23, 26),
+               ("walk-26-23-", None, 26, 23), ("walk-23-4-", None, 23, 4))
+# GetNearestActionForCorePose lifts a baby in script state 23 or 26 with action 290, the crib's lift from state 23
+# (VA 0x594381, case table at 0x59450a).
+WALK_LIFT = "crib-lift-back-"
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
 # ReactToVoiceInterpretation, RequestBabyVocalization and action 66 name (VA 0x43582f, 0x43584c, 0x435869, 0x59a088,
@@ -403,8 +415,13 @@ def spin_script(action_id, sources):
     action = source.actions[action_id]
     if (action.start_state, action.end_state) != (SPIN_STATE, SPIN_STATE) or len(action.scripts) != 1:
         return None
+    return aimed_script(source.scripts[action.scripts[0]])
+
+
+def aimed_script(script, pivots=True):
+    """A script that aims the rotation while it shows its frames, as spin_script gives a spin's. Without `pivots` the
+    script holds no setRotationPivotBall1, and the pivot of the answer is None."""
     frames, mask, on, off, pivot = [], 0, None, None, None
-    script = source.scripts[action.scripts[0]]
     for op in script.instructions:
         if op.command in ("startPos", "endPos"):
             continue
@@ -414,8 +431,8 @@ def spin_script(action_id, sources):
             on = len(frames)
         elif op.command == "disableFudgeAim1" and tuple(op.arguments) == (0,) and on is not None and off is None:
             off = len(frames)
-        elif (op.command == "setRotationPivotBall1" and len(op.arguments) == 1 and type(op.arguments[0]) is int
-              and pivot is None):
+        elif (pivots and op.command == "setRotationPivotBall1" and len(op.arguments) == 1
+              and type(op.arguments[0]) is int and pivot is None):
             pivot = (len(frames), op.arguments[0])
         elif op.command in ("frame", "sequence2"):
             for frame in motion_frames(replace(script, instructions=(op,))):
@@ -423,7 +440,7 @@ def spin_script(action_id, sources):
                 mask = 0
         else:
             return None
-    if not frames or on is None or off is None or pivot is None:
+    if not frames or on is None or off is None or (pivots and pivot is None):
         return None
     return frames, (on, off), pivot
 
@@ -440,6 +457,29 @@ def spin_groups(sources):
         groups.append((prefix, SPIN_STATE, SPIN_STATE, frames))
         spins[str(action_id)] = {"group": prefix, "aim": list(aim), "pivot": list(pivot)}
     return groups, spins
+
+
+def walk_groups(sources, master):
+    """The groups of the walk toward a toy as chair_frames gives them, the transitions of WALK_GROUPS and a group for
+    each script of action 432, and those scripts' groups in their order, each with the indexes of its aim commands as
+    spin_script gives them, or nothing when one of them stops before its end, the action does not play in WALK_STATE or
+    one of its scripts holds a command the page does not play."""
+    matches = [source for _, source in sources if WALK_ACTION in source.actions]
+    groups = chair_frames(sources, master, WALK_GROUPS)
+    if len(matches) != 1 or not groups:
+        return [], []
+    action = matches[0].actions[WALK_ACTION]
+    if (action.start_state, action.end_state) != (WALK_STATE, WALK_STATE) or not action.scripts:
+        return [], []
+    walk = []
+    for index, offset in enumerate(action.scripts):
+        found = aimed_script(matches[0].scripts[offset], pivots=False)
+        if found is None:
+            return [], []
+        prefix = f"walk-{WALK_ACTION}-{index}-"
+        groups.append((prefix, WALK_STATE, WALK_STATE, found[0]))
+        walk.append({"group": prefix, "aim": list(found[1])})
+    return groups, walk
 
 
 def _load_type_0_sources(module: PeFile, executable: bytes):
@@ -463,6 +503,13 @@ def spin_frames(module: PeFile, executable: bytes) -> list[int]:
     """The frames the spins' groups show for load type 0 in their order and each once, or nothing when the spins do not
     play (spin_groups)."""
     groups, _ = spin_groups(_load_type_0_sources(module, executable)[0])
+    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
+
+
+def walk_frames(module: PeFile, executable: bytes) -> list[int]:
+    """The frames the walk's groups show for load type 0 in their order and each once, or nothing when the walk does
+    not play (walk_groups)."""
+    groups, _ = walk_groups(*_load_type_0_sources(module, executable))
     return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
 
 
@@ -856,8 +903,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         candidate["scripts"]["pivotBalls"] = sorted(
                                             {spin["pivot"][1] for spin in spin_scripts.values()})
                                         idle = idle + spins
+                                        # The walk joins the spins when all its groups play: the page gets the group
+                                        # of each script of action 432 with its aim commands.
+                                        walk, walk_scripts = walk_groups(sources, master)
+                                        if walk:
+                                            candidate["scripts"]["walk"] = {"groups": walk_scripts}
+                                            idle = idle + walk
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
+                                # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the
+                                # page holds it, and as a held frame elsewhere.
+                                if WALK_LIFT in candidate.get("cribGroups", {}):
+                                    lifts = {**lifts, 23: WALK_LIFT, WALK_STATE: WALK_LIFT}
                                 for prefix, start, end, frames in idle:
                                     pickup = six if end == 6 else lifts.get(LIFT_STATES.get(start, start), six)
                                     candidate["idleGroups"][prefix] = {"states": (start, end), "pickup": pickup}

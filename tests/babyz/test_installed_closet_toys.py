@@ -1016,12 +1016,15 @@ class InstalledClosetToyTests(unittest.TestCase):
                          ["RestingA", "GrabbedA", "DroppedA", *[group for group, count in rolls.items()
                                                                 for _ in range(count)]])
         self.assertLess(html.index('id="back-yard-beach-ball"'), html.index('id="back-yard-duo-ball"'))
+        # The page also holds the sounds of the room's Watering Can and Tulip Seeds (tests/babyz/test_installed_garden.py).
         sounds = json.loads(re.search(r'id="back-yard-toy-audio">(.*?)</script>', html)[1])
+        balls = ("pickup", "duoBall", "beachBall", "ground")
+        self.assertEqual(set(sounds), {*balls, "wateringCan", "tulipSeeds"})
         self.assertEqual({bank: {key: value for key, value in sounds[bank].items() if key != "clips"}
-                          for bank in sounds},
+                          for bank in balls},
                          {"pickup": {"pickup": [0, 1]}, "duoBall": {"drop": [0]},
                           "beachBall": {"pickup": [0, 1], "drop": [2, 3]}, "ground": {"sandy": list(range(7))}})
-        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in sounds},
+        self.assertEqual({bank: len(sounds[bank]["clips"]) for bank in balls},
                          {"pickup": 2, "duoBall": 1, "beachBall": 4, "ground": 7})
 
     def test_sponge_by_its_own_code(self):

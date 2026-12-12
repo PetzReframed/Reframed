@@ -73,6 +73,7 @@ tests/babyz/ball-roll.test.mjs
 tests/babyz/pillows.test.mjs
 tests/babyz/picture-frames.test.mjs
 tests/babyz/toy-car.test.mjs
+tests/babyz/garden.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/closets.test.mjs
 tests/babyz/medicine-cabinet.test.mjs
