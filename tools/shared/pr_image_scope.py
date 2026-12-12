@@ -23,7 +23,8 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
              'tools/babyz/pose_lines.py', 'tools/babyz/pose_tears.py', 'tools/babyz/rename_save.py',
              'tools/babyz/room_inventory.py', 'tools/babyz/care_fields.py', 'tools/babyz/ball_raster.py',
              'tools/babyz/nursery_picture.py', 'tools/babyz/kitchen_preview.py', 'tools/babyz/kitchen_browser.py',
-             'tools/babyz/page_modules.py', 'tools/babyz/room_preview.py', 'tools/babyz/room_browser.py')
+             'tools/babyz/page_modules.py', 'tools/babyz/room_preview.py', 'tools/babyz/room_browser.py',
+             'tools/babyz/diaper_genie.py')
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',

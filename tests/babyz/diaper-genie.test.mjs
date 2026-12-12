@@ -3,7 +3,7 @@
 // babyz/clothing.md#the-diaper-genie-on-the-pages), on authored document models: a diaper hangs from (300, 300),
 // shows the groups of its kind and keeps the White Diaper's friction and bounce. A dirty diaper carried over the genie
 // opens it, and let go gently there it goes inside, with its record, and the genie shuts. A clean one leaves the genie
-// as it is. A press on the genie opens and shuts it while the hand holds nothing.
+// as it is. A press on the genie opens and shuts it while the hand holds nothing, and the room keeps its state.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindDiaperGenie} from "../../web/babyz/diaper-genie.mjs";
@@ -11,6 +11,13 @@ import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0};
 const PRESS = {isPrimary: true, button: 0};
+const GENIE_KEY = "babyz:Clothes Closet:genie";
+
+// A browser's localStorage that keeps its names in `records`.
+const storageOf = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value),
+                               removeItem: key => records.delete(key)});
+// The storage the genie module asks for, as the page gives it.
+const genieStorage = (records = new Map()) => () => storageOf(records);
 // Authored frames of the two kinds of diaper, the first of each group at the rectangle of the White Diaper's first
 // frame of that group: resting, grabbed and two dropped frames.
 const DIAPER_FRAMES = {
@@ -40,8 +47,7 @@ function clockWith(records, random = () => 0) {
   const timers = new Set(), hides = [];
   const clock = {
     Math: {random},
-    localStorage: {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value),
-                   removeItem: key => records.delete(key)},
+    localStorage: storageOf(records),
     addEventListener(type, listener) { if (type === "pagehide") hides.push(listener); },
     setTimeout(listener, ms) { assert.equal(ms, 30); timers.add(listener); return listener; },
     clearTimeout(listener) { timers.delete(listener); },
@@ -144,7 +150,7 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   const {clock, advance, pagehide} = clockWith(records);
   const room = clothesCloset("dirty-diaper");
   bindNurseryToy(room.diaper, clock);
-  bindDiaperGenie(room.genie);
+  bindDiaperGenie(room.genie, genieStorage(records));
   room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
   // GrabbedDirty, (279, 297)-(322, 351), held at translate(-100 -200), has its draw point at (200, 124), far from the
   // genie.
@@ -165,17 +171,17 @@ test("a dirty diaper carried over the genie opens it, and let go gently there it
   assert.deepEqual(room.events, ["babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-genie-drop",
                                  "babyz-diaper-genie-close"]);
   assert.deepEqual([room.shown(), room.genie.getAttribute("aria-pressed")], [["Closed"], "false"]);
-  // The diaper leaves the page with its place, and the room no longer keeps its copy.
+  // The diaper leaves the page with its place, the room no longer keeps its copy, and it keeps the genie shut.
   assert.equal(room.view.removed, true);
   assert.equal(room.scene.dataset.heldToy, undefined);
-  assert.deepEqual([...records.keys()], []);
+  assert.deepEqual([...records], [[GENIE_KEY, "0"]]);
 });
 
 test("a dirty diaper carried away again leaves the genie open, and a clean one leaves it shut", () => {
   for (const kind of ["dirty-diaper", "clean"]) {
     const room = clothesCloset(kind === "clean" ? "diaper" : kind);
     bindNurseryToy(room.diaper, clockWith(new Map()).clock);
-    bindDiaperGenie(room.genie);
+    bindDiaperGenie(room.genie, genieStorage());
     room.diaper.pointerdown({...HAND, timeStamp: 1, clientX: 200, clientY: 100});
     room.move(40, 360, 31);
     // Nothing shuts the genie when the diaper moves away again (Clothes Closet RVA 0x1c5e-0x1cf2).
@@ -192,7 +198,7 @@ test("a dirty diaper carried away again leaves the genie open, and a clean one l
 
 test("the genie takes a dirty diaper whose draw point lies in its frame widened by 5 on each side and 90 below", () => {
   const room = clothesCloset("dirty-diaper");
-  bindDiaperGenie(room.genie);
+  bindDiaperGenie(room.genie, genieStorage());
   // Shut, Closed (6, 314)-(48, 338) answers from (1, 314) to (52, 427).
   assert.deepEqual([[0, 320], [53, 320], [20, 313], [20, 428], [1, 314], [52, 427]].map(room.drop),
                    [false, false, false, false, true, true]);
@@ -205,7 +211,7 @@ test("the genie takes a dirty diaper whose draw point lies in its frame widened 
 
 test("a press on the genie opens and shuts it while the hand holds nothing", () => {
   const room = clothesCloset("dirty-diaper");
-  bindDiaperGenie(room.genie);
+  bindDiaperGenie(room.genie, genieStorage());
   room.genie.pointerdown(PRESS);
   assert.deepEqual([room.shown(), room.genie.getAttribute("aria-pressed")], [["Genie_State1"], "true"]);
   // The keyboard presses it with Enter or Space, once for each key press.
@@ -226,4 +232,34 @@ test("a press on the genie opens and shuts it while the hand holds nothing", () 
   assert.deepEqual(room.events, ["babyz-diaper-genie-open", "babyz-diaper-genie-close", "babyz-diaper-genie-open"]);
   assert.equal(prevented, 2);
   assert.deepEqual(room.shown(), ["Genie_State1"]);
+});
+
+test("the room keeps the genie's state, and the next page shows a kept open genie without its sound", () => {
+  // Sprite_Bi_State_Alpo's destructor keeps the state under "Area <room>'s Bi State Alpo Genie's State" as the room
+  // deletes the genie (VA 0x6589b2-0x658a17). The page keeps it at each change.
+  const records = new Map();
+  const room = clothesCloset("dirty-diaper");
+  bindDiaperGenie(room.genie, genieStorage(records));
+  room.genie.pointerdown(PRESS);
+  assert.deepEqual([...records], [[GENIE_KEY, "1"]]);
+  // DiaperGenie::Init shows Genie_State1 for a kept state 1 and plays nothing (Clothes Closet RVA 0x198c-0x1a08).
+  const next = clothesCloset("dirty-diaper");
+  bindDiaperGenie(next.genie, genieStorage(records));
+  assert.deepEqual([next.shown(), next.genie.getAttribute("aria-pressed"), next.events], [["Genie_State1"], "true", []]);
+  // Shut again, it stays shut on the page after.
+  next.genie.pointerdown(PRESS);
+  assert.deepEqual([...records], [[GENIE_KEY, "0"]]);
+  const after = clothesCloset("dirty-diaper");
+  bindDiaperGenie(after.genie, genieStorage(records));
+  assert.deepEqual(after.shown(), ["Closed"]);
+  // Another value leaves the genie shut, and so does a browser that refuses storage, where the genie still opens.
+  records.set(GENIE_KEY, "open");
+  const other = clothesCloset("dirty-diaper");
+  bindDiaperGenie(other.genie, genieStorage(records));
+  assert.deepEqual(other.shown(), ["Closed"]);
+  const refused = clothesCloset("dirty-diaper");
+  bindDiaperGenie(refused.genie, () => { throw new Error("The browser refuses storage to this page."); });
+  assert.deepEqual(refused.shown(), ["Closed"]);
+  refused.genie.pointerdown(PRESS);
+  assert.deepEqual([refused.shown(), refused.events], [["Genie_State1"], ["babyz-diaper-genie-open"]]);
 });

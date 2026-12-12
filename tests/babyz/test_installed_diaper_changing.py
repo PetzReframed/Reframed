@@ -47,6 +47,11 @@ RAND2 = "?rand2@@YAHHH@Z"
 CURSOR_SPRITE = "?g_CursorSprite@@3PAVCursorSprite@@A"
 OBERON = "?g_Oberon@@3VOberon@@A"
 SHELL = "?g_ShlGlobals@@3PAVCShlGlobals@@A"
+BI_STATE = "??0Sprite_Bi_State_Alpo@@QAE@PBDP6AXABW4e_bi_state_alpo_states@@PAX@Z2PAV0@4_N5PAD6665ABH7_N866@Z"
+STATE_KEY = "?s_c_sprite_bi_state_alpo_state_key@Sprite_Bi_State_Alpo@@2QBDB"
+DATA_FILE = "?g_DataFile@@3VCDataFile@@B"
+GET_INST = "?GetInstData@CDataFile@@QBE_NPBDPAXKK_N@Z"
+SET_INST = "?SetInstData@CDataFile@@QBEXPBDPBXKK@Z"
 DIAPER_TABLE = "??_7Sprite_Clot_Diaper@@6BXSound@@@"
 ALPO_TABLE = "??_7AlpoSprite@@6BXSound@@@"
 BABY_TABLE = "??_7BabySprite@@6BXSound@@@"
@@ -55,7 +60,8 @@ EXPORTS = {
     CLOT_HOLD: 0x598b90, ALPO_HOLD: 0x410690, SET_GRABBING: 0x642b58, SET_ADJ: 0x40f360, TOY_INIT: 0x6790e7,
     FLAT_INIT: 0x699a2b, FLAT_FOLEY: 0x699cf6, ALPO_FOLEY: 0x643791, BI_STATE_FOLEY: 0x659ab3, MOVE_HERE: 0x5f3a73,
     AUTO_TALK: 0x5db168, SINCE_FRAME: 0x5d69f0, GET_DIAPER: 0x42d720, RAND2: 0x4f9165, CURSOR_SPRITE: 0x7c71a0,
-    OBERON: 0x7c7410, SHELL: 0x7c4858,
+    OBERON: 0x7c7410, SHELL: 0x7c4858, BI_STATE: 0x65864e, STATE_KEY: 0x6dbc28, DATA_FILE: 0x7c1690,
+    GET_INST: 0x4c9d77, SET_INST: 0x4c9a37,
     "?CreateClothingTakenOffBaby@BabySprite@@UAEXVClothingSpec@@_NH1@Z": 0x598802,
     "??1Sprite_Bi_State_Alpo@@UAE@XZ": 0x658933,
     "?Execute@BabyStateChangingTable@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c4a19,
@@ -93,6 +99,13 @@ CODE = (
                "c1f80299b903000000f7f983c204528d55ec528b45d48b108b4dd4ff9280030000eb30"
                "6a006a006a646a00ff152c846c00c1f802250300008079054883c8fc40508d45d850"
                "8b4dd48b118b4dd4ff92800300"),
+    # Sprite_Bi_State_Alpo's constructor keeps its twelfth argument, whether the prop keeps its state, in byte 0x45a6.
+    (0x65878a, "8a4d348888a6450000"),
+    # Its destructor, with that byte set, makes the name "Area <room>'s Bi State Alpo <prop>'s State" with sprintf from
+    # the room's name, at 0x34e in the area that g_Oberon + 0x10 names, and the prop's name at 0x4514, and keeps the
+    # state, field 0x4510, under it in g_DataFile with SetInstData.
+    (0x6589b2, "8a91a645000085d2745ca120747c008985f0feffff8b8decfeffff81c114450000518b95f0feffff81c24e030000526828bc6d00"
+               "8d85f4feffff50ff15e0836c0083c4106a036a048b8decfeffff81c110450000518d95f4feffff52b990167c00"),
     # BabyStateChangingTable's entry draws the wait rand2(15, 60) into field 0x7618 ...
     (0x5c4b43, "6a3c6a0fe81946f3ff83c4088b4dc489"),
     # ... its update counts itself in field 0x7564 ...
@@ -112,11 +125,13 @@ CODE = (
                "000085c0740f8b4dc4c7812054000046020000eb32ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff000000"
                "f7d81bc024b805ac0100008b4dc48981205400006a018b55c48b028b4dc4ff"),
 )
-CALLS = {0x5988c7: MOVE_HERE, 0x699a70: TOY_INIT, 0x699d10: ALPO_FOLEY, 0x5c4b47: RAND2}
-# The globals that the cited instructions name: the cursor, the area list and the shell.
-GLOBALS = {0x598895: CURSOR_SPRITE, 0x5988c2: OBERON, 0x5c4f84: SHELL}
-# The import slot of the rand calls.
-RAND_SLOT = 0x6c842c
+CALLS = {0x5988c7: MOVE_HERE, 0x699a70: TOY_INIT, 0x699d10: ALPO_FOLEY, 0x5c4b47: RAND2, 0x658a13: SET_INST}
+# The globals that the cited instructions name: the cursor, the area list, the shell and the data file.
+GLOBALS = {0x598895: CURSOR_SPRITE, 0x5988c2: OBERON, 0x5c4f84: SHELL, 0x658a0e: DATA_FILE}
+# The import slots of the rand and sprintf calls.
+RAND_SLOT, SPRINTF_SLOT = 0x6c842c, 0x6c83e0
+# The format of a two-state prop's name in the data file.
+STATE_NAME = "Area %s's Bi State Alpo %s's State"
 # GetNearestActionForCorePose(1) lifts a baby in states 27, 41 and 58 with action 429: the byte table at 0x59450a picks
 # the case, and the case table at 0x5944d2 its code.
 LIFTED_STATES, LIFT = (27, 41, 58), 429
@@ -144,6 +159,15 @@ CLOSET_CODE = (
     (0x1770, "53568bf1578b4c24106a018b01ff507c8b1d84540010c786c0090000000000008bbe6409000068e4f400108bcfffd36685c07c14"
              "6a0068e4f400108bcfffd3508bcfff15b85400108b96b0c4ffff81c6b0c4ffff6aff6a018bceff92840300008b066a018bceff50"
              "585f5eb0015bc2"),
+    # The genie's constructor builds its Sprite_Bi_State_Alpo part under the name Genie, with a twelfth argument of 1,
+    # so that the genie keeps its state with the room.
+    (0x1569, "516878f800106878f80010518d442430518d54241c50526a016878f800106878f800106878f800106878f800106a0151515151"
+             "894c2464894c244c5168c4f400108bceff15b0540010"),
+    # Init, with byte 0x45a6 set, makes the state's name with sprintf (ebp) from the room's name and the genie's at
+    # 0x4514 (ebx), and reads field 0x4510 under it from g_DataFile with GetInstData.
+    (0x198c, "8a86a645000084c0743fa1f05400108b15ec540010538b48108d44243881c14e030000515250ffd583c4108d8e104500008d5424"
+             "346a006a036a04518b0de854001052ff15e4540010"),
+    (0x18bc, "8d9e14450000"), (0x1902, "8b2df8560010"),
     # Init shows Genie_State1 for a saved state 1 and Closed otherwise.
     (0x19d5, "8b8610450000bd08f5001083f8017405bde4f400108bbeb4440000"
              "8b1d84540010558bcfffd36685c07c0e558bcfffd3508bcfff"),
@@ -181,12 +205,13 @@ CLOSET_IMPORTS = {
     0x10005518: "?s_UserGrab@AlpoSprite@@2V?$XTSmartPtr@PAVAlpoSprite@@@@A",
     0x1000550c: "?g_BannerSprite@@3PAVBannerSprite@@A", 0x10005508: "?s_BEvent@BannerAble@@2UBanner@@A",
     0x1000547c: "?PetzNew@@YAPAXI@Z", 0x100054fc: "?XSoundInit@XSound@@QAE_NPBD@Z", 0x100054f0: OBERON,
-    0x100054a4: BI_STATE_FOLEY, 0x1000571c: "__RTDynamicCast",
+    0x100054a4: BI_STATE_FOLEY, 0x1000571c: "__RTDynamicCast", 0x100054b0: BI_STATE, 0x100054e4: GET_INST,
+    0x100054e8: DATA_FILE, 0x100054ec: STATE_KEY, 0x100056f8: "sprintf",
 }
 # The thunks the cited code reaches: the foley slot's and the dynamic cast's that GetDropTest calls at RVA 0x170a.
 CLOSET_THUNKS = {0x461a: BI_STATE_FOLEY, 0x3da2: "__RTDynamicCast"}
 CAST_CALL = 0x170a
-CLOSET_STRINGS = {0x1000f4e4: "Closed", 0x1000f508: "Genie_State1",
+CLOSET_STRINGS = {0x1000f4c4: "Genie", 0x1000f4e4: "Closed", 0x1000f508: "Genie_State1",
                   0x1000f778: r"ClothesCloset\Changeroom_Diaper_Genie.flm",
                   0x1000f7a4: r"\Art\Sprites\Area\ClothesCloset\Sounds_Area_ClothesCloset_Window.txt",
                   # The cast's target and source type names.
@@ -269,6 +294,8 @@ class InstalledDiaperChangingTests(unittest.TestCase):
         for address, name in GLOBALS.items():
             self.assertEqual(self.operand(address), self.exports[name], f"{address:#x}")
         self.assertEqual(self.imports[RAND_SLOT], "rand")
+        self.assertEqual(self.imports[SPRINTF_SLOT], "sprintf")
+        self.assertEqual(self.code(self.exports[STATE_KEY], 64).split(b"\0")[0].decode("ascii"), STATE_NAME)
         # The White Diaper's adjectives, filmstrip and empty sound list.
         diaper = pefile.PE(str(GAME / DIAPER))
         for rva, expected in DIAPER_CODE:

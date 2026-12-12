@@ -1,26 +1,45 @@
 // The Clothes Closet's diaper genie, the room module's DiaperGenie, a two-state prop built on Babyz.exe's
 // Sprite_Bi_State_Alpo (babyz/clothing.md#the-diaper-genie-on-the-pages). Its state, field 0x4510, is 0 while it is
-// shut, showing Closed, and 1 while it is open, showing Genie_State1. The original keeps the state with the room
-// (Sprite_Bi_State_Alpo::~Sprite_Bi_State_Alpo, VA 0x658933). The page keeps no record of it, so a reload shows the
-// genie shut.
+// shut, showing Closed, and 1 while it is open, showing Genie_State1.
+
+// The original keeps the state in the game's data file under "Area <room>'s Bi State Alpo Genie's State" as the room
+// deletes the genie (Sprite_Bi_State_Alpo::~Sprite_Bi_State_Alpo, VA 0x6589b2-0x658a17), and the page keeps it here,
+// "1" while open and "0" while shut (babyz/storage.md).
+const KEY = "babyz:Clothes Closet:genie";
 
 function bounds(frame) {
   const left = Number(frame.getAttribute("x")), top = Number(frame.getAttribute("y"));
   return [left, top, left + Number(frame.getAttribute("width")), top + Number(frame.getAttribute("height"))];
 }
 
-export function bindDiaperGenie(genie) {
+export function bindDiaperGenie(genie, getStorage) {
   if (!genie) return;
   const scene = genie.closest(".scene"), doc = genie.ownerDocument;
   const [shut, open] = ["Closed", "Genie_State1"].map(name => genie.querySelector(`[data-genie-frame="${name}"]`));
   let state = 0;
-  // A change pushes the state's group and plays the genie's foley, type 0 as it opens and type 1 as it shuts (Clothes
-  // Closet RVA 0x1b6b-0x1bdd, 0x1bdf-0x1c20, 0x1c80-0x1cec, 0x1786-0x17ca).
-  function change(next) {
+  function show(next) {
     state = next;
     (next ? shut : open).setAttribute("display", "none");
     (next ? open : shut).removeAttribute("display");
     genie.setAttribute("aria-pressed", String(next === 1));
+  }
+  // DiaperGenie::Init reads the kept state and shows Genie_State1 for state 1, without a sound (Clothes Closet RVA
+  // 0x198c-0x1a08). The page writes the state at each change, where the original writes it as the player leaves the
+  // room, so a reload shows the genie as the player left it.
+  try {
+    if (getStorage().getItem(KEY) === "1") show(1);
+  } catch {
+    // A page opened from disk can run in a browser that refuses storage to files: the genie starts shut.
+  }
+  // A change pushes the state's group and plays the genie's foley, type 0 as it opens and type 1 as it shuts (Clothes
+  // Closet RVA 0x1b6b-0x1bdd, 0x1bdf-0x1c20, 0x1c80-0x1cec, 0x1786-0x17ca).
+  function change(next) {
+    show(next);
+    try {
+      getStorage().setItem(KEY, String(next));
+    } catch {
+      // The genie still opens and shuts for this visit.
+    }
     genie.dispatchEvent(new Event(next ? "babyz-diaper-genie-open" : "babyz-diaper-genie-close", {bubbles: true}));
   }
   // DiaperGenie::GetDropTest answers for a sprite whose draw point lies in the genie's draw rectangle, widened by 5
@@ -71,4 +90,6 @@ export function bindDiaperGenie(genie) {
   });
 }
 
-if (typeof document !== "undefined") bindDiaperGenie(document.getElementById("diaper-genie"));
+if (typeof document !== "undefined") {
+  bindDiaperGenie(document.getElementById("diaper-genie"), () => window.localStorage);
+}

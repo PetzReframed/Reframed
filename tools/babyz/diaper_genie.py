@@ -29,14 +29,22 @@ def genie_view(room: PeFile, colors: list[str], width: int, height: int, languag
     images = "".join(frame_image(frames[named_frame(frames, GENIE, name)], colors,
                                  f'data-genie-frame="{name}"' + ("" if name == FRAMES[0] else ' display="none"'))
                      for name in FRAMES)
-    layer = (f'<svg class="diaper-genie" viewBox="0 0 {width} {height}"><g id="diaper-genie" role="button" '
-             f'tabindex="0" aria-label="Diaper pail" aria-pressed="false" pointer-events="all" cursor="pointer">'
-             f'{images}</g></svg>')
-    sounds = sound_bank(room, room, language, SOUND_LIST, WINDOW_FOLEY_SLOTS)
-    scripts = f"""<script type="application/json" id="diaper-genie-audio">{json.dumps(sounds)}</script>
+    return genie_layer(images, width, height), genie_scripts(sound_bank(room, room, language, SOUND_LIST,
+                                                                        WINDOW_FOLEY_SLOTS))
+
+
+def genie_layer(images: str, width: int, height: int) -> str:
+    """The layer that holds the genie's frames, `images`, in the element that diaper-genie.mjs binds."""
+    return (f'<svg class="diaper-genie" viewBox="0 0 {width} {height}"><g id="diaper-genie" role="button" '
+            f'tabindex="0" aria-label="Diaper pail" aria-pressed="false" pointer-events="all" cursor="pointer">'
+            f'{images}</g></svg>')
+
+
+def genie_scripts(sounds: dict) -> str:
+    """The genie's sound bank, with its open and close slots, the listeners that play them and the genie module."""
+    return f"""<script type="application/json" id="diaper-genie-audio">{json.dumps(sounds)}</script>
 <script>
 const genieSounds = JSON.parse(document.getElementById("diaper-genie-audio").textContent);
 document.addEventListener("babyz-diaper-genie-open", () => playFoley(genieSounds, "open"));
 document.addEventListener("babyz-diaper-genie-close", () => playFoley(genieSounds, "close"));
 </script>{inline_module(WEB / "diaper-genie.mjs")}"""
-    return layer, scripts

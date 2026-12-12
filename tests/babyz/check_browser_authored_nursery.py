@@ -1,6 +1,6 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
-from the hand, the baby's voice and the changing table over HTTP."""
+from the hand, the baby's voice, the changing table and the diaper genie over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -25,6 +25,7 @@ from server.shared.server import handler_for
 from server.petz.textures import png_image
 from tools.babyz.baby_book import BOOK_BITMAPS, photo_palette
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.diaper_genie import genie_layer, genie_scripts
 from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
@@ -807,6 +808,208 @@ def check_changing_table(browser, url):
         changes = page.evaluate("window.changes")
         assert changes == [["babyz-resume-after-held", {"goal": "changingTable"}], ["babyz-diaper", {"status": 2}],
                            ["babyz-diaper", {"status": 0}]], changes
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+# The cry of a baby that wants off the changing table as the pose view holds it (tools/babyz/entry_animation.py,
+# babyz/clothing.md#the-cry-on-the-changing-table): each of metascript 633's nine scripts plays metascript 630, which
+# puts vocal action 112 or 113 on the baby's layer, and then one action.
+TABLE_CRY_SCRIPTS = {
+    633: [[["playAction2", 630, 1], ["playAction2", action, ["rand2", 2, 4] if script < 3 or action == 425 else 1]]
+          for script, action in enumerate((356, 356, 356, 428, 425, 427, 441, 483, 582))],
+    630: [[["playLayeredVocalAction3", vocal, 1, 0]] for vocal in (112, 113)]}
+
+
+@contextmanager
+def authored_diaper_server():
+    """An authored Clothes Closet of 320 by 160 for diaper changing, served through the production handler: the
+    changing table of authored_table_server with the groups of the cry on the table, metascripts 633 and 630 and the
+    baby's voice, whose vocal actions 112 and 113 each say one recording after their first frame. The room holds a
+    hidden dirty diaper, the model of the diaper a take-off gives the hand (babyz/clothing.md#the-diaper-in-the-hand),
+    whose 20-pixel frames put its hold anchor, (300, 300), on their middle, and the diaper genie of
+    tools/babyz/diaper_genie.py with authored frames, Closed at (250, 100)-(280, 130) and Genie_State1 at
+    (250, 85)-(280, 130). The genie's open slots name one recording and its close slots another."""
+    root = Path(__file__).resolve().parents[2]
+    width, height = 320, 160
+    frames = [table_frame("entry-reference-0", "teal"), table_frame("held-reference-0", "purple"),
+              table_frame("table-drop-0", "olive", states="6,27"), table_frame("table-drop-1", "maroon"),
+              table_frame("table-stretch-0", "orange", states="27,27"),
+              table_frame("table-441-0", "pink", states="27,27"), table_frame("table-441-1", "silver"),
+              table_frame("table-27-41-0", "gold", states="27,41"), table_frame("table-425-0", "lime", states="41,41"),
+              table_frame("table-41-27-0", "khaki", states="41,27")]
+    actions = {"431": ["table-drop-"], "356": ["table-stretch-"], "441": ["table-441-"], "425": ["table-425-"]}
+    layered = "".join(f'<g id="layered-{action}" data-frames="2" data-voice=""><g data-layer-frame="1" '
+                      f'data-sound="{action}" data-script="0"></g></g>' for action in (112, 113))
+    scripts = {"actions": TABLE_CRY_SCRIPTS, "frames": {}}
+    opening, closing, voice = clip_sources([authored_tone(660), authored_tone(220), authored_tone(440)])
+    held = {"script": {"clips": [voice], "112": [0], "113": [0]}}
+    diaper = image_source(png_image(20, 20, bytes(400), ["#c0a060"]))
+    model = movable_toy_element(width, height, "Dirty White Diaper", "dirty-diaper", "", "Clothes Closet",
+                                ' data-gravity="15"', 0, 0,
+                                toy_frames(("RestingDirty", "GrabbedDirty", "DroppedDirty"), 290, 290, 20, diaper),
+                                hidden=True)
+    shut, opened = (image_source(png_image(30, rows, bytes(30 * rows), [color]))
+                    for rows, color in ((30, "#5070b0"), (45, "#90b0e0")))
+    genie = genie_layer(f'<image data-genie-frame="Closed" x="250" y="100" width="30" height="30" href="{shut}"/>'
+                        f'<image data-genie-frame="Genie_State1" x="250" y="85" width="30" height="45" '
+                        f'href="{opened}" display="none"/>', width, height)
+    modules = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+                      for name in ("intercom.mjs", "entry-playback.mjs"))
+    page = f"""<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Authored diaper changing fixture</title>
+<style>
+  body {{ margin: 0 }}
+  .scene {{ position: relative; width: {width}px; height: {height}px; touch-action: none }}
+  .scene > svg {{ position: absolute; inset: 0; width: 100%; height: 100% }}
+  .scene .movable-toy, .scene .diaper-genie {{ pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
+</style>
+<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80">
+  <svg viewBox="0 0 {width} {height}" aria-label="Clothes Closet"><rect width="{width}" height="{height}" fill="beige"/>
+    <rect width="140" height="120" fill="tan"/>
+    <defs>{"".join(frames)}<g id="table-actions" data-actions='{json.dumps(actions, separators=(",", ":"))}'></g></defs>
+    <use id="room-entry-pose" href="#entry-reference-0" transform="translate(200 120)" data-floor-cell="{width}"
+         data-room-floors="140"/></svg>
+  {genie}
+  {model}
+</div>
+<output id="baby-touch"></output>
+<svg width="0" height="0" aria-hidden="true"><defs>{layered}
+  <g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>
+  <g id="baby-scripts" data-scripts="{escape(json.dumps(scripts))}"></g></defs></svg>
+<svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
+<label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
+<output id="pose-number">0</output>
+<button id="pose-play">Play entry</button>
+<script type="application/json" id="held-audio" data-diaper-status="1">{json.dumps(held)}</script>
+<script>{play_foley("Clothes Closet")}
+const heldSounds = JSON.parse(document.getElementById("held-audio").textContent);</script>
+{BABY_VOICE_LISTENER}
+{genie_scripts({"clips": [opening, closing], "open": [0, 0, 0, 0], "close": [1, 1, 1]})}
+{modules}
+</html>
+"""
+    with served_page(page) as url:
+        yield url
+
+
+def check_diaper_changing(browser, url):
+    """Lay the baby on the changing table and take its dirty diaper off, which puts the diaper in the hand. Carried
+    over the diaper genie it opens the genie, and a gentle release there throws it away with the room's record of it.
+    Then open and shut the genie with a press, Enter and Space, let the baby cry once it wants off the table, and
+    reload, which shows the genie as it was left (babyz/clothing.md#the-diaper-genie-on-the-pages)."""
+    from playwright.sync_api import expect
+
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.add_init_script(PLAY_LOG)
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose, genie = page.locator("#room-entry-pose"), page.locator("#diaper-genie")
+        copy = page.locator("#clothes-closet-dirty-diaper-closet-1")
+        page.evaluate("""() => {
+          window.heard = [];
+          window.voices = [];
+          for (const type of ['babyz-closet-take', 'babyz-dirty-diaper-pickup', 'babyz-dirty-diaper-drop',
+                              'babyz-diaper-genie-open', 'babyz-genie-drop', 'babyz-diaper-genie-close',
+                              'babyz-diaper']) {
+            document.addEventListener(type, () => window.heard.push(type), true);
+          }
+          document.addEventListener('babyz-baby-voice', event => window.voices.push(event.detail), true);
+          // Every draw is word 52, whose (52 >> 2) % 100 is 13.
+          Math.random = () => 52 / 32768;
+        }""")
+        opening, closing = page.evaluate("""() => JSON.parse(document.getElementById('diaper-genie-audio').textContent)
+          .clips.map(clip => new URL(clip, location.href).href)""")
+        voice = page.evaluate("""() => new URL(JSON.parse(document.getElementById('held-audio').textContent)
+          .script.clips[0], location.href).href""")
+        shown = """() => Array.from(document.querySelectorAll('#diaper-genie [data-genie-frame]'))
+          .filter(frame => !frame.hasAttribute('display')).map(frame => frame.dataset.genieFrame)"""
+        toys = "() => JSON.parse(localStorage.getItem('babyz:Clothes Closet:toys'))"
+        record = "() => localStorage.getItem('babyz:Clothes Closet:toy:clothes-closet-dirty-diaper-closet-1')"
+        # Ball 70 at (60, 65) lies within the table's bounds, so the release lays the baby there with action 431. The
+        # update that finds it finished starts state 3, which plays action 356 and draws a wait of rand2(15, 60) = 28
+        # seconds, and counts that update as its first.
+        page.mouse.move(200, 120)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(60, 60)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#table-drop-0")
+        page.clock.run_for(60)
+        expect(pose).to_have_attribute("href", "#table-stretch-0")
+        # A press 10 below ball 70 takes the dirty diaper off, and the hand takes a copy of the room's hidden dirty
+        # diaper, which the room keeps among its copies.
+        page.mouse.move(60, 90)
+        page.mouse.down()
+        expect(page.locator("#baby-touch")).to_have_text("Diaper taken off.")
+        expect(copy).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(toys) == {"away": [], "copies": ["clothes-closet-dirty-diaper-closet-1"]}
+        # The diaper hangs from its middle, so its draw point is the hand's. Carried into the shut genie's Closed,
+        # widened by 5 on each side and 90 below, it opens the genie.
+        page.mouse.move(265, 113, steps=5)
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(shown) == ["Genie_State1"]
+        # The update after the take-off plays action 441 and sets status 2. Let go after a pause, so that the hand's
+        # last two samples lie less than 30 pixels apart, the diaper goes into the genie, which shuts, and leaves the
+        # room with its record.
+        page.wait_for_timeout(100)
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-441-0")
+        page.mouse.move(265, 115)
+        page.wait_for_timeout(100)
+        page.mouse.up()
+        expect(copy).to_have_count(0)
+        expect(genie).to_have_attribute("aria-pressed", "false")
+        assert page.evaluate(shown) == ["Closed"]
+        assert page.evaluate(toys) is None
+        assert page.evaluate(record) is None
+        heard = page.evaluate("window.heard")
+        assert heard == ["babyz-closet-take", "babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-diaper",
+                         "babyz-genie-drop", "babyz-diaper-genie-close"], heard
+        # With the hand empty, a press opens the genie, and Enter and Space shut and open it while it has the focus.
+        page.mouse.click(265, 115)
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        genie.focus()
+        page.keyboard.press("Enter")
+        expect(genie).to_have_attribute("aria-pressed", "false")
+        page.keyboard.press("Space")
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        plays = page.evaluate("window.plays")
+        assert plays == [opening, closing, opening, closing, opening], plays
+        # The baby wants out at the first completed action after 28 x 14 = 392 updates on the table. Until then each
+        # update ends action 356 and plays it again, after the rest of action 441, and the baby says nothing.
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#table-441-1")
+        page.clock.run_for(30 * 389)
+        expect(pose).to_have_attribute("href", "#table-stretch-0")
+        assert page.evaluate("window.voices") == []
+        # At the 393rd update the 75 percent chance starts metascript 633. Its script 13 % 9 = 4 plays metascript 630,
+        # whose script 13 % 2 = 1 puts vocal action 113 on the baby's layer, and then action 425 rand2(2, 4) = 3 times
+        # in state 41. The vocal action's recording goes out as the baby's voice. At 633's end the 20 percent chance
+        # stops the cry with action 356, and the next completed action cries again.
+        cry = []
+        for _ in range(7):
+            page.clock.run_for(30)
+            cry.append(pose.get_attribute("href"))
+        assert cry == ["#table-27-41-0", "#table-425-0", "#table-425-0", "#table-425-0", "#table-41-27-0",
+                       "#table-stretch-0", "#table-27-41-0"], cry
+        assert page.evaluate("window.voices") == ["113"]
+        assert page.evaluate("window.plays")[5:] == [voice]
+        # The room keeps the genie's state, and a reload shows it open, without its sound.
+        assert page.evaluate("() => localStorage.getItem('babyz:Clothes Closet:genie')") == "1"
+        page.reload()
+        expect(genie).to_have_attribute("aria-pressed", "true")
+        assert page.evaluate(shown) == ["Genie_State1"]
+        assert opening not in page.evaluate("window.plays")
         assert not errors, errors
     finally:
         context.close()
@@ -2574,6 +2777,9 @@ def main():
                        help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
     group.add_argument("--changing-table-only", action="store_true",
                        help="Lay the baby on the changing table, take its dirty diaper off and lift it off the table")
+    group.add_argument("--diaper-changing-only", action="store_true",
+                       help="Take the dirty diaper off the baby on the changing table and throw it in the diaper genie, "
+                            "open and shut the genie, and let the baby cry to get off the table")
     group.add_argument("--rag-only", action="store_true",
                        help="Take the Rag from the Kitchen's food closet, scrub the baby, set it down and put it back")
     group.add_argument("--cracker-box-only", action="store_true",
@@ -2590,8 +2796,8 @@ def main():
                         or args.kitchen_only or args.camera_only or args.closets_only or args.book_only
                         or args.goals_only or args.idle_goal_only or args.local_files_only or args.yard_balls_only
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
-                        or args.changing_table_only or args.rag_only or args.cracker_box_only
-                        or args.cookie_jar_only or args.treat_only)
+                        or args.changing_table_only or args.diaper_changing_only or args.rag_only
+                        or args.cracker_box_only or args.cookie_jar_only or args.treat_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -2625,6 +2831,9 @@ def main():
             if full or args.changing_table_only:
                 with authored_table_server() as table:
                     check_changing_table(browser, table)
+            if full or args.diaper_changing_only:
+                with authored_diaper_server() as diapers:
+                    check_diaper_changing(browser, diapers)
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)
