@@ -87,7 +87,10 @@ test('General Options has no Format control and no Camera Options: both boxes an
  assert.deepEqual(BROWSER_GENERAL_OPTIONS_CAMERA,[0x3fa,0x402]);assert.deepEqual(layout.controls.map(c=>c.id),template.controls.map(c=>c.id),'the native controls stay, hidden');
  for(const c of [byId(0x3fa),byId(0x402),group('Camera Options')])assert.equal(shown(c),false);
  assert.equal(group('Startup').y,group('Help').y+group('Help').height+4,'Startup follows Help: the hidden Camera Options group takes no room');assert.ok(byId(0x3ff).y>group('Startup').y&&byId(0x400).y+12<=group('Startup').y+group('Startup').height);
- const warnings=group('Warnings and Confirmations');assert.equal(warnings.y,group('Startup').y+group('Startup').height+4);assert.equal(byId(0x473).y,warnings.y+10);assert.equal(shown(byId(1)),false,'no OK button');assert.ok(byId(2).y+byId(2).height<layout.height);
+ const warnings=group('Warnings and Confirmations');assert.equal(warnings.y,group('Startup').y+group('Startup').height+4);assert.equal(byId(0x473).y,warnings.y+10);
+ const footer=[1,2,9].map(byId);
+ assert.ok(footer.every(button=>shown(button)&&button.y===footer[0].y&&button.y+button.height<layout.height));
+ assert.ok(footer[0].x+footer[0].width<=footer[1].x&&footer[1].x+footer[1].width<=footer[2].x,'OK, Cancel and Help fit side by side');
 
 });
 test('the Petz Photo dialog does not show its Auto Save box, Save or Cancel and names its background box Background; nothing else in the template changes',()=>{

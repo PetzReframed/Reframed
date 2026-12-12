@@ -1,3 +1,4 @@
+import {installCaseAppearance} from '../../web/petz/browser-case-appearance.js';
 import {caseControlColors,caseCameraFrames,paintCaseCamera,paintCaseFace} from '../../web/petz/native-case-control-colors.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,4 +95,18 @@ test('camera ink has equal side margins between the upright toolbar dividers',()
  const row=pixels.subarray(12*66,13*66);
  assert.equal(row.indexOf(255),3*3);
  assert.equal(row.lastIndexOf(255),20*3-1);
+});
+
+test('the Case picker lists bundled skins and live color changes refresh the search field',()=>{
+ let refreshes=0;
+ const world={nativeCaseSearch:{refreshColors(){refreshes++;}}};
+ const files=['Skinz/Travel.bmp','Skinz/Mythos Case.bmp','Resource/Wallpaper/Logo.bmp'].map(name=>({path:'C:/Petz/'+name}));
+ const appearance=installCaseAppearance(world,files,{text:'#123456'});
+ assert.deepEqual(appearance.originalSkins,['Default','Travel','Mythos Case'].map(label=>({label,path:'C:\\Petz\\Skinz\\'+label+'.bmp'})));
+ assert.deepEqual(world.nativeCaseTextRgb,[18,52,86]);
+ assert.equal(refreshes,0);
+ appearance.setCaseButtonColors({divider:'#8899AA'});
+ assert.equal(refreshes,1);
+ assert.equal(world.nativeCaseTextRgb,null);
+ assert.deepEqual(world.nativeCaseDividerRgb,[136,153,170]);
 });
