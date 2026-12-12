@@ -206,6 +206,8 @@ fn main() {
         }
         let update_save = updates::SaveRequest::default();
         let navigation_save = update_save.clone();
+        let check_update = updates::checker(app.handle().clone(), game, label, server, update_path, update_save);
+        let manual_update = check_update.clone();
         let nav_app = app.handle().clone();
         let menu_size = std::sync::Arc::new(std::sync::Mutex::new(desktop_fullscreen::RoomMenuSize::default()));
         let navigation_menu_size = menu_size.clone();
@@ -239,6 +241,10 @@ fn main() {
                     if let Some(window) = nav_app.get_webview_window("main") {
                         macos_overlay_smoke::start(window);
                     }
+                    return false;
+                }
+                if url.path() == "/__desktop/check-for-updates" {
+                    if !smoke { manual_update(updates::Trigger::Manual); }
                     return false;
                 }
                 if navigation_save.handle_navigation(url.path()) {
@@ -377,7 +383,8 @@ fn main() {
             });
         }
         if !smoke {
-            updates::start(app.handle().clone(), game, label, server, update_path, update_save);
+            // Check once per desktop launch, even when the game skips its intro.
+            check_update(updates::Trigger::Startup);
         }
         Ok(())
     }).run(tauri::generate_context!()).unwrap_or_else(|error| {

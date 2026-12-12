@@ -124,16 +124,31 @@ fn verify_release_feed(release: &Value, tag: &str, file: &str, bytes: &[u8]) -> 
     Err("The update feed did not match the published GitHub release".into())
 }
 
-async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_runtime::JoinHandle<()>,
-               path: &std::path::Path, save: SaveRequest) -> Result<()> {
+#[derive(Clone, Copy, PartialEq)]
+pub enum Trigger { Startup, Manual }
+
+impl Trigger {
+    fn enabled(self, prefs: &update_settings::Preferences) -> bool {
+        self == Self::Manual || prefs.auto_update
+    }
+
+    fn notify(self, app: &AppHandle, message: String) {
+        if self == Self::Manual {
+            app.dialog().message(message).title("Game update").show(|_| {});
+        }
+    }
+}
+
+async fn check(app: &AppHandle, game: &str, label: &str, server: &mut tauri::async_runtime::JoinHandle<()>,
+               path: &std::path::Path, save: &SaveRequest, trigger: Trigger) -> Result<()> {
     let prefs = update_settings::read(path).await?;
-    if !prefs.auto_update { return Ok(()); }
+    if !trigger.enabled(&prefs) { return Ok(()); }
     let client = Client::builder().user_agent("Reframed-Desktop-Updater").https_only(true)
         .timeout(Duration::from_secs(15)).build()?;
     let feed_name = format!("{game}-update.json");
     let public_feed = Url::parse(&format!("{}/{feed_name}", prefs.server))?;
     let response = client.get(public_feed.clone()).send().await?;
-    if response.status() == reqwest::StatusCode::NOT_FOUND { return Ok(()); }
+    if response.status() == reqwest::StatusCode::NOT_FOUND { return Err("The update server has no feed for this game.".into()); }
     let bytes = read_metadata(response, 64 * 1024).await?;
     let feed: Value = serde_json::from_slice(&bytes)?;
     if feed["game"].as_str() != Some(game) { return Err("Mismatched game update feed".into()); }
@@ -142,7 +157,10 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
         return Err("Invalid update release tag".into());
     }
     let version = semver::Version::parse(feed["version"].as_str().ok_or("Update version missing")?)?;
-    if version <= app.package_info().version { return Ok(()); }
+    if version <= app.package_info().version {
+        trigger.notify(app, format!("Your game is up to date. Installed version {}", app.package_info().version));
+        return Ok(());
+    }
     let target = tauri_plugin_updater::target().ok_or("Unsupported update target")?;
     let key = if !PUBLIC_KEY.trim().is_empty() {
         PUBLIC_KEY.trim()
@@ -157,7 +175,7 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
     let tag = tag.to_owned();
     let updater = app.updater_builder().target(target).pubkey(key).endpoints(vec![public_feed])?
         .configure_client(|builder| builder.https_only(true)).build()?;
-    let Some(mut update) = updater.restore_update(feed)? else { return Ok(()); };
+    let mut update = updater.restore_update(feed)?.ok_or("No compatible update for this platform.")?;
     let platform = if cfg!(target_os = "windows") { "windows-x64.exe" }
         else if cfg!(target_os = "macos") { "macos-universal.app.tar.gz" }
         else { "linux-x64.deb" };
@@ -198,7 +216,8 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
         let _ = window.set_title(&title);
         app.dialog().message(format!("The update could not be installed. {error}"))
             .title("Game update").show(move |_| { if saved { let _ = window.reload(); } });
-        return Err(error);
+        eprintln!("Desktop update installation: {error}");
+        return Ok(());
     }
     // Windows restarts through NSIS. On macOS and Linux release the save origin first.
     server.abort();
@@ -206,18 +225,40 @@ async fn check(app: &AppHandle, game: &str, label: &str, server: tauri::async_ru
     app.restart();
 }
 
-pub fn start(app: AppHandle, game: &'static str, label: &'static str, server: tauri::async_runtime::JoinHandle<()>,
-             path: std::path::PathBuf, save: SaveRequest) {
-    tauri::async_runtime::spawn(async move {
-        if let Err(error) = check(&app, game, label, server, &path, save).await {
-            eprintln!("Desktop update check: {error}");
-        }
-    });
+// Both entry points share the server handle. Hold it through the prompt and save
+// so a second click cannot start a competing installation or replace a save request.
+pub fn checker(app: AppHandle, game: &'static str, label: &'static str, server: tauri::async_runtime::JoinHandle<()>,
+               path: std::path::PathBuf, save: SaveRequest) -> impl Fn(Trigger) + Clone {
+    let server = Arc::new(tokio::sync::Mutex::new(server));
+    move |trigger: Trigger| {
+        let Ok(mut running) = server.clone().try_lock_owned() else {
+            trigger.notify(&app, "An update check is already in progress.".into());
+            return;
+        };
+        let (app, path, save) = (app.clone(), path.clone(), save.clone());
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = check(&app, game, label, &mut running, &path, &save, trigger).await {
+                eprintln!("Desktop update check: {error}");
+                trigger.notify(&app, format!("Could not check for updates. {error}"));
+            }
+        });
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_update_manual_check_ignores_only_the_automatic_preference() {
+        let mut prefs = update_settings::Preferences::default();
+        assert!(Trigger::Startup.enabled(&prefs));
+        assert!(Trigger::Manual.enabled(&prefs));
+        prefs.auto_update = false;
+        assert!(!Trigger::Startup.enabled(&prefs));
+        assert!(Trigger::Manual.enabled(&prefs));
+        assert!(!prefs.auto_update);
+    }
 
     #[test]
     fn desktop_update_deferred_navigation_leaves_the_next_save_request_available() {

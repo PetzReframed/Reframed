@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Use Help > Check for Updates in the desktop app to check any time. Automatic checks still run at launch when Skip The Intro is on."
+    },
+    {
       "type": "fix",
       "message": "Wall decorations keep their positions when you switch room sets or sizes. If a window or the screen edge gets in the way, the decoration hides until its spot is available again."
     },
@@ -43,6 +47,10 @@
     {
       "type": "fix",
       "message": "Desert Lynx, Egyptian Mau, Honey Bear, Japanese Bobtail and Scottish Fold now play breed sounds that were missing during pickup, play and other reactions."
+    },
+    {
+      "type": "fix",
+      "message": "Clicking Pick A Pet in the Nursery no longer freezes the game when no pets can be listed."
     }
   ]
 }

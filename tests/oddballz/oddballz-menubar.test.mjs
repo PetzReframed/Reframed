@@ -74,6 +74,22 @@ test('Online Options... follows Toy Options and Report a Bug... follows Help...,
  assert.equal(greyed.disabled,true);greyed.fire('click');assert.equal(f.clicked.length,4);
 });
 
+test('only the installed playpen routes Help update checks to its desktop window',()=>{
+ const urls=[];
+ let webRows;
+ for(const desktop of [false,true]){
+  const f=fixture({win:{__REFRAMED_DESKTOP__:desktop,location:{assign:url=>urls.push(url)}}});
+  const menu=f.open('menu.help'),caption='Check for Updates';
+  assert.equal(f.texts(menu).includes(caption),desktop);
+  if(!desktop)webRows=f.texts(menu);
+  else{
+   assert.deepEqual(f.texts(menu),[...webRows,'-',caption]);
+   f.row(menu,caption).click();
+  }
+ }
+ assert.deepEqual(urls,['/__desktop/check-for-updates']);
+});
+
 test('the Oddballz bar is the shared bar with the original menu 1000 rows the port has, in their order',()=>{
  const f=fixture();
  assert.equal(f.bar.hidden,false);assert.equal(f.bar.getAttribute('role'),'menubar');

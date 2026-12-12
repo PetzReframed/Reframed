@@ -1,3 +1,7 @@
+export function checkDesktopUpdates(win) {
+  if (win?.__REFRAMED_DESKTOP__ === true) win.location.assign('/__desktop/check-for-updates');
+}
+
 // The desktop installer waits for the page's normal save boundary. Keep launch
 // locked after a successful handoff until native install or recovery reloads it.
 export function bindDesktopUpdate(win,{phase,busy,finish,onError}) {

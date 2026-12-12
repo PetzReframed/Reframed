@@ -23,7 +23,7 @@ import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
-import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
+import {bindDesktopUpdate,checkDesktopUpdates} from '../shared/browser-desktop-update.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -1090,7 +1090,8 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   });
  }};
  // Each command's source button already reflects deployment availability, including How To Order and Online Options.
- const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},
+  onCheckForUpdates:win?.__REFRAMED_DESKTOP__===true?()=>checkDesktopUpdates(win):null,sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },backUpNow});

@@ -130,7 +130,7 @@ const nativeMenuLabels=[
  ['0.3','menu.file',20003,'E&xit','command.20003'],['1.0','menu.options',20010,'&General Options...','command.20010'],
  ['1.3','menu.options',20014,'&Cleanup','command.20014'],
 ];
-export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,sceneMenu=null,helpMenu=null,onHelpMenuRequest=null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
+export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiConfiguration={},importPet=null,playerFiles=null,backUpNow=null,optionsPanels=null,sceneMenu=null,helpMenu=null,onHelpMenuRequest=null,onCheckForUpdates=uiConfiguration.desktopBuild===true?onHelpMenuRequest:null,aboutHost=null,editorFiles=null,exitPaused=null,i18n=createBrowserI18n()}={}){
  if(!resources?.menuItems||typeof sendMessage!=='function')throw Error('Browser application menu requires owned resources and synchronous dispatch.');
  const policy=createUiAvailability(uiConfiguration),owners=new Map();
  const label=text=>text.replace(/&&/g,'\0').replace(/&/g,'').replace(/\0/g,'&');
@@ -321,6 +321,17 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     importRow(parent,parentPath,anchor);
    }
    if(menu===null)(path===BROWSER_SCENE_MENU?sceneMenuRows:toolsRows)(panel,anchor);else if(path==='menu.help'&&helpMenu)helpRows(panel,anchor);else rows(panel,resources.menuItems(menu),path,menu);playerFileRows(panel,path,anchor);editorFileRows(panel,path,anchor);optionsRows(panel,path,anchor);organizeOptions(panel,path);
+   if(path==='menu.help'&&onCheckForUpdates){
+    const entry={key:'check_for_updates',action:'check-for-updates',command:61213};
+    const key='menu.help.'+entry.key;
+    if(!policy.hidden(key)&&!policy.hidden('command.'+entry.command)){
+     const allowed=()=>policy.allowed('menu.help')&&policy.allowed(key)&&allowsCommand(hwnd,entry.command);
+     const item=button({displayText:i18n.t('menu.help.checkForUpdates'),id:entry.command,flags:0},{key,allowed:allowed()});
+     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();onCheckForUpdates(entry);});
+     if(panel.children.length)separator(panel);
+     panel.appendChild(item);
+    }
+   }
    for(const item of [activateSaver,fileExit]){
     if(!item)continue;
     if(panel.children.length)separator(panel);

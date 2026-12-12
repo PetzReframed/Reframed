@@ -1,6 +1,6 @@
 import {createCaseButtonColors} from './browser-case-text-color.js';
 import {createBrowserPhotoFormatSettings} from './browser-photo-format-settings.js';
-import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
+import {bindDesktopUpdate,checkDesktopUpdates} from '../shared/browser-desktop-update.js';
 import './browser-capabilities.js';
 import {createBrowserWideRoom} from './browser-wide-room.js';
 import {createDesktopScenePresentation} from './browser-desktop-scene.js';
@@ -362,6 +362,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(!availability.allowed('menu.help')||!availability.allowed('menu.help.'+item.key)||!availability.allowed('command.'+item.command))return;
   if(item.action==='licence')return licenceDialog.open(item.page);
   if(item.action==='bug-report')return openBugReport();
+  if(item.action==='check-for-updates')return checkDesktopUpdates(view);
   if(item.url)view.open(item.url,'_blank','noopener,noreferrer'); //a url row; the other rows are native actions
  }
  // File > Back Up...'s window makes its download for the game chosen in it (browser-export-target.js): Reframed, the

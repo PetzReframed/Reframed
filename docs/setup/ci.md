@@ -100,7 +100,11 @@ to establish that the installed game starts under WebKitGTK.
 
 ### Desktop updates
 
-Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game
+Automatic checks default to on. The desktop app checks its game's feed once in the background at launch,
+even with **Skip The Intro** selected. Turning off automatic checks stops that startup request.
+**Help > Check for Updates** checks the saved server on demand, even with automatic checks off.
+Both paths use the same verification and save steps. Only one check or installation can run at a time.
+The default server is GitHub Releases. An offline game
 starts normally. A newer native package version offers **Update** or **Later**. Choosing **Update** downloads the
 package, waits for the game to save the session, then installs the update and restarts. A failed save cancels installation.
 Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the

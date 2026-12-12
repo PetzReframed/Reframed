@@ -1310,6 +1310,8 @@ unchanged, and a press in the game still goes to the game. See
 
 ## Bugs
 
+- [Empty Nursery pet list blocked input](bugs/port/empty-pet-menu-blocked-input.md) (port)
+
 - [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
 
 - [A missing selected supply-case skin blocked startup](bugs/port/missing-selected-skin-blocks-startup.md) (port): A saved skin path could bypass the default-skin fallback after its file disappeared.

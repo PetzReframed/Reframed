@@ -337,6 +337,24 @@ test('file-backed Help menu retains stable policy keys when labels change, runs 
  const disabled=setup({disabled:['command.20025']});disabled.open();const row=disabled.panel().children.at(-1);assert.equal(row.disabled,true);row.fire('click');assert.ok(!disabled.sent.some(([,m])=>m===0x111));
 });
 
+test('only desktop Help offers Check for Updates and dispatches it outside the native game',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'help',label:'Help...',command:20020,nativeCommand:20020}]});
+ const requests=[];
+ for(const desktopBuild of [false,true]){
+  const f=fixture(false,{helpMenu,uiConfiguration:{desktopBuild},onHelpMenuRequest:item=>requests.push(item)});
+  f.open();
+  const row=f.panel().children.find(n=>n.dataset?.uiControl==='menu.help.check_for_updates');
+  assert.equal(Boolean(row),desktopBuild);
+  if(row){
+   assert.equal(row.textContent,'Check for Updates');
+   row.fire('click');
+   assert.equal(f.panel(),undefined);
+   assert.equal(requests.pop().action,'check-for-updates');
+  }
+  f.binding.dispose();
+ }
+});
+
 test('About Host follows the current room and policy without dispatching native commands',()=>{
  const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'about_host',label:'About Host...',command:61310,action:'about-host'}]});
  let present=false,opened=0;const aboutHost={available:()=>present,open:()=>opened++};
@@ -502,7 +520,7 @@ test('Help shows Startup Screens only in the browser and collapses its separator
  for(const desktopBuild of [false,true]){
   const f=fixture(false,{helpMenu,uiConfiguration:{desktopBuild},onHelpMenuRequest(){}});
   f.open();
-  assert.deepEqual(f.panel().children.map(n=>n.tag==='hr'?'-':n.textContent),desktopBuild?['Help...','-','About...']:['Help...','-','Startup Screens...','-','About...']);
+  assert.deepEqual(f.panel().children.map(n=>n.tag==='hr'?'-':n.textContent),desktopBuild?['Help...','-','About...','-','Check for Updates']:['Help...','-','Startup Screens...','-','About...']);
   f.binding.dispose();
  }
 });

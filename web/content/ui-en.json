@@ -1370,6 +1370,7 @@
   "helpPage.aboutReframed": "Petz Reframed",
   "helpPage.aboutOriginal": "Petz 5 Original",
   "menu.help.licence": "Licence...",
+  "menu.help.checkForUpdates": "Check for Updates",
   "bugReport.title": "Report a Bug",
   "bugReport.intro": "Tell us what went wrong. The report also says what the game was doing when this window opened: the room, your last clicks, the game's state, and your browser and device (Report details shows all of it).",
   "bugReport.happened": "What happened? (required)",
