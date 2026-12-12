@@ -31,6 +31,14 @@
     {
       "type": "fix",
       "message": "Carrying Case controls fit the skin in all three sizes. The medium and large Case share the same button layout, with all three right-hand arrows in one column. The camera, arrows, and labels stay centered when pressed, and the selected background covers the folded toolbar."
+    },
+    {
+      "type": "fix",
+      "message": "Unlit Menorah candles stay still and no longer show stray sparks."
+    },
+    {
+      "type": "fix",
+      "message": "Pet icons stay inside both Pick A Pet buttons in the Petz 4 Adoption Center."
     }
   ]
 }

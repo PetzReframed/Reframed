@@ -544,6 +544,7 @@ other module filmstrips.
 
 ## Bugs
 
+- [Pet icons crossed the button edge](bugs/port/adoption-button-icons.md) (port)
 - [The pet name is filtered only while typing](bugs/original/pet-name-filtered-only-while-typing.md) (original game): A pasted pet name bypasses the filter of file-name characters.
 - [Pick A Pet pauses the breed folders](bugs/original/pick-a-pet-leaves-the-breed-folders-paused.md) (original game): Closing Pick A Pet without a choice leaves the breed folder watchers paused (inferred).
 - [Earning the Happy Pet Certificate stopped the game](bugs/port/earning-the-certificate-stopped-the-game.md) (port): Before the dialog was ported, earning the certificate stopped the game.
