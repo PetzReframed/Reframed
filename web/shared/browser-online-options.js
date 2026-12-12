@@ -45,8 +45,9 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
  // The installed game's update settings are written whole, one write at a time, the newest waiting; a window opened
  // meanwhile reads them after the writes.
  const updateWrites=browserLatestWrites(updateSettings);
- return createBrowserOptionsPanels({container,i18n,panels:{online:{title:()=>t('online.title'),async build(p,{input,node,button,run,footer,isActive}){
-  function section(label){const group=node('fieldset');group.appendChild(node('legend',label));p.body.appendChild(group);return group;}
+ return createBrowserOptionsPanels({container,i18n,panels:{online:{title:()=>t('online.title'),async build(p,{input,node,button,run,enabled,footer,isActive}){
+  const sections=[];
+  function section(label){const group=node('fieldset');sections.push(group);group.appendChild(node('legend',label));p.body.appendChild(group);return group;}
   // Every change applies at once, and the window has no OK: its Close, the caption's X and Escape only close it. A
   // check box applies as it is clicked; a server as its field is committed (the field's change, when it loses the
   // focus, and Enter: one commit for both) or reset, through the setting's own check. A refused server applies
@@ -83,8 +84,18 @@ export function createBrowserOnlineOptions({container,i18n,rehome=null,reports=n
   for(const [s,set]of switches)s.addEventListener('change',()=>{if(!isActive()||s.disabled)return;set(s.checked);before=null;sync();});
   if(switches.length){
    offline=node('span');offline.style.display='flex';
+   // Only the service controls exist here. Keep the master switch and footer usable offline.
+   for(const entry of p.controls){
+    const allowed=entry.allowed;
+    entry.allowed=()=>!box.checked&&allowed();
+   }
    const box=input(p,t('online.disableAll'),'checkbox',offline);box.parentElement.style.margin='0';box.dataset.onlineDisable='true';
-   sync=()=>{box.checked=switches.every(([s])=>!s.checked);};sync();
+   sync=()=>{
+    box.checked=switches.every(([s])=>!s.checked);
+    for(const section of sections)section.className=box.checked?'nd-disabled':'';
+    enabled(p);
+   };
+   sync();
    box.addEventListener('change',()=>{
     if(!isActive()||box.disabled)return;
     let next;if(box.checked){before=switches.map(([s])=>s.checked);next=switches.map(()=>false);}else{next=before?.some(Boolean)?before:switches.map(()=>true);before=null;}

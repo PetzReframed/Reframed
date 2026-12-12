@@ -103,6 +103,7 @@ def run(browser, origin, runtime, most, shots):
                         if attempt == 3: raise AssertionError({'area': area(), 'tick': tick(), 'button': native(page, BUTTON, ['global66aacc', 0x3c60 + free * 16])})
                         wait(20)
                 page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+                page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
                 until = time.monotonic() + 120
                 while native(page, "(R,C,G,i)=>R.owners.world.global66aacc.execution['field'+(0x3cf0+i*16).toString(16)]===null", free):
                     assert time.monotonic() < until, 'no pet arrived in slot ' + str(free)

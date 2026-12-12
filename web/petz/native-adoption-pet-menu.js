@@ -1,3 +1,5 @@
+import {adoptionVariants} from './native-adoption-variants.js';
+import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {translateNativeShellLabel} from './native-shell-labels.js';
@@ -10,6 +12,35 @@ export function nativeAdoptionEligibleBreedCount(world){
  const skip=nativePigsBunniesSkip(world,world.getShlGlobals().field278);
  return Math.max(0,(world.global66a59c|0)-skip);
 }
+function breedFile(world,index){
+ const rows=world.global66a598,bytes=(Array.isArray(rows)?rows:nativeLoadInfoRows(rows))[index].field202;
+ const path=typeof bytes==='string'?bytes:String.fromCharCode(...bytes.subarray(0,bytes.indexOf(0)));
+ return path.split(/[\\/]/).pop();
+}
+
+// Only the Adoption Center has the Random command. The Case uses the same
+// numeric range for individual pets and must never group their names.
+export function adoptionMenuRows(world,rows){
+ if(rows[0]?.id!==NATIVE_ADOPTION_RANDOM_COMMAND)return rows;
+ const groups=new Map(),result=[rows[0]];
+ for(const row of rows.slice(1)){
+  const file=breedFile(world,row.id-3000),key=file.slice(-4).toLowerCase()+'|'+row.text.toLowerCase();
+  let group=groups.get(key);
+  if(!group){group={...row,children:[]};groups.set(key,group);result.push(group);}
+  const variants=adoptionVariants.filter(v=>v.file.toLowerCase()===file.toLowerCase());
+  group.children.push({id:row.id,text:variants.length?'Original':file,state:row.state});
+  for(const v of variants)group.children.push({id:v.command,text:v.label,state:row.state});
+ }
+ for(const group of groups.values())if(group.children.length===1)group.children=null;
+ return result;
+}
+
+export function adoptionVariantRow(world,variant){
+ const count=nativeAdoptionEligibleBreedCount(world);
+ for(let i=0;i<count;i++)if(!world.nativeContentSwitch?.breedOff(i)&&breedFile(world,i).toLowerCase()===variant.file.toLowerCase())return i;
+ return -1;
+}
+
 // Sprite_Adpt Pick A Pet 4dddc0..4ddfda. Builds one MENUITEMINFOA row per
 // installed breed (wID 3000+row) and queues command 9 at the button's top-right
 // corner. Both watcher events are paused here; only a chosen breed (4ddfe0)

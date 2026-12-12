@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {registerNativeExeFamilyRoomToy} from '../../web/petz/native-family-room-toy-construction.js';
 import {registerNativeStarterToyTables} from '../../web/petz/native-adoption-starter-toy-construction.js';
 import {NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {noteWideRoomMove,recoverWideRoomPositions,restoreWideRoomPositions,forgetWideRoomLanding,restoreWideRoomSavedToy,saveWideRoomMarkers,readWideRoomMarkers} from '../../web/petz/native-wide-room-recovery.js';
@@ -31,6 +32,24 @@ test('classic recovery moves only room children that crossed into a wing and res
  right.execution.field140--;right.execution.field148--;
  restoreWideRoomPositions(world);
  assert.deepEqual([x(left),x(right)],[-100,1006]);
+});
+
+test('switching to Classic and back keeps a wall clock in place through recovery and saved row restore',()=>{
+ const {world,area,pet,x}=fixture(),clock={root:{},host:{},member:{}};
+ registerNativeExeFamilyRoomToy(clock,'clock');
+ const mounted=pet(1100),loose=pet(1100);
+ for(const actor of [mounted,loose]){
+  Object.assign(actor.execution,{field0:clock.root,flag366a:1,flag3669:Number(actor===loose),field3c38:null});
+  noteWideRoomMove(world,actor,500,460,1100,460);
+ }
+ recoverWideRoomPositions(world);
+ assert.deepEqual([x(mounted),x(loose)],[1100,1007]);
+ restoreWideRoomPositions(world);
+ assert.deepEqual([x(mounted),x(loose)],[1100,1100]);
+ const row=new Uint8Array(0x2b4),d=new DataView(row.buffer);
+ [1090,450,1110,470].forEach((v,i)=>d.setInt32(0x210+4*i,v,true));
+ restoreWideRoomSavedToy(world,area,mounted,row.slice(),row);
+ assert.equal(x(mounted),1100);
 });
 
 test('restoring a wing position in classic requires the exact saved host row and a direct child',()=>{

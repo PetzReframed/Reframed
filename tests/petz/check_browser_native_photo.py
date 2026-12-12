@@ -250,6 +250,7 @@ def adopt_two(page, poll, tick, formats):
                 if attempt == 3: raise
                 wait_ticks(page, poll, 20)
         page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
         wait_native(page, formats.SLOT_TAKEN, 0); wait_ticks(page, poll, 40)
     return formats.adopt(page, poll, tick, names()['adopted'])
 

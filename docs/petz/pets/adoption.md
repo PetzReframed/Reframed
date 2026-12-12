@@ -18,6 +18,27 @@ a breed shows its picture below its name, as in the original; Random has no
 breed thumbnail. Longer lists scroll with the mouse wheel. Random is a port
 addition; see [its checks](../testing/adoption-and-pet-files.md#random-adoption-choice).
 
+When enabled files share a breed name and species, their row opens a side
+menu. Hover, tap, or press Right to see the choices. Left or Escape returns
+to the list. Each file keeps its original command. The Case still lists
+individual pets separately.
+
+**Alley Cat** offers **Original** and **Mostly Flealess**. The latter changes
+the Messiness gene (behavior index 11) from level 5 (100) to level 3 (80–100).
+The normal gene setter rolls once and applies the same base to both halves.
+A roll of 100 is still possible. The variant shares the original breed's
+appearance and sounds. The choice applies only while creating this preview.
+The resulting genes travel with the saved pet. Random and walk-in strays
+keep the normal file selection and do not roll for this extra option.
+
+The [variant definitions](../../../web/petz/native-adoption-variants.js)
+describe differences from a base breed. The Mostly Flealess module's
+603-byte genome routine at RVA 0x11b0 differs in one byte at RVA 0x1281.
+Its SHA-256 is `ff15cd00796057e11c87cdb9568b22b0d16f683d934b3459b30bdf6083e5293c`.
+The [genome builder](../../../web/petz/native-breed-genome.js) applies the
+level change without replacing the installed breed. The browser adoption
+flow check accepts `--mostly-flealess` to exercise this choice.
+
 ## Adoption name suggestions
 
 The dice button beside **Petz Name** suggests a name for the selected breed.

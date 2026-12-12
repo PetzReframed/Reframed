@@ -1249,8 +1249,9 @@ preferences ([Oddballz: reports and Online Options](../../oddballz/page-and-stor
 Options. It is ticked while every online switch of the window is off: Enable Rehome, Allow sending reports and, in the
 installed game, the automatic update check once its settings are read. Ticking it turns them all off; clearing it
 puts back the switches as they were before it was ticked, or turns them all on when none was. Each switch it moves
-applies at once, as a click on that switch does. The servers stay as they are. A window without any online switch has
-no such box.
+applies at once, as a click on that switch does. While **Disable Online** is checked, the service switches,
+server fields and Reset buttons are greyed out. Server addresses stay unchanged. A window without any online
+switch has no such box.
 
 With the current site, Send report works as it always did: the page's own `POST /api/crash-reports` with the settings
 of its runtime configuration. With another server, each report window asks that server for its settings as it opens

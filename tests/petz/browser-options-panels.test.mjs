@@ -546,7 +546,7 @@ test('Online Options applies each change at once and has no OK: a box as it is c
  const requests=[],writes=[];let updates={server:'https://mirror.example/releases',autoUpdate:false};
  const desktopFetch=async(path,opts)=>{assert.equal(path,'/__desktop/update-settings');assert.equal(opts.headers['X-Reframed-Update-Settings'],'1');requests.push(opts.method);
   if(opts.method==='PUT'){updates=JSON.parse(opts.body);writes.push(updates);}return Response.json(updates);};
- const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,desktopFetch});
+ const panels=createBrowserOnlineOptions({container,i18n:createBrowserI18n(),rehome,reports:createBrowserReportSetting(options),desktopFetch});
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label);
  const seen=[];rehome.subscribe(value=>seen.push(['enabled',value]));rehome.subscribeServer(value=>seen.push(['server',value]));
  await panels.open('online');
@@ -558,7 +558,7 @@ test('Online Options applies each change at once and has no OK: a box as it is c
  input('Rehome Server').fire('keydown',{key:'Enter'});input('Rehome Server').fire('change');assert.equal(rehome.serverUrl,'https://pool.example');assert.equal(rehome.usesCustomServer,true);
  assert.deepEqual(seen,[['enabled',false],['server','https://pool.example']],'one notice a change: the rehoming window and the worker are told once');
  // The installed game's update settings are written whole as each part changes.
- const reset=all().filter(e=>e.textContent==='Reset');reset[1].fire('click');await settle();
+ const reset=all().filter(e=>e.textContent==='Reset');reset[2].fire('click');await settle();
  assert.deepEqual(writes,[{autoUpdate:false,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'}],'Reset applies at once');
  input('Check For Updates Automatically').checked=true;input('Check For Updates Automatically').fire('change');await settle();
  assert.deepEqual(writes.at(-1),{autoUpdate:true,server:'https://github.com/PetzReframed/Reframed/releases/latest/download'});
@@ -613,19 +613,27 @@ test('Online Options\' Disable online check box, left of Close, turns every onli
  const hint=row.children.at(-1);assert.ok(hint.hidden);
  button('Help').fire('click');assert.equal(hint.hidden,false);assert.match(hint.textContent,/Disable Online/);
  button('Help').fire('click');assert.equal(hint.hidden,true);
+ function checkOffline(value){
+  for(const name of ['Enable Rehome','Allow Sending Reports','Rehome Server','Report Server'])assert.equal(input(name).disabled,value,name);
+  for(const reset of all().filter(e=>e.textContent==='Reset'))assert.equal(reset.disabled,value);
+  assert.equal(input('Enable Rehome').parentElement.parentElement.className==='nd-disabled',value);
+  for(const control of [input('Disable Online'),button('Close'),button('Help')])assert.ok(!control.disabled);
+ }
+ checkOffline(false);
  // Ticked: every switch off at once; the servers stay.
  toggle(input('Allow Sending Reports'),false);assert.equal(off.checked,false,'one switch is still on');assert.equal(reports.enabled,false,'a switch applies at once');
- toggle(off,true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);
+ toggle(off,true);checkOffline(true);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[false,false]);
  assert.deepEqual([input('Rehome Server').value,input('Report Server').value],['https://game.example','https://game.example'],'the servers stay');
  assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);assert.deepEqual(Object.fromEntries(rows),{'petz-port.rehome-enabled':'false',[REPORTS_KEY]:'false'});
  // Cleared: the switches as they were before it was ticked (Rehome on, reports off), at once.
- toggle(off,false);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
- // Every switch turned off by hand ticks it; one turned on again clears it.
- toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);toggle(input('Enable Rehome'),true);assert.equal(off.checked,false);
+ toggle(off,false);checkOffline(false);assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,false]);assert.deepEqual([rehome.enabled,reports.enabled],[true,false]);
+ // Turning off the last service locks the sections until the master switch is cleared.
+ toggle(input('Enable Rehome'),false);assert.equal(off.checked,true);checkOffline(true);
+ toggle(off,false);checkOffline(false);toggle(input('Allow Sending Reports'),false);
  button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[true,false],'Close puts nothing back');
  // Reopened with every switch off, the box shows ticked; cleared with nothing to put back, it turns every switch on.
  await panels.open('online');toggle(input('Disable Online'),true);button('Close').fire('click');assert.deepEqual([rehome.enabled,reports.enabled],[false,false]);
- await panels.open('online');assert.equal(input('Disable Online').checked,true);toggle(input('Disable Online'),false);
+ await panels.open('online');assert.equal(input('Disable Online').checked,true);checkOffline(true);toggle(input('Disable Online'),false);checkOffline(false);
  assert.deepEqual([input('Enable Rehome').checked,input('Allow Sending Reports').checked],[true,true]);assert.deepEqual([rehome.enabled,reports.enabled],[true,true]);panels.close();
  // A window with no online switch (no Rehome, no reports, no desktop updates) has no such box.
  const none=createBrowserOnlineOptions({container,i18n:createBrowserI18n()});await none.open('online');assert.equal(input('Disable Online'),undefined);none.close();
@@ -671,7 +679,8 @@ test('Online Options writes the installed game\'s update settings one at a time,
  const all=()=>container.querySelectorAll('button,input'),input=label=>all().find(e=>e.getAttribute('aria-label')===label),button=label=>all().find(e=>e.textContent===label),toggle=(e,value)=>{e.checked=value;e.fire('change');};
  await panels.open('online');const box=input('Check For Updates Automatically');assert.equal(box.checked,true);
  toggle(box,false);await settle();assert.equal(bodies.length,1);
- toggle(box,true);toggle(box,false);input('Update Server').value='https://other.example/releases';input('Update Server').fire('change');await settle();
+ assert.equal(box.disabled,true);assert.equal(input('Update Server').disabled,true);assert.equal(button('Reset').disabled,true);
+ toggle(input('Disable Online'),false);input('Update Server').value='https://other.example/releases';input('Update Server').fire('change');toggle(box,false);await settle();
  assert.equal(bodies.length,1,'the later changes wait for the write under way');
  finish.shift()();await settle();assert.deepEqual(bodies,[{autoUpdate:false,server:'https://mirror.example/releases'},{autoUpdate:false,server:'https://other.example/releases'}],'then one write, with the newest');
  button('Close').fire('click');assert.equal(input('Update Server'),undefined,'Close does not wait for it');

@@ -7,6 +7,7 @@ import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js'
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
+import {isMountedWallDecoration} from './native-wall-decorations.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativePetRestoredAdmission} from './native-pet-restored-admission.js';
 import {readBlob,writeBlob,removeBlob} from './native-tree-host-options.js';
@@ -61,7 +62,7 @@ function land(world,actor,area,bounds,x=centerX(actor.execution),y=centerY(actor
 }
 export function recoverWideRoomPositions(world,bounds){
  const area=world.global66a820;
- children(area,actor=>{if(moved.get(actor)===area)land(world,actor,area,bounds);});
+ children(area,actor=>{if(moved.get(actor)===area&&!isMountedWallDecoration(actor.execution))land(world,actor,area,bounds);});
 }
 export function restoreWideRoomPositions(world){
  const area=world.global66a820;
@@ -112,7 +113,7 @@ export function restoreWideRoomSavedToy(world,area,actor,marker,row){
  const x=center(d.getInt32(0x210,true),d.getInt32(0x218,true)),y=center(d.getInt32(0x214,true),d.getInt32(0x21c,true));
  if(!extension(x,y))return;
  moved.set(actor,area);
- if(area!==world.global66a820||!world.wideRoomActive()){
+ if(!isMountedWallDecoration(actor.execution)&&(area!==world.global66a820||!world.wideRoomActive())){
   const bounds=world.wideRoomActive()?null:world.getShlGlobals().field2ac;
   land(world,actor,area,bounds,x,y);
  }

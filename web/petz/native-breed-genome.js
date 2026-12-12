@@ -1,5 +1,6 @@
 import { createNativeGenomeStartup, nativeGenomeValues } from "./native-genome-startup.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
+import { adoptionBehaviorLevels } from "./native-adoption-variants.js";
 import { randomSample } from "./goal-selection.js";
 
 // Hash-verified module virtual450 bodies. Entries are [index, level, category].
@@ -88,7 +89,9 @@ export function createNativeBreedGenome(breed, world, captureBehaviorGene) {
     assign(allele(genome, 0, index), value); assign(allele(genome, 1, index), value);
   };
   function genes(actor, genome, operations) {
-    for (const [index, level, category] of operations) {
+    const levels = adoptionBehaviorLevels(actor, evidence.name);
+    for (const [index, original, category] of operations) {
+      const level = category === 1 ? levels?.[index] ?? original : original;
       const name = category === 0 ? 'setPetStartupSpriteGene' : 'setPetStartupBehaviorGene';
       if (typeof level === 'number') call(name, actor, genome, index, level);
       else {

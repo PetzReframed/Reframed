@@ -1,3 +1,4 @@
+import { adoptionVariants, withAdoptionVariant } from '../../web/petz/native-adoption-variants.js';
 import { createNativeGenomeStartup, nativeGenomeValues } from '../../web/petz/native-genome-startup.js';
 import { nativePetzInfoTraits } from "../../web/petz/native-petz-info-storage.js";
 import test from 'node:test';
@@ -193,6 +194,21 @@ test('verified species slots distinguish Bunny/Pig from Cat/Dog and keep module4
     assert.equal(f.world.isPersonalityRelationshipPet(f.actor,f.actor),true);assert.equal(f.world.isPersonalityRelationshipPet(f.actor,null),false);
   }
 });
+test('verified Alley Cat dispatch applies High only to the chosen preview', original, async()=>{
+  const f=await fixture(),api=createNativeGenomeStartup(f.actor,f.world);
+  f.world.isPetStartupGenomeDog=()=>false;f.world.isPetStartupGenomeCat=()=>false;
+  f.world.getPetStartupSpecies=()=>0;f.world.percentChance=()=>false;
+  const variant=adoptionVariants.find(v=>v.command===0xef02);
+  for(const choice of [null,variant,null]){
+    const genome=api.construct(f.world.allocateNativePetConstruction(24));
+    withAdoptionVariant(f.actor,choice,()=>f.world.invokePetStartupCreateGenome(f.actor,genome));
+    for(const half of [genome.field0,genome.fieldc]){
+      const values=f.heap.pointerWords(half)[1].field4;
+      assert.equal(nativeGenomeValues(values)[11].field4,choice?80:100);
+    }
+  }
+});
+
 test('actual Tabby root captures imported970 across a chance callback changing the actor vtable', original, async()=>{
   const f=await fixture('Tabby.cat'),api=createNativeGenomeStartup(f.actor,f.world),genome=api.construct(f.world.allocateNativePetConstruction(24));
   let tail=false;const replacement={address:0x123456};

@@ -164,6 +164,8 @@ def online_options(page, origin, out):
     assert not offline.is_checked(), 'Disable online starts clear while sending is on'
     offline.check()
     assert not sending.is_checked()
+    assert sending.is_disabled() and offline.is_enabled()
+    assert panel.locator('fieldset :enabled').count() == 0
     # Applied at once: the window has no OK, and Close only closes it.
     assert page.evaluate("()=>localStorage.getItem('oddballz.petz-port.reports-enabled')") == 'false'
     panel.get_by_role('button', name=ENGLISH['online.close'], exact=True).click()

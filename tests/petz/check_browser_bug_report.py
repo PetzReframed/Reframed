@@ -240,9 +240,13 @@ def reports_off(browser, store, runtime, out, e):
         assert dialog.locator('input[type=checkbox]').count() == 0, 'no attachments without uploads'
         dialog.get_by_text(OFF_NOTE, exact=True).wait_for()
         dialog.get_by_role('button', name='Copy report', exact=True).click()
-        dialog.get_by_text('Please say what happened first.', exact=True).wait_for()
+        warning = dialog.locator('.petz-bug-field [role=alert]')
+        warning.wait_for()
+        assert warning.inner_text() == 'Please say what happened first.'
+        assert dialog.locator('.petz-crash-actions:last-child').count() == 1
         assert page.evaluate("()=>document.activeElement?.dataset.bugAnswer") == 'happened'
         page.keyboard.type('Sound stopped in the Adoption Center')
+        assert warning.text_content() == ''
         text, code = copy_and_download(page, dialog, out, 'download-off.log')
         assert '\nWhat happened:\n  Sound stopped in the Adoption Center\n' in text
         page.screenshot(path=str(out / 'dialog-off-1200x900.png'))

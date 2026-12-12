@@ -1,3 +1,4 @@
+import {refreshWallDecorations} from './native-wall-decorations.js';
 import {createNativeMiniGameController} from './native-mini-game-controller.js';
 import {invokeNativeDesktopArea} from './native-desktop-area.js';
 import {invokeNativeScreenSaverArea} from './native-screen-saver-area.js';
@@ -235,6 +236,7 @@ export function createNativeAreaActivation(world){
   return call('invokeNativeAreaActivationVirtual',actor.execution,table,0x208);
  }
  function finalize(manager){
+  refreshWallDecorations(world,world.global66a820);
   const capacity=manager.field5c,vector={field0:allocate(Math.imul(capacity,4)),field4:0,field8:capacity};let predicate=null;
   try{
    predicate=frames.constructPredicate({},0);frames.enumerate(world.global66a820,vector,predicate,16);

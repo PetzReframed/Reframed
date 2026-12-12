@@ -145,7 +145,11 @@ test('Options > Online Options...: the Crash and bug reports section and Disable
  assert.equal(field(panel,'Enable Rehome'),undefined,'Oddballz has no rehoming');assert.equal(field(panel,'Update Server'),undefined,'no update settings in a browser');
  {const off=field(panel,'Disable Online');assert.equal(off.type,'checkbox');off.checked=true;await change(off);}await settle();assert.equal(field(panel,'Allow Sending Reports').checked,false);
  assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false']],'Disable Online applies at once');
+ for(const control of [field(panel,'Allow Sending Reports'),field(panel,'Report Server'),find(panel,'button','Reset')])assert.equal(control.disabled,true);
+ const master=field(panel,'Disable Online');master.checked=false;await change(master);
+ assert.equal(field(panel,'Report Server').disabled,false);
  field(panel,'Report Server').value='https://reports.example/';await change(field(panel,'Report Server'));await settle();
+ master.checked=true;await change(master);
  assert.equal(find(panel,'button','OK'),undefined,'no OK: each change applies as it is made');await press(find(panel,'button','Close'));await settle();
  assert.equal(options(f),undefined,'Close closes the window');
  assert.deepEqual(origin.snapshot().keys,[['oddballz.petz-port.reports-enabled','false'],['oddballz.petz-port.reports-server','https://reports.example']]);

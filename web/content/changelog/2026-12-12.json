@@ -1,6 +1,18 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Pick A Pet now opens a side menu for breeds with multiple versions. Choose Original or Mostly Flealess for an Alley Cat. Mostly Flealess rolls Messiness from 80 to 100 instead of always starting at 100."
+    },
+    {
+      "type": "fix",
+      "message": "Report a Bug now shows the missing description warning beside “What happened?” and clears it when you fill in the field. Report details and status messages sit above the buttons."
+    },
+    {
+      "type": "fix",
+      "message": "Disable Online now greys out the service switches, server addresses and Reset buttons in Online Options."
+    },
+    {
       "type": "fix",
       "message": "Options windows now show OK, Cancel and Help when changes can be undone, or Close and Help for immediate actions. The title-bar X keeps your settings, including Case button colors."
     },

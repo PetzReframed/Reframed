@@ -6,6 +6,8 @@ import {createBrowserWindowPlatform} from '../../web/petz/browser-window-platfor
 import {createNativeShellTimer} from '../../web/petz/native-shell-timer.js';
 import {createNativeAreaStorage,NATIVE_AREA_TABLES} from '../../web/petz/native-area-construction.js';
 import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {registerNativeExeFamilyRoomToy} from '../../web/petz/native-family-room-toy-construction.js';
+import {nativePictureFrameTables,NATIVE_PICTURE_FRAME_MODULES} from '../../web/petz/native-family-room-picture-frame.js';
 import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
 import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
@@ -287,6 +289,19 @@ test('a pending crop waits through wide room travel instead of moving actors aga
  let loading=true;f.world.holdWideRoomFrame=()=>loading;
  f.stage.clientRectangle(ROOM);assert.equal(f.stage.apply(),false);assert.equal(f.stage.snapshot().pending,true);
  loading=false;assert.equal(f.stage.apply(),true);assert.equal(f.shell.field2ac.left,100);
+});
+
+test('entering an uncropped Classic room leaves mounted clocks and frames in the widescreen wings',()=>{
+ const clock={root:{},host:{},member:{}};
+ registerNativeExeFamilyRoomToy(clock,'clock');
+ const container='Toyz/Green Picture Frame.toy',frame=nativePictureFrameTables({container,...NATIVE_PICTURE_FRAME_MODULES[container]});
+ for(const sprite of [clock.root,frame.root])for(const roomResizing of [false,true]){
+  const rect=[1060,65,1154,159],options={sprite,rect,roomResizing,physical:false};
+  assert.deepEqual(clipped(NATIVE_AREA_TABLES.root,options),rect);
+  assert.notDeepEqual(clipped(NATIVE_AREA_TABLES.root,{...options,held:true}),rect);
+  assert.notDeepEqual(clipped(NATIVE_AREA_TABLES.root,{...options,physical:true}),rect);
+  assert.notDeepEqual(clipped(NATIVE_PLAYPEN_AREA_TABLES.root,{...options,resizing:true}),rect);
+ }
 });
 
 test('cropped rooms keep wall decorations and supported items at their room coordinates across resize and later clips',()=>{

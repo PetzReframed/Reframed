@@ -30,7 +30,11 @@ const OWN=['keydown','keyup','keypress','pointerdown','pointerup','pointermove',
 const styled=new WeakSet();
 function installStyle(doc){
  installBrowserCrashDialogStyle(doc);const view=doc.defaultView;if(styled.has(doc)||typeof view?.CSSStyleSheet!=='function')return;
- const sheet=new view.CSSStyleSheet();sheet.replaceSync(`.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:21px}.petz-bug-dialog.nd-window .petz-bug-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:8px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{min-height:0;font:inherit;line-height:16px;resize:vertical}.petz-bug-dialog.nd-window .petz-bug-choice{flex-wrap:wrap;margin-top:6px}.petz-bug-dialog.nd-window .petz-bug-choice>span{flex:1 1 160px}.petz-bug-dialog.nd-window .petz-bug-preview{position:static;flex:none;max-width:120px;max-height:90px;outline:1px solid #808080}.petz-bug-dialog.nd-window .petz-bug-note{margin:10px 0 0}${smallGameControlsMedia(doc.defaultView)}{.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:52px}.petz-bug-dialog.nd-window .nd-close,.petz-bug-dialog.nd-window .nd-close:hover:not(:disabled){top:0;right:0;width:44px;height:44px;background-position:18px 18px}.petz-bug-dialog.nd-window .petz-bug-field{gap:4px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{font-size:16px;line-height:22px}}`);
+ const sheet=new view.CSSStyleSheet();sheet.replaceSync(`.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:21px}.petz-bug-dialog.nd-window .petz-bug-field{display:flex;flex-direction:column;align-items:stretch;gap:2px;margin-top:8px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{min-height:0;font:inherit;line-height:16px;resize:vertical}.petz-bug-dialog.nd-window .petz-bug-choice{flex-wrap:wrap;margin-top:6px}.petz-bug-dialog.nd-window .petz-bug-choice>span{flex:1 1 160px}.petz-bug-dialog.nd-window .petz-bug-preview{position:static;flex:none;max-width:120px;max-height:90px;outline:1px solid #808080}.petz-bug-dialog.nd-window .petz-bug-note{margin:10px 0 0}
+.petz-bug-dialog.nd-window .petz-bug-field [role=alert]:not(:empty){margin-inline-start:6px;color:#a00000}
+.petz-bug-dialog.nd-window summary{display:list-item;list-style:revert;list-style-position:inside;font:inherit}
+.petz-bug-dialog.nd-window [role=status]:empty{display:none}
+${smallGameControlsMedia(doc.defaultView)}{.petz-bug-dialog.nd-window .nd-caption.nd-has-close{padding-right:52px}.petz-bug-dialog.nd-window .nd-close,.petz-bug-dialog.nd-window .nd-close:hover:not(:disabled){top:0;right:0;width:44px;height:44px;background-position:18px 18px}.petz-bug-dialog.nd-window .petz-bug-field{gap:4px}.petz-bug-dialog.nd-window textarea.petz-bug-answer{font-size:16px;line-height:22px}}`);
  doc.adoptedStyleSheets=[...doc.adoptedStyleSheets,sheet];styled.add(doc);
 }
 // The saved game ZIP's size as its check box says it: whole kilobytes below a megabyte, else megabytes to one decimal.
@@ -63,13 +67,19 @@ export function createBrowserBugReportDialog({document:doc,i18n,game='petz',intr
   dialog.setAttribute('aria-label',t('bugReport.title'));dialog.setAttribute('aria-modal','true');dialog.dataset.bugReport='true';dialog.tabIndex=-1;
   closer.type='button';closer.tabIndex=-1;closer.setAttribute('aria-label',t('dialog.closeWindow'));caption.append(closer);dialog.append(caption,body);browserCaptionMove(caption,dialog,{area:()=>browserDialogArea(doc,()=>area),buttons:[closer]}); //moved by its caption, as the port's other windows
   body.append(node('p',t(intro)));
-  const field=(key,label,rows)=>{const row=node('label',undefined,'petz-bug-field'),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;row.append(node('span',label),input);body.append(row);return input;};
+  const warning=node('span','');warning.id='petz-bug-happened-warning';warning.setAttribute('role','alert');
+  const field=(key,label,rows)=>{
+   const row=node('label',undefined,'petz-bug-field'),title=node('span',label),input=node('textarea',undefined,'nd-edit nd-sunken petz-bug-answer');
+   input.rows=rows;input.maxLength=BROWSER_BUG_REPORT_LIMITS[key];input.dataset.bugAnswer=key;
+   if(key==='happened'){title.append(warning);input.setAttribute('aria-label',label);input.setAttribute('aria-describedby',warning.id);}
+   row.append(title,input);body.append(row);return input;
+  };
   const happened=field('happened',t('bugReport.happened'),4),expected=field('expected',t('bugReport.expected'),2),steps=field('steps',t('bugReport.steps'),3);happened.required=true;happened.setAttribute('aria-required','true');
   const s={dialog,previous,pending:false,sent:false,sized:false,measure:null,listeners:[],observer:null,attachments:null,target:null},choices={},offered=node('div');let measured=null,measuredReady=false;
   happened.dataset.windowGrow='true';browserWindowGrip(dialog,{area:()=>browserDialogArea(doc,()=>area)}).addEventListener('pointerdown',event=>{if(event.button===0)s.sized=true;});
   const note=node('p','','petz-bug-note'),actions=node('div',undefined,'petz-crash-actions'),copy=node('button',t('bugReport.copy'),'nd-push'),save=node('button',t('error.download'),'nd-push'),submit=node('button',t('error.send'),'nd-push'),cancel=node('button',t('bugReport.cancel'),'nd-push');
   const status=node('p'),details=node('details'),text=node('textarea',undefined,'nd-edit nd-sunken');for(const button of [copy,save,submit,cancel])button.type='button';
-  status.setAttribute('role','status');text.readOnly=true;text.rows=10;text.setAttribute('aria-label',t('aria.bugReport'));actions.append(copy,save,submit,cancel);details.append(node('summary',t('bugReport.details')),text);body.append(offered,note,actions,status,details);
+  status.setAttribute('role','status');text.readOnly=true;text.rows=10;text.setAttribute('aria-label',t('aria.bugReport'));actions.append(copy,save,submit,cancel);details.append(node('summary',t('bugReport.details')),text);body.append(offered,details,note,status,actions);
   // The report server's target (browser-report-server.js): the picture and the saved game ZIP, offered as the crash
   // popup offers them, the note and Send. With the page's own server at once, with another one when it answers.
   function offer(target){
@@ -89,8 +99,15 @@ export function createBrowserBugReportDialog({document:doc,i18n,game='petz',intr
   }
   const report=()=>createBrowserErrorReport(null,{...context,game,kind:'bug',bug:{happened:happened.value,expected:expected.value,steps:steps.value}});
   // "What happened?" is required before the report is copied, downloaded or sent.
-  const ready=()=>{if(cleanBrowserBugText(happened.value,BROWSER_BUG_REPORT_LIMITS.happened))return true;happened.setAttribute('aria-invalid','true');status.textContent=t('bugReport.needHappened');happened.focus();return false;};
-  const refresh=()=>{text.value=report().text;};for(const input of [happened,expected,steps])input.addEventListener('input',refresh);happened.addEventListener('input',()=>happened.removeAttribute('aria-invalid'));refresh();
+  const hasAnswer=()=>cleanBrowserBugText(happened.value,BROWSER_BUG_REPORT_LIMITS.happened);
+  const ready=()=>{
+   if(hasAnswer())return true;
+   happened.setAttribute('aria-invalid','true');status.textContent='';warning.textContent=t('bugReport.needHappened');happened.focus();return false;
+  };
+  const refresh=()=>{text.value=report().text;};for(const input of [happened,expected,steps])input.addEventListener('input',refresh);refresh();
+  happened.addEventListener('input',()=>{
+   if(warning.textContent&&hasAnswer()){warning.textContent='';happened.removeAttribute('aria-invalid');}
+  });
   text.addEventListener('click',()=>text.select());
   copy.addEventListener('click',async()=>{if(!ready())return;const current=report();text.value=current.text;try{if(typeof view.navigator?.clipboard?.writeText!=='function')throw Error('Clipboard unavailable');await view.navigator.clipboard.writeText(current.text);status.textContent=t('error.copied');}catch{details.open=true;text.focus();text.select();status.textContent=t('error.copyManual');}});
   save.addEventListener('click',()=>{if(!ready())return;const current=report();download({name:`${BROWSER_REPORT_GAMES[game].file}-bug-${current.code}.log`,bytes:new TextEncoder().encode(current.text)});});

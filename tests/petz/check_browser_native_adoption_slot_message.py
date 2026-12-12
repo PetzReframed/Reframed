@@ -75,6 +75,7 @@ def run(page, origin, runtime):
         press(0)
         poll("()=>document.querySelector('[data-native-popup=true]')!==null")
         page.locator('[data-native-popup="true"] [data-command-id="3015"]').click()
+        page.locator('[data-native-submenu-panel] [data-command-id="3015"]').click()
     until = time.monotonic() + 120
     while occupied() < 0:
         assert time.monotonic() < until, 'no slot pet arrived'

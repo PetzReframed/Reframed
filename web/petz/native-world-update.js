@@ -1,3 +1,4 @@
+import {hiddenWallDecoration} from './native-wall-decorations.js';
 import { isNativeFrameActorTable } from './native-world-frame-actor-drawing.js';
 import { setNativeAlpoHolder } from './native-toy-update-virtuals.js';
 import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
@@ -180,7 +181,7 @@ export function createNativeWorldUpdate(shell, world) {
       }
       const sprite = pointer(child, `scene child ${index}`);
       if (sprite !== null) {
-        if (dormancy === undefined || !dormancy.parked(sprite)) {
+        if (!hiddenWallDecoration(sprite) && (dormancy === undefined || !dormancy.parked(sprite))) {
           const childReceiver = object(object(sprite.execution, "sprite.execution").field3430,
             "sprite.execution.field3430");
           yield* dispatchSceneTask(childReceiver, slot, sprite);
