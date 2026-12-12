@@ -441,6 +441,24 @@ With both, the 60-update virtual-time gate is unchanged, and
 them. No timing was taken of these two changes, and no South Seas burst like the profiled one came up in the
 browser sessions above (GoalManager is bursty).
 
+### Collecting pets in crowded rooms
+
+Social awareness collects an ordered list of pets before checking their positions.
+For lists of at least 16 entries, the [scene query](../../../web/petz/native-scene-candidate-query.js)
+can batch the pointer copies when growing the list or filling an empty result.
+The first slot follows the normal path. The heap checks the remaining slots for
+live base pointers or nulls before copying any of them. Replaced readers, temporary
+references and unsupported layouts keep the individual operations. The predicate
+still runs for every candidate and no list is reused across pets or ticks.
+
+Run \`node tests/petz/benchmark-native-scene-candidates.mjs <baseline-commit> --collect\`
+to compare the two queries on the same runtime. Each scene contains the case,
+12 footprints and 2, 10, 20, 50 or 80 pets. In one local run the median over six
+alternating rounds fell from 185 to 142 microseconds per lookup at 50 pets and
+from 312 to 250 at 80. Small lists showed variable timings. This measures list
+collection and release only. It leaves out behavior selection, drawing and the rest
+of the frame, so it cannot establish a room's sustained tick rate.
+
 ### What is left in the walks
 
 - The predicates' callbacks (the world output predicate, the adjective predicate through the pet social objects),

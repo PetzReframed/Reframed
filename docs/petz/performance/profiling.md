@@ -516,6 +516,31 @@ shown. It needs draw modes that do not read the pixels under them, the random nu
 (`global6634a0`) taken while collecting, and the presenter's capture around each draw moved to the copy. It was not
 built.
 
+#### Splitting opaque spans across two threads
+
+A ten-pet Family Room update in Edge issued 37,966 palette and texture spans
+over 265,770 pixels on a single destination. Of these, 15,388 spans were only
+one pixel long. A Node replay kept the original order within each eight-row
+strip and assigned alternating strips to one worker. Both threads used the
+[same span writers](../../../web/petz/native-palette-spans.js). The replay
+checked the complete output against the serial version on a blank surface.
+This checks those writes only. It omits interleaved game draws and uses
+already captured texture bytes.
+
+| Replay stage | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Serial | 2.41 | 3.92 |
+| Partition commands and copy inputs | 1.58 | 2.54 |
+| Dispatch and draw both partitions | 1.96 | 2.91 |
+| Copy helper strips back | 0.70 | 1.34 |
+| Two threads end to end | 4.34 | 6.50 |
+
+These are 70 timed replays after 20 warm-ups under a CPU limit. Each row
+has its own distribution. The 19,006 and 18,960 commands balanced well,
+but drawing saved less time than preparing the batch alone cost. The game
+keeps these writes local. The next experiment should send whole primitives
+before generating their rows, so geometry and scan conversion can move too.
+
 ### No picture for an update that runs late
 
 With ten pets, publication is half of an update that takes about twice its 50 ms interval, so the game runs at about

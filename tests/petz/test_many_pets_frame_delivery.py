@@ -30,6 +30,15 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         before = {**run, 'rows': [first, second]}
         after = {**run, 'rows': [{**second, 'fps': 48, 'updateP95': 32}, first], 'served': {'modules': 'release', 'sha256': 'after'}}
         report = paired_frame_delivery(before, after)
+        self.assertNotIn('overBudgetPct', report['rows'][0])
+        timed = paired_frame_delivery(
+            {**before, 'rows': [dict(first, updates=120, overBudgetUpdates=30), second]},
+            {**after, 'rows': [dict(first, updates=125, overBudgetUpdates=10), second]})
+        self.assertEqual(timed['rows'][0]['overBudgetPct'], {'before': 25, 'after': 8, 'delta': -17})
+        empty = paired_frame_delivery(
+            {**before, 'rows': [dict(first, updates=0, overBudgetUpdates=0), second]},
+            {**after, 'rows': [dict(first, updates=125, overBudgetUpdates=10), second]})
+        self.assertNotIn('overBudgetPct', empty['rows'][0])
         paired = {**first, 'visibleFramePacing': {'p95Ms': 45}}
         changed = {**first, 'visibleFramePacing': {'p95Ms': 33}}
         with self.assertRaisesRegex(ValueError, 'Only one'):

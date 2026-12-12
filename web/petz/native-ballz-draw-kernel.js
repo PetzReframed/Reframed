@@ -160,7 +160,7 @@ class FrameBytes{
 }
 function frameSpan(K,raw,register=false,released=null){
  if(register||!intact(K)||nativeRuntimeAttachments(raw)!==null||!Object.isExtensible(raw)){K.memory.registerStackStorage(raw);return nativeRuntimeSpan(raw);}
- // A completed private line frame was checked out before clearing its bytes.
+ // A completed private frame was checked out before clearing its bytes.
  // Registration and heap overrides above still take precedence on every reuse.
  if(released){released.life=FRAME_LIVE;return released;}
  return {memory:K.memory,access:FRAME,life:FRAME_LIVE,data:new FrameBytes(raw),bytes:raw,offset:0,length:raw.length,
@@ -626,20 +626,20 @@ function body(K,surface,pen,P,kind){
  const {world,memory}=K,C=kind.C;
  if(typeof world[kind.name]!=='function')C.fail(kind.name);
  const provide=world[kind.name],ordinary=provide===allocateNativeAutomaticBytes;
- let raw;
+ let raw,released;
  if(ordinary&&K[kind.spare]){
-  raw=K[kind.spare];K[kind.spare]=undefined;raw.fill(0);
+  released=K[kind.spare];K[kind.spare]=undefined;raw=released.bytes;raw.fill(0);
  }else raw=Function.prototype.call.call(provide,world,kind.size);
  if(raw?.then)C.fail(`synchronous ${kind.name}`);
  if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
- const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;
+ const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;
  if(S===null||P.life.freed||!intact(K)||O===null){escape(K,O,scratch);const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
  try{
   if(kind===FILLED_BODY)filledBody(K,surface,pen,P,S,O,raw,scratch);else if(kind===THIN_BODY)thinBody(K,surface,pen,P,S,O,raw,scratch);else thickBody(K,surface,pen,P,S,O,raw,scratch);
   frameRelease(K,O,scratch);
   // A texture or fallback receiver can retain a registered frame. Only
   // completed draws whose scratch never escaped the kernel return it here.
-  if(ordinary&&O.access===FRAME&&O.life===FRAME_FREED)K[kind.spare]=raw;
+  if(ordinary&&O.access===FRAME&&O.life===FRAME_FREED)K[kind.spare]=O;
  }catch(error){frameError(K,O,scratch,error,true);throw error;}
 }
 const mapIndex=index=>index===255?244:index===0?245:index===8?7:index===9?248:index;

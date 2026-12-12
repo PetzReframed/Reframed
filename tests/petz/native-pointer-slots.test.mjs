@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory,nativeRuntimePointerSlots} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimePointerSlots,readNativeRuntimePointerWord} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
 // Gate for nativeRuntimePointerSlots (scene vector slots) and for
@@ -17,9 +17,16 @@ test('slot reads equal readPointer over seeded vectors',()=>{
   for(let i=0;i<count;i++)heap.writePointer(vector,i*4,random()<0.3?null:targets[Math.floor(random()*targets.length)]);
   const slots=nativeRuntimePointerSlots(vector);
   assert.ok(slots);assert.equal(slots.count,heap.pointerWordCount(vector));assert.equal(slots.memory,heap);
-  for(let i=0;i<count;i++)assert.equal(slots.read(i*4),heap.readPointer(vector,i*4));
+  const word=i=>readNativeRuntimePointerWord(heap,heap.pointerWords,vector,i);
+  for(let i=0;i<count;i++){
+   assert.equal(slots.read(i*4),heap.readPointer(vector,i*4));
+   assert.equal(word(i),heap.readPointer(vector,i*4));
+  }
   if(random()<0.3){const freed=targets.splice(Math.floor(random()*targets.length),1)[0];heap.hostServices.freeNativePetConstruction(freed);
-   for(let i=0;i<count;i++)assert.deepEqual(outcome(()=>slots.read(i*4)),outcome(()=>heap.readPointer(vector,i*4)));
+   for(let i=0;i<count;i++){
+    assert.deepEqual(outcome(()=>slots.read(i*4)),outcome(()=>heap.readPointer(vector,i*4)));
+    assert.deepEqual(outcome(()=>word(i)),outcome(()=>heap.readPointer(vector,i*4)));
+   }
    targets.push(heap.hostServices.allocateNativePetConstruction(8));}
   heap.hostServices.freeNativePetConstruction(vector);
   assert.equal(nativeRuntimePointerSlots(vector),null);

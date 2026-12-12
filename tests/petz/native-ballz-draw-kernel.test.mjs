@@ -670,8 +670,8 @@ test('Golden Retriever nostril highlights reuse one nested circle renderer for b
 
 test('base circles reuse clean private frames by material and preserve checked drawing state',async()=>{
  const kernelUrl=moduleUrl('export const entries=[];\n'+localSource('native-ballz-draw-kernel.js')
-  .replace('const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;',
-   'entries.push({raw,initial:raw.slice()});const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;'));
+  .replace('const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;',
+   'const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;entries.push({raw,initial:raw.slice(),span:O});'));
  const {entries}=await import(kernelUrl);
  const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
  function draw(mode,custom){
@@ -699,14 +699,15 @@ test('base circles reuse clean private frames by material and preserve checked d
    assert.equal(frames.length,4);
    for(const frame of frames)assert.deepEqual(frame.initial,new Uint8Array(size).fill(custom?0xa5:0));
    assert.equal(new Set(frames.map(frame=>frame.raw)).size,custom?4:1);
+   assert.equal(new Set(frames.map(frame=>frame.span)).size,custom?4:1);
   }
  }
 });
 
 test('nested, failed, escaped and replaced circle providers retain their own frame ownership',async()=>{
  const source=localSource('native-ballz-draw-kernel.js')
-  .replace('const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;',
-   'frames.push(raw);const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;');
+  .replace('const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;',
+   'frames.push(raw);const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;');
  const {body,FILLED_BODY,createNativeBallzDrawKernel,frames}=await import(moduleUrl(source+'\nexport {body,FILLED_BODY};export const frames=[];'));
  const f=fixture('kernel');scene(f,()=>0.6);
  const stack=f.heap.registerStackStorage(new Uint8Array(0x294));

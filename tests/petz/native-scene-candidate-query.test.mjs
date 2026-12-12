@@ -2,7 +2,8 @@ import {createNativeBannerGlobals} from '../../web/petz/native-banner-globals.js
 import {createNativeBannerSpriteConstruction} from '../../web/petz/native-banner-sprite-construction.js';
 import {createNativeMouseSpriteConstruction} from '../../web/petz/native-mouse-sprite-construction.js';
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimePointerSlots,tryCopyNativeActorTail} from '../../web/shared/native-runtime-memory.js';
+import {createNativeActorStorage,createNativeHeapRecordViews,isNativeBaseActor} from '../../web/petz/native-actor-storage.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
@@ -18,6 +19,48 @@ import {NATIVE_FAMILY_ROOM_MODULE_SHA256} from '../../web/petz/native-family-roo
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
 const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
+
+test('crowded pet scans preserve order, empty slots and appended results across vector growth',()=>{
+ const {heap,world,ops,filter}=fixture(),alloc=world.allocateNativePetConstruction;
+ const table={address:0x5b7e28};
+ const pets=Array.from({length:35},()=>{
+  const pet=createNativeActorStorage(heap,alloc(0x4be4),'pet');
+  pet.execution.field0=table;pet.execution.flag1c8=0;return pet;
+ });
+ const scene={field110:pets,field114:pets.length,flag109:1};
+ const views=createNativeHeapRecordViews(heap,alloc(12));views.pointers.add(0);
+ const out=views.record(0,12);out.field0=null;out.field4=0;out.field8=0;
+ function check(expected){
+  assert.equal(out.field4,expected.length);
+  expected.forEach((pet,i)=>assert.equal(heap.readPointer(out.field0,4*i)===pet,true,'slot '+i));
+ }
+ assert.equal(ops.query(scene,out,filter),35);check(pets);
+ pets[17].execution.flag1c8=1;
+ assert.equal(ops.query(scene,out,filter,17),35);
+ check(pets.map((p,i)=>i===17?null:p));
+ pets[17].execution.flag1c8=0;
+ assert.equal(ops.query(scene,out,filter),35);
+ check([...pets.map((p,i)=>i===17?null:p),...pets]);
+});
+
+test('borrowed actor copies check the entire tail before writing and respect slot overrides',()=>{
+ const {heap,world}=fixture(),alloc=world.allocateNativePetConstruction;
+ const from=alloc(64),to=alloc(64),slots=nativeRuntimePointerSlots(from);
+ nativeRuntimePointerSlots(to);
+ const pet=createNativeActorStorage(heap,alloc(0x4be4),'pet');
+ for(let i=0;i<16;i++){heap.writePointer(from,4*i,pet);heap.writePointer(to,4*i,null);}
+ const copy=()=>tryCopyNativeActorTail(to,from,16,{},isNativeBaseActor);
+ assert.equal(copy(),true);assert.equal(heap.readPointer(to,0),null);
+ assert.equal(heap.readPointer(to,60)===pet,true);
+ heap.writePointer(to,4,null);
+ const read=slots.read;slots.read=()=>null;
+ assert.equal(copy(),false);slots.read=read;
+ heap.writePointer(from,60,0x1234567);
+ assert.equal(copy(),false);assert.equal(heap.readPointer(to,4),null);
+ heap.writePointer(from,60,pet);
+ world.freeNativePetConstruction(heap.owner(pet));
+ assert.equal(copy(),false);assert.equal(heap.readPointer(to,4),null);
+});
 
 test('canonical classification cache retains live actor table, unavailable byte and unknown callback',()=>{
  const f=fixture(),a=actor(false);a.execution.field0=NATIVE_WEATHER_PARTICLE_TABLES.rain.root;

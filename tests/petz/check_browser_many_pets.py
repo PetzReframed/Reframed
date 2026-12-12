@@ -76,7 +76,7 @@ MEMORY = """async()=>{let timer;
  for(const b of r.breakdown){const k=(b.attribution[0]?.scope??'shared')+':'+(b.types.join('+')||'other');parts[k]=(parts[k]??0)+b.bytes;}return{bytes:r.bytes,parts};}finally{clearTimeout(timer);}}"""
 TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
  const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
- return{updates:d.length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
+ return{updates:d.length,overBudgetUpdates:d.filter(ms=>ms>50).length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
   nativeHeapMB:Math.round(h.allocatedBytes/1048576*10)/10,nativeAllocations:h.heapAllocations,actors:R.owners.manager.actorCount};}"""
 
 

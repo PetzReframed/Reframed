@@ -42,6 +42,9 @@ frames must be presentation-only. Two conditions follow:
 
 ### The steps toward the target
 
+The [crowded-room plan](README.md#crowded-room-plan) extends this work to sustained updates
+with several pets, including the order in which to test drawing on additional cores.
+
 Behaviour-preserving local changes can remove perhaps 10 to 30% of an update; they cannot close a fivefold gap.
 The structural steps, in order of effect, with what each gave:
 

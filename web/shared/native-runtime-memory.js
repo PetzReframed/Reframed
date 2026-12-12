@@ -258,7 +258,9 @@ export function readNativeRuntimePointerWord(memory, pointerWords, storage, inde
   if (record && record.memory === memory && pointerWords === record.internal.pointerWords &&
       storage === record.raw && !record.freed && typedOffset.call(storage) % 4 === 0 &&
       Number.isInteger(index) && index >= 0 && index < Math.floor(typedLength.call(storage) / 4))
-    return record.internal.readPointer(storage, index * 4);
+    // The live base, alignment and range checks above already establish
+    // the same slot as word(). Resolve its current contents on every read.
+    return record.internal.resolvePointer(baseDataView(record).getUint32(index * 4, true));
   const words = Reflect.apply(pointerWords, memory, [storage]);
   return fallback ? fallback(words ?? storage, index) : words[index];
 }
@@ -288,7 +290,8 @@ function createPointerSlots(record) {
     return { memory, get count() { return Math.floor(typedLength.call(raw) / 4); }, read };
   }
   const count = Math.floor(typedLength.call(raw) / 4);
-  record.nonemptySlots = count !== 0;
+  // Also retain the original reader so a batch can detect replaced slot access.
+  if (count) record.nonemptySlots = read;
   return { memory, count, read };
 }
 const pointerDataPrototype = DataView.prototype;
@@ -298,9 +301,9 @@ const dataBuffer = dataGetter('buffer'), dataOffset = dataGetter('byteOffset'), 
 const fillBytes = Uint8Array.prototype.fill;
 const ownValue = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.value;
 
-// reserve has written slot zero normally. Its cached view and slot descriptor
-// now describe the writes that follow. No user code may run during the fill.
-export function tryClearNativePointerTail(storage, count) {
+// Slot zero has been written normally. Its cached view and slot descriptor
+// now describe the writes that follow. No user code may run during the batch.
+function directPointerVector(storage, count) {
   const record = registered.get(storage);
   if (!record || record.freed || record.kind !== 'heap' || record.raw !== storage || record.temporarySlots ||
       !Number.isInteger(count) || count < 2 || count * 4 > typedLength.call(storage)) return false;
@@ -318,7 +321,31 @@ export function tryClearNativePointerTail(storage, count) {
   if (resizableBuffer) {
     try { if (resizableBuffer.call(buffer)) return false; } catch { return false; }
   }
+  return record;
+}
+export function tryClearNativePointerTail(storage, count) {
+  if (!directPointerVector(storage, count)) return false;
   fillBytes.call(storage, 0, 4, count * 4);
+  return true;
+}
+// Borrowed scene actors have stable base tokens. Validate every remaining
+// word before writing any of them. An unknown, dead or temporary pointer
+// requires the normal loop, including its side effects and partial writes.
+export function tryCopyNativeActorTail(destination, source, count, vector, isBaseActor) {
+  const from = directPointerVector(source, count), to = directPointerVector(destination, count);
+  if (!from || !to || from.memory !== to.memory || from === to ||
+      !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots) return false;
+  const control = registered.get(vector) ?? NativeRuntimeView.owner(vector);
+  if (control === to || control === from) return false;
+  for (let i = 1; i < count; i++) {
+    const token = from.dataView.getUint32(i * 4, true);
+    if (token === 0) continue;
+    const actor = from.internal.referenceOf(tokenKey(token)), record = registered.get(actor);
+    if (!record || record.freed || record.memory !== from.memory || record.token0 !== token ||
+        !isBaseActor(record.raw, actor)) return false;
+  }
+  for (let i = 1; i < count; i++)
+    to.dataView.setUint32(i * 4, from.dataView.getUint32(i * 4, true), true);
   return true;
 }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
