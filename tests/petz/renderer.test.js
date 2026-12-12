@@ -1,18 +1,18 @@
 import { drawModel, lineVertices, prepareTraceModel, projectModel, createNativeDepthOrder, stepNativeDepthOrder,
-  createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/petz/renderer.js";
+  createNativeDepthOrderState, updateNativeDepthOrderGroups, stepNativeDepthOrderState, setNativeDepthOrderGroup } from "/shared/renderer.js";
 import { YawMotion, advanceAim, normalizePetzAngle, nativeFudgerChannels, setNativeFudgerTargets, stepNativeFudger, setNativeFudgerSwing,
   setNativeFudgerAlignmentTargets, initializeNativeFudgerAlignment } from "/petz/motion.js";
-import { sampleTexture, texturePlacement } from "/petz/texture-placement.js";
+import { sampleTexture, texturePlacement } from "/shared/texture-placement.js";
 import { remapIndividualTexture } from "/petz/individual-model.js";
 import { NativeRandom } from "/petz/goal-selection.js";
-import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/petz/ball-surface.js";
-import { NativeLineFuzzLookup, NativeSurfaceLookups, nativeLineGeometry, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "/petz/line-surface.js";
+import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT, nativeBallSize, rasterNativeBall } from "/shared/ball-surface.js";
+import { NativeLineFuzzLookup, NativeSurfaceLookups, nativeLineGeometry, nativeLineViewport, rasterNativeLine, rasterNativeWhisker } from "/shared/line-surface.js";
 import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, nativePaintballColor, applyNativeColorState,
   createNativeShadeState, stepNativeShadeState, nativeShadedColor, nativeShadeMaterials, nativeSignedRound } from "/petz/color-state.js";
-import { nativePaintballGeometry, preparePaintballFrames } from "/petz/paintball-geometry.js";
+import { nativePaintballGeometry, preparePaintballFrames } from "/shared/paintball-geometry.js";
 import { paintballClipGeometry, rasterNativePaintball, preparePaintballRendering } from "/petz/paintball-surface.js";
 import { rawOrientationTrace, rotationBasis, rotateRawPoint, rotateNativeAddedOffset, rotateHeadPoint,
-  rotateNativeActorPoint, nativeActorTilt, transformNativeActorPoint } from "/petz/texture-orientation.js";
+  rotateNativeActorPoint, nativeActorTilt, transformNativeActorPoint } from "/shared/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, rawAttachmentModel, prepareBodyModel,
   nativeFrameBounds, nativeShadeFrame, prepareNativeShading, prepareNativeDepthOrder, prepareNativeAddedActivity, prepareNativeGroupTimeline,
   setNativeAddedGroupGeometry, stepNativeAddedPose, stepNativeFrameRadii, nativeLookGeometry, moveNativeDrawRect, nativeBallStatesEqual,

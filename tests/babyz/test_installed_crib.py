@@ -541,8 +541,12 @@ class InstalledCribTests(unittest.TestCase):
         self.assertEqual((energy[1]["data-energy"], energy[1]["data-brain3"]), (str(FRESH_BRAIN), str(FRESH_BRAIN)))
         crib = json.loads(re.search(r'<script type="application/json" id="crib-audio">(.*?)</script>', html)[1])
         self.assertEqual((crib["crib"], len(crib["clips"])), (list(range(7)), 7))
-        # Each group's first frame names its states, and every frame its lift.
+        # Each group's first frame names its states, and every frame its lift, those of the groups the page makes from
+        # the live frames' list among them (babyz/live-drawing.md#on-the-pages).
         frames = {attrs["id"]: attrs for tag, attrs in page.tags if tag == "g" and "id" in attrs}
+        live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
+        frames.update({group: {"id": group, **data} for group, _, data in live["groups"]})
+        self.assertIn("crib-sit-0", {group for group, *_ in live["groups"]})
         for prefix, _, start, end, *_ in CRIB_GROUPS:
             with self.subTest(prefix=prefix):
                 first, last = FRAMES[prefix]

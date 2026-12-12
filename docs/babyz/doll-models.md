@@ -1,6 +1,6 @@
 # The dolls' models
 
-The Panda Bear, the Pink Rag Doll, the Big Teddy Bear and three more dolls are 3D toys that `Babyz.exe` draws from balls, lines and paint, as it draws the baby. This page traces where the original keeps their models, in which formats, and which routines load and draw them, then compares them with the baby's model and with Petz 5's. It ends with what the port's ball renderer would need to draw them.
+The Panda Bear, the Pink Rag Doll, the Big Teddy Bear and three more dolls are 3D toys that `Babyz.exe` draws from balls, lines and paint, as it draws the baby. This page traces where the original keeps their models, in which formats, and which routines load and draw them, then compares them with the baby's model and with Petz 5's. It ends with how the port draws a resting doll live in the browser, with the ball rasterizers it shares with Petz 5.
 
 ## The six dolls
 
@@ -121,7 +121,11 @@ Petz 5 draws its 3D toys and its pets with the same classes, and loads a 3D toy 
 
 ## In the browser
 
-The pages draw the Nursery's resting dolls from frames prepared with the page, with the game's pixel rules in the Python ball rasterizer ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), and they do not carry a doll in the hand ([the dolls](toys.md#the-dolls)). The port's browser renderer of ball models is Petz 5's `DisplayBallzFrame`, ported in [`native-ballz-drawing.js`](../../web/petz/native-ballz-drawing.js). It cannot draw a doll as it is:
+The Nursery's preview draws the resting dolls into a picture prepared with the page, with the game's pixel rules in the Python ball rasterizer ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), and the pages do not carry a doll in the hand ([the dolls](toys.md#the-dolls)). The port also draws a resting doll live in the browser, with the ball rasterizers that Petz 5 draws with, which `web/shared` holds for both games, and the playable Nursery shows its dolls so ([on the Nursery page](#on-the-nursery-page)).
+
+### Which renderer a page can load
+
+The port draws Petz 5's ball models along two paths. The game itself draws through Petz 5's `DisplayBallzFrame`, ported in [`native-ballz-drawing.js`](../../web/petz/native-ballz-drawing.js) over the emulated game's memory. It cannot draw a doll as it is:
 
 - **Formats.** Its skeleton reader ([`native-ballz-header.js`](../../web/petz/native-ballz-header.js)) requires version 15 and a header of `0xc66` bytes, and its frame readers ([`raw-frame-directory.js`](../../web/petz/raw-frame-directory.js) and [`native-raw-frame-cache.js`](../../web/petz/native-raw-frame-cache.js)) require version 15 and Petz 5's text. The server's readers `animation_directory` and `animation_frames` ([`assets.py`](../../server/petz/assets.py)) require version 15, and its conversion of version 14 ([`ballz_version_conversion.py`](../../server/petz/ballz_version_conversion.py)) takes Petz 3's header of `0xc66` bytes and text `PFM_[V3.014] (c) 1997 PF.Magic Inc. (Hi Mom!)`. Each of them refuses the dolls' files.
 - **Script.** The script reader ([`scp.py`](../../server/petz/scp.py)) with Petz 5's commands stops at the first `endPos`, `0x40000066`, an opcode that Petz 5's table lacks.
@@ -131,7 +135,7 @@ The pages draw the Nursery's resting dolls from frames prepared with the page, w
 
 What already matches: the frame record, the appearance sections that the dolls use, species 0's moves and projections, the loading steps, the texture shade tables and the way the palette is loaded. The Babyz tools already read the version-14 skeleton and frames ([`base_pose.py`](../../tools/babyz/base_pose.py)).
 
-Drawing a doll with the port's renderer would therefore need:
+Drawing a doll along that path would need:
 
 - Converted forms of the doll's parts, made at import as for every original format: the skeleton and frames in a form the renderer reads, the script's opcodes, the textures and Babyz's palette. Petz 5's header holds 67 ball sizes, enough for a doll's 18 but not for the baby's 120, and a frame in Petz 5's form starts 37 bytes later in its file.
 - Babyz's palette and texture colour range on a Babyz page in place of Petz 5's.
@@ -140,12 +144,68 @@ Drawing a doll with the port's renderer would therefore need:
 - A Babyz page that loads those modules as served files rather than inside the page.
 - Petz 5's drawing rules compared with Babyz's for the routines that a doll reaches.
 
+The pet previews, the pet editor and the pet picture renderer draw a pet along the other path, without the emulated world, through [`individual-model.js`](../../web/petz/individual-model.js) and [`texture-body.js`](../../web/petz/texture-body.js). These pose a pet with modules that rebuild Petz 5's pose routines for a pet's own data, such as the `native-live-` modules, and those serve no doll either. The rasterizers they draw with import nothing of Petz 5's world. They follow the original's pixel rules for a ball with its outline, fuzz and texture ([native ball fills, fur and coat sampling](../petz/engine/rendering.md#native-ball-fills-fur-and-coat-sampling)), for a tapered line between two balls and a paint ball clipped to its ball, and for a texture's turn by a ball's frame angles, a paint ball's place and the order of the balls and the lines. The Python ball rasterizer follows the same rules for Babyz ([drawing balls, lines and paint](nursery.md#drawing-balls-lines-and-paint)). Read side by side, the two agree for the balls, lines and paint of the stock dolls, and [not established](#not-established) lists where they part.
+
+The port draws the dolls along this second path, the smallest that keeps the game's pixel rules. Its rasterizers moved from `web/petz` to `web/shared`, and Petz 5 imports them from there unchanged:
+
+| Module | What it does |
+| --- | --- |
+| [`ball-surface.js`](../../web/shared/ball-surface.js) | A ball's circle rows, fuzz tables, outline modes and texture |
+| [`line-surface.js`](../../web/shared/line-surface.js) | A tapered line with its outline modes, fuzz and inherited texture, a quadrilateral filled as a line is, which Babyz draws its faces with, and the fuzz tables of a drawing port |
+| [`paintball-geometry.js`](../../web/shared/paintball-geometry.js) | A paint ball's place and size on its ball |
+| [`texture-orientation.js`](../../web/shared/texture-orientation.js) | A point turned by the sprite's rotation, and a ball's texture angles |
+| [`texture-placement.js`](../../web/shared/texture-placement.js) | A texture's window inside its tile |
+| [`renderer.js`](../../web/shared/renderer.js) | The depth order of the balls and the place of each line among them, and the research inspectors' renderer |
+
+Two helpers that these modules imported from Petz 5's game modules moved with them: the C runtime's `rand()`, which fills the fuzz tables, in [`native-random.js`](../../web/shared/native-random.js), and an angle normalisation and a signed rounding in [`native-arithmetic.js`](../../web/shared/native-arithmetic.js). The Petz 5 modules that held them export them again, so their other importers do not change. None of these modules imports anything of `web/petz`, and none imports another in a cycle, so a prepared page could carry them as it carries its storage modules ([how a prepared page loads the modules](storage.md#how-a-prepared-page-loads-the-modules)).
+
+### The converted doll
+
+Original formats are read only at preparation. [`doll_model.py`](../../tools/babyz/doll_model.py) converts a doll at its resting action into the form that the shared modules read, from the same report as the prepared pictures ([`milk_materials.py`](../../tools/babyz/milk_materials.py)):
+
+- **The frame.** Each base and added ball's position in the resting frame after `ModifyRawBallzData`'s moves and projections and the added balls' attachment, with its frame angles, the signed bytes 6, 7 and 8 of its record. An added ball takes its parent's angles. An added ball of an inactive group has no position, as `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`).
+- **The model's fields.** Each ball's diameter, colour, outline mode and colour, fuzz and texture, and whether it is shown. Each line's balls, colours, widths, outline mode and fuzz. Each paint ball's ball, size, direction, projection, colour, fuzz and texture. With them come the two scales, the resting roll, the after-tilt's base and facer ball as `actorTilt`, −1 for no facer ([the after-tilt](live-drawing.md#the-after-tilt)), and the values of `[Draw Small Balls]` and `[Draw Linez Before Ballz]`.
+- **The textures and the palette.** Each texture that a ball or a paint ball shows, once for each ball colour that shows it, with the palette index that each pixel value takes on that colour, or none where the texture is transparent. Babyz's recolouring ([textures](nursery.md#textures)) therefore happens at preparation. The palette is the room backdrop's 256 colours, as for the prepared pictures.
+
+The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing. It refuses what the shared modules do not draw: a texture tile other than 256 by 256 pixels, a ball outline mode below −2, and a paint ball with an outline or a size above 100 percent.
+
+### The live drawing
+
+[`ball-model-drawing.mjs`](../../web/babyz/ball-model-drawing.mjs) draws a converted doll with the shared modules, and the baby's frame in the same form ([the baby drawn live](live-drawing.md)). It answers the frame rectangle about the model origin and the pixels, transparent where nothing is drawn. It takes the steps of `GetCartesianCoordinates` and `DisplayBallzFrame` (VA `0x48c419`) that the prepared pictures take:
+
+- Each position is scaled by the point scale, turned by the resting roll and then by the after-tilt, −13 for a resting doll, and kept as a signed short. Each ball gets half its diameter at the ball scale, at least 1 for a small ball when `[Draw Small Balls]` asks for it, clamped to 0–64 (VA `0x488dec–0x488e72`). The frame rectangle spans the shown balls and 5 more pixels on each side.
+- The balls are ordered by decreasing depth, equal depths in ball order, by Petz 5's ordering at threshold 0, the threshold of a draw that resets the order ([stateful native ball ordering](../petz/engine/rendering-balls-lines-and-colour.md#stateful-native-ball-ordering-probes)). Babyz sorts a model's first drawing at that threshold ([the order's threshold](live-drawing.md#the-orders-threshold)). Each line comes before the first of its balls or after the last, by `[Draw Linez Before Ballz]`, in reverse `[Linez]` order.
+- Each shown ball with a positive half-width is drawn, then its paint balls inside its circle, from its last `[Paint Ballz]` row to its first (VA `0x48b8a0–0x48b8f6`, `0x48d9eb–0x48da50`). A line of colour −1 or −2 takes the colour and texture of its first or second ball.
+- A textured ball's texture angles come from its frame angles, the roll and the after-tilt (`SetBallTextureInfo`, VA `0x48b33a`), and a paint ball's texture moves with its textured parent's (VA `0x48bb79–0x48bbd4`).
+- The fuzz tables come from `rand()` seeded with 1, as for the prepared pictures. The game seeds it from the system timer ([fuzz](nursery.md#drawing-balls-lines-and-paint)).
+
+### The trade-off
+
+The browser does not pose the doll. `ModifyRawBallzData`'s moves and projections and the added balls' attachment run at preparation, in the Python code of the prepared pictures, because the port's pose modules read Petz 5's objects. A converted doll therefore holds one frame, and another frame or another pose needs its own conversion. Everything after the pose, from the scales and the roll to each pixel, runs in the browser in the code that Petz 5 draws with, so a rule fixed there reaches both games. Babyz's texture recolouring is a table for each ball colour for the same reason, and a ball colour that changes in play would need that table built in the browser.
+
+The live drawing does not draw:
+
+- The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). The faces of `[Polygons]`, which no doll declares either, are drawn for the baby ([faces](live-drawing.md#faces)).
+- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw the frames of one action ([the baby drawn live](live-drawing.md#on-the-pages)).
+- Depth shading, which no stock model enables ([depth shading](nursery.md#depth-shading)).
+
+### On the Nursery page
+
+The playable Nursery, on its own page and in the house page, draws its resting dolls live: the Panda Bear and the Pink Rag Doll of its first fill, and any of the five dolls that a saved Nursery holds. [`nursery_browser.py`](../../tools/babyz/nursery_browser.py) writes each doll's element in its place among the toys, with its id, its name and its hit rectangle (`data-hit-rect`), names its model in `data-live-model` and leaves its shapes out. The page carries the models of the dolls it shows in a JSON data block, `#live-dolls`, by name and with the palette once, and the module [`live-models.mjs`](../../web/babyz/live-models.mjs), which draws each doll into its element when the page's modules run. The drawing becomes SVG in the form of the prepared shapes, a path of one-pixel runs for each colour ([the markup](live-drawing.md#on-the-pages)), so the camera copies a doll as before. Until the modules have run, the dolls are not shown. The converter refuses a doll that the live drawing cannot draw, and the page's preparation stops with it. The five stock dolls convert.
+
+On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 bytes, the Panda Bear's 10,182 and the Pink Rag Doll's 33,149, and their models take about 35 KB with the palette once. The modules come with the baby's live frames ([the size of the pages](live-drawing.md#the-size-of-the-pages)). The preview, where the player does not play, draws the dolls into its picture as before.
+
 ## Checks
 
 - With `BABYZ_GAME_DIR` set, [`test_installed_media.py`](../../tests/babyz/test_installed_media.py) checks that exactly the six doll modules import `InitDollLnzAndScp`, and in each of them the pushed size and appearance, the stored concept, the call of slot `+0x440` through the module's import table, the allocation through `PetzNew` and that the module holds no model part. It compares the bytes of every range of `Babyz.exe` cited on this page, the routines through the export table, their calls and the strings that the cited instructions push. It reads the doll skeleton's header, its 21 frame files and its script, the six appearances' sections and textures, the three appearances that no file names, the baby's skeleton header, script and frame files, and the library's `[Polygons]`, `[Eyelash Info]` and `[Species]`. It compares the executable's command table and shade tables with Petz 5's tracked tables ([program tables](../formats/asset-layout.md#program-tables)) and its palette with the room backdrops, and checks that the server's readers refuse the doll skeleton and frames and that the script reader with Petz 5's commands refuses `SCP/DOLL`. Run it with `python -m unittest tests.babyz.test_installed_media`.
 - The Petz 5 side was read from `Petz 5.exe`, `Petz 5 Rez.dll` and the port's code: the 39 shared colours, the two textures with the same bytes, the object and record sizes, the texture colour range and the browser readers' checks. The test does not repeat these, since it compares only with a Babyz installation.
 - The search for `PIGGY`, `SANTA` and `WITCH` read every file of the reference installation as ASCII and UTF-16 whole words and found them only in `BabyzRez.dll`. The test checks the three appearances, not the search.
-- Routines cited only by their start address were read in the decompiled reading aid or in disassembly. No doll was drawn by the port's renderer, and nothing on this page was compared with the running original game.
+- [`doll-drawing.test.mjs`](../../tests/babyz/doll-drawing.test.mjs) draws authored converted dolls with the live module: the circle rows and the frame rectangle of a plain ball, the depth order and a tie, a hidden ball and an added ball of an inactive group, a line under and over its balls, a paint ball in front of its ball and one behind it, a textured ball and a fully transparent texture, and the roll. Run it with `node --test tests/babyz/doll-drawing.test.mjs`.
+- [`test_doll_drawing.py`](../../tests/babyz/test_doll_drawing.py) converts the authored doll of the Nursery's checks ([resting Panda Bear and Pink Rag Doll](nursery.md#resting-panda-bear-and-pink-rag-doll)), draws it with the live module in Node and compares its frame rectangle and the colour of every pixel with the prepared picture of the same frame. Run it with `python -m unittest tests.babyz.test_doll_drawing`.
+- With `BABYZ_GAME_DIR` set, [`test_installed_doll_drawing.py`](../../tests/babyz/test_installed_doll_drawing.py) makes the same comparison for each of the installation's five dolls at frame 297, in the Nursery's palette. Run it with `python -m unittest tests.babyz.test_installed_doll_drawing`.
+- [`test_nursery_props.py`](../../tests/babyz/test_nursery_props.py) checks that the playable Nursery leaves its authored dolls to the live drawing: each doll's element with its name and no shapes, the models with their palette, and the module once. [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) checks that the module draws a doll into its element. Run them with `python -m unittest tests.babyz.test_nursery_props` and `node --test tests/babyz/live-models.test.mjs`. No browser check shows the live dolls.
+- The Petz 5 rasterizers moved to `web/shared` keep their own checks, which import them from there, among them [`native-filled-circle.test.mjs`](../../tests/petz/native-filled-circle.test.mjs), [`native-surface-line.test.mjs`](../../tests/petz/native-surface-line.test.mjs) and [`native-clipped-circle.test.mjs`](../../tests/petz/native-clipped-circle.test.mjs).
+- Routines cited only by their start address were read in the decompiled reading aid or in disassembly. The live drawing is compared with the prepared pictures, and nothing on this page was compared with the running original game.
 
 ## Not established
 
@@ -155,4 +215,12 @@ Drawing a doll with the port's renderer would therefore need:
 - Why `BabyzRez.dll` holds `PIGGY`, `SANTA` and `WITCH`.
 - Which word concept the Big Teddy Bear answers. Its module stores none, though its voice list names `teddyBear` ([the words](voice-recognition.md#the-words)).
 - What `DrawAllPolygons` and `DrawEyelashes` draw for a model that declares neither `[Polygons]` nor `[Eyelash Info]`.
-- Whether Petz 5's drawing rules, besides the texture colours, draw a doll's balls, lines and paint as Babyz's do. The two `DisplayBallzFrame` routines were compared by their calls, not rule by rule.
+- Whether Petz 5's drawing rules, besides the texture colours, draw a doll's balls, lines and paint as Babyz's do. The two `DisplayBallzFrame` routines were compared by their calls, not rule by rule. The live drawing follows the rules that the port reconstructed for Petz 5, and the prepared pictures those traced in `Babyz.exe`.
+- For most of the cases where the shared rasterizers and the prepared pictures part, which of the two follows the original. Read from their resources, none of the five dolls reaches these cases:
+  - A fuzzy line takes its row shifts from the `rand()` stream after the circle tables in the shared modules, and from one seed for each fuzz level in the prepared pictures. No line of the five dolls has fuzz.
+  - A transparent texture pixel is drawn black by a shared line or paint ball and left out by the prepared pictures. No texture of the five dolls holds the transparent index 253.
+  - A textured line wider or taller than its tile stops the shared line module with an error. The original draws nothing (VA `0x4a75b3–0x4a7649`), as the prepared pictures do.
+  - A texture whose height does not divide 256 repeats from another row in the two. The textures of the five dolls are 32 or 64 pixels high.
+  - For a ball whose turned Z axis has a negative depth and no vertical part, the shared texture angles can answer 0 where the prepared pictures answer half a turn. No textured ball of the five dolls is turned so in frame 297.
+  - A paint ball's parent size comes from the parent's rectangle after its fuzz cap in the shared modules and before it in the prepared pictures, which differ only for half-widths above 60. The largest half-width of the five dolls is 42, the Big Teddy Bear's.
+  - The two normalise a paint ball's direction in a different order of floating-point steps, which could move a paint ball by a pixel only at an exact half.

@@ -1,4 +1,4 @@
-import { rotateNativeAddedOffset } from "./texture-orientation.js";
+import { rotateNativeAddedOffset } from "../shared/texture-orientation.js";
 import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 

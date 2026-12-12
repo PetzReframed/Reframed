@@ -202,9 +202,9 @@ PROPS = [("KITCHEN_FREEZER_CABINET", (1, 0, 293, 86)), ("KITCHEN_R_WIND", (518, 
 LARGER = [("KITCHEN_MAGNET_Y", (208, 94, 232, 125)), ("KITCHEN_MAGNET_B1", (122, 110, 146, 141)),
           ("KITCHEN_MAGNET_B2", (176, 122, 197, 152)), ("KITCHEN_MAGNET_A", (142, 133, 171, 164)),
           ("KITCHEN_MAGNET_Z", (225, 149, 249, 181)), ("Yellow Flowers Plant", (311, 45, 376, 190)),
-          ("Cracker Box", (805, 376, 892, 438)), ("Milk Bottle", (368, 479, 406, 558)),
-          ("High Chair", (501, 284, 666, 559)), ("Pink Rag Doll", (755, 483, 844, 589))]
-SMALLER = [("Cracker Box", (244, 333, 331, 395)), ("Milk Bottle", (345, 344, 383, 423)),
+          ("Cracker Box", (805, 376, 892, 438)), ("Milk Bottle", (368, 480, 406, 556)),
+          ("High Chair", (501, 284, 666, 559)), ("Pink Rag Doll", (755, 483, 844, 590))]
+SMALLER = [("Cracker Box", (244, 333, 331, 395)), ("Milk Bottle", (345, 345, 383, 421)),
            ("High Chair", (501, 284, 666, 559))]
 
 
@@ -289,7 +289,9 @@ class InstalledKitchenTests(unittest.TestCase):
         # The fifth magnet lies 4 pixels left and 40 lower, which the rules do not explain.
         fifth = [a - b for a, b in zip(saved[141][1], drawn["KITCHEN_MAGNET_Z"])]
         self.assertEqual((saved[141][0], fifth), ("Kitchen Magnet", [-4, 40, -4, 40]))
-        # The 3D toys keep their saved centres within a pixel.
+        # The Milk Bottle, tilted by its after-tilt, lies exactly at its saved rectangle. The 3D toys keep their saved
+        # centres within a pixel.
+        self.assertEqual(saved[135][1], drawn["Milk Bottle"])
         for session, name in ((135, "Milk Bottle"), (134, "Pink Rag Doll")):
             with self.subTest(name=name):
                 left, top, right, bottom = saved[session][1]

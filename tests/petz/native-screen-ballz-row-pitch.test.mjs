@@ -9,8 +9,8 @@ import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js
 import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
 import {createNativeSurfaceLine} from '../../web/petz/native-surface-line.js';
 import {createNativeLineScanlines} from '../../web/petz/native-line-scanlines.js';
-import {NativeFuzzLookup} from '../../web/petz/ball-surface.js';
-import {NativeLineFuzzLookup,rasterNativeLine} from '../../web/petz/line-surface.js';
+import {NativeFuzzLookup} from '../../web/shared/ball-surface.js';
+import {NativeLineFuzzLookup,rasterNativeLine} from '../../web/shared/line-surface.js';
 
 test('native balls and their connecting lines occupy the same screen pixels at all four monitor-width residues',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),platform=createBrowserSurfacePlatform(heap);

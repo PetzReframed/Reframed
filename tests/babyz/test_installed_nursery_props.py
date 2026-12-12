@@ -18,7 +18,7 @@ from tools.babyz.ball_raster import TEXTURE_SHADES, run_pixels
 from tools.babyz.nursery_browser import saved_toy_placements, write_browser_preview
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_picture import room_mapping
-from tools.babyz.nursery_preview import first_fill_points, resting_3d_toy
+from tools.babyz.nursery_preview import centering_offset, first_fill_points, posed_3d_toys, resting_3d_toy
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
 EXE, MILK, RATTLE = "Babyz.exe", "Resource/Toyz/Milk Bottle.toy", "Resource/Toyz/Rattle.toy"
@@ -324,9 +324,9 @@ class InstalledNurseryPropTests(unittest.TestCase):
     def test_resting_rectangles_shapes_and_fills_in_both_layouts(self):
         width, height, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
         self.assertEqual((width, height), (1024, 768))
-        expected = {(1024, 768): {"Milk Bottle": ((230, 194, 268, 273), (249, 235)),
+        expected = {(1024, 768): {"Milk Bottle": ((230, 195, 268, 271), (249, 234)),
                                   "Rattle": ((716, 547, 806, 593), (731, 570))},
-                    (800, 600): {"Milk Bottle": ((230, 194, 268, 273), (249, 235)),
+                    (800, 600): {"Milk Bottle": ((230, 195, 268, 271), (249, 234)),
                                  "Rattle": ((325, 406, 415, 452), (340, 429))}}
         for (room_width, room_height), toys in expected.items():
             points = dict(first_fill_points(room_width, room_height))
@@ -336,12 +336,12 @@ class InstalledNurseryPropTests(unittest.TestCase):
                     self.assertEqual((toy["rect"], toy["origin"]), placement)
 
         milk = drawn(colors, "Milk Bottle", width, height)
-        # The upright bottle: body balls 1 and 2, the line from ball 2 to 1 after both, then the nipple, all edged in
-        # the outline color.
+        # The upright bottle: body balls 1 and 2, the line from ball 2 to 1 after both, then the nipple, its tip ball 3
+        # last as the after-tilt brings it nearest, all edged in the outline color.
         self.assertEqual([(name, set(pixels.values())) for name, pixels in milk], [
             ("ball 1", {colors[64], colors[244]}), ("ball 2", {colors[64], colors[244]}),
-            ("line 2 1", {colors[64], colors[244]}), ("ball 3", {colors[175], colors[244]}),
-            ("ball 4", {colors[175], colors[244]})])
+            ("line 2 1", {colors[64], colors[244]}), ("ball 4", {colors[175], colors[244]}),
+            ("ball 3", {colors[175], colors[244]})])
         # Outline mode 2 closes the body ball's ring: its bottom row is all outline.
         body = milk[0][1]
         bottom = max(y for _, y in body)
@@ -350,14 +350,15 @@ class InstalledNurseryPropTests(unittest.TestCase):
         # The Rattle lies with its knob left of the head. The handle line precedes ball 2.
         self.assertEqual([name for name, _ in rattle], ["ball 0", "ball 1", "line 2 3", "ball 2", "ball 3"])
         # The head shows HERRING in its own colors (texture list mode 0) inside its edges. Its 35-pixel window sits
-        # at (110, 110) of the 256-pixel tile; row k from the bottom of the circle reads tile row 110 + k.
+        # at column 110 of the 256-pixel tile and, moved three rows by the after-tilt's lean of -13, at row 107; row k
+        # from the bottom of the circle reads tile row 107 + k.
         rez = PeFile(GAME / "Resource/BabyzRez.dll")
         tile_width, tile_height, texels, source = indexed_bitmap(rez.get("BMP", "HERRING"))
         texels = texels.translate(room_mapping(source, colors))
         head = rattle[1][1]
         for (x, y), color in head.items():
             if color != colors[244]:
-                row, column = 110 + 16 - y, 110 + x - 34
+                row, column = 107 + 16 - y, 110 + x - 34
                 self.assertEqual(color, colors[texels[(255 - row) % tile_height * tile_width + column % tile_width]])
         self.assertEqual(set(head.values()), {colors[value] for value in texels} | {colors[244]})
 
@@ -368,9 +369,9 @@ class InstalledNurseryPropTests(unittest.TestCase):
         self.assertEqual((script.start_state, resting.start_state, resting.end_state, len(resting.scripts)), (1, 3, 3, 1))
         self.assertEqual(motion_frames(script.scripts[resting.scripts[0]]), [297, 297, 297])
         _, _, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
-        expected = {(1024, 768): {"Panda Bear": ((385, 496, 466, 595), (426, 588)),
-                                  "Pink Rag Doll": ((826, 439, 915, 545), (872, 537))},
-                    (800, 600): {"Pink Rag Doll": ((447, 366, 536, 472), (493, 464))}}
+        expected = {(1024, 768): {"Panda Bear": ((385, 494, 466, 596), (426, 582)),
+                                  "Pink Rag Doll": ((826, 439, 915, 546), (872, 532))},
+                    (800, 600): {"Pink Rag Doll": ((447, 366, 536, 473), (493, 459))}}
         for (room_width, room_height), toys in expected.items():
             points = dict(first_fill_points(room_width, room_height))
             self.assertEqual(set(toys), set(points) & {"Panda Bear", "Pink Rag Doll"})
@@ -383,20 +384,20 @@ class InstalledNurseryPropTests(unittest.TestCase):
         # Each primitive keeps the pixels that no later one covers: the lines left visible, and the paint in its
         # drawing order. The eye highlights lie wholly under the larger eyes.
         self.assertEqual([name for name, _ in panda if name.startswith("line")],
-                         ["line 11 2", "line 3 2", "line 4 12", "line 12 14", "line 4 6"])
+                         ["line 4 12", "line 12 14", "line 4 6", "line 7 5", "line 15 13", "line 11 2", "line 3 2"])
         # The chest, ear and pad paint recolor COTTONWHITE (texture list mode 1) into color 65's group: its index 64
         # takes shade 5, and its white index 0, which the loader looks up as 245, wraps to 39.
         cotton = {colors[39], colors[65]}
         self.assertEqual([(name, set(pixels.values())) for name, pixels in panda if name.startswith("paint")], [
-            ("paint 1", cotton), ("paint 11", cotton), ("paint 3", cotton), ("paint 2", {colors[52]}),
-            ("paint 2", {colors[52]}), ("paint 14", cotton), ("paint 6", cotton), ("paint 5", cotton),
+            ("paint 1", cotton), ("paint 14", cotton), ("paint 6", cotton), ("paint 11", cotton),
+            ("paint 2", {colors[52]}), ("paint 2", {colors[52]}), ("paint 3", cotton), ("paint 5", cotton),
             ("paint 13", cotton), ("paint 9", {colors[15]})])
         # The head shows COTTONWHITE in its own colors (mode 0) inside its outline-mode-1 edges.
         self.assertEqual(set(dict(panda)["ball 2"].values()), {colors[245], colors[64], colors[244]})
         dolly = drawn(colors, "Pink Rag Doll", 1024, 768)
         self.assertEqual([name for name, _ in dolly if name.startswith("line")],
-                         ["line 0 7", "line 0 15", "line 2 1", "line 4 12", "line 4 6", "line 12 14", "line 15 7",
-                          "line 5 21", "line 13 22"])
+                         ["line 0 15", "line 15 0", "line 2 1", "line 4 12", "line 4 6", "line 12 14", "line 15 7",
+                          "line 5 7", "line 13 15", "line 5 21", "line 13 22"])
         self.assertEqual([(name, set(pixels.values())) for name, pixels in dolly if name.startswith("paint")],
                          [("paint 2", {colors[53]})] * 2)
         # The dress shows PLAIDRED, the head, hands and tail TERRYPINK, the hair COTTONRED and the shoes BLACKNOISE,
@@ -412,6 +413,23 @@ class InstalledNurseryPropTests(unittest.TestCase):
                 self.assertTrue(used <= allowed)
                 self.assertGreaterEqual(len(used), len(allowed) - 2)
 
+
+    def test_the_saved_toys_have_the_rectangles_of_the_tilted_frames(self):
+        # The reference saved Nursery keeps each toy's live draw rectangle (babyz/nursery.md).
+        # With the after-tilt every 3D toy of the first fill draws its saved rectangle about its first-fill point: the
+        # Milk Bottle at its resting roll, the Rattle upright at any roll from -7 to 6 of GetRestingZ's draw from -8 to
+        # 8, and both dolls in frame 297 at a roll of 7 of the same draw.
+        _, _, _, colors = indexed_bitmap(PeFile(GAME / NURSERY_MODULE).get("BMP", "NURSERY"))
+        records = saved_toy_placements((GAME / "Resource/Keys/Host Nursery's AlpoInfo.lkv").read_bytes())
+        points = dict(first_fill_points(1024, 768))
+        for name, rolls in (("Milk Bottle", [64]), ("Rattle", range(-7, 7)), ("Panda Bear", [7]),
+                            ("Pink Rag Doll", [7])):
+            for roll, pose in zip(rolls, posed_3d_toys(GAME, colors, name, rolls), strict=True):
+                left, top, right, bottom = pose["bounds"]
+                size = {"left": 0, "top": 0, "right": right - left, "bottom": bottom - top}
+                x, y = centering_offset(size, points[name])
+                with self.subTest(toy=name, roll=roll):
+                    self.assertEqual((x, y, x + right - left, y + bottom - top), records[name][0].rect)
 
     def test_saved_nursery_places_its_first_fill_where_a_fresh_one_does(self):
         # The reference saved Nursery holds the larger first fill (babyz/rooms.md#saved-room-records). Its records
@@ -430,7 +448,7 @@ class InstalledNurseryPropTests(unittest.TestCase):
         self.assertEqual([name for _, name, *_ in smaller], ["Milk Bottle", "Rubber Star Ball", "Intercom", "Rattle",
                                                              "Pink Rag Doll"])
         self.assertEqual(smaller[:3], fresh[:3])
-        self.assertEqual(smaller[4][2:], ("493", "464"))
+        self.assertEqual(smaller[4][2:], ("493", "459"))
 
 
 if __name__ == "__main__":

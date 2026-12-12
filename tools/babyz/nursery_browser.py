@@ -16,14 +16,17 @@ from server.petz.audio import decode_wave
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.doll_model import doll_model
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
 from tools.babyz.nursery_inventory import NURSERY_MODULE, WINDOW_FOLEY_SLOTS, sound_paths
-from tools.babyz.nursery_picture import frame_photo
-from tools.babyz.nursery_preview import (CRIB_FRONT, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset, draw_frame,
-                                        draw_red_picture_frame, draw_resting_toys, draw_shapes, first_fill_points,
-                                        named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy, saved_frame_offset)
-from tools.babyz.page_modules import ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map, module_script
+from tools.babyz.nursery_picture import draw_framed_picture, frame_photo
+from tools.babyz.nursery_preview import (CRIB_FRONT, DOLLS, RESTING_3D_TOYS, STARTUP_PROPS, centering_offset,
+                                        draw_frame, draw_red_picture_frame, draw_resting_toys, draw_shapes,
+                                        first_fill_points, named_frame, posed_3d_toys, resting_2d_toy, resting_3d_toy,
+                                        saved_frame_offset)
+from tools.babyz.page_modules import (LIVE_MODULE, ROOM_MODULES, SAVE_COPY_MODULE, STORAGE_MODULE, import_map,
+                                      module_script)
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.petz.assets import sounds_flac
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -255,19 +258,46 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Playroom", "Rubber Star Ball"): 50, ("Playroom", "Firetruck"): 100, ("Playroom", "Rattle"): 41,
                     ("Playroom", "Floor Piano"): 100, ("Playroom", "Drum"): 100, ("Family Room", "Train"): 100,
                     ("Family Room", "Plane"): 100, ("Clothes Closet", "Rubber Ducky"): 35,
-                    ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100}
+                    ("Clothes Closet", "Blue Brush"): 46, ("Clothes Closet", "Rag"): 13,
+                    ("Clothes Closet", "Towel"): 100,
+                    ("Back Yard", "Rubber Duo Ball"): 39, ("Back Yard", "Beach Ball"): 100,
+                    ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100,
+                    ("Back Yard", "Watering Can"): 100, ("Back Yard", "Tulip Seeds"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
-# 0x1356-0x135e, babyz/toys.md#the-beach-ball).
-NEW_TOY_GRAVITY = {"Beach Ball": 30}
+# 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy sets a diaper's to 15 (VA
+# 0x699a8d-0x699a9f, babyz/clothing.md#the-diaper-in-the-hand).
+NEW_TOY_GRAVITY = {"Beach Ball": 30, "White Diaper": 15, "Dirty White Diaper": 15}
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
-# hand in a room whose first fill does not place one. A new Rubber Duo Ball and a new Rag draw their size, which the
-# movable toy module draws for each copy (web/babyz/intercom.mjs).
+# hand in a room whose first fill does not place one. A new Rubber Duo Ball, Rag and Blue Brush draw their size, which
+# the movable toy module draws for each copy (web/babyz/intercom.mjs).
 NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100, "Plane": 100, "Dogz Plush": 100,
-                "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100}
+                "Catz Plush": 100, "Sponge": 100, "Cracker Box": 100, "Cookie Jar": 100, "White Pillow": 100,
+                "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
+                "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
+                "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100,
+                "Block Bucket": 100}
+# A picture frame shows the picture of its module's variant, field 0x488c, which Sprite_Pict::LoadPicture loads from
+# \Art\AutoBuild\Picture.bmp, Picture2.bmp or Picture3.bmp, the BMP resources of BabyzRez.dll of those names (Yellow,
+# Red and Blue Picture Frame RVA 0x112a, VA 0x6a3791-0x6a3801, babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+FRAME_PICTURES = {"Yellow Picture Frame": "PICTURE", "Red Picture Frame": "PICTURE2", "Blue Picture Frame": "PICTURE3"}
 # A treat box's treats are classes of the box's own module, each with a filmstrip of its own, and all of one kind
 # (babyz/toys.md#the-cracker-box-and-the-cookie-jar): the module and the kind of each treat's model. A new treat draws
 # its size, which no rule of the pages reads, so the model has none.
 TREATS = {**{f"Cracker {n}": ("Cracker Box", "cracker") for n in range(1, 5)}, "Cookie": ("Cookie Jar", "cookie")}
+# A seed box's seed is the second class of the box's own module, with a filmstrip of its own
+# (babyz/toys.md#the-seed-boxes-and-their-seeds): the module and the kind of each seed's model, under the name the
+# module's catalogue gives the seed. A new seed draws its size, which the movable toy module draws for each copy.
+SEEDS = {"Tulip": ("Tulip Seeds", "tulip-seed"), "Daisy": ("Daisy Seeds", "daisy-seed"),
+         "Rose": ("Rose Seeds", "rose-seed")}
+# The groups a seed's model holds: a seed's, a picked plant's, and for each of the three varieties the five groups it
+# grows through and its bloom (Sprite_Seed's table at VA 0x7b5848, web/babyz/intercom.mjs).
+SEED_GROUPS = ("RestingA", "GrabbedA", "DroppedA", "RestingB", "GrabbedB", "DroppedB",
+               *(f"Used{variety}{stage}" for variety in "ABC" for stage in "BCDEF"),
+               *(f"Bloom{variety}A" for variety in "ABC"))
+# A diaper taken off a baby is a sprite of its garment's module (BabySprite::CreateClothingTakenOffBaby, VA 0x598802),
+# whose filmstrip holds a clean diaper's groups and a dirty one's: the module of each diaper's model
+# (babyz/clothing.md#the-diaper-in-the-hand).
+DIAPERS = {"White Diaper": "White Diaper", "Dirty White Diaper": "White Diaper"}
 # The Rattle turns in the hand and on the floor (babyz/toys.md#the-rattle), so its element holds one frame for each
 # roll, 256 to a turn, with its element id and the roll it rests at (Sprite_Rattle::RunUpdate, VA 0x6a81cf).
 TURNING_TOYS = {"Rattle": ("rattle", -64)}
@@ -275,6 +305,9 @@ TURNING_TOYS = {"Rattle": ("rattle", -64)}
 # (babyz/toys.md#the-roll-of-the-balls).
 BALLS = ("star-ball", "duo-ball")
 ROLLING_GROUPS = tuple(f"Used{letter}" for letter in "ABCDEFGH")
+# A bubble's size classes, 0 to 3, by the letter that ends the names of their groups (Sprite_Bubble's tables at VA
+# 0x7a5990 and 0x7a59a0, babyz/toys.md#the-bubble-machine).
+BUBBLE_CLASSES = "ABCD"
 
 
 def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str,
@@ -360,22 +393,68 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             "Sponge": ("sponge", "SPONGE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             # The Rag's Scrubbing group plays while the hand rubs the baby with it (babyz/toys.md#the-rag).
             "Rag": ("rag", "RAG_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
+            # The Towel has the Rag's code and groups (babyz/toys.md#the-towel).
+            "Towel": ("towel", "TOWEL_X1", None, ("RestingA", "GrabbedA", "DroppedA", "Scrubbing")),
+            # The Blue Brush's UsedA group plays while the hand brushes the top of the baby's head with it
+            # (babyz/toys.md#the-blue-brush).
+            "Blue Brush": ("blue-brush", "BRUS_D1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
+            # The hand shows the Thermometer's Off group. Its On groups show a reading of the baby's health, which
+            # the pages do not have (babyz/toys.md#the-thermometer).
+            "Thermometer": ("thermometer", "THERMOMETER_X1", None, ("RestingA", "Off", "DroppedA")),
+            # The Medicine Bottle shows its CapOn groups while it holds its dropper, which the pages do not take out
+            # (babyz/toys.md#the-medicine-bottle).
+            "Medicine Bottle": ("medicine-bottle", "MEDBOTTLE_X1", None,
+                                ("RestingCapOn", "GrabbedCapOn", "DroppedCapOn")),
             "Cracker Box": ("cracker-box", "CRACKER_BOX_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             **{f"Cracker {n}": (f"cracker-{n}", f"CRACKER_X{n}", None, ("RestingA", "GrabbedA", "DroppedA"))
                for n in range(1, 5)},
             # The Cookie Jar shows FloorLidOpen while its lid is open
             # (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
             "Cookie Jar": ("cookie-jar", "COOKIE_JAR_X1", None, ("RestingA", "GrabbedA", "DroppedA", "FloorLidOpen")),
-            "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA"))}
+            "Cookie": ("cookie", "COOKIE_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            # The Watering Can shows its Pour groups while the hand pours with it (babyz/toys.md#the-watering-can).
+            "Watering Can": ("watering-can", "WCAN_X1", None,
+                             ("RestingA", "GrabbedA", "DroppedA", "PourA", "PourB", "PourC")),
+            # A seed box and its seed, whose filmstrips end in the letter of the box's flower
+            # (babyz/toys.md#the-seed-boxes-and-their-seeds).
+            **{f"{flower} Seeds": (f"{flower.lower()}-seeds", f"SBOX_{flower[0]}1", None,
+                                   ("RestingA", "GrabbedA", "DroppedA")) for flower in SEEDS},
+            **{flower: (f"{flower.lower()}-seed", f"SEED_{flower[0]}1", None, SEED_GROUPS) for flower in SEEDS},
+            # A dirty diaper shows the filmstrip's Dirty groups (Sprite_Clot_Diaper::RunClicksGrabbed, VA 0x6abe7b).
+            "White Diaper": ("diaper", "CLOT_DIAPERWHITE", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Dirty White Diaper": ("dirty-diaper", "CLOT_DIAPERWHITE", None,
+                                   ("RestingDirty", "GrabbedDirty", "DroppedDirty")),
+            # A pillow that a closet gives the hand shows TakeOutA first, and a toy let go over a pillow presses it down
+            # with UsedA (babyz/toys.md#the-white-and-blue-pillow).
+            "White Pillow": ("white-pillow", "PILL_W1", None,
+                             ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")),
+            "Blue Pillow": ("blue-pillow", "PILL_B1", None, ("RestingA", "GrabbedA", "DroppedA", "TakeOutA", "UsedA")),
+            # A picture frame that a closet gives the hand shows MountedA, and a frame let go in a room without a wall
+            # region drops to RestingA (babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+            **{f"{shade} Picture Frame": (f"{shade.lower()}-picture-frame", f"PICT_{shade[0]}1", None,
+                                          ("RestingA", "GrabbedA", "DroppedA", "MountedA"))
+               for shade in ("Yellow", "Red", "Blue")},
+            # The Red Toy Car shows each group for the heading it faces, SW first, as its constructor sets it, and its
+            # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
+            # The Bubble Machine's update shows UsedA again and again (babyz/toys.md#the-bubble-machine).
+            "Bubble Machine": ("bubble-machine", "BMACHINE_X1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
+            # The Block Bucket is carried without its block (babyz/toys.md#the-block-bucket).
+            "Block Bucket": ("block-bucket", "BLOCK_BUCKET_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
+            "Red Toy Car": ("toy-car", "AUTO_R1", None,
+                            tuple(f"{group}{heading}" for heading in ("SW", "SE", "NW", "NE")
+                                  for group in ("Resting", "Grabbed", "Dropped", "Driving", "Beeping"))
+                            + tuple(f"Turning{turn}" for turn in ("SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW",
+                                                                  "SWSE")))}
     toy_id, name, center_point, groups = toys[toy_name]
     center = center or center_point
-    module, kind = TREATS.get(toy_name, (toy_name, None))
-    if kind:
+    module, kind = {**TREATS, **SEEDS}.get(toy_name, (toy_name, None))
+    if toy_name in TREATS:
         # A treat's InitToyExtraCode makes it edible, adjective 12 at 100, and leaves its flavor, adjective 7, at the -1
         # of AlpoSprite's constructor (Cracker Box and Cookie Jar RVA 0x11f0, VA 0x63f1b2,
         # babyz/toys.md#the-cracker-box-and-the-cookie-jar).
         settings += ' data-edible="100" data-flavor="-1"'
-    toy = PeFile(game_dir / "Resource/Toyz" / f"{module}.toy")
+    toy = PeFile(game_dir / "Resource/Clothes" / f"{DIAPERS[toy_name]}.clo" if toy_name in DIAPERS
+                 else game_dir / "Resource/Toyz" / f"{module}.toy")
     frames = decode_legacy_filmstrip(toy.get("FLH", name), toy.get("FLM", name))["frames"]
     if toy_id in BALLS:
         # A ball also shows the rolling groups its filmstrip names. Sprite_Ball::RunUpdate pushes none that the
@@ -386,18 +465,23 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
     if placement is not None:
         dx, dy = saved_frame_offset(rest, placement.rect, width, height, toy_name, clip_to_playpen=True)
     images = []
+    picture = (PeFile(game_dir / "Resource/BabyzRez.dll").get("BMP", FRAME_PICTURES[toy_name])
+               if toy_name in FRAME_PICTURES else None)
     for group in groups:
-        for index, frame in enumerate(filmstrip_group(frames, named_frame(frames, name, group))):
+        start = named_frame(frames, name, group)
+        for index, frame in enumerate(filmstrip_group(frames, start)):
             w, h = frame["width"], frame["height"]
             pixels = [None] * (w * h)
             draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+            if picture is not None:
+                draw_framed_picture(pixels, frame, frames[start + index + 9], picture, colors)
             src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
             visible = "" if group == groups[0] and index == 0 else ' display="none"'
             images.append(f'<image data-toy-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
                           f'width="{w}" height="{h}" href="{src}"{visible}/>')
     # A treat's model is named for its kind, whatever its class.
-    return movable_toy_element(width, height, kind.capitalize() if kind else toy_name, toy_id, instance, room, settings,
-                               dx, dy, images, hidden, kind)
+    return movable_toy_element(width, height, kind.capitalize() if toy_name in TREATS else toy_name, toy_id, instance,
+                               room, settings, dx, dy, images, hidden, kind)
 
 
 def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, instance: str, room: str, settings: str,
@@ -410,6 +494,31 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
     return (f'<svg class="movable-toy"{shown} viewBox="0 0 {width} {height}"><g id="{element}" data-toy-kind="{kind or toy_id}" tabindex="0" '
             f'role="button" aria-label="{toy_name}" aria-pressed="false"{settings} transform="translate({dx} {dy})">'
             + "".join(images) + "</g></svg>")
+
+
+def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: list[str]) -> str:
+    """The layer a room's bubbles are drawn in, above its toys (web/babyz/bubbles.mjs): hidden, one group for each size
+    class with the frames of its Used group and its Pop group, the models of the bubbles the page makes. Sprite_Bubble::
+    InitBubble loads \\Art\\Sprites\\Bubble\\Bubble.flm, the filmstrip BUBBLE of BabyzRez.dll (VA 0x659f2d,
+    babyz/toys.md#the-bubble-machine). The hand does not take a bubble, so its frames take no press."""
+    rez = PeFile(game_dir / "Resource/BabyzRez.dll")
+    frames = decode_legacy_filmstrip(rez.get("FLH", "BUBBLE"), rez.get("FLM", "BUBBLE"))["frames"]
+    groups = []
+    for number, letter in enumerate(BUBBLE_CLASSES):
+        images = []
+        for group in ("Used", "Pop"):
+            for frame in filmstrip_group(frames, named_frame(frames, "BUBBLE", group + letter)):
+                w, h = frame["width"], frame["height"]
+                pixels = [None] * (w * h)
+                draw_frame(pixels, w, h, frame, -frame["left"], -frame["top"])
+                src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+                visible = "" if not images else ' display="none"'
+                images.append(f'<image data-bubble-frame="{group}" x="{frame["left"]}" y="{frame["top"]}" '
+                              f'width="{w}" height="{h}" href="{src}"{visible}/>')
+        groups.append(f'<g data-bubble-class="{number}" display="none">{"".join(images)}</g>')
+    slug = room.lower().replace(" ", "-")
+    return (f'<svg class="toy-bubbles" viewBox="0 0 {width} {height}"><g id="{slug}-bubbles" data-bubble-layer="" '
+            f'data-room="{room}" aria-hidden="true">' + "".join(groups) + "</g></svg>")
 
 
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
@@ -455,16 +564,18 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("beach-ball-drop", 'playFoley(toySounds.beachBall, "drop")'),
                   ("beach-ball-contact", 'playFoley(toySounds.beachBall, "drop")')]
     balls = {"Rubber Star Ball", "Rubber Duo Ball", "Beach Ball"} & set(names)
-    grounds = room_grounds(game_dir, room) if shared and balls else {}
+    garden = ({"Watering Can"} | {f"{flower} Seeds" for flower in SEEDS} | set(SEEDS)) & set(names)
+    grounds = room_grounds(game_dir, room) if shared and (balls or garden) else {}
     if grounds:
         # A ball's slow drop and contact play the ground's contact first, for the grounds the room has
-        # (babyz/toys.md#the-ground-under-a-toy).
+        # (babyz/toys.md#the-ground-under-a-toy), and so do the Watering Can's and a seed box's, and a seed's slow
+        # drop (babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds).
         sounds["ground"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", grounds)
         calls += [(f"surface-{ground}", f'playFoley(toySounds.ground, "{ground}")') for ground in grounds]
-    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane"} & set(names):
+    if {"Firetruck", "Rattle", "Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
         sounds["plastic"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                         {"contact": PLASTIC_DROP}) if shared else {})
-    if {"Floor Piano", "Drum", "Train", "Plane"} & set(names):
+    if {"Floor Piano", "Drum", "Train", "Plane", "Block Bucket"} & set(names):
         sounds["plasticPickup"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                               {"pickup": PLASTIC_PICKUP}) if shared else {})
     if "Floor Piano" in names:
@@ -484,10 +595,10 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("drum-drop", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("drum-beat", 'playFoley(toySounds.drum, "beat", 0)')]
-    for kind in ("train", "plane"):
+    for kind in ("train", "plane", "block-bucket"):
         # Without a foley of their own the Train and the Plane play flavor 8's pickup, drop and contact
-        # (babyz/toys.md#the-train-and-the-plane).
-        if kind.title() in names:
+        # (babyz/toys.md#the-train-and-the-plane), and so does the Block Bucket (babyz/toys.md#the-block-bucket).
+        if kind.replace("-", " ").title() in names:
             calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                       (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
                       (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
@@ -521,6 +632,44 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
                   (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")'),
                   *((f"{kind}-own{slot}", f'playFoley(toySounds.{bank}, "own", {slot})') for slot in range(6))]
+    if set(DIAPERS) & set(names):
+        # A diaper's foley, Sprite_Clot_Flat::PlayFoleySound, passes to AlpoSprite's with the White Diaper's flavor 10:
+        # the cloth pickup, drop and contact (VA 0x699cf6-0x699d18, 0x643791, White Diaper RVA 0x114d-0x1153,
+        # babyz/clothing.md#the-diaper-in-the-hand).
+        sounds.setdefault("clothPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                    {"pickup": CLOTH_PICKUP}) if shared else {})
+        sounds.setdefault("cloth", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                              {"contact": CLOTH_DROP}) if shared else {})
+        for kind in ("diaper", "dirty-diaper"):
+            calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
+                      (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
+                      (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
+    for pillow, kind in (("White Pillow", "white-pillow"), ("Blue Pillow", "blue-pillow")):
+        if pillow not in names:
+            continue
+        # A pillow keeps AlpoSprite::PlayFoleySound with its flavor 10: the cloth pickup, and the cloth drop for a slow
+        # drop, a contact and a toy let go over it. The Attic's grounds are quiet, so the ground's contact before a drop
+        # plays nothing (babyz/toys.md#the-white-and-blue-pillow).
+        sounds.setdefault("clothPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                    {"pickup": CLOTH_PICKUP}) if shared else {})
+        sounds.setdefault("cloth", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                              {"contact": CLOTH_DROP}) if shared else {})
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.clothPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.cloth, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.cloth, "contact")')]
+    for frame in [name for name in FRAME_PICTURES if name in names]:
+        # A picture frame's own foley plays its hook sounds only for foley type 5, when it is mounted, and passes the
+        # rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the wooden drop for a slow drop
+        # and a contact. The Attic's grounds are quiet (Yellow Picture Frame RVA 0x11f0-0x1245,
+        # babyz/toys.md#the-yellow-red-and-blue-picture-frame).
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        kind = frame.lower().replace(" ", "-")
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.wood, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.wood, "contact")')]
     if "Sponge" in names:
         # One of the Sponge's five drops of its own list for a pickup and a slow drop, and flavor 8's contact
         # (babyz/toys.md#the-sponge).
@@ -542,6 +691,50 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
                   ("rag-drop", 'playFoley(toySounds.rag, "own")'),
                   ("rag-scrub", 'playFoley(toySounds.rag, "wipe")'),
                   ("rag-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Towel" in names:
+        # The Towel's foley has the Rag's bytes and its list the Rag's layout: five drops, then six wipes
+        # (babyz/toys.md#the-towel).
+        towel = PeFile(resources / "Toyz/Towel.toy")
+        sounds["towel"] = sound_bank(towel, towel, language, "SOUNDS_TOWEL_X1", RAG_SOUNDS)
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [("towel-pickup", 'playFoley(toySounds.towel, "own")'),
+                  ("towel-drop", 'playFoley(toySounds.towel, "own")'),
+                  ("towel-scrub", 'playFoley(toySounds.towel, "wipe")'),
+                  ("towel-contact", 'playFoley(toySounds.plastic, "contact")')]
+    if "Blue Brush" in names:
+        # The Blue Brush's own foley plays one of the four strokes of its own list for foley type 5, a stroke on the
+        # baby's head, and passes the rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the
+        # wooden drop for a slow drop and a contact (Blue Brush RVA 0x1270, babyz/toys.md#the-blue-brush).
+        brush = PeFile(resources / "Toyz/Blue Brush.toy")
+        sounds["blueBrush"] = sound_bank(brush, brush, language, "SOUNDS_BRUS_D1", {"stroke": range(4)})
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        calls += [("blue-brush-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  ("blue-brush-drop", 'playFoley(toySounds.wood, "contact")'),
+                  ("blue-brush-contact", 'playFoley(toySounds.wood, "contact")'),
+                  ("blue-brush-stroke", 'playFoley(toySounds.blueBrush, "stroke")')]
+    if "Medicine Bottle" in names:
+        # The Medicine Bottle keeps AlpoSprite::PlayFoleySound with its flavor 13: one of global slots 39 to 41 for a
+        # pickup and one of slots 23 to 25 for a slow drop and a contact (babyz/toys.md#the-medicine-bottle).
+        sounds["flavor13"] = (sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL", FLAVOR_13_SOUNDS)
+                              if shared else {})
+        calls += [("medicine-bottle-pickup", 'playFoley(toySounds.flavor13, "pickup")'),
+                  ("medicine-bottle-drop", 'playFoley(toySounds.flavor13, "contact")'),
+                  ("medicine-bottle-contact", 'playFoley(toySounds.flavor13, "contact")')]
+    if "Thermometer" in names:
+        kind = "thermometer"
+        # The Thermometer keeps AlpoSprite::PlayFoleySound with its flavor 8: the plastic pickup, and the plastic drop
+        # for a slow drop and a contact (babyz/toys.md#the-thermometer).
+        sounds.setdefault("plasticPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                      {"pickup": PLASTIC_PICKUP}) if shared else {})
+        sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                {"contact": PLASTIC_DROP}) if shared else {})
+        calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
+                  (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
+                  (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
     if "Cracker Box" in names:
         # One of the box's two pickups for a pickup, and one of its four drops for a slow drop, a contact and the next
         # treat it makes. The Kitchen's grounds are quiet, so the ground's contact before a drop plays nothing
@@ -570,12 +763,74 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         rattle = PeFile(resources / "Toyz/Rattle.toy")
         sounds["rattle"] = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
         # A shake waits for the last one to finish (babyz/toys.md#the-rattle).
-        state = "  let rattleShake = null;\n"
+        state += "  let rattleShake = null;\n"
         calls += [("rattle-pickup", 'playFoley(toySounds.rattle, "pickup")'),
                   ("rattle-drop", '{ playFoley(toySounds.rattle, "drop"); playFoley(toySounds.plastic, "contact"); }'),
                   ("rattle-contact", 'playFoley(toySounds.plastic, "contact")'),
                   ("rattle-shake",
                    '{ if (rattleShake?.paused !== false) rattleShake = playFoley(toySounds.rattle, "pickup"); }')]
+    if "Watering Can" in names:
+        # The Watering Can's own foley plays one of its three pickups, and one of its three drops for a slow drop and
+        # a contact. Its update starts the loop of the water as it starts to pour and plays the last of the water once
+        # the loop has stopped (babyz/toys.md#the-watering-can).
+        can = PeFile(resources / "Toyz/Watering Can.toy")
+        sounds["wateringCan"] = sound_bank(can, can, language, "SOUNDS_WCAN_X1", WATERING_CAN_SOUNDS)
+        state += "  let canWater = null;\n"
+        calls += [("watering-can-pickup", 'playFoley(toySounds.wateringCan, "pickup")'),
+                  ("watering-can-drop", 'playFoley(toySounds.wateringCan, "drop")'),
+                  ("watering-can-contact", 'playFoley(toySounds.wateringCan, "drop")'),
+                  ("watering-can-pour",
+                   '{ canWater?.pause(); canWater = playFoley(toySounds.wateringCan, "pour", 0); '
+                   'if (canWater) canWater.loop = true; }'),
+                  ("watering-can-pour-end",
+                   '{ canWater?.pause(); canWater = null; playFoley(toySounds.wateringCan, "pourEnd", 0); }')]
+    for flower, (box, seed) in SEEDS.items():
+        if box not in names:
+            continue
+        # A seed box's foley is the Cracker Box's with its own list: one of its two pickups, and one of its four drops
+        # for a slow drop and a contact. A seed keeps AlpoSprite::PlayFoleySound, and its flavor 27 takes the default
+        # case: global slot 26 or 27 for a pickup, a slow drop and a contact (VA 0x643791,
+        # babyz/toys.md#the-seed-boxes-and-their-seeds).
+        module = PeFile(resources / f"Toyz/{box}.toy")
+        bank, kind = f"{flower.lower()}Seeds", box.lower().replace(" ", "-")
+        sounds[bank] = sound_bank(module, module, language, f"SOUNDS_SBOX_{flower[0]}1", CRACKER_BOX_SOUNDS)
+        sounds.setdefault("pickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                               {"pickup": STAR_BALL_PICKUP}) if shared else {})
+        calls += [(f"{kind}-pickup", f'playFoley(toySounds.{bank}, "pickup")'),
+                  (f"{kind}-drop", f'playFoley(toySounds.{bank}, "drop")'),
+                  (f"{kind}-contact", f'playFoley(toySounds.{bank}, "drop")'),
+                  *((f"{seed}-{event}", 'playFoley(toySounds.pickup, "pickup")')
+                    for event in ("pickup", "drop", "contact"))]
+    if "Red Toy Car" in names:
+        # The car's own foley and update play its own list: a pickup, a slow drop, a crash for a bump, its engine and
+        # its beep, one of twelve. It never runs the default physics, so no contact sounds. Its own update runs in a
+        # module of its own (babyz/toys.md#the-red-toy-car).
+        car = PeFile(resources / "Toyz/Red Toy Car.toy")
+        sounds["toyCar"] = sound_bank(car, car, language, "SOUNDS_AUTO_R1", CAR_SOUNDS)
+        calls += [*((f"toy-car-{event}", f'playFoley(toySounds.toyCar, "{event}")')
+                    for event in ("pickup", "drop", "crash", "start", "run", "stop")),
+                  *((f"toy-car-beep{beep}", f'playFoley(toySounds.toyCar, "beep", {beep})') for beep in range(12))]
+        driver = Path(__file__).resolve().parents[2] / "web/babyz/toy-car.mjs"
+        layer += f'\n<script type="module">{driver.read_text(encoding="utf-8")}</script>'
+    if "Bubble Machine" in names:
+        # The machine's own foley plays slot 0 of its list for a pickup and slot 1 for a slow drop and a contact, and
+        # its update one of slots 2 and 3, its pumps, with each bubble. A bubble pops with one of the first four
+        # recordings of SOUNDS_BUBBLE, its small pops, or for the two larger classes one of the first six. The
+        # machine's update runs in a module of its own, and the bubbles are drawn in a layer above the room's toys
+        # (babyz/toys.md#the-bubble-machine).
+        machine = PeFile(resources / "Toyz/Bubble Machine.toy")
+        sounds["bubbleMachine"] = sound_bank(machine, machine, language, "SOUNDS_BMACHINE_X1", BUBBLE_MACHINE_SOUNDS)
+        calls += [("bubble-machine-pickup", 'playFoley(toySounds.bubbleMachine, "pickup", 0)'),
+                  ("bubble-machine-drop", 'playFoley(toySounds.bubbleMachine, "drop", 0)'),
+                  ("bubble-machine-contact", 'playFoley(toySounds.bubbleMachine, "drop", 0)'),
+                  ("bubble-machine-pump", 'playFoley(toySounds.bubbleMachine, "pump")')]
+        if shared:
+            sounds["bubble"] = sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_BUBBLE", BUBBLE_SOUNDS)
+            calls += [("bubble-small-pop", 'playFoley(toySounds.bubble, "smallPop")'),
+                      ("bubble-pop", 'playFoley(toySounds.bubble, "pop")')]
+            layer += "\n" + bubble_layer(game_dir, room, width, height, colors)
+        blower = Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs"
+        layer += f'\n<script type="module">{blower.read_text(encoding="utf-8")}</script>'
     slug = room.lower().replace(" ", "-")
     data = f'<script type="application/json" id="{slug}-toy-audio">{json.dumps(sounds)}</script>\n'
     listeners = "".join(f'  toyScene.addEventListener("babyz-{event}", () => {call});\n' for event, call in calls)
@@ -586,13 +841,26 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     return layer, data, lines
 
 
-def resting_toy_view(toy: dict, width: int, height: int) -> str:
+def resting_toy_view(toy: dict, width: int, height: int, live: bool = False) -> str:
+    """A resting toy's element. A live one leaves its shapes to the page, which draws them from the toy's converted
+    model (live_dolls)."""
     # AlpoSprite::RunClicks tests clicks and grabs against the draw rectangle, left and top inclusive.
     left, top, right, bottom = toy["rect"]
     x, y = toy["origin"]
+    content = f' data-live-model="{toy["name"]}">' if live else f'>{toy["shapes"]}'
     return (f'<svg class="nursery-prop" viewBox="0 0 {width} {height}"><g id="{toy["id"]}" role="img" '
             f'aria-label="{toy["name"]}" data-hit-rect="{left},{top},{right},{bottom}" '
-            f'transform="translate({x} {y})">{toy["shapes"]}</g></svg>')
+            f'transform="translate({x} {y})"{content}</g></svg>')
+
+
+def live_dolls(game_dir: Path, colors: list[str], names) -> str:
+    """The converted models of the dolls the page draws live, each by its name, with their palette once
+    (tools/babyz/doll_model.py, web/babyz/live-models.mjs)."""
+    models = {name: {key: value for key, value in doll_model(game_dir, colors, name).items() if key != "palette"}
+              for name in sorted(names)}
+    # The page's data, which no "<" of it may end early.
+    data = json.dumps({"palette": colors, "models": models}, separators=(",", ":")).replace("<", "\\u003c")
+    return f'<script type="application/json" id="live-dolls">{data}</script>\n'
 
 
 def flac_sounds() -> bool:
@@ -655,8 +923,10 @@ SOUND_LIBRARIES = ("BabyzSnd", "Babyz2Snd", "Babyz3Snd", "Babyz4Snd", "Babyz5Snd
 
 
 def script_sounds(pose_view: str) -> list[tuple[int, ...]]:
-    """The slot lists of the soundPlay commands that the pose view's frames play."""
-    return sorted({tuple(map(int, slots.split(","))) for slots in re.findall(r' data-sound="([^"]+)"', pose_view)})
+    """The slot lists of the soundPlay commands that the pose view's frames play, those of the groups the page makes
+    from the live frames' list among them (babyz/live-drawing.md#on-the-pages)."""
+    found = re.findall(r' data-sound="([^"]+)"|"data-sound":"([^"]+)"', pose_view)
+    return sorted({tuple(map(int, (attribute or listed).split(","))) for attribute, listed in found})
 
 
 def held_audio(game_dir: Path, room: PeFile, language: str, load_type: int = 0,
@@ -741,8 +1011,9 @@ p {{ margin:.4em 0 1em }}
 .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .movable-toy image {{ pointer-events:all; cursor:grab }}
 .movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
+.scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
-.scene .fridge-contents, .scene .closet-contents {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .house-bar, .scene .house-nav {{ position:absolute }}
 .scene .house-nav {{ overflow:hidden }}
@@ -769,6 +1040,10 @@ PLASTIC_PICKUP = range(42, 45)
 # 22 (VA 0x64398a-0x6439f4, 0x643a62-0x643a8f).
 CLOTH_PICKUP = range(35, 39)
 CLOTH_DROP = range(16, 23)
+# Flavor 12, the picture frames', gives a pickup one of global slots 45 to 47 and a slow drop and a contact one of slots
+# 32 to 34 (VA 0x643abc-0x643aee, 0x643af3-0x643b25, 0x643b96-0x643bc8).
+WOOD_PICKUP = range(45, 48)
+WOOD_DROP = range(32, 35)
 # The Floor Piano's play_key plays slot key - 1 of its own list (Floor Piano RVA 0x1840-0x1863,
 # babyz/toys.md#the-floor-piano).
 PIANO_SOUNDS = {"key": range(7)}
@@ -778,6 +1053,12 @@ DRUM_SOUNDS = {"beat": range(1)}
 # horn of slot 10 or 11. A contact goes to AlpoSprite::PlayFoleySound (Firetruck RVA 0x1350-0x1411,
 # babyz/toys.md#the-firetruck).
 FIRETRUCK_SOUNDS = {"pickup": range(5, 10), "drop": range(5), "horn": range(10, 12)}
+# The Red Toy Car's PlayFoleySound plays slot (rand() >> 2) % 5 of its own list for a pickup, slot 5 plus that draw for
+# a slow drop and slot 10 + (rand() >> 2) % 3 for a contact, which its update also plays for a crash. Its engine starts
+# with slot 13 or 14, runs with 15 or 16 and stops with 17 or 18, and its beep is slot 19 plus the beep its constructor
+# drew (Red Toy Car RVA 0x2da0-0x2e45, 0x2225-0x2311, 0x21a4-0x21e2, babyz/toys.md#the-red-toy-car).
+CAR_SOUNDS = {"pickup": range(5), "drop": range(5, 10), "crash": range(10, 13), "start": range(13, 15),
+              "run": range(15, 17), "stop": range(17, 19), "beep": range(19, 31)}
 # The Rattle's PlayFoleySound plays one of its slots 2 to 5 for a pickup and for a shake, and for a slow drop one of
 # slots 0 and 1 before flavor 8's drop. A contact goes to AlpoSprite::PlayFoleySound (Rattle RVA 0x1290-0x133e,
 # babyz/toys.md#the-rattle).
@@ -792,6 +1073,9 @@ SPONGE_SOUNDS = {"own": range(5)}
 # The Rag's PlayFoleySound has the Sponge's bytes, and its update plays type 5 for each scrub (Rag RVA 0x1640-0x16d1,
 # 0x15db-0x15eb, babyz/toys.md#the-rag).
 RAG_SOUNDS = {"own": range(5), "wipe": range(5, 11)}
+# Flavor 13, the Medicine Bottle's, gives a pickup one of global slots 39 to 41 and a slow drop and a contact one of
+# slots 23 to 25 (AlpoSprite::PlayFoleySound, VA 0x643791).
+FLAVOR_13_SOUNDS = {"pickup": range(39, 42), "contact": range(23, 26)}
 # The Cracker Box's PlayFoleySound plays slot 4 + (rand() >> 2) % 2 of its own list for foley type 0, a pickup, and
 # for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 4. It gives the
 # other types to AlpoSprite::PlayFoleySound (Cracker Box RVA 0x21a0-0x2244).
@@ -799,6 +1083,15 @@ CRACKER_BOX_SOUNDS = {"drop": range(4), "pickup": range(4, 6)}
 # The Cookie Jar's PlayFoleySound plays slot 8 + (rand() >> 2) % 4 for a pickup, and PlaySurfaceContactSound and then
 # slot (rand() >> 2) % 8 for a slow drop and a contact (Cookie Jar RVA 0x1bf0-0x1c94).
 COOKIE_JAR_SOUNDS = {"drop": range(8), "pickup": range(8, 12)}
+# The Watering Can's PlayFoleySound plays slot 3 + (rand() >> 2) % 3 of its own list for foley type 0, a pickup, and
+# for types 1 and 4, a slow drop and a contact, PlaySurfaceContactSound and then slot (rand() >> 2) % 3. Type 7 starts
+# slot 6 as a loop, the water, and type 6 plays slot 7, the last of the water (Watering Can RVA 0x11d0-0x12bf).
+WATERING_CAN_SOUNDS = {"drop": range(3), "pickup": range(3, 6), "pour": range(6, 7), "pourEnd": range(7, 8)}
+# The Bubble Machine's list: its pickup, its drop and its two pumps (Bubble Machine RVA 0x16a0, 0x161c-0x1647). A
+# bubble's list, SOUNDS_BUBBLE of BabyzRez.dll: four small pops and two big ones, of which Sprite_Bubble::Pop plays
+# one of the first four for the two smaller size classes and one of all six for the two larger (VA 0x65abd0).
+BUBBLE_MACHINE_SOUNDS = {"pickup": range(1), "drop": range(1, 2), "pump": range(2, 4)}
+BUBBLE_SOUNDS = {"smallPop": range(4), "pop": range(6)}
 # PlaySurfaceContactSound plays global slot 77 + (rand() >> 2) % 7 on a wet ground and 70 + (rand() >> 2) % 7 on a
 # sandy one (VA 0x64402b-0x644080).
 GROUND_SOUNDS = {"wet": range(77, 84), "sandy": range(70, 77)}
@@ -839,10 +1132,13 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                           hosted: bool = False, toy_placements: Path | None = None,
                           frame_pictures: dict[int, Path] | None = None, window_settings: Path | None = None,
                           house: list | None = None, pose_view: str | None = None,
-                          smaller_layout: bool = False) -> None:
+                          smaller_layout: bool = False, crawl: bool = True) -> None:
     """Write the Nursery's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     Nursery joins it instead, showing the house's `pose_view`. With `smaller_layout` the first fill is that of a shell
-    no wider than 1000 or no taller than 680 pixels, on the whole backdrop, as the other rooms' pages take it."""
+    no wider than 1000 or no taller than 680 pixels, on the whole backdrop, as the other rooms' pages take it. With
+    `crawl`, the default, the playable page's pose view holds the idle goal's crawl (babyz/autonomous-play.md#the-crawl),
+    and the baby turns back into the room where it crawls out of it
+    (babyz/autonomous-play.md#turning-back-into-the-room)."""
     play_nursery = play_nursery or hosted or toy_placements is not None
     placements = saved_toy_placements(toy_placements.read_bytes()) if toy_placements is not None else {}
     frame_pictures = frame_pictures or {}
@@ -967,6 +1263,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     bookshelf = room_closets(game_dir, "Nursery", room, colors, width, height, []) if play_nursery else ""
     if bookshelf:
         layers.insert(1, bookshelf)
+    # The dolls are drawn live from their converted models (babyz/doll-models.md#on-the-nursery-page).
+    live_names = set()
     if play_nursery:
         views = {}
         for toy_name in movable_toys:
@@ -989,7 +1287,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     # On the house page the Kitchen's carried Milk Bottle has the bottle's own id.
                     if house is not None:
                         toy = {**toy, "id": "nursery-" + toy["id"]}
-                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height)))
+                    toys.append((toy["rect"][3], creation, resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                    live_names |= {toy_name} & DOLLS
         else:
             # A saved Nursery's records hold its toys (babyz/rooms.md#saved-room-records). Oberon::Run sorts them by
             # their rectangles' bottoms on every frame, keeping the order of equal ones, the records' order on loading
@@ -1005,7 +1304,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                     center = saved_center(record.rect, toy_name)
                     if toy := resting_3d_toy(game_dir, colors, toy_name, center, width, height):
                         toy = {**toy, "id": toy["id"] + suffix}
-                        toys.append((toy["rect"][3], record.record, resting_toy_view(toy, width, height)))
+                        toys.append((toy["rect"][3], record.record,
+                                     resting_toy_view(toy, width, height, toy_name in DOLLS)))
+                        live_names |= {toy_name} & DOLLS
         layers.extend(view for _, _, view in sorted(toys, key=lambda toy: toy[:2]))
     if movable_toys:
         intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
@@ -1027,7 +1328,7 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                                      tear_level=tear_level, look_at_user=look_at_user,
                                      gaze_target=gaze_target, interactive=play_nursery,
                                      saved_appearance=saved_appearance, crib=play_nursery,
-                                     reach=bool(movable_toys))
+                                     reach=bool(movable_toys), live=play_nursery, crawl=crawl)
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
@@ -1077,6 +1378,8 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     if crib:
         crib_sounds = sound_bank(room, room, language, "SOUNDS_AREA_NURSERY_CRIB", CRIB_SOUNDS)
         data += f'<script type="application/json" id="crib-audio">{json.dumps(crib_sounds)}</script>\n'
+    if live_names:
+        data += live_dolls(game_dir, colors, live_names)
     if "Rattle" in movable_toys:
         rattle = PeFile(game_dir / "Resource/Toyz/Rattle.toy")
         rattle_sounds = sound_bank(rattle, rattle, language, "SOUNDS_RATTLE_X1", RATTLE_SOUNDS)
@@ -1122,6 +1425,8 @@ nurseryToys.addEventListener("babyz-rattle-shake", () => {
                f'<script type="module">{window_script}</script>')
     if bookshelf:
         scripts += closet_scripts(game_dir, language)
+    if live_names:
+        scripts += module_script(LIVE_MODULE)
     if house is not None:
         house.append(HouseRoom(RoomParts("Nursery", (width, height), instructions, scene, below=energy + picture_controls,
                                          data=data, lines=lines, scripts=scripts), pose_view, held_sounds))
@@ -1155,6 +1460,8 @@ def main() -> None:
     parser.add_argument("--entry-index", type=int, help="Show the selected adopted-index entry pose below the Nursery")
     parser.add_argument("--room-pose", action="store_true", help="Draw a reference pose at the model's default scales in the Nursery")
     parser.add_argument("--play-nursery", action="store_true", help="Open the first-fill Nursery with a baby at a sampled entry position")
+    parser.add_argument("--no-crawl", dest="crawl", action="store_false",
+                        help="Leave the idle goal's crawl out of the playable Nursery, so that its baby only sits")
     parser.add_argument("--toy-placements", type=Path, help="Place the first-fill toys from a local Nursery AlpoInfo.lkv")
     parser.add_argument("--smaller-layout", action="store_true",
                         help="Place the first fill of a shell no wider than 1000 or no taller than 680 pixels")
@@ -1194,7 +1501,7 @@ def main() -> None:
                               play_nursery=args.play_nursery, diaper_status=args.diaper_status,
                               saved_baby=args.saved_baby, hosted=args.hosted, toy_placements=args.toy_placements,
                               frame_pictures=pictures, window_settings=args.window_settings,
-                              smaller_layout=args.smaller_layout)
+                              smaller_layout=args.smaller_layout, crawl=args.crawl)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
 

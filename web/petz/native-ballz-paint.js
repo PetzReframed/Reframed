@@ -3,7 +3,7 @@ import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
-import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from './texture-orientation.js';
+import {rotateNativeAddedOffset,rotateHeadPoint,rotateNativeActorPoint} from '../shared/texture-orientation.js';
 import {nativeSignedRound} from './color-state.js';
 
 // The paint normal is three doubles at +0/+8/+10. Read them before publishing

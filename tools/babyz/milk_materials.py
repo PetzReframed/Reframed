@@ -3,13 +3,14 @@
 from bisect import bisect_right
 import math
 
-from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_small_balls, lnz_sections, move_specs,
-                                numbers, project_ball_specs)
+from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
+                                lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.scp import ScpFile, command_table, motion_frames
 from tools.babyz.ball_raster import texture_list, texture_turn
 from tools.babyz.base_pose import animation_layout, decode_animation_group, decode_base_pose
 from tools.babyz.pose_preview import moved_pose_balls
-from tools.babyz.pose_tears import attached_position, offset_position, rotate_pair, rotation_coefficients
+from tools.babyz.pose_tears import (AFTER_TILT_BASE, after_tilt, attached_position, offset_position, rotate_pair,
+                                    rotation_coefficients)
 
 # GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 PARKED_BALL = 0x5000
@@ -27,8 +28,14 @@ def _round(value: float) -> int:
     return int(math.copysign(math.floor(abs(value) + 0.5), value))
 
 
-def resting_milk_points(pose: dict, point_scale: int, roll: int = 64) -> list[dict]:
-    trig = rotation_coefficients(roll)
+def frame_angles(words) -> list[int]:
+    """A ball's frame angles, the signed bytes 6, 7 and 8 of its frame record, for the live renderer."""
+    first, second = words
+    return [_signed(first & 255, 8), _signed(first >> 8, 8), _signed(second & 255, 8)]
+
+
+def resting_milk_points(pose: dict, point_scale: int, roll: int = 64, tilt: int = 0) -> list[dict]:
+    trig, tilt_trig = rotation_coefficients(roll), rotation_coefficients(tilt)
     result = []
     for ball in pose["balls"]:
         if ball["position"] is None:
@@ -37,10 +44,12 @@ def resting_milk_points(pose: dict, point_scale: int, roll: int = 64) -> list[di
             continue
         # GetCartesianCoordinates uses the signed low DWORD of each product.
         x, y, z = [_signed(v * point_scale, 32) >> 8 for v in ball["position"]]
-        # sRotatePoint turns XY by the BallState roll, then the frame stores signed shorts.
+        # sRotatePoint turns XY by the BallState roll, then YZ by the after-tilt (VA 0x4885d6-0x48860d), and the frame
+        # stores signed shorts.
         rx, ry = rotate_pair(x, y, trig)
+        ry, rz = rotate_pair(ry, z, tilt_trig)
         result.append({"baseXYZ": ball["position"], "scaledXYZ": [x, y, z],
-                       "restingXYZ": [_signed(rx, 16), _signed(ry, 16), _signed(z, 16)]})
+                       "restingXYZ": [_signed(rx, 16), _signed(ry, 16), _signed(rz, 16)]})
     return result
 
 
@@ -78,9 +87,9 @@ def resting_milk_frame(points: list[dict], balls: list[dict], ball_scale: int, d
 
 
 def resting_paint(paint: list[dict], points: list[dict], widths: list[int], words: list, shown: list[bool],
-                  roll: int) -> list[dict]:
+                  roll: int, tilt: int) -> list[dict]:
     """Place each paint ball on its drawn parent circle, listed in the order DrawPaintBallz draws them."""
-    trig = rotation_coefficients(roll)
+    trig, tilt_trig = rotation_coefficients(roll), rotation_coefficients(tilt)
     result = []
     for parent in sorted({spec["ball"] for spec in paint}):
         half = widths[parent]
@@ -97,9 +106,11 @@ def resting_paint(paint: list[dict], points: list[dict], widths: list[int], word
             diameter, radius = size * spec["diameterPercent"] // 100, size // 2
             ux, uy, uz = spec["direction"]
             scale = radius / math.sqrt(ux * ux + uy * uy + uz * uz)
-            # RotateBallPoint turns the offset by the parent's frame angles, then by the sprite's roll (VA 0x4871c2).
+            # RotateBallPoint turns the offset by the parent's frame angles, then by the sprite's roll and its
+            # after-tilt (VA 0x4871c2).
             x, y, z = offset_position((0, 0, 0), words[parent], [_round(value * scale) for value in (ux, uy, uz)])
             x, y = rotate_pair(x, y, trig)
+            y, z = rotate_pair(y, z, tilt_trig)
             if spec["project"]:
                 # CalcBounds draws a projected paint ball on the near side only and shrinks it toward the rim.
                 if z >= 0:
@@ -224,18 +235,26 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
     raw = [*({"position": ball["position"]} for ball in moved),
            *({"position": attached_position(moved[ball["parent"]], ball["offset"]) if ball["active"] else None}
              for ball in added)]
-    points = resting_milk_points({"balls": raw}, scales["points"], roll)
+    # A resting toy is not turned about its upright axis, and its after-tilt takes the facer of its own [Key Balls]
+    # (XBallz::CalcAfterTilt, VA 0x486fa7). No 3D toy of the installation declares one, which leaves the tilt at -13.
+    facer = _key_ball_references({}, sections, len(rows), (12,), f"{label} after-tilt facer")[0]
+    tilt = after_tilt(0, moved[facer]["words"] if facer >= 0 else None)
+    points = resting_milk_points({"balls": raw}, scales["points"], roll, tilt)
     resting_frame = resting_milk_frame(points, every_ball, scales["balls"], draw_small_balls(sections))
     words = [ball["words"] for ball in moved] + [moved[ball["parent"]]["words"] for ball in added]
     shown = [not ball["omitted"] and ball.get("active", True) for ball in every_ball]
     textures = [{"name": name, "mode": mode, "tile": list(tile)}
                 for name, mode, tile in texture_list(sections.get("texture list", []))]
     return {"scales": scales, "drawLinesBeforeBalls": bool(draw_before), "balls": balls, "addedBalls": added,
-            "lines": lines, "paintBalls": paint, "restingModelPose": {"rotationXYZ": [0, 0, roll], "points": points},
+            "lines": lines, "paintBalls": paint,
+            "restingModelPose": {"rotationXYZ": [0, 0, roll], "tilt": tilt, "points": points},
+            # The after-tilt's base and facer ball, as the live renderer reads them (-1 for none).
+            "actorTilt": {"base": AFTER_TILT_BASE, "referenceBall": facer},
             "restingFrame": resting_frame, "textures": textures,
             # Each ball's texture angles at its first drawing (added balls take their parent's frame angles).
-            "textureTurns": [list(texture_turn(ball_words, xy=roll)) for ball_words in words],
-            "restingPaint": resting_paint(paint, points, resting_frame["ballHalfWidths"], words, shown, roll)}
+            "textureTurns": [list(texture_turn(ball_words, xy=roll, tilt=tilt)) for ball_words in words],
+            "frameAngles": [frame_angles(ball_words) for ball_words in words],
+            "restingPaint": resting_paint(paint, points, resting_frame["ballHalfWidths"], words, shown, roll, tilt)}
 
 
 def doll_materials(module: PeFile, executable: bytes, palette: list[str], model: str, label: str, roll: int) -> dict:

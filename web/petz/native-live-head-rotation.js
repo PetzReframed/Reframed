@@ -1,4 +1,4 @@
-import { rotateHeadPoint } from "./texture-orientation.js";
+import { rotateHeadPoint } from "../shared/texture-orientation.js";
 
 // GetCartesianCoordinates 4569e1..456a4f: XYZ loads, DoHeadRotation, XYZ short
 // stores; rotation bytes and the fourth record byte are not touched. The full

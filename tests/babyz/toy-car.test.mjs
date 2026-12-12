@@ -1,0 +1,280 @@
+// The Playroom's Red Toy Car (web/babyz/toy-car.mjs, web/babyz/intercom.mjs, babyz/toys.md#the-red-toy-car): its goal
+// lists, its drive with the speed stepping half a unit in each update, its turn and the realignment after it, its bump
+// against the room's edge and into a toy, its beep, its engine, the hand's grab and release, a hidden room, and a car
+// that a reload brings back with its heading, its beep and its place, which a push from another car does not move.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
+import {HEADINGS, bindToyCars, driveCar, goalList, stepToward, turningGroup} from "../../web/babyz/toy-car.mjs";
+
+const TURNS = ["SESW", "SWNW", "NWNE", "NESE", "SENE", "NENW", "NWSW", "SWSE"];
+
+// The car's groups, each frame 80 pixels square at the toy's origin but for the turns, which lie 10 pixels right of it
+// and 4 below, with three frames to a turn where the installed filmstrip holds 9 or 13.
+function carGroups() {
+  const groups = {};
+  const square = (name, count, left = 0, top = 0) => Array.from({length: count}, (_, index) => (
+    {name: `${name} ${index}`, bounds: {left, top, right: left + 80, bottom: top + 80}}));
+  for (const heading of HEADINGS) {
+    for (const [group, count] of [["Resting", 1], ["Grabbed", 1], ["Dropped", 1], ["Driving", 10], ["Beeping", 5]]) {
+      groups[group + heading] = square(group + heading, count);
+    }
+  }
+  for (const turn of TURNS) groups["Turning" + turn] = square("Turning" + turn, 3, 10, 4);
+  return groups;
+}
+
+// A room 1024 by 768 whose floor's horizon lies at 100, and a car at `at` facing SW whose draws give `draws` in turn
+// and 0 after them. `others` are the toys a bump asks, each with its drawn rectangle.
+function carBody({at = [600, 150], draws = [], keys = new Set(), others = []} = {}) {
+  const groups = carGroups(), timers = new Set(), sounds = [];
+  const state = {at, heading: 1, current: groups.RestingSW[0], held: false, hidden: false, saved: 0, driver: null};
+  const clock = {
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  const scene = {
+    dispatchEvent(event) {
+      for (const other of others) {
+        const [l, t, r, b] = event.detail.rect, [left, top, right, bottom] = other.rect;
+        if (l < right && t < bottom && r > left && b > top) event.detail.hits.push(other);
+      }
+      return true;
+    },
+    querySelectorAll: () => others.map(other => other.toy),
+  };
+  const body = {
+    clock, toy: {}, scene, beep: 7, room: [1024, 768], frames: name => groups[name] ?? [],
+    bounds: frame => frame.bounds, show: frame => { state.current = frame; }, translation: () => [...state.at],
+    place: at => { state.at = at; }, savePosition: () => { state.saved++; },
+    draw(range) {
+      const value = draws.length ? draws.shift() : 0;
+      assert.ok(value < range, `a draw of ${value} from ${range}`);
+      return value;
+    },
+    babyRect: () => null, current: () => state.current, heading: () => state.heading,
+    face: next => { state.heading = next; }, held: () => state.held, away: () => false,
+    hidden: () => state.hidden, horizonAt: () => 100, dispatch: name => sounds.push(name),
+    attach: driver => { state.driver = driver; },
+  };
+  driveCar(body, keys);
+  // Updates: each timer due runs once in each.
+  const tick = (count = 1) => {
+    for (let update = 0; update < count; update++) {
+      for (const fn of [...timers]) {
+        timers.delete(fn);
+        fn();
+      }
+    }
+  };
+  return {state, groups, sounds, tick, shown: () => state.current.name};
+}
+
+test("an arrow key gives its goal and twenty goals of control, which then pass as rests", () => {
+  const car = {user: 0, left: false}, never = () => assert.fail("no draw");
+  assert.deepEqual(goalList(car, new Set(["ArrowLeft", "ArrowUp"]), never), [1]);
+  assert.equal(car.user, 20);
+  assert.deepEqual(goalList(car, new Set(["ArrowRight", "ArrowDown"]), never), [2]);
+  assert.deepEqual(goalList(car, new Set(["ArrowLeft"]), never), [4]);
+  assert.equal(car.left, true);
+  assert.deepEqual(goalList(car, new Set(["ArrowRight"]), never), [4]);
+  assert.equal(car.left, false);
+  assert.deepEqual(goalList(car, new Set(), never), [0]);
+  assert.equal(car.user, 19);
+});
+
+test("a car that drives by itself takes one of five goal lists", () => {
+  for (const [list, goals] of [[1, 4, 1, 4, 1, 4], [2, 4, 2, 4, 2, 4], [1, 1, 4], [3, 3, 4]].entries()) {
+    assert.deepEqual(goalList({user: 0}, new Set(), () => list), goals);
+  }
+  // The fifth draws five goals, each followed by a draw that doubles it unless it is a turn.
+  const draws = [4, 1, 1, 4, 1, 5, 0, 0, 1, 3, 0];
+  assert.deepEqual(goalList({user: 0}, new Set(), () => draws.shift()), [1, 1, 4, 5, 0, 0, 3]);
+  assert.equal(draws.length, 0);
+});
+
+test("the speed steps half a unit, and each turn has its group", () => {
+  assert.deepEqual([stepToward(0, 10), stepToward(9.75, 10), stepToward(-10, -10), stepToward(3, 0)], [0.5, 10, -10, 2.5]);
+  assert.deepEqual(HEADINGS.map((_, heading) => turningGroup(heading, (heading + 1) % 4)),
+                   ["TurningSESW", "TurningSWNW", "TurningNWNE", "TurningNESE"]);
+  assert.deepEqual(HEADINGS.map((_, heading) => turningGroup(heading, (heading + 3) % 4)),
+                   ["TurningSENE", "TurningSWSE", "TurningNWSW", "TurningNENW"]);
+});
+
+test("the car drives, speeds up, turns and centres its next frame on the turn's last", () => {
+  // Goal list 2, [1, 1, 4], each drive's Driving group once, a turn to the right, then list 3, [3, 3, 4].
+  const car = carBody({draws: [2, 0, 0, 1, 3, 0]});
+  car.tick();
+  assert.equal(car.shown(), "DrivingSW 0");
+  car.tick(9);
+  // From 0.5 in the second update to 4.5 in the tenth, the moves of 0, 1, 1, 2, 2, 3, 3, 4 and 4 pixels go down and
+  // left, and the engine starts when the speed leaves 0.
+  assert.deepEqual(car.state.at, [580, 170]);
+  assert.deepEqual(car.sounds, ["start"]);
+  car.tick(21);
+  assert.deepEqual(car.state.at, [407, 343]);
+  assert.equal(car.shown(), "DrivingSW 9");
+  car.tick();
+  assert.equal(car.shown(), "TurningSWNW 0");
+  assert.equal(car.state.heading, 2);
+  car.tick(2);
+  // The turn does not move the car.
+  assert.deepEqual(car.state.at, [407, 343]);
+  car.tick();
+  // The fast drive moves 10 up and left, and its first frame takes the middle of the turn's last frame.
+  assert.equal(car.shown(), "DrivingNW 0");
+  assert.deepEqual(car.state.at, [407, 337]);
+  assert.deepEqual(car.sounds, ["start", "run"]);
+});
+
+test("a car that drives by itself backs off from the room's edge, beeps and drives back", () => {
+  const car = carBody({at: [10, 150], draws: [2, 0, 0, 0]});
+  car.tick(7);
+  assert.deepEqual(car.state.at, [1, 159]);
+  car.tick();
+  assert.deepEqual(car.state.at, [0, 162]);
+  assert.deepEqual(car.sounds, ["start", "crash"]);
+  assert.equal(car.shown(), "DrivingSW 6");
+  car.tick(3);
+  assert.equal(car.shown(), "BeepingSW 1");
+  car.tick();
+  // The beep its constructor drew plays at the second frame of the Beeping group.
+  assert.deepEqual(car.sounds, ["start", "crash", "beep7"]);
+  car.tick(5);
+  // It backs away from the edge.
+  assert.deepEqual(car.state.at, [1, 161]);
+});
+
+test("under the arrow keys the car stays against the edge without a crash", () => {
+  const car = carBody({at: [10, 150], keys: new Set(["ArrowUp"])});
+  car.tick(9);
+  assert.deepEqual(car.state.at, [0, 166]);
+  assert.deepEqual(car.sounds, ["start"]);
+});
+
+test("a car runs into a small toy and pushes it in its heading", () => {
+  const pushes = [];
+  const others = [];
+  const car = carBody({draws: [2, 0, 50], others});
+  car.tick(5);
+  others.push({toy: {}, rect: [600, 200, 700, 260], size: 41, free: true, push: (dx, dy) => pushes.push([dx, dy])},
+              {toy: {}, rect: [600, 200, 700, 260], size: 100, free: true, push: () => assert.fail("too large")});
+  car.tick();
+  // Twice the speed of 2 at the angle of SW, 3 pi / 4, and a draw of 50 adds nothing.
+  assert.equal(pushes.length, 1);
+  assert.ok(Math.abs(pushes[0][0] - 4 * Math.cos(0.75 * Math.PI)) < 1e-9);
+  assert.ok(Math.abs(pushes[0][1] - 4 * Math.sin(0.75 * Math.PI)) < 1e-9);
+  // The car backs off and crashes, and the step of the update that follows the bump leaves it a speed of 0.5, which
+  // starts the engine again.
+  assert.deepEqual(car.sounds, ["start", "crash", "start"]);
+});
+
+test("the hand stops the car, its engine runs down, and a release shows the dropped frame and beeps next", () => {
+  const car = carBody({draws: [2, 0]});
+  car.tick(3);
+  car.state.driver.grab();
+  car.state.held = true;
+  car.state.current = car.groups.GrabbedSW[0];
+  car.tick(15);
+  assert.deepEqual(car.sounds, ["start"]);
+  car.tick();
+  assert.deepEqual(car.sounds, ["start", "stop"]);
+  assert.equal(car.shown(), "GrabbedSW 0");
+  car.state.held = false;
+  car.state.driver.drop();
+  car.tick();
+  assert.equal(car.shown(), "DroppedSW 0");
+  car.tick();
+  assert.equal(car.shown(), "RestingSW 0");
+  car.tick(4);
+  assert.deepEqual(car.sounds, ["start", "stop", "beep7"]);
+});
+
+test("a car in a hidden room keeps still", () => {
+  const car = carBody();
+  car.state.hidden = true;
+  car.tick(5);
+  assert.equal(car.shown(), "RestingSW 0");
+  car.state.hidden = false;
+  car.tick();
+  assert.equal(car.shown(), "DrivingSW 0");
+});
+
+// A Playroom page with a closet's car, whose record a reload reads, bound by the movable toy module and then driven.
+test("a reload brings the car back facing its heading with its beep, size and physics, and a push leaves it", () => {
+  const listeners = {}, records = new Map(), handlers = {};
+  const on = registry => (type, fn) => { (registry[type] ??= []).push(fn); };
+  const send = registry => event => {
+    for (const fn of registry[event.type] ?? []) fn(event);
+    return true;
+  };
+  const doc = {addEventListener: on(listeners), dispatchEvent: send(listeners)};
+  const surface = {dataset: {floorCell: "64", roomFloors: Array(16).fill(100).join(","),
+                             roomMaterials: Array(12).fill("d".repeat(16)).join(",")}};
+  const scene = {dataset: {}, addEventListener: on(handlers), dispatchEvent: send(handlers), querySelectorAll: () => []};
+  const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
+                                  setAttribute: (key, value) => { attributes[key] = String(value); },
+                                  removeAttribute: key => { delete attributes[key]; }});
+  // Each heading's frames 80 pixels square, but the NE ones 76 pixels square 2 pixels in.
+  const frames = Object.entries(carGroups()).flatMap(([group, list]) => list.map(({name}, index) => {
+    const [x, size] = group.endsWith("NE") ? [2, 76] : [0, 80];
+    return {name, ...element({"data-toy-frame": group, x: String(x), y: String(x), width: String(size),
+                               height: String(size), ...(group === "RestingSW" && !index ? {} : {display: "none"})})};
+  }));
+  const events = [];
+  const car = {
+    ...element({transform: "translate(450 300)"}), id: "playroom-toy-car-closet-1",
+    dataset: {toyKind: "toy-car", room: "Playroom"}, ownerDocument: doc, closest: () => scene,
+    addEventListener() {}, dispatchEvent: event => events.push(event.type), setPointerCapture() {},
+    querySelectorAll(selector) {
+      const [, group] = /^\[data-toy-frame="(.*)"\]$/.exec(selector);
+      return frames.filter(({attributes}) => attributes["data-toy-frame"] === group);
+    },
+  };
+  car.ownerSVGElement = {...element({}), viewBox: {baseVal: {width: 1024, height: 768}}};
+  scene.querySelector = selector => selector === "[data-room-floors]" ? surface
+    : selector.includes('data-toy-kind="toy-car"') ? car : null;
+  records.set("babyz:Playroom:toy:playroom-toy-car-closet-1",
+              JSON.stringify({rect: [302, 202, 378, 278], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4}));
+  const timers = new Set();
+  let pagehide = null;
+  const clock = {
+    Math: {random: () => 0},
+    localStorage: {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)},
+    addEventListener(type, fn) { if (type === "pagehide") pagehide = fn; },
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  bindNurseryToy(car, clock);
+  // The driver's module runs after the toy module, which binds the car again when asked.
+  bindToyCars(doc);
+  const shown = () => frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
+  assert.deepEqual(shown(), ["RestingNE 0"]);
+  assert.equal(car.getAttribute("transform"), "translate(300 200)");
+  assert.equal(car.dataset.toySize, "40");
+  const update = () => {
+    for (const fn of [...timers]) {
+      timers.delete(fn);
+      fn();
+    }
+  };
+  // Two updates: list 0, [1, 4, 1, 4, 1, 4], shows its Driving group, and the speed of 0.5 moves nothing yet.
+  update();
+  update();
+  assert.deepEqual(shown(), ["DrivingNE 1"]);
+  assert.deepEqual(events, ["babyz-toy-car-start"]);
+  // Another car that runs into it pushes it as a toy of its size, which plays its drop. Its own physics never run
+  // (babyz/bugs/original/the-red-toy-car-never-falls.md), so only its drive moves it: the third update's speed of 1
+  // takes it a pixel up and right.
+  const hits = [];
+  scene.dispatchEvent({type: "babyz-toy-bump", detail: {toy: {}, rect: [0, 0, 1024, 768], hits}});
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].size, 40);
+  hits[0].push(40, 0);
+  assert.deepEqual(events, ["babyz-toy-car-start", "babyz-toy-car-drop"]);
+  update();
+  assert.equal(car.getAttribute("transform"), "translate(301 199)");
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-toy-car-closet-1")),
+                   {rect: [303, 201, 379, 277], friction: 31, elasticity: 30, size: 40, heading: 3, beep: 4});
+});

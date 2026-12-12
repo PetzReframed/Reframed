@@ -1,0 +1,269 @@
+// The converted ball models a prepared Babyz page draws live (babyz/live-drawing.md#on-the-pages): the Nursery's
+// resting dolls once, and the baby's frames that the pose view marks data-live-frame, each time the page shows one. A
+// drawing goes into the element that held the prepared shapes, in their form: a path of one-pixel runs for each color,
+// then each iris as a circle clipped to the pixels of its eye it shows on. So the camera, the gaze control and the
+// frames' hit data work with it as they do with the prepared shapes. The groups of live frames that the pose view
+// leaves out the page makes itself, with their data worked out from the frames' ball points.
+import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
+  from "../shared/renderer.js";
+import {afterTilt, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+
+const SVG = "http://www.w3.org/2000/svg";
+
+// The SVG path data of runs, each [x, y, width] one pixel high, in the order of their rows and columns, as
+// tools/babyz/ball_raster.py run_path writes it. Runs on consecutive rows that overlap join one outline: down along
+// their right ends, back along the last run and up along their left ends, so that a fill paints exactly their pixels.
+export function runPath(runs) {
+  const outlines = [];
+  let above = [], current = [], row = null;
+  for (const run of runs) {
+    const [x, y, width] = run;
+    if (y !== row) {
+      above = row === y - 1 ? current : [];
+      current = [];
+      row = y;
+    }
+    const joined = above.findIndex(outline => {
+      const [left, , length] = outline.at(-1);
+      return left < x + width && x < left + length;
+    });
+    const outline = joined < 0 ? [] : above.splice(joined, 1)[0];
+    if (joined < 0) outlines.push(outline);
+    outline.push(run);
+    current.push(outline);
+  }
+  const pair = (x, y) => `${x}${y < 0 ? "" : " "}${y}`;
+  let path = "", previous = null;
+  for (const outline of outlines) {
+    const [x, y, width] = outline[0], last = outline.at(-1);
+    const steps = [["h", width]];
+    let right = x + width;
+    for (const [runX, , runWidth] of outline.slice(1)) {
+      steps.push(["v", 1], ["h", runX + runWidth - right]);
+      right = runX + runWidth;
+    }
+    steps.push(["v", 1], ["h", last[0] - right]);
+    let left = last[0];
+    for (let index = outline.length - 2; index >= 0; index--) {
+      steps.push(["v", -1], ["h", outline[index][0] - left]);
+      left = outline[index][0];
+    }
+    const commands = [];
+    for (const [axis, length] of steps) {
+      const end = commands.at(-1);
+      if (end && axis === "v" && end[0] === "v" && (length > 0) === (end[1] > 0)) end[1] += length;
+      else if (length) commands.push([axis, length]);
+    }
+    // Each closed outline leaves the current point at its start, so a later one moves relative to it.
+    path += (previous === null ? `M${pair(x, y)}` : `m${pair(x - previous[0], y - previous[1])}`) +
+      commands.map(([axis, length]) => axis + length).join("") + "z";
+    previous = [x, y];
+  }
+  return path;
+}
+
+// The runs of a picture's pixels, each [x, y, width] at (left, top), by the key `keyOf` gives a pixel, row by row. A
+// pixel whose key is null is left out.
+function pictureRuns(width, height, left, top, keyOf) {
+  const runs = new Map();
+  for (let row = 0; row < height; row++) {
+    let column = 0;
+    while (column < width) {
+      const key = keyOf(row * width + column);
+      let end = column + 1;
+      while (end < width && keyOf(row * width + end) === key) end++;
+      if (key !== null) {
+        if (!runs.has(key)) runs.set(key, []);
+        runs.get(key).push([left + column, top + row, end - column]);
+      }
+      column = end;
+    }
+  }
+  return runs;
+}
+
+// A picture of drawBallModel as SVG, moved by (dx, dy): a path of runs for each color, then each iris as a circle
+// clipped to the pixels of its eye it shows on, its clip named `${clipId}-${eye}`. With lookAtUser each iris lies on
+// its eye's center, where the prepared pictures' gaze control puts it.
+export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", lookAtUser = false} = {}) {
+  const {bounds, width, height, data} = picture, left = bounds[0] + dx, top = bounds[1] + dy;
+  const colors = pictureRuns(width, height, left, top, pixel => data[pixel * 4 + 3] ?
+    data[pixel * 4] << 16 | data[pixel * 4 + 1] << 8 | data[pixel * 4 + 2] : null);
+  let markup = "";
+  for (const [color, runs] of colors) {
+    markup += `<path fill="#${color.toString(16).padStart(6, "0")}" d="${runPath(runs)}"/>`;
+  }
+  for (const iris of picture.irises) {
+    const id = `${clipId}-${iris.eye}`, [x, y] = lookAtUser ? [iris.eyeX, iris.eyeY] : [iris.x, iris.y];
+    const clip = pictureRuns(width, height, left, top, pixel => iris.clip[pixel] ? 1 : null).get(1) ?? [];
+    markup += `<clipPath id="${id}"><path d="${runPath(clip)}"/></clipPath><circle data-iris="${iris.iris}" ` +
+      `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" r="${iris.radius}" ` +
+      `fill="${iris.color}" clip-path="url(#${id})"/>`;
+  }
+  return markup;
+}
+
+// The depth-order state of a fresh baby: InitAddedBallz gives group 0 the level 100, every other group an added ball
+// names 0 and the rest -1, so that the sort takes the base balls and the added balls up to the last of group 0
+// (VA 0x4840b9, MorphAddedBallz VA 0x48488c).
+export function babyDepthOrder(form) {
+  const groups = form.addedGroups;
+  const groupActivity = Array.from({length: 16}, (_, group) => group === 0 ? 100 : groups.includes(group) ? 0 : -1);
+  return updateNativeDepthOrderGroups(createNativeDepthOrderState(form.baseBallCount, form.balls.length),
+                                      {groupActivity, addedGroups: groups, headBalls: []});
+}
+
+// One frame of the baby's form as a model to draw, turned by `yaw`, the rotation fudger's value in 256ths of a turn.
+function babyFrameModel(form, number, yaw) {
+  const entry = form.frames[number];
+  if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
+  const balls = entry.diameters ? form.balls.map((ball, index) => ({...ball, diameter: entry.diameters[index]}))
+    : form.balls;
+  return {...form, frame: entry.frame, balls, yaw};
+}
+
+// One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
+// it left, or on a fresh baby's, turned by `yaw`.
+export function drawBabyFrame(form, number, depthOrder = null, yaw = 0) {
+  return drawBallModel(babyFrameModel(form, number, yaw), depthOrder ?? babyDepthOrder(form));
+}
+
+// The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
+// tools/babyz/pose_preview.py entry_pose_view writes it for a prepared group: the drawn balls deepest first from ball
+// order as [ball, x, y, half-width], the center of their frame rectangle, which is their squares widened by five
+// pixels, and the point of each ball `ballPoints` names by its attribute, or the points of a list of balls separated by
+// spaces, as the paws' (babyz/autonomous-play.md#the-crawl). The landing ball's attribute comes with the rectangle's
+// height.
+export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
+  const model = babyFrameModel(form, number, yaw), [cx, cy] = form.origin;
+  const {points, halves} = projectBallModel(model);
+  const order = stepNativeDepthOrder(createNativeDepthOrder(model.balls.length),
+                                     {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1],
+                                      mouthBalls: [-1, -1, -1, -1], threshold: 0});
+  const drawn = order.filter(index => model.balls[index].shown && halves[index] > 0);
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  for (const index of drawn) {
+    const [x, y] = points[index], half = halves[index];
+    [left, top] = [Math.min(left, x - half), Math.min(top, y - half)];
+    [right, bottom] = [Math.max(right, x + half), Math.max(bottom, y + half)];
+  }
+  [left, top, right, bottom] = [left - 5, top - 5, right + 5, bottom + 5];
+  const attributes = {
+    "data-hit-balls": JSON.stringify(drawn.map(index => [index, points[index][0] - cx, points[index][1] - cy,
+                                                         halves[index]])),
+    "data-hold-center": `${Math.trunc((left + right) / 2) - cx},${Math.trunc((top + bottom) / 2) - cy}`};
+  for (const [name, ball] of Object.entries(ballPoints)) {
+    attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
+    if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
+  }
+  return attributes;
+}
+
+// How far the model origin moves on the screen when the baby's turn changes from `fromYaw` to `toYaw` after frame
+// `number`, and frame `next` follows it. XBallz::MoveFrameRect moves the sprite's rectangle by the change in the
+// frame's projected top-left, and works the frame before out again at the new frame's turn and after-tilt
+// (VA 0x485102), so the rectangle keeps the top-left the frame before had at its own turn and tilt. A page that draws
+// every frame about the model origin moves that origin by the difference of the frame before's top-left at the two.
+export function turnShift(form, number, fromYaw, toYaw, next = number) {
+  if (fromYaw === toYaw && next === number) return [0, 0];
+  const before = projectBallModel(babyFrameModel(form, number, fromYaw)).bounds;
+  const tilt = afterTilt(babyFrameModel(form, next, toYaw));
+  const after = projectBallModel({...babyFrameModel(form, number, toYaw), tilt}).bounds;
+  return [before[0] - after[0], before[1] - after[1]];
+}
+
+// Makes the groups of the live frames the pose view leaves to the page, `form.groups` as [id, frame number, data],
+// beside the first entry frame's group: each with its data, the data worked out from its frame's ball points and the
+// frame's number. The playback finds them by their ids as it finds the prepared groups.
+function makeLiveGroups(doc, form) {
+  const parent = doc.getElementById("entry-reference-0")?.parentNode;
+  if (!parent || !form.groups) return;
+  const computed = new Map();
+  for (const [id, number, data] of form.groups) {
+    if (!computed.has(number)) computed.set(number, liveFrameAttributes(form, number, form.ballPoints));
+    const group = doc.createElementNS(SVG, "g");
+    group.setAttribute("id", id);
+    for (const [name, value] of Object.entries({...computed.get(number), ...data})) group.setAttribute(name, value);
+    group.setAttribute("data-live-frame", String(number));
+    parent.append(group);
+  }
+}
+
+// Draws the page's dolls, makes the live frames' groups the pose view leaves out and follows the places that show the
+// baby, a room page's #room-entry-pose and the house page's rooms: when one is given a frame the page draws live, the
+// frame is drawn there on the depth order of the last frame it showed, at the turn of the place's data-turn, the
+// rotation fudger's value that the playback gives the baby (babyz/autonomous-play.md#turning-back-into-the-room). A
+// frame drawn at a turn carries the data its balls give at that turn. A frame the page shows prepared ends that order:
+// the next live frame starts from ball order, as the prepared frames are drawn. The module runs before the playback's,
+// which finds every group in place when it starts. The playback sends babyz-baby-frame, whose listener runs at once,
+// when it shows a frame of its script queue: the module draws it then, so that the playback reads the frame's data at
+// its turn, and answers in the event's detail how far a new turn moves the model origin (turnShift). An event whose
+// detail names a group to `read` draws nothing: the module works that group's data out at the place's turn, for a
+// frame the playback reads for an alignment only (babyz/autonomous-play.md#the-script-queue).
+export function bindLiveModels(doc) {
+  const dolls = doc.getElementById("live-dolls");
+  if (dolls) {
+    const {palette, models} = JSON.parse(dolls.textContent);
+    for (const group of doc.querySelectorAll("[data-live-model]")) {
+      group.innerHTML = pictureMarkup(drawBallModel({...models[group.dataset.liveModel], palette}));
+    }
+  }
+  const data = doc.getElementById("baby-live");
+  if (!data) return;
+  const form = JSON.parse(data.textContent), [x, y] = form.origin;
+  makeLiveGroups(doc, form);
+  const gaze = doc.getElementById("pose-gaze"), shown = new Map();
+  // The turn each group's data from the balls was last worked out at, 0 as makeLiveGroups writes it.
+  const written = new WeakMap();
+  const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
+                                                            lookAtUser: Boolean(gaze?.checked)});
+  function write(group, turn) {
+    // The data of a live group from its frame's balls at a turn.
+    if ((written.get(group) ?? 0) === turn) return;
+    const attributes = liveFrameAttributes(form, group.dataset.liveFrame, form.ballPoints, turn);
+    for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
+    written.set(group, turn);
+  }
+  function show(place) {
+    const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
+    const last = shown.get(place);
+    if (last?.id === id && last.turn === turn) return last;
+    const group = doc.getElementById(id), number = group?.dataset.liveFrame;
+    if (number === undefined) {
+      // A prepared frame exists at turn 0 only.
+      const frame = {id, picture: null, turn: 0};
+      shown.set(place, frame);
+      return frame;
+    }
+    write(group, turn);
+    const frame = {id, group, number, turn, picture: drawBabyFrame(form, number, last?.picture?.depthOrder, turn)};
+    group.innerHTML = markup(frame);
+    shown.set(place, frame);
+    return frame;
+  }
+  doc.addEventListener("babyz-baby-frame", event => {
+    // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), so a new turn
+    // moves the model origin by turnShift. The frame before a prepared frame lies at turn 0.
+    const {place, read} = event.detail;
+    if (read !== undefined) {
+      const group = doc.getElementById(read);
+      if (group?.dataset.liveFrame !== undefined) write(group, Number(place.getAttribute("data-turn") ?? 0));
+      return;
+    }
+    const last = shown.get(place), now = show(place);
+    if (last?.number !== undefined && last.turn !== now.turn) {
+      event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number);
+    }
+  });
+  // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.
+  const observer = new MutationObserver(records => records.forEach(record => show(record.target)));
+  for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
+    observer.observe(place, {attributeFilter: ["href"]});
+    show(place);
+  }
+  gaze?.addEventListener("change", () => {
+    for (const frame of shown.values()) if (frame.picture) frame.group.innerHTML = markup(frame);
+  });
+}
+
+if (typeof document !== "undefined") bindLiveModels(document);

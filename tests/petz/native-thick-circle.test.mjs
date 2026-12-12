@@ -7,7 +7,7 @@ import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js
 import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
 import {createNativeThickCircle} from '../../web/petz/native-thick-circle.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
-import {NativeFuzzLookup} from '../../web/petz/ball-surface.js';
+import {NativeFuzzLookup} from '../../web/shared/ball-surface.js';
 function fixture(width=160,height=150){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),platform=createBrowserSurfacePlatform(heap);
  const alloc=n=>heap.hostServices.allocateNativePetConstruction(n),info=alloc(1064);info.fill(0);const header=new DataView(info.buffer,info.byteOffset,info.length);header.setUint32(0,40,true);header.setUint16(12,1,true);

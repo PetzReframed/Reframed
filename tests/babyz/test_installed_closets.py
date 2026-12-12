@@ -184,14 +184,22 @@ class InstalledClosetTests(unittest.TestCase):
             with self.subTest(module=name, rva=hex(rva)):
                 module = PeFile(self.game / "Resource/Toyz" / f"{name}.toy")
                 self.assertEqual(self.code(module, rva, len(expected) // 2).hex(), expected)
-        # The Playroom's closet keeps every toy the pages carry, over its EntireArea frame, and the food closet the
-        # Spoon. The Nursery's bookshelf and the Attic's closet keep none of them.
+        # The Playroom's closet keeps every toy the pages carry from it, over its EntireArea frame, the food closet the
+        # Spoon and the Attic's closet the two pillows, the three picture frames, the Watering Can and the three seed
+        # boxes (babyz/toys.md#the-white-and-blue-pillow, babyz/toys.md#the-yellow-red-and-blue-picture-frame,
+        # babyz/toys.md#the-watering-can, babyz/toys.md#the-seed-boxes-and-their-seeds). The Nursery's bookshelf keeps
+        # none of them.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
-                 ' data-keeps="catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,plane,rattle,star-ball,train" '
+                 ' data-keeps="block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,'
+                 'plane,rattle,star-ball,toy-car,train" '
                  'data-drop="411,0,697,352"'),
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
-                ("nursery-bookshelf", TOY_KINDS, ""), ("attic-closet", TOY_KINDS, "")):
+                ("nursery-bookshelf", TOY_KINDS, ""),
+                ("attic-closet", TOY_KINDS,
+                 ' data-keeps="blue-picture-frame,blue-pillow,daisy-seeds,red-picture-frame,rose-seeds,tulip-seeds,'
+                 'watering-can,white-pillow,yellow-picture-frame" '
+                 'data-drop="166,147,321,391"')):
             with self.subTest(closet=key):
                 closet = CLOSETS[key]
                 frames = frames_of(self.room(ROOMS[key]), closet.filmstrip)

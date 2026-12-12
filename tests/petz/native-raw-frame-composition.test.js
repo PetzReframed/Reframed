@@ -1,5 +1,5 @@
 import { createNativeRawFrameComposition } from "/petz/native-raw-frame-composition.js";
-import { rotateRawOffset } from "/petz/texture-orientation.js";
+import { rotateRawOffset } from "/shared/texture-orientation.js";
 import { decodeRawBallFrame } from "/petz/raw-frame-data.js";
 import { decodeRawFrameSizeChanges } from "/petz/raw-frame-size-data.js";
 

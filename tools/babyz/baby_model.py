@@ -1,0 +1,178 @@
+"""Convert the baby's frames to the form the shared ball renderer draws in the browser
+(web/babyz/ball-model-drawing.mjs, babyz/live-drawing.md).
+
+The form is the dolls' (tools/babyz/doll_model.py) with the faces of [Polygons] and the eye and iris pairs of [Eyes]:
+a frame's ball records after BabyModifyRawBallzData's moves and projections and the added balls' attachment, the LNZ
+fields the renderer reads and the palette. It holds what the prepared picture of the same frame draws
+(tools/babyz/pose_preview.py entry_pose_view): of the added balls only the untextured ones of group 0, and no texture,
+paint ball, tear or eyelid. baby_model converts the first frame of the baby's entry into the Nursery. live_frames
+converts the frames the pages draw live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
+number of base balls and each added ball's group for the depth order, and each frame's records by its number.
+
+Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable Nursery page draws live, the crawl's
+and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+
+from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
+                                eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
+from server.petz.textures import indexed_bitmap
+from tools.babyz.doll_model import model_ball, model_line
+from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, play_frames, spin_frames,
+                                        turned_frames, walk_frames)
+from tools.babyz.milk_materials import frame_angles
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.pose_lines import base_lines, base_polygons
+from tools.babyz.pose_preview import moved_pose_balls
+from tools.babyz.pose_tears import AFTER_TILT_BASE, attached_position, default_attachments
+
+
+def baby_form(module: PeFile, colors: list[str], poses: list[dict]) -> tuple[dict, list[dict]]:
+    """The fields the frames of `poses` share, in the palette `colors`, and each pose's frame: its ball records and,
+    where they differ from the first pose's, the balls' diameters."""
+    master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+    appearance = lnz_sections(module.get("LNZ", "CU"))
+    if not master.get("default scales"):
+        raise AssetError("BABYMASTER does not declare reference scales")
+    materials = [numbers(row) for row in appearance.get("ballz info", [])]
+    count = len(materials)
+    omitted = {int(numbers(row)[0]) for row in master.get("omissions", [])}
+    added = appearance.get("add ball", [])
+    moves = move_specs(appearance if "move" in appearance else master, count)
+    projections = project_ball_specs(appearance if "project ball" in appearance else master, count + len(added))
+    attachments = {ball.index: ball for ball in default_attachments(appearance, count, colors)}
+    if any(ball.size_reference >= 0 for ball in attachments.values()):
+        raise AssetError("A CU added ball that takes its size from another ball is not converted")
+    # Each added ball's group, whose level decides whether the depth order sorts it (InitAddedBallz, VA 0x4840b9).
+    groups = []
+    for row in added:
+        fields = numbers(row)
+        if len(fields) < 13 or not fields[12].is_integer() or not 0 <= fields[12] < 16:
+            raise AssetError("A CU added ball names no group from 0 to 15")
+        groups.append(int(fields[12]))
+    balls, frames = None, []
+    for pose in poses:
+        if count != len(pose["balls"]):
+            raise AssetError("CU base-ball count differs from the baby entry pose")
+        moved = moved_pose_balls(pose["balls"], moves, projections)
+        # A frame's size changes add to the ball's size and its [Ballz Info] difference (DoDynamicBallSizeMods).
+        changes = {change["ball"]: change["delta"] for change in pose["sizeChanges"]}
+        pose_balls, frame = [], []
+        for index, (ball, row) in enumerate(zip(moved, materials)):
+            fill, edge, _, fuzz, outline, difference, _, _ = map(int, row)
+            pose_balls.append(model_ball(ball["size"] + difference + changes.get(index, 0), index not in omitted, fill,
+                                         outline, edge, fuzz))
+            frame.append([*ball["position"], *frame_angles(ball["words"])])
+        for index in range(count, count + len(added)):
+            ball = attachments.get(index)
+            if ball is None:
+                # InitAddedBallz clears the balls of the other groups until they are morphed (VA 0x4840b9), and the
+                # prepared pictures leave out a textured ball of group 0. Neither has a position.
+                pose_balls.append(model_ball(0, False, -1, -1, -1, 0))
+                frame.append(None)
+                continue
+            fields = numbers(added[index - count])
+            parent = moved[ball.parent]
+            pose_balls.append(model_ball(ball.diameter, index not in omitted, int(fields[4]), ball.outline,
+                                         int(fields[5]), ball.fuzz))
+            # An added ball takes its parent's record and adds its offset turned by the parent's angles.
+            frame.append([*attached_position(parent, ball.offset), *frame_angles(parent["words"])])
+        balls = balls or pose_balls
+        diameters = [ball["diameter"] for ball in pose_balls]
+        frames.append({"frame": frame} if diameters == [ball["diameter"] for ball in balls]
+                      else {"frame": frame, "diameters": diameters})
+    rows = base_lines(appearance, max([count, *(index + 1 for index in attachments)]))
+    before = master.get("draw linez before ballz", [])
+    if rows and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
+        raise AssetError("Missing or invalid BABYMASTER line draw order")
+    lines = []
+    for row in rows:
+        # The shared draw order puts a line before the first of its balls (mode 0) or after the last (mode 1), and
+        # mode -1 takes [Draw Linez Before Ballz].
+        if row.mode > 1:
+            raise AssetError(f"CU line draw mode {row.mode} is not converted")
+        line = model_line(row.start, row.end, row.fill, row.left, row.right, row.start_percent, row.end_percent,
+                          row.outline, row.fuzz)
+        if line is not None:
+            lines.append({**line, "mode": row.mode})
+    # A face keeps its corners and its palette index. base_polygons refuses a face material the prepared pictures do
+    # not draw and leaves out a face with an added ball for a corner, as they do.
+    base_polygons(appearance, count, colors)
+    polygons = [{"vertices": corners, "fill": fill}
+                for *corners, fill in (list(map(int, numbers(row)[:5])) for row in appearance.get("polygons", []))
+                if max(corners) < count]
+    eyes = []
+    if "eyes" in appearance or "eyes" in master:
+        specs = eye_specs(master, appearance, [{"colorIndex": int(row[0])} for row in materials], colors)
+        eyes = [{"eye": specs[side]["ball"], "iris": specs[side]["iris"]} for side in ("right", "left")]
+    # The after-tilt's facer is key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
+    # VA 0x486fa7). The renderer reads its frame angles from each frame.
+    facer = _key_ball_references(master, appearance, count, (12,), "after-tilt facer")[0]
+    return {"name": "CU", "palette": list(colors), "roll": 0,
+            "actorTilt": {"base": AFTER_TILT_BASE, "referenceBall": facer}, "scales": default_scale_specs(master),
+            "drawSmallBalls": draw_small_balls(master), "drawLinesBeforeBalls": bool(rows and numbers(before[0])[0]),
+            "balls": balls or [], "lines": lines, "paintBalls": [], "textures": [], "polygons": polygons, "eyes": eyes,
+            "baseBallCount": count, "addedGroups": groups}, frames
+
+
+def baby_model(game_dir: Path, colors: list[str]) -> dict:
+    """The converted form of the first frame of the baby's entry into the Nursery, in the palette `colors`."""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    # The Nursery page enters the baby as adopted index 0 with load type 0, whose entry is the sitting action 2, and
+    # shows the action's first variant (babyz/poses-and-saves.md).
+    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
+    candidate = entry["candidates"][0]
+    form, (first,) = baby_form(module, colors, candidate["poses"][:1])
+    return {**form, "entry": {"action": entry["action"], "frame": candidate["frames"][0]}, "frame": first["frame"]}
+
+
+def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: bool = False) -> dict:
+    """The form of the frames the pages draw live, in the palette `colors`: those of the first script of the sitting
+    action 2, which a fresh baby enters with and the idle goal, the babble and the crib's sitting group play again. The
+    baby's master script holds the action for every load type. With `crawl` they include the frames of the idle goal's
+    crawl, the transitions to state 5 and back and the scripts of action 15 (babyz/autonomous-play.md#the-crawl),
+    those the baby idles with at another turn (TURNED_GROUPS, babyz/autonomous-play.md#turning-back-into-the-room) and
+    those of the spins that turn it in place, actions 363 and 364 (babyz/autonomous-play.md#turning-in-place), and
+    those of the walk toward a toy, action 432 and the transitions to its state 26 and back
+    (babyz/autonomous-play.md#walking-toward-a-toy), and those of the pick-up and the swat that follow the walk
+    (babyz/toys.md#playing-with-the-toy)."""
+    entry = entry_animation(module, executable, 0, 0, pose_variant=0)
+    candidate = entry["candidates"][0]
+    numbers, poses = list(candidate["frames"]), list(candidate["poses"])
+    crawling = crawl_frames(module, executable) if crawl else []
+    if crawling:
+        turned = turned_frames(module, executable)
+        spins = spin_frames(module, executable)
+        walk = walk_frames(module, executable) if spins else []
+        play = play_frames(module, executable) if walk else []
+        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play])
+                 if number not in numbers]
+        numbers += added
+        poses += frame_poses(module, added)
+    form, frames = baby_form(module, colors, poses)
+    return {**form, "frames": {str(number): frame for number, frame in zip(numbers, frames)}}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Write the baby's frames the pages draw live, converted in the "
+                                                 "Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs")
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
+    args = parser.parse_args()
+    if not args.game_dir:
+        parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
+    try:
+        module = PeFile(args.game_dir / "Resource/BabyzRez.dll")
+        colors = indexed_bitmap(PeFile(args.game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        # A Nursery page that holds the crawl draws the crawl's frames and those the turned baby idles with live too.
+        form = live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors, crawl=True)
+    except (OSError, AssetError) as exc:
+        parser.exit(1, f"{exc}\n")
+    args.output.write_text(json.dumps(form, separators=(",", ":")), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

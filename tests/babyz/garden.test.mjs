@@ -1,0 +1,388 @@
+// The Back Yard's gardening toys (web/babyz/intercom.mjs, babyz/toys.md#the-watering-can,
+// babyz/toys.md#the-seed-boxes-and-their-seeds): the Watering Can pours while the hand holds it over the baby or a toy
+// and ends its pour once nothing lies under its water, a seed box gives the hand a seed at a press on its top and takes
+// back one that has not sprouted, and a seed sprouts on the room's ground, grows through its stages, lets the hand take
+// it only in bloom and stays a picked plant from then on.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {SEED_STAGES, bindNurseryToy, bloomGroup, inRegion, seedWait} from "../../web/babyz/intercom.mjs";
+
+const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 0, clientY: 0};
+const ROOM = {room: "Back Yard"};
+// One frame of each group of the hand, and two of each of the can's pours.
+const CAN = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["PourA", 2], ["PourB", 2], ["PourC", 2]];
+const BOX = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1]];
+// A seed's groups and a picked plant's, two frames of each stage of each variety and one of each bloom.
+const SEED = [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["RestingB", 1], ["GrabbedB", 1], ["DroppedB", 1],
+              ...Array.from("ABC").flatMap(variety => Array.from("BCDEF", stage => ["Used" + variety + stage, 2])),
+              ...Array.from("ABC", variety => ["Bloom" + variety + "A", 1])];
+const SEED_ID = "back-yard-tulip-seed-closet-1";
+const SEED_KEY = "babyz:Back Yard:toy:" + SEED_ID;
+
+function element(attributes = {}) {
+  return {attributes, getAttribute: key => attributes[key] ?? null,
+          setAttribute: (key, value) => { attributes[key] = String(value); },
+          removeAttribute: key => { delete attributes[key]; }};
+}
+
+// A 256 by 240 room whose floor starts at row 90, with sandy ground under (192, 64)-(256, 128) and quiet ground
+// elsewhere. Every frame of a toy is 36 pixels square at its own origin. A toy's view clones with the attributes its
+// frames have by then. An event a toy raises runs the toy's own listener and bubbles to the room's scene. `sounds`
+// takes the events but the can's question to the room's toys. With `baby` the room shows a baby whose frame has one
+// ball of radius 20 at (200, 100): its draw rectangle, its balls plus 5 pixels, is (175, 75)-(225, 125). `ground` are
+// the rectangles a seed sprouts on.
+function garden(sounds, {ground = null, baby = false} = {}) {
+  const toys = [], heard = {};
+  const pose = baby ? element({href: "#entry-reference-3", transform: "translate(200 100)"}) : null;
+  const babyFrame = {dataset: {hitBalls: "[[0,0,0,20]]"}};
+  const doc = {addEventListener() {},
+               getElementById: id => id === "entry-reference-3" ? babyFrame : toys.find(toy => toy.id === id) ?? null};
+  const surface = {dataset: {floorCell: "64", roomFloors: "90,90,90,90", roomMaterials: "dddd,ddd1,dddd,dddd"}};
+  const scene = {
+    dataset: ground ? {seedGround: ground} : {},
+    addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+    querySelector(selector) {
+      if (selector === "[data-room-floors]") return surface;
+      if (selector === "#room-entry-pose") return pose;
+      const [, kind] = /^\.movable-toy \[data-toy-kind="([\w-]+)"\]$/.exec(selector) ?? [];
+      return toys.find(toy => toy.dataset.toyKind === kind) ?? null;
+    },
+    querySelectorAll(selector) {
+      const [, kind] = /data-toy-kind="([\w-]+)"/.exec(selector) ?? [];
+      return toys.filter(toy => toy.dataset.toyKind === kind && !toy.id.includes("-closet-"));
+    },
+  };
+  function made(id, kind, groups, at = [0, 0]) {
+    const frames = groups.flatMap(([group, count]) => Array.from({length: count}, (_, index) => ({
+      name: group + " " + index,
+      ...element({"data-toy-frame": group, x: "0", y: "0", width: "36", height: "36",
+                  ...(group === groups[0][0] ? {} : {display: "none"})})})));
+    const listeners = {};
+    const toy = {
+      ...element({transform: `translate(${at[0]} ${at[1]})`}), id, dataset: {toyKind: kind, ...ROOM}, frames, listeners,
+      ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      addEventListener(type, fn) { listeners[type] = fn; },
+      dispatchEvent(event) {
+        if (event.type !== "babyz-toy-pour") sounds.push(event.type);
+        listeners[event.type]?.(event);
+        for (const fn of heard[event.type] ?? []) fn(event);
+      },
+      querySelectorAll(selector) {
+        const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
+        return frames.filter(({attributes}) => key in attributes && (value === undefined || attributes[key] === value));
+      },
+    };
+    toy.ownerSVGElement = {
+      ...element(), viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+      createSVGPoint: () => ({matrixTransform() { return this; }}),
+      querySelector: () => toy,
+      cloneNode() {
+        const copy = made(toy.id, kind, groups);
+        copy.frames.forEach(({attributes}, index) => {
+          for (const key of Object.keys(attributes)) delete attributes[key];
+          Object.assign(attributes, frames[index].attributes);
+        });
+        return copy.ownerSVGElement;
+      },
+      after(view) { toys.splice(toys.indexOf(toy) + 1, 0, view.querySelector()); },
+      remove() { toys.splice(toys.indexOf(toy), 1); },
+    };
+    return toy;
+  }
+  function add(id, kind, groups, at) {
+    const toy = made(id, kind, groups, at);
+    toys.push(toy);
+    return toy;
+  }
+  return {doc, scene, pose, add};
+}
+
+// The room with a Tulip Seeds box at rest at (100, 100) and the hidden model of its seed.
+function yard(sounds, options) {
+  const page = garden(sounds, options);
+  const model = page.add("back-yard-tulip-seed", "tulip-seed", SEED);
+  model.ownerSVGElement.setAttribute("display", "none");
+  const box = page.add("back-yard-tulip-seeds", "tulip-seeds", BOX, [100, 100]);
+  return {page, model, box};
+}
+
+const shown = toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name);
+
+function clockWith(records, random) {
+  const timers = new Set(), hides = [];
+  const clock = {
+    Math: {random},
+    localStorage: {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value),
+                   removeItem: key => records.delete(key)},
+    addEventListener(type, fn) { if (type === "pagehide") hides.push(fn); },
+    setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  };
+  const advance = () => {
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  };
+  const run = updates => {
+    for (let update = 0; update < updates; update++) advance();
+  };
+  return {clock, advance, run, idle: () => timers.size === 0, pagehide: () => hides.forEach(fn => fn())};
+}
+
+const press = (toy, x, y) => toy.listeners.pointerdown({...HAND, clientX: x, clientY: y});
+const carry = (toy, x, y) => toy.listeners.pointermove({...HAND, clientX: x, clientY: y});
+// A slow release where the hand moved to: the release comes an update after the hand's last move there.
+function letGo(toy, x, y) {
+  carry(toy, x, y);
+  toy.listeners.pointerup({...HAND, clientX: x, clientY: y, timeStamp: 31});
+}
+
+test("a plant's groups, a seed's waits and the ground's rectangles follow the original's tables and draws", () => {
+  assert.equal(SEED_STAGES, 5);
+  assert.deepEqual([bloomGroup(0, 5), bloomGroup(1, 3), bloomGroup(2, 1), bloomGroup(0, 0), bloomGroup(2, 0)],
+                   ["UsedAF", "UsedBD", "UsedCB", "BloomAA", "BloomCA"]);
+  // A new seed waits 112 to 1007 updates, and a dropped seed and a plant's stage 896 to 1007.
+  assert.deepEqual([seedWait(() => 0, true), seedWait(range => range - 1, true)], [112, 1007]);
+  assert.deepEqual([seedWait(() => 0), seedWait(range => range - 1)], [896, 1007]);
+  // A rectangle holds neither its right nor its bottom edge.
+  const rects = [[0, 0, 10, 20], [30, 30, 40, 40]];
+  assert.deepEqual([[0, 0], [9, 19], [10, 19], [9, 20], [30, 39], [29, 30]].map(point => inRegion(point, rects)),
+                   [true, true, false, false, true, false]);
+  assert.equal(inRegion([5, 5], []), false);
+});
+
+test("the Watering Can pours while the hand holds it over the baby, and ends its pour once nothing is under it", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance, idle} = clockWith(records, () => 0);
+  const page = garden(sounds, {baby: true});
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(can, clock);
+  // The hand holds the can by (128, 90). At (100, 100) nothing lies under it, so its update pours nothing.
+  press(can, 228, 190);
+  assert.deepEqual([can.attributes.transform, shown(can)], ["translate(100 100)", ["GrabbedA 0"]]);
+  advance();
+  assert.deepEqual([sounds, shown(can)], [["babyz-watering-can-pickup"], ["GrabbedA 0"]]);
+  // The water falls on the left quarter of the can's lower half. At (166, 80) that part, (166, 98)-(175, 116), ends
+  // on the baby's left edge, which starts no pour. One pixel further it overlaps the baby: PourA and the water's loop.
+  carry(can, 294, 170);
+  advance();
+  assert.deepEqual([sounds.length, shown(can)], [1, ["GrabbedA 0"]]);
+  carry(can, 295, 170);
+  advance();
+  assert.deepEqual([sounds, shown(can)],
+                   [["babyz-watering-can-pickup", "babyz-watering-can-pour"], ["PourA 0"]]);
+  // PourA shows its frames, one in each update, and each update with no frame to come pushes PourB.
+  const frames = [];
+  for (let update = 0; update < 4; update++) {
+    advance();
+    frames.push(...shown(can));
+  }
+  assert.deepEqual(frames, ["PourA 1", "PourB 0", "PourB 1", "PourB 0"]);
+  // While it pours, the water falls on the left half: at (158, 80) the part (158, 98)-(176, 116) still overlaps the
+  // baby, which the quarter would not.
+  carry(can, 286, 170);
+  advance();
+  advance();
+  assert.deepEqual([sounds.length, shown(can)], [2, ["PourB 0"]]);
+  // At (157, 80) nothing lies under the water. The frames to come still show, and then the pour ends: PourC, the loop
+  // stops and the last of the water plays.
+  carry(can, 285, 170);
+  advance();
+  assert.deepEqual([sounds.length, shown(can)], [2, ["PourB 1"]]);
+  advance();
+  assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour-end", 3, ["PourC 0"]]);
+  advance();
+  advance();
+  assert.deepEqual([sounds.length, shown(can)], [3, ["PourC 1"]]);
+  // A baby out of sight starts no pour, and one in sight again does.
+  page.pose.setAttribute("display", "none");
+  carry(can, 295, 170);
+  advance();
+  assert.deepEqual([sounds.length, shown(can)], [3, ["PourC 1"]]);
+  page.pose.removeAttribute("display");
+  advance();
+  assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour", 4, ["PourA 0"]]);
+  // A can let go while it pours ends its pour, and rests where it was let go with the friction and bounce it drew.
+  letGo(can, 295, 170);
+  advance();
+  advance();
+  assert.deepEqual(sounds, ["pickup", "pour", "pour-end", "pour", "pour-end", "drop"].map(
+    event => "babyz-watering-can-" + event));
+  assert.deepEqual([shown(can), idle()], [["RestingA 0"], true]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-watering-can")),
+                   {rect: [167, 80, 203, 116], friction: 28, elasticity: 15});
+});
+
+test("the Watering Can pours over a toy of the room that its water overlaps, edges apart", () => {
+  const sounds = [];
+  const {clock, advance} = clockWith(new Map(), () => 0);
+  const page = garden(sounds);
+  const box = page.add("back-yard-tulip-seeds", "tulip-seeds", BOX, [100, 100]);
+  const can = page.add("back-yard-watering-can", "watering-can", CAN);
+  bindNurseryToy(box, clock);
+  bindNurseryToy(can, clock);
+  // At (91, 90) the water's part, (91, 108)-(100, 126), ends on the left edge of the box, (100, 100)-(136, 136).
+  press(can, 219, 180);
+  advance();
+  assert.deepEqual([sounds, shown(can)], [["babyz-watering-can-pickup"], ["GrabbedA 0"]]);
+  carry(can, 220, 180);
+  advance();
+  assert.deepEqual([sounds.at(-1), shown(can)], ["babyz-watering-can-pour", ["PourA 0"]]);
+  // A toy out of sight, as the model of a closet's copies is, lies under no water.
+  box.ownerSVGElement.setAttribute("display", "none");
+  advance();
+  advance();
+  assert.deepEqual([sounds.at(-1), sounds.length, shown(can)], ["babyz-watering-can-pour-end", 3, ["PourC 0"]]);
+});
+
+test("a seed box gives a seed from its top, the seed grows on the ground, and only its bloom is picked", () => {
+  const records = new Map(), sounds = [], draws = [];
+  const {clock, advance, run, idle} = clockWith(records, () => (draws.shift() ?? 0) / 32768);
+  const {page, model, box} = yard(sounds, {ground: "150,100,256,240"});
+  bindNurseryToy(model, clock);
+  bindNurseryToy(box, clock);
+  // The box's band is the top 20 rows of (100, 100)-(136, 136). A press on its last row gives the hand a new seed,
+  // which draws its variety, (4 >> 2) % 3 = 1, B, then its wait, its size, its friction and its bounce. The box makes
+  // the next seed without a sound.
+  draws.push(4);
+  press(box, 110, 119);
+  const seed = page.doc.getElementById(SEED_ID);
+  assert.deepEqual([page.scene.dataset.heldToy, seed.attributes.transform, seed.dataset.toySize, shown(seed),
+                    box.attributes.transform],
+                   [SEED_ID, "translate(-18 29)", "10", ["GrabbedA 0"], "translate(100 100)"]);
+  assert.deepEqual(sounds, ["babyz-closet-grab", "babyz-tulip-seed-pickup"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toys")), {away: [], copies: [SEED_ID]});
+  // Let go slowly at (190, 100), away from the box, the seed stays in the room: the ground's contact under its draw
+  // point, (208, 118), and its own drop. The drop draws its wait again, 896 updates.
+  sounds.length = 0;
+  letGo(seed, 318, 190);
+  assert.deepEqual(sounds, ["babyz-seed-drop", "babyz-surface-sandy", "babyz-tulip-seed-drop"]);
+  const kept = {rect: [190, 100, 226, 136], friction: 28, elasticity: 15, size: 10, variety: 1};
+  assert.deepEqual(JSON.parse(records.get(SEED_KEY)), {...kept, phase: "seed", stage: 5, wait: 896});
+  // Its draw point lies on the ground, so the update that ends the wait makes it a plant at stage 5, which shows the
+  // frames of UsedBF, one in each update, and counts its own first wait down once.
+  run(895);
+  assert.deepEqual(shown(seed), ["RestingA 0"]);
+  advance();
+  assert.deepEqual(shown(seed), ["UsedBF 0"]);
+  // The hand takes no plant that still grows.
+  press(seed, 200, 110);
+  assert.equal(page.scene.dataset.heldToy, undefined);
+  // Each wait of 896 updates steps the plant one stage toward its bloom, and it keeps the last frame of each stage.
+  let last = "UsedBF";
+  for (const [index, group] of ["UsedBE", "UsedBD", "UsedBC", "UsedBB", "BloomBA"].entries()) {
+    run(index ? 895 : 894);
+    assert.deepEqual(shown(seed), [last + " 1"]);
+    advance();
+    assert.deepEqual(shown(seed), [group + " 0"]);
+    last = group;
+  }
+  // A plant in bloom waits for nothing more.
+  assert.equal(idle(), true);
+  assert.deepEqual(JSON.parse(records.get(SEED_KEY)), {...kept, phase: "live", stage: 0, wait: 896});
+  // The hand takes the bloom, which shows a picked plant's groups from then on. No box takes it: let go slowly with
+  // its draw point, (118, 110), in the box's band, it stays in the room.
+  sounds.length = 0;
+  press(seed, 318, 190);
+  assert.deepEqual([page.scene.dataset.heldToy, shown(seed)], [SEED_ID, ["GrabbedB 0"]]);
+  letGo(seed, 228, 182);
+  advance();
+  advance();
+  assert.deepEqual(sounds, ["babyz-tulip-seed-pickup", "babyz-tulip-seed-drop"]);
+  assert.deepEqual([page.doc.getElementById(SEED_ID), shown(seed), idle()], [seed, ["RestingB 0"], true]);
+  assert.deepEqual(JSON.parse(records.get(SEED_KEY)),
+                   {...kept, rect: [100, 92, 136, 128], phase: "dead", stage: 0, wait: 896});
+  // A seed that has not sprouted goes back inside: let go slowly there, the box deletes it, and the room keeps neither
+  // the copy nor its place.
+  sounds.length = 0;
+  press(box, 135, 100);
+  const second = page.doc.getElementById("back-yard-tulip-seed-closet-2");
+  letGo(second, 228, 182);
+  assert.deepEqual(sounds, ["babyz-closet-grab", "babyz-tulip-seed-pickup", "babyz-seed-drop",
+                            "babyz-tulip-seed-drop"]);
+  assert.deepEqual([page.doc.getElementById("back-yard-tulip-seed-closet-2"), idle(),
+                    records.has("babyz:Back Yard:toy:back-yard-tulip-seed-closet-2")], [null, true, false]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toys")), {away: [], copies: [SEED_ID]});
+});
+
+test("a press on a seed box below its top lifts the box with the friction and bounce it drew", () => {
+  const records = new Map(), sounds = [], draws = [];
+  const {clock} = clockWith(records, () => (draws.shift() ?? 0) / 32768);
+  const {page, model, box} = yard(sounds);
+  bindNurseryToy(model, clock);
+  // The box draws its friction, 28 + (4 >> 2) % 5, and its bounce, 5 + (8 >> 2) % 11.
+  draws.push(4, 8);
+  bindNurseryToy(box, clock);
+  press(box, 110, 120);
+  assert.deepEqual([page.scene.dataset.heldToy, box.attributes.transform],
+                   ["back-yard-tulip-seeds", "translate(-18 30)"]);
+  letGo(box, 228, 190);
+  // A box is no seed: no box is asked to take it.
+  assert.deepEqual(sounds, ["babyz-tulip-seeds-pickup", "babyz-tulip-seeds-drop"]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Back Yard:toy:back-yard-tulip-seeds")),
+                   {rect: [100, 100, 136, 136], friction: 29, elasticity: 7});
+});
+
+test("a seed waits off the ground until it is dropped on it, and never grows in a room without ground", () => {
+  const sounds = [];
+  const {clock, advance, run, idle} = clockWith(new Map(), () => 0);
+  const {page, model, box} = yard(sounds, {ground: "150,100,256,240"});
+  bindNurseryToy(model, clock);
+  bindNurseryToy(box, clock);
+  press(box, 110, 100);
+  const seed = page.doc.getElementById(SEED_ID);
+  // At (100, 150) its draw point, (118, 168), lies left of the ground, so the seed stays a seed when its wait ends.
+  letGo(seed, 228, 240);
+  run(1000);
+  assert.deepEqual(shown(seed), ["RestingA 0"]);
+  // Dropped on the ground it waits again, and then sprouts as variety A.
+  press(seed, 228, 240);
+  letGo(seed, 318, 190);
+  run(895);
+  assert.deepEqual(shown(seed), ["RestingA 0"]);
+  advance();
+  assert.deepEqual(shown(seed), ["UsedAF 0"]);
+  // A room that names no ground counts nothing for a seed.
+  const attic = yard([]);
+  const quiet = clockWith(new Map(), () => 0);
+  bindNurseryToy(attic.model, quiet.clock);
+  bindNurseryToy(attic.box, quiet.clock);
+  press(attic.box, 110, 100);
+  const other = attic.page.doc.getElementById(SEED_ID);
+  letGo(other, 318, 190);
+  quiet.run(2);
+  assert.deepEqual([shown(other), quiet.idle()], [["RestingA 0"], true]);
+  assert.equal(idle(), false);
+});
+
+test("a reload brings a plant back at the stage and the wait its record keeps", () => {
+  const records = new Map();
+  const record = {rect: [190, 100, 226, 136], friction: 30, elasticity: 20, size: 14, variety: 2, phase: "live",
+                  stage: 1, wait: 3};
+  records.set(SEED_KEY, JSON.stringify(record));
+  let drawn = 0;
+  const {clock, advance, run, idle, pagehide} = clockWith(records, () => { drawn++; return 0; });
+  const {page} = yard([], {ground: "150,100,256,240"});
+  const plant = page.add(SEED_ID, "tulip-seed", SEED);
+  bindNurseryToy(plant, clock);
+  // A kept plant draws nothing again and shows the last frame of its stage.
+  assert.deepEqual([drawn, plant.attributes.transform, plant.dataset.toySize, shown(plant)],
+                   [0, "translate(190 100)", "14", ["UsedCB 1"]]);
+  press(plant, 318, 190);
+  assert.equal(page.scene.dataset.heldToy, undefined);
+  run(2);
+  assert.deepEqual(shown(plant), ["UsedCB 1"]);
+  advance();
+  assert.deepEqual([shown(plant), drawn, idle()], [["BloomCA 0"], 1, true]);
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get(SEED_KEY)), {...record, stage: 0, wait: 896});
+  // A picked plant comes back as one, and waits for nothing.
+  records.set(SEED_KEY, JSON.stringify({...record, phase: "dead", stage: 0}));
+  const picked = clockWith(records, () => 0);
+  const again = yard([], {ground: "150,100,256,240"}).page.add(SEED_ID, "tulip-seed", SEED);
+  bindNurseryToy(again, picked.clock);
+  assert.deepEqual([shown(again), picked.idle()], [["RestingB 0"], true]);
+  // A record that keeps no wait a seed can have gives a new seed.
+  records.set(SEED_KEY, JSON.stringify({...record, wait: 5000}));
+  const fresh = yard([], {ground: "150,100,256,240"}).page.add(SEED_ID, "tulip-seed", SEED);
+  bindNurseryToy(fresh, clockWith(records, () => 0).clock);
+  assert.deepEqual(shown(fresh), ["RestingA 0"]);
+});

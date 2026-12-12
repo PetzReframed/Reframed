@@ -1,4 +1,5 @@
 import { NATIVE_DEFAULT_GOAL_CODES, NATIVE_DEFAULT_GOAL_LIBRARY_ID } from "./native-goals.js";
+import { NativeRandom, randomSample } from "../shared/native-random.js";
 
 const MAX_TOTAL = 0x7ffffffe;
 const MAX_CANDIDATES = 4096;
@@ -348,37 +349,7 @@ export function nativeTimerRandomSeed(milliseconds) {
   return Math.floor(milliseconds / 17) >>> 0;
 }
 
-export class NativeRandom {
-  #state;
-
-  constructor(seed) {
-    this.reseed(seed);
-  }
-
-  get state() {
-    return this.#state;
-  }
-
-  reseed(seed) {
-    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) {
-      throw new Error("Native random seeding requires an explicit unsigned 32-bit state.");
-    }
-    this.#state = seed >>> 0;
-  }
-
-  next() {
-    this.#state = (Math.imul(this.#state, 214013) + 2531011) >>> 0;
-    return (this.#state >>> 16) & 32767;
-  }
-}
-
-export function randomSample(nextRandom) {
-  const sample = nextRandom();
-  if (!Number.isInteger(sample) || sample < 0 || sample > 32767) {
-    throw new Error("Native MSVCRT rand sample must be an integer from 0 through 32767.");
-  }
-  return sample;
-}
+export { NativeRandom, randomSample };
 
 export function idleGoalFilter(age, searchContext, hasPrimaryTarget, hasSecondaryTarget) {
   if (!Number.isInteger(age) || age < 0 || age > 100 ||

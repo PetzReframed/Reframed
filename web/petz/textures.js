@@ -1,10 +1,10 @@
-import { sampleTexture } from "./texture-placement.js";
-import { rawOrientationTrace } from "./texture-orientation.js";
+import { sampleTexture } from "../shared/texture-placement.js";
+import { rawOrientationTrace } from "../shared/texture-orientation.js";
 import { BaseTexturePreview, bodyTextureRequests, prepareBodyModel, prepareNativeShading, prepareNativeDepthOrder } from "./texture-body.js";
 import { headAimTrace } from "./motion.js";
 import { eyelidExpressionTargets, eyelidPose, blinkTrace, eyelidAimTrace, irisAimTrace } from "./eyelids.js";
-import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT } from "./ball-surface.js";
-import { NativeLineFuzzLookup } from "./line-surface.js";
+import { NativeFuzzLookup, NATIVE_FUZZ_SAMPLE_COUNT } from "../shared/ball-surface.js";
+import { NativeLineFuzzLookup } from "../shared/line-surface.js";
 import { NATIVE_COLOR_STATE_BYTES, readNativeColorState, applyNativeColorState } from "./color-state.js";
 
 const breed = document.getElementById("breed");

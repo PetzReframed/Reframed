@@ -7,7 +7,7 @@ import {createNativeScreenSurface} from '../../web/petz/native-screen-surface.js
 import {createNativeSurfaceCircle} from '../../web/petz/native-surface-circle.js';
 import {createNativeFilledCircle} from '../../web/petz/native-filled-circle.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
-import {NativeFuzzLookup,rasterNativeBall} from '../../web/petz/ball-surface.js';
+import {NativeFuzzLookup,rasterNativeBall} from '../../web/shared/ball-surface.js';
 import {createNativeHighlightCircle} from '../../web/petz/native-highlight-circle.js';
 import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
 import {createNativeTextureImages,createNativeTextureDataStorage} from '../../web/petz/native-texture-images.js';
