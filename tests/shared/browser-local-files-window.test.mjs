@@ -460,3 +460,24 @@ test('Refresh and reopening the panel pick up folder changes made in another win
  assert.equal(open().category('notes').list().length,2);
  g.panel.close();
 });
+
+test('repeated navigation keys never double-click a folder or a file',async()=>{
+ let record=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ tree.category('notes').create('','First');
+ const activated=[];
+ const g=game({rows:ROWS(),options:{tree},hooks:()=>({pressed(entry,{twice}){if(twice)activated.push(entry.name);}})}),v=g.view;
+ await g.panel.open();
+ key(v.folder('notes'),'ArrowRight');
+ assert.equal(v.row('First').getAttribute('aria-selected'),'true');
+ key(g.doc.activeElement,'Home');key(g.doc.activeElement,'ArrowUp');
+ assert.deepEqual(v.names(),['First','b.txt','A.txt']);
+ key(g.doc.activeElement,'End');key(g.doc.activeElement,'ArrowDown');
+ v.row('A.txt').click();
+ assert.deepEqual(activated,[]);
+ v.row('A.txt').click();
+ assert.deepEqual(activated,['A.txt']);
+ key(v.row('A.txt'),'Home');key(g.doc.activeElement,'Enter');
+ assert.deepEqual(v.names(),[]);
+ g.panel.close();
+});
