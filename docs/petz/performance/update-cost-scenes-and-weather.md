@@ -594,12 +594,31 @@ The first comparison recorded both live runs before a separate Snow Globe
 pickup check failed. The repeat followed the same Globe's current bounds
 on each pickup attempt. That one-pet check delivered 20.00 TPS before the
 shake, 19.72 during snowfall and 20.02 after the last particle cleared.
-The eight-pet rain runs varied more between runs than between builds.
+The eight-pet rates varied more between runs than between builds.
 The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49064670717)
 matched gameplay but took longer in both runtimes. For 120 updates the
 worker rose from 7.70 to 7.82 seconds and the main thread from 7.60 to
 7.86 seconds. Both candidate medians exceeded both baseline medians for
 each runtime. The lookup change was withdrawn.
+
+## Combined twelve-pet results
+
+The [combined comparison](https://github.com/PetzReframed/Reframed/actions/runs/49066650770)
+ran releases `e13caa92` and `080026e3` in the restored Back Yard. Two
+60-update runs per build and runtime matched on gameplay, random draws,
+frame observations, Case admissions and saves.
+
+| Runtime | Baseline total | Candidate total | Baseline median per run | Candidate median per run |
+| --- | ---: | ---: | ---: | ---: |
+| Worker | 10.197 s | 10.081 s | 83.44, 80.96 ms | 80.47, 80.06 ms |
+| Main thread | 9.941 s | 10.077 s | 80.48, 79.46 ms | 80.24, 83.90 ms |
+
+All 120 measured updates in each build and runtime exceeded 50 ms. A
+separate 60-update worker comparison with pixel and actor hashes only
+at the endpoints averaged 81.64 and 79.65 ms. Sampled worker allocations
+outside the replay observer fell from 456.0 to 389.3 MB. The drop in
+allocation volume did not translate into a comparable change in update
+time. These measurements compare two port builds on one runner.
 
 ## The gates of every change
 
