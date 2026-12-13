@@ -199,6 +199,35 @@ test('native count scans all direct predicates before recursive children without
  f.world.allocateNativePetConstruction=()=>{throw Error('count cannot allocate');};assert.equal(f.ops.count(scene,f.filter,2),3);
 });
 
+test('candidate and frame queries read live weather flags and respect the scene override',async()=>{
+ const {createNativeWeatherDormancy}=await import('../../web/petz/native-weather-dormancy.js');
+ const {createNativeWorldFrameOutput}=await import('../../web/petz/native-world-frame-output.js');
+ const {createNativeWeatherParticles}=await import('../../web/petz/native-weather-particles.js');
+ const {world,ops,filter}=fixture(),weather=world.nativeWeatherDormancy=createNativeWeatherDormancy(world);
+ const frames=createNativeWorldFrameOutput(world),visible=frames.constructPredicate({});
+ filter.fieldc=2;
+ for(const kind of ['rain','snow']){
+  const actor=createNativeWeatherParticles(world).construct(world.allocateNativePetConstruction(0x3c84),kind);
+  weather.active(actor);
+  const draw=()=>frames.invokePredicate(visible,visible.field0,0xc,actor);
+  for(const flag of [0,1,0,255]){
+   actor.execution.flag1c8=flag;
+   assert.equal(ops.predicate(filter,actor),flag?null:actor);
+   assert.equal(draw(),flag?null:actor);
+  }
+  world.isNativeSceneActorUnavailable=()=>0;
+  assert.equal(draw(),actor);
+  delete world.isNativeSceneActorUnavailable;
+  weather.setEnabled(false);
+  assert.equal(weather.particleFlag(actor),undefined);
+  weather.setEnabled(true);
+  assert.equal(weather.particleFlag(actor),255);
+  weather.forget(actor);
+  assert.equal(weather.particleFlag(actor),undefined);
+ }
+ frames.destroyPredicate(visible);
+});
+
 test('admission screens canonical Hart and weather owners, rejecting forged tables',async()=>{
  const {createNativeHartConstruction}=await import('../../web/petz/native-hart-construction.js');
  const {createNativeWeatherParticles}=await import('../../web/petz/native-weather-particles.js');
