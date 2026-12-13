@@ -297,7 +297,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   overlay.addEventListener('dragover',e=>{if(!dragging(e))return;e.preventDefault();e.dataTransfer.dropEffect=p.busy?'none':'copy';});
   const calm=()=>{over=0;show(dropOver,false);show(dropIdle,true);drop.style.background='';};
   overlay.addEventListener('dragleave',e=>{if(dragging(e)&&--over<=0)calm();});
-  overlay.addEventListener('drop',e=>{
+  overlay.addEventListener('drop',dropFiles);
+  function dropFiles(e){
    if(!dragging(e))return;e.preventDefault();calm();if(!alive()||p.busy)return;
    const items=e.dataTransfer.items;
    if(items?.length===1&&!p.root&&hooks.acceptsDirectory?.(p.folder)){
@@ -305,7 +306,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     if(directory?.isDirectory){void addDirectory(directory.name,()=>directoryFiles(directory));return;}
    }
    const files=[...(e.dataTransfer.files??[])];if(files.length)void add(files);
-  });
+  }
   // A directory reader can return several batches. Count every entry, but never descend into a subfolder.
   async function directoryFiles(directory){
    const reader=directory.createReader(),entries=[];
@@ -423,11 +424,19 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   let dragged=null;
   function dropTarget(element,id){
    if(!tree)return;
-   element.addEventListener('dragover',e=>{if(dragged&&available()&&!p.busy){e.preventDefault();e.dataTransfer.dropEffect='move';element.dataset.fileTarget='true';}});
+   element.addEventListener('dragover',e=>{
+    if((dragged||dragging(e))&&available()&&!p.busy){
+     e.preventDefault();e.dataTransfer.dropEffect=dragged?'move':'copy';element.dataset.fileTarget='true';
+    }
+   });
    element.addEventListener('dragleave',()=>{delete element.dataset.fileTarget;});
    element.addEventListener('drop',e=>{
     delete element.dataset.fileTarget;
-    if(!dragged||!available()||p.busy)return;
+    if(!available()||p.busy)return;
+    if(!dragged){
+     if(dragging(e)){e.stopPropagation();navigate(p.folder,id);dropFiles(e);}
+     return;
+    }
     e.preventDefault();e.stopPropagation();const entry=dragged;dragged=null;moveEntry(entry,id);
    });
   }

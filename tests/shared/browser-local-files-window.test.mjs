@@ -410,3 +410,28 @@ test('imports keep the open subfolder for new matching files and route other typ
  assert.equal(tree.category('other').folder('auto.txt'),'');
  g.panel.close();
 });
+
+test('an external drop on a folder or ancestor imports there and leaves replacements in place',async()=>{
+ let storage=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>storage,setItem:(_,value)=>{storage=value;}}});
+ const notes=tree.category('notes'),sub=notes.create('','Sorted');
+ const g=game({rows:ROWS(),hooks:adding,options:{tree}}),v=g.view;
+ await g.panel.open();
+ const dataTransfer={types:['Files'],files:[file('new.txt'),file('b.txt')]};
+ v.row('Sorted').fire('dragover',{dataTransfer});
+ assert.equal(v.row('Sorted').dataset.fileTarget,'true');
+ assert.equal(dataTransfer.dropEffect,'copy');
+ v.row('Sorted').fire('drop',{dataTransfer});
+ await localFilesIdle(v);
+ assert.equal(notes.folder('new.txt'),sub);
+ assert.equal(notes.folder('b.txt'),'');
+ assert.deepEqual(v.names(),['new.txt']);
+ key(v.dialog(),'Escape');
+ await localFilesIdle(v);
+ const parent=v.all('[data-file-crumb]')[1];
+ parent.fire('drop',{dataTransfer:{types:['Files'],files:[file('top.txt')]}});
+ await localFilesIdle(v);
+ assert.equal(notes.folder('top.txt'),'');
+ assert.ok(v.names().includes('top.txt'));
+ g.panel.close();
+});
