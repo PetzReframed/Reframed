@@ -18,7 +18,7 @@
 //   program unchanged): the breed loader's own inspection decides (custom-breed-file.js inspectCustomBreedFile) and
 //   its refusal is passed on as breed:<its code>. The file keeps the breed's own name, which the game requires, so a
 //   file given under another name is stored under the breed's. It goes to C:\Petz\Resource\Catz or Dogz.
-// - A palette is an uncompressed 8-bit Windows bitmap with 256 colours (native-pet-palettes.js readPetPaletteFile):
+// - A palette is an uncompressed 8-bit Windows bitmap with 256 colours (browser-palette-file.js readPaletteFile):
 //   a breed that names it is drawn with its colours. It goes to C:\Petz\Resource\palettes. An 8-bit bitmap is
 //   never a Case skin (those are 24-bit), so the two cannot be confused.
 //   Breed and palette files are prepared: the breed loader takes them from the store as a game starts
@@ -127,7 +127,7 @@ export const LOCAL_FILE_KINDS=Object.freeze({
 // loadLocalBreedTools() first (the window before it identifies such a file, the store before it checks one).
 let breedTools=null;
 export async function loadLocalBreedTools(){
- if(breedTools===null){const [breed,palette]=await Promise.all([import('./custom-breed-file.js'),import('./native-pet-palettes.js')]);breedTools=Object.freeze({inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,paletteName:palette.petPaletteName,readPalette:palette.readPetPaletteFile,PaletteError:palette.PetPaletteError});}
+ if(breedTools===null){const [breed,palette]=await Promise.all([import('./custom-breed-file.js'),import('../shared/browser-palette-file.js')]);breedTools=Object.freeze({inspect:breed.inspectCustomBreedFile,clash:breed.customBreedClash,BreedError:breed.CustomBreedError,paletteName:palette.paletteFileName,readPalette:palette.readPaletteFile,PaletteError:palette.PaletteFileError});}
  return breedTools;
 }
 const paletteBitmap=bytes=>ascii(bytes,0,'BM')&&bytes.length>=30&&view(bytes).getUint32(14,true)===40&&view(bytes).getUint16(28,true)===8;

@@ -1,6 +1,6 @@
 import {LocalFileError,checkLocalWaveHead,cleanLocalWave,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
 import {createBrowserAcmPlatform} from './browser-acm-platform.js';
-import {browserHexActorKey} from './browser-hex-pets.js';
+import {browserHexActorKey,browserHexPetState} from './browser-hex-pets.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeCorrectedSoundName} from './native-sound-names.js';
 import {nativePigBunnySoundRow} from './native-pig-bunny-sounds.js';
@@ -203,8 +203,9 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
   return lists.get(String(name).split('\0',1)[0].toLowerCase());
  }
  function resolve(actor,path,row){
-  const state=actor?.execution;
-  if(!state||state.flag3e14||state.flag1c8)return null;
+  // Shared playback can come from a room object with no pet fields.
+  const state=browserHexPetState(actor);
+  if(!state)return null;
   const key=browserHexActorKey(actor),table=state.field0;
   const breed=isNativeBreedVtable(table)?table.module.container:null;
   const pack=lists.size?lookup(state.field4b64?.field1414?.field3240):null;

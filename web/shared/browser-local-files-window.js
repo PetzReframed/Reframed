@@ -98,8 +98,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   let directories=[],catalog=[];
   // Bundled rows have stable virtual parents outside the player's writable folder tree.
   const original=entry=>entry.status==='original'||entry.status==='host';
-  const base=id=>id==='base'||id.startsWith('base/');
-  const fixed=entry=>entry.directory?base(entry.directory):original(entry);
+  const base=id=>id==='base'||id.startsWith('base/')||id.startsWith('pack/');
+  const fixed=entry=>entry.directory?base(entry.directory):original(entry)||Boolean(entry.inside);
   // Game hooks expect a single chosen file. Keep that contract separate from
   // the range anchor and the keyboard cursor, which can be on an unselected row.
   let group=null,anchor=null,cursor=null,visibleRows=[];
@@ -287,6 +287,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(e.key===' '&&entry&&e.target?.getAttribute?.('aria-expanded')!==null&&!entry.directory&&hooks.check?.(entry)==null&&e.target?.dataset?.localFilesRow!==undefined){e.preventDefault();e.target.click();return;}
    if(e.key===' '&&entry&&toggle(entry)===true){e.preventDefault();return;}
    if(!entry||!['Delete','F2','Enter'].includes(e.key))return;e.preventDefault();
+   if(e.key==='Enter'&&entry.collection){navigate(p.folder,entry.collection);return;}
    if(entry.directory){
     if(e.key==='Enter')navigate(p.folder,entry.directory);else if(e.key==='F2')askRename();else askDelete();
     return;
@@ -355,7 +356,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     b.addEventListener('click',()=>{hideMenu();focusList();action();});
     items.push(b);menu.append(b);
    }
-   if(entry?.directory&&!group)item(caption('open'),()=>navigate(p.folder,entry.directory));
+   if((entry?.directory||entry?.collection)&&!group)item(caption('open'),()=>navigate(p.folder,entry.directory??entry.collection));
    else if(entry&&!group){
     if(anchor.getAttribute?.('aria-expanded')!=null)item(caption(p.expanded===entry.id?'collapse':'details'),()=>anchor.click());
    }
@@ -571,14 +572,17 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
    catalog=contents?.list()??[];
    if(nested.length||files.some(original))catalog=[{id:'base',parent:'',name:caption('baseGame')},...nested,...catalog];
+   // A packed sound folder has a breadcrumb and children, but its parent
+   // keeps one movable, downloadable file with the original storage key.
+   for(const entry of files)if(entry.collection)catalog.push({id:entry.collection,parent:contents?.folder(fileKey(entry))??'',name:entry.label,packed:true});
    if(!p.loaded&&p.subfolder&&!catalog.some(item=>item.id===p.subfolder)){
     // Keep a reload destination until the game's catalog arrives.
     address.replaceChildren();
    }else breadcrumbs();
-   directories=catalog.filter(item=>item.parent===p.subfolder).map(item=>({id:'directory:'+item.id,directory:item.id,name:item.name,status:'folder',files:[]}));
+   directories=catalog.filter(item=>!item.packed&&item.parent===p.subfolder).map(item=>({id:'directory:'+item.id,directory:item.id,name:item.name,status:'folder',files:[]}));
    const rows=[...directories],parents=new Map(catalog.map(item=>[item.id,item.parent])),visible=new Map(directories.map(item=>[item.directory,item]));
    for(const entry of files){
-    let id=original(entry)?entry.baseFolder??'base':contents?.folder(fileKey(entry))??'';
+    let id=entry.inside??(original(entry)?entry.baseFolder??'base':contents?.folder(fileKey(entry))??'');
     if(id===p.subfolder)rows.push(entry);
     else if(hooks.folderCheck){
      while(id&&!visible.has(id))id=parents.get(id);
@@ -606,6 +610,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    list.replaceChildren(header);list.setAttribute('aria-label',t('localFiles.files',{folder:t('localFiles.folder.'+p.folder)}));header.querySelector('[data-column=status]').textContent=t(hooks.statusColumn?.(p.folder)??'localFiles.column.status');
    for(const entry of rows){
     const selected=picked(entry.id),texts=entry.directory?[entry.name,caption('folder'),'','']:hooks.texts(entry),name=entry.directory?entry.name:hooks.rowName?.(entry)??entry.name;
+    const destination=entry.directory??entry.collection;
     const b=option('',selected,event=>{
      if(!p.busy&&available()&&(multipleKey(event)||event.shiftKey)){extend(entry.id,event);return;}
      if(group&&selected&&p.ticking===entry.id){
@@ -613,26 +618,41 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
       if(!p.busy)toggleGroup();
       return;
      }
+     const simple=!group&&!p.question&&!p.renaming&&!p.expanded&&!p.busy;
      single(entry.id);
-     // A click redraws the rows, so two successive clicks never reach the same DOM button.
-     const now=Date.now(),twice=p.clicked?.id===entry.id&&now-p.clicked.at<500;
+     const now=event.timeStamp??Date.now(),twice=p.clicked?.id===entry.id&&(event.detail===2||now-p.clicked.at<500);
      p.clicked={id:entry.id,at:now};
      if(entry.directory&&p.ticking===entry.id){
       p.clicked=null;p.ticking=null;
       if(!p.busy)toggle(entry);
       return;
      }
-     if(entry.directory&&twice){navigate(p.folder,entry.directory);return;}
-     if(details&&!p.busy&&p.ticking!==entry.id)p.expanded=p.expanded===entry.id?null:entry.id;
+     if(destination&&twice){navigate(p.folder,destination);return;}
+     // Keep the first click's target and scroll position through the second
+     // press. Rebuilding the whole list here can move the row under the pointer.
+     if(destination&&simple&&event.detail>0){
+      hideMenu();
+      for(const row of list.querySelectorAll('[data-local-files-row]')){
+       const active=row===b;
+       row.tabIndex=active?0:-1;
+       if(active)row.dataset.fileCursor='true';else delete row.dataset.fileCursor;
+       row.setAttribute(details?'aria-pressed':'aria-selected',String(active));
+       row.style.background=active?'#0a246a':'#fff';
+       row.style.color=active?'#fff':row.dataset.off==='true'?'#808080':'#000';
+      }
+      enable();return;
+     }
+     if(details&&!destination&&!p.busy&&p.ticking!==entry.id)p.expanded=p.expanded===entry.id?null:entry.id;
      if(p.question?.kind==='delete')p.question=null;p.renaming=null;
      render();const boxed=p.ticking===entry.id;p.ticking=null;
-     if(!p.busy&&!entry.directory)hooks.pressed?.(entry,{boxed,twice});
+     if(!p.busy&&!destination)hooks.pressed?.(entry,{boxed,twice});
     },Boolean(details));b.style.display='flex';b.style.gap='0 6px';b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
     if(entry.id===(cursor??p.chosen)){b.dataset.fileCursor='true';b.tabIndex=0;}else b.tabIndex=-1;
     b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;b.append(box(entry));COLUMNS.forEach(([column,basis],i)=>b.append(cell(texts[i],basis,column)));list.append(b);
     b.addEventListener('contextmenu',e=>context(e,entry));
     b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e,entry);});
-    if(entry.directory){b.dataset.fileDirectory=entry.directory;dropTarget(b,entry.directory);}
+    if(destination)b.dataset.fileDirectory=destination;
+    if(entry.directory)dropTarget(b,entry.directory);
     if(tree&&!fixed(entry)){
      b.draggable=true;b.addEventListener('dragstart',e=>{if(!available()||p.busy){e.preventDefault();return;}dragged=picked(entry.id)?targets():[entry];if(dragged.some(fixed)){dragged=null;e.preventDefault();return;}e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reframed-row','1');});
      b.addEventListener('dragend',()=>{dragged=null;});

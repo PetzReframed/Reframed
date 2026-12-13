@@ -5,6 +5,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey} from '../../web/petz/browser-local-files-store.js';
+import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {createNativeSoundList} from '../../web/petz/native-sound-list.js';
 import {createNativeSoundNames} from '../../web/petz/native-sound-names.js';
 import {importGroups} from '../../web/shared/browser-file-import.js';
@@ -50,11 +51,17 @@ test('a legacy pet pack stages textures, loads its named list and uses the origi
  clips[0].sha256=createHash('sha256').update(clips[0].bytes).digest('hex');
  const sounds=createBrowserPetSounds({folders:[{id:pack.name,clips}]});
  const ref=new TextEncoder().encode('\\PTZFILES\\Cat\\Custom\\CustomSnd.txt\0');
- const state={field4:0,field2c:new Uint8Array(260),field4b64:{field1414:{field3240:ref}}};
+ const state={field0:{address:0x5b7e28},field4:0,field2c:new Uint8Array(260),field4b64:{field1414:{field3240:ref}}};
  const actor={execution:state};
  const world={nativePetSounds:sounds,allocateNativePetConstruction:()=>({}),getShlGlobals:()=>({flag18:false}),
   updateInitGasGuage:()=>{},globalAlloc:(_,length)=>new Uint8Array(length),globalLock:h=>h,globalUnlock:()=>0,getSoundNameBuffer:()=>({value:''})};
  createNativeSoundList(actor,world).load(ref);
+ // Room objects share playback with pets, but have shorter storage.
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ for(const [kind,size] of [['sprite',0x1d8],['alpo',0x3c6c],['door',0x3ca4]]){
+  const object=createNativeActorStorage(heap,heap.hostServices.allocateNativePetConstruction(size),kind);
+  assert.equal(sounds.resolve(object,'call.wav',1),null);
+ }
  assert.equal(state.field1c,2);
  const names=createNativeSoundNames(actor,world);
  assert.equal(sounds.resolve(actor,names.getSoundName(0).value,0),null);

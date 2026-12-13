@@ -158,7 +158,24 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function voiceEntries(){const bytes=p.voice?.bytes??0;return[{id:'voice:engine',key:bytes>0?'voice:engine':null,path:'',name:t('localFiles.voice.name'),size:bytes,status:bytes>0?p.voice.complete?'voice.kept':'voice.partial':'voice.none',failed:null,waiting:false,current:false}];}
   // Preserve the original module IDs in saved assignments and reload destinations.
   // Only the displayed path follows the species folders used by File Manager.
-  let recordings=null;
+  let recordings=null,openedPack=null;
+  // Read a set only when opened, retaining just its directory between redraws.
+  function packedClips(row,inside){
+   if(openedPack?.id===row.id&&openedPack.inside===inside)return openedPack.rows;
+   const pack=openedPack={id:row.id,inside,rows:[]};
+   void (async()=>{
+    try{
+     const {readBrowserPetSoundFolder}=await import('./browser-pet-sounds.js');
+     if(!alive()||pack!==openedPack)return;
+     const file=await p.store.read(row.key);
+     pack.rows=readBrowserPetSoundFolder(file.bytes).map(({name,bytes})=>({
+      name,size:bytes.length,id:inside+'/'+name,key:null,status:'own',inside
+     }));
+     if(alive()&&p.subfolder===inside&&pack===openedPack)render();
+    }catch(error){if(alive()&&p.subfolder===inside&&pack===openedPack)refuse(error);}
+   })();
+   return pack.rows;
+  }
   function soundFolders(ids){
    const groups=new Map(PETZ_SPECIES.map(s=>[s.folder,[]]));
    for(const id of ids){
@@ -213,6 +230,11 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    // A skin of an enabled mod pack: its file in Skinz, under the name the pack gives it.
    const packs=(skins?.mods??[]).map(m=>({id:'mod:'+m.path.toLowerCase(),key:null,path:m.path,name:m.label,size:listed.find(o=>m.path.toLowerCase().endsWith('\\'+o.name.toLowerCase()))?.size??0,status:'mod',failed:null,waiting:false}));
    const all=[...own,...rest,...packs];
+   if(id==='sounds')for(const entry of own){
+    entry.collection='pack/'+entry.key;
+    entry.label=entry.name.replace(/\.pzsound$/i,'');
+    if(p.folder===id&&p.subfolder===entry.collection)all.push(...packedClips(p.rows.find(row=>row.key===entry.key),entry.collection));
+   }
    // A skin chosen with the former picker lives outside Skinz (C:\\Uploads): it is listed while the Case wears it.
    if(current!==null&&!all.some(e=>plain(e.path)===current))all.push({id:'worn:'+current,key:null,path:skins.current,name:skins.current.slice(skins.current.lastIndexOf('\\')+1),size:0,status:'worn',failed:null,waiting:false});
    return all.map(e=>({...e,current:current!==null&&plain(e.path)===current})).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
@@ -543,7 +565,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // off (and, in Skinz, the skin the Case wears) is the box's to show.
   function texts(entry){
    const pet=petsFolder(p.folder),whose=t((pet?'localFiles.status.pet.':'localFiles.status.')+entry.status),state=entry.failed?t('localFiles.status.failed',{status:whose,code:entry.failed}):entry.waiting?t('localFiles.status.waiting',{status:whose}):entry.breed?.failed?t('localFiles.status.breedFailed',{status:whose}):entry.breed?.mounted?.palette?t(entry.breed.mounted.paletteFound?'localFiles.status.palette':'localFiles.status.paletteMissing',{status:whose,palette:entry.breed.mounted.palette}):whose;
-   return[entry.label??entry.name,t(p.folder==='sounds'&&entry.baseFolder?'localFiles.type.wav':pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
+   return[entry.label??entry.name,t(p.folder==='sounds'&&(entry.baseFolder||entry.inside)?'localFiles.type.wav':pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
   }
   // The check box column. In Skinz it is the Case's skin, ticked on the one it wears; in a switched folder, whether the
   // game offers the file. null: the row has no box.
@@ -570,7 +592,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).
    count:f=>f.id===VOICE?0:petsFolder(f.id)?petEntries().length:p.rows.filter(r=>r.folder===f.id).length,
    opened:folder=>folder===VOICE?'voice:engine':null, //its one row
-   rowName:entry=>entry.file??entry.name,
+   fileKey:entry=>entry.file??entry.name,
+   rowName:entry=>entry.collection?entry.label:entry.file??entry.name,
    statusColumn:folder=>petsFolder(folder)?'localFiles.column.where':'localFiles.column.status', //a pet's place, not whose it is
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};

@@ -24,7 +24,8 @@ export function createNativeRotatedCircle(world){
  }
  const record=(p,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),offset=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,n,pointers);};
  const global=(n,service)=>world[n]===undefined?call(service):world[n];
- const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,call,'invokeNativeRotatedCircleVirtual');
+ const fallback=(surface,table,slot)=>call('invokeNativeRotatedCircleVirtual',surface,table,slot);
+ const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,fallback);
  const angle=n=>{n|=0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;return n;};
  const round=n=>{if(!Number.isFinite(n)||n< -2147483648||n>2147483647)fail('finite native signed rounding');return n<0?-Math.floor(-n+.5):Math.floor(n+.5);};
  function draw(surface,pen){

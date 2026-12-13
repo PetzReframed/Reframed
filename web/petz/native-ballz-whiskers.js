@@ -13,7 +13,8 @@ export function createNativeBallzWhiskers(world){
  const data=p=>nativeByteDataView(bytes(p));
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true);
  const record=(p,n,ptrs=scalarPointers)=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),at=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,at,n,ptrs);};
- const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,call,'invokeNativeWhiskerSurfaceVirtual');
+ const fallback=(surface,table,slot)=>call('invokeNativeWhiskerSurfaceVirtual',surface,table,slot);
+ const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,fallback);
  function raster(surface,first,second,color){
   const s=record(surface,0x20);let x=first.field0,y=first.field4,endX=second.field0,endY=second.field4;
   const left=(-s.fieldc)|0,right=(s.field14-s.fieldc)|0,top=(-s.field10)|0,bottom=(s.field18-s.field10)|0;
