@@ -96,7 +96,7 @@ The desktop apps show the file count and space used. Their Local Files libraries
 
 **Navigation.** Single-click a row to select it. Double-click a folder or press
 Enter to open it. Use the address bar to go to an ancestor, or use Alt+Left,
-Alt+Right and Alt+Up for Back, Forward and Up. F5 refreshes the listing.
+Alt+Right and Alt+Up for Back, Forward and Up. F5 reloads files and folder changes from other windows.
 Right-click a row or press Shift+F10 for its actions. Ctrl+Shift+N makes a new
 folder within a category. Drag items onto a folder or use Move To. Drop files
 from the computer onto a folder or address bar ancestor to import there. Only empty

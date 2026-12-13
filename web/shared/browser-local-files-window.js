@@ -82,7 +82,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
  function close(){const p=active;if(!p)return true;active=null;try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  // place: what a Reload game left, to open the window as it was; null for a plain open.
  async function open(place=null){
-  close();const back=reopened(place);
+  close();tree?.reload();const back=reopened(place);
   const previous=doc.activeElement,overlay=node('div'),{dialog,body}=classicPortPanel(doc,t('localFiles.title'),close,t('dialog.closeWindow'));
   overlay.dataset.browserOptions='local-files';dialog.style.width='760px';dialog.dataset.fileManager='true';
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
@@ -137,7 +137,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const nav=(key,action,allowed=available)=>{const b=button(caption(key),action,allowed);b.dataset.fileNav=key;b.style.minWidth='0';b.title=b.textContent;return b;};
   const backward=nav('back',()=>travel(history,future),()=>available()&&history.length>0);
   const forward=nav('forward',()=>travel(future,history),()=>available()&&future.length>0);
-  const parent=nav('up',up,()=>available()&&!p.root),refreshButton=nav('refresh',()=>run(async()=>{}));
+  const parent=nav('up',up,()=>available()&&!p.root),refreshButton=nav('refresh',()=>run(async()=>{tree?.reload();}));
   const address=node('div'),count=node('span'),addressBar=row(node('span',caption('address')),address,count),navigation=row(backward,forward,parent,refreshButton);
   address.className='nd-sunken nd-scroll';address.setAttribute('role','navigation');address.setAttribute('aria-label',caption('address'));
   Object.assign(address.style,{background:'#fff',flex:'1 1 100px',minWidth:'0',display:'flex',alignItems:'center',padding:'2px 4px',overflowX:'auto'});

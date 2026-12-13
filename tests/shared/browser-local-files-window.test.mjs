@@ -435,3 +435,28 @@ test('an external drop on a folder or ancestor imports there and leaves replacem
  assert.ok(v.names().includes('top.txt'));
  g.panel.close();
 });
+
+test('Refresh and reopening the panel pick up folder changes made in another window',async()=>{
+ let record=null;
+ const storage={getItem:()=>record,setItem:(_,value)=>{record=value;}};
+ const open=()=>createFileManagerFolders({game:'petz',storage});
+ const tree=open(),g=game({rows:ROWS(),options:{tree}}),v=g.view;
+ await g.panel.open();
+ const other=open().category('notes'),folder=other.create('','Sorted');
+ other.assign('b.txt',folder);
+ assert.throws(()=>tree.category('notes').create('','Stale'),{code:'storage'});
+ key(v.dialog(),'F5');await localFilesIdle(v);
+ assert.deepEqual(v.names(),['Sorted','A.txt']);
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');
+ assert.deepEqual(v.names(),['b.txt']);
+ other.removeFile('b.txt');other.remove(folder);
+ v.one('[data-file-nav=refresh]').click();await localFilesIdle(v);
+ assert.deepEqual(v.names(),['b.txt','A.txt']);
+ g.panel.close();
+ other.create('','New');
+ await g.panel.open();
+ assert.deepEqual(v.names(),['New','b.txt','A.txt']);
+ tree.category('notes').create('','Here');
+ assert.equal(open().category('notes').list().length,2);
+ g.panel.close();
+});

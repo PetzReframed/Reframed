@@ -55,14 +55,20 @@ export function createFileManagerFolders({storage,game}){
  if(!Object.hasOwn(keys,game))fail('name');
  const key=keys[game];
  let data=empty(),placements=new Map(),saved;
- try{
-  saved=storage?.getItem(key);
-  if(saved&&saved.length<=maxLength){
-   const parsed=JSON.parse(saved);
-   placements=validate(parsed);
-   data=parsed;
-  }
- }catch{ /* A damaged preference must not hide any files. */ }
+ function reload(){
+  try{
+   const text=storage?.getItem(key);
+   if(text===saved)return;
+   saved=text;
+   data=empty();placements=new Map();
+   if(text&&text.length<=maxLength){
+    const parsed=JSON.parse(text);
+    placements=validate(parsed);
+    data=parsed;
+   }
+  }catch{ /* A damaged preference must not hide any files. */ }
+ }
+ reload();
  function commit(next){
   const index=validate(next),text=JSON.stringify(next);
   if(text.length>maxLength)fail('limit');
@@ -139,5 +145,5 @@ export function createFileManagerFolders({storage,game}){
    }
   };
  }
- return {category};
+ return {category,reload};
 }
