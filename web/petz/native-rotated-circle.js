@@ -1,3 +1,4 @@
+import {nativeDrawSurfaceSlot} from './native-draw-spans.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativePlainHeapRecord} from './native-actor-storage.js';
 import {fillNativePaletteSpan,nativeColorTableByte} from './native-palette-spans.js';
@@ -23,7 +24,7 @@ export function createNativeRotatedCircle(world){
  }
  const record=(p,n,pointers=[])=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const owner=h.owner(p),offset=h.bytes(p).byteOffset-owner.byteOffset;return nativePlainHeapRecord(h,owner,offset,n,pointers);};
  const global=(n,service)=>world[n]===undefined?call(service):world[n];
- const virtual=(p,slot)=>{const s=record(p,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeRotatedCircleVirtual',p,table,slot);};
+ const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,call,'invokeNativeRotatedCircleVirtual');
  const angle=n=>{n|=0;if(n< -128)n=(n+((((127-n)|0)>>>8)<<8))|0;if(n>128)n=(n+(-(((n+127)|0)>>>8)<<8))|0;return n;};
  const round=n=>{if(!Number.isFinite(n)||n< -2147483648||n>2147483647)fail('finite native signed rounding');return n<0?-Math.floor(-n+.5):Math.floor(n+.5);};
  function draw(surface,pen){
