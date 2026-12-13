@@ -104,6 +104,10 @@ test('Hex palette choices distinguish saved pets, breed declarations, defaults a
  assert.deepEqual([stock,custom,missing,toy].map(color),[3,2,4,0]);
  tables.setPetPalette(custom,'absent');assert.equal(color(custom),4);
  tables.setPetPalette(custom,null);assert.equal(color(custom),1);
+ world.nativeHexForPet=actor=>actor===custom?{...options,petPalette:'fallback'}:options;
+ assert.equal(color(custom),3);
+ world.nativeHexForPet=actor=>actor===custom?{...options,petPalette:''}:options;
+ assert.deepEqual([stock,custom,toy].map(color),[3,0,0]);
 });
 
 test('Hex transparency keeps the underlay at palette index 253 for flat and shifted texture spans',()=>{

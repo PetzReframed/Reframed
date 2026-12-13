@@ -17,8 +17,16 @@ Unlock Palette uses a file called petz.bmp for the default pet colors. It works 
 - Textured Irises shows the texture assigned to the colored part of the eye.
 - Enable Transparency makes color 253 see-through. Leave this off for petz that use 253 as a visible color.
 
+## Settings for one pet
+
+Open File > Local Files > Petz. Click a pet with a plus sign to expand its five appearance settings. Changes are saved immediately on this device. Choose Inherit to follow the global setting again.
+
+For Palette, inheriting uses the pet's own palette first, then the breed's, then the default. Choose Game Palette to use the ordinary colors even for a breed with its own palette. To choose a palette, turn on Enable Palette Swaps for that pet.
+
 ## Breeding
 
-Change Eyelid Genes makes eyelid genes for colors 91 and 30 give colors 45 and 115 instead. This includes genes your petz already carry. The setting leaves the saved genes intact. Turn it off to use the usual colors again.
+Use Alternate Eyelid Gene Colors makes eyelid genes for colors 91 and 30 give colors 45 and 115 instead. This includes genes your petz already carry. The setting leaves the saved genes intact. Turn it off to use the usual colors again.
 
-Choose Cancel to put the settings back the way they were when you opened the window. OK, the X and Escape keep your changes.
+This setting applies to all petz and leaves mutation chances alone.
+
+In the Hex Options window, choose Cancel to put the settings back the way they were when you opened the window. OK, the X and Escape keep your changes.

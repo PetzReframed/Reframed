@@ -79,7 +79,7 @@ export function createNativeBallzDrawing(world,beforeStacked){
   return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state));
  }
  function drawBallz(actor,ballz,destination,bounds,state){
-  if(world.nativeHexOptions?.enableTransparency)return withNativeTransparentPalette(world.global662cd8,()=>paintBallz(actor,ballz,destination,bounds,state));
+  if((world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.enableTransparency)return withNativeTransparentPalette(world.global662cd8,()=>paintBallz(actor,ballz,destination,bounds,state));
   return paintBallz(actor,ballz,destination,bounds,state);
  }
  function paintBallz(actor,ballz,destination,bounds,state){

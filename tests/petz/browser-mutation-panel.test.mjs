@@ -47,7 +47,7 @@ test('Hex Options saves all choices, restores them on Cancel, and keeps the defa
  f.button('Help').fire('click');assert.deepEqual(asked,['hex-options']);
  const select=field('Default Palette');assert.equal(select.className,'nd-combo');assert.deepEqual(select.children.map(e=>e.textContent),['Game Palette','Blue']);
  select.value='Blue';select.fire('change');
- for(const name of ['Textured Irises','Enable Transparency','Unlock Palette','Change Eyelid Genes'])toggle(name);
+ for(const name of ['Textured Irises','Enable Transparency','Unlock Palette','Use Alternate Eyelid Gene Colors'])toggle(name);
  f.every().find(e=>e.className==='nd-close').fire('click');await settle();
  assert.equal(f.overlay(),undefined);assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,texturedIrises:true,enableTransparency:true,tweakEyelidColors:true});
  palettes=[];await f.api.open('hex');

@@ -1247,6 +1247,11 @@ a bitmap of that name in `Resource\palettes`
 `myloadlnz`); breeds that use it are distributed with their palette bitmap. The
 port checks the pet's saved adult LNZ first, then the breed's adult definition.
 In Options > Hex Options, choose a Default Palette for pets that name neither.
+Under Local Files > Petz, expand a loaded pet to override its palette and
+other appearance settings. A specific choice there takes priority over
+both declarations. Choosing Game Palette uses the original game colours.
+Inheriting restores the saved pet, breed and default lookup order. These
+preferences stay in the browser and leave exported pet files untouched.
 Uncheck Enable Palette Swaps to ignore both names and the default. Unlock
 Palette independently uses an enabled `petz.bmp` for the base pet colours
 ([`native-pet-palettes.js`](../../../web/petz/native-pet-palettes.js)).

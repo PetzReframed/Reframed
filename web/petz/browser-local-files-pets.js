@@ -18,6 +18,7 @@ import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {browserCheatRemovable} from './browser-cheat-neglect.js';
 import {listLocalFilesFolder} from './browser-local-files-runtime.js';
 import {localPetKind} from './browser-local-pet-files.js';
+import {browserHexPetKey} from './browser-hex-pets.js';
 const FOLDER='C:\\Petz\\Adopted Petz';
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
 export function createBrowserLocalFilesPets({world,filesystem,cheatPets}){
@@ -56,7 +57,7 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets}){
    const filename=nativeAnsiDisplay(file.name);
    const head=header(FOLDER+'\\'+file.name),guid=head?.subarray(0x320,0x330),view=head?new DataView(head.buffer,head.byteOffset,head.byteLength):null;
    const pet=head?pets.get(filename.toLowerCase())?.find(p=>p.guid.every((b,i)=>b===guid[i])):null;
-   if(pet)return{file:filename,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind,place:pet.out===false?'case':'out',id:pet.id,leave:pet.leave};
+   if(pet)return{file:filename,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind,place:pet.out===false?'case':'out',id:pet.id,leave:pet.leave,hexPetKey:browserHexPetKey(pet.guid)};
    return{file:filename,size:file.size,name:head?text(head.subarray(2,0x102)):filename.replace(/\.pet$/i,''),breed:head?text(head.subarray(0x102,0x202)):'',kind:head?localPetKind(text(head.subarray(0x202,0x306)),view.getInt32(0x310,true)):'cat',place:null,id:null,leave:false};
   }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.file<b.file?-1:1));
  }

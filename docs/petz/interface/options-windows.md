@@ -1134,8 +1134,14 @@ page in Edge. No run of that check with this window, and no phone run, is record
 ## Hex Options
 
 Use **Options > Hex Options** for the palette, drawing and breeding settings
-of custom breeds and petz. These choices apply to the whole game, including
-ordinary breeds. Only **Enable Palette Swaps** starts checked.
+of custom breeds and petz. These are the defaults for all breeds. Only **Enable Palette Swaps** starts checked.
+
+Open **File > Local Files > Petz** and expand a loaded pet to override any
+of the five appearance settings. Each choice can return to inheritance
+independently. These settings are saved immediately for the pet's
+[saved identifier](../../../web/petz/browser-hex-pets.js) in this browser.
+Renaming the pet preserves them. Another pet with the same name has its
+own settings. The eyelid gene rule always applies to all pets.
 
 - **Enable Palette Swaps** uses named palettes. **Default Palette** supplies
   colors when a pet has no named palette. The list includes **Game Palette**
@@ -1146,7 +1152,7 @@ ordinary breeds. Only **Enable Palette Swaps** starts checked.
   even if palette swaps are off. Without that file the usual game colors remain.
 - **Textured Irises** uses the iris ball's texture.
 - **Enable Transparency** treats color 253 as transparent.
-- **Change Eyelid Genes** reads the eyelid genes for colors 91 and 30 as
+- **Use Alternate Eyelid Gene Colors** reads the eyelid genes for colors 91 and 30 as
   colors 45 and 115. It also affects existing carriers. Switching it off
   restores the normal interpretation without rewriting saved genes.
 

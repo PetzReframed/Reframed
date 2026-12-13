@@ -122,7 +122,7 @@ export function browserLocalFileRefusal(error,t){
 // capabilities: browser-capabilities.js's object, whose storageKind tells the storage summary a private storage.
 // The window itself (its frame, lists, buttons, questions, keys and layout) is ../shared/browser-local-files-window.js,
 // the one Oddballz opens too; what follows is Petz 5's part of it, handed over as that window's session.
-export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,skinUse=null,caseButtonColors=null,switches=null,pigsBunnies=null,voiceEngine=null,capabilities=container?.ownerDocument?.defaultView?.petzBrowserCapabilities??null,i18n=createBrowserI18n(),onError=()=>{}}={}){
+export function createBrowserLocalFilesPanel({container,game=()=>null,running=()=>true,storage=null,configuration=null,openStore=()=>openBrowserLocalFilesStore({configuration}),restart=null,download=null,pets=null,hexAllowed=()=>true,skinUse=null,caseButtonColors=null,switches=null,pigsBunnies=null,voiceEngine=null,capabilities=container?.ownerDocument?.defaultView?.petzBrowserCapabilities??null,i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('Local Files requires a DOM container.');
  const {t}=i18n,limits=localFileLimits(configuration);
  let storageSummary=null; //the open window's storage summary (createBrowserStorageSummary), which its session tells what it lists
@@ -132,7 +132,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
- const session=({p,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress})=>{
+ const session=({p,node,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress})=>{
   Object.assign(p,{game:null,gameFailed:false,voice:null,off:new Set()});const summary=storageSummary;
   const petsFolder=folder=>localFileFolder(folder)?.pets===true,external=folder=>localFileFolder(folder)?.external===true,prepared=folder=>localFileFolder(folder)?.prepared===true,offered=folder=>localFileFolder(folder)?.offer===true,pigsFolder=folder=>typeof localFileFolder(folder)?.pigsBunnies==='string',switchable=folder=>pigsFolder(folder)?Boolean(pigsBunnies)&&pigsBunnies.hidden!==true:(localFileFolder(folder)?.switch===true||offered(folder))&&switches?.hidden!==true;
   // A playscene change is the running game's to make; its refusal comes back as a code.
@@ -181,11 +181,53 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // The store differs from what this game took at its start (a file left out at the start is not a pending change).
   const pending=()=>Boolean(p.game)&&(LOCAL_FILE_FOLDERS.some(f=>entries(f.id).some(e=>e.waiting))||p.game.mounted.some(m=>!p.rows.some(r=>r.key===m.key)));
   const skinChoice=skinUse?.hidden!==true,petDeletion=()=>Boolean(pets?.deletion)&&pets.deletion.hidden!==true&&pets.deletion.allowed?.()!==false;
+  // A pet inherits each setting separately. The empty palette name explicitly chooses the game colors.
+  let hex=null;
+  function petDetails(entry,row,expanded){
+   const pet=hex.pets.get(entry.file.toLowerCase());if(!pet)return;
+   const title=t('localFiles.hex.for',{name:entry.name}),mark=row.querySelector('[data-column=check]');
+   mark.textContent=expanded?'−':'+';mark.setAttribute('aria-hidden','true');
+   row.setAttribute('aria-expanded',String(expanded));row.setAttribute('aria-label',row.getAttribute('aria-label')+', '+title);
+   if(!expanded)return;
+   const box=node('fieldset'),fields={},inherit=':'; // A colon cannot be a palette name.
+   box.id='local-files-pet-hex';row.setAttribute('aria-controls',box.id);box.append(node('legend',title));
+   Object.assign(box.style,{flex:'none',minWidth:'0',margin:'3px 6px 5px',padding:'3px 8px 6px',background:'#d4d0c8',color:'#000'});
+   const state=value=>t(value?'localFiles.hex.on':'localFiles.hex.off');
+   for(const key of ['enablePaletteSwaps','defaultPalette','unlockPalette','texturedIrises','enableTransparency']){
+    const palette=key==='defaultPalette',name=t(palette?'localFiles.hex.palette':'hex.'+key),line=node('label'),select=node('select');
+    Object.assign(line.style,{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',alignItems:'center',gap:'6px',margin:'3px 0'});
+    select.className='nd-combo';select.style.minWidth='0';select.dataset.petHex=key;select.setAttribute('aria-label',name);
+    const option=(value,text)=>{const item=node('option',text);item.value=value;select.append(item);};
+    option(inherit,palette?t('localFiles.hex.auto'):t('localFiles.hex.inherit',{value:state(hex.options[key])}));
+    if(palette){
+     option('',t('hex.game'));for(const name of hex.palettes)option(name,name);
+     if(pet.options[key]&&!hex.palettes.includes(pet.options[key]))option(pet.options[key],t('hex.missing',{name:pet.options[key]}));
+    }else{option('true',state(true));option('false',state(false));}
+    select.value=Object.hasOwn(pet.options,key)?String(pet.options[key]):inherit;
+    fields[key]=select;line.append(node('span',name),select);box.append(line);
+    select.addEventListener('change',async()=>{
+     if(!alive()||p.busy||!box.isConnected)return;
+     if(!hexAllowed()){render();return;}
+     const before=pet.options,next={...before};
+     if(select.value===inherit)delete next[key];else next[key]=palette?select.value:select.value==='true';
+     pet.options=next;sync();
+     try{await game().hexApply(entry.file,next,pet.key);}
+     catch(error){
+      if(pet.options===next){pet.options=before;if(alive())render();}
+      if(alive())refuse(error);
+     }
+    });
+   }
+   function sync(){for(const [key,field] of Object.entries(fields))field.disabled=p.busy||Boolean(p.question)||key==='defaultPalette'&&!(pet.options.enablePaletteSwaps??hex.options.enablePaletteSwaps);}
+   sync();return box;
+  }
   async function refresh(){
    p.voice=voiceEngine?await Promise.resolve().then(()=>voiceEngine.usage()).catch(reason=>{try{onError(reason);}catch{}return null;}):null;
    const stored=await p.store.list();setBrowserLocalFilesActive(storage,stored.length);setBrowserLocalBreedsActive(storage,stored);p.rows=stored;p.off=readBrowserLocalFilesOff(storage);
-   const owner=game();if(!owner){p.game=null;p.gameFailed=running();summary?.files(measured());return;}
+   hex=null;const owner=game();if(!owner){p.game=null;p.gameFailed=running();summary?.files(measured());return;}
    try{p.game=await owner.snapshot();p.gameFailed=false;}catch(reason){p.game=null;p.gameFailed=true;try{onError(reason);}catch{}}
+   const state=p.game?.hex;
+   if(state?.pets.length&&hexAllowed()&&owner.hexApply)hex={...state,pets:new Map(state.pets.map(pet=>[pet.name.toLowerCase(),pet]))};
    p.rows=[...stored,...(p.game?.playscenes??[])];summary?.files(measured());
   }
   // The storage summary's first part: the player's files the window lists, by folder, with the bytes the game measured
@@ -375,7 +417,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    const counted=p.rows.filter(r=>!external(r.folder)); //the store's own files: playscenes are kept with the game's
    return t(Number.isFinite(limits.totalBytes)?'localFiles.usage':'localFiles.desktopUsage',{files:t('localFiles.count',{count:counted.length}),size:megabytes(counted.reduce((n,r)=>n+r.size,0)),limit:limits.totalBytes/MiB})+(p.store?.path?' '+t('localFiles.desktopPath',{path:p.store.path}):'')+(p.voice?.bytes?' '+t('localFiles.usage.voice',{size:size(p.voice.bytes)}):'')+(p.gameFailed&&!p.game?' '+t('localFiles.gameUnavailable'):'')+(!running()?' '+t('localFiles.notRunning'):'')+(left.length?' '+t('localFiles.leftOut',{code:left[0].code,names:i18n.list(left.map(f=>f.name||'?').slice(0,4))}):'');
   }
-  return{entries,refresh,texts,check,pressed,space,keyRefused,addFile,addEnd,keep,askDelete,deleteQuestion,remove,rename,read,pending,usage,
+  return{entries,refresh,texts,check,pressed,space,details:folder=>petsFolder(folder)&&hex&&hexAllowed()?petDetails:null,keyRefused,addFile,addEnd,keep,askDelete,deleteQuestion,remove,rename,read,pending,usage,
    addBegin:()=>{dogz=[];},
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).
    count:f=>f.id===VOICE?0:petsFolder(f.id)?petEntries().length:p.rows.filter(r=>r.folder===f.id).length,

@@ -37,7 +37,7 @@ export function createNativeBallzIris(world){
   for(let o=0x20;o<=0x2c;o+=4)pen['field'+o.toString(16)]=0;pen.field30=null;pen.field34=0;pen.field38=0;pen.field3c=null;
   const irisRadius=w(frame,0x144+iris*2),place=(x,y)=>{pen.field20=(point.field0+x-irisRadius)|0;pen.field24=(point.field4+y-irisRadius)|0;pen.field28=(point.field0+x+irisRadius)|0;pen.field2c=(point.field4+y+irisRadius)|0;};place(dx,dy);
   model=ballz.field184;pen.field1c=i(model,0xefd4+iris*4);pen.field4=i(model,0xd7d4+iris*4);pen.field8=i(model,0xe7d4+iris*4);pen.fieldc=i(model,0x1ca70+iris*4);pen.field3c=parent;
-  const textured=world.nativeHexOptions?.texturedIrises;
+  const textured=(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.texturedIrises;
   if(textured){
    // The iris has its own ball number, texture and orientation. The lid
    // reuses this record but must never inherit the iris texture.

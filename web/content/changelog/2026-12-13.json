@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. Saved pets can use their own named palette."
+      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. In File > Local Files > Petz, expand a pet to choose its own palette, iris textures and transparency. Each appearance setting can follow the global choice or use a separate value."
     },
     {
       "type": "add",

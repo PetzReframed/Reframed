@@ -184,6 +184,7 @@ const commands={
  vaseSendMove:(token,name)=>application.vaseSend.move(token,name),
  // Local Files (port addition, browser-local-files-runtime.js): the page's window asks what the game holds.
  localFilesSnapshot:()=>application.localFiles.snapshot(),
+ localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),
  pictureGalleryReferences:()=>application.pictureGallery.references(),
  pictureGalleryPut:request=>application.pictureGallery.put(request),

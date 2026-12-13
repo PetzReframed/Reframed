@@ -496,6 +496,23 @@ cover live aliases and replacement writers.
   with footprints) reads `+110`/`+114` through getters, which count as foreign calls, so nothing it reads can be
   kept between children.
 
+## Twelve pets in the Back Yard
+
+The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49041047035)
+compared \`e13caa92\` with \`fa201c50\` over the same number of updates. Gameplay
+checks agreed. Worker updates over 50 ms fell from 103 to 89 out of 120, and
+main-thread updates from 101 to 79. Worker medians on the branch were 57.46
+and 51.45 ms. Both still exceeded the normal tick interval.
+
+In a separate allocation sample of the same 60 updates, the profiler attributed
+about 51 MB to the scene candidate walk. These are sampled allocations including
+objects later collected, not retained memory. The [walk](../../../web/petz/native-scene-candidate-query.js)
+now passes a value or a source and index to the append step. This removes the
+per-child closure while preserving when the source slot is read. The [gaze
+dispatcher](../../../web/petz/native-frame-point-virtuals.js) also reuses each
+actor's controller while reading the current target and geometry on every call.
+The replay above predates those two changes.
+
 ## The gates of every change
 
 Every change on this page left the whole-game gates unchanged: virtual-time start-up at 60 updates in both runtimes

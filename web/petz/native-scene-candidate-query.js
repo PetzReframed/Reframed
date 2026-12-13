@@ -75,9 +75,12 @@ export function createNativeSceneCandidateQuery(world){
   for(let i=first;i<count;i++)put(destination,i,at(old,i));
   if(!nil(old))call('freeNativePetConstruction',old);
  }
- function append(vector,read){
+ // Compact walks reread the captured source slot after the destination
+ // is cleared. Walks retaining gaps and copies from a temporary use the
+ // already selected value. Pass both forms without a closure per child.
+ function append(vector,value,index){
   foreign++;const needed=(signed(vector.field4)+1)|0;if(needed>signed(vector.field8))reserve(vector,Math.max(1,(vector.field8*2)|0,needed));
-  const count=(signed(vector.field4)+1)|0,raw=vector.field0;vector.field4=count;put(raw,count-1,null);put(raw,count-1,read());
+  const count=(signed(vector.field4)+1)|0,raw=vector.field0;vector.field4=count;put(raw,count-1,null);put(raw,count-1,index===undefined?value:at(value,index));
  }
  function actorVirtual(actor,slot){
   const s=actor.execution,table=s.field0,cached=table&&actorTableClasses.get(table);
@@ -170,8 +173,8 @@ export function createNativeSceneCandidateQuery(world){
    const read=foreign,child=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);if(recursive&&nil(child)){if(single>=0)break;continue;}
    if(typeof skip==="function"&&single<0&&!retainNull){if(!parkedSkip)foreign++;if(skip(child))continue;}
    const found=predicate(filter,child,true);
-   if(retainNull)append(vector,()=>found);
-   else if(!nil(found)){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}const from=source;append(vector,()=>at(from,i));}
+   if(retainNull)append(vector,found);
+   else if(!nil(found)){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}append(vector,source,i);}
    if(recursive){let current=child;if(!direct||read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
     const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip);}
    if(single>=0)break;
@@ -187,7 +190,7 @@ export function createNativeSceneCandidateQuery(world){
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     let first=0;
     if(temporary.field4>=BATCH_SIZE&&before===0){
-     const actor=at(temporary.field0,0);append(output,()=>actor);first=1;
+     append(output,at(temporary.field0,0));first=1;
      // A direct, empty result has no observers between these appends.
      if(nativeHeapRecordHasDirectFields(output,VECTOR_COUNT_FIELDS,true)&&nativeHeapRecordHasDirectFields(output,VECTOR_STORAGE)&&
         output.field4===1&&output.field8>=temporary.field4&&
@@ -195,7 +198,7 @@ export function createNativeSceneCandidateQuery(world){
       output.field4=temporary.field4;first=temporary.field4;
      }
     }
-    for(let i=first;i<temporary.field4;i++){const actor=at(temporary.field0,i);append(output,()=>actor);}
+    for(let i=first;i<temporary.field4;i++)append(output,at(temporary.field0,i));
    }
    result=(signed(output.field4)-before)|0;
   }catch(error){if(Number.isInteger(error?.nativeCode)&&!nil(temporary.field0))call('freeNativePetConstruction',temporary.field0);throw error;}

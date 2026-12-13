@@ -211,7 +211,8 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   return new ArrayBuffer(total);
  }
  function globalValue(p,key){
-  const value=world[key];
+  // Capture happens before the live draw selects the pet's palette.
+  const value=key==='global662cd8'&&world.nativePetPalettes?world.nativePetPalettes.around(p.actor,()=>world[key]):world[key];
   if(value===undefined||value===null||typeof value==='number'||typeof value==='boolean')return value;
   if(!(value instanceof Uint8Array))return {refused:true};
   const place=locate(p,value,null);if(place)return place;
@@ -246,7 +247,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   for(let i=0;i<views.length;i++)bytes.set(views[i],layout[i*4+1]);
   // Before the count below: the copies made above are verified with this job.
   const news=learned(p,false);
-  const options=world.nativeHexOptions;
+  const options=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
   const hex=options&&(options.texturedIrises||options.enableTransparency)?{texturedIrises:options.texturedIrises,enableTransparency:options.enableTransparency}:undefined;
   return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,hex,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }

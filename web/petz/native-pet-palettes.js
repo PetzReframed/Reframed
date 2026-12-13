@@ -41,8 +41,9 @@ export function createNativePetPalettes({world,heap,palette=()=>null}){
  function select(actor){
   const own=byPet.get(actor),breed=byModule.get(actor?.execution?.field0?.module);
   if(!breed&&!own)return game;
-  const options=world.nativeHexOptions;
+  const options=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
   if(options?.enablePaletteSwaps!==false){
+   if(options?.petPalette!==undefined)return options.petPalette&&registered(palette(options.petPalette))||game;
    const selected=own?registered(palette(own)):breed.table;
    if(selected)return selected;
    if(!own&&!breed.name&&options?.defaultPalette){

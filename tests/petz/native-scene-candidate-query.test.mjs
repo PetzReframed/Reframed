@@ -20,6 +20,16 @@ import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-f
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},ops=createNativeSceneCandidateQuery(world),output={field0:world.allocateNativePetConstruction(4),field4:0,field8:1},filter={field0:NATIVE_PET_SCENE_PREDICATE,fieldc:0};return{heap,world,ops,output,filter};}
 const actor=(pet=true,flag=0)=>({execution:{field0:{address:pet?0x5b7e28:0x5b5510},flag1c8:flag,field3430:{flag8:0}}});
 
+test('when a scene and its output share a slot, only the compact walk reloads it after clearing',()=>{
+ for(const flags of [0,1]){
+  const {ops,heap,output,filter}=fixture(),pet=actor();
+  heap.writePointer(output.field0,0,pet);
+  const scene={field110:output.field0,field114:1,flag109:1};
+  assert.equal(ops.enumerate(scene,output,filter,flags),1);
+  assert.equal(heap.readPointer(output.field0,0),flags?pet:null);
+ }
+});
+
 test('crowded pet scans preserve order, empty slots and appended results across vector growth',()=>{
  const {heap,world,ops,filter}=fixture(),alloc=world.allocateNativePetConstruction;
  const table={address:0x5b7e28};
