@@ -59,6 +59,10 @@
     {
       "type": "add",
       "message": "Preview imported and Base Game recordings in File Manager > Sounds. Press the play button beside a file, then press it again to stop."
+    },
+    {
+      "type": "fix",
+      "message": "Cat and dog icons on the carrying case now have clean edges when you change the button background."
     }
   ]
 }

@@ -102,6 +102,71 @@ export function paintCaseCamera(textures,destination,clip,cell,source,base,color
   }
  }finally{textures.unlock(destination);}
 }
+// The two Case rows share the same 16 by 18 silhouettes. Keep the original
+// pink and blue fills independent of text, button face and divider colors.
+const DOG=[
+ '.....##..#.#....',
+ '.....##.#####...',
+ '.....#########..',
+ '.....##########.',
+ '.....##########.',
+ '......##########',
+ '......##########',
+ '.....###########',
+ '##...######.####',
+ '##..#######.....',
+ '###.########....',
+ '#############...',
+ '#############...',
+ '#############...',
+ '.#############..',
+ '..#######.####..',
+ '..#####.#.####..',
+ '....###.##..##..',
+];
+const CAT=[
+ '......##....##..',
+ '......##...####.',
+ '......#########.',
+ '.....###########',
+ '.....###########',
+ '.....###########',
+ '.....##########.',
+ '..#...########..',
+ '.####..######...',
+ '######..#####...',
+ '######..#####...',
+ '##.....######...',
+ '###....#######..',
+ '.###..#########.',
+ '..#############.',
+ '..#############.',
+ '.....###########',
+ '.........#.##...',
+];
+// ButtIconA and ButtIconB each contain normal and pressed frames for
+// female cat, female dog, male cat and male dog, in that order. Identify
+// each stock interior once at skin load so custom badges keep their art.
+const STOCK_BADGES=[0x3dbb74e2,0x2919dc0d,0x81db7cc1,0xeeec140f,0x0db68591,0x03ff6e95,0xda7911e9,0xe2db52a9];
+export function caseBadgeFrames(bytes,bottomUp,crops){
+ const badges=[];
+ for(const row of ['ButtIconA','ButtIconB']){
+  const first=crops.findIndex(([name])=>name===row);
+  for(let i=0;i<8;i++){
+   const [,left,top]=crops[first+i];
+   let hash=0;
+   for(let y=top+1;y<=top+20;y++){
+    let at=54+((bottomUp?599-y:y)*800+left+1)*3;
+    for(let x=0;x<19;x++,at+=3){
+     const rgb=bytes[at]|bytes[at+1]<<8|bytes[at+2]<<16;
+     hash=(Math.imul(hash,31)+rgb)>>>0;
+    }
+   }
+   if(hash===STOCK_BADGES[i])badges[first+i]={glyph:i&2?DOG:CAT,ink:i&4?[173,201,244]:[234,153,216],pressed:Boolean(i&1)};
+  }
+ }
+ return badges;
+}
 // Pressed badges shade the button face down to about 60% of its normal
 // brightness. Match that range along the skin's own RGB ramp.
 function badgeBackground(data,at,fill,palette){

@@ -33,7 +33,9 @@ export function createNativeCaseDrawing(world){
  function virtual(a,t,slot,...args){if(world.invokeNativeCaseDrawingVirtual!==undefined)return call('invokeNativeCaseDrawingVirtual',a,t,slot,...args);if(t===NATIVE_CASE_TABLES.root&&(slot===0x28||slot===0x1ac))return createNativeCaseGeometry(world).invoke(a,t,slot,...args);if(t===NATIVE_DOOR_TABLES.root)return createNativeAdoptionDoorDrawing(world).invoke(a,t,slot,...args);return invoke(a,t,slot,...args);}
  function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
   const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
-  let skinColors,buttonColors;
+  let skinColors,buttonColors,badges;
+  // Darken the pressed face without shifting the glyph or the shared border.
+  const toolbarColors=pressed=>pressed?{...buttonColors,fill:buttonColors.fill.map((c,k)=>Math.round((c+buttonColors.shadow[k])/2))}:buttonColors;
   const face=(cell,glyph=null,pressed=false,petIcon=false,ownIcon=false)=>{
    if(world.drawNativeCaseFilmstrip435540!==undefined||(!glyph&&!world.nativeCaseBackgroundRgb&&!(petIcon&&s.field3c24.toolbarOpenings)))return;
    skinColors??=grid.colors(s.field3c24);
@@ -136,6 +138,13 @@ export function createNativeCaseDrawing(world){
      frames.namedRectangle(s.field3c24,v.record(0xc0,16),'ToyzA');film=s.field3c24;const r=frames.rectangle(film,v.record(0xa0,16),film.field112),left=r.field0,b=virtual(actor,s.field0,0x28),boundsLeft=b.field0,x=((view?view.knob:s.field3e44)+boundsLeft-left)|0,slider=at(0x3ce4),top=slider.field4,y=half(slider.fieldc+top),oldTop=slider.field4,oldBottom=slider.fieldc,oldLeft=slider.field0,oldRight=slider.field8;shift(slider,(x-half(oldRight+oldLeft))|0,(y-half(oldBottom+oldTop))|0);const f=frame(7);paint(s.field3c24,f,slider,slider);
     }else if(i===8||i===9){
      const own=buttons.icon(actor,i),strip=own?.film??s.field3c24,f=own?.frame??frame(i);
+     const badge=skinToolbar&&!own&&strip.badgeFrames?.[f];
+     if(badge&&textures.bitDepth(destination)===24){
+      // The connected grid clears two pixels around each old skin crop.
+      // Paint the clean faces with the toolbar after that cleanup.
+      (badges??=[]).push({button,badge,lastRow:i===9});
+      continue;
+     }
      let placed=button;
      if(skinToolbar){
       const source=frames.rectangle(strip,{},f);
@@ -171,12 +180,15 @@ export function createNativeCaseDrawing(world){
    if(skinToolbar){
     const folded=s.field3c60===2,indices=folded?[4,2,6]:[3,2,6,5];
     skinColors??=grid.colors(film);buttonColors??=caseControlColors(world,skinColors);
+    if(badges)for(const {button,badge,lastRow} of badges){
+     const colors={...toolbarColors(badge.pressed),glyph:badge.ink};
+     paintCaseFace(textures,destination,rowClip,button,colors,badge.glyph,badge.pressed,null,null,{last:false,folded:lastRow});
+    }
     for(const i of indices){
      if(s[BUTTON_FLAGS[i]]!==1)continue;
      const cell=at(0x3c74+i*16),offset=s['field'+(0x3d3c+i*4).toString(16)]+(i===5&&s.field3c60===1?2:0);
      const pressed=Boolean(offset&1),glyph=i===5||i===6?caseToolbarGlyph(i,offset):null;
-     // Darken the pressed face without shifting the glyph or the shared border.
-     const colors=pressed?{...buttonColors,fill:buttonColors.fill.map((c,k)=>Math.round((c+buttonColors.shadow[k])/2))}:buttonColors;
+     const colors=toolbarColors(pressed);
      paintCaseFace(textures,destination,rowClip,cell,colors,glyph,pressed,null,null,{last:i===indices.at(-1),folded});
      if(i===2)paintCaseCamera(textures,destination,rowClip,cell,film.cameraFrames[offset&1],skinColors.fill,colors,folded);
      if(i===3||i===4){
