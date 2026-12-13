@@ -176,5 +176,5 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=
   return{applied:true};
  }
  const skins=()=>[...mounted.values()].filter(row=>row.folder==='skinz').map(row=>({label:row.name.replace(/\.bmp$/i,''),path:localFileFolder('skinz').path+'\\'+row.name})).sort((a,b)=>a.label.localeCompare(b.label,'en',{sensitivity:'base'}));
- return Object.freeze({start,snapshot,sync,skins,petSounds,setPetSounds});
+ return Object.freeze({start,snapshot,sync,skins,petSounds,setPetSounds,previewSound:(id,name)=>banks.get(id)?.preview(name)});
 }

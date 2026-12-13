@@ -164,6 +164,9 @@ test('original breed folders follow event numbers, retain shared clips and survi
  assert.deepEqual([cat,dog],['game:Catz/Alley Cat.cat','game:Dogz/Bulldog.dog']);
  assert.deepEqual(page.petSounds().originals[0].clips,[{name:'AC_CALL.wav',size:48},{name:'TINY.wav',size:48}]);
  assert.equal(page.snapshot().petSounds.originals,undefined);
+ assert.deepEqual(page.previewSound(cat,'AC_CALL.wav'),clip('AC_CALL',1).bytes);
+ assert.deepEqual(page.previewSound(cat,'TINY.wav'),clip('TINY',2).bytes);
+ assert.throws(()=>page.previewSound(cat,'BARK.wav'),{code:'missing'});
  const pets={[key]:dog},breeds={[actor.execution.field0.module.container]:cat};
  assert.throws(()=>page.setPetSounds({pets:{[key]:'game:Catz/../Alley Cat.cat'},breeds}));
  page.setPetSounds({pets,breeds});

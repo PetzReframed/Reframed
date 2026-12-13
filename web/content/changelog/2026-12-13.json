@@ -55,6 +55,10 @@
     {
       "type": "fix",
       "message": "Double-click folders more reliably in File Manager. Open an imported sound folder to see its individual WAV files."
+    },
+    {
+      "type": "add",
+      "message": "Preview imported and Base Game recordings in File Manager > Sounds. Press the play button beside a file, then press it again to stop."
     }
   ]
 }

@@ -168,7 +168,14 @@ test('Sounds lists original recordings by species and breed and links a saved pe
 });
 
 test('a sound folder stays under the pointer on the first click and opens its WAVs on the second',async()=>{
- const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const {add,doc}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const played=[],closed=[];
+ doc.defaultView.AudioContext=class{
+  resume(){}
+  decodeAudioData(bytes){return new Uint8Array(bytes);}
+  createBufferSource(){return{connect(){},start(){played.push(this);}};}
+  close(){closed.push(this);}
+ };
  const wav=new Uint8Array(48),header=new DataView(wav.buffer);
  for(const [at,n] of [[0,0x46464952],[4,40],[8,0x45564157],[12,0x20746d66],[16,16],[20,65537],[24,22050],[28,22050],[32,524289],[36,0x61746164],[40,4]])header.setUint32(at,n,true);
  const pack=await prepareBrowserPetSoundFolder('Voices',[new File([wav],'call.wav'),new File([wav],'purr.wav')]);
@@ -186,12 +193,32 @@ test('a sound folder stays under the pointer on the first click and opens its WA
  await localFilesIdle(view);
  assert.deepEqual(view.names(),['call.wav','purr.wav']);
  assert.equal(view.one('[aria-current=page]').textContent,'Voices');
+ const [first,second]=view.all('[data-sound-preview]');
+ assert.equal(first.getAttribute('aria-label'),'Play call.wav');
+ first.click();first.click();first.click();
+ await localFilesIdle(view);
+ assert.equal(played.length,1);
+ assert.deepEqual(played[0].buffer,wav);
+ assert.equal(first.getAttribute('aria-label'),'Stop call.wav');
+ second.click();
+ await localFilesIdle(view);
+ assert.equal(played.length,2);
+ assert.equal(closed.length,2);
+ assert.equal(first.getAttribute('aria-label'),'Play call.wav');
+ played[1].onended();
+ assert.equal(second.getAttribute('aria-label'),'Play purr.wav');
+ second.click();
  view.one('[data-file-nav=up]').click();
+ await localFilesIdle(view);
+ assert.equal(played.length,2);
+ assert.equal(closed.length,4);
  view.row('Voices').click();
  view.row('Voices').fire('keydown',{key:'Enter'});
  assert.deepEqual(view.names(),['call.wav','purr.wav']);
  assert.equal(reads,1);
+ view.one('[data-sound-preview]').click();await localFilesIdle(view);
  panel.close();
+ assert.equal(closed.length,5);
 });
 
 test('Pigz and Bunnyz have separate Sounds folders and retain their saved module selections',async()=>{

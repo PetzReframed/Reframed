@@ -513,7 +513,11 @@ the player's files.
 Open **Sounds** and choose **Upload Folder...**, upload an archive or drop folders on that category.
 Each folder with WAV files becomes its own set. Double-click the set or press
 Enter to browse the recordings. Rename, move, download and delete apply to
-the whole set. Name each clip like the recording
+the whole set. Use the play button beside an imported or Base Game recording
+to hear it without assigning a sound folder. Press it again to stop.
+Opening another recording or leaving the folder also stops playback.
+
+Name each clip like the recording
 it replaces. Import strips extra WAV chunks and converts mono 22,050 Hz
 Microsoft and IMA ADPCM recordings to 16-bit PCM. A clip can
 take up to 256 KB. Each folder can hold 1,024 clips. The library can hold 16

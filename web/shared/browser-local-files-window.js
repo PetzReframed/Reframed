@@ -80,7 +80,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
  const node=(tag,text)=>{const e=doc.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const megabytes=n=>(Math.max(0,n)/MiB).toFixed(1),size=n=>localFilesSize(t,n);
- function close(){const p=active;if(!p)return true;active=null;try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
+ function close(){const p=active;if(!p)return true;active=null;p.stopPreview?.();try{p.store?.close();}catch{}p.overlay.remove();if(p.previous?.isConnected)p.previous.focus();return true;}
  // place: what a Reload game left, to open the window as it was; null for a plain open.
  async function open(place=null){
   close();tree?.reload();const back=reopened(place);
@@ -268,7 +268,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   });
   list.addEventListener('keydown',e=>{
    if(p.root||e.altKey)return;
-   if(e.target?.closest?.('[data-local-files-details]'))return;
+   if(e.target?.closest?.('[data-local-files-details],[data-sound-preview]'))return;
    if(p.busy||!available()||move(list,e))return;
    if(e.key==='ArrowLeft'){e.preventDefault();folders.querySelector('[aria-selected=true]')?.focus();return;}
    if(e.key===' '&&visibleRows.length){
@@ -566,6 +566,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   async function save(){const entry=chosen();if(!entry?.key||typeof download!=='function'||hooks.downloads?.(p.folder)===false)return;await run(async()=>{const file=await hooks.read(entry);if(!file)throw new LocalFileError('missing');download({name:file.name,bytes:file.bytes});return file.done??t('localFiles.done.downloaded',{name:file.name});});if(alive())focusList();}
   function render(){
    if(!alive())return;
+   p.stopPreview?.();
    hideMenu();
    folderButtons.forEach((control,i)=>{control.hidden=p.root||p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
@@ -605,8 +606,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    for(const f of listed){const mine=hooks.count?.(f)??0,b=option(t('localFiles.folder.'+f.id)+(mine?' ('+mine+')':''),!p.root&&f.id===p.folder,()=>navigate(f.id));b.dataset.localFilesFolder=f.id;if(f.id===p.folder)dropTarget(b,'');folders.append(b);}
    // A folder with expandable controls is a group of buttons. A listbox can only contain options.
    const details=p.root?null:hooks.details?.(p.folder);
-   list.setAttribute('role',details?'group':'listbox');
-   if(details||p.root)list.removeAttribute?.('aria-multiselectable');else list.setAttribute('aria-multiselectable','true');
+   const groupedRows=Boolean(details)||rows.some(entry=>entry.preview);
+   list.setAttribute('role',groupedRows?'group':'listbox');
+   if(groupedRows||p.root)list.removeAttribute?.('aria-multiselectable');else list.setAttribute('aria-multiselectable','true');
    list.replaceChildren(header);list.setAttribute('aria-label',t('localFiles.files',{folder:t('localFiles.folder.'+p.folder)}));header.querySelector('[data-column=status]').textContent=t(hooks.statusColumn?.(p.folder)??'localFiles.column.status');
    for(const entry of rows){
     const selected=picked(entry.id),texts=entry.directory?[entry.name,caption('folder'),'','']:hooks.texts(entry),name=entry.directory?entry.name:hooks.rowName?.(entry)??entry.name;
@@ -636,7 +638,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
        const active=row===b;
        row.tabIndex=active?0:-1;
        if(active)row.dataset.fileCursor='true';else delete row.dataset.fileCursor;
-       row.setAttribute(details?'aria-pressed':'aria-selected',String(active));
+       row.setAttribute(groupedRows?'aria-pressed':'aria-selected',String(active));
        row.style.background=active?'#0a246a':'#fff';
        row.style.color=active?'#fff':row.dataset.off==='true'?'#808080':'#000';
       }
@@ -647,9 +649,14 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
      if(p.question?.kind==='delete')p.question=null;p.renaming=null;
      render();const boxed=p.ticking===entry.id;p.ticking=null;
      if(!p.busy&&!destination)hooks.pressed?.(entry,{boxed,twice});
-    },Boolean(details));b.style.display='flex';b.style.gap='0 6px';b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
+    },groupedRows);b.style.display='flex';b.style.gap='0 6px';b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
     if(entry.id===(cursor??p.chosen)){b.dataset.fileCursor='true';b.tabIndex=0;}else b.tabIndex=-1;
-    b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;b.append(box(entry));COLUMNS.forEach(([column,basis],i)=>b.append(cell(texts[i],basis,column)));list.append(b);
+    b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;if(!entry.preview)b.append(box(entry));COLUMNS.forEach(([column,basis],i)=>b.append(cell(texts[i],basis,column)));
+    if(entry.preview){
+     const line=node('div');Object.assign(line.style,{display:'flex',flex:'none',gap:'1px'});
+     b.style.flex='1';b.style.minWidth='0';
+     line.append(hooks.previewButton(entry),b);list.append(line);
+    }else list.append(b);
     b.addEventListener('contextmenu',e=>context(e,entry));
     b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e,entry);});
     if(destination)b.dataset.fileDirectory=destination;

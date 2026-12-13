@@ -133,7 +133,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The rows of the folder list: the game's folders, then the Voice Commands Engine.
  const listed=[...LOCAL_FILE_FOLDERS,...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
- const session=({p,node,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress})=>{
+ const session=({p,node,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress,view})=>{
   Object.assign(p,{game:null,gameFailed:false,voice:null,off:new Set()});const summary=storageSummary;
   const petsFolder=folder=>localFileFolder(folder)?.pets===true,external=folder=>localFileFolder(folder)?.external===true,prepared=folder=>localFileFolder(folder)?.prepared===true,offered=folder=>localFileFolder(folder)?.offer===true,pigsFolder=folder=>typeof localFileFolder(folder)?.pigsBunnies==='string',switchable=folder=>pigsFolder(folder)?Boolean(pigsBunnies)&&pigsBunnies.hidden!==true:(localFileFolder(folder)?.switch===true||offered(folder))&&switches?.hidden!==true;
   // A playscene change is the running game's to make; its refusal comes back as a code.
@@ -159,7 +159,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // Preserve the original module IDs in saved assignments and reload destinations.
   // Only the displayed path follows the species folders used by File Manager.
   let recordings=null,openedPack=null;
-  // Read a set only when opened, retaining just its directory between redraws.
+  // Cache only the most recently opened set for previews.
   function packedClips(row,inside){
    if(openedPack?.id===row.id&&openedPack.inside===inside)return openedPack.rows;
    const pack=openedPack={id:row.id,inside,rows:[]};
@@ -169,12 +169,50 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      if(!alive()||pack!==openedPack)return;
      const file=await p.store.read(row.key);
      pack.rows=readBrowserPetSoundFolder(file.bytes).map(({name,bytes})=>({
-      name,size:bytes.length,id:inside+'/'+name,key:null,status:'own',inside
+      name,size:bytes.length,id:inside+'/'+name,key:null,status:'own',inside,preview:()=>bytes
      }));
      if(alive()&&p.subfolder===inside&&pack===openedPack)render();
     }catch(error){if(alive()&&p.subfolder===inside&&pack===openedPack)refuse(error);}
    })();
    return pack.rows;
+  }
+  function previewButton(entry){
+   const button=node('button');button.type='button';button.className='nd-push';
+   button.dataset.soundPreview=entry.name;
+   Object.assign(button.style,{flex:'none',width:'22px',minWidth:'0',minHeight:'18px',padding:'0',fontSize:'11px',margin:'0'});
+   function show(playing){
+    button.textContent=playing?'\u25a0':'\u25b6';
+    button.title=t(playing?'localFiles.sounds.stop':'localFiles.sounds.preview',{name:entry.name});
+    button.setAttribute('aria-label',button.title);
+   }
+   let current;
+   show(false);
+   button.addEventListener('click',async()=>{
+    if(!alive()||p.busy)return;
+    if(current){current();return;}
+    p.stopPreview?.();
+    let audio;
+    function stop(){
+     if(p.stopPreview!==stop)return;
+     current=p.stopPreview=null;show(false);
+     void audio?.close();
+    }
+    current=p.stopPreview=stop;show(true);
+    try{
+     // Open on the user gesture, before waiting for the worker's recording.
+     audio=new view.AudioContext();
+     const [bytes]=await Promise.all([entry.preview(),audio.resume()]);
+     if(p.stopPreview!==stop)return;
+     const buffer=await audio.decodeAudioData(bytes.slice().buffer);
+     if(p.stopPreview!==stop)return;
+     const source=audio.createBufferSource();
+     source.buffer=buffer;source.connect(audio.destination);
+     source.onended=stop;source.start();
+    }catch{
+     if(p.stopPreview===stop){stop();message(t('localFiles.sounds.failed',{name:entry.name}));}
+    }
+   });
+   return button;
   }
   function soundFolders(ids){
    const groups=new Map(PETZ_SPECIES.map(s=>[s.folder,[]]));
@@ -205,7 +243,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function entries(id){
    if(id==='sounds'&&p.folder===id&&p.subfolder.startsWith('base/')){
     const bank=recordings?.find(bank=>'base/'+bank.id.slice(5)===p.subfolder);
-    if(bank)return bank.clips.map(({name,size})=>({name,size,id:bank.id+'/'+name,key:null,status:'original',baseFolder:p.subfolder}));
+    if(bank)return bank.clips.map(({name,size})=>({name,size,id:bank.id+'/'+name,key:null,status:'original',baseFolder:p.subfolder,preview:()=>game()?.previewSound(bank.id,name)}));
    }
    if(id===VOICE)return voiceEntries();
    if(petsFolder(id))return petEntries();
@@ -586,7 +624,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    const counted=p.rows.filter(r=>!external(r.folder)); //the store's own files: playscenes are kept with the game's
    return t(Number.isFinite(limits.totalBytes)?'localFiles.usage':'localFiles.desktopUsage',{files:t('localFiles.count',{count:counted.length}),size:megabytes(counted.reduce((n,r)=>n+r.size,0)),limit:limits.totalBytes/MiB})+(p.store?.path?' '+t('localFiles.desktopPath',{path:p.store.path}):'')+(p.voice?.bytes?' '+t('localFiles.usage.voice',{size:size(p.voice.bytes)}):'')+(p.gameFailed&&!p.game?' '+t('localFiles.gameUnavailable'):'')+(!running()?' '+t('localFiles.notRunning'):'')+(left.length?' '+t('localFiles.leftOut',{code:left[0].code,names:i18n.list(left.map(f=>f.name||'?').slice(0,4))}):'');
   }
-  return{baseFolders,entries,refresh,texts,check,pressed,space,details,prepareFolders:preparePetFolders,acceptsDirectory:folder=>folder==='sounds',addDirectory,keyRefused,addFile,addEnd,keep,askDelete,deleteQuestion,remove,rename,read,pending,usage,
+  return{previewButton,baseFolders,entries,refresh,texts,check,pressed,space,details,prepareFolders:preparePetFolders,acceptsDirectory:folder=>folder==='sounds',addDirectory,keyRefused,addFile,addEnd,keep,askDelete,deleteQuestion,remove,rename,read,pending,usage,
    folderCheck:(id,files)=>folderAction(id,files)?.checked??null,folderSpace,
    addBegin:()=>{dogz=[];},
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).

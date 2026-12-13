@@ -147,7 +147,11 @@ export function browserOriginalPetSounds(resources){
    return clip;
   });
   if(!files.size)continue;
-  banks.set(id,{get:(_,row)=>events[row]});
+  banks.set(id,{get:(_,row)=>events[row],preview(name){
+   const clip=files.get(name.toLowerCase());
+   if(!clip)throw new LocalFileError('missing',name);
+   return cleanLocalWave(clip.read(),decodeRecording).bytes;
+  }});
   originals.push({id,clips:[...files.values()].map(clip=>clip.info).sort((a,b)=>a.name.localeCompare(b.name,'en'))});
  }
  originals.sort((a,b)=>a.id.localeCompare(b.id,'en'));

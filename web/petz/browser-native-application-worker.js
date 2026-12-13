@@ -185,6 +185,7 @@ const commands={
  // Local Files (port addition, browser-local-files-runtime.js): the page's window asks what the game holds.
  localFilesSnapshot:()=>application.localFiles.snapshot(),
  localFilesPetSounds:()=>application.localFiles.petSounds(),
+ localFilesPreviewSound:(id,name)=>application.localFiles.previewSound(id,name),
  localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
  localFilesItemPalette:(folder,file,name)=>application.localFiles.itemPalette(folder,file,name),
  localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
