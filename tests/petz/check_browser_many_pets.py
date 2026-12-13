@@ -512,7 +512,17 @@ def record_room_allocations(game, directory, row, room, workload, updates, secon
 def yard_rain(game):
     from tests.petz.check_browser_room_cheats import OBS
 
-    state = game.native(OBS)
+    # Autosave can hold the game between a timed sample and its weather
+    # check. Only retry a refused read, outside the measured interval.
+    observe = '''async R=>{try{return await (''' + OBS + ''')(R);}
+      catch(error){if(error?.said?.message?.key==='cheats.refusal.busy')return null;throw error;}}'''
+    for _ in range(50):
+        state = game.native(observe)
+        if state is not None:
+            break
+        game.page.wait_for_timeout(100)
+    else:
+        raise AssertionError('Back Yard weather observation stayed busy.')
     room = state['cheats']['room']
     maker = state['rainMaker']
     if (room['name'] == 'Back Yard' and room['weather']['mode'] == 'rain' and room['time']['mode'] == 'day'
