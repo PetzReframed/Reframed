@@ -3,6 +3,10 @@
     {
       "type": "fix",
       "message": "Sound folders with an action list now play their recordings when assigned to a pet or breed, even if the breed uses different filenames."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash when leaving the widescreen Petz 4 Circus for another room."
     }
   ]
 }
