@@ -7,6 +7,10 @@ kept in this browser. Petz, Oddballz and Babyz share the window. This page descr
 the game. Petz 5's File > Import From, which the port runs from that window, has
 [a page of its own](../petz/interface/import-from.md).
 
+On a narrow screen each row puts the filename and size above its type and status.
+Scroll past the toolbar to see the files. Storage information scrolls with the
+list so the controls at the bottom remain accessible.
+
 ## File Manager implementation plan
 
 1. Share the Explorer layout and folder index across the three games. Verify

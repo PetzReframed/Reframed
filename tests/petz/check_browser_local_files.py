@@ -1059,6 +1059,9 @@ def run(browser, origin, runtime, out, fixtures, served):
             assert not layout['overflowX'] and layout['close']['width'] >= 43.5 and layout['close']['height'] >= 43.5, layout
             small = [b for b in layout['buttons'] if b['height'] < 43.5 or b['width'] < 43.5]
             assert not small, small
+            assert panel.locator('[role=dialog] > .nd-scroll').evaluate(
+                "(body) => getComputedStyle(body.lastElementChild).position !== 'sticky'"
+            ), 'storage information must scroll away so it does not cover files'
             footer = page.evaluate(FOOTER)
             assert not footer['disabled'] and footer['reload']['height'] >= 43.5 and footer['reload']['width'] >= 43.5, ('Reload game, 44 pixels', footer)
             # Reload game by touch: the window opens again on Music with the same row chosen.
@@ -1098,6 +1101,40 @@ def run(browser, origin, runtime, out, fixtures, served):
         other.close()
         page.set_viewport_size({'width': 1200, 'height': 900})
         save('phone', layout=phone)
+
+        # Moving a breed in the Explorer must keep its sound choice and native filename.
+        clips = out / 'Clips'
+        clips.mkdir(exist_ok=True)
+        (clips / 'call.wav').write_bytes(tiny_wav(1))
+        other.open()
+        other.folder('sounds')
+        with page.expect_file_chooser() as prompt:
+            other.button('Import Sound Folder...').click()
+        prompt.value.set_files(clips.resolve())
+        panel.locator('[data-local-files-row="Clips.pzsound"]').wait_for()
+        other.settle()
+        other.folder('catz')
+        breed = panel.locator('[data-local-files-row="Alley Cat.cat"]')
+        choice = panel.locator('[data-sound-folder=breeds]')
+        breed.click()
+        choice.select_option('Clips.pzsound')
+        other.settle()
+        panel.locator('[data-local-files-folder=catz]').focus()
+        page.keyboard.press('Control+Shift+n')
+        panel.locator('[data-local-files-rename] input').fill('Favorites')
+        page.keyboard.press('Enter')
+        favorites = panel.locator('[data-local-files-row="Favorites"]')
+        breed.drag_to(favorites)
+        breed.wait_for(state='detached')
+        other.close()
+        other.open()
+        other.folder('catz')
+        assert breed.count() == 0
+        favorites.dblclick()
+        breed.click()
+        assert choice.input_value() == 'Clips.pzsound'
+        other.close()
+        save('breed-sound-folder')
         close_game(page, other.poll)
         assert not other.errors, other.errors
         result['status'] = 'passed'

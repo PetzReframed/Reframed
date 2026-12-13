@@ -86,7 +86,9 @@ function browserOptions(overlay,width,height,menuRow,scale,style){
  // Hosts has its own desktop scroller; on phones the whole body is the one
  // scroll surface, keeping room labels next to their full-width selectors.
  const host=body.querySelector('[data-host-room]');if(host)style(host.parentElement.parentElement,{gridTemplateColumns:'minmax(0, 1fr)',maxHeight:'none',overflowY:'visible',gap:'12px'});
- const footer=body.lastElementChild;if(footer&&footer.tagName==='DIV'&&footer.querySelector('button'))style(footer,{position:'sticky',bottom:'-10px',background:'#d4d0c8',padding:'8px 0',flexWrap:'wrap',zIndex:'1'});
+ // File Manager has its own footer outside the scroller. Its last body
+ // section contains storage information and must scroll away with the list.
+ const footer=body.lastElementChild;if(!dialog.dataset.fileManager&&footer&&footer.tagName==='DIV'&&footer.querySelector('button'))style(footer,{position:'sticky',bottom:'-10px',background:'#d4d0c8',padding:'8px 0',flexWrap:'wrap',zIndex:'1'});
 }
 // General Options has ordinary DOM controls, so it can reflow without changing
 // native control IDs, command handlers or the window geometry seen by the game.
