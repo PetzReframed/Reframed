@@ -15,9 +15,7 @@ export function createNativePetRelativePoint(world) {
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const nil=p=>{if(p===undefined)fail('explicit pointer or null');return p===null||p===0;};
  const low=v=>(Number(v)&255)!==0;
- // The dispatcher belongs to the world. Read the current actor and target on every call.
- let social;
- function virtual(a,slot,...args){return (social??=createNativePetSocialAwareness(world)).invoke(a,state(a).field0,slot,...args);}
+ function virtual(a,slot,...args){return createNativePetSocialAwareness(world).invoke(a,state(a).field0,slot,...args);}
  function relativePoint(actor,output,target){
   const table=state(actor).field0;
   if(!known(table)&&table!==NATIVE_MOUSE_SPRITE_TABLES.root)return call('invokeUnknownNativeRelativePointVirtual',actor,table,0x318,output,target);

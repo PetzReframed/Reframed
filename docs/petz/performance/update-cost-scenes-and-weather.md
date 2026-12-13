@@ -520,6 +520,17 @@ both revisions. Combined worker time fell from 10.32 to 10.23 seconds while
 main-thread time rose from 10.04 to 10.17 seconds. Runner variation between
 replays is large. The allocation reduction alone cannot establish a TPS gain.
 
+The [mixer and social lookup trial](https://github.com/PetzReframed/Reframed/actions/runs/49047541971)
+compared `14326507` with `ce283fd1`. Verifying cached mixer names took about
+5 ms for 32,000 reads against 20 ms to decode them. Reusing a social dispatcher
+cut 3,000 target lookups in batches of 100 from 4.14 to 1.13 ms. Both results
+came from isolated Node measurements. In the room, gameplay matched and sampled
+allocations outside the observer fell from 384.45 MB to 381.12 MB. Across 120
+updates, worker time rose from 7.07 to 7.33 seconds and main-thread time from
+7.27 to 7.45 seconds. Updates over 50 ms rose from 108 to 116 in the worker
+and from 104 to 110 on the main thread. Both changes were withdrawn together.
+The trial cannot separate their effects.
+
 ## The gates of every change
 
 Every change on this page left the whole-game gates unchanged: virtual-time start-up at 60 updates in both runtimes
