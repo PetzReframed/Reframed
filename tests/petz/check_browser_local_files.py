@@ -1,9 +1,9 @@
-"""Local Files: File > Local Files... and the add, use, rename, replace, delete, restart, export, import cycle.
+"""File Manager: File > File Manager... and the add, use, rename, replace, delete, restart, export, import cycle.
 
 Synthetic files only (tests/petz/local-files-fixture.mjs). One browser profile is carried through the stages, then a
 second, fresh profile receives the first one's backup:
 
- 1. no local files: the game starts without fetching a Local Files module; the window opens, lists the game's own
+ 1. no local files: the game starts without fetching a File Manager module; the window opens, lists the game's own
     songs and breeds as game files, refuses to rename or delete them, and answers the keyboard;
  2. many files at once: two skins (a BMP and a PNG), three songs and sixteen files the game cannot use, each
     placed or refused with its reason; the skins are in the running game at once and ticking one in the Skinz
@@ -175,7 +175,7 @@ class Game:
     def open(self, tap=False):
         if self.panel.count() and self.panel.is_visible():
             return
-        menu, item = self.page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True), self.page.get_by_role('menuitem', name='Local Files...', exact=True)
+        menu, item = self.page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True), self.page.get_by_role('menuitem', name='File Manager...', exact=True)
         (menu.tap if tap else menu.click)()
         (item.tap if tap else item.click)()
         self.panel.wait_for(state='visible', timeout=30000)
@@ -470,12 +470,12 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Skinz', 'Songz', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Skinz', 'Songz', 'Pet Sounds', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
         page.keyboard.press('Escape')
-        assert 'Local Files...' in file_rows and not any(t.startswith('Select Skinz') for t in file_rows), ('Local Files... has the place of Select Skinz...', file_rows)
+        assert 'File Manager...' in file_rows and not any(t.startswith('Select Skinz') for t in file_rows), ('File Manager... has the place of Select Skinz...', file_rows)
         g.open()
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz' and g.rows() == [], 'the window opens on Petz, its first folder (no pets here)'
         g.folder('skinz')

@@ -220,7 +220,7 @@ and phone storage; author metadata cannot raise the limits.
 | Skins/themes | Extend validated Case skins and registered visual tokens. Bound images and layout data; do not accept arbitrary CSS, HTML or replacement application scripts. |
 | Music/sounds | Fully validate/convert supported audio before activation; RIFF signature alone is insufficient. Register tracks in the Music Box catalog and existing mixer categories/volume controls, with bounded decoded duration and memory. Separate namespaced track identity, display label and bounded native path alias. |
 | Clothes/textures | Resolve named resources through explicit adapters and verified native behavior; preserve original file compatibility where applicable. |
-| Hosts | Declarative host definitions bind supported species/behaviors and explicit room IDs. Enable Modded hosts choices only when usable host packs exist; preserve each room's original-host settings. Open follow-up: hosts of the player's own. File > Local Files' Hosts folder lists the game's twelve hosts and switches each one's visits on or off ([Local Files](../../interface/local-files.md#file--local-files)); it takes no files, because a host is an LnZ look and a banner-event text inside its room's playscene file plus an installed breed, and no file format for one exists. Adding one needs a format decision first (a `.pet` file, an LnZ look with a breed and a room, or a pack) and a loader that feeds CreateHostCharacter 4b0e20 its breed, LnZ and banner arguments. |
+| Hosts | Declarative host definitions bind supported species/behaviors and explicit room IDs. Enable Modded hosts choices only when usable host packs exist; preserve each room's original-host settings. Open follow-up: hosts of the player's own. File > File Manager' Hosts folder lists the game's twelve hosts and switches each one's visits on or off ([Local Files](../../interface/local-files.md#file--file-manager)); it takes no files, because a host is an LnZ look and a banner-event text inside its room's playscene file plus an installed breed, and no file format for one exists. Adding one needs a format decision first (a `.pet` file, an LnZ look with a breed and a room, or a pack) and a loader that feeds CreateHostCharacter 4b0e20 its breed, LnZ and banner arguments. |
 | Translations | Register validated language JSON in the localization system; no asset executable replacement. |
 | Other categories | Add a versioned schema, validator, runtime adapter and tests before declaring support. |
 
@@ -651,8 +651,8 @@ content into the virtual filesystem before native startup and closes the store:
   part of its target after the pack ID. The file name never begins with `love`, so
   a pack track is never a romance song; the manifest has no field to declare one;
 - a skin becomes `<root>\Skinz\mod_<digest>.bmp` and is listed, by its name from the
-  pack and marked "From a mod", in the Skinz folder of File > Local Files...
-  ([game interface](../../interface/local-files.md#file--local-files)). Ticking it there runs the
+  pack and marked "From a mod", in the Skinz folder of File > File Manager...
+  ([game interface](../../interface/local-files.md#file--file-manager)). Ticking it there runs the
   original's Select Skinz command and its skin loader on that path. (Where a
   deployment hides Local Files, the File > Select Skinz... picker lists it instead.)
 

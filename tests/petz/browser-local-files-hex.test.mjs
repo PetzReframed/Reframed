@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
-import {localFilesDocument,localFilesWindowView} from '../shared/local-files-window-dom.mjs';
+import {localFilesDocument,localFilesWindowView,localFilesIdle} from '../shared/local-files-window-dom.mjs';
 import {TEST_PETS} from './test-pets.js';
 
 async function fixture(hexAllowed){
@@ -57,5 +57,30 @@ test('a pet can inherit each choice, force the game palette, and remove its last
  assert.ok(writes.every(row=>row.name===first.file));
  view.row(second.file).click();set('texturedIrises','true');
  assert.deepEqual(writes.at(-1),{name:second.file,options:{defaultPalette:'Missing',texturedIrises:true}});
+ panel.close();
+});
+
+test('sound folder changes use the saved pet key or breed container and preserve other assignments',async()=>{
+ const {panel,pets,view,owner}=await fixture();
+ const snapshot=await owner.snapshot(),key='1'.repeat(32),name='Voices.pzsound';
+ snapshot.hex.pets[0].key=key;
+ const file=pets[0].breed+'.cat';
+ snapshot.folders=[{id:'catz',originals:[{name:file,size:220}]}];
+ snapshot.petSounds={folders:[name],pets:{},breeds:{}};
+ owner.snapshot=async()=>snapshot;
+ owner.setPetSounds=async updates=>Object.assign(snapshot.petSounds,updates);
+ panel.close();await panel.open();
+ const select=async(group,value)=>{
+  const field=view.one('[data-sound-folder='+group+']');
+  assert.equal(field.children[1].textContent,'Voices');
+  field.value=value;field.fire('change');await localFilesIdle(view);
+ };
+ view.row(pets[0].file).click();await select('pets',name);
+ assert.equal(snapshot.petSounds.pets[key],name);
+ view.folder('catz').click();view.row(file).click();await select('breeds',name);
+ assert.equal(snapshot.petSounds.breeds['Catz/'+file],name);
+ view.folder('petz').click();view.row(pets[0].file).click();await select('pets','');
+ assert.deepEqual(snapshot.petSounds.pets,{});
+ assert.equal(snapshot.petSounds.breeds['Catz/'+file],name);
  panel.close();
 });

@@ -76,7 +76,7 @@ pictures itself, pass by pass:
   is still refused as animated;
 - the largest pictures decode: 2048 × 2048 at one bit, and 4096 × 1024 at 16-bit
   RGBA (33.6 MB of image data);
-- the pickers' converter and File > Local Files (an 800 × 600 Case skin) take an
+- the pickers' converter and File > File Manager (an 800 × 600 Case skin) take an
   interlaced PNG and give the same bytes as for the same picture not interlaced.
 
 `python -m tests.petz.check_browser_interlaced_png --runtime main|worker --out <new folder>`:
@@ -103,7 +103,7 @@ fault of the game.
 
 Not covered: interlaced PNGs with 16-bit samples or alpha against the browser's
 decoder (it rounds where the reader keeps the high byte and mixes with white);
-Postcards' Browse For Picture and File > Local Files with an interlaced file in a
+Postcards' Browse For Picture and File > File Manager with an interlaced file in a
 browser (the same converter; Node only); mobile WebKit.
 
 ## JPEG XL picture packages

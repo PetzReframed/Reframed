@@ -205,7 +205,7 @@ test('the stores: a catalog without packages, a package read as stored, deletion
  assert.deepEqual([(await gallery.thumbnail(item)).width,(await gallery.thumbnail(item)).height],[50,40]);assert.equal(old.store('pictures').get(idP).thumb,undefined);
 });
 
-test('File > Picture Gallery... sits under Local Files..., in the game\'s File menu and the page\'s own, and follows its keys',()=>{
+test('File > Picture Gallery... sits under File Manager..., in the game\'s File menu and the page\'s own, and follows its keys',()=>{
  assert.equal(BROWSER_PICTURE_GALLERY_COMMAND.id,61404);assert.deepEqual(browserPictureGalleryKeys(),['menu.file','menu.file.picture_gallery','command.61404']);
  const target=()=>{const listeners=new Map();return{listeners,addEventListener(type,fn){if(!listeners.has(type))listeners.set(type,new Set());listeners.get(type).add(fn);},removeEventListener(type,fn){listeners.get(type)?.delete(fn);},fire(type,event={}){for(const fn of [...listeners.get(type)??[]])fn(event);}};};
  function menu({fileItems,uiConfiguration={}}){
@@ -218,11 +218,11 @@ test('File > Picture Gallery... sits under Local Files..., in the game\'s File m
   return{rows:(panel?.children??[]).filter(c=>c.tag==='button').map(b=>b.textContent),asked,panel};
  }
  const game=menu({fileItems:[{text:'Select &Skinz...',id:BROWSER_LOCAL_FILES_COMMAND.after,flags:0},{text:'E&xit',id:0x4e23,flags:0}]});
- assert.deepEqual(game.rows.slice(0,3),['Local Files...','Picture Gallery...','Exit']);
+ assert.deepEqual(game.rows.slice(0,3),['File Manager...','Picture Gallery...','Exit']);
  game.panel.children.find(b=>b.textContent==='Picture Gallery...').fire('click');assert.deepEqual(game.asked,['picture-gallery']);
- assert.deepEqual(menu({fileItems:[]}).rows.slice(0,2),['Local Files...','Picture Gallery...'],'the page\'s File menu before Run');
+ assert.deepEqual(menu({fileItems:[]}).rows.slice(0,2),['File Manager...','Picture Gallery...'],'the page\'s File menu before Run');
  assert.ok(!menu({fileItems:[],uiConfiguration:{hidden:['menu.file.picture_gallery']}}).rows.includes('Picture Gallery...'));
- assert.deepEqual(menu({fileItems:[],uiConfiguration:{hidden:['menu.file.local_files']}}).rows.slice(0,1),['Picture Gallery...'],'without Local Files the row keeps its place');
+ assert.deepEqual(menu({fileItems:[],uiConfiguration:{hidden:['menu.file.local_files']}}).rows.slice(0,1),['Picture Gallery...'],'without File Manager the row keeps its place');
 });
 
 test('the camera button has no tab and no menu: an alternate press on the zone over it opens the Picture Gallery; without the gallery\'s keys there is no zone',async()=>{

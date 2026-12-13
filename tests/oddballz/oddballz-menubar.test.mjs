@@ -13,7 +13,7 @@ import {bindOddballzDesktopUpdate} from '../../web/oddballz/app.js';
 // that platform on a small document and check Oddballz's part: the menu's content, the commands' buttons, its keys.
 const t=createBrowserI18n().t,read=name=>fs.readFileSync(new URL('../../web/oddballz/'+name,import.meta.url),'utf8');
 const element=menuElement;
-const CAPTIONS={'oddballz-local-files':'Local Files...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':t('oddballz.file.backUp'),'oddballz-restore':'Restore...'};
+const CAPTIONS={'oddballz-local-files':'File Manager...','oddballz-photos-open':'Picture Gallery...','oddballz-sound':'Sound Options...','oddballz-backup':t('oddballz.file.backUp'),'oddballz-restore':'Restore...'};
 const sourcesOf=rows=>rows.flatMap(row=>Array.isArray(row)?(row[2]?[row[2]]:[]):sourcesOf(row.rows));
 // Options > Online Options... and Help > Report a Bug... (reports-page.js): their buttons stay hidden until the page's
 // reports show them, so a fixture has them only where a test shows them.
@@ -101,13 +101,13 @@ test('the Oddballz bar is the shared bar with the original menu 1000 rows the po
  // the bar: below); Oddballz saves by itself, so there is never a save icon.
  assert.deepEqual(f.bar.children.slice(4).map(node=>node.dataset.portCommand),['full-screen']);
  f.bar.children[4].click();assert.equal(f.state.fullScreen,1);
- // Local Files... with Picture Gallery... right under it, as Petz 5's File menu has them (port additions 61601, 61600).
+ // File Manager... with Picture Gallery... right under it, as Petz 5's File menu has them (port additions 61601, 61600).
  // Back Up... and Restore... follow after a separator, as in Petz 5's (port additions 61604, 61605). The browser page has
  // no Exit: a page is closed by its tab (the installed game's File menu ends with it, below).
- assert.deepEqual(f.texts(f.open('menu.file')),['Local Files...','Picture Gallery...','-',t('oddballz.file.backUp'),'Restore...']);
+ assert.deepEqual(f.texts(f.open('menu.file')),['File Manager...','Picture Gallery...','-',t('oddballz.file.backUp'),'Restore...']);
  assert.deepEqual(f.panel().children.map(node=>node.dataset.uiCommand).filter(Boolean),['61601','61600','61604','61605']);
  // Their separator is theirs: without the two commands the menu ends with Picture Gallery....
- const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['Local Files...','Picture Gallery...']);
+ const bare=fixture({hidden:['oddballz-backup','oddballz-restore']});assert.deepEqual(bare.texts(bare.open('menu.file')),['File Manager...','Picture Gallery...']);
  assert.equal(f.panel().style.background,'ButtonFace');assert.equal(f.panel().style.top,'22px');
  const options=f.open('menu.options');
  // Sound Options... (a port addition, command 61603) follows General Options, as in Petz 5's Options menu.
@@ -225,12 +225,12 @@ test('the original menu keys work on the shared bar: Alt letters, arrows, row le
  const f=fixture();
  assert.equal(f.key('ArrowDown'),false);assert.equal(f.key('x'),false);
  assert.ok(f.key('f',{altKey:true}));assert.ok(oddballzMenuOpen(f.bar));
- const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'Local Files...'));
+ const file=f.panel();assert.equal(f.doc.activeElement,f.row(file,'File Manager...'));
  assert.equal(f.key('ArrowDown',{ctrlKey:true}),false);assert.equal(f.key('ArrowDown',{shiftKey:true}),false);
  assert.ok(f.key('ArrowDown'));assert.equal(f.doc.activeElement,f.row(file,'Picture Gallery...'));
  assert.ok(f.key('ArrowUp'));assert.ok(f.key('ArrowUp'));assert.equal(f.doc.activeElement,f.row(file,'Restore...'));
  assert.ok(f.key('ArrowRight'));assert.equal(f.doc.activeElement,f.row(f.panel(),'General Options...'));
- assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Local Files...'));
+ assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'File Manager...'));
  assert.ok(f.key('ArrowLeft'));assert.equal(f.doc.activeElement,f.row(f.panel(),'Help...'));
  // Escape closes the menu and gives the bar the focus (the shared bar's own key).
  assert.ok(f.key('Escape'));assert.equal(oddballzMenuOpen(f.bar),false);assert.equal(f.doc.activeElement,f.heading('menu.file'));

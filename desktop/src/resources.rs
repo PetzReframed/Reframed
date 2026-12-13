@@ -13,7 +13,7 @@ use tauri::{AppHandle,Manager};
 const PETZ:&[(&str,&str,&str)]=&[
  ("petz","Adopted Petz","pet"),("returned","Returned Petz","pet"),("runaway","RunAway Petz","pet"),
  ("invalid","Invalid Petz II Petz","pet"),("missing-breedz","Petz Missing Breedz","pet"),("area","Area","env"),
- ("skinz","Skinz","bmp"),("songz","Songz","wav"),("catz","Catz","cat"),("dogz","Dogz","dog"),
+ ("skinz","Skinz","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
  ("palettes","palettes","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
  ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp")];

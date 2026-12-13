@@ -1,4 +1,4 @@
-"""File > Local Files' Petz folder on the production page: the player's pets, their import, download and deletion.
+"""File > File Manager' Petz folder on the production page: the player's pets, their import, download and deletion.
 
 Its own server on a free port (PETZ_SKIP_PREGAME, 20 FPS; three deployment settings served in turn on the same origin,
 so the browser profile keeps its pets). A fresh profile adopts two cats through the public UI (the rehoming check's
@@ -6,7 +6,7 @@ adoption helper), named by the roles adopted and secondAdopted: the first is put
 second is out. Every other pet file is built here (a Petz II cat as the native import tests build one, a Catz 1.0 cat's
 INI, a Dogz 1.0 dog's folder, named by the roles of tests/petz/test-pets.js LEGACY_NAMES); none is taken from a game or
 a player.
- 1. The File menu has no Import From: it is in Local Files. The window opens on Petz, its first folder: one row per pet,
+ 1. The File menu has no Import From: it is in File Manager. The window opens on Petz, its first folder: one row per pet,
     "<name> the <breed>", the file name as its tooltip, Cat, its size and where it is (Out in the game, In the Case);
     one line per row; the window has the size it has in the other folders.
  2. A Petz II pet added while a pet is out: the game's own "Put Petz Away" message comes above the window, which stays
@@ -26,7 +26,7 @@ a player.
  8. Phone (390x844): the window inside the screen, 44-pixel rows and buttons, one size in Petz, Skinz and Music.
  9. A deployment that hides Import From > Petz II... and disables Catz 1.0... and the former Delete pet... key: Petz II
     and Catz 1.0 uploads are refused with the reason, Delete is greyed and refused by key.
-10. A deployment that hides Local Files: the File menu has Import From again.
+10. A deployment that hides File Manager: the File menu has Import From again.
 Screenshots go to --out. --runtime main|worker|both (default both)."""
 import argparse, json, struct, threading, time
 from pathlib import Path
@@ -117,7 +117,7 @@ def run(browser, server, handlers, origin, runtime, out):
         def open_window():
             if panel.count() and panel.is_visible(): return
             page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+            page.get_by_role('menuitem', name='File Manager...', exact=True).click()
             panel.wait_for(state='visible', timeout=30000)
             page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000)
             settle()
@@ -175,7 +175,7 @@ def run(browser, server, handlers, origin, runtime, out):
 
         # 1. The File menu, the folder and its rows.
         result['fileMenu'] = file_menu()
-        assert 'Import From' not in result['fileMenu'] and 'Local Files...' in result['fileMenu'], result['fileMenu']
+        assert 'Import From' not in result['fileMenu'] and 'File Manager...' in result['fileMenu'], result['fileMenu']
         open_window()
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz', 'the window opens on Petz'
         assert panel.locator('[data-local-files-folder]').first.get_attribute('data-local-files-folder') == 'petz'
@@ -240,8 +240,8 @@ def run(browser, server, handlers, origin, runtime, out):
         assert [(r['file'], r['cells'][0], r['cells'][3]) for r in rows()] == sorted([(f'{n}.pet', f'{n} the Calico', 'In the Case') for n in (first, legacy)]), rows()
 
         # 5. Upload is the one way in: a Catz 1.0 cat's INI goes to the Catz 1.0 import with the file chosen (no dialog 168).
-        result['toolbar'] = [b.inner_text() for b in panel.locator('[data-local-files-toolbar] button').all()]
-        assert result['toolbar'] == ['Upload...', 'Download', 'Rename', 'Delete'], result['toolbar']
+        result['toolbar'] = [b.inner_text() for b in panel.locator('[data-local-files-toolbar] button:visible').all()]
+        assert result['toolbar'] == ['Upload...', 'Download', 'Rename', 'Delete', 'New Folder', 'Move To'], result['toolbar']
         upload([paths[cat_file_name]])
         owner_name()
         confirm = dialog(171); covered(); page.screenshot(path=str(out / f'desktop-{runtime}-catz-question.png'))
@@ -327,12 +327,12 @@ def run(browser, server, handlers, origin, runtime, out):
         assert native(page, ROSTER).count(first) == 1
         close_window()
 
-        # 10. Where Local Files cannot be opened, File > Import From is in the File menu again.
+        # 10. Where File Manager cannot be opened, File > Import From is in the File menu again.
         server.RequestHandlerClass = handlers[2]
         page.reload(); page.evaluate("async()=>{window.entryModule=await import('/petz/app.js');}")
         poll("()=>{const s=entryModule.applicationSession.snapshot();return s.phase==='playing'&&s.application.tick>=20;}")
         result['fileMenuWithoutWindow'] = file_menu()
-        assert 'Import From' in result['fileMenuWithoutWindow'] and 'Local Files...' not in result['fileMenuWithoutWindow'], result['fileMenuWithoutWindow']
+        assert 'Import From' in result['fileMenuWithoutWindow'] and 'File Manager...' not in result['fileMenuWithoutWindow'], result['fileMenuWithoutWindow']
         assert not errors, errors
         return result
     finally:

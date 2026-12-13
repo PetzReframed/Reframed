@@ -1,10 +1,10 @@
 """The calm report window on the real page, in headless Edge: an error the game recovers from opens the crash window's
 calm form, the game goes on behind it, and its X closes it.
 
-The served copy of the Local Files panel (web/petz/browser-local-files-panel.js) fails once, when armed, where the panel
+The served copy of the File Manager panel (web/petz/browser-local-files-panel.js) fails once, when armed, where the panel
 reads the game's files (a rejection the panel catches and passes to its onError: a port error caught while the game
-goes on). The check then opens File > Local Files... during play and finds: the calm window (not modal, no Reload, a
-recovered error report ERR- that names the Local Files window), the game still playing with its updates going on and
+goes on). The check then opens File > File Manager... during play and finds: the calm window (not modal, no Reload, a
+recovered error report ERR- that names the File Manager window), the game still playing with its updates going on and
 no crash window; Send stores the report under its ERR- code with its own first line; the caption's X closes the window
 and the game still goes on; the same failure again opens no second window.
 
@@ -39,7 +39,7 @@ CRASH='dialog.petz-crash-dialog:not(.petz-crash-calm)'
 
 
 def failing_panel_source(original):
- assert original.count(ANCHOR)==1,'exactly one read of the game\'s files in the Local Files panel'
+ assert original.count(ANCHOR)==1,'exactly one read of the game\'s files in the File Manager panel'
  armed=b"p.game=await (globalThis.__petzRecoveredErrorArmed===true?(delete globalThis.__petzRecoveredErrorArmed,Promise.reject(Error('"+MESSAGE.encode()+b"'))):owner.snapshot());"
  return original.replace(ANCHOR,armed)
 
@@ -56,7 +56,7 @@ def pins():
 
 
 def check(browser,out,runtime):
- e={'runtime':runtime,'scope':'real page, a controlled rejection caught by the Local Files window during play, then a controlled refusal of General Options > Game Speed\'s Pause where the game runs'}
+ e={'runtime':runtime,'scope':'real page, a controlled rejection caught by the File Manager window during play, then a controlled refusal of General Options > Game Speed\'s Pause where the game runs'}
  def record():(out/'evidence.json').write_text(json.dumps(e,indent=2,default=str),encoding='utf8')
  with tempfile.TemporaryDirectory(prefix='petz-recovered-error-') as temp:
   directory=Path(temp)/'reports';config=replace(CrashReportConfig(),enabled=True,directory=directory,screenshot_enabled=False,saved_data_enabled=False)
@@ -82,7 +82,7 @@ def check(browser,out,runtime):
     e.setdefault('ticks',{})[label]=[first,later]
    def open_local_files():
     page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
-    page.get_by_role('menuitem',name='Local Files...',exact=True).click()
+    page.get_by_role('menuitem',name='File Manager...',exact=True).click()
    goes_on('before')
    page.evaluate('()=>{globalThis.__petzRecoveredErrorArmed=true;}');open_local_files()
    calm=page.locator(CALM);calm.wait_for(state='visible',timeout=30000)
@@ -94,7 +94,7 @@ def check(browser,out,runtime):
    calm.get_by_text('Error details',exact=True).click()
    report=calm.get_by_role('textbox',name='Error report').input_value()
    assert report.startswith('Petz Reframed recovered error report\nCode: ERR-'),report[:200]
-   assert 'Kind: error the game recovered from; the game did not stop' in report and 'Caught: Local Files window' in report and MESSAGE in report,report[:600]
+   assert 'Kind: error the game recovered from; the game did not stop' in report and 'Caught: File Manager window' in report and MESSAGE in report,report[:600]
    code=report.split('\n')[1].split(': ',1)[1];e['code']=code
    goes_on('window open')
    # Send stores it under its own code and first line.
@@ -106,7 +106,7 @@ def check(browser,out,runtime):
    calm.get_by_role('button',name='Close window',exact=True).click()
    page.wait_for_function('s=>!document.querySelector(s)',arg=CALM,timeout=10000)
    goes_on('window closed')
-   # The same failure again opens no second window. The Local Files window is closed by its own X first, so that
+   # The same failure again opens no second window. The File Manager window is closed by its own X first, so that
    # opening it again reads the game's files again.
    files=page.locator('[data-browser-options="local-files"]')
    if files.count():files.get_by_role('button',name='Close window',exact=True).first.click();page.wait_for_function("()=>!document.querySelector('[data-browser-options=\"local-files\"]')",timeout=10000)

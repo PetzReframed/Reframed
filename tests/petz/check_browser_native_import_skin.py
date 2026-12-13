@@ -1,9 +1,9 @@
 """The Case's skin from a picture file: leaving without a choice, an invalid BMP, real pixels, Case input and Close/reload.
 
-The skin is chosen in File > Local Files... (Skinz): the picture is added there and its row ticked, which runs the
+The skin is chosen in File > File Manager... (Skinz): the picture is added there and its row ticked, which runs the
 original Select Skinz command with that file. Only deterministic BMP fixture bytes are supplied.
 Native state is read passively; the selected SkinName persists through native Close.
-A second pass runs with Local Files hidden by the deployment: File > Select Skinz... is then still in the menu, and
+A second pass runs with File Manager hidden by the deployment: File > Select Skinz... is then still in the menu, and
 its picker cancels, shows the original's warning for a bitmap the Case refuses, and applies a chosen picture.
 """
 import argparse
@@ -88,7 +88,7 @@ LOCAL=r"""async()=>{const m=await import('/petz/browser-local-files-store.js'),s
 
 def run(browser,origin,runtime,out,fallback=False):
     context=browser.new_context(viewport={'width':1200,'height':900},service_workers='block')
-    result={'runtime':runtime,'status':'running','stages':[],'persistence':'native Close, then fresh page','path':'File > Select Skinz... (Local Files hidden)' if fallback else 'File > Local Files..., Skinz'}
+    result={'runtime':runtime,'status':'running','stages':[],'persistence':'native Close, then fresh page','path':'File > Select Skinz... (File Manager hidden)' if fallback else 'File > File Manager..., Skinz'}
     def save(stage,**values):
         result['stages'].append({'stage':stage,**values})
         (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
@@ -122,14 +122,14 @@ def run(browser,origin,runtime,out,fallback=False):
             page.wait_for_function("()=>{const o=document.querySelector('[data-browser-options=local-files]'),d=o?.querySelector('[role=dialog]');return d&&d.getAttribute('aria-busy')==='false'&&!o.querySelector('[data-local-files-list]').textContent.includes('Reading');}",timeout=60000);page.wait_for_timeout(200)
         def window():
             page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
-            page.get_by_role('menuitem',name='Local Files...',exact=True).click();files.wait_for(state='visible',timeout=30000);idle()
+            page.get_by_role('menuitem',name='File Manager...',exact=True).click();files.wait_for(state='visible',timeout=30000);idle()
             files.locator('[data-local-files-folder=skinz]').click();page.wait_for_timeout(150)
         def add(data,name):
             files.locator('input[type=file]').set_input_files({'name':name,'mimeType':'image/bmp','buffer':data})
             page.wait_for_function("n=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-results] [data-result]')].some(r=>r.dataset.name===n)",arg=name,timeout=60000);idle()
             return page.evaluate("n=>{const r=[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-results] [data-result]')].find(r=>r.dataset.name===n);return{kind:r.dataset.result,code:r.dataset.code??null,text:r.textContent};}",name)
         if fallback:
-            assert page.get_by_role('menuitem',name='Local Files...',exact=True).count()==0
+            assert page.get_by_role('menuitem',name='File Manager...',exact=True).count()==0
             picker().get_by_role('button',name='Cancel',exact=True).click();wait(4)
             cancelled=state();preserved(cancelled);save('cancelled',state=cancelled)
             assert page.evaluate(STORED)==[]
@@ -149,9 +149,9 @@ def run(browser,origin,runtime,out,fallback=False):
             while not any(r['path']==selected['path'] and r['size']==len(good) for r in page.evaluate(STORED)):assert time.monotonic()<until,page.evaluate(STORED);page.wait_for_timeout(200)
             closed=close_game(page,poll);assert not errors,errors
             result['status']='passed';save('accepted',closed=closed);return
-        # The menu has Local Files... in Select Skinz...'s place. Opening the window and leaving it changes nothing.
+        # The menu has File Manager... in Select Skinz...'s place. Opening the window and leaving it changes nothing.
         page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
-        assert page.get_by_role('menuitem',name=re.compile(r'^Select Skinz',re.I)).count()==0 and page.get_by_role('menuitem',name='Local Files...',exact=True).count()==1
+        assert page.get_by_role('menuitem',name=re.compile(r'^Select Skinz',re.I)).count()==0 and page.get_by_role('menuitem',name='File Manager...',exact=True).count()==1
         page.keyboard.press('Escape')
         window();assert [t.strip() for t in files.locator('[data-local-files-row][data-current=true] [data-column=name]').all_inner_texts()]==['Default.bmp']
         page.keyboard.press('Escape');assert files.count()==0;wait(4)
@@ -218,7 +218,7 @@ def main():
     hashes=lambda:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
     proof={'before':hashes()};(out/'provenance.json').write_text(json.dumps(proof,indent=2))
     assets=load_project_assets();servers=[]
-    for hidden in ([],['menu.file.local_files']):  # the second server: a deployment that hides Local Files
+    for hidden in ([],['menu.file.local_files']):  # the second server: a deployment that hides File Manager
         base=handler_for(assets,runtime_config={'hidden':hidden,'disabled':[],'skipPregame':True})
         class Handler(base):
             def log_message(self,*args):pass

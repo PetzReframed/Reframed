@@ -1,11 +1,26 @@
-# File > Local Files
+# File > File Manager
 
 [Documentation](../README.md) | [Interface](README.md)
 
-File > Local Files is the window in which a player adds, switches, downloads and deletes the content files and pets
-kept in this browser; both games use it. This page describes the window, then how the files are stored and reach
+File > File Manager is the window in which a player adds, switches, downloads and deletes the content files and pets
+kept in this browser. Petz, Oddballz and Babyz share the window. This page describes the window, then how the files are stored and reach
 the game. Petz 5's File > Import From, which the port runs from that window, has
 [a page of its own](../petz/interface/import-from.md).
+
+## File Manager implementation plan
+
+1. Share the Explorer layout and folder index across the three games. Verify
+   keyboard and pointer navigation, moves, duplicate names, cycle detection
+   and recovery after a refused write. Keep existing file and backup paths.
+2. Keep game actions on their own rows. Check pet appearance and palette
+   selection, Case colors, Pop Box choices, photos and books after moving
+   files and reopening the window.
+3. Add sound folders for Petz. Match each requested recording by filename,
+   trying the pet, then the breed, then the game's normal lookup. Check missing
+   clips, invalid imports and assignment changes while the game runs.
+4. Verify the assembled interface at desktop and phone sizes. Repeat with a
+   keyboard, touch and mouse, then back up and restore the library. Check
+   original game exports separately from Reframed backups.
 
 ### Installed desktop games
 
@@ -19,9 +34,9 @@ On macOS, quit the game and move its `.app` to the Trash to uninstall it. Player
 
 The game checks a file’s SHA-256 digest before replacing, moving or deleting it. An edit made in another program changes the digest and causes the in-game operation to report a conflict. A restore validates each incoming file and keeps existing names, including names that differ only in case. The game stages new files beside their destinations and uses a recovery journal during publication. Individual files appear complete on disk. A separate program watching several directories can observe files arriving one by one during a multi-file restore.
 
-## File > Local Files
+## File > File Manager
 
-**Local Files...** (a port addition, command 61403, control key
+**File Manager...** (a port addition, command 61403, control key
 `menu.file.local_files`) has the place of the original's Select Skinz... row in the
 File menu ([what became of that row](../petz/interface/menus.md#file--select-skinz)). It opens a
 classic window inside the game area that works like a small file explorer for
@@ -35,10 +50,10 @@ and lists what it lists in the game (the player's pets and files and the game's
 own, since the game is already there); what would change the game while the page
 is up is refused with its reason (the game is busy). Its Reload game starts the
 page again at once (nothing has started that would need saving), and closing it
-brings the Welcome page back. A deployment that hides or disables File > Local Files...
+brings the Welcome page back. A deployment that hides or disables File > File Manager...
 hides or greys the button.
 
-Before Run and after Close, the page's File menu offers **Local Files...**,
+Before Run and after Close, the page's File menu offers **File Manager...**,
 **Picture Gallery...**, **Backup...** and **Restore...**; Save Petz is omitted,
 since nothing is running to save. A player whose files keep the game from
 starting can delete them or switch them off there before pressing Run. Every
@@ -75,13 +90,18 @@ the left (Petz 5 only). Close and Help sit on the right in both games. The title
 
 The desktop apps show the file count and space used. Their Local Files libraries have no application quota for total bytes or file count. Available device storage, file format requirements and ZIP limits still apply.
 
-**One size.** The window is 760 pixels wide and keeps one size whatever folder is
-chosen and whatever it shows: both lists have a fixed height, the note's place is
-as tall as the longest note of any folder, the status lines, the list of added
-files and the storage summary have fixed heights and scroll inside, the notice of changes waiting for a
-reload shares the first line's place, and a question or the rename box lies over
-the top of the lists instead of pushing them down. Reload game therefore never
-moves.
+**Navigation.** Single-click a row to select it. Double-click a folder or press
+Enter to open it. Use the address bar to go to an ancestor, or use Alt+Left,
+Alt+Right and Alt+Up for Back, Forward and Up. F5 refreshes the listing.
+Right-click a row or press Shift+F10 for its actions. Ctrl+Shift+N makes a new
+folder within a category. Drag items onto a folder or use Move To. Only empty
+folders can be deleted.
+
+Folders are an index in each game's settings. Moving a file between subfolders
+does not change its game path, switch it off or allow two files with the same
+name in one category. Each category keeps its original rules for replacing,
+renaming, exporting and deleting files. A category cannot move inside another.
+See the [shared folder index](../../web/shared/browser-file-manager-folders.js).
 
 **Download, Rename, Delete.** These apply to the player's own files. With a file
 chosen, **Enter** downloads it, **F2** renames it (a box with the name, Enter or OK
@@ -406,6 +426,26 @@ The row is left out where a deployment hides Voice Commands. The window's
 two lists are one row taller than its twelve folders needed, so that all
 thirteen rows show without scrolling.
 
+### Pet sound folders
+
+Choose **Pet Sounds > Import Sound Folder** or drop one folder on that category.
+Only WAV files directly inside it are used. Name each clip like the recording
+it replaces. Import checks PCM format and strips extra WAV chunks. A clip can
+take up to 256 KB. Each folder can hold 1,024 clips. The library can hold 16
+sound folders and 16 MB of packed sound data.
+
+Select a pet under **Petz** or open a breed row under **Breeds: Catz** or
+**Breeds: Dogz** and choose **Sound Folder**. Pet assignments follow the
+saved pet identifier. The mixer looks up each filename separately, so a folder
+can replace just one sound. It tries the pet, then the breed, then the normal
+game recording. Music Box songs remain in Songz.
+
+The [sound folder reader](../../web/petz/browser-pet-sounds.js) checks a
+Reframed `.pzsound` file again when it loads. The file starts with the four
+bytes PZS1 and a little-endian 32-bit clip count. Each record starts with a
+one-byte filename length and a little-endian 32-bit WAV length, followed by
+the Latin-1 filename and WAV bytes.
+
 ### Switching content off
 
 Outside Skinz the check box says whether the game offers
@@ -459,8 +499,8 @@ the game lets the player choose that content anew:
   Cheat Options > Rooms > Hosts offers only ticked hosts to call: when none is
   left to call for that reason alone, its drop-down reads "Switched off in File >
   Local Files" and the line beside Call "This room's other hosts are switched
-  off in File > Local Files (the Hosts folder)." Help > About Host still
-  describes every host of the room and adds "Switched off in File > Local Files
+  off in File > File Manager (the Hosts folder)." Help > About Host still
+  describes every host of the room and adds "Switched off in File > File Manager
   (the Hosts folder): it does not visit." to an unticked one. Hosts of the
   player's own cannot be added yet (see [Mods](../petz/interface/mods.md)).
 
@@ -605,7 +645,7 @@ summary. What is checked is in [Local Files: the storage summary](../testing/loc
 
 How the files of the window are stored and how the game takes them.
 
-The files a player adds with [File > Local Files...](#file--local-files)
+The files a player adds with [File > File Manager...](#file--local-files)
 are kept in this browser in a database of their own, IndexedDB
 `petz-local-files.v1`
 ([`browser-local-files-store.js`](../../web/petz/browser-local-files-store.js)).

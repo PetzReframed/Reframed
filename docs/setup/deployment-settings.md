@@ -195,7 +195,7 @@ PETZ_FRAME_INTERPOLATION=translation
 | `PETZ_MAX_PETS_CAP` | `100` | The most pets out a player may choose, an integer from 2 to 100 (port addition). Cheat Options offers 2 up to this number, and a choice stored before the cap was lowered gives the cap. An explicitly set `PETZ_MAX_PETS` above it stops the server at startup. For the measured memory and update cost of bringing pets out, see [what to expect with many pets out](../petz/pets/more-pets-out.md#what-to-expect-with-many-pets-out). |
 | `PETZ_MAX_HOSTS` | `1` | Most hosts at once by default, `1` or `2` (port addition). `1` is the original: one host at a time in each room. At `2` a room's two hosts, one of each animal, can visit together (a Dogz or Catz game, which has one animal, stays at one). Players may choose either in Options > Hosts Options; a player who has not changed it follows this default, and a changed choice is kept per browser (with the room choices) and applies at once. A choice made earlier in Cheat Options > Rooms > Hosts, where the setting was before, carries over. Any other value stops the server at startup. See [Hosts Options](../petz/interface/menus.md#native-page-menus-go-to-and-options). |
 | `PETZ_HOSTS_WITH_MANY_PETS` | `false` | Hosts visit even with many pets out, by default (port addition). `false` is the original: no host comes while more than two pets are in the room. `true` lets hosts come however many pets are out. Players may change it in Options > Hosts Options, below Most hosts at once; as with that setting, this is the default until a player changes it, and a changed choice is kept per browser. |
-| `PETZ_LOCAL_FILES_MAX_MB` | `1024` | The most a player's own files in [File > Local Files...](../interface/local-files.md#file--local-files) (skins, songs, breeds and palettes; playscenes and pets are kept elsewhere) may take together, in MB (MiB): an integer from 16 to 4096 (port addition). One file is still at most 32 MiB. It is bounded because the browser keeps the files beside the game's own data, so a phone runs out of storage first, and because a start on the main thread (`?runtime=main`) reads every file that is on. In the worker runtime (the default) a start reads a file only when the game opens it, and Back Up and Restore hold about one file at a time: measured in Chromium at a phone's size, 1 GB of them changed neither the running game's memory nor the start's peak, and Back Up rose 122 MiB above the running game ([what a start and Back Up hold](../interface/local-files.md#how-local-files-are-stored)). File > Back Up... carries at most 4 GiB and 65,534 files in all. Lowering it deletes nothing: a player who keeps more keeps every file and each still works, the window's usage line shows their total against the limit, and new files are refused with a sentence until they fit again. Restore refuses a backup whose local files take more, whole and with that reason. Any other value stops the server at startup. |
+| `PETZ_LOCAL_FILES_MAX_MB` | `1024` | The most a player's own files in [File > File Manager...](../interface/local-files.md#file--file-manager) (skins, songs, breeds and palettes; playscenes and pets are kept elsewhere) may take together, in MB (MiB): an integer from 16 to 4096 (port addition). One file is still at most 32 MiB. It is bounded because the browser keeps the files beside the game's own data, so a phone runs out of storage first, and because a start on the main thread (`?runtime=main`) reads every file that is on. In the worker runtime (the default) a start reads a file only when the game opens it, and Back Up and Restore hold about one file at a time: measured in Chromium at a phone's size, 1 GB of them changed neither the running game's memory nor the start's peak, and Back Up rose 122 MiB above the running game ([what a start and Back Up hold](../interface/local-files.md#how-local-files-are-stored)). File > Back Up... carries at most 4 GiB and 65,534 files in all. Lowering it deletes nothing: a player who keeps more keeps every file and each still works, the window's usage line shows their total against the limit, and new files are refused with a sentence until they fit again. Restore refuses a backup whose local files take more, whole and with that reason. Any other value stops the server at startup. |
 | `PETZ_ASSET_DELIVERY` | `all` | How the browser gets the game's files (port addition). `all`: every file before the game starts, as always (a room's file that travels as a JPEG XL form is rebuilt when the room is first entered, [shipped pictures](../formats/jpeg-xl-pictures.md#shipped-pictures)). `rooms`: the start downloads everything except the rooms the player is not in; a room's files are fetched when the player goes there, with the world held under the loading line, and, unless `PETZ_ASSET_BACKGROUND=false` or the browser asks to save data, in the background after the start. `shadow`: the same start and the same play as `all`; the game also keeps the ledger a rooms-on-demand session would have (`web/petz/native-asset-store.js`) and records every native read outside it, a testing aid with no player-visible change. Any other value stops the server. See [load on demand](assets-and-running.md#load-on-demand-rooms). |
 | `PETZ_LOCAL_FILES_MAX_FILES` | `1000` | The most files a player may keep there: an integer from 16 to 10000 (port addition), with the same rules. A backup holds at most 65,534 files in all. |
 
@@ -486,7 +486,7 @@ and Bunny (it is the default of each, which the player can change for each),
 read from `Resource\Pigz\Pig.pig` and `Resource\Bunnyz\Bunny.bunny`.
 They arrive able to breed, and a pig may have a litter only with a pig, a bunny
 only with a bunny. Strays stay cats and dogs. `false` is the exact original.
-The pig and the bunny each have a box, the one row of File > Local Files' Breeds:
+The pig and the bunny each have a box, the one row of File > File Manager' Breeds:
 Pigz and of Breeds: Bunnyz; each keeps a per-browser choice (`petz-port.pigs`,
 `petz-port.bunnies`), and the single choice the former General Options box kept
 (`petz-port.pigs-bunnies`) sets both the same, once. Without a stored choice the
@@ -981,7 +981,7 @@ Play, of the other buttons' size and drawn as they are, and both join the
 dialog's Tab order. The row's shown buttons are centred, as far apart as the
 template's (less in a client too narrow for that):
 
-- **Files** (`intro.files`) opens File > Local Files... over the page, the same
+- **Files** (`intro.files`) opens File > File Manager... over the page, the same
   window as the menu row. The window is the dialog's own: it lies above it and
   takes the input until it is closed. While an Intro page is up the game is
   already there, so the window lists what it lists in the game (the player's
@@ -1243,7 +1243,7 @@ that runs Help.
 | --- | --- |
 | All page toolbar actions | `toolbar` |
 | Run (centred in the game area before the game starts) | `toolbar.start` |
-| The Petz 5 import (File > Local Files' Petz folder, or File > Import From > Petz 5... where Local Files cannot be opened; former Import pet button) | `toolbar.import_pet` |
+| The Petz 5 import (File > File Manager' Petz folder, or File > Import From > Petz 5... where Local Files cannot be opened; former Import pet button) | `toolbar.import_pet` |
 | Save Petz: the save icon at the right end of the game's menu bar (in phone mode the touch bar's button), and File > Save Petz where that icon cannot be used | `menu.file.save_petz`, `command.61402`; alias `toolbar.save_pets` |
 | The save icon itself (port addition) | `menu.save_now`, and every key of Save Petz |
 | File > Back up... | `menu.file.back_up`, `command.61400`; alias `toolbar.back_up` |
@@ -1302,7 +1302,7 @@ and works; with a key of Save Petz itself hidden there is neither the icon nor
 the row, and with one disabled both are shown greyed.
 
 The page no longer has an Import pet button. Importing a Petz 5 `.pet` file is the
-port's File > Import From > Petz 5... import, which File > Local Files' Petz folder
+port's File > Import From > Petz 5... import, which File > File Manager' Petz folder
 runs (see [Native game menus](#native-game-menus)). `toolbar.import_pet` is kept as an
 alias for that import, so existing settings keep working: listing it (or the
 whole `toolbar`) in `PETZ_UI_HIDDEN` removes the item, and in
@@ -1373,13 +1373,13 @@ ID instead dispatch their `nativeCommand` or open their `url` (see
 | --- | --- | --- |
 | File > Import From > Petz 4... | `menu.file.import_from.petz_4` | `command.61101` |
 | File > Import From > Petz 5... | `menu.file.import_from.petz_5` | `command.61100` (alias `toolbar.import_pet`) |
-| File > Local Files... | `menu.file.local_files` | `command.61403` |
+| File > File Manager... | `menu.file.local_files` | `command.61403` |
 | File > Picture Gallery... | `menu.file.picture_gallery` | `command.61404` |
 | Help > Report a Bug... (an editable Help row, `action: "bug-report"`; see [Bug reports](#bug-reports)) | `menu.help.report_a_bug` | `command.61312` |
 | Download icon (Back up now) at the right end of the menu bar (see [Toolbar and window controls](#toolbar-and-window-controls)) | `menu.back_up_now` | none |
 | Save icon right of it, at the bar's end (the same section) | `menu.save_now` | none |
 
-File > Local Files... has the place of the original's File > Select Skinz... row,
+File > File Manager... has the place of the original's File > Select Skinz... row,
 because the Case's skin is chosen in its Skinz folder. The keys of both still
 work:
 
@@ -1468,7 +1468,7 @@ restrict Tools > Breed... as described below.
 destructive one, confirmed by the player first; `reset_neglect` (Reset
 neglect) and `restore_pet` (Restore a pet from RunAway Petz or Returned Petz; the
 earlier name `restore_runaway` is still accepted) ask nothing. `delete_pet` is no
-action of the panel any more: it restricts the Delete of File > Local Files' Petz
+action of the panel any more: it restricts the Delete of File > File Manager' Petz
 folder (above), which removes a pet and its saved file for good. With
 `neglect_pet` hidden the panel has no **Cannot be undone**
 group, and with `restore_pet` hidden no **Pets that left** group. On the Rooms tab,
@@ -1558,8 +1558,8 @@ Nothing under `/voice/` is requested before a player turns Voice Commands
 on. The browser then downloads the Vosk files and the dictionary once,
 checks each against the size and SHA-256 the server lists
 (`server/petz/voice_engine_files.py`) and keeps them in its own store; a later
-session downloads nothing, and File > Local Files deletes them
-([File > Local Files](../interface/local-files.md#file--local-files)). The server sends them
+session downloads nothing, and File > File Manager deletes them
+([File > File Manager](../interface/local-files.md#file--file-manager)). The server sends them
 `no-store`, with prepared brotli or gzip when the folder holds the sidecars.
 The Moonshine files are sent plain and `no-store` from the asset directory;
 its loader keeps the model in Cache Storage itself. The folder's layout, the

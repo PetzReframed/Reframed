@@ -12,6 +12,6 @@ In the browser the Pop Box has a window of its own, which takes the place of the
 1. Click on Add Song... in the Pop Box window.
 2. Choose a WAV file.
 
-Your song joins the list, ticked. Local Files, in the File menu, keeps your songs in its Songz folder, where you can also rename, download or delete them.
+Your song joins the list, ticked. File Manager, in the File menu, keeps your songs in its Songz folder, where you can also rename, download or delete them.
 
 Note: With several Pop Boxes out, a click on a box opens the window for that box. The window closes by itself when the box goes back to the Shelf.

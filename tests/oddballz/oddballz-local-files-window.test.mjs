@@ -1,4 +1,4 @@
-// File > Local Files... in Oddballz (web/oddballz/local-files-page.js): Petz 5's own Local Files window
+// File > File Manager... in Oddballz (web/oddballz/local-files-page.js): Petz 5's own File Manager window
 // (web/shared/browser-local-files-window.js) on Oddballz's folders. Songs: the list, the Pop Box's ticks, Upload,
 // Download, Rename and Delete, what each leaves in the store, in the box's list and in the saved ticks, and that the
 // Pop Box's panel reads the same list. Egg Profiles: adding an original INI to a chosen egg and downloading one.
@@ -54,13 +54,13 @@ const pressable=view=>['upload','download','rename','delete'].map(name=>!view.bu
 const answer=async(view,index)=>{view.question().buttons[index].click();await localFilesIdle(view);};
 async function renameTo(f,name){f.view.button(t('localFiles.action.rename')).click();f.view.renameBox().value=name;key(f.view.renameBox(),'Enter');await localFilesIdle(f.view);}
 
-test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in the layer that lets the playpen run on',async()=>{
- // The row is where Petz 5's File menu has it, with its words: Local Files..., then Picture Gallery..., then Back Up...
+test('File > File Manager... is Petz 5’s own window on Oddballz’s folders, in the layer that lets the playpen run on',async()=>{
+ // The row is where Petz 5's File menu has it, with its words: File Manager..., then Picture Gallery..., then Back Up...
  // and Restore..., and Exit (the installed game's only) last.
- assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
- assert.equal(t('menu.file.localFiles'),'Local Files...');
+ assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&File Manager...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
+ assert.equal(t('menu.file.localFiles'),'File Manager...');
  const html=source('oddballz/index.html');
- assert.match(html,/<button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu\.file\.localFiles" hidden>Local Files\.\.\.<\/button>/);
+ assert.match(html,/<button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu\.file\.localFiles" hidden>File Manager\.\.\.<\/button>/);
  assert.doesNotMatch(html,/egg-import|odd-file-import/,'the Import Egg Profile dialog is gone: its place is this window');
  // One window for both games: each game's module calls the shared one and builds nothing of a window itself.
  const code=name=>source(name).replace(/^\s*\/\/.*$/gm,'');
@@ -77,9 +77,12 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  f.control.click();assert.equal(f.panel.isOpen,true);assert.equal(v.overlay().dataset.browserOptions,'local-files');
  f.control.click();assert.equal(f.page.doc.getElementById('area').children.filter(node=>node.dataset.browserOptions).length,1);
  await f.panel.open();
- // Oddballz has no choice of a game to make files for (Petz 5's toolbar has it at its right end): the four buttons,
- // and at that end the game's own Copy Egg (egg-copies.js; tests/oddballz/oddballz-egg-copies.test.mjs).
- assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>[node.tagName,node.textContent]),[['BUTTON','Upload...'],['BUTTON','Download'],['BUTTON','Rename'],['BUTTON','Delete'],['INPUT',''],['BUTTON','Copy Egg']]);assert.equal(v.all('select').length,0);
+ // Copy Egg follows the shared file and folder controls. Oddballz has no export target selector.
+ assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>[node.tagName,node.textContent]),[
+  ['BUTTON','Upload...'],['BUTTON','Download'],['BUTTON','Rename'],['BUTTON','Delete'],['INPUT',''],
+  ['BUTTON','New Folder'],['BUTTON','Move To'],['BUTTON','Copy Egg']
+ ]);
+ assert.deepEqual(v.all('select').map(node=>[node.getAttribute('aria-label'),node.hidden]),[['Move To',true]]);
  assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['shelf','Skinz'],['toys','Toyz']]);
  assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);
@@ -278,7 +281,7 @@ test('a browser without the store still has the window: the box’s tunes, the e
  await old.panel.open();
  assert.deepEqual(w.names(),['JB_TUNE1.WAV','JB_TUNE2.WAV','Old.wav']);assert.equal(w.cells('Old.wav').status,'Yours (not moved yet)');
  w.row('Old.wav').click();assert.deepEqual(pressable(w),[true,false,false,false]);
- w.row('Old.wav').focus();key(old.doc.activeElement,'Enter');assert.match(w.status().textContent,/has not been moved into Local Files yet/);
+ w.row('Old.wav').focus();key(old.doc.activeElement,'Enter');assert.match(w.status().textContent,/has not been moved into File Manager yet/);
  w.tick('Old.wav').click();await localFilesIdle(w);assert.deepEqual(old.list().at(-1),['\\songs\\Old.wav',false]);
  assert.equal(old.origin.local(),null);old.release();
 });

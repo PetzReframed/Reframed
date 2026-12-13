@@ -182,7 +182,7 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','catz','dogz','pigz','bunnyz','palettes','toyz','clothes','area','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','toyz','clothes','area','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind, and its folder has no check boxes.
@@ -316,7 +316,7 @@ test('a local file that stops Back Up or Restore is named in the page\'s words',
  const torn={key:'songz\\torn {name}.wav',folder:'songz',name:'Torn {name}.wav',id:'0'.repeat(64),size:9,stat:{ctime:10,mtime:11}};
  const backUp=async(error,options={})=>{try{await exportBrowserPlayerBackup({...stores,...options,localFiles:{async list(){return[torn];},async backupEntry(){throw error;}}});}catch(reason){return reason.message;}assert.fail('the backup was made');};
  const damaged=new LocalFileError('stored','checksum'),busy=new LocalFileError('store','read');
- assert.equal(await backUp(damaged),'A local file is damaged: Torn {name}.wav. Delete it in File > Local Files..., then back up again.');
+ assert.equal(await backUp(damaged),'A local file is damaged: Torn {name}.wav. Delete it in File > File Manager..., then back up again.');
  assert.equal(await backUp(busy),'A local file could not be read just now: Torn {name}.wav. Nothing was changed. Back up again.');
  assert.equal(await backUp(busy),english.t('backup.reason.localFileUnreadable',{name:torn.name}));
  assert.equal(await backUp(damaged,{i18n}),'Damaged: Torn {name}.wav');assert.equal(await backUp(busy,{i18n}),'Not now: Torn {name}.wav');
@@ -325,7 +325,7 @@ test('a local file that stops Back Up or Restore is named in the page\'s words',
  const made=await exportBrowserPlayerBackup({...stores,localFiles:{async list(){return[row];},async backupEntry(){return{...row,blob:new Blob([bytes]),crc:crc32(bytes)};}}});
  const full={async fits(){throw new LocalFileError('store-quota','128');},async restoreFiles(){assert.fail('written without room');}};
  const restore=async(options={})=>{try{await restoreBrowserPlayerBackup({...stores,...options,localFiles:full,file:made.file,beforeRestore:()=>assert.fail('closed without room')});}catch(reason){return reason.message;}assert.fail('restored without room');};
- assert.equal(await restore(),'This browser has no room for the local files of this backup. Delete some in File > Local Files..., then restore again.');
+ assert.equal(await restore(),'This browser has no room for the local files of this backup. Delete some in File > File Manager..., then restore again.');
  assert.equal(await restore({i18n}),'No room here.');
  // The store's bounds, in the page's words; the size, which the injected catalog leaves out, in English.
  await assert.rejects(browserLocalFileBackupEntries(Array.from({length:LOCAL_FILE_LIMITS.files+1},()=>({})),async()=>null,undefined,i18n),{message:'1001 files, 1000 kept.'});

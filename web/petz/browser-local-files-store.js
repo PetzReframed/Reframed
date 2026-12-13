@@ -30,6 +30,7 @@
 // Files opens too. What is Petz 5's stays here: the database's name, the table of kinds the core asks (PETZ_KINDS),
 // the start-up keys, the off list's key, a backup's paths and its check, the breed ownership kept with Mods, the
 // breed inventory and the move from the breed files' first store.
+import {BROWSER_PET_SOUND_LIMITS} from './browser-pet-sounds.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
 import {browserContainerKept,unpackBrowserContainer,packBrowserBreedFile,createBrowserContainerConversion} from './browser-container-form.js';
 import {openLocalFilesStoreCore,localFileKey,localFileDigest,localFileIdValid,localFileTimes,localFileBytes,localFileBlob} from '../shared/browser-local-files-store-core.js';
@@ -55,7 +56,8 @@ const breedFolder=folder=>folder==='catz'||folder==='dogz';
 // Petz 5's kinds as the core asks them. A breed file is kept as its form (browser-container-form.js: the module with
 // its bitmaps and PCM sounds as packages) where that is smaller by the form's margin; a breed or palette file is read
 // whole for a backup (small, and checked by the breed loader's modules).
-const PETZ_KINDS=Object.freeze({kept,check:checkLocalFile,checkStored:checkStoredLocalFile,checkHead:checkLocalFileHead,pictured,sounded,prepare:toolsFor,whole:localFolderNeedsBreedTools,
+const PETZ_KINDS=Object.freeze({kept,check:checkLocalFile,checkStored:checkStoredLocalFile,checkHead:checkLocalFileHead,pictured,sounded,prepare:toolsFor,whole:folder=>folder==='sounds'||localFolderNeedsBreedTools(folder),
+ folderLimits:folder=>folder==='sounds'?BROWSER_PET_SOUND_LIMITS:null,
  container:Object.freeze({folder:breedFolder,kept:browserContainerKept,unpack:unpackBrowserContainer,pack:packBrowserBreedFile,conversion:createBrowserContainerConversion})});
 // Keeps the start-up key in step with the store (the window after each change and each time it opens, Restore).
 // The content switched off in the window (localFilesOff in browser-local-files-types.js), one settings key. Its name
@@ -92,7 +94,8 @@ export async function browserLocalFileBackupEntries(list,read,limits=localFileLi
   const found=await read(member);if(!found)throw new BrowserRefusal('restore.check.members');
   // Check the size, CRC-32 and content ID of a stored member. Breeds and palettes need whole bytes for the parser;
   // other stored files can be checked a piece at a time. Members supplied as bytes already passed the ZIP CRC check.
-  let bytes=found.bytes??null;if(!bytes&&folder.prepared)bytes=new Uint8Array(await found.blob.arrayBuffer());
+  if(folder.id==='sounds'&&(found.bytes?.length??found.blob.size)>BROWSER_PET_SOUND_LIMITS.totalBytes)throw new BrowserRefusal('restore.check.localFiles.size');
+  let bytes=found.bytes??null;if(!bytes&&(folder.prepared||folder.id==='sounds'))bytes=new Uint8Array(await found.blob.arrayBuffer());
   const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw new BrowserRefusal('restore.check.localFiles.size');
   if(bytes){
    if(!found.bytes){const {crc32}=await import('../shared/browser-file-backup.js');if(crc32(bytes)!==found.crc)throw new BrowserRefusal('restore.check.zipCrc');}

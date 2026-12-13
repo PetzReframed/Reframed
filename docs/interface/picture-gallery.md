@@ -12,7 +12,7 @@ A multiword search reads each eligible picture’s title once. Sorting by name r
 row under Local Files...; it is the first row in the page's own File menu before Run and after Close. It opens a classic window
 inside the game area with the pictures the player keeps in this browser: the photos and postcards the game saved
 ([Petz Photo](../petz/interface/petz-photo.md#petz-photo-the-case-camera)) and the pictures put into picture frames and the Wild West's Wanted
-Poster. Bitmaps in `C:\Uploads` and the skins of [Local Files](local-files.md#file--local-files) are not in it. Nothing is
+Poster. Bitmaps in `C:\Uploads` and the skins of [File Manager](local-files.md#file--file-manager) are not in it. Nothing is
 uploaded; every picture is kept as before ([storage](../petz/interface/file-storage.md#pictures-kept-as-jpeg-xl)). It also opens from
 an alternate press on the Case's camera button, from the Petz Photo dialog's **Gallery** button ([above](../petz/interface/petz-photo.md#petz-photo-the-case-camera)) and from Select a Picture's **Picture Gallery...**.
 

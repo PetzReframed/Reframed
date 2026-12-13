@@ -29,6 +29,7 @@
 //   a reason, as is anything else. The room hosts are listed too, and no file is a host.
 // A new kind needs a row in KINDS (its folder, ending and check) and a folder that accepts it; the store, the
 // start-up mount, the window and the backup read this table.
+import {readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {MOD_SKIN_BYTES} from './browser-mod-content-types.js';
 import {browserPngToBmp} from '../shared/browser-picture-png.js';
 import {readEditorPlayscene,editorPlaysceneFileName,EditorPlaysceneError} from './browser-playscene-file.js';
@@ -58,6 +59,7 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:false,switch:true},
+ {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
  // The species' folders (species.js): an engine's own takes breed files, one with a single breed of its own has its box.
  ...PETZ_SPECIES.map(s=>s.breed?{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,unsupported:'breed-'+s.animal,pigsBunnies:s.breed+s.extension}
   :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:false,prepared:true,offer:true}),
@@ -112,6 +114,7 @@ function playscene(bytes){
 }
 export const LOCAL_FILE_KINDS=Object.freeze({
  skin:Object.freeze({folder:'skinz',extension:'.bmp'}),
+ sound:Object.freeze({folder:'sounds',extension:'.pzsound'}),
  music:Object.freeze({folder:'songz',extension:'.wav'}),
  playscene:Object.freeze({folder:'area',extension:'.env'}),
  ...Object.fromEntries(PETZ_SPECIES.filter(s=>!s.breed).map(s=>[s.animal,Object.freeze({folder:s.key,extension:s.extension})])), //cat, dog
@@ -163,7 +166,8 @@ export function identifyLocalFile(name,bytes,{exact=false}={}){
  checkLocalFileBytes(bytes);
  const ending=(String(name).match(/\.[^.\\/]+$/)?.[0]??'').toLowerCase(),d=view(bytes);
  let kind,result;
- if(paletteBitmap(bytes)){result=palette(name,bytes);kind=result.kind;}
+ if(ending==='.pzsound'){kind='sound';result={bytes,info:{clips:readBrowserPetSoundFolder(bytes).length}};}
+ else if(paletteBitmap(bytes)){result=palette(name,bytes);kind=result.kind;}
  else if(ascii(bytes,0,'BM')){kind='skin';result=skin(bytes);}
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}

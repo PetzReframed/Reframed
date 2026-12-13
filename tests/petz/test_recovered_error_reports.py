@@ -17,7 +17,7 @@ TITLE = 'Petz Reframed recovered error report'
 
 def recovered(code='ERR-1A2B3C4D', title=TITLE, message='something was undefined'):
     return {'code': code, 'report': f'{title}\nCode: {code}\nTime: 2000-01-01T00:00:00.000Z\n'
-            'Kind: error the game recovered from; the game did not stop\nCaught: Local Files window\n'
+            'Kind: error the game recovered from; the game did not stop\nCaught: File Manager window\n'
             f'Error: TypeError: {message}\nPhase: playing\n'}
 
 

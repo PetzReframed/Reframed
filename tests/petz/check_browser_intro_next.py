@@ -3,7 +3,7 @@ intro.next key, at real startup.
 
 Default settings: Welcome is the last opening page and Play is the default; no Intro page shows Help; Done reads Play; the Welcome
 page (Intro dialog 2006) alone carries the Discord push button, in Help's place and of the other buttons' size, which
-opens the invitation in a new tab by click and by touch, and the Files button, which opens Local Files over the page
+opens the invitation in a new tab by click and by touch, and the Files button, which opens File Manager over the page
 and lists a pet and a song stored before Run, as in the game (closed again, the page goes on); the page is larger than
 its template, centred in the game area, its row centred; its logo is drawn two thirds as large and the box below it,
 16 pixels in from the sides and 8 above the row, shows the changelog
@@ -12,7 +12,7 @@ scroll bar; each line after its type's mark, the Discord announcement's (tools/s
 column of its own: the shipped lines with their own types, the fixture's plain-string lines as tweaks. A 40-entry
 changelog (a fixture, given through a browser route) scrolls inside the box by the wheel, the
 bar's arrow and thumb, the keyboard and, on a phone, by touch, and the dialog does not grow; the Run overlay has no
-link. With PETZ_UI_HIDDEN=intro.next (the production deployment's keys), Files opens Local Files, it closes, and Play starts the game.
+link. With PETZ_UI_HIDDEN=intro.next (the production deployment's keys), Files opens File Manager, it closes, and Play starts the game.
 PETZ_UI_DISABLED=intro.next / PETZ_UI_HIDDEN=intro.next: Next is disabled (or
 not shown), Play is the default button, Enter finishes the page and the game
 starts without showing the gift page.
@@ -53,11 +53,11 @@ def typed_lines(dialog,expected):
  assert shown==[(t,MARKS[t]+' ',m) for t,m in expected] and all(abs(l['wordsLeft']-l['markWidth'])<=1 for l in lines),(shown[:3],expected[:3],lines[:3])
  return {t:sum(1 for l in lines if l['type']==t) for t in MARKS}
 LOCAL='[data-browser-options="local-files"]'
-# What the Local Files window lists in its chosen folder, and its usage line.
+# What the File Manager window lists in its chosen folder, and its usage line.
 ROWS="""s=>{const w=document.querySelector(s+' [role=dialog]');return{rows:[...w.querySelectorAll('[data-local-files-list] [data-local-files-row]')].map(r=>r.innerText.replace(/\\s+/g,' ').trim()),usage:w.querySelector('[data-local-files-usage]')?.textContent??null};}"""
 UNAVAILABLE=json.loads((ROOT/'web/content/ui-en.json').read_text(encoding='utf-8'))['localFiles.gameUnavailable']
 # Before Run: a pet (made here by tests/test_rehoming.build_pet, named by test_rehoming.pet_name) in the pet store, as
-# <its name>.pet, and a song of the player's in Local Files.
+# <its name>.pet, and a song of the player's in File Manager.
 SEED="""async([pet,song,file])=>{const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),now=Math.floor(Date.now()/1000);
  const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),pets=await openBrowserNativePetStorage();
  try{await pets.commit({name:file,bytes:bytes(pet),stat:{ctime:now,mtime:now},expectedId:null});}finally{pets.close?.();}
@@ -120,7 +120,7 @@ def games_opens(browser,origin,runtime,**options):
  assert not errors,errors;context.close();return page.url
 
 def files_flow(page,dialog,out,name,touch=False,seeded=False):
- # Files opens File > Local Files... over the Intro page: on top and usable; its Close brings the page back.
+ # Files opens File > File Manager... over the Intro page: on top and usable; its Close brings the page back.
  files=dialog.locator('button[data-intro-files]')
  if touch:files.tap()
  else:files.click()
@@ -141,7 +141,7 @@ def files_flow(page,dialog,out,name,touch=False,seeded=False):
  # Above the Welcome dialog: what lies at the window's centre (where the dialog is too) is the window's.
  seen=page.evaluate("""s=>{const w=document.querySelector(s+' [role=dialog]'),r=w.getBoundingClientRect(),d=document.querySelector('[role=dialog][data-native-dialog-id="2006"]').getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2),u=w.querySelector('[data-local-files-usage]');
   return{onTop:w.contains(e),overDialog:r.left+r.width/2>d.left&&r.left+r.width/2<d.right&&r.top+r.height/2>d.top&&r.top+r.height/2<d.bottom,title:w.getAttribute('aria-label'),box:[Math.round(r.left),Math.round(r.top),Math.round(r.width),Math.round(r.height)],usage:u?.textContent??null,reload:w.querySelector('[data-local-files-reload]')?.disabled??null,focusInside:w.contains(document.activeElement)};}""",LOCAL)
- assert seen['onTop'] and seen['overDialog'] and seen['title']=='Local Files',seen
+ assert seen['onTop'] and seen['overDialog'] and seen['title']=='File Manager',seen
  if listed:seen['listed']=listed
  folders=page.locator(LOCAL+' [data-local-files-folders] [role=option]')
  if folders.count()>1:
@@ -267,7 +267,7 @@ def run(browser,runtime,out):
    assert dialog.is_visible() and page.locator(PAGE%2007).count()==0,'a disabled Next must not open the gift page'
    page.screenshot(path=str(out/f'welcome-{label}.png'))
    if label=='hidden':
-    # The production deployment's keys: Files opens Local Files over the page, it closes, and Play starts the game.
+    # The production deployment's keys: Files opens File Manager over the page, it closes, and Play starts the game.
     result['filesHidden']=files_flow(page,dialog,out,'hidden')
     dialog.get_by_role('button',name='Play',exact=True).click();dialog.wait_for(state='detached',timeout=60000)
     page.wait_for_function("()=>{const s=entryModule.applicationSession.snapshot();return s.error||s.phase==='playing'&&s.application.tick>=20;}",timeout=300000)

@@ -355,7 +355,7 @@ also holds the cheat notes the former single help page had, so that each window 
   from Help Topics alone lands on its paragraph too.
 
 **What stays in the windows.** Statuses, errors, questions and the warnings a player must read before an action stay
-where they are. The windows whose text was looked at and kept, with the reason: File > Local Files (the chosen
+where they are. The windows whose text was looked at and kept, with the reason: File > File Manager (the chosen
 folder's note is that folder's working information, one folder at a time), File > Restore... (what a restore replaces
 and that the game reloads), File > Backup... (Petz 5's is a modal dialog, under which the help could not be used; the
 Petz 4 note is a warning), Help > Report a Bug... (what the report holds, read before it is sent), Options > Voice

@@ -59,6 +59,7 @@
 //   from the next start and keeps the file. Delete does the same and removes it. There is no rename: the name says
 //   what a picture replaces.
 // Eggs (a fan-made egg's .esp) is a folder to come (local-files-types.js).
+import {createFileManagerFolders} from '../shared/browser-file-manager-folders.js';
 import {createLocalFilesWindow} from '../shared/browser-local-files-window.js';
 import {LOCAL_FILE_LIMITS,LocalFileError,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
 import {localFileKey} from '../shared/browser-local-files-store-core.js';
@@ -357,6 +358,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
    return t(globalThis.__REFRAMED_DESKTOP__===true?'oddballz.localFiles.desktopUsage':'oddballz.localFiles.usage',{files:t('localFiles.count',{count:songs.length}),size:megabytes(songs.reduce((sum,row)=>sum+row.size,0)),limit:popBoxImportBytes/MiB,songs:Math.max(0,popBoxCapacity-stock)})+(p.store?.path?' '+t('localFiles.desktopPath',{path:p.store.path}):'');
   }
   return{entries,texts,check,keyRefused,addFile,keep,rename,remove,read,usage,
+   fileKey:entry=>entry.egg?entry.id:entry.name,
    refresh:async()=>{p.rows=await p.store.list();},
    addBegin:()=>{target=p.folder===PROFILES?chosen():null;profiles=0;from=p.folder;},
    count:folder=>folder.id===PROFILES?0:p.rows.filter(row=>row.folder===folder.id).length,
@@ -376,7 +378,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
  };
  // The window's toolbar is made before its session is asked for: the button made here is the one the session binds.
  let copyButton=null;
- const panel=createLocalFilesWindow({container,tool:toolbarDoc=>copyButton=classicPushButton(toolbarDoc,t('oddballz.localFiles.action.copy')),folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
+ const panel=createLocalFilesWindow({container,tree:createFileManagerFolders({storage,game:'oddballz'}),tool:toolbarDoc=>copyButton=classicPushButton(toolbarDoc,t('oddballz.localFiles.action.copy')),folders:ODDBALLZ_LOCAL_FILE_FOLDERS,bounds:{fileBytes:LOCAL_FILE_LIMITS.fileBytes,nameLength:NAME_LENGTH},
   openStore:async()=>oddballzLocalFilesWindowStore(open),download,reload:false,refusal:oddballzLocalFilesRefusal,session,introKey:globalThis.__REFRAMED_DESKTOP_RESOURCES__===true?'localFiles.desktopIntro':'oddballz.localFiles.intro',i18n:{t,list},onError});
  control.addEventListener('click',()=>{if(!panel.isOpen)void panel.open();});
  signal?.addEventListener('abort',()=>panel.close());

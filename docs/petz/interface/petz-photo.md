@@ -75,7 +75,7 @@ or JPEG XL (its first frame is not taken either), and a JPEG XL file with more t
 one extra channel. An interlaced (Adam7) PNG is read
 like any other and gives the same picture as the same file saved without
 interlacing; so does an 800 × 600 interlaced PNG added as a Case skin in
-[File > Local Files](../../interface/local-files.md#file--local-files). GIF is not offered.
+[File > File Manager](../../interface/local-files.md#file--file-manager). GIF is not offered.
 A picture put into a frame is kept in this browser and is part of
 [File > Backup...](../../interface/backup-and-restore.md#frame-pictures-in-a-backup): File > Restore...
 in another browser puts it back, and with the backup's settings the frame shows

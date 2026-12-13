@@ -490,7 +490,7 @@ as in Petz 4.
 - **The first time:** the speech engine (about 76 MB of files, 38 MB to
   download) is not part of the game's own download. The status line counts
   "Downloading the speech engine (42%)… This is done once: this browser keeps
-  it, and File > Local Files can delete it.", then "Loading the speech engine";
+  it, and File > File Manager can delete it.", then "Loading the speech engine";
   every later time it only loads. When the engine cannot be had, voice
   commands are turned off again and a red line says why: the server has no
   speech engine installed, the browser gives the game no storage (a private
@@ -825,7 +825,7 @@ one writes the field the original game uses for that state:
 **Neglect (port additions).** The **Pet** list also shows the pets put away in
 the Case, as "Name (in the Case)". Three actions work on either kind of pet; the
 other pet controls stay disabled for a pet in the Case. Deleting a pet for good
-is not a cheat: it is the Delete of [File > Local Files](../../interface/local-files.md#file--local-files)'
+is not a cheat: it is the Delete of [File > File Manager](../../interface/local-files.md#file--file-manager)'
 Petz folder.
 
 - **Reset neglect** (beside Heal pet) gives the pet the neglect state of a pet
@@ -929,7 +929,7 @@ keys `menu.options.cheat_options.love` and
 Breed... as well (see [deployment keys](tools-menu.md#deployment-keys)).
 
 The partner is a second live adopted pet: an adult of the same species and the
-other sex, neither spayed. With pigs on (their box in File > Local Files), a
+other sex, neither spayed. With pigs on (their box in File > File Manager), a
 pig pair can also be loved and made pregnant, and with bunnies on a bunny
 pair; their stage words are Piglet and Baby-Bunny (Petz 4's string 1100).
 
@@ -1062,7 +1062,7 @@ Choose Default, Travel or Mythos Case from the installed skins, or browse for a 
 
 The original's **Select Skinz...** puts an imported bitmap on the Case (the
 suitcase). In the port the Case's skin is chosen in
-[File > Local Files](../../interface/local-files.md#file--local-files), in its Skinz folder, and the File menu
+[File > File Manager](../../interface/local-files.md#file--file-manager), in its Skinz folder, and the File menu
 shows **Local Files...** in the place of Select Skinz.... The window sends the
 game the original's own Select Skinz command (20114) with the chosen file as the
 answer to its file question, so everything after the choice is the original's:
@@ -1175,7 +1175,7 @@ Tests: `tests/petz/browser-shell-bitmap-modules.test.mjs` (fails before the fix 
 the shell-media owner error), `tests/petz/test_special_breed_case_icon_resources.py`
 (byte evidence from the 32 installed breed modules) and
 `tests/petz/check_browser_native_special_breed_case_icon.py` (both runtimes: imports a
-Petz 4 Bunny cat and a Petz 4 Pig dog with the Petz 3 importer (uploaded in the Petz folder of File > Local Files),
+Petz 4 Bunny cat and a Petz 4 Pig dog with the Petz 3 importer (uploaded in the Petz folder of File > File Manager),
 opens the Case popup with the pointer and checks both rows, their species
 default icons and that the game keeps running).
 Evidence limits: the original's behavior with these two pets is read from its

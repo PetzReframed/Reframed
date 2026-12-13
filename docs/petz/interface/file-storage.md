@@ -61,8 +61,8 @@ store, so pets saved on `localhost` do not appear on another address.
 
 ## Importing a pet
 
-Pets are imported in **File > Local Files...**, in its Petz folder
-([how](../../interface/local-files.md#file--local-files)): upload the file there. A Petz 5 `.pet`
+Pets are imported in **File > File Manager...**, in its Petz folder
+([how](../../interface/local-files.md#file--file-manager)): upload the file there. A Petz 5 `.pet`
 file passes the strict pet reader first and is then
 stored under its own name, as the port's File > Import From > Petz 5... stores it
 (that row is in the File menu only where Local Files cannot be opened). One
@@ -816,7 +816,7 @@ changes. State: written and covered by Node tests; not run in a browser.
 | Uploads, the Editor's sound files (`petz-native.uploads.v1`) | `{jxl, sum, size}` in place of `bytes`: `jxl` is the package (the field's name is the pictures'; it holds a sound package here), `sum` the package's SHA-256, `size` the WAV's length | `bytes`, with `plain: true` once tried |
 | Mod packs (`petz-mods.packs.v1`) | the file's entry in the version's `files` holds the package; the record's `packed` lists `[path, the package's SHA-256]` | the file's bytes; a version with a `packed` list was tried |
 
-- **When.** Before the row is written (a song added in File > Local Files, a sound file added in the Editor, a
+- **When.** Before the row is written (a song added in File > File Manager, a sound file added in the Editor, a
   restored backup, a staged mod pack). `plain` only saves trying again; a rename of a song drops it, and the song is
   tried once more.
 - **Stored before.** A song, an upload or a mod version stored by an earlier build is read as before and packed in
@@ -860,7 +860,7 @@ the playscene store and a mod pack's playscene passed their Node tests on the de
 | Playscenes (`petz-native.playscenes.v1`) | `{jxl, sum, size}` in place of `bytes`: the form, its SHA-256 and the file's length | `bytes`, with `plain: true` once tried |
 | Mod packs (`petz-mods.packs.v1`) | the file's entry in the version's `files` holds the form; `packed` lists `[path, the form's SHA-256]`; the size is the manifest row's | the file's bytes; `forms: 1` on the record says its containers were tried |
 
-- **When.** A breed file added in File > Local Files, every container of a restored backup and of a staged mod pack
+- **When.** A breed file added in File > File Manager, every container of a restored backup and of a staged mod pack
   are packed before the row is written. An Editor save is different: it is written as its bytes at once, as before,
   and exchanged for its form after the keeper's quiet time (20 seconds), in the background. A save never waits for
   the codec, and a tab closed in that time leaves the playscene stored as its bytes, to be exchanged after a later
@@ -886,7 +886,7 @@ Tests: `tests/petz/browser-container-form.test.mjs`, `tests/petz/test_container_
 
 ## Voice Commands Engine
 
-In the Petz desktop app, enabling Voice Commands prepares the selected Vosk or Moonshine engine. The installer includes a file catalog with pinned sources, sizes and SHA-256 digests. The desktop app downloads missing model files on first use and reuses verified files offline. File > Local Files shows both the native downloads and the browser engine cache in its storage total. Deleting the engine removes both copies.
+In the Petz desktop app, enabling Voice Commands prepares the selected Vosk or Moonshine engine. The installer includes a file catalog with pinned sources, sizes and SHA-256 digests. The desktop app downloads missing model files on first use and reuses verified files offline. File > File Manager shows both the native downloads and the browser engine cache in its storage total. Deleting the engine removes both copies.
 
 The speech engine of [Voice Commands](menus.md#native-page-menus-go-to-and-options) is not one of the game's files and is not downloaded
 with them. The first time a player turns Voice Commands on, the recognizer worker downloads the Vosk engine, its
@@ -909,7 +909,7 @@ Storage cache `petz-voice-engine-v1`
 - **Why Cache Storage.** It already holds the game's own files; a worker reads an entry straight into memory;
   one call removes the whole cache; and the player's own data stays alone in IndexedDB. The engine's cache is
   apart from the game files' cache, so the loader's clean-up of that one never touches it.
-- **Deleting.** [File > Local Files](../../interface/local-files.md#file--local-files) shows the engine with its size and deletes
+- **Deleting.** [File > File Manager](../../interface/local-files.md#file--file-manager) shows the engine with its size and deletes
   it; Options > Debug Options > Reset game with the scope that also deletes all pets removes it with the Voice
   Commands option. The browser can also evict it, as any site storage; it is then downloaded again.
 - **Not in a backup.** File > Backup... never reads Cache Storage: the engine is downloaded again where a backup
@@ -934,7 +934,7 @@ Go To > Custom Scenes and the name its toys are kept under.
 The player's playscenes are kept in IndexedDB `petz-native.playscenes.v1`
 ([`browser-native-playscene-storage.js`](../../../web/petz/browser-native-playscene-storage.js)).
 Three things write there: the Editor's Save, File > Restore..., and
-[File > Local Files...](../../interface/local-files.md#file--local-files), whose Playscenes folder
+[File > File Manager...](../../interface/local-files.md#file--file-manager), whose Playscenes folder
 shows these files as the player's. The running game owns the store while it runs,
 so the window asks the game to add, rename, replace or delete
 ([`native-playscene-files.js`](../../../web/petz/native-playscene-files.js)):
@@ -1105,7 +1105,7 @@ Close. See
 The game can hold breed files (`.cat`, `.dog`) that players made from a Petz 5
 breed by changing its resources ("hexed" breeds), and the palette files (`.bmp`)
 such a breed may name. The player adds them in
-[File > Local Files](../../interface/local-files.md#file--local-files), folders Breeds: Catz, Breeds:
+[File > File Manager](../../interface/local-files.md#file--file-manager), folders Breeds: Catz, Breeds:
 Dogz and Palettes; the modules below do the checking and the loading.
 
 **What a breed file is to the port.** In the original a breed file is a program
@@ -1291,10 +1291,10 @@ Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.
 
 ## Managing stored files
 
-File > Local Files lists individual pets and lets players download or delete them. Stored photos and frame pictures are listed,
+File > File Manager lists individual pets and lets players download or delete them. Stored photos and frame pictures are listed,
 viewed, downloaded and deleted in
 [File > Picture Gallery...](../../interface/picture-gallery.md). Stored playscenes are listed, downloaded,
-renamed and deleted in [File > Local Files...](../../interface/local-files.md#file--local-files), and
+renamed and deleted in [File > File Manager...](../../interface/local-files.md#file--file-manager), and
 can be deleted in the Editor as described above. The backup includes the stored photos
 and frame pictures, uploaded files, local files (the player's breed and palette files
 among them), game settings, room contents and Case toys. **Debug > Reset game** does not clear playscenes. See

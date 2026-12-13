@@ -397,13 +397,13 @@ test('idle File menu uses the page catalog and shows only gallery, backup and re
  rows[0].fire('click');assert.deepEqual(calls,['album']);binding.dispose();
 });
 
-test('idle File menu offers Local Files before the gallery when the page gives it, and no row action can stop the page',async()=>{
+test('idle File menu offers File Manager before the gallery when the page gives it, and no row action can stop the page',async()=>{
  const f=fixture(),calls=[],errors=[];f.binding.dispose();
- const i18n=createBrowserI18n({messages:{'menu.file.localFiles':'Local Files...','picturePicker.gallery':'Picture Gallery...'}});
+ const i18n=createBrowserI18n({messages:{'menu.file.localFiles':'File Manager...','picturePicker.gallery':'Picture Gallery...'}});
  const open=binding=>{f.root.children[0].fire('click');return f.panel().children.filter(node=>node.tag==='button');};
  let binding=attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration:{},playerFiles:kind=>calls.push(kind),pictureGallery:()=>calls.push('gallery'),localFiles:()=>calls.push('local-files'),onError:reason=>errors.push(reason.message)});
  let rows=open();
- assert.deepEqual(rows.map(row=>row.dataset.portCommand),['local-files','picture-gallery','backup','restore']);assert.equal(rows[0].textContent,'Local Files...');
+ assert.deepEqual(rows.map(row=>row.dataset.portCommand),['local-files','picture-gallery','backup','restore']);assert.equal(rows[0].textContent,'File Manager...');
  rows[0].fire('click');assert.deepEqual(calls,['local-files']);binding.dispose();
  // The row keeps the game menu's policy keys.
  binding=attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration:{hidden:['command.61403']},pictureGallery:()=>{},localFiles:()=>calls.push('hidden')});

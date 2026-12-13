@@ -2,11 +2,19 @@
   "changes": [
     {
       "type": "add",
-      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. In File > Local Files > Petz, expand a pet to choose its own palette, iris textures and transparency. Each appearance setting can follow the global choice or use a separate value."
+      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. In File > File Manager > Petz, expand a pet to choose its own palette, iris textures and transparency. Each appearance setting can follow the global choice or use a separate value."
     },
     {
       "type": "add",
       "message": "New Picture Gallery photos include the pictured pets’ names and the photo number in the suggested download filename. Renaming a picture still takes priority."
+    },
+    {
+      "type": "add",
+      "message": "Local Files is now File Manager. Organize files in subfolders within each category. Use Back, Forward and Up, right-click for actions, or drag a file into a folder. Ctrl+Shift+N creates a folder."
+    },
+    {
+      "type": "add",
+      "message": "Import WAV folders in File Manager > Pet Sounds and choose one for a pet or a cat or dog breed. If a clip is missing, Petz tries the breed’s folder and then the normal game sound."
     }
   ]
 }

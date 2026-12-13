@@ -1,10 +1,10 @@
-"""Local Files: playscenes made in the Playscene Editor, from the Editor to another browser profile and back.
+"""File Manager: playscenes made in the Playscene Editor, from the Editor to another browser profile and back.
 
 Nothing is taken from a player: the check draws a backdrop bitmap, and the Editor makes the playscene. One browser
 profile makes and shares it, a second, fresh profile receives it:
 
  1. the Editor saves a playscene with a backdrop (which also gives it a menu icon), an interaction and two of the
-    Editor's own sounds, one PCM and one ADPCM; File > Local Files... lists it in Playscenes as the player's, beside
+    Editor's own sounds, one PCM and one ADPCM; File > File Manager... lists it in Playscenes as the player's, beside
     the game's own scenes; while it is open in the Editor it cannot be deleted;
  2. Download gives the saved file's exact bytes, which the strict reader accepts;
  3. files the reader refuses (cut short, a sound and a picture with sizes that lead out of the file) and files with
@@ -274,7 +274,7 @@ def run(browser, origin, runtime, out, pack_room=False):
         # The window lists it as the player's; open in the Editor, it cannot be deleted. (The Editor's dialog has a
         # File menu of its own: the page's is the first.)
         page.get_by_role('menubar').first.get_by_role('menuitem', name='File', exact=True).click()
-        page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         panel.wait_for(state='visible', timeout=30000)
         page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000)
         g.settle()

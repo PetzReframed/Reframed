@@ -200,8 +200,8 @@ tool and copy a pet straight into a Petz 5 `Adopted Petz` folder:
 | `Photos/<name>.jxl`, `.bmp`, `.gif` or `.png` | A photo or postcard in PetzPix: JPEG XL for new captures, older files unchanged |
 | `Uploads/<name>` | A file picked into `C:\Uploads` (backup.json path `Uploads\<name>`) |
 | `Playscene Editor/<name>` | A sound added to the Editor's Resource\Playscene Editor folder (path `Resource\Playscene Editor\<name>`) |
-| `Local Files/Skinz/<name>.bmp` | A Case skin added with File > Local Files... (path `Skinz\<name>.bmp`) |
-| `Local Files/Songz/<name>.wav` | A song added with File > Local Files..., as its stored cleaned WAV (path `Resource\Songz\<name>.wav`) |
+| `Local Files/Skinz/<name>.bmp` | A Case skin added with File > File Manager... (path `Skinz\<name>.bmp`) |
+| `Local Files/Songz/<name>.wav` | A song added with File > File Manager..., as its stored cleaned WAV (path `Resource\Songz\<name>.wav`) |
 | `Frame Pictures/<SHA-256>.bmp` | A picture chosen in Select a Picture for a picture frame or the Wanted Poster, as the BMP the game reads (path `Pictures\<SHA-256>.bmp`) |
 | `Frame Pictures/Uploads/<SHA-256>.bmp` | The BMP file the player chose for that picture, byte for byte, when it was not already the game's BMP (listed in the section's `uploads`) |
 | `Settings/storage.json` | Game settings, room contents and Case toys: this browser's game `localStorage` keys as `[key, value]` pairs in key order |

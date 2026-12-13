@@ -489,7 +489,7 @@ def verify_about_credits(rendered, strings):
 
 # The page's menu bar is Petz Reframed's shared one (app.js bindOddballzMenubar): its headings are the bar's buttons, an
 # open menu is a child of the bar, and a row carries its original MENU 1000 command number (the port's File additions
-# 61601 Local Files, 61600 Picture Gallery). The commands' own buttons are never shown.
+# 61601 File Manager, 61600 Picture Gallery). The commands' own buttons are never shown.
 def menu_heading(page, name):
     return page.locator(f'#oddballz-menubar > button[data-ui-control="menu.{name}"]')
 
@@ -3102,7 +3102,7 @@ def local_files_backup(browser, origin, out):
         assert general_option(page, 'odd-general-backup-reminders') is True, page.evaluate(reminders)
         assert general_option(page, 'odd-general-backup-reminders', False) is False and page.evaluate(reminders) == ['false', 0], page.evaluate(reminders)
         assert general_option(page, 'odd-general-backup-reminders', True) is True and page.evaluate(reminders) == ['true', 0], page.evaluate(reminders)
-        # Local Files: a song is added, listed, ticked, downloaded as it was given, and renamed.
+        # File Manager: a song is added, listed, ticked, downloaded as it was given, and renamed.
         choose_menu_command(page, 'file', 61601)
         window = page.locator('[data-browser-options="local-files"]'); window.wait_for(state='visible', timeout=10000)
         button = lambda label: window.locator('button').filter(has_text=re.compile('^' + re.escape(label) + '$'))
@@ -3358,7 +3358,7 @@ def several_creatures(browser, origin, folder, manifest, out):
         if out:
             page.screenshot(path=str(out / 'several-five-out.png'))
         five = out_eggs()
-        # Egg copies (web/oddballz/egg-copies.js). File > Local Files > Egg Profiles: Copy Egg makes a second Honker
+        # Egg copies (web/oddballz/egg-copies.js). File > File Manager > Egg Profiles: Copy Egg makes a second Honker
         # egg, which lies in the first free slot after the installed eggs. The window is used on the browser's own time.
         import re
         honker = eggs['HK']['name']
@@ -3705,7 +3705,7 @@ def check_modern_browsers(p, args, origin, folder, manifest, result):
             scopes.extend([('Chromium single tap',lambda: tap(desktop_browser(),'Chromium phone emulation')),
                            ('WebKit single tap',webkit_tap)])
         scopes.append(('Welcome page',lambda: result.setdefault('welcome', welcome_page(desktop_browser(), origin, args.out))))
-        scopes.append(('Local Files and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
+        scopes.append(('File Manager and backup',lambda: result.setdefault('localFilesBackup', local_files_backup(desktop_browser(), origin, args.out))))
         scopes.append(('Window grips',lambda: result.setdefault('windowGrips', window_grips(desktop_browser(), origin, args.out))))
         scopes.append(('Retail hatching and return',retail))
         scopes.append(('Several creatures out',lambda: result.setdefault('severalCreatures', several_creatures(desktop_browser(), origin, folder, manifest, args.out))))

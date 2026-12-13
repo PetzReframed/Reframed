@@ -16,7 +16,7 @@ export const BROWSER_WEB_LINKS=Object.freeze([...petzWebLinks].map(([id,link])=>
 // procedure. toolbar.import_pet (the former page button) still restricts it.
 // Petz 4... (command 61101) is a row like the original ones above it: a WM_COMMAND
 // that the menu arm runs (native-application-menu-command.js).
-// File > Import From itself is in the menu only where Local Files cannot be opened
+// File > Import From itself is in the menu only where File Manager cannot be opened
 // (BROWSER_LOCAL_FILES_COMMAND): its Petz folder imports pets, with these same imports.
 export const BROWSER_IMPORT_PET_COMMAND=Object.freeze({id:61100,text:'Petz 5...',parent:'menu.file.import_from',alias:'toolbar.import_pet'});
 export const BROWSER_IMPORT_PETZ_4_COMMAND=Object.freeze({id:61101,text:'Petz 4...',parent:'menu.file.import_from',flags:0});
@@ -24,22 +24,22 @@ export const browserImportPetKeys=()=>[menuControlKey(BROWSER_IMPORT_PET_COMMAND
 // File > Import From's rows by the game each imports, in the menu's order (the original's Dogz 1.0... to Petz 3...,
 // then the port's Petz 4... and Petz 5...); browserImportFromKeys(version): the control keys that restrict that import
 // wherever it is offered (the row's key, which its submenu's restriction covers, its command, and for Petz 5 the
-// former page button). File > Local Files' Petz folder runs the same imports under the same keys.
+// former page button). File > File Manager' Petz folder runs the same imports under the same keys.
 export const BROWSER_IMPORT_FROM=Object.freeze({key:BROWSER_IMPORT_PET_COMMAND.parent,rows:Object.freeze([['dogz1',0x4e44,'Dogz 1.0...'],['catz1',0x4e45,'Catz 1.0...'],['petz2',0x4e46,'Petz II...'],['petz3',0x4e47,'Petz 3...'],['petz4',BROWSER_IMPORT_PETZ_4_COMMAND.id,BROWSER_IMPORT_PETZ_4_COMMAND.text],['petz5',BROWSER_IMPORT_PET_COMMAND.id,BROWSER_IMPORT_PET_COMMAND.text]].map(([version,id,text])=>Object.freeze({version,id,text})))});
 export const browserImportFromKeys=version=>{const row=BROWSER_IMPORT_FROM.rows.find(r=>r.version===version);return row?[menuControlKey(BROWSER_IMPORT_FROM.key,row.text),'command.'+row.id,...(version==='petz5'?[BROWSER_IMPORT_PET_COMMAND.alias]:[])]:[];};
 export const BROWSER_PLAYER_FILE_COMMANDS=Object.freeze([{kind:'save',id:61402,text:'Save Petz',key:'menu.file.save_petz',alias:'toolbar.save_pets'},{kind:'backup',id:61400,text:'Back Up...',key:'menu.file.back_up',alias:'toolbar.back_up'},{kind:'restore',id:61401,text:'Restore...',key:'menu.file.restore',alias:'toolbar.restore'}].map(Object.freeze));
-// Port addition: File > Local Files... (command 61403, browser-local-files-panel.js); it asks the page for its window
+// Port addition: File > File Manager... (command 61403, browser-local-files-panel.js); it asks the page for its window
 // through optionsPanels.localFiles and never reaches the window procedure. Its Skinz folder chooses the Case's skin
 // (the original's Select Skinz command, sent by the game with the file already chosen), so the row takes the place
-// of File > Select Skinz... (20114). Select Skinz... stays in the menu only where Local Files cannot be opened: the
-// page gives no window, or a deployment hides or disables Local Files, which would otherwise leave no way to choose
+// of File > Select Skinz... (20114). Select Skinz... stays in the menu only where File Manager cannot be opened: the
+// page gives no window, or a deployment hides or disables File Manager, which would otherwise leave no way to choose
 // a skin. A deployment's restriction of Select Skinz (browserSelectSkinzKeys) also restricts the window's choice.
 // File > Import From follows the same rule: its Petz folder imports pets (browserImportFromKeys restricts each game's
-// import there too), so the submenu is in the menu only where Local Files cannot be opened. That folder's Delete,
+// import there too), so the submenu is in the menu only where File Manager cannot be opened. That folder's Delete,
 // which was Cheat Options' Delete pet..., keeps that button's key (BROWSER_LOCAL_PET_DELETE_KEY).
 export const BROWSER_LOCAL_PET_DELETE_KEY='menu.options.cheat_options.delete_pet';
-export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'Local Files...',parent:'menu.file',after:20114});
-// Port addition: File > Picture Gallery... (command 61404, browser-picture-gallery-panel.js), right under Local Files...;
+export const BROWSER_LOCAL_FILES_COMMAND=Object.freeze({id:61403,text:'File Manager...',parent:'menu.file',after:20114});
+// Port addition: File > Picture Gallery... (command 61404, browser-picture-gallery-panel.js), right under File Manager...;
 // it asks the page for its window through optionsPanels.pictureGallery and never reaches the window procedure.
 export const BROWSER_PICTURE_GALLERY_COMMAND=Object.freeze({id:61404,text:'Picture Gallery...',parent:'menu.file'});
 export const browserPictureGalleryKeys=()=>[BROWSER_PICTURE_GALLERY_COMMAND.parent,menuControlKey(BROWSER_PICTURE_GALLERY_COMMAND.parent,BROWSER_PICTURE_GALLERY_COMMAND.text),'command.'+BROWSER_PICTURE_GALLERY_COMMAND.id];
@@ -82,7 +82,7 @@ export const BROWSER_SCENE_MENU='menu.scene';
 export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'}].map(Object.freeze));
 export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
-export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,menuControlKey(BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.text),'command.'+BROWSER_LOCAL_FILES_COMMAND.id];
+export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,'menu.file.local_files','command.'+BROWSER_LOCAL_FILES_COMMAND.id];
 export const browserPlayerFileCaption=(kind,t)=>t('action.'+kind)+(kind==='save'?'':'...');
 export const browserPlayerFileKeys=kind=>{const row=BROWSER_PLAYER_FILE_COMMANDS.find(row=>row.kind===kind);return row?['menu.file',row.key,row.alias,'command.'+row.id]:[];};
 // Port additions: two icons (browser-back-up-now.js) end the main window's menu bar (attachMenu's main), side by side at
@@ -103,7 +103,7 @@ export const browserSaveNowKeys=()=>[...browserPlayerFileKeys('save'),BROWSER_SA
 export const BROWSER_BACK_UP_NOW=Object.freeze({kind:'back-up-now',key:'menu.back_up_now'});
 export const browserBackUpNowKeys=()=>[...browserPlayerFileKeys('backup'),BROWSER_BACK_UP_NOW.key];
 const onlineKeys=['menu.online','menu.online.online_options','command.61210'];
-// The page's menu before Run and after Close. Its rows are Local Files (when the page gives localFiles: a player whose files
+// The page's menu before Run and after Close. Its rows are File Manager (when the page gives localFiles: a player whose files
 // keep the game from starting deletes or switches them off there), the Picture Gallery, Back Up and Restore, and Online
 // Options. Nothing a row does may stop the page: each action is guarded, and a throw or a rejected promise goes to onError
 // (the page's calm window for an error it recovered from) while the menu stays usable.
@@ -265,7 +265,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();importPet();});parent.appendChild(item);
   }
   const localFilesUsable=parentPath=>!editorFileMenu&&parentPath===BROWSER_LOCAL_FILES_COMMAND.parent&&typeof optionsPanels?.localFiles==='function'&&browserLocalFilesKeys().every(key=>!policy.hidden(key)&&policy.allowed(key));
-  // The Picture Gallery's row follows the Local Files row wherever that row's place is (shown or not).
+  // The Picture Gallery's row follows the File Manager row wherever that row's place is (shown or not).
   function galleryRow(parent,parentPath,anchor,separate){
    const {id,parent:fileMenu}=BROWSER_PICTURE_GALLERY_COMMAND,keys=browserPictureGalleryKeys();
    if(editorFileMenu||parentPath!==fileMenu||typeof optionsPanels?.pictureGallery!=='function'||keys.some(policy.hidden))return false;
@@ -293,7 +293,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
     }
     for(const [index,item]of items.entries()){
      if(!item.text&&item.id===0){if(hasRow)pendingSeparator=true;continue;}
-     const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in Local Files
+     const row=state(item,parentPath),moved=localFilesUsable(parentPath)&&(item.id===BROWSER_LOCAL_FILES_COMMAND.after||Boolean(item.children)&&row.key===BROWSER_IMPORT_FROM.key); //Select Skinz... and Import From are in File Manager
      if(row.hidden||moved){if(item.id===BROWSER_LOCAL_FILES_COMMAND.after&&localFilesRow(parent,parentPath,anchor,pendingSeparator)){pendingSeparator=false;hasRow=true;}continue;}
      const fileFooter=parentPath==='menu.file'&&!editorFileMenu&&!originalOrder&&(item.id===20001||item.id===20003);
      if(pendingSeparator&&!fileFooter){separator(parent);pendingSeparator=false;}
@@ -315,7 +315,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      hasRow=true;
      parent.appendChild(b);if(item.id===BROWSER_LOCAL_FILES_COMMAND.after)localFilesRow(parent,parentPath,anchor,false);
     }
-    // A File menu with no Select Skinz... of its own (the page's File menu before Run and after Close) has Local Files
+    // A File menu with no Select Skinz... of its own (the page's File menu before Run and after Close) has File Manager
     // first, so a player can delete or switch off files without a running game.
     if(!items.some(item=>item.id===BROWSER_LOCAL_FILES_COMMAND.after))localFilesRow(parent,parentPath,anchor,false);
     importRow(parent,parentPath,anchor);

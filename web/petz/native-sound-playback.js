@@ -160,8 +160,17 @@ export function createNativeSoundPlayback(actor, world) {
         convertedFX.flagc = loop;
       };
       convert();
-      copy(handle, call("playCachedSound", mixer, name, convertedFX, owner));
+      const clip = world.nativePetSounds?.resolve(actor, name.value);
+      copy(handle, call("playCachedSound", mixer, clip?.name ?? name, convertedFX, owner));
       if (byte(call("isSoundHandleValid", handle), "sound handle validity")) return finish();
+      if (clip) {
+        // WaveFile takes its own copy before the mixer returns. Leave the
+        // original XMemory and the shared sound-name buffer untouched.
+        const data = heap.registerStackStorage(clip.bytes.slice());
+        try { copy(handle, call("cacheAndPlaySound", mixer, clip.name, data, data.length, convertedFX, owner)); }
+        finally { heap.releaseStackStorage(data); }
+        return finish();
+      }
       const memory = record(state.field24, "field24 memory");
       const error = signed(call("loadSoundFile", memory, name, "rb", 4, false), "file error");
       if (error !== 0) {

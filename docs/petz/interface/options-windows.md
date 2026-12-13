@@ -253,7 +253,7 @@ The adoption catalog switch takes effect on the next game load.
   (`tests/petz/browser-gameplay-options.test.mjs`); no browser run is recorded.
 - Adoptable pigs and bunnies is not in this dialog: the pig and the bunny each have
   a box, the one row of Breeds: Pigz and of Breeds: Bunnyz in
-  [File > Local Files](../../interface/local-files.md#file--local-files).
+  [File > File Manager](../../interface/local-files.md#file--file-manager).
 - The port's pet rules (the two Prevent neglect switches, Cats hunt and eat
   mice, Petz grow up while game is closed) are not in this dialog:
   they are in [Behavior Options](#behavior-options), under
@@ -1136,7 +1136,7 @@ page in Edge. No run of that check with this window, and no phone run, is record
 Use **Options > Hex Options** for the palette, drawing and breeding settings
 of custom breeds and petz. These are the defaults for all breeds. Only **Enable Palette Swaps** starts checked.
 
-Open **File > Local Files > Petz** and expand a loaded pet to override any
+Open **File > File Manager > Petz** and expand a loaded pet to override any
 of the five appearance settings. Each choice can return to inheritance
 independently. These settings are saved immediately for the pet's
 [saved identifier](../../../web/petz/browser-hex-pets.js) in this browser.

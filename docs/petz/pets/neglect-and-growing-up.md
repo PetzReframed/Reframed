@@ -205,7 +205,7 @@ in the Case:
   Case is saved (`4d9d20`) so its file holds the new neglect. Then `415900`
   runs for it, with its dialog, and the pet ends in RunAway Petz with neglect
   at its limit and its date recorded.
-- *Delete* (`remove` in the same module; File > Local Files' Petz folder, which
+- *Delete* (`remove` in the same module; File > File Manager' Petz folder, which
   took it over from Cheat Options' Delete pet..., through
   `web/petz/browser-local-files-pets.js`) puts a pet that is out away the same way,
   then runs the shared removal `removeNativeRosterPetTask`
