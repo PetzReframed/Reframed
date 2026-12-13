@@ -2,7 +2,11 @@
 
 [Documentation](../README.md) | [Interface](README.md)
 
-File > Picture Gallery holds the pictures a player keeps in this browser, and both games use it. Petz 5's camera, postcards and pet pictures are described in [Petz Photo, postcards and pictures](../petz/interface/petz-photo.md).
+File > Picture Gallery holds the pictures a player keeps in this browser. Petz, Oddballz and Babyz share the gallery controls. Petz 5's camera, postcards and pet pictures are described in [Petz Photo, postcards and pictures](../petz/interface/petz-photo.md).
+
+Right-click a thumbnail or an open picture for actions on that picture alone. Other checked pictures stay selected. With the grid or viewer focused, Shift+F10 opens the menu, the arrow keys move between actions and Escape dismisses it.
+
+Choose **Copy Picture** from the menu or the details panel, or press Ctrl+C (Command+C on Mac). The clipboard gets the full-size PNG with transparency, regardless of the zoom level or download format. If the browser blocks clipboard access, use **Download** instead.
 
 Search and sort reuse the current catalog’s room choices and thumbnail cache. When the catalog changes, the gallery recounts rooms and matches cached thumbnails by picture key and stored revision. Replacing a photo under the same filename clears its old selection and prevents a late thumbnail from displaying the previous image.
 

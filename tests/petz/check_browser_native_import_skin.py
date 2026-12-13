@@ -153,7 +153,8 @@ def run(browser,origin,runtime,out,fallback=False):
         page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click()
         assert page.get_by_role('menuitem',name=re.compile(r'^Select Skinz',re.I)).count()==0 and page.get_by_role('menuitem',name='File Manager...',exact=True).count()==1
         page.keyboard.press('Escape')
-        window();assert [t.strip() for t in files.locator('[data-local-files-row][data-current=true] [data-column=name]').all_inner_texts()]==['Default.bmp']
+        window();files.locator('[data-file-directory=base]').dblclick()
+        assert [t.strip() for t in files.locator('[data-local-files-row][data-current=true] [data-column=name]').all_inner_texts()]==['Default.bmp']
         page.keyboard.press('Escape');assert files.count()==0;wait(4)
         cancelled=state();preserved(cancelled);save('cancelled',state=cancelled)
         assert page.evaluate(STORED)==[] and page.evaluate(LOCAL)==[]

@@ -341,6 +341,21 @@ export function nativeDeferredResourceRows(registry, container) {
   if (!module) return null;
   return {module, resources:[...state.records.get(module).resources.values()].filter(row => row.bytes === null).map(row => row.resource)};
 }
+// Keep the verified recordings in the registry. Only the selected clip leaves it.
+export function nativeSoundFolder({moduleRegistry, modules}) {
+  const module = modules[0], records = moduleRegistries.get(moduleRegistry).records.get(module);
+  const clips = [];
+  // The two-letter breed list includes extensions. Bunny also has a legacy BUNNYSND list.
+  let list = "";
+  for (const {resource, bytes} of records.resources.values()) {
+    if (resource.type === "WAV") {
+      clips.push({name: resource.name + ".wav", size: bytes.length, sha256: resource.sha256, read: () => bytes.slice()});
+    } else if (resource.type === "TXT" && /^..SND$/i.test(resource.name)) {
+      list = new TextDecoder("windows-1252").decode(bytes);
+    }
+  }
+  return {container: module.container, clips, list};
+}
 export function retainNativeResourceModule(registry, module) {
   const row = moduleRegistries.get(registry)?.records.get(module);
   if (!row) fail("foreign module handle");

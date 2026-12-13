@@ -62,6 +62,13 @@ test('OK trims the pet name, rejects a case-insensitive duplicate with message 0
  assert.deepEqual(f.events.at(-1),['close',1]);assert.equal(ansi(f.world.global659424),'Test');assert.equal(ansi(f.world.global658e10),SECOND);
  f.controls.set(0x44f,'   ');await procedureAsync({hwnd:1},0x111,1,0);assert.equal(f.world.global6696c4,0x1c);
 });
+test('a disabled pet still reserves its save name',async()=>{
+ const f=fixture({names:[]}),{procedureAsync}=f.api.resolve(NATIVE_ADOPTION_DIALOGS.name);f.world.global658f24=-1;
+ f.world.nativeContentSwitch={petOff:file=>file===PET+'.pet'};
+ f.controls.set(0x44e,PET);f.controls.set(0x44f,'Test');
+ await procedureAsync({hwnd:1},0x111,1,0);
+ assert.equal(f.world.global6696c4,0x1d);assert.equal(f.events.some(e=>e[0]==='close'),false);
+});
 test('name dialog keeps adoption and Rename open until the name fits the native save path',async()=>{
  const {t}=createBrowserI18n();
  for(const index of [-1,0]){

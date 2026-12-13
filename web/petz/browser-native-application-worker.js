@@ -186,6 +186,7 @@ const commands={
  localFilesSnapshot:()=>application.localFiles.snapshot(),
  localFilesPetSounds:()=>application.localFiles.petSounds(),
  localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
+ localFilesItemPalette:(folder,file,name)=>application.localFiles.itemPalette(folder,file,name),
  localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),
  pictureGalleryReferences:()=>application.pictureGallery.references(),

@@ -77,7 +77,9 @@ export function createNativeAdoptedPetsDirectoryUpdate(world){
    if(Number(owner?.flag15)&255){owner.flag15=0;state=0;local.destroyDescriptors();state=-1;files.destroy(list);h.releaseStackStorage(raw);return 0;}
    files.enumerate(list,path,'*.pet',0);
    for(let i=0;i<files.count(list);i++){
-    files.filename(list,i,filename);copy(fullpath,text(path)+'\\'+text(filename));automaticInfo=constructNativePetzInfo(automaticStorage,world);state=2;
+    files.filename(list,i,filename);
+    if(world.nativeContentSwitch?.petOff?.(text(filename)))continue;
+    copy(fullpath,text(path)+'\\'+text(filename));automaticInfo=constructNativePetzInfo(automaticStorage,world);state=2;
     let valid=yield* resolveNativeTaskResultTask(load(fullpath,header,automaticInfo,true));
     if(valid&&header.field318===0x4d3){const type=use('checkNativeV2Pet4da2e0',p=>createNativePetV2Validation(world,h).check(p),fullpath);if(type===-1||type===5){options()[type===-1?'flag169':'flag16a']=1;yield* createNativeAdoptedFileMove(world,h).moveTask(fullpath,type===-1?'\\Invalid Petz II Petz':'\\Petz Missing Breedz');valid=false;}}
     if(valid){const dot=text(filename).lastIndexOf('.');if(dot>=0)filename[dot]=0;copy(header.field2,filename);copyNativeLoadInfoBytes(local.appendDescriptor(),header,0x430);}

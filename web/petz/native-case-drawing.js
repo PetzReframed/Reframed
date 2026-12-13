@@ -1,4 +1,5 @@
 import {caseControlColors,caseToolbarGlyph,paintCaseCamera,paintCaseFace} from './native-case-control-colors.js';
+import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {NATIVE_CASE_TABLES} from './native-case-construction.js';
 import {createNativeCaseGeometry} from './native-case-geometry.js';
 import {caseButtonName,createNativeCaseButtonFrames} from './native-case-button-frames.js';
@@ -33,12 +34,12 @@ export function createNativeCaseDrawing(world){
  function draw(value,clip,bounds,destination,_flags){const actor=owner(value),s=actor.execution,heap=nativeRuntimeMemoryFor(actor),raw=heap.registerStackStorage(call('getNativeCaseDrawingStackBytes',actor,0x1d0)),v=createNativeHeapRecordViews(heap,raw),av=createNativeHeapRecordViews(heap,heap.owner(actor)),rect=v.record(4,16),labelRect=v.record(0x18,16),index=v.record(0,4),text=heap.bytes(raw,0xd0,256);let allocation=null,ready=false,rowClip=clip;
   const rectAt=(p,o)=>createNativeHeapRecordViews(heap,p).record(o,16),at=o=>av.record(o,16),readInt=(p,o)=>{const b=heap.bytes(p);return new DataView(b.buffer,b.byteOffset,b.length).getInt32(o,true);};
   let skinColors,buttonColors;
-  const face=(cell,glyph=null,pressed=false,petIcon=false)=>{
-   if(world.drawNativeCaseFilmstrip435540!==undefined||(!glyph&&!world.nativeCaseBackgroundRgb&&!(petIcon&&(world.nativeCaseTextRgb||s.field3c24.toolbarOpenings))))return;
+  const face=(cell,glyph=null,pressed=false,petIcon=false,ownIcon=false)=>{
+   if(world.drawNativeCaseFilmstrip435540!==undefined||(!glyph&&!world.nativeCaseBackgroundRgb&&!(petIcon&&s.field3c24.toolbarOpenings)))return;
    skinColors??=grid.colors(s.field3c24);
    if(!skinColors)return;
    buttonColors??=caseControlColors(world,skinColors);
-   paintCaseFace(textures,destination,rowClip,cell,buttonColors,glyph,pressed,petIcon?skinColors.fill:null,world.nativeCaseTextRgb);
+   paintCaseFace(textures,destination,rowClip,cell,buttonColors,glyph,pressed,petIcon?skinColors.fill:null,ownIcon?textures.palette():null);
   };
   const paint=(film,frame,placed,limit)=>world.drawNativeCaseFilmstrip435540===undefined?textures.draw(film,frame,destination,placed,limit,253):call('drawNativeCaseFilmstrip435540',film,frame,destination,placed,limit,253);
   // Native SPR drawing ignores narrow clip widths. Compose these blank row
@@ -145,7 +146,7 @@ export function createNativeCaseDrawing(world){
       const dy=Math.max(0,Math.ceil((button.fieldc-button.field4-(source.fieldc-source.field4))/2));
       shift(rect,dx,dy);placed=rect;
      }
-     paint(strip,f,placed,button);face(button,null,false,true);
+     paint(strip,f,placed,button);face(button,null,false,true,own);
     }else{const f=frame(i);/*Port toolbar: the 24 px pressed camera needs its 25 px normal underlay.*/if(i===2&&(s.field3c60===0||s.field3c60===1)){const normal=frames.find(s.field3c24,caseButtonName(s,2));if(f!==normal)paint(s.field3c24,normal,button,button);}paint(s.field3c24,f,button,button);
      if(i===5||i===6){
       const offset=s['field'+(0x3d3c+i*4).toString(16)]+(i===5&&s.field3c60===1?2:0);
@@ -153,7 +154,10 @@ export function createNativeCaseDrawing(world){
      }
     } //port addition: a pig's or bunny's own CaseIcon (native-case-button-frames.js)
    }
-   if(world.nativeCaseSlots)world.nativeCaseSlots.draw(actor,destination,rowClip); //port addition: the slot list's arrows (native-case-slots.js)
+   if(world.nativeCaseSlots){
+    if(skinToolbar&&world.nativeCaseTextRgb)skinColors??=grid.colors(film);
+    world.nativeCaseSlots.draw(actor,destination,rowClip,skinColors);
+   }
    if((s.field3c60===0||s.field3c60===1)&&world.drawNativeCaseFilmstrip435540===undefined){
     const cells=[3,2,6,5].map(i=>at(0x3c74+i*16)),left=cells[0].field0;
     for(let i=0;i<2;i++){const row=at(0x3c74+i*16);
@@ -184,7 +188,9 @@ export function createNativeCaseDrawing(world){
    let registerEDI=10;
    if(s.field3c60===1){for(index.field0=0;index.field0<s.field3e10;index.field0=(index.field0+1)|0){const i=index.field0,shown=(Math.imul(view?view.row:s.field3de4,s.field3dfc)+i)|0;if(shown<0||shown>=(view?view.count:s.field3dcc))continue;const item=view?view.rows[shown]:shown;let image=heap.readPointer(s.field3dd4,item*4);if(nil(image)||!image.fieldc||readInt(s.field3e24,i*4)!==0)continue;
      const found=frames.find(image,'AwayA');registerEDI=(((registerEDI&0xffff0000)|(found&65535))+1)|0;image=heap.readPointer(s.field3dd4,item*4);const r=frames.rectangle(image,v.record(0x68,16),registerEDI);copy(rect,r);const cell=rectAt(s.field3e0c,i*16);center(rect,cell);
-     if(rect.field0>=clip.field8||rect.field4>=clip.fieldc||rect.field8<=clip.field0||rect.fieldc<=clip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);paint(image,registerEDI,rect,grid);
+     if(rect.field0>=clip.field8||rect.field4>=clip.fieldc||rect.field8<=clip.field0||rect.fieldc<=clip.field4)continue;const grid=at(0x3de8);image=heap.readPointer(s.field3dd4,item*4);
+     if(world.nativePetPalettes)world.nativePetPalettes.aroundFile(nativeLoadInfoRows(s.field3dc8)[item].field202,()=>paint(image,registerEDI,rect,grid));
+     else paint(image,registerEDI,rect,grid);
    }}
    const door=s.field3dc4;if(!nil(door)&&s.field3c60!==2)virtual(door,door.execution?.field0??heap.readPointer(door,0),0x70,destination,0);
    world.nativeCaseControls?.painted(actor,destination,clip); //port addition: the port's controls on the Case are part of its picture (browser-case-controls.js)

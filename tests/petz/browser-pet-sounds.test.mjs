@@ -5,12 +5,17 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey} from '../../web/petz/browser-local-files-store.js';
-import {identifyLocalFile} from '../../web/petz/browser-local-files-types.js';
+import {createNativeSoundList} from '../../web/petz/native-sound-list.js';
+import {createNativeSoundNames} from '../../web/petz/native-sound-names.js';
+import {importGroups} from '../../web/shared/browser-file-import.js';
+import {TEST_PETS} from './test-pets.js';
+import {identifyLocalFile,preparePetFolders} from '../../web/petz/browser-local-files-types.js';
 import {BROWSER_PET_SOUND_KEY,BROWSER_PET_SOUND_LIMITS,createBrowserPetSounds,prepareBrowserPetSoundFolder,readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {browserHexActorKey} from '../../web/petz/browser-hex-pets.js';
 import {classifyBrowserSound} from '../../web/petz/browser-sound-routing.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativeSoundPlayback} from '../../web/petz/native-sound-playback.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules,nativeSoundFolder} from '../../web/petz/native-texture-resources.js';
 import {authoredChildBinding} from './admitted-breed-fixture.mjs';
 
 function clip(name,sample){
@@ -24,6 +29,59 @@ function recording(name,sample=1){
  const {bytes}=clip(name,sample);
  return {name,size:bytes.length,arrayBuffer:async()=>bytes.buffer};
 }
+test('a legacy pet pack stages textures, loads its named list and uses the original action order',async()=>{
+ const path=['Pack','ptzfiles','cat','custom'];
+ const body='Sounds root path=ptzfiles\\cat\r\nsharedsnd\\kitten\\common.wav\r\ncustom\\call.WAV\r\n';
+ const list=new File([body],'customsnd.txt');
+ const rows=[
+  {path:['Pack'],file:{name:TEST_PETS.femaleCat.name+'.pet'}},
+  {path:['Pack'],file:{name:'Stripe.bmp'}},
+  {path,file:{name:'Coat.bmp'}},
+  {path,file:list},{path,file:recording('call.wav')},
+  {path:['Other'],file:{name:'Palette.bmp'}}
+ ];
+ preparePetFolders(rows);
+ const groups=[...importGroups(rows,false)];
+ assert.deepEqual(groups.filter(g=>g.folder==='textures').flatMap(g=>g.files.map(f=>f.name)),['Stripe.bmp','Coat.bmp']);
+ assert.equal(groups.at(-1).files[0].name,TEST_PETS.femaleCat.name+'.pet');
+ const set=groups.find(g=>g.set),pack=await prepareBrowserPetSoundFolder(set.set,set.files);
+ assert.deepEqual(identifyLocalFile(pack.name,pack.bytes),pack);
+ const clips=readBrowserPetSoundFolder(pack.bytes);
+ clips[0].sha256=createHash('sha256').update(clips[0].bytes).digest('hex');
+ const sounds=createBrowserPetSounds({folders:[{id:pack.name,clips}]});
+ const ref=new TextEncoder().encode('\\PTZFILES\\Cat\\Custom\\CustomSnd.txt\0');
+ const state={field4:0,field2c:new Uint8Array(260),field4b64:{field1414:{field3240:ref}}};
+ const actor={execution:state};
+ const world={nativePetSounds:sounds,allocateNativePetConstruction:()=>({}),getShlGlobals:()=>({flag18:false}),
+  updateInitGasGuage:()=>{},globalAlloc:(_,length)=>new Uint8Array(length),globalLock:h=>h,globalUnlock:()=>0,getSoundNameBuffer:()=>({value:''})};
+ createNativeSoundList(actor,world).load(ref);
+ assert.equal(state.field1c,2);
+ const names=createNativeSoundNames(actor,world);
+ assert.equal(sounds.resolve(actor,names.getSoundName(0).value,0),null);
+ const call=names.getSoundName(1).value;
+ assert.deepEqual(sounds.resolve(actor,call,1).bytes,clips[0].bytes);
+ state.field4b64.field1414.field3240=null;
+ assert.equal(sounds.resolve(actor,call,1),null);
+ const bad=new File([body.replace('custom\\','..\\')],list.name);
+ await assert.rejects(prepareBrowserPetSoundFolder(set.set,[bad,recording('call.wav')]),{code:'wave-damaged'});
+ pack.bytes[12]=0;
+ assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'wave-damaged'});
+});
+
+test('sound folders decode mono game ADPCM and still store canonical PCM',async()=>{
+ for(const tag of [2,17]){
+  const size=tag===2?50:20,bytes=new Uint8Array(28+size+8),view=new DataView(bytes.buffer);
+  for(const [offset,value] of [[0,0x46464952],[4,bytes.length-8],[8,0x45564157],[12,0x20746d66],[16,size],[24,22050],[20+size,0x61746164],[24+size,8]])view.setUint32(offset,value,true);
+  for(const [offset,value] of [[20,tag],[22,1],[32,8],[34,4],[36,size-18],[38,tag===2?4:9]])view.setUint16(offset,value,true);
+  if(tag===2)view.setUint16(40,7,true);
+  const pack=await prepareBrowserPetSoundFolder('Voices',[new File([bytes],'call.wav')]);
+  const [pcm]=readBrowserPetSoundFolder(pack.bytes);
+  assert.equal(pcm.bytes[20],1);
+  assert.equal(pcm.bytes[34],16);
+  assert.equal(pcm.bytes.length,44+(tag===2?4:9)*2);
+ }
+});
+
 test('packed WAV folders are checked at import and again on restore, including names and sample headers',async()=>{
  const pack=await prepareBrowserPetSoundFolder('Voices',[recording('call.WAV'),recording('purr.wav',2)]);
  assert.equal(pack.name,'Voices.pzsound');
@@ -76,6 +134,44 @@ test('live and worker sound settings follow renames and drop deleted folders',as
  await worker.sync({folder,name:renamed});
  assert.equal(world.nativePetSounds,undefined);
  assert.equal(values.has(BROWSER_PET_SOUND_KEY),false);
+});
+
+test('original breed folders follow event numbers, retain shared clips and survive a restart without imports',async()=>{
+ const {actor}=await fixture(),world={},values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const moduleRegistry=createNativeResourceModuleRegistry();
+ function folder(container,recording,list){
+  const resources=[{metadata:{name:recording.name,type:'WAV',sha256:recording.sha256},bytes:recording.bytes}];
+  if(list){
+   resources.push({metadata:{name:'ACSND',type:'TXT'},bytes:new TextEncoder().encode('Sounds root path=ptzfiles\\cat\r\n'+list)});
+   resources.push({metadata:{name:'BUNNYSND',type:'TXT'},bytes:new TextEncoder().encode('Sounds root path=sounds\r\ntoy00')});
+  }
+  const modules=registerNativeResourceModules(moduleRegistry,[{module:{container},resources}]);
+  return nativeSoundFolder({modules,moduleRegistry});
+ }
+ const stockSounds=[folder('Catz/Alley Cat.cat',clip('AC_CALL',1),'sharedsnd\\kitten\\tiny.wav\r\nac\\sounds\\ac_call.wav\r\n'),
+  folder('Catz 5 Snd.dll',clip('TINY',2)),folder('Dogz/Bulldog.dog',clip('BARK',3),'BARK.wav\r\n')];
+ const filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'});
+ const open=async()=>({records:async()=>({rows:[],damaged:[]}),close(){}});
+ const runtime=()=>createBrowserLocalFilesRuntime({filesystem,world,open,storage,stockSounds,readSync:null,keeper:{later(){}}});
+ const page=runtime(),key=browserHexActorKey(actor),[cat,dog]=page.petSounds().folders;
+ assert.deepEqual([cat,dog],['game:Catz/Alley Cat.cat','game:Dogz/Bulldog.dog']);
+ assert.deepEqual(page.petSounds().originals[0].clips,[{name:'AC_CALL.wav',size:48},{name:'TINY.wav',size:48}]);
+ assert.equal(page.snapshot().petSounds.originals,undefined);
+ const pets={[key]:dog},breeds={[actor.execution.field0.module.container]:cat};
+ assert.throws(()=>page.setPetSounds({pets:{[key]:'game:Catz/../Alley Cat.cat'},breeds}));
+ page.setPetSounds({pets,breeds});
+ const sound=row=>world.nativePetSounds.resolve(actor,'other.wav',row)?.read()[44];
+ assert.equal(sound(0),3);
+ assert.equal(sound(1),1);
+ assert.equal(sound(2),undefined);
+ const worker=runtime();
+ assert.deepEqual((await worker.start()).failed,[]);
+ assert.equal(sound(0),3);
+ worker.setPetSounds({pets:{},breeds});
+ assert.equal(sound(0),2);
+ worker.setPetSounds({pets:{},breeds:{}});
+ assert.equal(world.nativePetSounds,undefined);
+ assert.equal(values.size,0);
 });
 
 test('a pet sound overrides one breed recording while missing clips fall through individually',async()=>{

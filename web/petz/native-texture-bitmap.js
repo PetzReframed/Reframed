@@ -181,17 +181,20 @@ export function createNativeTextureBitmap(world) {
     if (flags & 1) call("freeNativePetConstruction", bitmap);
     return bitmap;
   }
-  function load(bitmap, path, compressed, secondFlag, thirdFlag) {
+  function load(bitmap, path, compressed, secondFlag, thirdFlag, fallback = null) {
     record(bitmap);
     const temporary = memory.construct({}, pointer(bitmap.field4));
     let destroying = false;
     try {
       let result = false;
-      if (!nil(pointer(path)) && loading.load(temporary, path, "rb", 0, true) === 0) {
+      // A loose texture can fill a missing reference. The original library and
+      // file lookup still take precedence. Flag 8 restricts the retry to disk.
+      if (!nil(pointer(path)) && (loading.load(temporary, path, "rb", 0, !fallback) === 0 ||
+          fallback && loading.load(temporary, fallback, "rb", 8, true) === 0)) {
         if (byte(bitmap.field110)) { releaseSprites(bitmap); clearMembers(bitmap); }
         if (byte(compressed)) {
           bitmap.fieldc = 2;
-          if (world?.decodeNativeBitmapMemory === undefined) createNativeTextureCodec(world).decode(bitmap, temporary, 250, 1);
+          if (world?.decodeNativeBitmapMemory === undefined) createNativeTextureCodec(world).decode(bitmap, temporary, 250, 1, Boolean(fallback));
           else call("decodeNativeBitmapMemory", bitmap, temporary, 250, 1);
           result = true;
         } else {

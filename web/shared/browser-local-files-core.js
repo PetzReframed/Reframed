@@ -56,20 +56,25 @@ export const localCompressedMusic=(bytes,ending)=>ascii(bytes,0,'ID3')||ending==
 // ten minutes and 64 MiB once unpacked for a mixer, in a new file with the 44-byte header.
 // The walk is bounded by the file's length and a chunk count; a RIFF size is never trusted. A data chunk that claims
 // more than the file holds gives what the file holds; a last incomplete sample frame is dropped.
-export function cleanLocalWave(bytes){
+export function cleanLocalWave(bytes,decode=null){
  const d=view(bytes);let at=12,format=null,data=null,chunks=0;
  while(at+8<=bytes.length){
   if(++chunks>64)reject('wave-damaged','chunks');
   const tag=d.getUint32(at,true),size=d.getUint32(at+4,true),start=at+8;
   if(tag===0x20746d66){
    if(format||size<16||start+size>bytes.length)reject('wave-damaged','format');
-   format={tag:d.getUint16(start,true),channels:d.getUint16(start+2,true),rate:d.getUint32(start+4,true),bits:d.getUint16(start+14,true)};
+   format={start,size,tag:d.getUint16(start,true),channels:d.getUint16(start+2,true),rate:d.getUint32(start+4,true),bits:d.getUint16(start+14,true)};
    // WAVE_FORMAT_EXTENSIBLE carrying plain PCM: the sub-format's first word is the real tag.
    if(format.tag===0xfffe&&size>=40)format.tag=d.getUint16(start+24,true);
   }else if(tag===0x61746164){if(data)reject('wave-damaged','data');data={start,length:Math.min(size,bytes.length-start)};}
   at=start+size+(size&1);
  }
  if(!format||!data)reject('wave-damaged',format?'data':'format');
+ if(decode&&(format.tag===2||format.tag===17)){
+  bytes=decode(bytes.subarray(format.start,format.start+format.size),bytes.subarray(data.start,data.start+data.length));
+  data={start:0,length:bytes.length};
+  format.tag=1;format.bits=16;
+ }
  if(format.tag!==1)reject('wave-compressed',FORMATS[format.tag]??'format '+format.tag);
  if(format.channels!==1&&format.channels!==2)reject('wave-channels',String(format.channels));
  if(format.bits!==8&&format.bits!==16)reject('wave-bits',String(format.bits));

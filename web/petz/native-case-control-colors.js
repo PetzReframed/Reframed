@@ -104,14 +104,22 @@ export function paintCaseCamera(textures,destination,clip,cell,source,base,color
 }
 // Pressed badges shade the button face down to about 60% of its normal
 // brightness. Match that range along the skin's own RGB ramp.
-function badgeBackground(data,at,fill){
+function badgeBackground(data,at,fill,palette){
+ // Pig and bunny CaseIcon films supply their own indexed ground, including
+ // the pressed dither, independently of the skin (native-pig-bunny-icons.js).
+ if(palette){
+  for(const index of [140,224,149,147]){
+   const p=index*4;
+   if(data[at]===palette[p]&&data[at+1]===palette[p+1]&&data[at+2]===palette[p+2])return true;
+  }
+ }
  const peak=Math.max(...fill);
  if(peak===0)return (data[at]|data[at+1]|data[at+2])===0;
  const scale=Math.max(data[at],data[at+1],data[at+2])/peak;
  return scale>=0.58&&scale<=1.05&&Math.abs(data[at]-fill[2]*scale)<=6&&
   Math.abs(data[at+1]-fill[1]*scale)<=6&&Math.abs(data[at+2]-fill[0]*scale)<=6;
 }
-export function paintCaseFace(textures,destination,clip,cell,colors,glyph,pressed,iconBackground,iconInk,toolbar=null){
+export function paintCaseFace(textures,destination,clip,cell,colors,glyph,pressed,iconBackground,iconPalette,toolbar=null){
  if(textures.bitDepth(destination)!==24)return;
  const origin=textures.origin(destination,{}),bounds=textures.rectangle(destination,{}),stride=textures.stride(destination);
  const height=bounds.fieldc-bounds.field4,width=bounds.field8-bounds.field0;
@@ -136,14 +144,7 @@ export function paintCaseFace(textures,destination,clip,cell,colors,glyph,presse
    for(let x=x0;x<x1;x++,at+=3){
     // The rounded top-left bevel of the original badge extends one pixel
     // farther into the cell when a narrower sprite is centered.
-    if(iconBackground&&(x>=left+3||y>=top+3)&&!badgeBackground(data,at,iconBackground)){
-     // Keep the skin's shading within the pet badge, including its dark outline.
-     if(iconInk){
-      const light=Math.max(data[at],data[at+1],data[at+2])/255;
-      data[at]=Math.round(iconInk[2]*light);data[at+1]=Math.round(iconInk[1]*light);data[at+2]=Math.round(iconInk[0]*light);
-     }
-     continue;
-    }
+    if(iconBackground&&(x>=left+3||y>=top+3)&&!badgeBackground(data,at,iconBackground,iconPalette))continue;
     let c=colors.fill;
     if(toolbar){
      if(x===left||y===top||(toolbar.last&&x===right-1)||(toolbar.folded&&y===bottom-1))c=colors.edge;

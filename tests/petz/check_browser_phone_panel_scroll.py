@@ -90,6 +90,7 @@ def open_window(page,name):
   page.locator(WINDOWS[name]['overlay']).wait_for(state='visible',timeout=30000)
   page.wait_for_function("()=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]'),d=l?.closest('[role=dialog]');return l&&!l.textContent.includes('Reading')&&d.getAttribute('aria-busy')!=='true';}",timeout=30000)
   page.locator('[data-browser-options=local-files] [data-local-files-folder=catz]').click()
+  page.locator('[data-browser-options=local-files] [data-file-directory=base]').dblclick()
   page.wait_for_function("()=>document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]').length>=6",timeout=30000)
  else:
   page.evaluate(REHOMING);page.locator(WINDOWS[name]['boxes']['list']+' [role=option]').first.wait_for(state='visible',timeout=30000)

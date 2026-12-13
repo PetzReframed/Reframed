@@ -416,7 +416,7 @@ that means in each panel:
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
 - [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
-- [Hex Options](options-windows.md#hex-options) applies palette, appearance and breeding choices immediately. Cancel restores the opening settings.
+- [Hex Options](options-windows.md#hex-options) applies palette and breeding choices immediately. Cancel restores the opening settings.
 - [Mutation Options](options-windows.md#mutation-options) applies each number when its box is left or Enter is pressed. Cancel restores the chances the window opened with. X, Escape and opening another panel keep the changes, a number typed and not yet entered too.
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write

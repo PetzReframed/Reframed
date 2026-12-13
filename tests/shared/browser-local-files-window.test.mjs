@@ -21,7 +21,7 @@ function game({rows=[],hooks=()=>({}),options={}}={}){
  const store={list:async()=>[...files.values()],close(){calls.push('close');}};
  let api=null;
  const session=given=>{api=given;const {p}=given;return{
-  entries:folder=>p.rows.filter(r=>r.folder===folder).map(r=>({id:'own:'+r.key,key:r.locked?null:r.key,name:r.name,size:r.size,status:r.locked?'original':'own',waiting:false,current:false,off:r.off===true,failed:null})),
+  entries:folder=>p.rows.filter(r=>r.folder===folder).map(r=>({id:'own:'+r.key,key:r.locked?null:r.key,name:r.name,size:r.size,status:r.status??'own',waiting:false,current:false,off:r.off===true,failed:null})),
   refresh:async()=>{calls.push('refresh');p.rows=await p.store.list();},
   texts:entry=>[entry.name,'Note',entry.size?given.size(entry.size):'',entry.status],
   count:folder=>p.rows.filter(r=>r.folder===folder.id&&!r.locked).length,
@@ -46,7 +46,7 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
   [['check',''],['name','localFiles.column.name'],['type','localFiles.column.type'],['size','localFiles.column.size'],['status','localFiles.column.status']]);
  assert.deepEqual(v.names(),['b.txt','A.txt']);
  assert.deepEqual(v.cells('b.txt'),{check:'',name:'b.txt',type:'Note',size:'localFiles.size.kb {"size":2}',status:'own'});
- assert.deepEqual([v.row('A.txt').dataset.status,v.row('A.txt').dataset.waiting,v.row('A.txt').dataset.off,v.row('A.txt').title],['original','false','false','A.txt']);
+ assert.deepEqual([v.row('A.txt').dataset.status,v.row('A.txt').dataset.waiting,v.row('A.txt').dataset.off,v.row('A.txt').title],['own','false','false','A.txt']);
  assert.equal(v.usage(),'usage 3');
  // A folder that takes files says what works; one that does not has its own sentence.
  assert.ok(v.note().startsWith('localFiles.note.notes'));assert.ok(v.note().includes('localFiles.works.notes'));
@@ -176,20 +176,40 @@ test('files dropped on the window are added; a drag that carries no file is not 
  await localFilesIdle(v);assert.deepEqual(v.names(),['dropped.txt']);
 });
 
-test('the directory picker and a dropped folder pass immediate files through the same bounded action',async()=>{
- let tools;
- const calls=[],g=game({options:{folderActions:[{folder:'notes',label:'Picker',open:(control,options)=>{tools=options;}}]},
-  hooks:()=>({acceptsDirectory:folder=>folder==='notes',addDirectory:(name,files)=>calls.push([name,files.map(file=>file.name)])})}),v=g.view;
- await g.panel.open();v.button('Picker').click();await tools.addDirectory('Set',[file('a.txt')]);
- const drop=batches=>{
-  const directory={name:'Dropped',isDirectory:true,createReader:()=>({readEntries:done=>done(batches.shift()??[])})};
-  v.dialog().fire('drop',{dataTransfer:{types:['Files'],items:[{webkitGetAsEntry:()=>directory}]}});
+test('the folder picker keeps nested files past the loose-file cap and skips refused rows',async()=>{
+ let data=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>data,setItem:(_,value)=>{data=value;}}});
+ const g=game({options:{tree},hooks:adding}),v=g.view;
+ let picker;
+ const create=g.doc.createElement;
+ g.doc.createElement=tag=>{
+  const node=create(tag),click=node.click;
+  node.click=()=>{if(node.webkitdirectory)picker=node;else click.call(node);};
+  return node;
  };
+ await g.panel.open();
+ v.button('localFiles.action.uploadFolder').click();
+ const child=(name,folder)=>Object.defineProperty(file(name),'webkitRelativePath',{value:folder+'/'+name});
+ picker.files=[...Array.from({length:70},(_,i)=>child(i+'.txt','Pack/Set')),child('bad.txt','Pack/Empty')];
+ picker.fire('change');await localFilesIdle(v);
+ const notes=tree.category('notes'),[root,set]=notes.list();
+ assert.equal(notes.list().length,2);assert.equal(root.name,'Pack');assert.equal(set.name,'Set');assert.equal(set.parent,root.id);
+ assert.equal(notes.folder('0.txt'),set.id);assert.equal(notes.folder('69.txt'),set.id);
+ assert.equal(g.files.size,70);
+ g.panel.close();
+});
+
+test('a drop reads all directory batches and splits nested WAV sets by folder',async()=>{
+ const calls=[],g=game({hooks:()=>({acceptsDirectory:folder=>folder==='notes',addDirectory:(name,files)=>calls.push([name,files.map(file=>file.name)])})}),v=g.view;
+ await g.panel.open();
+ const dir=(name,...batches)=>({name,isDirectory:true,createReader:()=>({readEntries:done=>done(batches.shift()??[])})});
  const entry=name=>({isFile:true,file:done=>done(file(name))});
- drop([[entry('b.txt'),{isDirectory:true}],[entry('c.txt')]]);await localFilesIdle(v);
- assert.deepEqual(calls,[['Set',['a.txt']],['Dropped',['b.txt','c.txt']]]);
- drop([Array(1024).fill({isDirectory:true}),[entry('extra.txt')]]);await localFilesIdle(v);
- assert.equal(v.results()[0].code,'folder-count');assert.equal(calls.length,2);
+ const drop=(...dirs)=>v.dialog().fire('drop',{dataTransfer:{types:['Files'],items:dirs.map(dir=>({webkitGetAsEntry:()=>dir}))}});
+ drop(dir('Set',[entry('a.wav')],[dir('Nested',[entry('b.wav')]),entry('c.wav')]),dir('Other',[entry('d.wav')]));
+ await localFilesIdle(v);
+ assert.deepEqual(calls,[['Set',['a.wav','c.wav']],['Nested',['b.wav']],['Other',['d.wav']]]);
+ drop(dir('Too many',Array(1025).fill(entry('extra.wav'))));await localFilesIdle(v);
+ assert.equal(v.results()[0].code,'batch-limit');assert.equal(calls.length,3);
  g.panel.close();
 });
 
@@ -307,6 +327,25 @@ test('right-click and Shift+F10 use the selected file and its permitted toolbar 
  key(v.row('A.txt'),'F10',{shiftKey:true});assert.deepEqual(items().map(item=>item.textContent),['localFiles.explorer.refresh']);
  key(g.doc.activeElement,'Escape');key(v.row('b.txt'),'F10',{shiftKey:true});items()[1].click();
  assert.equal(v.question().kind,'delete');assert.equal(items().length,0);
+ g.panel.close();
+});
+
+test('Base Game shows original files separately from personal files and folders',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const notes=tree.category('notes'),saved=notes.create('','Sorted');
+ notes.assign('b.txt',saved);
+ const g=game({rows:[...ROWS(),row('notes','game.txt',1,{locked:true,status:'original'})],options:{tree}}),v=g.view;
+ await g.panel.open();
+ assert.deepEqual(v.names(),['localFiles.explorer.baseGame','Sorted','A.txt']);
+ v.openBase();
+ assert.deepEqual(v.names(),['game.txt']);
+ assert.equal(v.row('game.txt').dataset.status,'original');
+ v.row('game.txt').click();
+ for(const action of ['rename','delete'])assert.equal(v.button('localFiles.action.'+action).disabled,true);
+ v.one('[data-file-nav=up]').click();
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');assert.deepEqual(v.names(),['b.txt']);
+ v.folder('other').click();assert.deepEqual(v.names(),['c.txt']);
+ assert.equal(notes.folder('b.txt'),saved);
  g.panel.close();
 });
 
@@ -458,6 +497,57 @@ test('Refresh and reopening the panel pick up folder changes made in another win
  assert.deepEqual(v.names(),['New','b.txt','A.txt']);
  tree.category('notes').create('','Here');
  assert.equal(open().category('notes').list().length,2);
+ g.panel.close();
+});
+
+test('File Manager selects individual rows, additive ranges and shrinking keyboard ranges',async()=>{
+ const g=game({rows:['a','b','c','d','e'].map(name=>row('notes',name,1))}),v=g.view;
+ await g.panel.open();
+ const selected=()=>v.rows().filter(b=>b.getAttribute('aria-selected')==='true').map(b=>b.dataset.localFilesRow);
+ const press=(name,fields)=>key(g.doc.activeElement,name,fields);
+ v.row('b').click();v.row('d').fire('click',{ctrlKey:true});
+ assert.deepEqual(selected(),['b','d']);
+ v.row('e').fire('click',{ctrlKey:true,shiftKey:true});
+ assert.deepEqual(selected(),['b','d','e']);
+ v.row('b').fire('click',{metaKey:true});
+ assert.deepEqual(selected(),['d','e']);
+ v.row('d').fire('click',{shiftKey:true});
+ assert.deepEqual(selected(),['b','c','d']);
+ press('ArrowUp',{shiftKey:true});assert.deepEqual(selected(),['b','c']);
+ press('End',{ctrlKey:true});assert.deepEqual(selected(),['b','c']);
+ assert.equal(g.doc.activeElement,v.row('e'));
+ press(' ',{ctrlKey:true,repeat:true});assert.deepEqual(selected(),['b','c']);
+ press(' ',{ctrlKey:true});assert.deepEqual(selected(),['b','c','e']);
+ press('a',{metaKey:true});assert.deepEqual(selected(),v.names());
+ press('a',{ctrlKey:true});assert.deepEqual(selected(),[]);
+ press('Home',{shiftKey:true});assert.deepEqual(selected(),v.names());
+ press('Escape');assert.deepEqual(selected(),[]);assert.equal(g.panel.isOpen,true);
+ v.row('a').click();v.row('c').fire('click',{shiftKey:true});
+ v.row('e').click();assert.deepEqual(selected(),['e']);
+ press('Home',{ctrlKey:true});press(' ');assert.deepEqual(selected(),['a']);
+ g.panel.close();
+});
+
+test('right-click preserves selected rows and dragging moves files and folders together',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const notes=tree.category('notes'),target=notes.create('','Target'),sub=notes.create('','Sub');
+ const g=game({rows:['a','b','c'].map(name=>row('notes',name,1)),options:{tree}}),v=g.view;
+ await g.panel.open();
+ v.row('Sub').click();v.row('a').fire('click',{ctrlKey:true});v.row('c').fire('click',{ctrlKey:true});
+ v.row('a').fire('contextmenu');
+ assert.deepEqual(v.all('[role=menuitem]').map(b=>b.textContent),['localFiles.explorer.moveTo','localFiles.explorer.refresh']);
+ key(g.doc.activeElement,'Escape');
+ key(g.doc.activeElement,'Delete');assert.equal(v.question(),null);
+ const dataTransfer={setData(){}};
+ v.row('c').fire('dragstart',{dataTransfer});v.row('Target').fire('drop',{dataTransfer});
+ assert.deepEqual(v.names(),['Target','b']);
+ assert.equal(notes.list().find(f=>f.id===sub).parent,target);
+ assert.deepEqual(['a','b','c'].map(name=>notes.folder(name)),[target,'',target]);
+ v.row('Target').click();v.row('Target').click();
+ v.row('a').click();v.row('c').fire('click',{shiftKey:true});
+ v.one('[data-file-nav=moveTo]').click();v.button('localFiles.action.ok').click();
+ assert.deepEqual(v.names(),['Sub']);
+ assert.deepEqual(['a','c'].map(name=>notes.folder(name)),['','']);
  g.panel.close();
 });
 

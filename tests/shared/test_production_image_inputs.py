@@ -859,6 +859,8 @@ class ImageInputsTests(unittest.TestCase):
                      # The picture keeper's worker and the JPEG XL codec files the compiler also takes (build_web_release.mjs).
                      'browser-picture-keep-worker.js': "import {value} from './shared.js';globalThis.pictureWorker=value;",
                      # The pose drawing worker, started by URL like the picture keeper's.
+                     'browser-file-archive-worker.js': "export const decoder=new URL('../vendor/libarchive.wasm',import.meta.url);",
+                     'vendor/libarchive.wasm': 'archive fixture', 'vendor/libarchive.LICENSE': 'archive licence',
                      'browser-mod-archive-worker.js': 'export const modWorker=true;',
                      'browser-rehome-network-worker.js': 'export const rehomeWorker=true;',
                      'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",

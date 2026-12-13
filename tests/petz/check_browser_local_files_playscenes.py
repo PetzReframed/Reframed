@@ -281,8 +281,9 @@ def run(browser, origin, runtime, out, pack_room=False):
         g.folder('area')
         note = panel.locator('[data-local-files-note]')
         assert note.get_attribute('data-supported') == 'true' and 'Go To > Custom Scenes at once' in note.inner_text() and 'no restart' in note.inner_text(), note.inner_text()
+        assert own() == [(SCENE + '.env', 'own', 'false', 'Playscene', 'Yours')], g.rows()
+        g.base()
         listed = g.rows()
-        assert own() == [(SCENE + '.env', 'own', 'false', 'Playscene', 'Yours')], listed
         game_scenes = sorted(r['name'] for r in listed if r['status'] == 'original')
         assert {'Editor.env', 'Kitchen.env', 'Family Room.env'} <= set(game_scenes) and len(game_scenes) >= 16 and g.banner() == '', game_scenes
         assert '0 files' in panel.locator('[data-local-files-usage]').inner_text() and g.flag() is None, 'playscenes are not counted with the Local Files store'

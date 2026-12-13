@@ -181,7 +181,7 @@ def run(browser, server, handlers, origin, runtime, out):
         assert panel.locator('[data-local-files-folder]').first.get_attribute('data-local-files-folder') == 'petz'
         listed = rows(); result['rows'] = listed
         assert [(r['file'], r['cells'][0], r['cells'][1], r['cells'][3], r['title'], r['check']) for r in listed] == [
-            (first_file, f'{first} the Calico', 'Cat', 'In the Case', first_file, False), (second_file, f'{second} the Siamese', 'Cat', 'Out in the game', second_file, False)], listed
+            (first_file, f'{first} the Calico', 'Cat', 'In the Case', first_file, True), (second_file, f'{second} the Siamese', 'Cat', 'Out in the game', second_file, True)], listed
         assert all(r['cells'][2].endswith('KB') for r in listed) and len({r['height'] for r in listed}) == 1 and not any(r['wrapped'] for r in listed), listed
         assert panel.locator('[data-local-files-header] [data-column=status]').inner_text() == 'Where'
         assert panel.locator('[data-local-files-folder=petz]').inner_text() == 'Petz (2)'

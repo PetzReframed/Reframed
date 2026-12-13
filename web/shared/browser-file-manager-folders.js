@@ -110,21 +110,25 @@ export function createFileManagerFolders({storage,game}){
    },
    rename:(id,name)=>change(id,{name:label(name)}),
    move:(id,parent)=>change(id,{parent}),
+   // Validate the entire move before writing any part of a selection.
+   moveMany(ids,names,parent){
+    if(parent)requireFolder(parent);
+    for(const id of ids)requireFolder(id);
+    const moving=new Set(ids),keys=new Set(names);
+    const folders=data.folders.map(row=>moving.has(row.id)?{...row,parent}:row);
+    const files=data.files.filter(([name,id])=>!keys.has(name)||folder(name)!==id);
+    for(const name of keys){
+     checkKey(name);
+     if(parent)files.push([name,parent]);
+    }
+    commit({...data,folders,files});
+   },
    remove(id){
     requireFolder(id);
     if(data.folders.some(row=>row.parent===id)||data.files.some(pair=>pair[1]===id))fail('not-empty');
     commit({...data,folders:data.folders.filter(row=>row.id!==id)});
    },
    folder,assign,
-   // A batch of new files takes one settings write. Existing placements
-   // belong to the earlier file, even when an import overlays a game file.
-   addFiles(names,id){
-    const additions=[];
-    for(const name of new Set(names))if(!folder(name))additions.push([name,id]);
-    if(!additions.length)return;
-    requireFolder(id);
-    commit({...data,files:data.files.concat(additions)});
-   },
    removeFile:file=>assign(file,''),
    renameFile(file,next){
     checkKey(file);checkKey(next);
@@ -145,5 +149,55 @@ export function createFileManagerFolders({storage,game}){
    }
   };
  }
- return {category,reload};
+ // Import the accepted rows in a single settings write, including converted filenames.
+ function placeImports(rows){
+  if(!rows.length)return;
+  const folders=data.folders.slice(),files=data.files.slice();
+  let next=data.next;
+  for(const {category,file,parent,path} of rows){
+   if(placements.get(category)?.has(file))continue;
+   let id=parent;
+   for(const part of path){
+    const name=label(part);
+    let folder=folders.find(f=>f.category===category&&f.parent===id&&f.name.toLowerCase()===name.toLowerCase());
+    if(!folder){
+     folder={id:'f'+next++,parent:id,category,name};
+     folders.push(folder);
+    }
+    id=folder.id;
+   }
+   if(id)files.push([file,id]);
+  }
+  if(files.length!==data.files.length)commit({version:1,next,folders,files});
+ }
+ return {category,reload,placeImports};
+}
+
+// Only restore rows this particular folder switched off. A disabled subfolder
+// and individual unticked files keep their own choices through a parent toggle.
+export function folderSwitchAction(id,files,grouped,key,eligible){
+ // A selection can mix individual files and folders. Keep each folder's
+ // own restore list, including when it is later switched back on alone.
+ if(id===null){
+  const on=[],off=[],folders=new Map();
+  for(const entry of files){
+   if(!entry.directory){
+    if(eligible(entry))(entry.off?off:on).push(entry);
+    continue;
+   }
+   const action=folderSwitchAction(entry.directory,entry.files,grouped,key,eligible);
+   if(!action)continue;
+   for(const row of action.rows){
+    (action.checked?on:off).push(row);
+    folders.set(row,entry.directory);
+   }
+  }
+  if(!on.length&&!off.length)return null;
+  return {checked:on.length>0,rows:on.length?on:off,folders};
+ }
+ const rows=files.filter(eligible);
+ const restore=rows.filter(row=>row.off&&grouped.get(key(row))===id);
+ if(restore.length)return {checked:false,rows:restore};
+ const enabled=rows.filter(row=>!row.off);
+ return enabled.length?{checked:true,rows:enabled}:null;
 }

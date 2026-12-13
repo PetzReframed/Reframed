@@ -56,7 +56,7 @@ const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // resource of its room's playscene file, so the path is that folder's, the rows are the hosts (each under the name of
 // its LnZ resource) and nothing can be added. Its boxes switch off the offer of a visit (offer).
 export const LOCAL_FILE_FOLDERS=Object.freeze([
- {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true},
+ {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true,switch:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:false,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
@@ -64,6 +64,7 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  ...PETZ_SPECIES.map(s=>s.breed?{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,unsupported:'breed-'+s.animal,pigsBunnies:s.breed+s.extension}
   :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:false,prepared:true,offer:true}),
  {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:false,prepared:true,switch:true},
+ {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:false,switch:true},
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',unsupported:'toy',offer:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',unsupported:'clothes',offer:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
@@ -119,6 +120,7 @@ export const LOCAL_FILE_KINDS=Object.freeze({
  playscene:Object.freeze({folder:'area',extension:'.env'}),
  ...Object.fromEntries(PETZ_SPECIES.filter(s=>!s.breed).map(s=>[s.animal,Object.freeze({folder:s.key,extension:s.extension})])), //cat, dog
  palette:Object.freeze({folder:'palettes',extension:'.bmp'}),
+ texture:Object.freeze({folder:'textures',extension:'.bmp'}),
 });
 // The breed loader's inspection and the palette reader, fetched when first needed and kept. A check that needs them
 // before they are here is refused with breed-tools: every caller that may meet a breed or palette file awaits
@@ -130,7 +132,7 @@ export async function loadLocalBreedTools(){
 }
 const paletteBitmap=bytes=>ascii(bytes,0,'BM')&&bytes.length>=30&&view(bytes).getUint32(14,true)===40&&view(bytes).getUint16(28,true)===8;
 // Whether a file given to the window, or a stored file of this folder, is one the breed tools decide about.
-export const localFileNeedsBreedTools=(name,bytes)=>bytes instanceof Uint8Array&&(paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog)$/i.test(String(name)));
+export const localFileNeedsBreedTools=(name,bytes,folder)=>bytes instanceof Uint8Array&&(folder!=='textures'&&paletteBitmap(bytes)||ascii(bytes,0,'MZ')&&/\.(cat|dog)$/i.test(String(name)));
 export const localFolderNeedsBreedTools=folder=>localFileFolder(folder)?.prepared===true;
 const tools=()=>breedTools??reject('breed-tools');
 const passed=(error,owner)=>{if(error instanceof owner.BreedError||error instanceof owner.PaletteError)reject('breed:'+error.code,error.detail);throw error;};
@@ -160,13 +162,65 @@ export function localFileName(name,kind){
 }
 // A program module by its name's ending: its kind and the folder it belongs in (the refusal names both).
 const MODULES=Object.freeze({...Object.fromEntries(PETZ_SPECIES.filter(s=>s.breed).map(s=>[s.extension,['breed',s.key]])),'.toy':['toy','toyz'],'.clo':['clothes','clothes'],'.env':['playscene','area']});
+// The texture codec reads pixels immediately after the header and optional 256-colour table.
+// Check the same layout before a lazy worker mount as on import.
+function textureHeader(head,size){
+ if(head.length<54||!ascii(head,0,'BM'))reject('texture-format');
+ const d=view(head),width=d.getInt32(18,true),height=d.getInt32(22,true),bits=d.getUint16(28,true);
+ const start=bits===8?1078:54,colors=d.getUint32(46,true);
+ if(d.getUint32(14,true)!==40||d.getUint16(26,true)!==1||d.getUint32(30,true)!==0||
+    width<1||width>1024||height<1||height>1024||![8,24].includes(bits)||
+    colors!==0&&!(bits===8&&colors===256)||d.getUint32(10,true)!==start||
+    size!==start+Math.ceil(width*bits/32)*4*height)reject('texture-format');
+ return {width,height,bits};
+}
+// Legacy hex packs put a pet and loose textures beside ptzfiles/<species>/<set>.
+// Only infer destinations for that tree. Ordinary BMPs can be skins or palettes.
+export function preparePetFolders(rows){
+ const key=(row,path=row.path)=>JSON.stringify([row.archive,path]).toLowerCase();
+ const roots=new Set(),sets=new Set();
+ for(const row of rows){
+  const {file,path}=row;
+  if(/snd\.txt$/i.test(file.name)&&/^ptzfiles\/(cat|dog)$/i.test(path.slice(-3,-1).join('/'))){
+   sets.add(key(row));
+   roots.add(key(row,path.slice(0,-3)));
+  }
+ }
+ if(!sets.size)return;
+ const pets=new Set(rows.filter(row=>/\.pet$/i.test(row.file.name)).map(row=>key(row)));
+ for(const row of rows){
+  const here=key(row);
+  if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
+  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder='textures';
+ }
+ // Load dependencies before the running game's legacy pet import.
+ rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));
+}
+
+// Indexed BMPs can store only the colors they use. The native texture reader
+// expects 256 entries. Pad only the color table and leave the indices intact.
+function expandTextureTable(bytes){
+ if(bytes.length<54||!paletteBitmap(bytes))return bytes;
+ const d=view(bytes),colors=d.getUint32(46,true),start=d.getUint32(10,true);
+ if(!colors||colors>=256||start!==54+4*colors||start>bytes.length)return bytes;
+ const size=bytes.length+1078-start;
+ if(size>LOCAL_FILE_LIMITS.fileBytes)reject('texture-format');
+ const out=new Uint8Array(size),header=view(out);
+ out.set(bytes.subarray(0,start));out.set(bytes.subarray(start),1078);
+ header.setUint32(2,size,true);header.setUint32(10,1078,true);header.setUint32(46,256,true);
+ const {width,height}=textureHeader(out,size),stride=Math.ceil(width/4)*4;
+ for(let y=0;y<height;y++)for(let x=0;x<width;x++)if(out[1078+y*stride+x]>=colors)reject('texture-format');
+ return out;
+}
 // What the bytes are. Answers {kind, folder, name, bytes, info, converted}: bytes are what is stored (the file as
 // given, or the BMP made from a PNG, or the rewritten WAVE file) and converted says whether they differ from it.
-export function identifyLocalFile(name,bytes,{exact=false}={}){
+export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
  checkLocalFileBytes(bytes);
  const ending=(String(name).match(/\.[^.\\/]+$/)?.[0]??'').toLowerCase(),d=view(bytes);
  let kind,result;
- if(ending==='.pzsound'){kind='sound';result={bytes,info:{clips:readBrowserPetSoundFolder(bytes).length}};}
+ // An indexed texture is also a valid palette. Only an explicit destination distinguishes them.
+ if(folder==='textures'&&(ending==='.bmp'||ascii(bytes,0,'BM'))){kind='texture';const data=exact?bytes:expandTextureTable(bytes);result={bytes:data,info:textureHeader(data,data.length)};}
+ else if(ending==='.pzsound'){kind='sound';result={bytes,info:{clips:readBrowserPetSoundFolder(bytes).length}};}
  else if(paletteBitmap(bytes)){result=palette(name,bytes);kind=result.kind;}
  else if(ascii(bytes,0,'BM')){kind='skin';result=skin(bytes);}
  else if(ascii(bytes,0,'\x89PNG\r\n\x1a\n')){kind='skin';result=png(bytes);}
@@ -184,7 +238,7 @@ export function identifyLocalFile(name,bytes,{exact=false}={}){
 // files are kept elsewhere (external).
 export function checkLocalFile(folder,name,bytes){
  const place=localFileFolder(folder);if(!place?.accepts||place.external)reject('folder',String(folder));
- const found=identifyLocalFile(name,bytes,{exact:true});
+ const found=identifyLocalFile(name,bytes,{exact:true,folder});
  if(found.kind!==place.accepts||found.name!==name)reject('stored',found.kind!==place.accepts?'kind':'name');
  if(found.converted)reject('stored','bytes');
  return found;
@@ -194,9 +248,10 @@ export function checkLocalFile(folder,name,bytes){
 // samples may be any bytes. A start that reads a file only when the game opens it checks each so (head: the file's
 // first LOCAL_FILE_HEAD_BYTES bytes, or all of a shorter one).
 export function checkLocalFileHead(folder,name,head,size){
- const place=localFileFolder(folder),kind=place?.accepts;if((kind!=='skin'&&kind!=='music')||place.external)reject('folder',String(folder));
+ const place=localFileFolder(folder),kind=place?.accepts;if(!['skin','music','texture'].includes(kind)||place.external)reject('folder',String(folder));
  if(!(head instanceof Uint8Array)||!Number.isSafeInteger(size)||size<1||size>LOCAL_FILE_LIMITS.fileBytes||head.length<Math.min(size,LOCAL_FILE_HEAD_BYTES))reject('stored','size');
  if(localFileName(name,kind)!==name)reject('stored','name');
+ if(kind==='texture'){textureHeader(head,size);return;}
  const d=view(head),whole=n=>head.length>=n;
  if(kind==='skin'){if(!(whole(54)&&ascii(head,0,'BM')&&d.getUint32(14,true)===40&&d.getUint16(28,true)===24&&d.getInt32(18,true)===800&&Math.abs(d.getInt32(22,true))===600&&d.getUint32(10,true)===54&&d.getUint16(26,true)===1&&d.getUint32(30,true)===0&&size>=MOD_SKIN_BYTES&&size<=LOCAL_SKIN_MAX_BYTES))reject('stored','head');return;}
  checkLocalWaveHead(head,size);

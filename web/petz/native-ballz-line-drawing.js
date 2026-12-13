@@ -106,7 +106,11 @@ export function createNativeBallzLineDrawing(world){
    const model=ballz.field184,id=b(model,list+4+cursor),row=id*40+0x37d4;
    if(b(flags,id))continue;
    if(b(model,row+0x24)&&(!b(ballz,0x9014+i(model,row))||!b(ballz,0x9014+i(model,row+4))))continue;
-   line(actor,ballz,destination,state,frame,id,offset);data(flags).setUint8(id,1);
+   const parts=world.nativePetPalettes?.parts;
+   if(parts)world.global662cd8=parts.lines[id]??parts.base;
+   line(actor,ballz,destination,state,frame,id,offset);
+   if(parts)world.global662cd8=parts.balls[index]??parts.base;
+   data(flags).setUint8(id,1);
   }
  }
  return {line,lines,recolor,registered,hostServices:{drawNativeBallzLines458e30:lines}};

@@ -1,30 +1,55 @@
 // PetzA-style rendering choices. Keep a missing palette name so disabling its file is reversible.
-import {browserHexActorKey} from './browser-hex-pets.js';
+import {browserHexActorKey,browserHexPetKey} from './browser-hex-pets.js';
 import {paletteFileName} from '../shared/browser-palette-file.js';
 export const BROWSER_HEX_OPTIONS_KEY='petz-port.hex-options';
-const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,texturedIrises:false,enableTransparency:false,tweakEyelidColors:false};
-function valid(value){
- if(!value||Object.keys(value).length!==Object.keys(defaults).length||Object.keys(defaults).some(key=>typeof value[key]!==typeof defaults[key]))return false;
+const defaults={enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,tweakEyelidColors:false};
+const legacy={...defaults,texturedIrises:false,enableTransparency:false};
+function valid(value,shape=defaults){
+ if(!value||Object.keys(value).length!==Object.keys(shape).length||Object.keys(shape).some(key=>typeof value[key]!==typeof shape[key]))return false;
  try{return !value.defaultPalette||paletteFileName(value.defaultPalette+'.bmp')===value.defaultPalette;}catch{return false;}
 }
-// Store appearance by saved identity. A file name can change or be reused by another pet.
 function appearance(value){
- return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&valid({...defaults,...value});
+ return value&&typeof value==='object'&&!Array.isArray(value)&&!Object.hasOwn(value,'tweakEyelidColors')&&valid({...legacy,...value},legacy);
+}
+function itemKey(folder,file){
+ if(typeof file!=='string'||/[\\/\0]/.test(file)||file.length>255)return null;
+ if(folder==='toyz'?/\.toy$/i.test(file):folder==='clothes'&&/\.clo$/i.test(file))return folder+'/'+file.toLowerCase();
+ return null;
 }
 export function createBrowserHexSettings({storage,palettes}){
- const options={...defaults},resolved=new Map();let overrides=new Map();
+ // Pet overrides follow a saved identity. Item palettes follow the module file across all copies.
+ const options={...defaults},resolved=new Map();let overrides=new Map(),items=new Map(),previous=null;
  try{
   const record=JSON.parse(storage?.getItem(BROWSER_HEX_OPTIONS_KEY)??'null');
-  if(record?.version===1&&valid(record.options)){
-   Object.assign(options,record.options);
+  const old=record?.version===1&&valid(record.options,legacy);
+  if(old||record?.version===2&&valid(record.options)){
+   for(const key of Object.keys(defaults))options[key]=record.options[key];
+   if(old&&(record.options.texturedIrises||record.options.enableTransparency)){
+    previous={texturedIrises:record.options.texturedIrises,enableTransparency:record.options.enableTransparency};
+   }
+   for(const [id,name] of Object.entries(record.items??{})){
+    if(itemKey(...id.split('/'))===id&&name&&valid({...defaults,defaultPalette:name}))items.set(id,name);
+   }
    for(const [id,value] of Object.entries(record.pets??{})){
     if(/^[0-9a-f]{32}$/.test(id)&&appearance(value))overrides.set(id,value);
    }
   }
  }catch{}
  const snapshot=()=>({options:{...options},palettes:palettes()});
- function save(value,pets){
-  storage?.setItem(BROWSER_HEX_OPTIONS_KEY,JSON.stringify({version:1,options:value,pets:Object.fromEntries(pets)}));
+ function save(value,pets,choices=items){
+  storage?.setItem(BROWSER_HEX_OPTIONS_KEY,JSON.stringify({version:2,options:value,pets:Object.fromEntries(pets),items:Object.fromEntries(choices)}));
+ }
+ // Convert old global drawing choices once, before adoptions or imports can add new pets.
+ function migrateAppearance(files){
+  if(!previous)return;
+  for(const {path,bytes} of files){
+   if(!/[\\/]Adopted Petz[\\/][^\\/]+\.pet$/i.test(path))continue;
+   const key=browserHexPetKey(bytes.subarray(0x320,0x330));
+   if(key)overrides.set(key,{...previous,...overrides.get(key)});
+  }
+  previous=null;resolved.clear();
+  // A full settings store must not prevent startup. The next settings change saves the map again.
+  try{save(options,overrides);}catch(error){console.error(error);}
  }
  function apply(value){
   if(!valid(value))throw TypeError('Invalid hex options');
@@ -33,7 +58,15 @@ export function createBrowserHexSettings({storage,palettes}){
  }
  function petSnapshot(rows){
   const pets=rows.filter(row=>row.hexPetKey).map(({file,hexPetKey:key})=>({name:file,key,options:{...overrides.get(key)}}));
-  return {...snapshot(),pets};
+  return {...snapshot(),pets,items:Object.fromEntries(items)};
+ }
+ function itemApply(folder,file,name){
+  const key=itemKey(folder,file);
+  if(!key||!valid({...defaults,defaultPalette:name})||name&&!palettes().includes(name))throw TypeError('Invalid item palette');
+  const next=new Map(items);
+  if(name)next.set(key,name);else next.delete(key);
+  save(options,overrides,next);
+  items=next;
  }
  function petApply(rows,name,value,key){
   if(!key||!rows.some(row=>row.file===name&&row.hexPetKey===key)||!appearance(value))throw TypeError('Invalid pet appearance');
@@ -50,5 +83,5 @@ export function createBrowserHexSettings({storage,palettes}){
   if(!resolved.has(key))resolved.set(key,{...options,...value,petPalette:value.defaultPalette});
   return resolved.get(key);
  }
- return {options,forPet,petSnapshot,petApply,service:Object.freeze({snapshot,apply})};
+ return {options,forPet,migrateAppearance,petSnapshot,petApply,itemApply,get items(){return items;},service:Object.freeze({snapshot,apply})};
 }

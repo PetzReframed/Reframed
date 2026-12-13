@@ -36,7 +36,7 @@
 // Loaded only when the settings key says the store holds files, or when File > Local Files... is opened.
 import {LOCAL_FILE_FOLDERS,LocalFileError,checkStoredLocalFile,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 import {localFileKey,openBrowserLocalFilesStore} from './browser-local-files-store.js';
-import {BROWSER_PET_SOUND_LIMITS,BROWSER_PET_SOUND_KEY,checkBrowserPetSoundSettings,createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
+import {BROWSER_PET_SOUND_LIMITS,BROWSER_PET_SOUND_KEY,browserOriginalPetSounds,checkBrowserPetSoundSettings,createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {localFileDigest} from '../shared/browser-local-files-store-core.js';
 import {NATIVE_ROOM_HOSTS} from './native-room-hosts.js';
 import {browserPictureKeeper} from '../shared/browser-picture-keep.js';
@@ -53,7 +53,7 @@ export function listLocalFilesFolder(filesystem,path){
 }
 // readSync(blob): a synchronous read of a stored file's Blob (a worker's FileReaderSync); null where there is none.
 const workerRead=typeof globalThis.FileReaderSync==='function'?blob=>new globalThis.FileReaderSync().readAsArrayBuffer(blob):null;
-export function createBrowserLocalFilesRuntime({filesystem,world={},storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
+export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
  if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
  const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
  // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
@@ -65,11 +65,22 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},storage=null
  // then, or bytes that are not the file that was checked, open as a missing file and are named in failed.
  function place(file,lazy=false){
   const folder=localFileFolder(file.folder),path=folder?.path+'\\'+file.name;
+  if(file.folder==='textures'&&!filesystem.directoryExists(folder.path))filesystem.createDirectory(folder.path);
   if(!folder?.accepts||folder.external||folder.prepared||!filesystem.directoryExists(folder.path)||filesystem.directoryExists(path))throw new LocalFileError('folder',file.folder);
   if(!lazy)checkStoredLocalFile(file.folder,file.name,file.bytes);
   if(lazy)filesystem.mountFile({path,size:file.size,load:()=>{try{let bytes=new Uint8Array(readSync(file.blob));if(file.packed)bytes=keeper.unpackNow(bytes);if(bytes.length!==file.size)throw new LocalFileError('stored','size');checkStoredLocalFile(file.folder,file.name,bytes);return bytes;}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'read'});mounted.delete(file.key);return null;}}});
   else filesystem.mountFile({path,bytes:file.bytes,owned:true});
   mounted.set(file.key,{key:file.key,folder:file.folder,name:file.name,id:file.id,size:file.size});
+  if(file.folder==='textures')world.localTexturePath=localTexturePath;
+ }
+ // Hexed pets can name the same loose texture under several installation paths.
+ // Only return the mounted file's own path, never a path supplied by the pet.
+ function localTexturePath(path){
+  const text=typeof path==='string'?path:String.fromCharCode(...path.subarray(0,path.indexOf(0)));
+  const name=text.slice(Math.max(text.lastIndexOf('/'),text.lastIndexOf('\\'))+1);
+  if(!/\.bmp$/i.test(name))return null;
+  const file=mounted.get(localFileKey('textures',name));
+  return file?localFileFolder('textures').path+'\\'+file.name:null;
  }
  // The stored playscenes this game holds, with their sizes from the folder; rest: the folder's other files (the game's).
  function scenes(){
@@ -78,19 +89,27 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},storage=null
  }
  // Sound folders remain outside the game's filesystem. All recordings must
  // be ready when the mixer asks synchronously, including in a worker.
- let soundNames=[],assignments={pets:{},breeds:{}};
- function petSounds(){return {folders:[...soundNames],pets:{...assignments.pets},breeds:{...assignments.breeds}};}
+ const {banks,originals:recordings}=browserOriginalPetSounds(stockSounds);
+ const stockNames=recordings.map(bank=>bank.id);
+ let soundNames=stockNames,assignments={pets:{},breeds:{}};
+ function petSounds(includeClips=true){return {...(includeClips&&recordings.length?{originals:recordings}:{}),folders:[...soundNames],pets:{...assignments.pets},breeds:{...assignments.breeds}};}
  function saveSounds(value){
   if(Object.keys(value.pets).length||Object.keys(value.breeds).length)storage?.setItem(BROWSER_PET_SOUND_KEY,JSON.stringify({version:1,...value}));
   else storage?.removeItem(BROWSER_PET_SOUND_KEY);
+ }
+ let playback;
+ function applySounds(next){
+  assignments=next;
+  playback?.assign(next);
+  world.nativePetSounds=playback?.list||Object.keys(next.pets).length||Object.keys(next.breeds).length?playback:undefined;
  }
  function setPetSounds({pets,breeds}){
   const next=checkBrowserPetSoundSettings({version:1,pets,breeds});
   for(const name of [...Object.values(pets),...Object.values(breeds)])if(!soundNames.includes(name))throw new LocalFileError('missing',name);
   saveSounds(next);
-  assignments=next;
-  world.nativePetSounds?.assign(next);
-  return petSounds();
+  playback??=createBrowserPetSounds({stock:banks});
+  applySounds(next);
+  return petSounds(false);
  }
  async function refreshSounds(store,rows,change=null){
   const folders=[],loaded=[],limits=BROWSER_PET_SOUND_LIMITS;
@@ -106,7 +125,7 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},storage=null
     loaded.push({key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});
    }catch(error){failed.push({folder:row.folder,name:row.name,code:error?.code??'stored'});}
   }
-  const names=new Map(folders.map(({id})=>[id.toLowerCase(),id]));
+  const names=new Map([...folders.map(folder=>folder.id),...stockNames].map(id=>[id.toLowerCase(),id]));
   let next={pets:{},breeds:{}};
   try{next=checkBrowserPetSoundSettings(JSON.parse(storage?.getItem(BROWSER_PET_SOUND_KEY)??'null'));}catch{}
   let changed=false;
@@ -117,23 +136,23 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},storage=null
    else delete map[key];
    if(change&&name!==folder&&(rename||name.toLowerCase()===change.name.toLowerCase()))changed=true;
   }
-  world.nativePetSounds=createBrowserPetSounds({folders,...next});
+  playback=createBrowserPetSounds({folders,stock:banks});
   soundNames=[...names.values()];
-  assignments=next;
+  applySounds(next);
   for(const [key,row] of mounted)if(row.folder==='sounds')mounted.delete(key);
   for(const row of loaded)mounted.set(row.key,row);
   if(changed)saveSounds(next);
  }
  function snapshot(){
   const external=scenes();
-  return{started,petSounds:petSounds(),folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.hosts?hostRows():f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
+  return{started,petSounds:petSounds(false),folders:LOCAL_FILE_FOLDERS.map(f=>({id:f.id,originals:(f.pets?[]:f.hosts?hostRows():f.id===external.id?external.rest:f.accepts?capture().get(f.id):listLocalFilesFolder(filesystem,f.path)).map(row=>({...row}))})),mounted:[...mounted.values()].map(row=>({...row})),failed:failed.map(row=>({...row})),hidden:hidden.map(row=>({...row})),playscenes:external.rows};
  }
  async function start(){
   if(started)return snapshot();started=true;capture();let store=null;
   try{store=await open();const wanted=[],placed=(file,lazy)=>{try{place(file,lazy);}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'mount'});}};
    // A breed or palette file was handed to the breed loader when the game started (breeds() says what became of it).
    const {rows,damaged}=await store.records();failed.push(...damaged);
-   if(rows.some(row=>row.folder==='sounds'))await refreshSounds(store,rows);
+   if(banks.size||rows.some(row=>row.folder==='sounds'))await refreshSounds(store,rows);
    for(const row of rows){if(row.folder==='sounds')continue;if(isOff(row.folder,row.name))hidden.push({folder:row.folder,name:row.name,size:row.size});else if(localFileFolder(row.folder)?.prepared){if(breeds()!==null)mounted.set(row.key,{key:row.key,folder:row.folder,name:row.name,id:row.id,size:row.size});}else wanted.push(row);}
    if(readSync){const {files,damaged}=await store.handles(wanted.map(row=>row.key));failed.push(...damaged);if(files.some(file=>file.packed&&localFileFolder(file.folder)?.accepts!=='music'))try{await keeper.ready();}catch{} /*without the decoder a packed skin opens as a missing file and is named in failed*/for(const file of files)placed(file,true);}
    else for(const row of wanted){let file=null;try{file=await store.read(row.key);}catch(error){failed.push({folder:row.folder,name:row.name,code:error?.code??'stored'});}if(file)placed(file,false);}

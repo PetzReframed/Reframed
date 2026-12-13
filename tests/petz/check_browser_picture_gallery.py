@@ -116,6 +116,55 @@ OWN = r"""async()=>{const {encodePhotoPng}=await import('/shared/browser-photo-e
  const file=d=>{const out=new Uint8Array(14+d.length),v=new DataView(out.buffer);out[0]=0x42;out[1]=0x4d;v.setUint32(2,out.length,true);v.setUint32(10,54,true);out.set(d,14);return out;};return{bmp:[...file(dib(32,20,40))],png:[...encodePhotoPng(dib(30,22,90))]};}"""
 
 
+def picture_actions(page, window):
+    """Inspect the clipboard payload without changing the system clipboard."""
+    page.evaluate("""() => {
+        window.galleryCopies = [];
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{async write([item]) {
+            const png = await item.getType('image/png'), image = await createImageBitmap(png);
+            window.galleryCopies.push([png.type,image.width,image.height]);
+            image.close();
+        }}});
+    }""")
+    try:
+        menu = window.locator('[role=menu]')
+        grid = window.locator('[data-gallery-grid]')
+        grid.focus()
+        page.keyboard.press('Control+a')
+        cell(window, 'photo', 'petz0.png').click(button='right')
+        menu.get_by_role('menuitem', name='Copy Picture').click()
+        page.wait_for_function("() => window.galleryCopies.length===1")
+        assert page.evaluate("window.galleryCopies[0]") == ['image/png', 20, 16]
+        assert len(page.evaluate(ACTIVE)['selected']) == 2
+        page.keyboard.press('Shift+F10')
+        menu.wait_for()
+        page.keyboard.press('ArrowDown')
+        assert page.evaluate('document.activeElement.textContent') == 'Copy Picture'
+        page.keyboard.press('Escape')
+        menu.wait_for(state='hidden')
+        assert page.evaluate(ACTIVE)['focused']
+        page.keyboard.press('Escape')
+        cell(window, 'photo', 'petz90.bmp').click(button='right')
+        menu.get_by_role('menuitem', name='Open', exact=True).click()
+        big = window.locator('[data-gallery-big]')
+        big.locator('canvas').wait_for()
+        big.click(button='right')
+        menu.get_by_role('menuitem', name='Copy Picture').click()
+        page.wait_for_function("() => window.galleryCopies.length===2")
+        big.press('Control+c')
+        page.wait_for_function("() => window.galleryCopies.length===3")
+        assert page.evaluate("window.galleryCopies.slice(1)") == [['image/png', 40, 30]] * 2
+        page.evaluate("""() => {navigator.clipboard.write = async () => {
+            throw new DOMException('Denied', 'NotAllowedError');
+        };}""")
+        window.get_by_role('button', name='Copy Picture', exact=True).click()
+        window.get_by_text('Could not copy the picture.', exact=False).wait_for()
+        page.keyboard.press('Escape')
+        grid.wait_for()
+    finally:
+        page.evaluate("() => {delete navigator.clipboard; delete window.galleryCopies;}")
+
+
 def advanced(page, window, png):
     """The stored pictures are petz90.bmp and petz0.png (run_idle). Leaves them as they were, the window on its grid."""
     out = {}; grid = window.locator('[data-gallery-grid]'); button = lambda name: window.get_by_role('button', name=name, exact=True)
@@ -124,6 +173,7 @@ def advanced(page, window, png):
     assert names == {'titles': ['Tabby', 'Tabby', 'Tabby'], 'names': ['Tabby.png', 'Tabby (2).png', 'Tabby (3).png']}, names
     # One tab stop; arrows move the active picture; Space selects; Ctrl+A all; Escape clears; Enter opens; Escape goes back.
     if button('Clear selection').is_enabled(): button('Clear selection').click()
+    picture_actions(page, window)
     grid.focus(); page.keyboard.press('Control+Home'); state = page.evaluate(ACTIVE); assert state['focused'] and state['stops'] == 0 and state['rows'] == '1' and state['selected'] == [], state
     first = state['cell']; page.keyboard.press('ArrowRight'); second = page.evaluate(ACTIVE)['cell']; assert first and second and first != second, (first, second)
     page.keyboard.press('Space'); assert page.evaluate(ACTIVE)['selected'] == [second]; page.keyboard.press('Control+a'); assert len(page.evaluate(ACTIVE)['selected']) == 2 and '2 of 2 selected' in status(), status()

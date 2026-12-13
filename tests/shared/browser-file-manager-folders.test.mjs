@@ -9,6 +9,18 @@ function fixture(){
  return {values,storage,open};
 }
 
+test('a duplicate folder prevents the entire selection from moving',()=>{
+ const {open}=fixture(),songs=open().category('songz');
+ const source=songs.create('','Source'),target=songs.create('','Target');
+ const sub=songs.create(source,'Music');
+ songs.create(target,'Music');songs.assign('track',source);
+ assert.throws(()=>songs.moveMany([sub],['track'],target),{code:'duplicate'});
+ for(const category of [songs,open().category('songz')]){
+  assert.equal(category.folder('track'),source);
+  assert.equal(category.list().find(folder=>folder.id===sub).parent,source);
+ }
+});
+
 test('folder moves retain stable file keys and stay within one game and category',()=>{
  const {open,values}=fixture(),tree=open(),a=tree.category('songz'),b=tree.category('skinz');
  const first=a.create('','First'),child=a.create(first,'Child'),other=a.create('','Other');

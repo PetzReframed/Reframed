@@ -11,6 +11,7 @@ import {createNativeToyDrawing} from '../../web/petz/native-toy-drawing.js';
 import {createNativeTextureStorage,NATIVE_TEXTURE_VTABLE} from '../../web/petz/native-texture-ownership.js';
 import {createNativeRawMemory} from '../../web/petz/native-raw-memory.js';
 
+import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
 function fixture(kind='star'){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
  const actor=kind==='star'?createNativeAdoptionBallConstruction(world).construct(world.allocateNativePetConstruction(0x3c7c),kind,NATIVE_TOY_RESOURCE_INVENTORY.find(m=>m.container==='Toyz/Rubber Star Ball.toy')):createNativeAdoptionStarterToyConstruction(world).construct(world.allocateNativePetConstruction(0x3cb4),kind);
@@ -25,6 +26,34 @@ test('Alpo null Filmstrip skips drawing; current signed WORD, clipping identity 
  f.world.drawNativeBitmap=(...args)=>{assert.deepEqual(args,[film,-1,destination,bounds,clip,253]);f.s.field3c24=null;return 31;};
  assert.equal(f.api.invoke(f.actor,f.s.field0,0x74,clip,bounds,destination,255),31);
  assert.equal(f.s.field3c24,null);
+});
+
+test('a toy uses its assigned palette for an indexed draw and restores the game table',()=>{
+ const f=fixture(),{world,heap}=f,items=new Map([['toyz/rubber star ball.toy','Blue']]);
+ const game=world.global662cd8=new Uint8Array(1024),table=new Uint8Array(1024);table[28]=84;
+ world.nativePetPalettes=createNativePetPalettes({world,heap,items:()=>items,palette:key=>key==='Blue'?table:null});
+ heap.bytes(f.actor,0x3896,260).set(new TextEncoder().encode('\\Resource\\Toyz\\Rubber Star Ball.toy\0'));
+ const field18=new Uint8Array(24),pixels=new Uint8Array(48);
+ field18[8]=1;field18[10]=1;field18[20]=1;
+ const sprite={field14:0,field1c:1,field18,field8:Uint8Array.of(6,0,0,0,1,7)};
+ f.s.field3c24={fieldc:1,field112:0,field148:{field84:[sprite],field88:1}};
+ Object.assign(world,{getNativeTextureOrigin:(_,out)=>Object.assign(out,{field0:0,field4:0}),
+  getNativeTextureRectangle:(_,out)=>Object.assign(out,rect(0,0,4,4)),getNativeTextureStride:()=>12,
+  getNativeTextureBitDepth:()=>24,lockNativeTexturePixels:()=>pixels,unlockNativeTexturePixels:()=>{},
+  castNativeTextureSpriteSurface:surface=>surface,getPaletteEntries:()=>0,global6626a8:null,
+  getNativeBitmapDibPalette:()=>world.global662cd8});
+ const draw=()=>{const bounds=rect(1,1,2,2);pixels.fill(9);f.api.drawAlpo(f.actor,bounds,bounds,{},0);return pixels[27];};
+ assert.equal(draw(),84);assert.equal(world.global662cd8,game);
+ heap.bytes(f.actor,0x3896,260).fill(0);assert.equal(draw(),84);
+ world.nativeHexOptions={enablePaletteSwaps:false};assert.equal(draw(),0);
+ world.nativeHexOptions.enablePaletteSwaps=true;
+ const lookup=new Uint8Array(4096);lookup[0x123]=7;
+ world.getNativeBitmapPaletteLookup=()=>lookup;
+ sprite.field8=Uint8Array.of(8,0,0,0,1,16,32,48);
+ field18[20]=2;assert.equal(draw(),84);
+ field18[20]=3;sprite.field8[4]=65;assert.equal(draw(),34);
+ sprite.field8[4]=129;assert.equal(draw(),59);
+ items.clear();assert.equal(draw(),13);assert.equal(world.global662cd8,game);
 });
 
 test('Star reaches actual indexed Filmstrip pixels through the shared texture owner',()=>{

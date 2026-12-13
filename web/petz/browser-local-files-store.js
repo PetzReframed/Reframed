@@ -36,7 +36,7 @@ import {browserContainerKept,unpackBrowserContainer,packBrowserBreedFile,createB
 import {openLocalFilesStoreCore,localFileKey,localFileDigest,localFileIdValid,localFileTimes,localFileBytes,localFileBlob} from '../shared/browser-local-files-store-core.js';
 export {localFileKey} from '../shared/browser-local-files-store-core.js';
 // The folders whose files are pictures, kept as packages.
-const pictured=folder=>['skin','palette'].includes(localFileFolder(folder)?.accepts);
+const pictured=folder=>['skin','palette','texture'].includes(localFileFolder(folder)?.accepts);
 // The folder whose files are sounds, kept as packages where those are smaller.
 const sounded=folder=>localFileFolder(folder)?.accepts==='music';
 import {LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_HEAD_BYTES,localFileLimits,LocalFileError,checkLocalFile,checkLocalFileHead,checkStoredLocalFile,identifyLocalFile,localFileFolder,localFilesOff,localFileOffKey,loadLocalBreedTools,localFolderNeedsBreedTools} from './browser-local-files-types.js';
@@ -63,8 +63,25 @@ const PETZ_KINDS=Object.freeze({kept,check:checkLocalFile,checkStored:checkStore
 // The content switched off in the window (localFilesOff in browser-local-files-types.js), one settings key. Its name
 // has the prefix of the port's settings, so Back Up carries it and Restore brings it back with the game settings.
 export const BROWSER_LOCAL_FILES_OFF_KEY='petz-port.local-files-off';
-export function readBrowserLocalFilesOff(storage){try{const value=JSON.parse(storage?.getItem(BROWSER_LOCAL_FILES_OFF_KEY)??'null');return localFilesOff(value?.version===1?value.off:null);}catch{return new Set();}}
-export function writeBrowserLocalFilesOff(storage,off){const list=[...localFilesOff([...off])].sort();if(list.length)storage.setItem(BROWSER_LOCAL_FILES_OFF_KEY,JSON.stringify({version:1,off:list}));else storage.removeItem(BROWSER_LOCAL_FILES_OFF_KEY);return new Set(list);}
+export function readBrowserLocalFilesOff(storage,grouped=null){
+ grouped?.clear();
+ try{
+  const value=JSON.parse(storage?.getItem(BROWSER_LOCAL_FILES_OFF_KEY)??'null'),off=localFilesOff(value?.version===1?value.off:null);
+  if(grouped&&Array.isArray(value?.grouped))for(const pair of value.grouped.slice(0,off.size)){
+   if(Array.isArray(pair)&&off.has(pair[0])&&typeof pair[1]==='string'&&pair[1].length<=128)grouped.set(pair[0],pair[1]);
+  }
+  return off;
+ }catch{return new Set();}
+}
+export function writeBrowserLocalFilesOff(storage,off,grouped=null){
+ const saved=localFilesOff([...off]),record={version:1,off:[...saved].sort()};
+ // The game reads only off. Saving both in one write also keeps the restore
+ // choices with the checkboxes in a settings backup or quota failure.
+ const pairs=grouped?[...grouped].filter(([key])=>saved.has(key)):[];
+ if(pairs.length)record.grouped=pairs;
+ if(saved.size)storage.setItem(BROWSER_LOCAL_FILES_OFF_KEY,JSON.stringify(record));else storage.removeItem(BROWSER_LOCAL_FILES_OFF_KEY);
+ return new Set(record.off);
+}
 // Players' breed and palette files (the prepared folders): one more key tells a starting game that the breed loader
 // has files to take (native-custom-breeds.js is not fetched without it). rows: the store's list().
 export const BROWSER_LOCAL_BREEDS_ACTIVE_KEY='petz-custom-breeds.active';

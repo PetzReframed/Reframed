@@ -1247,7 +1247,7 @@ a bitmap of that name in `Resource\palettes`
 `myloadlnz`); breeds that use it are distributed with their palette bitmap. The
 port checks the pet's saved adult LNZ first, then the breed's adult definition.
 In Options > Hex Options, choose a Default Palette for pets that name neither.
-Under Local Files > Petz, expand a loaded pet to override its palette and
+Under File Manager > Petz, click a pet to override its palette and
 other appearance settings. A specific choice there takes priority over
 both declarations. Choosing Game Palette uses the original game colours.
 Inheriting restores the saved pet, breed and default lookup order. These
@@ -1280,8 +1280,8 @@ port.
 **Not supported.** Breeds with changed program code; Petz 3 breed files; breeds
 made from Pig or Bunny; texture bitmaps and LNZ files kept loose beside the breed
 file; LNZ text with bytes outside ASCII; a texture of the shared Rez files that no
-shipped breed uses; PetzA's `[No Texture Rotate]` quadrant selection. Hex Options can enable
-textured irises and transparency for palette index 253. Breeding with a pet of an added breed has not been
+shipped breed uses; PetzA's `[No Texture Rotate]` quadrant selection. File Manager > Petz lets you enable
+textured irises and transparency for palette index 253 for individual pets. Breeding with a pet of an added breed has not been
 exercised.
 
 Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.test.mjs`,

@@ -100,8 +100,6 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
    label.appendChild(node('span',title));label.appendChild(select);palettes.appendChild(label);
    p.controls.push({element:select,allowed:()=>fields.enablePaletteSwaps.checked});
    check(palettes,'unlockPalette');palettes.appendChild(node('p',t('hex.note')));
-   const drawing=group('drawing');
-   for(const key of ['texturedIrises','enableTransparency'])check(drawing,key);
    const genes=group('genetics');check(genes,'tweakEyelidColors');genes.appendChild(node('p',t('hex.genesNote')));
    const choice=(name,text)=>{const item=node('option',text);item.value=name;select.appendChild(item);};
    choice('',t('hex.game'));

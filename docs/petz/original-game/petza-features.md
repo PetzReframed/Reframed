@@ -12,7 +12,7 @@ The [PetzA fork](https://github.com/mnemoli/PetzA/tree/a8ff750cf4af7b5021542a729
 
 ### Breed palettes
 
-Open [Options > Hex Options](../../../web/content/help/hex-options.md) for palette, appearance and breeding controls. File > File Manager > Petz also lets each loaded pet override the five appearance settings independently. The eyelid gene rule stays global. [Only palette swaps start enabled](../../../web/petz/browser-hex-options.js). Add a palette bitmap in File > File Manager > Palettes and restart the game to load it. The name in the adult pet or breed definition must match the file name without the extension, including case.
+Open [Options > Hex Options](../../../web/content/help/hex-options.md) for shared palette and breeding controls. In File > File Manager > Petz, select a pet to override the palette settings or enable textured irises and transparency. The eyelid gene rule stays global. [Only palette swaps start enabled](../../../web/petz/browser-hex-options.js). Add a palette bitmap in File > File Manager > Palettes and restart the game to load it. The name in the adult pet or breed definition must match the file name without the extension, including case.
 
 The fork changes [iris drawing and eyelid genes](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L1025-L1096), [drawing and paintball parsing](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L1196-L1505), [LNZ loading and saving](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L2209-L2382) and [palette handling](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L3080-L3125). Its [palette loader](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/paletteswapunit.pas) reads bitmap colour tables.
 
@@ -30,7 +30,7 @@ The fork changes [iris drawing and eyelid genes](https://github.com/mnemoli/Petz
 | Repair an undefined direction for a paintball at `0,0,0` | **Missing.** The [paintball parser](../../../web/petz/native-lnz-lines-paint.js) preserves native NaN values where the fork substitutes zeroes. |
 | Set custom toy properties such as colour and flavour from [numbered ADJECTIVES text resources](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas#L1100-L1169), with fixed, ranged or random values | **Missing.** No equivalent resource reader was found. |
 
-The fork scans subfolders of `Resource/Palettes` for up to 255 bitmaps. It tracks a palette number for each pixel and resolves the colour when copying the frame. Reframed changes the lookup table while drawing a pet on a true-colour surface. See [player breed files](../interface/file-storage.md#players-breed-files) for import limits and earlier checks of breed palettes. Those checks do not cover all six Hex Options.
+The fork scans subfolders of `Resource/Palettes` for up to 255 bitmaps. It tracks a palette number for each pixel and resolves the colour when copying the frame. Reframed changes the lookup table while drawing a pet on a true-colour surface. See [player breed files](../interface/file-storage.md#players-breed-files) for import limits and earlier checks of breed palettes. Those checks do not cover all appearance and breeding settings.
 
 ### Pets, breeding and care
 

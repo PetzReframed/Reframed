@@ -195,7 +195,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // The window's module, loaded once: a second import() of a loaded module is answered through several tasks of the
  // page, each of which waits behind the game's updates on the main-thread runtime. A failed load is tried again.
  const localFilesModule=()=>localFilesLoading??=import('./browser-local-files-panel.js').catch(reason=>{localFilesLoading=null;throw reason;});
- const localFilesStored=()=>{try{return optionStorage?.getItem('petz-local-files.active')!=null;}catch{return false;}};
+ const localFilesStored=()=>{try{return optionStorage?.getItem('petz-local-files.active')!=null||optionStorage?.getItem('petz-port.pet-sounds')!=null;}catch{return false;}};
  const customBreedsStored=()=>{try{return optionStorage?.getItem('petz-custom-breeds.active')!=null;}catch{return false;}}; //players' breed and palette files, kept by Local Files (browser-local-files-store.js)
  // Once per browser that kept breed files before Local Files did: they move into its store (migrateBrowserCustomBreedFiles).
  const moveCustomBreeds=async()=>{try{if(!customBreedsStored()||optionStorage.getItem('petz-local-files.breeds-moved')!=null)return;const store=await import('./browser-local-files-store.js');const migration=await store.migrateBrowserCustomBreedFiles({configuration:uiConfiguration});const local=await store.openBrowserLocalFilesStore({configuration:uiConfiguration});try{const rows=await local.list();store.setBrowserLocalFilesActive(optionStorage,rows.length);store.setBrowserLocalBreedsActive(optionStorage,rows);}finally{local.close();}if(!migration.left.length)optionStorage.setItem('petz-local-files.breeds-moved','1');}catch(reason){view.console.error(reason);}};

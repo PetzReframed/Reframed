@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
 import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
 import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
 import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
 import {browserHexActorKey,browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
@@ -246,10 +247,10 @@ test('Local Files lists only each mounted pet header and downloads the complete 
  const filesystem={...fs,hostServices:{...host,fread(...args){
   const count=host.fread(...args);reads.push(count*args[1]);return count;
  }},fileBytes(path){const bytes=fs.fileBytes(path);reads.push(bytes.length);return bytes;}};
- const pets=createBrowserLocalFilesPets({world:{},filesystem,cheatPets:{remove(){},owned:()=>[]}});
+ const pets=createBrowserLocalFilesPets({world:{nativeContentSwitch:{petOff:file=>file===SECOND+'.pet'}},filesystem,cheatPets:{remove(){},owned:()=>[]}});
  fs.setLastError(123);
  const before=fs.diagnostics();
- assert.deepEqual(pets.list().map(p=>[p.name,p.size]),[[FIRST,entries[1].bytes.length],[SECOND,entries[0].bytes.length]]);
+ assert.deepEqual(pets.list().map(p=>[p.name,p.size,!!p.disabled]),[[FIRST,entries[1].bytes.length,false],[SECOND,entries[0].bytes.length,true]]);
  assert.deepEqual(reads,[0x330,0x330]);
  assert.deepEqual(fs.diagnostics(),before);assert.equal(fs.getLastError(),123);
  const downloaded=pets.read({file:SECOND+'.pet'}).bytes;
@@ -379,7 +380,7 @@ test('pet appearance inherits live defaults, persists overrides and rejects a st
  assert.throws(()=>set({defaultPalette:'../bad'}));
  set({enableTransparency:true,texturedIrises:false,defaultPalette:''});
  assert.equal(a.forPet(actor).enableTransparency,true);
- a.service.apply({...a.options,texturedIrises:true,unlockPalette:true,tweakEyelidColors:true});
+ a.service.apply({...a.options,unlockPalette:true,tweakEyelidColors:true});
  const b=load();
  for(const hex of [a,b]){
   const current=hex.forPet(actor);
@@ -391,5 +392,31 @@ test('pet appearance inherits live defaults, persists overrides and rejects a st
  assert.equal(a.forPet(actor).enableTransparency,true);
  blocked=false;set({});
  assert.equal(a.forPet(actor),a.options);
- assert.equal(load().forPet(actor).enableTransparency,false);
+ assert.equal(load().forPet(actor).enableTransparency,undefined);
+});
+
+test('old drawing defaults follow existing saved identities only and keep explicit choices and item palettes',async()=>{
+ const [first,,third]=gameSide().list();
+ let data;
+ const storage={getItem:()=>data,setItem:(_,text)=>{data=text;}};
+ const load=()=>createBrowserHexSettings({storage,palettes:()=>['Blue']});
+ data=JSON.stringify({version:1,options:{...load().options,texturedIrises:true,enableTransparency:true,defaultPalette:'Blue'},
+  pets:{[first.hexPetKey]:{texturedIrises:false}},items:{'toyz/ball.toy':'Blue'}});
+ function file(row){
+  const bytes=new Uint8Array(0x330);
+  bytes.set(Buffer.from(row.hexPetKey,'hex'),0x320);
+  return {path:ADOPTED+'\\'+row.file,bytes,stat:{ctime:0,mtime:0}};
+ }
+ const hex=load();
+ const filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ await createBrowserNativePetPersistence({store:{mountFiles:async()=>[file(first)]},filesystem,migrateAppearance:hex.migrateAppearance});
+ const restored=load();
+ restored.migrateAppearance([file(first),file(third)]);
+ for(const settings of [hex,restored]){
+  const {options,pets,items}=settings.petSnapshot([first,third]);
+  assert.equal(options.defaultPalette,'Blue');
+  assert.equal(Object.hasOwn(options,'enableTransparency'),false);
+  assert.deepEqual(pets.map(pet=>pet.options),[{texturedIrises:false,enableTransparency:true},{}]);
+  assert.equal(items['toyz/ball.toy'],'Blue');
+ }
 });

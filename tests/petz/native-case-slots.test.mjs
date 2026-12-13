@@ -138,6 +138,24 @@ test('the arrows draw into a bottom-up 24-bit (BGR) or 8-bit (nearest palette en
  const rgb=new Uint8Array(W*3*H);Object.assign(world,{getNativeTextureBitDepth:()=>24,getNativeTextureStride:()=>W*3,lockNativeTexturePixels:()=>rgb});
  slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});const px=(x,y)=>Array.from(rgb.subarray((H-y-1)*W*3+x*3,(H-y-1)*W*3+x*3+3));
  assert.deepEqual(px(22,10),[0xf3,0xc2,0x58]);assert.deepEqual(px(30,30),[0x9e,0x60,0x0b]);assert.deepEqual(px(21,10),[0,0,0]);assert.deepEqual(px(25,41),[0xf3,0xc2,0x58],'enabled glyph is blue, not white');assert.deepEqual(px(28,19),[0x9e,0x7e,0x47],'disabled glyph is distinct muted blue');assert.deepEqual(px(34,40),[0x3f,0x2f,0x0d],'right bevel is dark');
+ const repaint=()=>slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});
+ world.nativeCaseBackgroundRgb=[226,150,184];
+ repaint();
+ assert.deepEqual(px(25,41),[255,255,255],'background-only changes use the default toolbar ink');
+ assert.deepEqual(px(28,19),[220,203,241],'disabled arrow blends the face and toolbar ink');
+ world.nativeCaseTextRgb=[52,18,78];
+ world.nativeCaseDividerRgb=[120,32,64];
+ repaint();
+ assert.deepEqual(px(22,10),[64,32,120]);
+ assert.deepEqual(px(28,19),[131,84,139]);
+ assert.deepEqual(px(25,41),[78,18,52]);
+ assert.ok(slots.scroll(actor,1));
+ repaint();
+ assert.deepEqual(px(28,19),[78,18,52],'up is enabled on the last page');
+ assert.deepEqual(px(25,41),[131,84,139],'down is muted on the last page');
+ world.nativeCaseBackgroundRgb=world.nativeCaseDividerRgb=world.nativeCaseTextRgb=null;
+ repaint();
+ assert.deepEqual(px(28,19),[0xf3,0xc2,0x58],'reset restores the original arrow palette');
  world.getNativeTextureBitDepth=()=>32;rgb.fill(0);slots.draw(actor,surface,{field0:0,field4:0,field8:W,fieldc:H});assert.equal(rgb.some(Boolean),false,'other depths draw nothing');
 });
 // The real Case phases (native-case-phases.js) with the slot list: input, run and history.

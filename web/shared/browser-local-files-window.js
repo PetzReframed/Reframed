@@ -5,7 +5,7 @@
 // the drop area, the list of what happened to each added file, the usage line, the game's own summary where it gives
 // one, and, for a game that has one, the footer with Reload game. The caption's X and Escape close the window.
 // What the window does by itself:
-// - Upload... and files dropped anywhere on the window are read one at a time, at most LOCAL_FILES_AT_ONCE in one go,
+// - Loose files are read one at a time, at most LOCAL_FILES_AT_ONCE in one go. Folders and archives have their own limits,
 //   each bounded by bounds.fileBytes, and handed to the game (addFile); a refusal becomes a line of the results list.
 //   Files that would take the place of another are asked about once, afterwards (Replace / Skip).
 // - One operation runs at a time (run): the controls are disabled, the progress line stands, and whatever happened the
@@ -68,6 +68,7 @@
 import {classicPortPanel,classicPushButton,classicOptionsFooter} from './browser-classic-dialog-style.js';
 import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
+import {archive,droppedFiles,prepareFileImport,importGroups} from './browser-file-import.js';
 import {LocalFileError} from './browser-local-files-core.js';
 const MiB=1024*1024,GiB=1024*MiB;
 export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
@@ -94,8 +95,38 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const button=(label,action,allowed=()=>true)=>{const b=classicPushButton(doc,label);controls.push({element:b,allowed});b.addEventListener('click',()=>{if(!b.disabled&&alive())void action();});return b;};
   const row=(...children)=>{const r=node('div');Object.assign(r.style,{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px',margin:'6px 0'});r.append(...children);return r;};
   // A directory is a display row only. File actions still receive the game's own entry.
-  let directories=[];
-  const chosen=()=>p.root?null:directories.find(e=>e.id===p.chosen)??hooks.entries(p.folder).find(e=>e.id===p.chosen)??null;
+  let directories=[],catalog=[];
+  // Bundled rows have stable virtual parents outside the player's writable folder tree.
+  const original=entry=>entry.status==='original'||entry.status==='host';
+  const base=id=>id==='base'||id.startsWith('base/');
+  const fixed=entry=>entry.directory?base(entry.directory):original(entry);
+  // Game hooks expect a single chosen file. Keep that contract separate from
+  // the range anchor and the keyboard cursor, which can be on an unselected row.
+  let group=null,anchor=null,cursor=null,visibleRows=[];
+  const chosen=()=>p.root||!p.chosen?null:directories.find(e=>e.id===p.chosen)??hooks.entries(p.folder).find(e=>e.id===p.chosen)??null;
+  const picked=id=>group?group.has(id):id===p.chosen;
+  const targets=()=>visibleRows.filter(entry=>picked(entry.id));
+  const multipleKey=e=>e.ctrlKey||e.metaKey;
+  function single(id){
+   group=null;cursor=null;p.chosen=anchor=id;
+  }
+  function selection(ids,at){
+   group=ids.size>1?ids:null;p.chosen=group?null:ids.values().next().value??null;
+   cursor=at;p.expanded=null;p.clicked=null;p.ticking=null;
+  }
+  function extend(id,event){
+   const ids=new Set(targets().map(row=>row.id));
+   if(event.shiftKey){
+    anchor??=p.chosen??visibleRows[0].id;
+    const start=visibleRows.findIndex(row=>row.id===anchor),end=visibleRows.findIndex(row=>row.id===id);
+    if(!multipleKey(event))ids.clear();
+    for(const row of visibleRows.slice(Math.min(start,end),Math.max(start,end)+1))ids.add(row.id);
+   }else{
+    anchor=id;
+    if(ids.has(id))ids.delete(id);else ids.add(id);
+   }
+   selection(ids,id);render();focusList();
+  }
   const folderName=id=>t('localFiles.folder.'+id),caption=key=>t('localFiles.explorer.'+key);
   const category=()=>tree?.category(p.folder),fileKey=entry=>hooks.fileKey?.(entry)??hooks.rowName?.(entry)??entry.name;
   const history=[],future=[];
@@ -109,7 +140,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    p.root=folder===null;
    if(!p.root)p.folder=folder;
    p.subfolder=subfolder;p.expanded=restore?.expanded??null;p.clicked=null;p.scrollTo=null;
-   p.chosen=p.root?null:restore?.chosen??hooks.opened?.(folder)??null;
+   single(p.root?null:restore?.chosen??hooks.opened?.(folder)??null);
    list.scrollTop=restore?.scroll??0;render();
    const selected=folders.querySelector('[aria-selected=true]');
    if(selected?.getBoundingClientRect){
@@ -122,14 +153,14 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const target=from.pop();to.push(location());navigate(target.folder,target.subfolder,target);
   }
   function path(){
-   const all=category()?.list()??[],parts=[];let id=p.subfolder;
+   const all=catalog,parts=[];let id=p.subfolder;
    while(id){const item=all.find(row=>row.id===id);if(!item){p.subfolder='';return [];}parts.unshift(item);id=item.parent;}
    return parts;
   }
   const up=()=>p.subfolder?navigate(p.folder,path().at(-2)?.id??''):navigate(null);
   const available=()=>p.loaded&&!p.question&&!p.renaming;
   // Whether the chosen row has a file and its folder the action (downloads, renames, deletes).
-  const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&(entry?.directory?what!=='downloads':Boolean(entry?.key)&&hooks[what]?.(p.folder)!==false);};
+  const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
   // The toolbar.
   const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.setAttribute('aria-label',t('localFiles.upload.label'));
   const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click()),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
@@ -156,15 +187,21 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    }
    address.scrollLeft=address.scrollWidth;
   }
-  const toolbar=row(uploadButton,downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
-  const createButton=tree?nav('newFolder',()=>askRename(true),()=>available()&&!p.root):null;
+  const folderInput=node('input');folderInput.type='file';folderInput.multiple=true;folderInput.webkitdirectory=true;folderInput.hidden=true;
+  const uploadFolder=tree?button(t('localFiles.action.uploadFolder'),async()=>folderInput.click()):null;
+  folderInput.addEventListener('change',()=>{
+   const files=Array.from(folderInput.files??[]);folderInput.value='';
+   if(files.length&&alive())void add(files);
+  });
+  const toolbar=row(uploadButton,...(tree?[uploadFolder]:[]),downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
+  const createButton=tree?nav('newFolder',()=>askRename(true),()=>available()&&!p.root&&!base(p.subfolder)):null;
   const moveButton=tree?nav('moveTo',askMove,()=>{
-   const entry=chosen();
-   return available()&&Boolean(entry)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&item.id!==entry.directory));
+   const entries=targets();
+   return available()&&entries.length&&!entries.some(fixed)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&!picked('directory:'+item.id)));
   }):null;
   if(tree)toolbar.append(createButton,moveButton);
   const folderButtons=folderActions.map(action=>{
-   const control=button(action.label,()=>action.open(control,{add,addDirectory,run,alive,node}),()=>p.folder===action.folder&&(!action.allowed||action.allowed()));
+   const control=button(action.label,()=>action.open(control,{add,run,alive,node}),()=>p.folder===action.folder&&(!action.allowed||action.allowed()));
    toolbar.append(control);return control;
   });
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
@@ -184,7 +221,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const COLUMNS=[['name','1 1 190px'],['type','0 1 62px'],['size','0 0 50px'],['status','0 1 215px']],CHECK='0 0 17px',cell=(text,basis,name)=>{const c=node('span',text);c.dataset.column=name;Object.assign(c.style,{flex:basis,minWidth:'0',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:name==='size'?'right':'left'});return c;};
   // The check box column, as wide in every folder; a click on a box selects its row and ticks it (the row's own click
   // runs next).
-  const box=entry=>{const c=node('span');c.dataset.column='check';Object.assign(c.style,{flex:CHECK,display:'flex',alignItems:'center',minWidth:'0'});const on=entry.directory?null:hooks.check?.(entry)??null;if(on===null)return c;
+  const checked=entry=>entry.directory?hooks.folderCheck?.(entry.directory,entry.files):hooks.check?.(entry);
+  const toggleGroup=()=>hooks.folderSpace?.(null,targets());
+  const toggle=entry=>entry.directory?hooks.folderSpace?.(entry.directory,entry.files):hooks.space?.(entry);
+  const box=entry=>{const c=node('span');c.dataset.column='check';Object.assign(c.style,{flex:CHECK,display:'flex',alignItems:'center',minWidth:'0'});const on=checked(entry);if(on==null)return c;
+   if(entry.directory)c.title=caption(on?'disableFolder':'enableFolder');
    const mark=node('span');mark.className='nd-box';mark.style.margin='0';c.className='nd-check';c.setAttribute('aria-checked',String(on));c.dataset.localFilesCheck=String(on);c.append(mark);c.addEventListener('click',()=>{p.ticking=entry.id;});return c;};
   header.setAttribute('aria-hidden','true');header.dataset.localFilesHeader='true';Object.assign(header.style,{flex:'none',position:'sticky',top:'-2px',zIndex:'1',display:'flex',gap:'0 6px',padding:'1px 3px',background:'#d4d0c8',color:'#000',boxShadow:'inset -1px -1px #808080,inset 1px 1px #fff'});header.append(cell('',CHECK,'check'));for(const [name,basis]of COLUMNS)header.append(cell(t('localFiles.column.'+name),basis,name));
   const sidebar=node('div'),heading=node('div',caption('folders'));sidebar.dataset.fileSidebar='true';sidebar.append(heading,folders);
@@ -194,7 +235,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   // takes files ends its note with a short "What files work?" line; the full rules are in the refusal sentences.
   const notes=new Map(listed.map(f=>{const n=node('p',f.accepts?t('localFiles.note.'+f.id):t('localFiles.unsupported.'+f.unsupported));Object.assign(n.style,{margin:'0',whiteSpace:'normal'});n.dataset.supported=String(Boolean(f.accepts));
    if(f.accepts){const works=node('span'),label=node('b',t('localFiles.works'));works.dataset.localFilesWorks='true';Object.assign(works.style,{display:'block',marginTop:'2px',color:'#404040'});label.style.color='#000';works.append(label,' '+t('localFiles.works.'+f.id));n.append(works);}return[f.id,n];})),noteArea=stack(...notes.values());noteArea.style.margin='4px 0 0';
-  const option=(label,selected,choose,disclosure=false)=>{const b=node('button',label);b.type='button';if(!disclosure)b.setAttribute('role','option');b.setAttribute(disclosure?'aria-pressed':'aria-selected',String(selected));b.tabIndex=selected?0:-1;Object.assign(b.style,{flex:'none',font:'inherit',letterSpacing:'inherit',textAlign:'left',border:'0',borderRadius:'0',margin:'0',padding:'1px 3px',minHeight:'15px',background:selected?'#0a246a':'#fff',color:selected?'#fff':'#000',cursor:'default',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});b.addEventListener('click',()=>{if(alive())choose();});return b;};
+  const option=(label,selected,choose,disclosure=false)=>{const b=node('button',label);b.type='button';if(!disclosure)b.setAttribute('role','option');b.setAttribute(disclosure?'aria-pressed':'aria-selected',String(selected));b.tabIndex=selected?0:-1;Object.assign(b.style,{flex:'none',font:'inherit',letterSpacing:'inherit',textAlign:'left',border:'0',borderRadius:'0',margin:'0',padding:'1px 3px',minHeight:'15px',background:selected?'#0a246a':'#fff',color:selected?'#fff':'#000',cursor:'default',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});b.addEventListener('click',event=>{if(alive())choose(event);});return b;};
   function selectRow(target){
    p.clicked=null;target.focus();
    if(target.getAttribute('aria-selected')!=='true'&&target.getAttribute('aria-pressed')!=='true'){
@@ -204,25 +245,47 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const move=(box,e)=>{
    const rows=[...box.querySelectorAll(box===list?'[data-local-files-row]':'[role=option]')],at=rows.indexOf(doc.activeElement);
    if(!rows.length)return false;
-   const to=e.key==='ArrowDown'?Math.min(rows.length-1,at+1):e.key==='ArrowUp'?Math.max(0,at-1):e.key==='Home'?0:e.key==='End'?rows.length-1:-1;
+   const page=Math.max(1,Math.floor((box.clientHeight-header.offsetHeight)/rows[0].offsetHeight)||1);
+   const to=e.key==='ArrowDown'?Math.min(rows.length-1,at+1):e.key==='ArrowUp'?Math.max(0,at-1):e.key==='Home'?0:e.key==='End'?rows.length-1:e.key==='PageDown'?Math.min(rows.length-1,at+page):e.key==='PageUp'?Math.max(0,at-page):-1;
    if(to<0)return false;
-   e.preventDefault();selectRow(rows[to]);return true;
+   e.preventDefault();
+   if(box===list&&e.shiftKey)extend(visibleRows[to].id,e);
+   else if(box===list&&multipleKey(e)){
+    anchor??=p.chosen??visibleRows[Math.max(0,at)].id;cursor=visibleRows[to].id;
+    p.clicked=null;render();focusList();
+   }else if(box===list&&(group||cursor)){
+    p.clicked=null;rows[to].click();p.clicked=null;focusList();
+   }else selectRow(rows[to]);
+   return true;
   };
   folders.addEventListener('keydown',e=>{
    if(e.altKey||move(folders,e))return;
    if(e.key==='ArrowRight'||e.key==='Enter'){
     e.preventDefault();
-    const first=!p.chosen&&list.querySelector('[data-local-files-row]');
+    const first=!p.chosen&&!group&&list.querySelector('[data-local-files-row]');
     if(first)selectRow(first);else focusList();
    }
   });
   list.addEventListener('keydown',e=>{
    if(p.root||e.altKey)return;
    if(e.target?.closest?.('[data-local-files-details]'))return;
-   if(move(list,e)||p.busy)return;const entry=chosen();
+   if(p.busy||!available()||move(list,e))return;
    if(e.key==='ArrowLeft'){e.preventDefault();folders.querySelector('[aria-selected=true]')?.focus();return;}
+   if(e.key===' '&&visibleRows.length){
+    if(e.repeat){e.preventDefault();return;}
+    if(multipleKey(e)||e.shiftKey){e.preventDefault();extend(cursor??p.chosen??visibleRows[0].id,e);return;}
+    if(cursor&&!picked(cursor)){
+     e.preventDefault();anchor=cursor;selection(new Set([cursor]),cursor);render();focusList();return;
+    }
+   }
+   if(group){
+    if([' ','Delete','F2','Enter'].includes(e.key))e.preventDefault();
+    if(e.key===' ')toggleGroup();
+    return;
+   }
+   const entry=chosen();
    if(e.key===' '&&entry&&e.target?.getAttribute?.('aria-expanded')!==null&&!entry.directory&&hooks.check?.(entry)==null&&e.target?.dataset?.localFilesRow!==undefined){e.preventDefault();e.target.click();return;}
-   if(e.key===' '&&entry&&!entry.directory&&hooks.space?.(entry)===true){e.preventDefault();return;}
+   if(e.key===' '&&entry&&toggle(entry)===true){e.preventDefault();return;}
    if(!entry||!['Delete','F2','Enter'].includes(e.key))return;e.preventDefault();
    if(entry.directory){
     if(e.key==='Enter')navigate(p.folder,entry.directory);else if(e.key==='F2')askRename();else askDelete();
@@ -259,6 +322,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   dialog.append(classicOptionsFooter(doc,t,{row:footer,keep:close,hint:'localFiles.help'}));
   Object.assign(footer.style,{margin:'0',padding:'6px 10px 9px',maxHeight:'35%',overflowY:'auto',flex:'none'});
   overlay.addEventListener('keydown',e=>{e.stopPropagation();
+   if(multipleKey(e)&&!e.altKey&&e.key?.toLowerCase()==='a'&&available()&&!p.busy&&visibleRows.length&&
+      !['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)&&!e.target?.closest?.('[data-local-files-details]')){
+    e.preventDefault();if(e.repeat)return;
+    const all=visibleRows.every(row=>picked(row.id)),at=cursor??p.chosen??visibleRows[0].id;
+    anchor=at;selection(new Set(all?[]:visibleRows.map(row=>row.id)),at);render();focusList();return;
+   }
+   if(e.key==='Escape'&&group&&available()&&!p.busy){e.preventDefault();selection(new Set(),cursor);render();focusList();return;}
    if(e.ctrlKey&&e.shiftKey&&e.key?.toLowerCase()==='n'&&createButton){e.preventDefault();createButton.click();return;}
    const shortcut=e.altKey&&!['INPUT','SELECT','TEXTAREA'].includes(e.target?.tagName)?{ArrowLeft:backward,ArrowRight:forward,ArrowUp:parent}[e.key]:e.key==='F5'?refreshButton:null;
    if(shortcut){e.preventDefault();shortcut.click();return;}
@@ -272,8 +342,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    e.preventDefault();e.stopPropagation();
    if(!available()||p.busy)return;
    hideMenu();p.clicked=null;
-   if(entry){p.chosen=entry.id;render();}
-   const anchor=list.querySelector('[aria-selected=true],[aria-pressed=true]')??list;
+   if(entry){
+    if(!picked(entry.id))single(entry.id);else cursor=entry.id;
+    render();
+   }
+   const anchor=list.querySelector('[data-file-cursor]')??list;
    menu=node('div');menu.dataset.fileMenu='true';menu.setAttribute('role','menu');
    menu.setAttribute('aria-label',entry?t('localFiles.explorer.menu',{name:entry.name}):caption('actions'));
    const items=[];
@@ -282,13 +355,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     b.addEventListener('click',()=>{hideMenu();focusList();action();});
     items.push(b);menu.append(b);
    }
-   if(entry?.directory)item(caption('open'),()=>navigate(p.folder,entry.directory));
-   else if(entry){
+   if(entry?.directory&&!group)item(caption('open'),()=>navigate(p.folder,entry.directory));
+   else if(entry&&!group){
     if(anchor.getAttribute?.('aria-expanded')!=null)item(caption(p.expanded===entry.id?'collapse':'details'),()=>anchor.click());
-    const checked=hooks.check?.(entry);
-    if(typeof checked==='boolean'&&hooks.space)item(caption(checked?'untick':'tick'),()=>hooks.space(entry));
    }
-   for(const action of entry?[downloadButton,renameButton,moveButton,deleteButton,...folderButtons]:[uploadButton,createButton]){
+   const on=entry&&(group?hooks.folderCheck?.(null,targets()):checked(entry));
+   if(typeof on==='boolean')item(caption(entry.directory&&!group?(on?'disableFolder':'enableFolder'):(on?'untick':'tick')),()=>group?toggleGroup():toggle(entry));
+   for(const action of entry?[downloadButton,renameButton,moveButton,deleteButton,...folderButtons]:[uploadButton,uploadFolder,createButton]){
     if(action&&!action.hidden&&!action.disabled)item(action.textContent,()=>action.click());
    }
    item(caption('refresh'),()=>refreshButton.click());
@@ -319,29 +392,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   overlay.addEventListener('drop',dropFiles);
   function dropFiles(e){
    if(!dragging(e))return;e.preventDefault();calm();if(!alive()||p.busy)return;
-   const items=e.dataTransfer.items;
-   if(items?.length===1&&!p.root&&hooks.acceptsDirectory?.(p.folder)){
-    const directory=items[0].webkitGetAsEntry?.();
-    if(directory?.isDirectory){void addDirectory(directory.name,()=>directoryFiles(directory));return;}
-   }
-   const files=[...(e.dataTransfer.files??[])];if(files.length)void add(files);
-  }
-  // A directory reader can return several batches. Count every entry, but never descend into a subfolder.
-  async function directoryFiles(directory){
-   const reader=directory.createReader(),entries=[];
-   while(alive()){
-    const batch=await new Promise((resolve,reject)=>reader.readEntries(resolve,reject));
-    if(!batch.length)break;
-    if(entries.length+batch.length>1024)throw new LocalFileError('folder-count');
-    entries.push(...batch);
-   }
-   const files=[];
-   for(const entry of entries)if(alive()&&entry.isFile)files.push(await new Promise((resolve,reject)=>entry.file(resolve,reject)));
-   return files;
-  }
-  function addDirectory(name,files){
-   if(!alive()||p.busy||p.root||!hooks.acceptsDirectory?.(p.folder))return;
-   return add([],{name,files});
+   const files=droppedFiles(e.dataTransfer);if(files.length)void add(files);
   }
   function enable(){for(const {element,allowed}of controls)element.disabled=p.busy||!allowed();dialog.setAttribute('aria-busy',String(p.busy));const focused=doc.activeElement;if(alive()&&(!focused||focused===doc.body||!focused.isConnected||focused.disabled&&dialog.contains(focused)))dialog.focus();}
   function message(text){status.textContent=text;status.style.color='';}
@@ -355,7 +406,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    p.busy=true;render();try{await restart(place);}catch(reason){try{onError(reason);}catch{}}finally{if(alive()){p.busy=false;render();}}
   }
   function refuse(reason){status.textContent=refusal(reason,t);status.style.color='#a00000';status.dataset.code=typeof reason?.code==='string'?reason.code:'other';if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}}
-  const focusList=()=>(list.querySelector('[aria-selected=true],[aria-pressed=true]')??list.querySelector('[data-local-files-row],[data-file-shortcut]')??dialog).focus({preventScroll:true});
+  const focusList=()=>(list.querySelector('[data-file-cursor]')??list.querySelector('[data-local-files-row],[data-file-shortcut]')??dialog).focus({preventScroll:true});
   const pause=()=>new Promise(resolve=>view.setTimeout(resolve,0));
   const refresh=async()=>{await hooks.refresh();};
   // One operation at a time; whatever happens, the lists are read again afterwards.
@@ -366,47 +417,74 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     if(tree&&afterRefresh)try{afterRefresh(category());}catch(error){message(caption('changed'));try{onError(error);}catch{}}
     render();}}
   }
-  function result(kind,name,text,fields={}){p.results.push({kind,name,text,...fields});if(p.results.length>64)p.results.shift();}
+  let imported=null;
+  function result(kind,name,text,fields={}){
+   if(kind==='added')imported?.(fields.folder,name);
+   p.results.push({kind,name,text,...fields});if(p.results.length>64)p.results.shift();
+  }
   const refusedLine=(name,reason)=>{result('refused',name,t('localFiles.result.refused',{name,reason:refusal(reason,t)}),{code:typeof reason?.code==='string'?reason.code:'other'});if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}};
-  async function add(files,directory=null){
-   if(p.root)navigate(p.folder);
-   const start=p.folder,inside=p.subfolder;
+  async function add(files){
+   if(p.root||base(p.subfolder))navigate(p.folder);
+   const start=p.folder,inside=p.subfolder,placements=[];
+   const bulk=files.some(file=>file.isDirectory||file.webkitRelativePath||archive.test(file.name));
    p.adding=true;try{await run(async()=>{
-    p.results=[];const taken=files.slice(0,LOCAL_FILES_AT_ONCE),conflicts=[];hooks.addBegin?.();
-    if(directory){
-     try{
-      const given=typeof directory.files==='function'?await directory.files():directory.files;
-      if(given.length>1024)throw new LocalFileError('folder-count');
-      if(alive())await hooks.addDirectory(directory.name,given,conflicts);
-     }catch(reason){refusedLine(directory.name,reason);}
+    p.results=[];
+    function refuseBatch(name,error){
+     const code=['limit','path','encrypted','timeout','empty'].includes(error.message)?error.message:'invalid';
+     const reason=t('localFiles.batch.'+code);
+     result('refused',name,name?t('localFiles.result.refused',{name,reason}):reason,{code:code==='invalid'?'archive':'batch-'+code});
     }
-    for(const [index,file]of taken.entries()){
-     if(!alive())return'';progress.textContent=t('localFiles.progress.reading',{name:file.name,index:index+1,total:taken.length});await pause();
-     try{
-      if(file.size>bounds.fileBytes)throw new LocalFileError('too-large',String(bounds.fileBytes/MiB));
-      const given=new Uint8Array(await file.arrayBuffer());
-      await hooks.addFile(file,given,conflicts);
-     }catch(reason){refusedLine(file.name,reason);}
+    let rows;
+    try{
+     rows=bulk?await prepareFileImport(files,bounds.fileBytes,alive,refuseBatch):files.slice(0,LOCAL_FILES_AT_ONCE).map(file=>({file,path:[]}));
+    }catch(error){refuseBatch('',error);return '';}
+    const conflicts=[];
+    let index=0;
+    if(bulk)hooks.prepareFolders?.(rows);
+    for(const {path,set,folder,files:members} of importGroups(rows,hooks.acceptsDirectory?.(start))){
+     if(!alive())return '';
+     imported=(category,file)=>{
+      const parent=category===start?inside:'';
+      if(tree&&(parent||path.length))placements.push({category,file,parent,path});
+     };
+     if(set){
+      try{await hooks.addDirectory(set,members,conflicts);}
+      catch(reason){refusedLine(set,reason);}
+      index+=members.length;
+      continue;
+     }
+     hooks.addBegin?.();
+     for(const file of members){
+      if(!alive())return '';
+      progress.textContent=t('localFiles.progress.reading',{name:file.name,index:++index,total:rows.length});await pause();
+      try{
+       if(file.size>bounds.fileBytes)throw new LocalFileError('too-large',String(bounds.fileBytes/MiB));
+       const given=new Uint8Array(await file.arrayBuffer());
+       if(!alive())return '';
+       await hooks.addFile(file,given,conflicts,folder??start);
+      }catch(reason){refusedLine(file.name,reason);}
+     }
+     await hooks.addEnd?.();
     }
-    await hooks.addEnd?.();
-    if(files.length>taken.length)result('refused','',t('localFiles.result.tooMany',{count:taken.length}),{code:'too-many'});
+    if(!bulk&&files.length>rows.length)result('refused','',t('localFiles.result.tooMany',{count:rows.length}),{code:'too-many'});
     if(conflicts.length)p.next={kind:'replace',conflicts};
-    return'';
-   },inside?()=>{
-    // An import can switch categories. Use the accepted filenames, including
-    // conversions, and never move a replacement or an unrelated live row.
+    return '';
+   },tree?()=>{
     if(p.folder!==start)p.subfolder='';
-    const names=new Set(p.results.filter(r=>r.kind==='added'&&r.folder===start).map(r=>r.name));
-    const keys=hooks.entries(start).map(fileKey).filter(key=>names.has(key));
-    tree.category(start).addFiles(keys,inside);
-   }:null);}finally{p.adding=false;}
+    const names=new Map();
+    tree.placeImports(placements.filter(({category,file})=>{
+     if(!names.has(category))names.set(category,new Set(hooks.entries(category).map(fileKey)));
+     return names.get(category).delete(file);
+    }));
+   }:null);}finally{imported=null;p.adding=false;}
    if(alive()&&p.next){p.question=p.next;p.next=null;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);questionButtons.querySelector('button')?.focus();}
    else if(alive()&&p.results.length&&body.scrollHeight>body.clientHeight)body.scrollTop=Math.max(0,results.offsetTop-body.offsetTop-8);
   }
   // Puts a question over the lists, with the keyboard on its first button.
   function ask(asked){p.question=asked;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);questionButtons.querySelector('button')?.focus();}
   function askDelete(){
-   const directory=chosen();if(directory?.directory){ask({kind:'delete',entry:directory});return;}
+   const directory=chosen();if(directory&&fixed(directory)){message(t('localFiles.readonly'));return;}
+   if(directory?.directory){ask({kind:'delete',entry:directory});return;}
    if(hooks.askDelete?.()===true)return;
    const entry=chosen();if(!entry?.key||p.busy)return;p.renaming=null;
    ask({kind:'delete',entry,pets:false});
@@ -419,30 +497,36 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    p.renaming=null;message('');render();focusList();
   }
   function askRename(create=false){
-   if(p.busy||!create&&!can('renames'))return;
+   if(p.busy||base(p.subfolder)||!create&&!can('renames'))return;
    const entry=create?{create:true,name:caption('newFolder')}:chosen();
    p.renaming=entry;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);
    renameInput.maxLength=create||entry.directory?80:bounds.nameLength;
    renameInput.value=create||entry.directory?entry.name:entry.name.replace(/\.[^.]+$/,'');renameInput.focus();renameInput.select();
   }
-  function moveEntry(entry,id){
-   folderChange(f=>{if(entry.directory)f.move(entry.directory,id);else f.assign(fileKey(entry),id);});
+  function moveEntry(entries,id){
+   if(base(id)||entries.some(entry=>fixed(entry)||entry.directory===id))return;
+   folderChange(f=>{
+    const folders=entries.filter(entry=>entry.directory).map(entry=>entry.directory);
+    const names=entries.filter(entry=>!entry.directory).map(fileKey);
+    f.moveMany(folders,names,id);
+    single(null);
+   });
   }
   function askMove(){
-   const entry=chosen();if(!entry||!available())return;
+   const entries=targets();if(!entries.length||entries.some(fixed)||!available())return;
    moveList.replaceChildren();const all=category().list();
    function destination(id,label){
-    if(id===entry.directory)return;
+    if(picked('directory:'+id))return;
     if(id!==p.subfolder){const item=node('option',label);item.value=id;moveList.append(item);}
     for(const child of all)if(child.parent===id)destination(child.id,label+' / '+child.name);
    }
    destination('',folderName(p.folder));if(!moveList.children.length)return;
-   moveList.value=moveList.children[0].value;p.renaming={moving:entry};render();moveList.focus();
+   moveList.value=moveList.children[0].value;p.renaming={moving:entries};render();moveList.focus();
   }
   // The drag payload never contains a path or file. Only a row from this open category can be placed.
   let dragged=null;
   function dropTarget(element,id){
-   if(!tree)return;
+   if(!tree||base(id))return;
    element.addEventListener('dragover',e=>{
     if((dragged||dragging(e))&&available()&&!p.busy){
      e.preventDefault();e.dataTransfer.dropEffect=dragged?'move':'copy';element.dataset.fileTarget='true';
@@ -456,7 +540,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
      if(dragging(e)){e.stopPropagation();navigate(p.folder,id);dropFiles(e);}
      return;
     }
-    e.preventDefault();e.stopPropagation();const entry=dragged;dragged=null;moveEntry(entry,id);
+    e.preventDefault();e.stopPropagation();const entries=dragged;dragged=null;moveEntry(entries,id);
    });
   }
   function answer(yes){
@@ -481,13 +565,36 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   async function save(){const entry=chosen();if(!entry?.key||typeof download!=='function'||hooks.downloads?.(p.folder)===false)return;await run(async()=>{const file=await hooks.read(entry);if(!file)throw new LocalFileError('missing');download({name:file.name,bytes:file.bytes});return file.done??t('localFiles.done.downloaded',{name:file.name});});if(alive())focusList();}
   function render(){
    if(!alive())return;
-   hideMenu();breadcrumbs();
+   hideMenu();
    folderButtons.forEach((control,i)=>{control.hidden=p.root||p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
-   directories=(contents?.list()??[]).filter(item=>item.parent===p.subfolder).map(item=>({id:'directory:'+item.id,directory:item.id,name:item.name,status:'folder'}));
-   const rows=contents?[...directories,...files.filter(entry=>contents.folder(fileKey(entry))===p.subfolder)]:files;
-   count.textContent=t('localFiles.explorer.items',{count:p.root?listed.length:rows.length});
-   if(!rows.some(e=>e.id===p.chosen))p.chosen=null;
+   const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
+   catalog=contents?.list()??[];
+   if(nested.length||files.some(original))catalog=[{id:'base',parent:'',name:caption('baseGame')},...nested,...catalog];
+   if(!p.loaded&&p.subfolder&&!catalog.some(item=>item.id===p.subfolder)){
+    // Keep a reload destination until the game's catalog arrives.
+    address.replaceChildren();
+   }else breadcrumbs();
+   directories=catalog.filter(item=>item.parent===p.subfolder).map(item=>({id:'directory:'+item.id,directory:item.id,name:item.name,status:'folder',files:[]}));
+   const rows=[...directories],parents=new Map(catalog.map(item=>[item.id,item.parent])),visible=new Map(directories.map(item=>[item.directory,item]));
+   for(const entry of files){
+    let id=original(entry)?entry.baseFolder??'base':contents?.folder(fileKey(entry))??'';
+    if(id===p.subfolder)rows.push(entry);
+    else if(hooks.folderCheck){
+     while(id&&!visible.has(id))id=parents.get(id);
+     if(id)visible.get(id).files.push(entry);
+    }
+   }
+   visibleRows=rows;
+   const present=new Set(rows.map(row=>row.id));
+   if(p.chosen&&!present.has(p.chosen))single(null);
+   if(group){
+    if(p.chosen)single(p.chosen);
+    else selection(new Set([...group].filter(id=>present.has(id))),cursor);
+   }
+   if(!present.has(cursor))cursor=null;
+   if(!present.has(anchor))anchor=p.chosen;
+   count.textContent=group?t('localFiles.explorer.selected',{selected:group.size,count:rows.length}):t('localFiles.explorer.items',{count:p.root?listed.length:rows.length});
    const listTop=p.scrollTo?.list??list.scrollTop,foldersTop=p.scrollTo?.folders??folders.scrollTop; //scrollTo: where a reopened window's lists were
    folders.replaceChildren();
    const home=option(caption('root'),p.root,()=>navigate(null));home.dataset.fileHome='true';folders.append(home);
@@ -495,26 +602,40 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    // A folder with expandable controls is a group of buttons. A listbox can only contain options.
    const details=p.root?null:hooks.details?.(p.folder);
    list.setAttribute('role',details?'group':'listbox');
+   if(details||p.root)list.removeAttribute?.('aria-multiselectable');else list.setAttribute('aria-multiselectable','true');
    list.replaceChildren(header);list.setAttribute('aria-label',t('localFiles.files',{folder:t('localFiles.folder.'+p.folder)}));header.querySelector('[data-column=status]').textContent=t(hooks.statusColumn?.(p.folder)??'localFiles.column.status');
    for(const entry of rows){
-    const selected=entry.id===p.chosen,texts=entry.directory?[entry.name,caption('folder'),'','']:hooks.texts(entry),name=entry.directory?entry.name:hooks.rowName?.(entry)??entry.name;
-    const b=option('',selected,()=>{
+    const selected=picked(entry.id),texts=entry.directory?[entry.name,caption('folder'),'','']:hooks.texts(entry),name=entry.directory?entry.name:hooks.rowName?.(entry)??entry.name;
+    const b=option('',selected,event=>{
+     if(!p.busy&&available()&&(multipleKey(event)||event.shiftKey)){extend(entry.id,event);return;}
+     if(group&&selected&&p.ticking===entry.id){
+      p.ticking=null;p.clicked=null;
+      if(!p.busy)toggleGroup();
+      return;
+     }
+     single(entry.id);
      // A click redraws the rows, so two successive clicks never reach the same DOM button.
      const now=Date.now(),twice=p.clicked?.id===entry.id&&now-p.clicked.at<500;
      p.clicked={id:entry.id,at:now};
+     if(entry.directory&&p.ticking===entry.id){
+      p.clicked=null;p.ticking=null;
+      if(!p.busy)toggle(entry);
+      return;
+     }
      if(entry.directory&&twice){navigate(p.folder,entry.directory);return;}
-     if(details&&!p.busy)p.expanded=p.expanded===entry.id?null:entry.id;
-     p.chosen=entry.id;if(p.question?.kind==='delete')p.question=null;p.renaming=null;
+     if(details&&!p.busy&&p.ticking!==entry.id)p.expanded=p.expanded===entry.id?null:entry.id;
+     if(p.question?.kind==='delete')p.question=null;p.renaming=null;
      render();const boxed=p.ticking===entry.id;p.ticking=null;
      if(!p.busy&&!entry.directory)hooks.pressed?.(entry,{boxed,twice});
     },Boolean(details));b.style.display='flex';b.style.gap='0 6px';b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
+    if(entry.id===(cursor??p.chosen)){b.dataset.fileCursor='true';b.tabIndex=0;}else b.tabIndex=-1;
     b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;b.append(box(entry));COLUMNS.forEach(([column,basis],i)=>b.append(cell(texts[i],basis,column)));list.append(b);
     b.addEventListener('contextmenu',e=>context(e,entry));
     b.addEventListener('keydown',e=>{if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')context(e,entry);});
-    if(tree){
-     b.draggable=true;b.addEventListener('dragstart',e=>{if(!available()||p.busy){e.preventDefault();return;}dragged=entry;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reframed-row','1');});
+    if(entry.directory){b.dataset.fileDirectory=entry.directory;dropTarget(b,entry.directory);}
+    if(tree&&!fixed(entry)){
+     b.draggable=true;b.addEventListener('dragstart',e=>{if(!available()||p.busy){e.preventDefault();return;}dragged=picked(entry.id)?targets():[entry];if(dragged.some(fixed)){dragged=null;e.preventDefault();return;}e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('application/x-reframed-row','1');});
      b.addEventListener('dragend',()=>{dragged=null;});
-     if(entry.directory){b.dataset.fileDirectory=entry.directory;dropTarget(b,entry.directory);}
     }
     const extra=!entry.directory&&details?.(entry,b,selected&&p.expanded===entry.id);
     if(extra){extra.dataset.localFilesDetails='true';list.append(extra);}
@@ -544,11 +665,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    // The lists keep their place and show the chosen row; again two frames later, once a phone layout has resized the rows.
    // A reopened window's place (scrollTo) is applied again each frame until the list is tall enough to hold it: a phone
    // layout sizes the rows only once it has laid out the game area, which at a start can take longer.
-   const put=()=>{folders.scrollTop=foldersTop;list.scrollTop=listTop;const shown=list.querySelector('[aria-selected=true],[aria-pressed=true]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
+   const put=()=>{folders.scrollTop=foldersTop;list.scrollTop=listTop;const shown=list.querySelector('[data-file-cursor]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
    const again=()=>{if(!alive()||drawn!==p.drawn)return;put();if(p.scrollTo&&Math.abs(list.scrollTop-listTop)>1&&Date.now()<p.scrollTo.until)view.requestAnimationFrame(again);else p.scrollTo=null;};
    put();view.requestAnimationFrame(()=>view.requestAnimationFrame(again));
    if(focusFolders)folders.querySelector('[aria-selected=true]')?.focus({preventScroll:true});else if(focusFiles)focusList();
-   const first=list.querySelector('[data-local-files-row]');if(first&&!p.chosen)first.tabIndex=0;
+   const first=list.querySelector('[data-local-files-row]');if(first&&!p.chosen&&!cursor)first.tabIndex=0;
    enable();
   }
   hooks=session({p,t,i18n,doc,view,node,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress});

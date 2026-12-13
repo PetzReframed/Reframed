@@ -391,7 +391,7 @@ Node (`node --test tests/<file>`):
 | File | Cases | What they establish |
 | --- | --- | --- |
 | `browser-local-pet-files.test.mjs` | 6 | A pet file says by its bytes which game wrote it: Petz 5 (the rehoming reader), Petz 3 or Petz 4 (one format; a pregnant cat and a mother with her dependent newborn and its picture read too), Petz II, a Catz 1.0 INI, a Dogz 1.0 `dogz.ini` and its `saved.lnz` (colours, not a pet alone); bitmaps, sounds, programs, text and other INI files are not pets. Every truncation of a Petz 3/4 or Petz 5 pet, bytes after the pictures, a damaged header checksum, an empty name, a huge count, a Petz II file of another size or with a bad checksum and an INI with the game's section that names no pet are refused with the reader's reason and the game (`pet-damaged`), never thrown otherwise; a `.pet` no game wrote (an unknown version mark, or too short) is refused (`pet-unknown`), never guessed. The animal comes from the breed file's folder (the pig and the bunny also as `Pig.dog` and `Bunny.cat`). The game's side lists the files of Adopted Petz over the real virtual filesystem, links a file to a roster pet only by the pet's name and saved GUID (a copy of an older pet is not linked), reads a file only by its name in the folder (never a path), and deletes only a pet of this game, with the removal's refusals as the window's codes. |
-| `browser-local-files.test.mjs` | +1 assertion block | Petz is the first folder: external, not this store's nor its backup's, no check boxes, its key refused by the switched-off list. |
+| `browser-local-files.test.mjs` | +1 assertion block | Petz uses separate pet storage and backup. Its checkbox keys are accepted in the switched-off list. |
 | `browser-local-files-menu.test.mjs` | 5 | File > Import From leaves the File menu wherever Local Files can be opened and stays (with its six rows) where it is hidden, disabled or has no window; each game's import has its row's keys (`menu.file.import_from.<row>`, its command, and `toolbar.import_pet` for Petz 5); Delete keeps `menu.options.cheat_options.delete_pet`. |
 | `native-import-any-petz.test.mjs` | 14 | A row sent with its file already chosen runs without dialog 168 (see [Import From](../petz/testing/adoption-and-pet-files.md#import-from)). |
 | `browser-cheat-neglect-panel.test.mjs` | 6 | Cheat Options has no Delete pet... any more. |
@@ -404,7 +404,7 @@ A fresh profile adopts two cats (the first put away, the second out), then:
 
 1. The File menu has no Import From. The window opens on Petz: the put-away cat's row
    ("<name> the Calico", Cat, its size, In the Case) and the out cat's ("... the
-   Siamese", Out in the game), the file name as tooltip, no check box, one line each,
+   Siamese", Out in the game), the file name as tooltip, a switch for each pet, one line each,
    the column headed Where; the window has one size in Petz, Skinz, Music and
    Playscenes alike.
 2. A Petz II cat added while a cat is out: the game's "Put Petz Away" message lies

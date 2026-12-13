@@ -1133,12 +1133,14 @@ page in Edge. No run of that check with this window, and no phone run, is record
 
 ## Hex Options
 
-Use **Options > Hex Options** for the palette, drawing and breeding settings
-of custom breeds and petz. These are the defaults for all breeds. Only **Enable Palette Swaps** starts checked.
+Use **Options > Hex Options** for shared palette defaults and the breeding
+rule. Only **Enable Palette Swaps** starts checked.
 
-Open **File > File Manager > Petz** and expand a loaded pet to override any
-of the five appearance settings. Each choice can return to inheritance
-independently. These settings are saved immediately for the pet's
+Open **File > File Manager > Petz** and click a pet's name to override
+any of the three palette settings or switch on textured irises and
+transparency. These two effects are off for new pets. When loading older
+settings, the game copies the previous drawing choices to existing adopted
+pets and keeps explicit overrides. Changes are saved immediately for the pet's
 [saved identifier](../../../web/petz/browser-hex-pets.js) in this browser.
 Renaming the pet preserves them. Another pet with the same name has its
 own settings. The eyelid gene rule always applies to all pets.
@@ -1156,8 +1158,8 @@ own settings. The eyelid gene rule always applies to all pets.
   colors 45 and 115. It also affects existing carriers. Switching it off
   restores the normal interpretation without rewriting saved genes.
 
-Changes apply immediately. OK, the caption X and Escape keep them. Cancel
-restores the values from when the window opened, including when a change
+In Hex Options, changes apply immediately. OK, the caption X and Escape keep them.
+Cancel restores the values from when the window opened, including when a change
 is still reaching the worker. Help opens the
 [Hex Options page](../../../web/content/help/hex-options.md).
 

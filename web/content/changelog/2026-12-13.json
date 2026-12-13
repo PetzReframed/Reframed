@@ -2,7 +2,11 @@
   "changes": [
     {
       "type": "add",
-      "message": "Use Options > Hex Options to choose pet palettes, show textured irises, make color 253 transparent and switch eyelid gene colors. In File > File Manager > Petz, expand a pet to choose its own palette, iris textures and transparency. Each appearance setting can follow the global choice or use a separate value."
+      "message": "Open File Manager > Textures to add separate BMP textures for hexed Petz and breeds. Keep the original filenames and reload the game to use them."
+    },
+    {
+      "type": "add",
+      "message": "Set shared palette defaults and eyelid gene colors in Options > Hex Options. Click a pet in File > File Manager > Petz to override its palette or turn on textured irises and transparency for that pet. Existing pets keep their previous settings."
     },
     {
       "type": "add",
@@ -10,11 +14,39 @@
     },
     {
       "type": "add",
-      "message": "Local Files is now File Manager. Organize files in subfolders within each category. Use Back, Forward and Up, right-click for actions, or drag a file into a folder. Ctrl+Shift+N creates a folder."
+      "message": "Local Files is now File Manager. Organize files in subfolders within each category. Use Back, Forward and Up, right-click for actions, or drag files into a folder. Ctrl+Shift+N creates a folder. Ctrl-click or Command-click to select individual rows, Shift-click to select a range, or press Ctrl+A to select all. Move or switch selected items together."
     },
     {
       "type": "add",
-      "message": "Import WAV folders in File Manager > Pet Sounds and choose one for a pet or a cat or dog breed. If a clip is missing, Petz tries the breed’s folder and then the normal game sound."
+      "message": "File Manager groups built-in files under Base Game. Open Hosts > Base Game to choose a room and see its visitors by breed. Where a folder has a checkbox, switch its contents off together and turn it back on to restore your previous choices."
+    },
+    {
+      "type": "add",
+      "message": "Browse recordings by breed under Catz, Dogz, Pigz and Bunnyz in File Manager > Sounds > Base Game. Choose a built-in or imported WAV folder for a pet or breed. For missing clips, Petz tries the breed’s folder and then the normal game sound."
+    },
+    {
+      "type": "fix",
+      "message": "The Carrying Case’s pet list arrows follow your button colors, while pet icons keep their original colors."
+    },
+    {
+      "type": "add",
+      "message": "Right-click a Picture Gallery thumbnail or an open picture for actions. Choose Copy Picture or press Ctrl+C to copy the full-size picture to the clipboard."
+    },
+    {
+      "type": "add",
+      "message": "In File Manager > Petz, untick a pet or folder and reload to keep those pets out of play without deleting their saves. Tick and reload to bring them back."
+    },
+    {
+      "type": "add",
+      "message": "Choose a palette for each toy or garment in File Manager. Click its name under Toyz or Clothes to change its colors."
+    },
+    {
+      "type": "add",
+      "message": "Upload or drop whole folders and ZIP, 7z, RAR or TAR archives in File Manager. Each category keeps its own subfolders. Open Sounds first to import sets of WAV recordings."
+    },
+    {
+      "type": "add",
+      "message": "Import a hexed pet with its ptzfiles sound list, recordings and coat textures in one folder or archive. File Manager now reads game ADPCM recordings and BMPs with short color tables."
     }
   ]
 }

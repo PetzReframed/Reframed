@@ -222,9 +222,11 @@ export function drawNativeBallzKernelLoop(K,h){
  const get=o=>{if(life.freed)S.access();return sd.getInt32(o,true);};
  const put=(o,v)=>{if(life.freed)S.access();if(slots.size!==0&&slots.has(o))memory.writePointer(stack,o,v);else sd.setInt32(o,v,true);};
  // Coordinator record offsets: offset +1c, point +2c, pen +40, rect +60, flags +94.
+ const parts=world.nativePetPalettes?.parts;
  let effect=false,headStarted=false,headCount=0;
  for(let position=0;position<total;position++){
   const index=zOrder(K)[position];let model=zModel(K);
+  if(parts)world.global662cd8=parts.balls[index]??parts.base;
   const category=I(K,C,model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
   if(head){headCount++;
    if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,1);}
@@ -269,7 +271,11 @@ function lines(K,h,index){
   if(S.life.freed)S.access();
   if(S.data.getUint8(0x94+id))continue;
   if(B(K,C,model,row+0x24)&&(!zByte(K,C,0x9014+I(K,C,model,row))||!zByte(K,C,0x9014+I(K,C,model,row+4))))continue;
-  line(K,h,id);if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
+  const parts=world.nativePetPalettes?.parts;
+  if(parts)world.global662cd8=parts.lines[id]??parts.base;
+  line(K,h,id);
+  if(parts)world.global662cd8=parts.balls[index]??parts.base;
+  if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
  }
 }
 // 45a570: the line pen at +4 of its own 64 automatic bytes (pointer +10 at +14).
