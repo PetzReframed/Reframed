@@ -118,7 +118,9 @@ jobs:
           tests.petz.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
           tests.petz.test_mods_config.ModsConfigTests.test_engine_recovery_checker_opens_without_original_game_assets
       - name: Install Chromium
-        run: python -m playwright install --with-deps --only-shell chromium
+        # The hosted Ubuntu runner has the Chromium runtime libraries. This
+        # fixture needs no extra fonts or refresh of third-party apt feeds.
+        run: python -m playwright install --only-shell chromium
       - name: Check recovery after a game update
         run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
   pack-room:
