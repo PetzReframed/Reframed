@@ -122,9 +122,8 @@ export function createNativeWeatherDormancy(world, {enabled = true} = {}) {
     // A weather particle parked or falling (for hooks outside the weather
     // modules): its pet, kind, character and basket answers are 0 (its table's
     // class) and its +68 is its byte +1c8, read here without its record.
-    // Undefined sends an ordinary actor through its virtual. Zero is an
-    // available particle. Look up the view once and read the flag live.
-    particleFlag: actor => on ? view(actor)?.getUint8(0x1c8) : undefined,
+    particle: actor => on && (parked.has(actor) || falling.has(actor)),
+    unavailableByte: actor => view(actor).getUint8(0x1c8) !== 0,
     // Physics collision collection (4a9ac0) passes a weather particle by: it
     // reads its ordinal, speed and adjective 0 (4 or 5) and links and unlinks
     // a Case reference that never selects it.

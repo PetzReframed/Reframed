@@ -219,11 +219,11 @@ test('candidate and frame queries read live weather flags and respect the scene 
   assert.equal(draw(),actor);
   delete world.isNativeSceneActorUnavailable;
   weather.setEnabled(false);
-  assert.equal(weather.particleFlag(actor),undefined);
+  assert.equal(weather.particle(actor),false);
   weather.setEnabled(true);
-  assert.equal(weather.particleFlag(actor),255);
+  assert.equal(weather.unavailableByte(actor),true);
   weather.forget(actor);
-  assert.equal(weather.particleFlag(actor),undefined);
+  assert.equal(weather.particle(actor),false);
  }
  frames.destroyPredicate(visible);
 });

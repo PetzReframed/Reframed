@@ -127,15 +127,15 @@ export function createNativeSceneCandidateQuery(world){
   let dormancy;
   if(!keep)dormancy=world.nativeWeatherDormancy;
   else{if(filterDormancy===UNREAD)filterDormancy=world.nativeWeatherDormancy;dormancy=filterDormancy;}
-  const flag=dormancy?.particleFlag(actor);
-  if(flag!==undefined){if(flag)return null;}
+  const particle=dormancy!==undefined&&dormancy.particle(actor);
+  if(particle){if(dormancy.unavailableByte(actor))return null;}
   else if(nil(actor)||(Number(actorVirtual(actor,0x68))&255))return null;
   //predicate table is reloaded AFTER the actor unavailable callback.
   let mode,next;
   if(keep&&filterFor===filter&&filterMark===foreign){if(filterMode===null)filterMode=filterMode12(filter);mode=filterMode;next=filterTable;}
   else{mode=filterMode12(filter);next=filter.field0;if(keep){filterFor=filter;filterMark=foreign;filterTable=next;filterMode=mode;filterDormancy=UNREAD;}}
   const invert=mode===2,address=next?.address;
-  const result=flag!==undefined&&answered(address)?0:address===0x5a76e0?actorVirtual(actor,0x10):address===0x5a799c?actorVirtual(actor,0x1c):address===0x5b1538?actorVirtual(actor,0xc):address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
+  const result=particle&&answered(address)?0:address===0x5a76e0?actorVirtual(actor,0x10):address===0x5a799c?actorVirtual(actor,0x1c):address===0x5b1538?actorVirtual(actor,0xc):address===0x5b63e4?actorVirtual(actor,0x240):call('invokeNativeSceneCandidatePredicate',filter,next,0x14,actor,0);
   return ((Number(result)&255)!==0)===!invert?actor:null;
  }
  //skip (port addition, Fast weather): a flat walk leaves out the children it

@@ -531,6 +531,76 @@ updates, worker time rose from 7.07 to 7.33 seconds and main-thread time from
 and from 104 to 110 on the main thread. Both changes were withdrawn together.
 The trial cannot separate their effects.
 
+The [surface access replay](https://github.com/PetzReframed/Reframed/actions/runs/49049644035)
+compared `14326507` with `4d57d69f` after withdrawing the mixer and social
+experiment. Gameplay matched. Combined worker time fell from 7.25 to 7.05
+seconds and main-thread time from 7.35 to 7.10 seconds over 120 updates.
+Worker updates over 50 ms fell from 111 to 108. Main-thread updates over
+50 ms rose from 105 to 106. The two worker medians were both about 57 ms,
+still above the 50 ms budget. These times measure a fixed replay. They do
+not measure sustained live tick delivery.
+
+## Live Family Room delivery
+
+The [Family Room comparison](https://github.com/PetzReframed/Reframed/actions/runs/49051741491)
+ran release builds of `e13caa92` and `5f1f5e14` with the same adopted household
+and natural weather. At 20 presentation FPS the worker delivered 19.94 and
+20.00 TPS with two pets, then 19.99 and 20.00 TPS with four. With eight pets
+the results depended on the presentation setting and runtime.
+
+| Runtime | FPS | Baseline TPS | Candidate TPS | Baseline late updates | Candidate late updates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Worker | 20 | 19.99 | 19.80 | 5.65% | 11.38% |
+| Worker | 40 | 18.42 | 19.33 | 45.60% | 23.77% |
+| Worker | 60 | 19.32 | 19.68 | 21.43% | 24.19% |
+| Main thread | 20 | 20.09 | 19.48 | 7.32% | 35.20% |
+
+At 20 FPS the worker's 95th percentile update rose from 51.4 to 57.8 ms.
+The [main-thread repeat](https://github.com/PetzReframed/Reframed/actions/runs/49053331379)
+put the two candidate runs between two baseline runs at 20 FPS with eight pets.
+
+| Run | TPS | Median update (ms) | 95th percentile (ms) | Actors |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 18.79 | 47.7 | 64.9 | 114 |
+| Candidate | 18.21 | 49.6 | 66.5 | 118 |
+| Candidate | 18.05 | 50.3 | 71.3 | 124 |
+| Baseline | 17.96 | 51.7 | 71.5 | 121 |
+
+Both candidate rates fall within the baseline range. Actor counts also
+varied during live play. These runs establish neither a consistent change
+in delivery nor sustained 20 TPS with eight pets.
+
+## Weather particle queries
+
+A trial combined the [weather particle](../../../web/petz/native-weather-dormancy.js)
+membership and availability checks in one lookup. Ordinary actors still took
+their virtual calls. Inverted queries included available particles and the
+[frame filter](../../../web/petz/native-world-frame-output.js) still respected
+custom scene availability checks.
+
+A focused count with eight pet records and 320 active weather records took
+23.7 ms for 500 searches before the change and 18.3 ms afterwards. Inverted
+searches took 24.6 and 19.5 ms. The live Back Yard measurements below use
+eight pets and forced daytime rain with a 20 FPS presentation target.
+Both comparisons start at `c47fb440`. Only the browser check changed between
+the two candidate builds.
+
+| Run | Worker TPS | Main thread TPS |
+| --- | ---: | ---: |
+| [First comparison](https://github.com/PetzReframed/Reframed/actions/runs/49060369159) | 14.78 → 13.78 | 17.20 → 17.45 |
+| [Repeat](https://github.com/PetzReframed/Reframed/actions/runs/49062396730) | 10.67 → 11.32 | 10.07 → 10.67 |
+
+The first comparison recorded both live runs before a separate Snow Globe
+pickup check failed. The repeat followed the same Globe's current bounds
+on each pickup attempt. That one-pet check delivered 20.00 TPS before the
+shake, 19.72 during snowfall and 20.02 after the last particle cleared.
+The eight-pet rain runs varied more between runs than between builds.
+The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49064670717)
+matched gameplay but took longer in both runtimes. For 120 updates the
+worker rose from 7.70 to 7.82 seconds and the main thread from 7.60 to
+7.86 seconds. Both candidate medians exceeded both baseline medians for
+each runtime. The lookup change was withdrawn.
+
 ## The gates of every change
 
 Every change on this page left the whole-game gates unchanged: virtual-time start-up at 60 updates in both runtimes
