@@ -115,6 +115,30 @@ async function fixture(){
  const sounds=createBrowserPetSounds({folders,pets:{[browserHexActorKey(actor)]:'personal'},breeds:{'catz/custom.cat':'breed'}});
  return {heap,actor,guid,sounds,folders};
 }
+test('an assigned action list maps a breed request to the imported WAV and falls back on missing rows',async()=>{
+ const {actor,heap,folders}=await fixture();
+ const list=new File(['Sounds root path=ptzfiles\\cat\r\ncustom\\missing.wav\r\ncustom\\voice.WAV\r\n'],'customsnd.txt');
+ const pack=await prepareBrowserPetSoundFolder('custom',[list,recording('voice.wav',7)]);
+ const clips=readBrowserPetSoundFolder(pack.bytes);
+ for(const c of clips)c.sha256=createHash('sha256').update(c.bytes).digest('hex');
+ const key=browserHexActorKey(actor),breed=actor.execution.field0.module.container;
+ const sounds=createBrowserPetSounds({folders:[...folders,{id:pack.name,clips}],pets:{[key]:pack.name},breeds:{[breed]:'breed'}});
+ const source={value:'\\ptzfiles\\cat\\breed\\sounds\\call.wav'};
+ const played=[],world={...heap.hostServices,nativePetSounds:sounds,getSoundShlGlobals:()=>({flag2b:0,flag2e:1}),
+  getSoundName:()=>source,getNativeSoundPlaybackFxScratch:(_actor,n)=>new Uint8Array(n),getNativeSoundWaveStackBytes:n=>new Uint8Array(n),
+  playCachedSound:()=>[0,0,0,0,0],isSoundHandleValid:()=>false,
+  playNativeWaveMixer42f840(_mixer,out,wave){played.push(heap.bytes(wave.field118)[0]);return out;}
+ };
+ const api=createNativeSoundPlayback(actor,world);
+ const play=row=>api.play(Array(5),row,{field8:90,fieldc:0,field10:0,flag14:0},7);
+ play(1);play(0);
+ assert.deepEqual(played,[7,2]);
+ sounds.assign({pets:{},breeds:{[breed]:pack.name}});
+ play(1);
+ assert.deepEqual(played,[7,2,7]);
+ assert.equal(sounds.resolve(actor,source.value,2),null);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
 test('live and worker sound settings follow renames and drop deleted folders',async()=>{
  const {actor}=await fixture(),world={},values=new Map(),storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
  const {name,folder,bytes}=await prepareBrowserPetSoundFolder('Voices',[recording('call.wav')]);

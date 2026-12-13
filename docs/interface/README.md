@@ -18,6 +18,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 
 | Bug | Summary |
 | --- | --- |
+| [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md) | A breed could use different filenames for the same actions. |
 | [Room sounds could stop the game](bugs/port/custom-sounds-on-room-objects.md) | Custom pet sound lookup could read outside a room object's storage. |
 | [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md) | File Manager replaced the folder button between clicks. |
 | [A Repeat mode change reached only one of two Music Boxes](bugs/port/repeat-mode-reached-only-one-music-box.md) | Only the box whose window was open followed a Repeat change. |

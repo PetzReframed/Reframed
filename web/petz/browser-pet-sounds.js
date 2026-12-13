@@ -48,7 +48,7 @@ function soundList(data){
  const root=header?.match(/^Sounds root path=(ptzfiles\\(?:cat|dog))$/i)?.[1];
  if(!root||!/^[\w +\-]{1,80}$/.test(folder)||!name||!/^[\w +\-]{0,80}snd\.txt$/i.test(name)||
     !rows.length||rows.length>limits.clips||rows.some(row=>row.length>180||!/^(?:[\w +\-]+\\)*[\w +.\-]+\.wav$/i.test(row)))throw new LocalFileError('wave-damaged');
- return {path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
+ return {rows,path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
 }
 export async function prepareBrowserPetSoundFolder(name,files){
  if(!name||/[\\/]/.test(name))throw new LocalFileError('name');
@@ -190,8 +190,13 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
    if(key!==name.toLowerCase()||bank.has(key)||typeof sha256!=='string'||!/^[a-f0-9]{64}$/.test(sha256))throw TypeError('Invalid or duplicate pet sound.');
    bank.set(key,{bytes:bytes.slice(),name:{value:'\\ptzfiles\\cat\\custom\\'+sha256+'.wav'}});
   }
-  if(bank.size)banks.set(id,bank);
-  if(clips.list)lists.set(clips.list.path,{bank,bytes:clips.list.bytes});
+  if(clips.list){
+   // Assigned pets can request the same action under a different breed's
+   // filename. Resolve list rows once and leave missing clips to fallback.
+   const events=clips.list.rows.map(path=>bank.get(path.slice(path.lastIndexOf('\\')+1).toLowerCase()));
+   banks.set(id,{get:(file,row)=>row===undefined?bank.get(file):events[row]});
+   lists.set(clips.list.path,{bank,bytes:clips.list.bytes});
+  }else if(bank.size)banks.set(id,bank);
  }
  if(!banks.size)return undefined;
  const byBreed=new Map();

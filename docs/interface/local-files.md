@@ -19,7 +19,7 @@ list so the controls at the bottom remain accessible.
 2. Keep game actions on their own rows. Check pet appearance and palette
    selection, Case colors, Pop Box choices, photos and books after moving
    files and reopening the window.
-3. Add sound folders for Petz. Match each requested recording by filename,
+3. Add sound folders for Petz. Match listed recordings by action and loose WAVs by filename,
    trying the pet, then the breed, then the game's normal lookup. Check missing
    clips, invalid imports and assignment changes while the game runs.
 4. Verify the assembled interface at desktop and phone sizes. Repeat with a
@@ -517,8 +517,7 @@ the whole set. Use the play button beside an imported or Base Game recording
 to hear it without assigning a sound folder. Press it again to stop.
 Opening another recording or leaving the folder also stops playback.
 
-Name each clip like the recording
-it replaces. Import strips extra WAV chunks and converts mono 22,050 Hz
+For a folder of loose WAVs, name each clip like the recording it replaces. Import strips extra WAV chunks and converts mono 22,050 Hz
 Microsoft and IMA ADPCM recordings to 16-bit PCM. A clip can
 take up to 256 KB. Each folder can hold 1,024 clips. The library can hold 16
 sound folders and 16 MB of packed sound data.
@@ -532,8 +531,10 @@ use its action order automatically.
 
 Select a pet under **Petz** or open a breed row under **Breeds: Catz** or
 **Breeds: Dogz** and choose **Sound Folder**. Pet assignments follow the
-saved pet identifier. The mixer looks up each imported filename separately, so a folder
-can replace just one sound. It tries the pet assignment, the breed assignment, the pet's named pack
+saved pet identifier. A folder with a sound list matches the action by its
+position in that list, even when the breed uses a different filename.
+A folder of loose WAVs matches by filename. Either kind of folder can replace
+just one sound. It tries the pet assignment, the breed assignment, the pet's named pack
 and finally the normal game recording. Music Box songs remain in Songz.
 
 The [sound folder reader](../../web/petz/browser-pet-sounds.js) checks a
@@ -917,6 +918,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.
