@@ -32,7 +32,7 @@ const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
 export function createNativePetSocialAwareness(world) {
-  let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache;
+  let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache, relativePoints, targetTypes;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
@@ -119,11 +119,11 @@ export function createNativePetSocialAwareness(world) {
     const s = state(actor);
     if(world.invokeNativePetSocialVirtual===undefined){
       if(slot===0x18c)return createNativePetSocialObjects(world).actorVirtual(actor,captured,slot,...args);
-      if(slot===0x260||slot===0x270)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args);
-      if(slot===0x10)return createNativeGoalTargetTypes(world).invoke(actor,captured,slot,...args); //hovered toy, prop or held pet: IsPet 4cfdb0/4b2670
+      if(slot===0x260||slot===0x270)return (targetTypes ??= createNativeGoalTargetTypes(world)).invoke(actor,captured,slot,...args);
+      if(slot===0x10)return (targetTypes ??= createNativeGoalTargetTypes(world)).invoke(actor,captured,slot,...args); //hovered toy, prop or held pet: IsPet 4cfdb0/4b2670
       if(known(captured)){
         if(slot===0x35c)return createNativePetTargetGate(world).invoke(actor,captured,slot,...args);
-        if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
+        if(slot===0x318)return (relativePoints ??= createNativePetRelativePoint(world)).relativePoint(actor,...args);
         if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,captured,slot,...args);
       }
     }

@@ -16,7 +16,19 @@ export function nativeSoundCacheStorage(globals){
  for(let i=0;i<80;i++){
   const offset=i*0x15c+8;views.pointers.add(offset+0x120);
   const slot=views.record(offset,0x154);
-  Object.defineProperty(slot,'field0',{get(){const bytes=heap.bytes(raw);let name='';for(let n=0;n<0x120;n++){const ch=bytes[offset+n];if(!ch)return name;name+=String.fromCharCode(ch);}throw Error('Native sound cache storage requires terminated slot name.');}});
+  // Mixer writes can replace a name through another view. Reuse the decoded
+  // string only while every byte, including the terminator, still agrees.
+  let name='';
+  Object.defineProperty(slot,'field0',{get(){
+   const bytes=heap.bytes(raw);
+   let n=0;
+   while(n<name.length&&bytes[offset+n]===name.charCodeAt(n))n++;
+   if(n===name.length&&bytes[offset+n]===0)return name;
+   while(n<0x120&&bytes[offset+n]!==0)n++;
+   if(n===0x120)throw Error('Native sound cache storage requires terminated slot name.');
+   name=String.fromCharCode(...bytes.subarray(offset,offset+n));
+   return name;
+  }});
   Object.defineProperty(slot,'handle',{value:nativeStackWords(heap.bytes(raw,offset+0x138,20))});slots.push(slot);
  }
  caches.set(raw,slots);return {get count(){return globals.field65b390;},slots};

@@ -702,7 +702,16 @@ CPU times, which the page cannot read). No exact port change was found for it.
 - **Neutral-graph transition search:** cells are read through the word view's span, 2.4 times faster. It caused
   one-off 40 to 90 ms updates after admission.
 - **Sound cache:** a slot's name is read once per compare instead of rebuilt for every byte; the shared source name
-  stays live per byte.
+  stays live per byte. The mixer now also keeps each decoded slot name until
+  a byte or the terminating NUL changes. A scan of 32,000 reads across 80 slots
+  took about 5 ms instead of 20 ms in an isolated Node test, including a variant
+  with one name byte changed per scan. Both variants checked the same sum.
+- **Relative points:** each [relative point dispatcher](../../../web/petz/native-pet-relative-point.js)
+  reuses its social and frame lookups while reading the current actor, target
+  and frame. For 3,000 ordinary targets in groups of 100, a Node test using
+  signed frame midpoints took 1.13 ms against 4.14 ms. Recreating the dispatcher
+  for each target took about 5 ms either way. These timings cover the routines
+  alone.
 - **Wave conversion:** non-overlapping ranges are copied in one call.
 - **Stack words:** cached views skip the repeated checks while the heap's methods are its own.
 - **Sprite copy helpers** are module-level: `copy` deopts went from 106 to 63 per 150 updates. Two sprite-copy
