@@ -511,7 +511,9 @@ same action. The list shows names and sizes without copying the audio into
 the player's files.
 
 Open **Sounds** and choose **Upload Folder...**, upload an archive or drop folders on that category.
-Each folder with WAV files becomes its own set. Name each clip like the recording
+Each folder with WAV files becomes its own set. Double-click the set or press
+Enter to browse the recordings. Rename, move, download and delete apply to
+the whole set. Name each clip like the recording
 it replaces. Import strips extra WAV chunks and converts mono 22,050 Hz
 Microsoft and IMA ADPCM recordings to 16-bit PCM. A clip can
 take up to 256 KB. Each folder can hold 1,024 clips. The library can hold 16
@@ -911,4 +913,6 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
+- [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

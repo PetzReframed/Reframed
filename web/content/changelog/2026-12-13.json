@@ -47,6 +47,14 @@
     {
       "type": "add",
       "message": "Import a hexed pet with its ptzfiles sound list, recordings and coat textures in one folder or archive. File Manager now reads game ADPCM recordings and BMPs with short color tables."
+    },
+    {
+      "type": "fix",
+      "message": "Room sounds no longer stop the game when a pet uses custom recordings."
+    },
+    {
+      "type": "fix",
+      "message": "Double-click folders more reliably in File Manager. Open an imported sound folder to see its individual WAV files."
     }
   ]
 }

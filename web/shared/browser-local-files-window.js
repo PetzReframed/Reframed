@@ -642,7 +642,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
       }
       enable();return;
      }
-     if(details&&!destination&&!p.busy&&p.ticking!==entry.id)p.expanded=p.expanded===entry.id?null:entry.id;
+     if(destination)p.expanded=null;
+     else if(details&&!p.busy&&p.ticking!==entry.id)p.expanded=p.expanded===entry.id?null:entry.id;
      if(p.question?.kind==='delete')p.question=null;p.renaming=null;
      render();const boxed=p.ticking===entry.id;p.ticking=null;
      if(!p.busy&&!destination)hooks.pressed?.(entry,{boxed,twice});
