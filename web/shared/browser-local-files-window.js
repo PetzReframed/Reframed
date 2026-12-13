@@ -349,7 +349,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   function result(kind,name,text,fields={}){p.results.push({kind,name,text,...fields});if(p.results.length>64)p.results.shift();}
   const refusedLine=(name,reason)=>{result('refused',name,t('localFiles.result.refused',{name,reason:refusal(reason,t)}),{code:typeof reason?.code==='string'?reason.code:'other'});if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}};
   async function add(files,directory=null){
-   if(p.root||p.subfolder)navigate(p.folder);
+   if(p.root)navigate(p.folder);
+   const start=p.folder,inside=p.subfolder;
    p.adding=true;try{await run(async()=>{
     p.results=[];const taken=files.slice(0,LOCAL_FILES_AT_ONCE),conflicts=[];hooks.addBegin?.();
     if(directory){
@@ -371,7 +372,14 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     if(files.length>taken.length)result('refused','',t('localFiles.result.tooMany',{count:taken.length}),{code:'too-many'});
     if(conflicts.length)p.next={kind:'replace',conflicts};
     return'';
-   });}finally{p.adding=false;}
+   },inside?()=>{
+    // An import can switch categories. Use the accepted filenames, including
+    // conversions, and never move a replacement or an unrelated live row.
+    if(p.folder!==start)p.subfolder='';
+    const names=new Set(p.results.filter(r=>r.kind==='added'&&r.folder===start).map(r=>r.name));
+    const keys=hooks.entries(start).map(fileKey).filter(key=>names.has(key));
+    tree.category(start).addFiles(keys,inside);
+   }:null);}finally{p.adding=false;}
    if(alive()&&p.next){p.question=p.next;p.next=null;render();body.scrollTop=Math.max(0,panes.offsetTop-body.offsetTop-8);questionButtons.querySelector('button')?.focus();}
    else if(alive()&&p.results.length&&body.scrollHeight>body.clientHeight)body.scrollTop=Math.max(0,results.offsetTop-body.offsetTop-8);
   }

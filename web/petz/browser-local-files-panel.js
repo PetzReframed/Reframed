@@ -466,7 +466,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).
    count:f=>f.id===VOICE?0:petsFolder(f.id)?petEntries().length:p.rows.filter(r=>r.folder===f.id).length,
    opened:folder=>folder===VOICE?'voice:engine':null, //its one row
-   rowName:entry=>petsFolder(p.folder)?entry.file:entry.name,
+   rowName:entry=>entry.file??entry.name,
    statusColumn:folder=>petsFolder(folder)?'localFiles.column.where':'localFiles.column.status', //a pet's place, not whose it is
    decorate:(row,entry)=>{if(entry.breed)row.dataset.breed=entry.breed.failed?'failed:'+entry.breed.failed.code:'mounted';},
    downloads:folder=>folder!==VOICE,renames:folder=>!petsFolder(folder)&&folder!==VOICE,deletes:folder=>!petsFolder(folder)||petDeletion()};

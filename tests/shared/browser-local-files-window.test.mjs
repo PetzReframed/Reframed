@@ -389,3 +389,24 @@ test('what is pressed or typed in the window stays in it, and closing gives the 
  assert.equal(v.overlay().style.background,'transparent');assert.equal(v.overlay().children.length,1);
  assert.equal(g.panel.close(),true);assert.equal(g.doc.activeElement,before);assert.equal(g.panel.close(),true);
 });
+
+test('imports keep the open subfolder for new matching files and route other types to their category',async()=>{
+ let storage=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>storage,setItem:(_,value)=>{storage=value;}}});
+ const notes=tree.category('notes'),sub=notes.create('','Sorted');
+ tree.category('other').create('','Separate');
+ const g=game({rows:ROWS(),hooks:adding,options:{tree}}),v=g.view;
+ await g.panel.open();
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');assert.deepEqual(v.names(),[]);
+ v.upload([file('one.txt'),file('bad.txt'),file('two.txt')]);await localFilesIdle(v);
+ assert.deepEqual(v.names(),['one.txt','two.txt']);
+ assert.equal(notes.folder('bad.txt'),'');
+ assert.equal(notes.folder('one.txt'),sub);
+ v.dialog().fire('drop',{dataTransfer:{types:['Files'],files:[file('extra.txt')]}});
+ await localFilesIdle(v);assert.equal(notes.folder('extra.txt'),sub);
+ v.folder('other').click();v.row('Separate').click();key(v.row('Separate'),'Enter');assert.deepEqual(v.names(),[]);
+ v.upload([file('auto.txt')]);await localFilesIdle(v);
+ assert.equal(notes.folder('auto.txt'),'');assert.ok(v.names().includes('auto.txt'));
+ assert.equal(tree.category('other').folder('auto.txt'),'');
+ g.panel.close();
+});

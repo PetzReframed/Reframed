@@ -110,6 +110,15 @@ export function createFileManagerFolders({storage,game}){
     commit({...data,folders:data.folders.filter(row=>row.id!==id)});
    },
    folder,assign,
+   // A batch of new files takes one settings write. Existing placements
+   // belong to the earlier file, even when an import overlays a game file.
+   addFiles(names,id){
+    const additions=[];
+    for(const name of new Set(names))if(!folder(name))additions.push([name,id]);
+    if(!additions.length)return;
+    requireFolder(id);
+    commit({...data,files:data.files.concat(additions)});
+   },
    removeFile:file=>assign(file,''),
    renameFile(file,next){
     checkKey(file);checkKey(next);

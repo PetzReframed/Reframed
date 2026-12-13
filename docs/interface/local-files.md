@@ -99,7 +99,9 @@ Enter to open it. Use the address bar to go to an ancestor, or use Alt+Left,
 Alt+Right and Alt+Up for Back, Forward and Up. F5 refreshes the listing.
 Right-click a row or press Shift+F10 for its actions. Ctrl+Shift+N makes a new
 folder within a category. Drag items onto a folder or use Move To. Only empty
-folders can be deleted.
+folders can be deleted. Uploading or dropping files while a subfolder is open
+puts new files of that category there. Files of another type still go to their
+own category and replacements keep their existing location.
 
 Folders are an index in each game's settings. Moving a file between subfolders
 does not change its game path, switch it off or allow two files with the same
