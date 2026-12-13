@@ -96,13 +96,18 @@ def run(browser,origin,runtime,out,served):
             rows=[r for r in state()['toys'] if r['inArea'] and r['module']=='Toyz/Snow Globe.toy']
             assert len(rows)==1,rows
             return rows[0]
-        def pickup():
-            l,t,r,b=globe()['rect']
+        def pickup(token):
+            # A pet can move the Globe between attempts in a populated room.
             for fx,fy in [(.5,.5),(.4,.7),(.6,.7),(.3,.5),(.7,.5),(.5,.8),(.5,.3)]:
+                toy=globe()
+                assert toy['token']==token,toy
+                l,t,r,b=toy['rect']
                 move(l+(r-l)*fx,t+(b-t)*fy);page.mouse.down();wait(3)
-                if globe()['held']:return
+                held=globe()
+                assert held['token']==token,held
+                if held['held']:return
                 page.mouse.up();wait(3)
-            raise AssertionError('Could not pick up the same Globe')
+            raise AssertionError({'pickup':globe(),'wanted':token})
         def phase(label,updates,seconds,require_snow=False):
             autosave_before=autosave_snapshot(page)
             begin=sample(label+'-start');end=begin;deadline=time.monotonic()+seconds
@@ -138,7 +143,7 @@ def run(browser,origin,runtime,out,served):
         move(*case['cells'][cells[0]]);page.mouse.down();wait(3);assert globe()['held']
         move(850,420);page.mouse.up();wait(10)
         assert not globe()['held'] and not state()['particles']
-        pickup();move(500,180);assert globe()['held']
+        pickup(globe()['token']);move(500,180);assert globe()['held']
         # Bounded real-input shake; all reached random decisions remain native.
         shake_started=time.monotonic()
         for attempt in range(16):
@@ -155,8 +160,7 @@ def run(browser,origin,runtime,out,served):
         remembered=native(page,"""async(R,C,G)=>{const{nativeFamilyRoomToyKind}=await import('/petz/native-family-room-toy-construction.js');const{manager:m,heap:h}=R.owners;const rows=m.actors.slice(0,m.actorCount).filter(a=>a&&nativeFamilyRoomToyKind(a.execution.field0)==='legacyglobe');if(rows.length!==1)throw Error('Expected one Globe');G.__snowPerformanceOwner=rows[0];return h.token(rows[0]);}""")
         page.mouse.up();wait(3)
         active=phase('active-snowfall',125,60,True);check_throughput(baseline,active)
-        assert globe()['token']==remembered
-        pickup()
+        pickup(remembered)
         case=native(page,"R=>{const s=R.owners.world.global66ab54.execution;return[s.field140,s.field144,s.field148,s.field14c];}")
         l,t,r,b=case;move((l+r)/2,(t+b)/2);page.mouse.up();wait(10)
         drain_autosave_before=autosave_snapshot(page)
