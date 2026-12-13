@@ -22,9 +22,9 @@ test('only original cat and dog badge frames use solid pink and blue silhouettes
    const {glyph,ink,pressed}=badges[base+i];
    assert.deepEqual(ink,i<4?[234,153,216]:[173,201,244]);
    assert.equal(pressed,Boolean(i&1));
-   assert.equal(glyph.length,18);
+   assert.equal(glyph.length,17);
    assert.ok(glyph.every(line=>/^[.#]{16}$/.test(line)));
-   assert.equal(glyph,badges[base+(i&2)].glyph);
+   assert.equal(glyph,badges[base+(i&~1)].glyph);
   }
   assert.notDeepEqual(badges[base].glyph,badges[base+2].glyph);
  }
@@ -34,5 +34,5 @@ test('only original cat and dog badge frames use solid pink and blue silhouettes
  const changed=caseBadgeFrames(custom,true,NATIVE_CASE_SKIN_CROPS);
  assert.equal(changed[first],undefined);
  assert.equal(changed[first+8],undefined);
- assert.equal(changed.filter(Boolean).length,14);
+ assert.equal(changed.filter(Boolean).length,12);
 });

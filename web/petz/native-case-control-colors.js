@@ -102,48 +102,6 @@ export function paintCaseCamera(textures,destination,clip,cell,source,base,color
   }
  }finally{textures.unlock(destination);}
 }
-// The two Case rows share the same 16 by 18 silhouettes. Keep the original
-// pink and blue fills independent of text, button face and divider colors.
-const DOG=[
- '.....##..#.#....',
- '.....##.#####...',
- '.....#########..',
- '.....##########.',
- '.....##########.',
- '......##########',
- '......##########',
- '.....###########',
- '##...######.####',
- '##..#######.....',
- '###.########....',
- '#############...',
- '#############...',
- '#############...',
- '.#############..',
- '..#######.####..',
- '..#####.#.####..',
- '....###.##..##..',
-];
-const CAT=[
- '......##....##..',
- '......##...####.',
- '......#########.',
- '.....###########',
- '.....###########',
- '.....###########',
- '.....##########.',
- '..#...########..',
- '.####..######...',
- '######..#####...',
- '######..#####...',
- '##.....######...',
- '###....#######..',
- '.###..#########.',
- '..#############.',
- '..#############.',
- '.....###########',
- '.........#.##...',
-];
 // ButtIconA and ButtIconB each contain normal and pressed frames for
 // female cat, female dog, male cat and male dog, in that order. Identify
 // each stock interior once at skin load so custom badges keep their art.
@@ -162,7 +120,23 @@ export function caseBadgeFrames(bytes,bottomUp,crops){
      hash=(Math.imul(hash,31)+rgb)>>>0;
     }
    }
-   if(hash===STOCK_BADGES[i])badges[first+i]={glyph:i&2?DOG:CAT,ink:i&4?[173,201,244]:[234,153,216],pressed:Boolean(i&1)};
+   if(hash!==STOCK_BADGES[i])continue;
+   if(i&1){
+    const normal=badges[first+i-1];
+    if(normal)badges[first+i]={...normal,pressed:true};
+    continue;
+   }
+   // Red separates both original pet colors from the blue face and its
+   // dark shadow. A 40% coverage cutoff retains the narrow ears and tail.
+   const red=(x,y)=>bytes[54+((bottomUp?599-top-y:top+y)*800+left+x)*3+2];
+   const base=red(3,3),ink=i&4?[173,201,244]:[234,153,216];
+   const cutoff=base+0.4*(ink[0]-base),glyph=[];
+   for(let y=2;y<=18;y++){
+    let line='';
+    for(let x=3;x<=18;x++)line+=red(x,y)>=cutoff?'#':'.';
+    glyph.push(line);
+   }
+   badges[first+i]={glyph,ink,pressed:false};
   }
  }
  return badges;
