@@ -499,7 +499,7 @@ cover live aliases and replacement writers.
 ## Twelve pets in the Back Yard
 
 The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49041047035)
-compared \`e13caa92\` with \`fa201c50\` over the same number of updates. Gameplay
+compared `e13caa92` with `fa201c50` over the same number of updates. Gameplay
 checks agreed. Worker updates over 50 ms fell from 103 to 89 out of 120, and
 main-thread updates from 101 to 79. Worker medians on the branch were 57.46
 and 51.45 ms. Both still exceeded the normal tick interval.
@@ -511,7 +511,14 @@ now passes a value or a source and index to the append step. This removes the
 per-child closure while preserving when the source slot is read. The [gaze
 dispatcher](../../../web/petz/native-frame-point-virtuals.js) also reuses each
 actor's controller while reading the current target and geometry on every call.
-The replay above predates those two changes.
+The [follow-up replay](https://github.com/PetzReframed/Reframed/actions/runs/49043395408)
+compared `fa201c50` with `7aa98266` and matched gameplay. Sampled allocations
+at the candidate walk fell from 50.47 MB to 0.39 MB. Total sampled allocations
+outside the replay observer fell from 427.72 MB to 404.67 MB. The timing
+result is mixed. In this run all 120 updates in each lane exceeded 50 ms on
+both revisions. Combined worker time fell from 10.32 to 10.23 seconds while
+main-thread time rose from 10.04 to 10.17 seconds. Runner variation between
+replays is large. The allocation reduction alone cannot establish a TPS gain.
 
 ## The gates of every change
 
@@ -525,7 +532,7 @@ Node scene bench (Back Yard 143/`8d164397`/592/`8964f5de`, Snow Scene 242/`4c410
 ## Eight pets in the Back Yard
 
 The [paired release replay](https://github.com/PetzReframed/Reframed/actions/runs/49037607691)
-compared \`e13caa92\` with \`87886cc6\` in A–B–B–A order. Each lane replayed 60
+compared `e13caa92` with `87886cc6` in A–B–B–A order. Each lane replayed 60
 updates. The recorded actions, random state, frame checks and save agreed.
 Of 120 updates per revision, the worker exceeded 50 ms on 35 before and 36
 after. The main thread exceeded it on 30 before and 31 after. Worker medians
