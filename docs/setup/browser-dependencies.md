@@ -5,7 +5,7 @@
 The libraries and tools the browser game depends on, each pinned, with its licence and the command that refreshes it; then what the game needs from the browser itself and which browsers are supported.
 
 `fflate.js` is the unmodified browser ES module from the MIT-licensed
-[fflate 0.8.3](https://www.npmjs.com/package/fflate/v/0.8.3) package.
+[fflate 0.8.4](https://www.npmjs.com/package/fflate/v/0.8.4) package.
 Its original license is retained in [fflate.LICENSE](../../web/vendor/fflate.LICENSE).
 The package is pinned in [package.json](../../package.json), with its registry
 integrity recorded in [package-lock.json](../../package-lock.json).
@@ -163,7 +163,7 @@ instrument set is shipped or needed to serve or play the game: a prepared Family
 ## Production JavaScript bundling
 
 [esbuild 0.28.2](https://github.com/evanw/esbuild/tree/v0.28.2) and
-[Acorn 8.19.0](https://www.npmjs.com/package/acorn/v/8.19.0) are locked MIT
+[Acorn 8.19.1](https://www.npmjs.com/package/acorn/v/8.19.1) are locked MIT
 build dependencies. esbuild compiles the page, game worker, voice worker and
 audio worklet into one versioned module inventory; Acorn checks source and
 emitted import expressions so unsupported dynamic project imports fail the
