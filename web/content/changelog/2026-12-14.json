@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "Fixed a crash when leaving the widescreen Petz 4 Circus for another room."
+    },
+    {
+      "type": "fix",
+      "message": "Pets can play recordings from older WAV-only imports when the folder matches a Base Game sound list."
     }
   ]
 }

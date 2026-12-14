@@ -11,7 +11,7 @@ import {createNativeSoundNames} from '../../web/petz/native-sound-names.js';
 import {importGroups} from '../../web/shared/browser-file-import.js';
 import {TEST_PETS} from './test-pets.js';
 import {identifyLocalFile,preparePetFolders} from '../../web/petz/browser-local-files-types.js';
-import {BROWSER_PET_SOUND_KEY,BROWSER_PET_SOUND_LIMITS,createBrowserPetSounds,prepareBrowserPetSoundFolder,readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
+import {BROWSER_PET_SOUND_KEY,BROWSER_PET_SOUND_LIMITS,browserOriginalPetSounds,createBrowserPetSounds,prepareBrowserPetSoundFolder,readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {browserHexActorKey} from '../../web/petz/browser-hex-pets.js';
 import {classifyBrowserSound} from '../../web/petz/browser-sound-routing.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
@@ -73,6 +73,34 @@ test('a legacy pet pack stages textures, loads its named list and uses the origi
  await assert.rejects(prepareBrowserPetSoundFolder(set.set,[bad,recording('call.wav')]),{code:'wave-damaged'});
  pack.bytes[12]=0;
  assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'wave-damaged'});
+});
+
+test('an older WAV-only folder restores a pet voice from the matching stock sound list',async()=>{
+ const moduleRegistry=createNativeResourceModuleRegistry(),voice=clip('CALL',1);
+ const text='Sounds root path=ptzfiles\\cat\r\nac\\sounds\\call.wav\r\nsharedsnd\\all\\common.wav\r\n';
+ const modules=registerNativeResourceModules(moduleRegistry,[{module:{container:'Catz/Alley Cat.cat'},resources:[
+  {metadata:{name:'CALL',type:'WAV',sha256:voice.sha256},bytes:voice.bytes},
+  {metadata:{name:'ACSND',type:'TXT'},bytes:new TextEncoder().encode(text)}
+ ]}]);
+ const {banks:stock}=browserOriginalPetSounds([nativeSoundFolder({modules,moduleRegistry})]);
+ const rows=[{path:['ptzfiles','cat','AC'],file:recording('call.wav',7)}];
+ preparePetFolders(rows);
+ const [group]=importGroups(rows,false);
+ assert.equal(group.set,'AC');
+ const folder={id:group.set+'.pzsound',clips:[clip('call.wav',7)]},ref='\\PTZFILES\\cat\\ac\\acsnd.txt';
+ const sounds=createBrowserPetSounds({folders:[folder],stock});
+ const state={field0:{address:0x5b7e28},field4:0,field2c:new Uint8Array(260),field4b64:{field1414:{field3240:ref}}};
+ const actor={execution:state},world={nativePetSounds:sounds,allocateNativePetConstruction:()=>({}),getShlGlobals:()=>({flag18:false}),
+  updateInitGasGuage:()=>{},globalAlloc:(_,length)=>new Uint8Array(length),globalLock:h=>h,globalUnlock:()=>0,getSoundNameBuffer:()=>({value:''})};
+ assert.ok(sounds.list?.(ref));
+ assert.equal(sounds.list(ref.replace('cat','dog')),undefined);
+ createNativeSoundList(actor,world).load(ref);
+ assert.equal(state.field1c,2);
+ const names=createNativeSoundNames(actor,world);
+ assert.equal(sounds.resolve(actor,names.getSoundName(0).value,0).bytes[44],7);
+ assert.equal(sounds.resolve(actor,names.getSoundName(1).value,1),null);
+ const other=createBrowserPetSounds({folders:[{...folder,id:'other.pzsound'}],stock});
+ assert.equal(other.list?.(ref),undefined);
 });
 
 test('sound folders decode mono game ADPCM and still store canonical PCM',async()=>{

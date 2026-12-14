@@ -84,7 +84,7 @@ export async function prepareFileImport(sources,fileBytes,alive,refuse){
 export function importGroups(rows,sounds){
  const groups=new Map();
  for(const {path,file,archive,folder,soundSet} of rows){
-  const set=soundSet??(sounds&&/\.wav$/i.test(file.name)?path.at(-1)||archive:null);
+  const set=soundSet??(sounds&&/(?:\.wav|snd\.txt)$/i.test(file.name)?path.at(-1)||archive:null);
   const parent=set?path.slice(0,-1):path,key=JSON.stringify([parent,set,folder]);
   if(!groups.has(key))groups.set(key,{path:parent,set,folder,files:[]});
   groups.get(key).files.push(file);

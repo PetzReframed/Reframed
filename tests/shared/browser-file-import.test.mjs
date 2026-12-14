@@ -36,7 +36,10 @@ test('paths accept relative TAR and Windows names and enforce the folder depth',
 test('a sound set keeps its parent and uses the archive name for root recordings',()=>{
  const wav=new File([content],'clip.wav');
  const rows=[{file:wav,archive:'Meows',path:[]},{file:wav,path:['Collection','Barks']}];
+ const list={file:new File([content],'barksnd.txt'),path:['Collection','Barks']};
+ rows.push(list);
  const groups=[...importGroups(rows,true)];
+ assert.deepEqual(groups[1].files,[wav,list.file]);
  assert.deepEqual(groups.map(({path,set})=>[path,set]),[[[],'Meows'],[['Collection'],'Barks']]);
  assert.ok([...importGroups(rows,false)].every(group=>!group.set));
 });

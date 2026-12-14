@@ -346,15 +346,16 @@ export function nativeSoundFolder({moduleRegistry, modules}) {
   const module = modules[0], records = moduleRegistries.get(moduleRegistry).records.get(module);
   const clips = [];
   // The two-letter breed list includes extensions. Bunny also has a legacy BUNNYSND list.
-  let list = "";
+  let list = "", listName = "";
   for (const {resource, bytes} of records.resources.values()) {
     if (resource.type === "WAV") {
       clips.push({name: resource.name + ".wav", size: bytes.length, sha256: resource.sha256, read: () => bytes.slice()});
     } else if (resource.type === "TXT" && /^..SND$/i.test(resource.name)) {
+      listName = resource.name;
       list = new TextDecoder("windows-1252").decode(bytes);
     }
   }
-  return {container: module.container, clips, list};
+  return {container: module.container, clips, list, listName};
 }
 export function retainNativeResourceModule(registry, module) {
   const row = moduleRegistries.get(registry)?.records.get(module);

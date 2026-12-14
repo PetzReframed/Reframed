@@ -529,6 +529,11 @@ It sends BMPs in that directory and beside the pet to **Textures**. Reload
 after import. Pets that name the list in their adult or juvenile definition
 use its action order automatically.
 
+Older imports may have kept the WAVs without the list. If the folder still
+has its original two-letter breed code, such as `mc`, the game can use the
+matching Base Game list with your recordings. Save and reload to reinitialize
+the pet's voice. A supplied list always takes priority.
+
 Select a pet under **Petz** or open a breed row under **Breeds: Catz** or
 **Breeds: Dogz** and choose **Sound Folder**. Pet assignments follow the
 saved pet identifier. A folder with a sound list matches the action by its
@@ -918,6 +923,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [A pet with a WAV-only folder could be silent](bugs/port/missing-sound-list.md)
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)

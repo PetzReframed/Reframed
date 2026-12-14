@@ -181,7 +181,7 @@ export function preparePetFolders(rows){
  const roots=new Set(),sets=new Set();
  for(const row of rows){
   const {file,path}=row;
-  if(/snd\.txt$/i.test(file.name)&&/^ptzfiles\/(cat|dog)$/i.test(path.slice(-3,-1).join('/'))){
+  if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^ptzfiles\/(cat|dog)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
    roots.add(key(row,path.slice(0,-3)));
   }

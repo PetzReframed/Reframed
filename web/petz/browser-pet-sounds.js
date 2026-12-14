@@ -133,7 +133,7 @@ export function browserOriginalPetSounds(resources){
   }
   shared.set(container,names);
  }
- for(const {container,list} of resources){
+ for(const {container,list,listName} of resources){
   if(!breedPath.test(container))continue;
   const [species,breed]=container.split('/'),id='game:'+container;
   const own=shared.get(container),files=new Map(own),lines=list.split(/\r?\n/).slice(1);
@@ -147,7 +147,7 @@ export function browserOriginalPetSounds(resources){
    return clip;
   });
   if(!files.size)continue;
-  banks.set(id,{get:(_,row)=>events[row],preview(name){
+  banks.set(id,{listName,list,get:(_,row)=>events[row],preview(name){
    const clip=files.get(name.toLowerCase());
    if(!clip)throw new LocalFileError('missing',name);
    return cleanLocalWave(clip.read(),decodeRecording).bytes;
@@ -196,7 +196,20 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
    const events=clips.list.rows.map(path=>bank.get(path.slice(path.lastIndexOf('\\')+1).toLowerCase()));
    banks.set(id,{get:(file,row)=>row===undefined?bank.get(file):events[row]});
    lists.set(clips.list.path,{bank,bytes:clips.list.bytes});
-  }else if(bank.size)banks.set(id,bank);
+  }else if(bank.size){
+   banks.set(id,bank);
+   // Older imports kept the WAVs but lost the action list. Without it
+   // native startup disables the voice before it ever requests a clip.
+   const code=id.toLowerCase().match(/^(\w\w)\.pzsound$/)?.[1];
+   if(!code)continue;
+   for(const {listName,list} of stock.values()){
+    if(listName?.toLowerCase()!==code+'snd')continue;
+    const root=list.match(/^Sounds root path=(ptzfiles\\(?:cat|dog))\r?\n/i)?.[1];
+    if(!root)continue;
+    const path=('\\'+root+'\\'+code+'\\'+listName+'.txt').toLowerCase();
+    if(!lists.has(path))lists.set(path,{bank,bytes:new TextEncoder().encode(list.split('\0',1)[0].replace(/\r\n/g,'\n')+'\0')});
+   }
+  }
  }
  if(!banks.size)return undefined;
  const byBreed=new Map();
