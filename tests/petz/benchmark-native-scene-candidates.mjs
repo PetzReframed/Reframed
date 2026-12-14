@@ -55,7 +55,10 @@ function fixture(pets, footprints, toys, collect = false) {
 // --collect measures the ordered list used by social awareness, including
 // allocation and release of a fresh result, instead of just counting matches.
 const collect = process.argv.includes('--collect');
-const cases = collect ? [2, 10, 20, 50, 80].map(n => [n, 12, 0]) : [[2, 0, 0], [8, 12, 0], [8, 12, 20]];
+// Use longer batches around the copy thresholds for coarse thread CPU clocks.
+const cpu = process.argv.includes('--thread-cpu');
+const sizes = cpu ? [7, 8, 10, 12, 13, 14, 15, 16] : [2, 10, 20, 50, 80];
+const cases = collect ? sizes.map(n => [n, 12, 0]) : [[2, 0, 0], [8, 12, 0], [8, 12, 20]];
 for (const [pets, footprints, toys] of cases) {
   const f = fixture(pets, footprints, toys, collect);
   function query(api, check) {
@@ -70,20 +73,21 @@ for (const [pets, footprints, toys] of cases) {
   }
   function measure(api, iterations) {
     let total = 0;
-    const start = performance.now();
+    const start = cpu ? process.threadCpuUsage() : performance.now();
     for (let i = 0; i < iterations; i++) total += collect ? query(api, i === 0) : api.count(f.scene, f.filter);
-    const elapsed = performance.now() - start;
+    const used = cpu ? process.threadCpuUsage(start) : null;
+    const elapsed = used ? (used.user + used.system) / 1000 : performance.now() - start;
     assert.equal(total, pets * iterations);
     return elapsed;
   }
   measure(f.before, 100);
   measure(f.after, 100);
-  const iterations = collect ? Math.ceil(9000 / (pets + footprints)) : 1500;
+  const iterations = collect ? Math.ceil((cpu ? 90000 : 9000) / (pets + footprints)) : 1500;
   const rounds = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < (cpu ? 8 : 6); i++) {
     const times = {};
     for (const name of i % 2 ? ['after', 'before'] : ['before', 'after']) times[name] = measure(f[name], iterations);
     rounds.push(times);
   }
-  console.log(JSON.stringify({pets, footprints, toys, iterations, units:'ms per round', rounds}));
+  console.log(JSON.stringify({pets, footprints, toys, iterations, units:cpu ? 'thread CPU ms per round' : 'ms per round', rounds}));
 }

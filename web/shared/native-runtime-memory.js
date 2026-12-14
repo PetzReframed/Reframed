@@ -908,8 +908,16 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     if (cache.has(count)) return cache.get(count);
     const result = new Array(count), backing = bytes(value, offset, count * 4);
     Object.defineProperty(result, 'backing', { value: backing });
+    // Fixed aligned slots (including the four Cartesian pose frames) share
+    // an owner and offset. Reload the token on every read, even after a hit.
+    const shift = Registered.alignedShift(backing);
+    const owner = shift === undefined ? null : registered.get(backing);
     for (let index = 0; index < count; index++) Object.defineProperty(result, index, {
-      enumerable: true, get: () => readPointer(backing, index * 4), set: item => writePointer(backing, index * 4, item),
+      enumerable: true,
+      get: () => owner && !owner.freed && index < typedLength.call(backing) / 4
+        ? resolvePointer(baseDataView(owner).getUint32(shift + index * 4, true))
+        : readPointer(backing, index * 4),
+      set: item => writePointer(backing, index * 4, item),
     });
     // An interior pointer array remains an interior view, not a freeable root.
     if (backing.byteOffset === checked(value).raw.byteOffset) bindView(result, checked(value).raw);

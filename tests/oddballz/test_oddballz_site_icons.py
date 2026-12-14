@@ -4,11 +4,14 @@ icon in the frame of the Petz Reframed site icon at 192 and 512 pixels, the icon
 The committed files are checked as they are (no assets needed). With the named asset tree present they are also made
 again from resources/oddballz/loader/icons/1.ico and compared pixel for pixel; without it that test is skipped.
 """
+import json
 from pathlib import Path
 import struct
 import unittest
 import zlib
 
+from tools.oddballz.make_desktop_icons import desktop_icons
+from tools.petz.assets.kinds._graphics import read_container
 from tools.oddballz.make_site_icons import FRAME, SOURCE, framed, icon_pixels, site_icons
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -84,6 +87,39 @@ class SiteIconTests(unittest.TestCase):
         self.assertEqual((favicon[6:8], offset, favicon[offset:]), (b'\x20\x20', 22, (ICONS / 'icon-32.png').read_bytes()))
         self.assertEqual(size, len(favicon) - 22)
         self.assertEqual(sorted(path.name for path in ICONS.iterdir()), ['favicon.ico', 'icon-192.png', 'icon-32.png', 'icon-512.png'])
+
+    def test_desktop_packages_use_the_petz_frames_around_the_oddballz_symbol(self):
+        desktop = ROOT / 'desktop'
+        config = json.loads((desktop / 'oddballz.conf.json').read_text(encoding='utf8'))
+        files = {(desktop / path).name: (desktop / path).read_bytes() for path in config['bundle']['icon']}
+        symbol = png_pixels((ICONS / 'icon-32.png').read_bytes())[2]
+        expected = desktop_icons(symbol)
+        self.assertEqual(files.keys(), expected.keys())
+
+        def check_frame(data, size, margin):
+            width, height, pixels = png_pixels(data)
+            self.assertEqual((width, height), (size, size))
+            petz = ROOT / 'web/icons' / (('favicon-' if size <= 32 else 'icon-') + str(size) + '.png')
+            paw = png_pixels(petz.read_bytes())[2]
+            self.assertNotEqual(pixels, paw)
+            for y in range(size):
+                edge = size if y < margin or y >= size - margin else margin
+                start, end = y * size * 4, (y + 1) * size * 4
+                for area in (slice(start, start + edge * 4), slice(end - edge * 4, end)):
+                    self.assertEqual(pixels[area], paw[area], (size, y))
+
+        windows = read_container(files['oddballz.ico'], 1)
+        self.assertEqual([(entry[0], entry[1]) for entry, _ in windows], [(n, n) for n in (16, 32, 48, 96, 192)])
+        for (entry, data), (_, reference) in zip(windows, read_container(expected['oddballz.ico'], 1)):
+            size = entry[0]
+            check_frame(data, size, {16: 1, 32: 2}.get(size, 10 * (size // 48)))
+            self.assertEqual(png_pixels(data), png_pixels(reference))
+        large = files['oddballz.png']
+        check_frame(large, 512, 88)
+        self.assertEqual(png_pixels(large), png_pixels(expected['oddballz.png']))
+        mac = files['oddballz.icns']
+        self.assertEqual(struct.unpack_from('>4sI4sI', mac), (b'icns', len(mac), b'ic09', len(mac) - 8))
+        self.assertEqual(mac[16:], large)
 
     def test_the_committed_icons_are_the_game_icon_of_the_asset_tree(self):
         if not (TREE / SOURCE).is_file():

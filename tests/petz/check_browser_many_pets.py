@@ -22,8 +22,9 @@ where noted):
   and the Case has four slots.
 --measure 2,10,20,50,80 is a separate mode: it adopts the largest count (the server default and cap are then that count,
 at most 100). Each runtime and --fps choice (20, 40 or 60) starts from the same saved household in fresh storage.
-For each requested count the check records update time, update interval, elapsed page time,
-ticks, new-content frames, native frame publications presented or skipped, memory and machine CPU load. With
+For each requested count the check records update time, synchronous frame publication, time outside publication,
+update intervals, elapsed page time, ticks, new-content frames, native frame publications presented or skipped,
+memory and machine CPU load. With
 --out it also captures the visible page after each measurement. Rates are measured on live trajectories after the
 same startup and input sequence. Family Room is the default. --workload back-yard-rain selects Back Yard,
 forces day and rain, and counts active rain particles before and after each sample. --release verifies the
@@ -32,7 +33,7 @@ each lane ends with a clean native Close. Results go to --out as JSON, with
 every fifth pet out logged and the count reached when a run stops. Either mode fails at once when the game stops: the
 page crashes, or its worker closes while the game runs (out of memory, for one)."""
 from deploy.check_browser import request_start
-from tests.petz.many_pets_frame_delivery import OBSERVE_PAINTS, frame_delivery, paired_frame_delivery, visible_frame_pacing
+from tests.petz.many_pets_frame_delivery import OBSERVE_PAINTS, frame_delivery, paired_frame_delivery, visible_frame_pacing, update_budget
 from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.native_manual_save import save_petz
 import argparse, json, os, subprocess, tempfile, threading, time
@@ -66,9 +67,23 @@ PETS_RECTS = """async(R,C,G)=>{const {isNativeBreedVtable}=await import('/petz/n
  return manager.actors.slice(0,manager.actorCount).filter(a=>{try{const e=a.execution;return isNativeBreedVtable(e.field0)&&e.field3b64===world.global66a820;}catch{return false;}}).map(a=>{const e=a.execution;return[e.field140,e.field144,e.field148,e.field14c];});}"""
 FILES = """async()=>{const {openBrowserNativePetStorage}=await import('/petz/browser-native-pet-storage.js'),store=await openBrowserNativePetStorage();try{return(await store.loadFiles()).map(f=>f.name).sort();}finally{store.close();}}"""
 # Update timing: 402f30 runs through world.updateNativeApplication402f30Task when it is defined (native-shell-timer.js).
-TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);G.__manyPets={d:[],s:[]};
- w.updateNativeApplication402f30Task=function*(app){const t=performance.now();G.__manyPets.s.push(t);yield* u.updateNativeApplication402f30Task(app);G.__manyPets.d.push(performance.now()-t);};}
- G.__manyPets.d.length=0;G.__manyPets.s.length=0;return true;}"""
+TIMING = """async(R,C,G)=>{const w=R.owners.world;if(!G.__manyPets){
+ const m=await import('/petz/native-application-update.js'),u=m.createNativeApplicationUpdate(w);
+ const sample=G.__manyPets={d:[],s:[],frames:[]};
+ const {createNativeWorldFramePublication}=await import('/petz/native-world-frame-publication.js');
+ const publish=w.publishWorldFrameOutput??(output=>createNativeWorldFramePublication(w).hostServices.publishWorldFrameOutput(output));
+ let frameMs=0;
+ w.publishWorldFrameOutput=function(output){
+  const start=performance.now(),result=publish.call(this,output);
+  frameMs+=performance.now()-start;
+  return result;
+ };
+ w.updateNativeApplication402f30Task=function*(app){
+  const t=performance.now();sample.s.push(t);frameMs=0;
+  yield* u.updateNativeApplication402f30Task(app);
+  sample.d.push(performance.now()-t);sample.frames.push(frameMs);
+ };}
+ G.__manyPets.d.length=0;G.__manyPets.s.length=0;G.__manyPets.frames.length=0;return true;}"""
 MEMORY = """async()=>{let timer;
  try{const r=await Promise.race([performance.measureUserAgentSpecificMemory(),
   new Promise(resolve=>{timer=setTimeout(()=>resolve(null),5000);})]);
@@ -76,7 +91,7 @@ MEMORY = """async()=>{let timer;
  for(const b of r.breakdown){const k=(b.attribution[0]?.scope??'shared')+':'+(b.types.join('+')||'other');parts[k]=(parts[k]??0)+b.bytes;}return{bytes:r.bytes,parts};}finally{clearTimeout(timer);}}"""
 TIMES = """(R,C,G)=>{const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s.length?Math.round(s[Math.min(s.length-1,Math.floor(p*s.length))]*10)/10:null;};
  const d=G.__manyPets.d,s=G.__manyPets.s,iv=s.slice(1).map((x,i)=>x-s[i]),h=R.owners.heap.diagnostics();
- return{updates:d.length,overBudgetUpdates:d.filter(ms=>ms>50).length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
+ return{durations:d,publication:G.__manyPets.frames,updates:d.length,overBudgetUpdates:d.filter(ms=>ms>50).length,updateMin:q(d,0),updateMedian:q(d,0.5),updateP95:q(d,0.95),updateMax:q(d,1),intervalMedian:q(iv,0.5),intervalP95:q(iv,0.95),
   nativeHeapMB:Math.round(h.allocatedBytes/1048576*10)/10,nativeAllocations:h.heapAllocations,actors:R.owners.manager.actorCount};}"""
 
 
@@ -365,6 +380,7 @@ class Game:
             finally:
                 cleanup_preserving_error(paints.dispose, 'Visible frame handle')
         m = self.native(TIMES); m.update(frame_delivery(paint_sample['before'], paint_sample['after']))
+        m['updateBudget'] = update_budget(m.pop('durations'), m.pop('publication'))
         m['visibleFramePacing'] = visible_frame_pacing(paint_sample)
         m.update({'machineLoad': [load0, machine_load()], 'edgePrivateMB': edge_private_mb(self.browser)})
         try:  # the page's measured memory, and its parts by scope (the page, the worker) and kind

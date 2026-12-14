@@ -44,7 +44,10 @@ test('crowded pet scans preserve order, empty slots and appended results across 
   assert.equal(out.field4,expected.length);
   expected.forEach((pet,i)=>assert.equal(heap.readPointer(out.field0,4*i)===pet,true,'slot '+i));
  }
- assert.equal(ops.query(scene,out,filter),35);check(pets);
+ for(const count of [11,12,15,16]){
+  assert.equal(ops.query({...scene,field114:count},out,filter,16),count);check(pets.slice(0,count));
+ }
+ assert.equal(ops.query(scene,out,filter,16),35);check(pets);
  pets[17].execution.flag1c8=1;
  assert.equal(ops.query(scene,out,filter,17),35);
  check(pets.map((p,i)=>i===17?null:p));

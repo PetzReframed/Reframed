@@ -2,11 +2,21 @@ import unittest
 from io import BytesIO
 from unittest.mock import Mock, patch
 
-from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery, visible_frame_pacing
+from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery, visible_frame_pacing, update_budget
 from tests.petz.room_performance_server import runtime_evidence
 
 
 class ManyPetsFrameDeliveryTests(unittest.TestCase):
+    def test_frame_cost_is_subtracted_from_its_own_tick(self):
+        # The slowest frame and the slowest non-frame work are on different ticks.
+        budget = update_budget([90, 70, 50], [60, 10, 0])
+        self.assertEqual(budget['publication'], dict(medianMs=10, p95Ms=60, over50Ms=1))
+        self.assertEqual(budget['outsidePublication'], dict(medianMs=50, p95Ms=60, over50Ms=1))
+        with self.assertRaises(ValueError):
+            update_budget([90], [])
+        with self.assertRaises(ValueError):
+            update_budget([40], [41])
+
     def test_rain_observation_waits_for_busy_read_only(self):
         from tests.petz.check_browser_many_pets import yard_rain
 

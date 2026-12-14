@@ -444,8 +444,9 @@ browser sessions above (GoalManager is bursty).
 ### Collecting pets in crowded rooms
 
 Social awareness collects an ordered list of pets before checking their positions.
-For lists of at least 16 entries, the [scene query](../../../web/petz/native-scene-candidate-query.js)
-can batch the pointer copies when growing the list or filling an empty result.
+The [scene query](../../../web/petz/native-scene-candidate-query.js) can batch
+pointer copies into an empty result from 12 entries. Growing the list also needs
+a clearing pass and keeps its threshold of 16.
 The first slot follows the normal path. The heap checks the remaining slots for
 live base pointers or nulls before copying any of them. Replaced readers, temporary
 references and unsupported layouts keep the individual operations. The predicate
@@ -458,6 +459,13 @@ alternating rounds fell from 185 to 142 microseconds per lookup at 50 pets and
 from 312 to 250 at 80. Small lists showed variable timings. This measures list
 collection and release only. It leaves out behavior selection, drawing and the rest
 of the frame, so it cannot establish a room's sustained tick rate.
+
+Add `--thread-cpu` to `--collect` on a Node version with `process.threadCpuUsage`
+to measure eight longer alternating rounds around the two thresholds. In one
+run the mean CPU time per lookup fell from 47.0 to 43.2 microseconds at 12 pets
+and from 56.8 to 48.6 at 15. Unchanged controls varied by up to 8% in that run.
+The 12, 14 and 15 pet cases also improved in a separate run. This change leaves
+the ten-pet path unchanged.
 
 A social scan can read the same slot again after another pet reacts. The
 [heap](../../../web/shared/native-runtime-memory.js) checks the current

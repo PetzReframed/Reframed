@@ -568,6 +568,63 @@ first draw, the original game-thread writes and random state, and a check of
 the final frame with intervening sprites. Timing repeated draws of one batch
 does not cover those costs.
 
+#### Updating a persistent drawing helper
+
+A second experiment alternated two captured poses of the same ten pets. One
+helper kept the previous five remote input buffers. The sender compared blocks
+of 32 DWORDs, sent changed blocks with their offsets, and copied any final
+one to three bytes separately. Different buffer lengths required a full copy.
+The helper applied each patch before drawing. The masks and pixels were
+composited in order and each result checked against its captured background.
+
+| After learning the references, 12 timed replays | Median ms | p90 ms |
+| --- | ---: | ---: |
+| One worker | 82.18 | 96.20 |
+| Two workers, copy full inputs | 58.37 | 102.34 |
+| Two workers, changed blocks | 52.69 | 66.55 |
+
+For the five remote pets, changed blocks took 54,736 bytes plus the short
+tails and message metadata. Whole buffers took 3,016,054 bytes. Finding the
+blocks took a median 1.85 ms, included above. Capture and initial learning
+are separate. Five pets differed on the first capture. The next captures
+matched after learning missing references. A live renderer would need to
+preserve the original draw until each new or changed pet can be drawn
+correctly, including the first frame after a room change. Replaying the two
+poses does not exercise changing sprite order, gameplay writes or input.
+
+#### JavaScript and WebAssembly span batches
+
+A local replay of the 37,966 spans above used three words per command for
+the destination, length and either the palette index or texture offset and
+shift. All commands in this capture used one palette and no selective shift.
+Both implementations reproduced the entire reference byte buffer.
+
+| 40 timed samples, four replays per sample | Median ms |
+| --- | ---: |
+| Current span functions | 2.95 |
+| Packed JavaScript loop including packing | 2.77 |
+| WebAssembly loop alone | 0.60 |
+| WebAssembly with packing and texture input | 0.92 |
+| WebAssembly also copying the 8.7 MB destination back | 2.08 |
+
+This measures only the final writes. It omits building the scene, geometry,
+interleaved draws, assembling textures from live objects and copying the
+initial background into WebAssembly memory. Preserve the current span path.
+A broader experiment would need to keep the destination in one memory and
+include command generation, clipping and texture selection in its timing.
+
+A second local experiment ran complete draws of four seeded Ballz fixtures.
+It batched eligible circle and line spans up to each primitive boundary,
+keeping the ordinary path for selective shifts, aliasing and keyed palettes.
+Each WebAssembly batch copied the affected destination range in and back out.
+The first draws matched the reference state and each timed round checked the
+pixels and random draw count. In both fixture initialization orders, the
+WebAssembly variant used more thread CPU time over 3,600 timed draws
+(906 versus 891 ms and 970 versus 905 ms). The JavaScript variant changed
+direction (796 versus 845 ms and 936 versus 923 ms). Neither variant is
+enabled. The isolated loop improvement did not survive the cost of moving
+the work across primitive boundaries.
+
 ### No picture for an update that runs late
 
 With ten pets, publication is half of an update that takes about twice its 50 ms interval, so the game runs at about

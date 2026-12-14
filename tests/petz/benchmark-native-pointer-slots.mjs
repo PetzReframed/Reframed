@@ -1,4 +1,4 @@
-// node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-revision> [--word]
+// node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-revision> [--word | --array]
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {Session} from 'node:inspector/promises';
@@ -10,7 +10,8 @@ const source=execFileSync('git',['show',revision+':'+path],{cwd:fileURLToPath(ne
 const baseline=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
 const calls=65536;
 const single=process.argv.includes('--word');
-const lookupName=single?'readNativeRuntimePointerWord':'nativeRuntimePointerSlots';
+const array=process.argv.includes('--array');
+const lookupName=array?'get':single?'readNativeRuntimePointerWord':'nativeRuntimePointerSlots';
 function fixture(implementation){
  const heap=implementation.createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
  const vectors=Array.from({length:64},(_,i)=>heap.hostServices.allocateNativePetConstruction((8+i%4)*4));
@@ -37,6 +38,22 @@ function fixture(implementation){
    sum+=vector.length/4;
   }
   return sum;
+ }
+ if(array){
+  const words=vectors.map((v,i)=>{
+   const slots=heap.pointerWords(v,4,4);
+   for(let j=0;j<4;j++)slots[j]=vectors[(i+j+1)&63];
+   return slots;
+  });
+  return function readArray(){
+   let sum=0;
+   for(let n=0;n<calls;n++){
+    const i=n&63,j=(n>>6)&3;
+    if(words[i][j]!==vectors[(i+j+1)&63])throw Error('incorrect pointer slot');
+    sum+=vectors[i].length/4;
+   }
+   return sum;
+  };
  }
  return single?readWord:walk;
 }

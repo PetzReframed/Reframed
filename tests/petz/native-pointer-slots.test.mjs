@@ -9,6 +9,23 @@ import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.j
 // records, raw allocations, freed and foreign storage behave as before.
 function rng(seed){let s=seed>>>0;return()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/2**32;};}
 const outcome=f=>{try{return{value:f()};}catch(error){return{error:error.message};}};
+test('fixed pose slots follow writes, raw token changes and the backing lifetime',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const buffer=new ArrayBuffer(96),base=heap.registerStackStorage(new Uint8Array(buffer,12,64));
+ const words=heap.pointerWords(base,20,4),first={},second={};
+ words[2]=first;
+ assert.equal(heap.readPointer(base,28),first);
+ heap.writePointer(base,28,second);
+ assert.equal(words[2],second);
+ new DataView(buffer).setUint32(40,heap.token(first),true);
+ assert.equal(words[2],first);
+ heap.releaseStackStorage(base);
+ assert.throws(()=>words[2],/has not been freed/);
+ const raw=heap.registerStaticStorage(new Uint8Array(32)),slots=heap.pointerWords(raw,4,4);
+ structuredClone(raw.buffer,{transfer:[raw.buffer]});
+ assert.throws(()=>slots[0],/in-bounds pointer access/);
+});
+
 test('slot reads equal readPointer over seeded vectors',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),random=rng(3),targets=[];
  for(let i=0;i<20;i++)targets.push(heap.hostServices.allocateNativePetConstruction(8));

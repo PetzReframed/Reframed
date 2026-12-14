@@ -37,7 +37,8 @@ export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
 // classification read. Actor table and unavailable-byte loads remain live.
 const actorTableClasses=new WeakMap();
 const PET_TABLES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),UTILITY_TABLES=new Set([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8]);
-const BATCH_SIZE=16;
+// Filling an empty result needs only the copy. Reserve also clears slots.
+const BATCH_SIZE=16,RESULT_BATCH_SIZE=12;
 const VECTOR_COUNT_FIELDS=Object.freeze(['field4','field8']),VECTOR_STORAGE=Object.freeze(['field0']);
 const SCENE_FIELDS=Object.freeze(['field110','field114']),FILTER_FIELDS=Object.freeze(['field0','fieldc']);
 // The four predicate tables 5a76e0 itself answers (pet, kind, character, basket).
@@ -189,7 +190,7 @@ export function createNativeSceneCandidateQuery(world){
    enumerate(scene,temporary,filter,flags,skip);
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     let first=0;
-    if(temporary.field4>=BATCH_SIZE&&before===0){
+    if(temporary.field4>=RESULT_BATCH_SIZE&&before===0){
      append(output,at(temporary.field0,0));first=1;
      // A direct, empty result has no observers between these appends.
      if(nativeHeapRecordHasDirectFields(output,VECTOR_COUNT_FIELDS,true)&&nativeHeapRecordHasDirectFields(output,VECTOR_STORAGE)&&

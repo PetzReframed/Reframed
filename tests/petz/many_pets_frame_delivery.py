@@ -53,6 +53,25 @@ def visible_frame_pacing(sample):
             'over50Ms': sum(gap > 50 for gap in gaps), 'over100Ms': sum(gap > 100 for gap in gaps)}
 
 
+def update_budget(durations, publication):
+    """Time in synchronous frame publication and everything else on each update."""
+    if not durations or len(durations) != len(publication):
+        raise ValueError('Expected one publication time per completed update.')
+    outside = []
+    for total, frame in zip(durations, publication):
+        if not 0 <= frame <= total:
+            raise ValueError('Frame publication must fit inside its update.')
+        outside.append(total - frame)
+
+    def summary(values):
+        times = sorted(values)
+        return dict(medianMs=round(times[len(times) // 2], 1),
+                    p95Ms=round(times[int(len(times) * .95)], 1),
+                    over50Ms=sum(ms > 50 for ms in times))
+
+    return dict(publication=summary(publication), outsidePublication=summary(outside))
+
+
 def frame_delivery(before, after):
     seconds = (after['ms'] - before['ms']) / 1000
     if seconds <= 0:

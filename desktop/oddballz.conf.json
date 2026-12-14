@@ -7,8 +7,8 @@
   },
   "bundle": {
     "icon": [
-      "../web/oddballz/icons/icon-512.png",
-      "../web/oddballz/icons/favicon.ico",
+      "icons/oddballz.png",
+      "icons/oddballz.ico",
       "icons/oddballz.icns"
     ]
   }

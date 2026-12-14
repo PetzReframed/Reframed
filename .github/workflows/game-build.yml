@@ -57,6 +57,7 @@ jobs:
             !/*/
             /.github/
             /desktop/*.conf.json
+            /desktop/icons/
             /desktop/src/smoke.js
             /deploy/
             /server/

@@ -44,10 +44,13 @@ P = 28  # the paw is 28 x 28
 assert len(PAW) == P and all(len(row) == P for row in PAW)
 
 
-def paw_at(art, offset):
-    for y, row in enumerate(PAW):
+PAW_PIXELS = [[COLOURS.get(c) for c in row] for row in PAW]
+
+
+def symbol_at(art, offset, symbol):
+    for y, row in enumerate(symbol):
         for x, c in enumerate(row):
-            if c != '.': art[offset + y][offset + x] = COLOURS[c]
+            if c is not None: art[offset + y][offset + x] = c
     return art
 
 
@@ -76,15 +79,15 @@ def frame(g):
     return art
 
 
-def framed():
-    """40 x 40: the frame, one clear pixel, then the paw."""
-    return paw_at(frame(P + 12), 6)
+def framed(symbol=PAW_PIXELS):
+    """40 x 40: the frame, one clear pixel, then the 28-pixel symbol."""
+    return symbol_at(frame(P + 12), 6, symbol)
 
 
-def small():
-    """32 x 32, for a browser tab: a one-pixel yellow frame with rounded corners, then the paw at its own size."""
+def small(symbol=PAW_PIXELS):
+    """32 x 32, for a browser tab: a one-pixel yellow frame with rounded corners, then the symbol at its own size."""
     art = [[YELLOW if 0 <= depth(x, y, 32, 5) < 1.2 else None for x in range(32)] for y in range(32)]
-    return paw_at(art, 2)
+    return symbol_at(art, 2, symbol)
 
 
 ART = framed(); G = len(ART)
@@ -112,12 +115,12 @@ def exact(art, size, scale, background=None):
     return out
 
 
-def tiny():
-    """16 x 16: the paw at half size inside a one-pixel yellow frame with cut corners (the full frame turns to mud this small)."""
+def tiny(symbol=PAW_PIXELS):
+    """16 x 16: the symbol at half size inside a one-pixel yellow frame with cut corners (the full frame turns to mud this small)."""
     out = [[(*YELLOW, 255) if depth(x, y, 16, 3) >= 0 else (0, 0, 0, 0) for x in range(16)] for y in range(16)]
     for ty in range(14):
         for tx in range(14):
-            cells = [COLOURS[c] for dy in (0, 1) for dx in (0, 1) if (c := PAW[ty * 2 + dy][tx * 2 + dx]) != '.']
+            cells = [c for dy in (0, 1) for dx in (0, 1) if (c := symbol[ty * 2 + dy][tx * 2 + dx]) is not None]
             if cells: out[ty + 1][tx + 1] = (*(round(sum(c[i] for c in cells) / len(cells)) for i in range(3)), round(255 * len(cells) / 4))
             elif depth(tx + 1, ty + 1, 16, 3) >= 1.2: out[ty + 1][tx + 1] = (0, 0, 0, 0)
     return out
