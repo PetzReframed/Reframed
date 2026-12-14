@@ -196,6 +196,17 @@ function registryScan(bytes,filename,path,installBitmap){
  const registry=createNativePetRegistry(f.world,h.registerStaticStorage(new Uint8Array(28)));registry.bind();registry.constructDescriptors();registry.constructInfos();
  return{originalBytes:bytes,f,h,surface,namespace,file,registry,text,cwd:()=>cwd,searchLive:()=>searchLive};
 }
+import {createNativeContentSwitch} from '../../web/petz/native-content-switch.js';
+nodeTest('the startup pet switch skips a saved file before opening it and survives live offer changes',()=>{
+ const bytes=authoredCurrentSave(TEST_PETS.maleCat,{id:3197});
+ const {f,file,registry,searchLive}=registryScan(bytes,FILE,null,installAuthoredBitmapPlatform);
+ f.world.nativeContentSwitch=createNativeContentSwitch(f.world,{off:['petz\\'+FILE.toLowerCase()]});
+ f.world.nativeContentSwitch.set([]);
+ createNativePetRegistryLoading(f.world,registry).load();
+ assert.equal(registry.descriptors.field4,0);assert.equal(registry.infos.field4,0);
+ assert.deepEqual(file.events,[]);assert.equal(searchLive(),false);
+ registry.destroyInfos();registry.destroyDescriptors();
+});
 const originalRegistryScan=()=>registryScan(original(),FILE,livedPath,installOriginalBitmapPlatform);
 
 for(const appendFails of [false,true]){
@@ -348,6 +359,16 @@ test('native filename coordinator waits for committed bytes and initializes only
  const f=setup(),{surface}=installOriginalBitmapPlatform(f);
  verifySaveSeed(f,NAME);
  retireRestoredInfo(f,f.info,surface);
+});
+nodeTest('a save cannot overwrite a disabled pet even when the naming dialog is bypassed',()=>{
+ const pet=TEST_PETS.femaleCat,f=setupAuthoredSave(authoredCurrentSave(pet));
+ assert.equal(f.read(false),true);
+ f.world.getNativePetSaveCoordinatorStackBytes=n=>new Uint8Array(n);
+ f.world.nativeContentSwitch=createNativeContentSwitch(f.world,{off:['petz\\'+pet.name.toLowerCase()+'.pet']});
+ const before=f.heap.diagnostics(),frames=f.heap.stackDiagnostics().frames;
+ assert.deepEqual(createNativePetSaveCoordinator(f.world).save(f.header,f.info,0).next(),{done:true,value:false});
+ assert.deepEqual(f.heap.diagnostics(),before);assert.equal(f.heap.stackDiagnostics().frames,frames);
+ f.retire();
 });
 nodeTest('authored current save samples the seed once across consecutive committed writes',()=>{
  const pet=TEST_PETS.femaleCat;

@@ -65,11 +65,14 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   const row=choice??entry.rows[index];
   if(index>=0&&(!row||row.state&3||row.type&0x800||row.children))return;
   entry.closing=true;look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
+  endCustom(entry.hwnd,index>=0?row:null);
+ }
+ function endCustom(hwnd,row){
   world.getShlGlobals().flag554=0;
   world.global6587ed=0;world.global6587ec=0;if(world.getCapture())world.releaseCapture();
   active=null; //407f8e clears the live popup only after capture/window cleanup.
-  if(index>=0)sendFinal(entry.hwnd,0x111,row.id,0);
-  else sendFinal(entry.hwnd,0x861,0x84a50000,0);
+  if(row)sendFinal(hwnd,0x111,row.id,0);
+  else sendFinal(hwnd,0x861,0x84a50000,0);
  }
  function finishTrack(entry,row){
   if(row&&(row.state&3||row.type&0x800||row.children))return;
@@ -110,7 +113,11 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  function show(menu,flags,x,y,reserved,hwnd,rect){
   if(flags!==0||reserved!==0||rect!==0)throw Error('Browser native popup requires recovered zero popup flags.');
   if(active)return 1;
-  const rows=resources.menuItems(menu);if(rows.length===0)return 1;if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
+  const rows=resources.menuItems(menu);
+  // The shell blocks input before the Nursery's filtered list reaches us.
+  // With no rows there is no panel to receive Escape or an outside click.
+  if(rows.length===0){endCustom(hwnd,null);return 1;}
+  if(rows.some(row=>row.children))throw Error('Browser native popup requires recovered submenu presentation.');
   const items=adoptionMenuRows(world,rows);
   world.releaseCapture(); //407d63 releases the previous client capture.
   const panel=panelAt(x,y,'custom');panel.dataset.nativePopup='true';

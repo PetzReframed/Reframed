@@ -1,5 +1,5 @@
 // Keeping saved data (web/petz/browser-saved-data.js, web/petz/browser-capabilities.js): the request to the browser, who counts as
-// an iPhone or iPad tab at risk, and the once-only note; then File > Local Files' storage summary
+// an iPhone or iPad tab at risk, and the once-only note; then File > File Manager' storage summary
 // (web/petz/browser-local-files-panel.js), whose browser is a stand-in navigator.storage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -136,7 +136,7 @@ test('what the browser says of the site\'s storage is read without asking it any
  keepBrowserStoragePersistence(null,'no',1);keepBrowserStoragePersistence({setItem(){throw Error('full');}},'no',1); //settings that cannot be written keep nothing and throw nothing
 });
 
-// File > Local Files' storage summary: the Petz 5 window (browser-local-files-panel.js) in the small document of the
+// File > File Manager' storage summary: the Petz 5 window (browser-local-files-panel.js) in the small document of the
 // window's tests (tests/shared/local-files-window-dom.mjs), over a store of records and, where given, a running game's
 // snapshot. Its browser is a stand-in storage manager, and the page's fetch fails the test: nothing leaves the device.
 const stored=(folder,name,size)=>({key:folder+'\\'+name.toLowerCase(),folder,name,id:'0'.repeat(64),size,stat:{mtime:1,ctime:1}});
@@ -150,7 +150,7 @@ async function summaryWindow({storageManager=manager(),rows=[],snapshot=null,val
  const place=()=>v.one('[data-local-files-storage]'),ask=()=>v.one('[data-local-files-storage-ask]');
  return{panel,v,values,requests,storageManager,place,ask,text:()=>shownText(place().children[0]),offered:()=>ask().style.visibility==='visible'&&ask().disabled===false,press:async()=>{ask().click();await settle();}};
 }
-test('Local Files says what the game measured of the player\'s files, by folder, apart from the browser\'s estimate for the whole site',async()=>{
+test('File Manager says what the game measured of the player\'s files, by folder, apart from the browser\'s estimate for the whole site',async()=>{
  const pet=TEST_PETS.femaleCat,skin=800*600*3+54;
  const rows=[stored('skinz','Sunset.bmp',skin),stored('skinz','Meadow.bmp',skin),stored('songz','Rain Song.wav',12*MIB)];
  const snapshot={folders:[],mounted:[],failed:[],hidden:[],playscenes:[stored('area','Garden.env',300*1024)],pets:[{file:pet.name+'.pet',size:45*1024,name:pet.name,breed:pet.breed,kind:'cat',place:'case',id:1,leave:true}]};
@@ -160,7 +160,7 @@ test('Local Files says what the game measured of the player\'s files, by folder,
  assert.deepEqual([...new Set(w.storageManager.calls)],['persisted','estimate'],'opening the window requests nothing');assert.deepEqual(w.requests,[]);
  // Its place: right below the usage line, which is unchanged, and above Reload game, the window's last row. One height.
  const body=w.place().parentElement.children,usage=w.v.one('[data-local-files-usage]');
- assert.equal(body.indexOf(w.place()),body.indexOf(usage)+1);assert.ok(body.at(-1).querySelector('[data-local-files-reload]'));assert.equal(w.place().dataset.localFilesSummary,'true');
+ assert.equal(body.indexOf(w.place()),body.indexOf(usage)+1);assert.ok(w.v.dialog().children.at(-1).querySelector('[data-local-files-reload]'));assert.equal(w.place().dataset.localFilesSummary,'true');
  assert.ok(usage.textContent.startsWith('Yours: 3 files, 14.7 MB of the 1024 MB you can keep here.'),usage.textContent);assert.equal(w.place().children[0].style.height,'3lh');
  w.panel.close();
  // The same files without a running game: the window lists no pets and no playscenes then, and neither does the summary.
@@ -219,7 +219,7 @@ test('Ask the browser asks again while the window and the game go on, and keeps 
 test('one sentence says to keep a copy with File > Backup... where storage is unavailable, private or nearly full',async()=>{
  // The store cannot be opened: the window says so, and the summary adds the sentence.
  const blocked=await summaryWindow({openStore:async()=>{throw new LocalFileError('store','blocked');}});
- assert.equal(blocked.v.status().textContent,'Local Files could not be opened: This browser\'s storage could not be used.');
+ assert.equal(blocked.v.status().textContent,'File Manager could not be opened: This browser\'s storage could not be used.');
  assert.deepEqual([blocked.place().dataset.risk,blocked.text()],['unavailable','The browser\'s estimate for this whole site, game files included: 1 KB used of 64.0 GB allowed. The browser has not agreed to keep this site\'s data, so it may delete it without asking. This browser\'s storage cannot be used now: use File > Backup... to keep a copy of your Petz.']);
  // Not kept, with room for under 1 GiB: a private window or a browser that keeps nothing (browser-capabilities.js).
  const temporary=await summaryWindow({storageManager:manager({quota:300*MIB,usage:20*MIB})});

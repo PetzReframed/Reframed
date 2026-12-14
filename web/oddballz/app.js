@@ -23,7 +23,7 @@ import {openOddballzLocalFilesStore,bindOddballzLocalSongs,oddballzTickedPalette
 import {openOddballzBundle,loadOddballzPlaypen,loadOddballzHatching,loadOddballzCursors,loadOddballzFood,loadOddballzShelfResources,loadOddballzTextTips,loadOddballzPopupStrings,loadOddballzEggTipTables,loadOddballzBrainDefaults,hasOddballzEggInfo,loadOddballzEggInfo,hasOddballzAbout,loadOddballzAbout} from './bundle.js';
 import {bindOddballzLocalFiles} from './local-files-page.js';
 import {bindOddballzBackup,oddballzBackupPlaypen,oddballzBackupRemindersOf,oddballzBackupOf,finishOddballzDesktopVisit} from './backup-page.js';
-import {bindDesktopUpdate} from '../shared/browser-desktop-update.js';
+import {bindDesktopUpdate,checkDesktopUpdates} from '../shared/browser-desktop-update.js';
 import {bindOddballzEggInfo,bindOddballzEggName} from './egg-info-page.js';
 import {addOddballzEggCopies} from './egg-copies.js';
 import {hasOddballzHelp,loadOddballzHelp,hasOddballzOrder,loadOddballzOrder,hasOddballzStartupScreens,loadOddballzStartupScreens} from './bundle.js';
@@ -481,7 +481,7 @@ function remainingCreatureProfile(previous,next,replacesVisitDate=false){
  return {tray,slot,values,newEggSlots,...(brain&&{code:previous.code,brain:previous.brain}),
   ...(paint&&{paintStem:previous.paintStem,paint:previous.paint})};
 }
-// localFiles: the player's own files (local-files-runtime.js), {open, later}: open(options) answers the Local Files
+// localFiles: the player's own files (local-files-runtime.js), {open, later}: open(options) answers the File Manager
 // store on the page's IndexedDB; later(work), when given, runs the background move of the songs an older build kept.
 export async function bindOddballzCreatureProfiles(scene,{win,doc=win?.document,openStorage=openOddballzStorage,onFailure,checkpoint,
  localFiles={open:options=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...options})}}){
@@ -946,8 +946,8 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // after General Options, where Petz 5 has it (commands 61600 to 61603, the port's own numbers; their captions are
 // their buttons').
 // A row both games have is worded and placed as Petz 5's is
-// (Local Files... with Picture Gallery... right under it, Cleanup), and a row that opens a dialog ends in three full
-// stops. Local Files... (61601: local-files-page.js) is where an egg's profile is added, the row Import Egg Profile...
+// (File Manager... with Picture Gallery... right under it, Cleanup), and a row that opens a dialog ends in three full
+// stops. File Manager... (61601: local-files-page.js) is where an egg's profile is added, the row Import Egg Profile...
 // once was. Each row's command is a button of the page's
 // #oddballz-commands, which is never shown: the row is in its menu while its button is shown (its binder decides), greyed
 // while the button is disabled (a deployment's restriction), and choosing the row clicks the button. A heading is on the
@@ -966,7 +966,7 @@ function bindRetailTextDialog(doc,t,node,kind,load,display){
 // The download icon makes File > Back Up...'s backup in one press (backup-page.js). Oddballz saves by itself (an egg
 // put in or taken out, Quit, Exit, the page hidden or closed), so the bar has no save icon.
 export const ODDBALLZ_MENU=Object.freeze([
- {text:'&File',rows:[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]},
+ {text:'&File',rows:[[61601,'&File Manager...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]},
  {text:'&Options',rows:[[111,'&General Options...','oddballz-general'],[61603,'&Sound Options...','oddballz-sound'],[112,'&Toy Options...','oddballz-toys'],[61611,'&Online Options...','oddballz-online'],[0],[106,'&Cleanup','oddballz-cleanup'],
   {text:'&Restore Original Colors',group:'odd-restore-colors',rows:[[117,'&Everything','odd-restore-everything'],[0],[113,'&Oddballz','odd-restore-oddball'],[114,'&Grubz','odd-restore-grubz'],[115,'Liqui-&Food','odd-restore-tube'],[116,'&Locopop','odd-restore-lollipop']]}]},
  {text:'&Web',rows:BROWSER_WEB_LINKS.map(({id,text})=>[id,'&'+text])},
@@ -1090,7 +1090,8 @@ export function bindOddballzMenubar(doc,t=createBrowserI18n().t,win=globalThis.w
   });
  }};
  // Each command's source button already reflects deployment availability, including How To Order and Online Options.
- const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},sendMessage:(_hwnd,message,id)=>{
+ const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{hidden:[]},i18n:{t},
+  onCheckForUpdates:win?.__REFRAMED_DESKTOP__===true?()=>checkDesktopUpdates(win):null,sendMessage:(_hwnd,message,id)=>{
   if(message===0x111)resources.source(id)?.click();
   return 0;
  },backUpNow});
@@ -1764,7 +1765,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
  try{
   const requestedBackground=params.get('background');
   const served=await open({fetch,signal:lifetime.signal,...(onProgress?{onProgress}:{})});
-  // The pictures the player ticked in File > Local Files... > Skinz and Toyz take the places of the game's own
+  // The pictures the player ticked in File > File Manager... > Skinz and Toyz take the places of the game's own
   // filmstrips (local-files-runtime.js; port addition). With none ticked no store is opened and the bundle is the
   // served one itself.
   const tickedPictures=oddballzTickedPictures(oddballzPreferenceStorage(win));
@@ -1984,7 +1985,7 @@ export async function mountOddballzPlaypen(doc,{t=createBrowserI18n().t,fetch=gl
    return eggInfoData;
   });
   const dispatchEggName=bindOddballzEggName(doc,playpen.world,t,dispatchEggInfo);
-  // File > Local Files...: the window both games share, on this playpen's songs and eggs. A download starts while
+  // File > File Manager...: the window both games share, on this playpen's songs and eggs. A download starts while
   // the press that asked for it still counts (shared/browser-back-up-now.js).
   bindOddballzLocalFiles(doc,playpen.world,t,{win,storage:palettePreferences,palette:scene.shown?tickedPalette:null,signal:lifetime.signal,pictures:{...oddballzGamePictures(served),applied:playerPictures},open:storeOptions=>openOddballzLocalFilesStore({indexedDB:win?.indexedDB??null,...storeOptions}),
    download:win?.File?({name,bytes})=>startBrowserBackupDownload(win,new win.File([bytes],name,{type:'application/octet-stream'})):null});

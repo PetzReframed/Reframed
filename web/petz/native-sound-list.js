@@ -51,10 +51,18 @@ export function createNativeSoundList(actor, world) {
     }
     receiver.field20 = constructed;
     if (nil(constructed)) native(0x9b, "SoundList XMemory object failed to construct itself.");
-    const result = world?.loadNativeSoundListMemory === undefined
-      ? createNativeMemoryLoading(world).load(constructed, name, "rt", 4, 0)
-      : call("loadNativeSoundListMemory", actor, constructed, name, "rt", 4, 0);
-    if (signed(result) !== 0) native(0x9f, "Unable to load sound list.");
+    const list = world.nativePetSounds?.list?.(name);
+    if (list) {
+      memory.allocate(constructed, list.length, 4);
+      const destination = memory.lock(constructed, 0, 0);
+      try { new Uint8Array(destination.buffer, destination.byteOffset, list.length).set(list); }
+      finally { memory.unlock(constructed); }
+    } else {
+      const result = world?.loadNativeSoundListMemory === undefined
+        ? createNativeMemoryLoading(world).load(constructed, name, "rt", 4, 0)
+        : call("loadNativeSoundListMemory", actor, constructed, name, "rt", 4, 0);
+      if (signed(result) !== 0) native(0x9f, "Unable to load sound list.");
+    }
     memory.lock(receiver.field20, 0, 0);
     const buffer = new Uint8Array(260), expected = "Sounds root path=";
     lines.read(receiver.field20, buffer, 260);

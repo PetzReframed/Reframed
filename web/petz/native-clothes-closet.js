@@ -377,7 +377,11 @@ export function createNativeClothesCloset(world,updateScenePhase){
   const narrowed=filterFor(s)?.view(actor); //port addition: the closet filter's rows and column (browser-clothes-closet-filter.js)
   return scratch(actor,0x20,(hh,raw,v)=>{for(let n=0;n<s.field3d00.field4;n++){const at=(Math.imul(narrowed?narrowed.column:s.field3ccc,s.field3cf4)+n)|0;if(at<0||at>=(narrowed?narrowed.count:s.field3ca4.field4))continue;const row=narrowed?narrowed.rows[at]:at,strip=thumbnail(h,s,row);if(nil(strip)||nil(strip.fieldc)||cooldown(h,s,n)!==0)continue;
     const b=v.record(0,16),frame=thumbnailBounds(s,n,strip,b,v.record(0x10,16),cell(h,s,n));
-    if(meets(b))textures.draw(strip,frame,port,b,s.field3ce0,0xfd,earlierClosets.has(s));} //DrawFilmstripImage 435540
+    if(meets(b)){
+     const draw=()=>textures.draw(strip,frame,port,b,s.field3ce0,0xfd,earlierClosets.has(s));
+     if(world.nativePetPalettes)world.nativePetPalettes.aroundFile(nativeLoadInfoRows(s.field3ca4.field0)[row].field202,draw);
+     else draw();
+    }} //DrawFilmstripImage 435540
    if(earlierClosets.get(s)==='Clothes Closet'){
     const strip=s.field3c24,first=frames.find(strip,'NewsA'),rows=s.field3cf4;
     for(let n=0;n<s.field3d00.field4;n++){

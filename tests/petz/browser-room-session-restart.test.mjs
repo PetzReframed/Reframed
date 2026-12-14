@@ -29,10 +29,10 @@ const hooks=registerHooks({resolve(path,context,next){
 const {mountNativeApplicationPage}=await import('../../web/petz/native-application-page.js?restart-test');
 test('desktop update waits for Petz close even with the toolbar command disabled',async()=>{
  const listeners=new Map(),locations=[],stores=[];
- let allowClose=false,closes=0;
+ let allowClose=false,closes=0,runtime;
  globalThis.restartTest={
   openStore(){const store={closed:false,close(){this.closed=true;}};stores.push(store);return store;},
-  makeRuntime(){return {initialize:async()=>true,start(){},currentTick:()=>2,
+  makeRuntime(owners){runtime=owners;return {initialize:async()=>true,start(){},currentTick:()=>2,
    snapshot:()=>({tick:2,state:'initialized'}),redToyCarOut:()=>false,async close(){closes++;return allowClose;}};},
  };
  const {root}=dom({__REFRAMED_DESKTOP__:true,addEventListener:(type,fn)=>listeners.set(type,fn),
@@ -51,6 +51,11 @@ test('desktop update waits for Petz close even with the toolbar command disabled
  const deadline=Date.now()+5000;
  while(['loading','initializing'].includes(session.snapshot().phase)&&Date.now()<deadline)await new Promise(resolve=>setImmediate(resolve));
  assert.equal(session.snapshot().phase,'playing',String(session.snapshot().error?.stack));
+ assert.equal(runtime.uiConfiguration.desktopBuild,true);
+ assert.equal(runtime.skipIntro.enabled,true);
+ runtime.onHelpMenuRequest({key:'check_for_updates',action:'check-for-updates',command:61213});
+ assert.deepEqual(locations.splice(0),['/__desktop/check-for-updates']);
+ assert.equal(session.snapshot().phase,'playing');
  assert.equal(await session.close(),false);
  assert.equal(closes,0);
  assert.equal(await prepare(),false);

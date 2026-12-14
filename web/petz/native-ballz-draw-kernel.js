@@ -22,7 +22,7 @@ import {createNativeCircleTexture} from './native-circle-texture.js';
 import {createNativeClippedCircle} from './native-clipped-circle.js';
 import {createNativeRotatedCircle} from './native-rotated-circle.js';
 import {createNativeHighlightCircle} from './native-highlight-circle.js';
-import {drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
+import {transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,nativeColorTableByte} from './native-palette-spans.js';
 import {spanInt,spanByte,spanSetInt,spanSetByte,spanPointer} from './native-draw-spans.js';
 import {nativeSignedRound} from './color-state.js';
 
@@ -160,7 +160,7 @@ class FrameBytes{
 }
 function frameSpan(K,raw,register=false,released=null){
  if(register||!intact(K)||nativeRuntimeAttachments(raw)!==null||!Object.isExtensible(raw)){K.memory.registerStackStorage(raw);return nativeRuntimeSpan(raw);}
- // A completed private line frame was checked out before clearing its bytes.
+ // A completed private frame was checked out before clearing its bytes.
  // Registration and heap overrides above still take precedence on every reuse.
  if(released){released.life=FRAME_LIVE;return released;}
  return {memory:K.memory,access:FRAME,life:FRAME_LIVE,data:new FrameBytes(raw),bytes:raw,offset:0,length:raw.length,
@@ -222,9 +222,11 @@ export function drawNativeBallzKernelLoop(K,h){
  const get=o=>{if(life.freed)S.access();return sd.getInt32(o,true);};
  const put=(o,v)=>{if(life.freed)S.access();if(slots.size!==0&&slots.has(o))memory.writePointer(stack,o,v);else sd.setInt32(o,v,true);};
  // Coordinator record offsets: offset +1c, point +2c, pen +40, rect +60, flags +94.
+ const parts=world.nativePetPalettes?.parts;
  let effect=false,headStarted=false,headCount=0;
  for(let position=0;position<total;position++){
   const index=zOrder(K)[position];let model=zModel(K);
+  if(parts)world.global662cd8=parts.balls[index]??parts.base;
   const category=I(K,C,model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)C.fail('native head category');
   if(head){headCount++;
    if(!headStarted){headStarted=true;const r=P(K,C,P(K,C,state,0xe4),0x18);if(!(r===null||r===0))invoke(actor,r,0x70,destination,1);}
@@ -269,7 +271,11 @@ function lines(K,h,index){
   if(S.life.freed)S.access();
   if(S.data.getUint8(0x94+id))continue;
   if(B(K,C,model,row+0x24)&&(!zByte(K,C,0x9014+I(K,C,model,row))||!zByte(K,C,0x9014+I(K,C,model,row+4))))continue;
-  line(K,h,id);if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
+  const parts=world.nativePetPalettes?.parts;
+  if(parts)world.global662cd8=parts.lines[id]??parts.base;
+  line(K,h,id);
+  if(parts)world.global662cd8=parts.balls[index]??parts.base;
+  if(S.life.freed)S.access();S.data.setUint8(0x94+id,1);
  }
 }
 // 45a570: the line pen at +4 of its own 64 automatic bytes (pointer +10 at +14).
@@ -523,6 +529,7 @@ function lineVirtual(c,value,slot,at){
 function lineEdge(c,a,b,color){
  const {K,Q,destination}=c,world=K.world,bytes=SURFACE_LINE.bytes;
  const pixels=bytes(lineVirtual(c,destination,4)),stride=lineVirtual(c,destination,0x10),palette=bytes(lineGlobal(world,'global662cd8','getNativeBitmapDibPalette'));let x=spanInt(Q,0x34+CX[a]),y=spanInt(Q,0x34+CY[a]);const tx=spanInt(Q,0x34+CX[b]),ty=spanInt(Q,0x34+CY[b]),dx=Math.abs(tx-x)*2,dy=Math.abs(ty-y)*2,sx=tx>=x?1:-1,sy=ty>=y?1:-1;
+ if(transparentNativeColor(palette,color))return;
  // A complete horizontal edge in separate ordinary storage writes the same
  // colour throughout. Preserve sequential reads/writes on shared or aliased
  // views, and the precise failing byte and direction for incomplete edges.
@@ -626,20 +633,20 @@ function body(K,surface,pen,P,kind){
  const {world,memory}=K,C=kind.C;
  if(typeof world[kind.name]!=='function')C.fail(kind.name);
  const provide=world[kind.name],ordinary=provide===allocateNativeAutomaticBytes;
- let raw;
+ let raw,released;
  if(ordinary&&K[kind.spare]){
-  raw=K[kind.spare];K[kind.spare]=undefined;raw.fill(0);
+  released=K[kind.spare];K[kind.spare]=undefined;raw=released.bytes;raw.fill(0);
  }else raw=Function.prototype.call.call(provide,world,kind.size);
  if(raw?.then)C.fail(`synchronous ${kind.name}`);
  if(!(raw instanceof Uint8Array)||raw.length!==kind.size)C.fail(kind.bytes);
- const O=frameSpan(K,raw),S=recordSpan(K,surface,0xac),scratch=raw;
+ const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;
  if(S===null||P.life.freed||!intact(K)||O===null){escape(K,O,scratch);const bodies=K.bodies??=new Map();if(!bodies.has(kind))bodies.set(kind,kind.module(world));return bodies.get(kind).registered(surface,recordOf(pen),memory,raw,scratch);}
  try{
   if(kind===FILLED_BODY)filledBody(K,surface,pen,P,S,O,raw,scratch);else if(kind===THIN_BODY)thinBody(K,surface,pen,P,S,O,raw,scratch);else thickBody(K,surface,pen,P,S,O,raw,scratch);
   frameRelease(K,O,scratch);
   // A texture or fallback receiver can retain a registered frame. Only
   // completed draws whose scratch never escaped the kernel return it here.
-  if(ordinary&&O.access===FRAME&&O.life===FRAME_FREED)K[kind.spare]=raw;
+  if(ordinary&&O.access===FRAME&&O.life===FRAME_FREED)K[kind.spare]=O;
  }catch(error){frameError(K,O,scratch,error,true);throw error;}
 }
 const mapIndex=index=>index===255?244:index===0?245:index===8?7:index===9?248:index;

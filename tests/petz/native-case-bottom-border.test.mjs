@@ -106,6 +106,15 @@ for(const custom of [false,true])for(const size of [0,1,2])test('Case panel bord
   const occupied=pixels.slice();
   createNativeCaseDrawing(w).draw(a,{field0:left+20,field4:top+25,field8:left+24,fieldc:top+28},bounds,surface,0);
   assert.deepEqual(pixels,occupied,'dirty subrect retains complete occupied selector borders');
+  const badges=()=>[8,9].map(i=>{
+   const r=v.record(0x3c74+i*16,16),out=[];
+   for(let y=r.field4;y<r.fieldc;y++)for(let x=r.field0;x<r.field8;x++)out.push(...read(x,y));
+   return out;
+  });
+  const original=badges();
+  w.nativeCaseTextRgb=[0,0,0];
+  createNativeCaseDrawing(w).draw(a,bounds,bounds,surface,0);
+  assert.deepEqual(badges(),original,'changing label ink must leave both species icons intact');
 
   w.nativeCaseSlots=createNativeCaseSlots(w,4);
   const toolbarArrow=v.record(0x3cc4,16);

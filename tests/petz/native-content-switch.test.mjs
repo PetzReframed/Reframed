@@ -59,6 +59,16 @@ test('a breed that is off is never drawn for the Adoption Center: the rows that 
  assert.equal(owner.count('toyz'),1);assert.equal(owner.count('catz'),0);assert.equal(owner.pathOff('\\Resource\\Toyz\\Ball.toy'),true);assert.equal(owner.pathOff(ansi('\\Resource\\Toyz\\Bone.toy')),false);
 });
 
+test('one folder change keeps the last available breed and all required rooms',()=>{
+ const {owner}=game({breeds:['\\Resource\\Catz\\Calico.cat','\\Resource\\Catz\\Tabby.cat']});
+ const result=owner.disableFolder({folder:'catz',names:['Calico.cat','Tabby.cat'],off:['songz\\bell.wav']});
+ assert.deepEqual(result,{ok:true,off:['songz\\bell.wav','catz\\calico.cat']});
+ assert.equal(owner.breedOff(1),false);
+ assert.deepEqual(owner.disableFolder({folder:'catz',names:['Tabby.cat']}),{ok:false,code:'breed-last',name:'Tabby.cat'});
+ assert.deepEqual(owner.disableFolder({folder:'area',names:['Family Room.env','Outdoors.env']}).off,
+  ['songz\\bell.wav','catz\\calico.cat','area\\outdoors.env']);
+});
+
 test('a host that is off is asked by its LnZ name; its box is never refused and no file of the game is a host',()=>{
  const {owner}=game({off:['hostz\\mt-arabhost.lnz','area\\kitchen.env'],rooms:['Kitchen','Arabia']});
  assert.equal(owner.has('hostz','mt-arabhost.lnz'),true);assert.equal(owner.has('hostz','MT-ArabHost.lnz'),true,'whatever its case');assert.equal(owner.has('hostz','si-arabhost.lnz'),false);assert.equal(owner.count('hostz'),1);

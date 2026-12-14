@@ -271,6 +271,7 @@ hyphens; the page's first `# ` heading is the topic's title (its name, when it h
 | `playpen` | The Playpen | |
 | `keybind-options` | Keybind Options | its window's Help button |
 | `behavior-options` | Behavior Options | its window's Help button |
+| `hex-options` | Hex Options | its window's Help button |
 | `mutation-options` | Mutation Options | its window's Help button |
 | `cheat-options` | Cheat Options | its window's Help button |
 | `breed-tool` | The Breed Tool | the Breed window's Help button |
@@ -323,6 +324,7 @@ button that opens the window's own page of the help ([above](#the-ports-help-pag
 | `breed-tool` | [Tools > Breed...](tools-menu.md#the-breed-window) | at the right end of the Refresh row | "Makes kids of two of your petz at once, with the game's own breeding." and the mother's name |
 | `pet-editor` | [Tools > Editor...](pet-editor.md#the-chooser) chooser | at the right end of the Refresh row | "Opens a copy of a pet in the editor, which pauses the game." |
 | `behavior-options` | [Options > Behavior Options](options-windows.md#behavior-options) | after Cancel | "Untick a goal and that kind of pet no longer starts it by itself." |
+| `hex-options` | [Options > Hex Options](options-windows.md#hex-options) | after Cancel | Where to add palette files and what changes for eyelid genes. |
 | `mutation-options` | [Options > Mutation Options](options-windows.md#mutation-options) | after Cancel | "Each number is the chance, for every kitten or puppy born, that this part may come out different from its parents. It counts for natural litters and for Tools > Breed." |
 | `cheat-options` | Options > Cheat Options ([its actions](menus.md#native-page-menus-go-to-and-options)) | at the right end of the Refresh row | "Use File > Save Petz to keep pet changes." |
 | `keybind-options` | [Options > Keybind Options](options-windows.md#options--keybind-options) | after Cancel | "Choose a single key for each control." |
@@ -353,7 +355,7 @@ also holds the cheat notes the former single help page had, so that each window 
   from Help Topics alone lands on its paragraph too.
 
 **What stays in the windows.** Statuses, errors, questions and the warnings a player must read before an action stay
-where they are. The windows whose text was looked at and kept, with the reason: File > Local Files (the chosen
+where they are. The windows whose text was looked at and kept, with the reason: File > File Manager (the chosen
 folder's note is that folder's working information, one folder at a time), File > Restore... (what a restore replaces
 and that the game reloads), File > Backup... (Petz 5's is a modal dialog, under which the help could not be used; the
 Petz 4 note is a warning), Help > Report a Bug... (what the report holds, read before it is sent), Options > Voice

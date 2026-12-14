@@ -7,7 +7,7 @@ The pages in this book tell you about what is new in the browser:
 - Saving your Oddballz in this browser, and keeping a copy of them.
 - Letting several Oddballz out at once.
 - Photos, postcards and the Picture Gallery.
-- The Pop Box window, Local Files and Sound Options.
+- The Pop Box window, File Manager and Sound Options.
 - What to do when something goes wrong.
 
 Your Oddballz keep playing while any window is open. To close a window, click on the X in its title bar or press Esc. Exit, in the File menu, takes you back to the Games page.

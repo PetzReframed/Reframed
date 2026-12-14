@@ -1,4 +1,4 @@
-"""Cheat Options' Neglect, Reset neglect and Restore on the production page, and File > Local Files' Delete of a pet.
+"""Cheat Options' Neglect, Reset neglect and Restore on the production page, and File > File Manager' Delete of a pet.
 
 Its own server on a free port with PETZ_SKIP_PREGAME (a fresh profile starts in the
 Adoption Center). Three cats are made here through the public UI (the rehoming check's
@@ -8,7 +8,7 @@ adoption helper); Adopt Now puts the earlier ones away, so the third is out.
 - The second cat is returned at the Adoption Center's Rehome a Pet (its file is deleted).
 - Neglect... on the third cat (out) first opens its confirmation, which names the pet; Escape,
   No and the close button change nothing; Cheat Options has no Delete pet... any more. File >
-  Local Files' Petz folder deletes the cat (the removal that button had): it is gone from the
+  File Manager' Petz folder deletes the cat (the removal that button had): it is gone from the
   room, the Case's slots, the roster and the browser's saved pets.
 - Pets that left lists only the first cat, as returned: not the deleted or the rehomed one.
   Restore brings it back into the Case with its neglect reset; it then leaves the list,
@@ -153,9 +153,9 @@ def run(browser, origin, runtime):
         assert {'roster': native(page, ROSTER), 'files': files(page)} == before, 'cancelling changes nothing'
         close_panel()
 
-        # Delete the cat that is out, in File > Local Files' Petz folder (its question, then Delete).
+        # Delete the cat that is out, in File > File Manager' Petz folder (its question, then Delete).
         local = page.locator('[data-browser-options=local-files]')
-        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         local.wait_for(state='visible', timeout=30000); page.wait_for_function("()=>document.querySelector('[data-browser-options=local-files] [role=dialog]')?.getAttribute('aria-busy')==='false'")
         local.locator(f'[data-local-files-row="{third}.pet"]').click(); local.get_by_role('button', name='Delete', exact=True).click()
         question = local.locator('[data-local-files-confirm]'); question.wait_for(state='visible')

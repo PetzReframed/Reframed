@@ -441,6 +441,44 @@ With both, the 60-update virtual-time gate is unchanged, and
 them. No timing was taken of these two changes, and no South Seas burst like the profiled one came up in the
 browser sessions above (GoalManager is bursty).
 
+### Collecting pets in crowded rooms
+
+Social awareness collects an ordered list of pets before checking their positions.
+For lists of at least 16 entries, the [scene query](../../../web/petz/native-scene-candidate-query.js)
+can batch the pointer copies when growing the list or filling an empty result.
+The first slot follows the normal path. The heap checks the remaining slots for
+live base pointers or nulls before copying any of them. Replaced readers, temporary
+references and unsupported layouts keep the individual operations. The predicate
+still runs for every candidate and no list is reused across pets or ticks.
+
+Run \`node tests/petz/benchmark-native-scene-candidates.mjs <baseline-commit> --collect\`
+to compare the two queries on the same runtime. Each scene contains the case,
+12 footprints and 2, 10, 20, 50 or 80 pets. In one local run the median over six
+alternating rounds fell from 185 to 142 microseconds per lookup at 50 pets and
+from 312 to 250 at 80. Small lists showed variable timings. This measures list
+collection and release only. It leaves out behavior selection, drawing and the rest
+of the frame, so it cannot establish a room's sustained tick rate.
+
+A social scan can read the same slot again after another pet reacts. The
+[heap](../../../web/shared/native-runtime-memory.js) checks the current
+storage, reader, alignment and bounds, then resolves the word directly from
+the allocation's byte view. It keeps no copy of the target. An overridden
+reader or interior view still takes the original path.
+
+Run `node --expose-gc tests/petz/benchmark-native-pointer-slots.mjs <baseline-commit> --word`
+to isolate those reads. Over eight alternating rounds on 64 vectors the median
+for 65,536 reads went from 7.17 to 5.06 ms. That timing excludes callbacks
+and rendering.
+
+[Frame collection](../../../web/petz/native-world-frame-output.js) uses the
+same checks before writing each visible actor. The heap's own setter still
+accounts for temporary references. This avoids building an array of per-slot
+getters and setters on first publication and looking it up twice per actor on
+later frames. A focused 64-actor collection took 163–165 microseconds instead
+of 214–224 over two runs. This excludes the cost of drawing those actors.
+The [frame output checks](../../../tests/petz/native-world-frame-output.test.mjs)
+cover live aliases and replacement writers.
+
 ### What is left in the walks
 
 - The predicates' callbacks (the world output predicate, the adjective predicate through the pet social objects),
@@ -458,6 +496,130 @@ browser sessions above (GoalManager is bursty).
   with footprints) reads `+110`/`+114` through getters, which count as foreign calls, so nothing it reads can be
   kept between children.
 
+## Twelve pets in the Back Yard
+
+The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49041047035)
+compared `e13caa92` with `fa201c50` over the same number of updates. Gameplay
+checks agreed. Worker updates over 50 ms fell from 103 to 89 out of 120, and
+main-thread updates from 101 to 79. Worker medians on the branch were 57.46
+and 51.45 ms. Both still exceeded the normal tick interval.
+
+In a separate allocation sample of the same 60 updates, the profiler attributed
+about 51 MB to the scene candidate walk. These are sampled allocations including
+objects later collected, not retained memory. The [walk](../../../web/petz/native-scene-candidate-query.js)
+now passes a value or a source and index to the append step. This removes the
+per-child closure while preserving when the source slot is read. The [gaze
+dispatcher](../../../web/petz/native-frame-point-virtuals.js) also reuses each
+actor's controller while reading the current target and geometry on every call.
+The [follow-up replay](https://github.com/PetzReframed/Reframed/actions/runs/49043395408)
+compared `fa201c50` with `7aa98266` and matched gameplay. Sampled allocations
+at the candidate walk fell from 50.47 MB to 0.39 MB. Total sampled allocations
+outside the replay observer fell from 427.72 MB to 404.67 MB. The timing
+result is mixed. In this run all 120 updates in each lane exceeded 50 ms on
+both revisions. Combined worker time fell from 10.32 to 10.23 seconds while
+main-thread time rose from 10.04 to 10.17 seconds. Runner variation between
+replays is large. The allocation reduction alone cannot establish a TPS gain.
+
+The [mixer and social lookup trial](https://github.com/PetzReframed/Reframed/actions/runs/49047541971)
+compared `14326507` with `ce283fd1`. Verifying cached mixer names took about
+5 ms for 32,000 reads against 20 ms to decode them. Reusing a social dispatcher
+cut 3,000 target lookups in batches of 100 from 4.14 to 1.13 ms. Both results
+came from isolated Node measurements. In the room, gameplay matched and sampled
+allocations outside the observer fell from 384.45 MB to 381.12 MB. Across 120
+updates, worker time rose from 7.07 to 7.33 seconds and main-thread time from
+7.27 to 7.45 seconds. Updates over 50 ms rose from 108 to 116 in the worker
+and from 104 to 110 on the main thread. Both changes were withdrawn together.
+The trial cannot separate their effects.
+
+The [surface access replay](https://github.com/PetzReframed/Reframed/actions/runs/49049644035)
+compared `14326507` with `4d57d69f` after withdrawing the mixer and social
+experiment. Gameplay matched. Combined worker time fell from 7.25 to 7.05
+seconds and main-thread time from 7.35 to 7.10 seconds over 120 updates.
+Worker updates over 50 ms fell from 111 to 108. Main-thread updates over
+50 ms rose from 105 to 106. The two worker medians were both about 57 ms,
+still above the 50 ms budget. These times measure a fixed replay. They do
+not measure sustained live tick delivery.
+
+## Live Family Room delivery
+
+The [Family Room comparison](https://github.com/PetzReframed/Reframed/actions/runs/49051741491)
+ran release builds of `e13caa92` and `5f1f5e14` with the same adopted household
+and natural weather. At 20 presentation FPS the worker delivered 19.94 and
+20.00 TPS with two pets, then 19.99 and 20.00 TPS with four. With eight pets
+the results depended on the presentation setting and runtime.
+
+| Runtime | FPS | Baseline TPS | Candidate TPS | Baseline late updates | Candidate late updates |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Worker | 20 | 19.99 | 19.80 | 5.65% | 11.38% |
+| Worker | 40 | 18.42 | 19.33 | 45.60% | 23.77% |
+| Worker | 60 | 19.32 | 19.68 | 21.43% | 24.19% |
+| Main thread | 20 | 20.09 | 19.48 | 7.32% | 35.20% |
+
+At 20 FPS the worker's 95th percentile update rose from 51.4 to 57.8 ms.
+The [main-thread repeat](https://github.com/PetzReframed/Reframed/actions/runs/49053331379)
+put the two candidate runs between two baseline runs at 20 FPS with eight pets.
+
+| Run | TPS | Median update (ms) | 95th percentile (ms) | Actors |
+| --- | ---: | ---: | ---: | ---: |
+| Baseline | 18.79 | 47.7 | 64.9 | 114 |
+| Candidate | 18.21 | 49.6 | 66.5 | 118 |
+| Candidate | 18.05 | 50.3 | 71.3 | 124 |
+| Baseline | 17.96 | 51.7 | 71.5 | 121 |
+
+Both candidate rates fall within the baseline range. Actor counts also
+varied during live play. These runs establish neither a consistent change
+in delivery nor sustained 20 TPS with eight pets.
+
+## Weather particle queries
+
+A trial combined the [weather particle](../../../web/petz/native-weather-dormancy.js)
+membership and availability checks in one lookup. Ordinary actors still took
+their virtual calls. Inverted queries included available particles and the
+[frame filter](../../../web/petz/native-world-frame-output.js) still respected
+custom scene availability checks.
+
+A focused count with eight pet records and 320 active weather records took
+23.7 ms for 500 searches before the change and 18.3 ms afterwards. Inverted
+searches took 24.6 and 19.5 ms. The live Back Yard measurements below use
+eight pets and forced daytime rain with a 20 FPS presentation target.
+Both comparisons start at `c47fb440`. Only the browser check changed between
+the two candidate builds.
+
+| Run | Worker TPS | Main thread TPS |
+| --- | ---: | ---: |
+| [First comparison](https://github.com/PetzReframed/Reframed/actions/runs/49060369159) | 14.78 → 13.78 | 17.20 → 17.45 |
+| [Repeat](https://github.com/PetzReframed/Reframed/actions/runs/49062396730) | 10.67 → 11.32 | 10.07 → 10.67 |
+
+The first comparison recorded both live runs before a separate Snow Globe
+pickup check failed. The repeat followed the same Globe's current bounds
+on each pickup attempt. That one-pet check delivered 20.00 TPS before the
+shake, 19.72 during snowfall and 20.02 after the last particle cleared.
+The eight-pet rates varied more between runs than between builds.
+The [twelve-pet replay](https://github.com/PetzReframed/Reframed/actions/runs/49064670717)
+matched gameplay but took longer in both runtimes. For 120 updates the
+worker rose from 7.70 to 7.82 seconds and the main thread from 7.60 to
+7.86 seconds. Both candidate medians exceeded both baseline medians for
+each runtime. The lookup change was withdrawn.
+
+## Combined twelve-pet results
+
+The [combined comparison](https://github.com/PetzReframed/Reframed/actions/runs/49066650770)
+ran releases `e13caa92` and `080026e3` in the restored Back Yard. Two
+60-update runs per build and runtime matched on gameplay, random draws,
+frame observations, Case admissions and saves.
+
+| Runtime | Baseline total | Candidate total | Baseline median per run | Candidate median per run |
+| --- | ---: | ---: | ---: | ---: |
+| Worker | 10.197 s | 10.081 s | 83.44, 80.96 ms | 80.47, 80.06 ms |
+| Main thread | 9.941 s | 10.077 s | 80.48, 79.46 ms | 80.24, 83.90 ms |
+
+All 120 measured updates in each build and runtime exceeded 50 ms. A
+separate 60-update worker comparison with pixel and actor hashes only
+at the endpoints averaged 81.64 and 79.65 ms. Sampled worker allocations
+outside the replay observer fell from 456.0 to 389.3 MB. The drop in
+allocation volume did not translate into a comparable change in update
+time. These measurements compare two port builds on one runner.
+
 ## The gates of every change
 
 Every change on this page left the whole-game gates unchanged: virtual-time start-up at 60 updates in both runtimes
@@ -466,6 +628,17 @@ md5 `17b4542406738d993a0bd3689ba94f2d`) and at 600 updates (1357 frames, `aa03ef
 Node scene bench (Back Yard 143/`8d164397`/592/`8964f5de`, Snow Scene 242/`4c410035`/792/`488fc880`, Family Room
 241/`7aa2f1aa`/554/`26e62515`). The per-sprite changes were also run against the pose test, the release lockstep
 (300 updates, mutations), `test_build_release` and both audio checks.
+
+## Eight pets in the Back Yard
+
+The [paired release replay](https://github.com/PetzReframed/Reframed/actions/runs/49037607691)
+compared `e13caa92` with `87886cc6` in A–B–B–A order. Each lane replayed 60
+updates. The recorded actions, random state, frame checks and save agreed.
+Of 120 updates per revision, the worker exceeded 50 ms on 35 before and 36
+after. The main thread exceeded it on 30 before and 31 after. Worker medians
+ranged from 44.83 to 46.09 ms before and 43.30 to 44.69 ms after. The small
+median shift did not reduce missed deadlines. This compares two builds of the
+port and does not measure the original game.
 
 ## Bugs
 

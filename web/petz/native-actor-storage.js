@@ -653,6 +653,10 @@ export function nativeActorRecordViews(memory, actor) {
   const inner = actor?.backing;
   return createNativeHeapRecordViews(memory, inner instanceof Uint8Array && interiorOwners.has(inner) ? inner : memory.owner(actor));
 }
+// Only a base actor can retain its token without consulting a backing view.
+export function isNativeBaseActor(allocation, actor) {
+  return allocation === actor || (views.get(allocation) === actor && !Reflect.has(actor, 'backing'));
+}
 // The interior actor projected over part of allocation, or null.
 export function nativeInteriorActor(allocation) {
   const actor = views.get(allocation);

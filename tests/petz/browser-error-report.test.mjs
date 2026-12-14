@@ -162,9 +162,9 @@ test('crash and bug reports begin with their own first line and code prefix',()=
  for(const kind of ['toString','unknown',''])assert.throws(()=>createBrowserErrorReport(null,{kind}),/Unknown report kind/);
 });
 test('a recovered error report has its own first line, says the game went on and where the error was caught',async()=>{
- const failure=reason(),r=createBrowserErrorReport(failure,{kind:'recovered',caught:'Local Files window',phase:'playing',runtime:'worker',now:new Date('2000-01-01T00:00:00Z')});
+ const failure=reason(),r=createBrowserErrorReport(failure,{kind:'recovered',caught:'File Manager window',phase:'playing',runtime:'worker',now:new Date('2000-01-01T00:00:00Z')});
  assert.equal(r.kind,'recovered');assert.match(r.code,/^ERR-[0-9A-F]{8}$/);
- assert.ok(r.text.startsWith(`Petz Reframed recovered error report\nCode: ${r.code}\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: `),r.text);
+ assert.ok(r.text.startsWith(`Petz Reframed recovered error report\nCode: ${r.code}\nTime: 2000-01-01T00:00:00.000Z\nKind: error the game recovered from; the game did not stop\nCaught: File Manager window\nError: `),r.text);
  assert.ok(r.text.includes('\nPhase: playing\nRuntime: worker\n'));assert.ok(r.text.includes('\nStack:\n'));
  // The code names the failure as a crash's does: the same error has the same digits whatever the kind.
  assert.equal(r.code.slice(4),createBrowserErrorReport(failure).code.slice(3));

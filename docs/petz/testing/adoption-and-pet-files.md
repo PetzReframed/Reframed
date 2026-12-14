@@ -65,7 +65,7 @@ run. The check runs with the default settings: the tests package keeps a local `
 ## Import From
 
 - `tests/petz/check_browser_native_import_from.py [--runtime main|worker]` (own
-  server, free port): the pet files are uploaded in File > Local Files' Petz
+  server, free port): the pet files are uploaded in File > File Manager' Petz
   folder, where these imports are now, and each runs its game's import with the
   file already chosen (no dialog 168, no picker): user-name dialog, Cancel in
   dialog 192, a Petz II female Calico shown in the Case popup and a Petz 4 female

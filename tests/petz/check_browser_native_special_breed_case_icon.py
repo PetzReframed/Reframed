@@ -11,7 +11,7 @@ pets, with the pigs and bunnies switch off, imports a Petz 4 Bunny cat and a
 Petz 4 Pig dog: the test doe and boar, each built for the run through the port's
 adoption with the switch off and written in Petz 4's form by the port's Petz 4
 writer (tests/petz/build-test-pets.mjs, petz4) under --out,
-by uploading each in File > Local Files... (the Petz folder: identified as a Petz 3
+by uploading each in File > File Manager... (the Petz folder: identified as a Petz 3
 or Petz 4 pet and imported by the Petz 3 importer with the file already chosen,
 which File > Import From > Petz 3... was), opens the Case popup with
 the pointer and checks both rows: listed, the cache holds both breeds with the
@@ -79,7 +79,7 @@ def run(browser, origin, runtime, out_dir, bunny, pig):
         def open_files():
             if not files.count():
                 page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+                page.get_by_role('menuitem', name='File Manager...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
             idle_files()
 
         def close_files():

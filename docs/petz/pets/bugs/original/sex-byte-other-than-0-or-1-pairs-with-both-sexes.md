@@ -24,7 +24,7 @@ such a byte is a female in every respect, and two of them, or one and an ordinar
 With bytes of 0 and 1 the results are the original's. The byte itself is kept: the pet's file is written with the
 value it was read with.
 
-File > Local Files accepts such a file for both the Petz 5 and the Petz 3 and Petz 4 layouts, and the readers of the
+File > File Manager accepts such a file for both the Petz 5 and the Petz 3 and Petz 4 layouts, and the readers of the
 player's own stored pets do too (`web/petz/browser-local-pet-files.js`, `web/petz/browser-rehoming-pet-file.js`).
 The same holds for the spayed byte beside it (`+5bbb1`): every routine that reads it asks whether it is zero
 (`PetSprite::Mate`, the matchmaker, the Petz Profile), so any other value is a spayed or neutered pet, in the

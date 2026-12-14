@@ -27,7 +27,9 @@ export function createNativePetRegistryLoading(world,registry){
    files.enumerate(fileList,'\\Adopted Petz\\','*.pet',0);
    const capacity=needed=>Math.max(needed,1,registry.descriptors.field8<<1);if(files.count(fileList)>registry.descriptors.field8)registry.reserveDescriptors(capacity(files.count(fileList)));if(files.count(fileList)>registry.infos.field8)registry.reserveInfos(Math.max(files.count(fileList),1,registry.infos.field8<<1));
    for(let index=0;index<files.count(fileList);index++){
-    files.filename(fileList,index,filename);copy(path,'\\Adopted Petz\\'+text(filename));const raw=allocate(0x5bc88);let info;try{info=constructNativePetzInfo(raw,world);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}
+    files.filename(fileList,index,filename);
+    if(world.nativeContentSwitch?.petOff?.(text(filename)))continue;
+    copy(path,'\\Adopted Petz\\'+text(filename));const raw=allocate(0x5bc88);let info;try{info=constructNativePetzInfo(raw,world);}catch(error){if(Number.isInteger(error?.nativeCode))call('freeNativePetConstruction',raw);throw error;}
     if(!createNativePetSaveFileLoading(world).load(path,header,info,modified,false))continue;
     for(let i=0;i<world.global66aa04;i++)if(registry.descriptorRows()[i].field0===header.field0){call('queryPerformanceCounter',bytes(stack,0x28,8));if(get(stack,8)<get(times.field0,i*4)){registry.descriptorRows()[i].field0=-1;put(pointer(world.global66aa10,i*16+12),0x9bc,get(stack,0x28));}else{header.field0=-1;put(info,0x9bc,get(stack,0x28));}break;}
     createNativePetRegistryIdentity(world).reconcile(header,info,modified,times,0);

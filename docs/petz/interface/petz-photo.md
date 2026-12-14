@@ -19,6 +19,14 @@ remain immediate, per-browser choices cleared by Reset rooms/settings.
 New captures use the next free `petz<n>.jxl` name; older photos with another
 extension keep their own names. Capture framing and pet files are unchanged.
 
+The [Picture Gallery](../../interface/picture-gallery.md) adds the names of pictured pets
+before the photo number in titles and downloads. The camera reads names at capture
+even with Name tags off. A background photo includes pets whose drawing rectangles
+overlap the crop. Without a background, only pets drawn for the photo count.
+Pets without a roster name are skipped. The names stay with the gallery record
+when a pet is renamed. Older photos and restored backups without these names
+still use the original file stem.
+
 The kept choices (always JPEG XL, Toyz, Transparent) are
 `web/shared/browser-photo-options.js`, which Oddballz's camera
 uses too under its own names in the browser;
@@ -67,7 +75,7 @@ or JPEG XL (its first frame is not taken either), and a JPEG XL file with more t
 one extra channel. An interlaced (Adam7) PNG is read
 like any other and gives the same picture as the same file saved without
 interlacing; so does an 800 × 600 interlaced PNG added as a Case skin in
-[File > Local Files](../../interface/local-files.md#file--local-files). GIF is not offered.
+[File > File Manager](../../interface/local-files.md#file--file-manager). GIF is not offered.
 A picture put into a frame is kept in this browser and is part of
 [File > Backup...](../../interface/backup-and-restore.md#frame-pictures-in-a-backup): File > Restore...
 in another browser puts it back, and with the backup's settings the frame shows

@@ -15,12 +15,15 @@ on:
       - 'web/petz/browser-mod*.js'
       # The upgrade review reads saved breed, pet and playscene references through these modules.
       - 'web/petz/breed-file.js'
+      - 'web/petz/browser-acm-platform.js'
       - 'web/petz/browser-container-form.js'
       - 'web/petz/browser-custom-breed-store.js'
       - 'web/petz/browser-file-library.js'
+      - 'web/petz/browser-hex-pets.js'
       - 'web/petz/browser-local-files*.js'
       - 'web/petz/browser-native-*-storage.js'
       - 'web/petz/browser-option-checkpoint.js'
+      - 'web/petz/browser-pet-sounds.js'
       - 'web/petz/browser-playscene-file.js'
       - 'web/petz/browser-rehoming-pet-file.js'
       - 'web/petz/byte-patches.js'
@@ -34,7 +37,8 @@ on:
       - 'web/petz/native-load-string.js'
       - 'web/petz/native-memory-*.js'
       - 'web/petz/native-module-*.js'
-      - 'web/petz/native-pet-palettes.js'
+      - 'web/petz/native-pig-bunny-sounds.js'
+      - 'web/petz/native-sound-names.js'
       - 'web/petz/native-pet-save-*.js'
       - 'web/petz/native-raw-memory.js'
       - 'web/petz/native-resource-inspection.js'
@@ -114,7 +118,9 @@ jobs:
           tests.petz.test_mods_config.ModsConfigTests.test_room_disable_requires_the_specific_room_in_use
           tests.petz.test_mods_config.ModsConfigTests.test_engine_recovery_checker_opens_without_original_game_assets
       - name: Install Chromium
-        run: python -m playwright install --with-deps --only-shell chromium
+        # The hosted Ubuntu runner has the Chromium runtime libraries. This
+        # fixture needs no extra fonts or refresh of third-party apt feeds.
+        run: python -m playwright install --only-shell chromium
       - name: Check recovery after a game update
         run: python -m tests.petz.check_browser_mods --engine-recovery-only --browser chromium --out "$RUNNER_TEMP/mods-upgrade"
   pack-room:

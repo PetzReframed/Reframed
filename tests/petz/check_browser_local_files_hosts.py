@@ -6,7 +6,7 @@ The room's own visits are used throughout (Arabia's RunUpdate and MakeHostCharac
 hook, world.acceptNativeHostCharacterRolls: the draws are still made, the two arrival draws are accepted, and the
 species draw is the game's own. Stages:
 
- 1. the folder: twelve rows in the game's order of rooms, each by its room and breed with its LnZ resource as the
+ 1. Six room folders contain twelve visitors, each listed by breed with its LnZ resource as the
     tooltip, all ticked, none waiting for a reload; nothing can be downloaded, renamed or deleted; the window is as
     large as with another folder shown and every row is one line.
  2. one host off: Arabia's Siamese is unticked. It applies at once (no restart notice), the choice is the stored list
@@ -42,9 +42,10 @@ from tests.petz.native_application_context import native
 
 NAMES = ['pg-FantCasthost.lnz', 'bn-FantCasthost.lnz', 'bd-southhost.lnz', 'ta-southhost.lnz', 'mt-arabhost.lnz', 'si-arabhost.lnz',
          'dh-circhost.lnz', 'rb-circhost.lnz', 'ch-westhost.lnz', 'ac-westhost.lnz', 'sd-snowhost.lnz', 'rd-snowhost.lnz']
-LABELS = ['Back Yard: Pig', 'Back Yard: Bunny', 'South Seas: Bulldog', 'South Seas: Tabby', 'Arabia: Mutt', 'Arabia: Siamese',
-          'Circus: Dachshund', 'Circus: Russian Blue', 'Wild West: Chihuahua', 'Wild West: Alley Cat', 'Snow: Sheepdog', 'Snow: Chinchilla Persian']
-MUTT, SIAMESE = 'Arabia: Mutt', 'Arabia: Siamese'
+ROOMS = ['Back Yard', 'South Seas', 'Arabia', 'Circus', 'Wild West', 'Snow']
+LABELS = ['Pig', 'Bunny', 'Bulldog', 'Tabby', 'Mutt', 'Siamese', 'Dachshund', 'Russian Blue',
+          'Chihuahua', 'Alley Cat', 'Sheepdog', 'Chinchilla Persian']
+MUTT, SIAMESE = 'Mutt', 'Siamese'
 # Whether the running game has Arabia's Mutt and Siamese switched off.
 OFF = "R=>['mt-arabhost.lnz','si-arabhost.lnz'].map(name=>R.owners.world.nativeContentSwitch?.has('hostz',name)===true)"
 STORED = "()=>JSON.parse(localStorage.getItem('petz-port.local-files-off')??'null')?.off??null"
@@ -89,9 +90,11 @@ def run(browser, origin, runtime, out):
             g.settle()
             return g.status(), g.code()
 
-        def hosts():
+        def hosts(room='Arabia'):
             g.open()
-            g.folder('hostz')
+            g.base('hostz')
+            assert panel.locator('[data-file-directory] [data-column=name]').all_text_contents() == ROOMS
+            g.row(room).dblclick()
             return {r['cells'][0]: r for r in g.rows()}
 
         def visit(seconds):
@@ -107,12 +110,16 @@ def run(browser, origin, runtime, out):
             return None
 
         # 1. The folder.
-        rows = hosts()
-        listed = g.rows()
+        listed = []
+        for i, room in enumerate(ROOMS):
+            rows = hosts(room)
+            assert list(rows) == LABELS[2*i:2*i+2], rows
+            listed.extend(rows.values())
+        hosts()
         assert [r['name'] for r in listed] == NAMES and [r['cells'][0] for r in listed] == LABELS, listed
         assert all(r['ticked'] == 'true' and r['off'] == 'false' and r['status'] == 'host' and r['waiting'] == 'false' and r['title'] == r['name'] and r['cells'][1:] == ['Host', '', 'Game host'] for r in listed), listed
         note = panel.locator('[data-local-files-note]').inner_text()
-        assert note.startswith("The hosts that visit the game's rooms.") and note.endswith('Hosts of your own cannot be added yet.'), note
+        assert note.startswith('Open Base Game to see rooms with hosts.') and note.endswith('Hosts of your own cannot be added yet.'), note
         assert panel.locator('[data-local-files-folder=hostz]').inner_text() == 'Hosts'
         g.row(SIAMESE).locator('[data-column=name]').click()
         page.wait_for_timeout(150)
@@ -122,7 +129,10 @@ def run(browser, origin, runtime, out):
         assert g.status() == 'A host is part of its room: it cannot be renamed, deleted or downloaded. Untick it to stop it visiting.', g.status()
         sizes, heights = {}, {}
         for key in ['toyz', 'hostz']:
-            g.folder(key)
+            if key == 'hostz':
+                hosts()
+            else:
+                g.base(key)
             sizes[key], seen = g.geometry(), g.lines()
             heights[key] = seen['heights']
         assert sizes['hostz'] == sizes['toyz'] and len(heights['hostz']) == 1 and heights['hostz'] == heights['toyz'], (sizes, heights)
@@ -132,7 +142,7 @@ def run(browser, origin, runtime, out):
 
         # 2. One host off: the room makes the other in its place.
         said = box(SIAMESE)
-        assert said == ('Arabia: Siamese is off: this host no longer visits. Nothing is deleted.', None), said
+        assert said == ('Siamese is off: this host no longer visits. Nothing is deleted.', None), said
         rows = hosts()
         assert rows[SIAMESE]['ticked'] == 'false' and rows[SIAMESE]['off'] == 'true' and rows[SIAMESE]['waiting'] == 'false' and [label for label, r in rows.items() if r['off'] == 'true'] == [SIAMESE], rows
         assert g.banner() == '' and page.evaluate(STORED) == ['hostz\\si-arabhost.lnz'] and native(page, OFF) == [False, True]
@@ -154,7 +164,7 @@ def run(browser, origin, runtime, out):
         go('Family Room')
         hosts()
         said = box(MUTT)
-        assert said == ('Arabia: Mutt is off: this host no longer visits. Nothing is deleted.', None), said
+        assert said == ('Mutt is off: this host no longer visits. Nothing is deleted.', None), said
         assert page.evaluate(STORED) == ['hostz\\mt-arabhost.lnz', 'hostz\\si-arabhost.lnz'] and native(page, OFF) == [True, True]
         g.close()
         go('Arabia')
@@ -168,7 +178,7 @@ def run(browser, origin, runtime, out):
         # 4. On again, in the room; a box is not refused while a host is here, and that host stays.
         hosts()
         again = [box(SIAMESE), box(MUTT)]
-        assert again == [('Arabia: Siamese is on again: this host may visit again.', None), ('Arabia: Mutt is on again: this host may visit again.', None)], again
+        assert again == [('Siamese is on again: this host may visit again.', None), ('Mutt is on again: this host may visit again.', None)], again
         assert page.evaluate(STORED) is None and native(page, OFF) == [False, False] and all(r['ticked'] == 'true' for r in g.rows())
         g.close()
         came = visit(180)
@@ -189,7 +199,7 @@ def run(browser, origin, runtime, out):
         rows = hosts()
         assert [label for label, r in rows.items() if r['off'] == 'true'] == [SIAMESE] and g.banner() == '', rows
         said = box(SIAMESE)
-        assert said == ('Arabia: Siamese is on again: this host may visit again.', None) and page.evaluate(STORED) is None and native(page, OFF) == [False, False], said
+        assert said == ('Siamese is on again: this host may visit again.', None) and page.evaluate(STORED) is None and native(page, OFF) == [False, False], said
         g.close()
         save('new-start', rows=list(rows.values()))
 

@@ -12,7 +12,8 @@ import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE} from './nat
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
-import {isNativeBreedVtable,getNativeBreedVtableEvidence} from './native-breed-startup-values.js';
+import {createNativeBreedDeletion} from './native-breed-deletion.js';
+import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {createNativePetDestruction} from './native-pet-destruction.js';
 import {createNativeCasePetAdmission} from './native-case-pet-admission.js';
 import {isNativeCaseTable} from './native-case-construction.js';
@@ -34,9 +35,10 @@ export function createNativeWorldAdmissionRealization(world){
   if(slot===0x10||slot===0x68)return createNativeSceneCandidateQuery(world).invokeActor(actor,slot);
   if(knownPet(table)){
    if(slot===0x468&&world.invokeNativeWorldAdmissionVirtual===undefined)return call('initializeNativeBreedNormal',actor,...args);
-   // Original B+W scalar1510 calls PetSprite4d0220, head4058d0 at4bd8,
-   // then PetzDelete for flags&1. Special breed-owned tails are not inferred.
-   if(slot===0&&world.invokeNativeWorldAdmissionVirtual===undefined&&getNativeBreedVtableEvidence(table)?.name==='B+W Shorthair.cat')return createNativePetDestruction(world).deletePet(actor,args[0]);
+   if(slot===0&&world.invokeNativeWorldAdmissionVirtual===undefined){
+    if(isNativeBreedVtable(table))return createNativeBreedDeletion(world).invoke(actor,table,slot,...args);
+    return createNativePetDestruction(world).deletePet(actor,args[0]);
+   }
    if(slot===0x91c&&world.invokeNativeWorldAdmissionVirtual===undefined)return createNativePetRestoredAdmission(world).invoke(actor,table,slot,...args);
    if(slot===0x8fc)return createNativePetLnzLoading(actor,world).getBreedIndex();
   }

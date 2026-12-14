@@ -1,4 +1,4 @@
-// File > Local Files... in Oddballz (web/oddballz/local-files-page.js): Petz 5's own Local Files window
+// File > File Manager... in Oddballz (web/oddballz/local-files-page.js): Petz 5's own File Manager window
 // (web/shared/browser-local-files-window.js) on Oddballz's folders. Songs: the list, the Pop Box's ticks, Upload,
 // Download, Rename and Delete, what each leaves in the store, in the box's list and in the saved ticks, and that the
 // Pop Box's panel reads the same list. Egg Profiles: adding an original INI to a chosen egg and downloading one.
@@ -54,13 +54,13 @@ const pressable=view=>['upload','download','rename','delete'].map(name=>!view.bu
 const answer=async(view,index)=>{view.question().buttons[index].click();await localFilesIdle(view);};
 async function renameTo(f,name){f.view.button(t('localFiles.action.rename')).click();f.view.renameBox().value=name;key(f.view.renameBox(),'Enter');await localFilesIdle(f.view);}
 
-test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in the layer that lets the playpen run on',async()=>{
- // The row is where Petz 5's File menu has it, with its words: Local Files..., then Picture Gallery..., then Back Up...
+test('File > File Manager... is Petz 5’s own window on Oddballz’s folders, in the layer that lets the playpen run on',async()=>{
+ // The row is where Petz 5's File menu has it, with its words: File Manager..., then Picture Gallery..., then Back Up...
  // and Restore..., and Exit (the installed game's only) last.
- assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&Local Files...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
- assert.equal(t('menu.file.localFiles'),'Local Files...');
+ assert.deepEqual(ODDBALLZ_MENU[0].rows,[[61601,'&File Manager...','oddballz-local-files'],[61600,'Picture &Gallery...','oddballz-photos-open'],[0,'','oddballz-backup'],[61604,'&Back Up...','oddballz-backup'],[61605,'&Restore...','oddballz-restore'],[0,'','odd-file-exit'],[109,'E&xit','odd-file-exit']]);
+ assert.equal(t('menu.file.localFiles'),'File Manager...');
  const html=source('oddballz/index.html');
- assert.match(html,/<button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu\.file\.localFiles" hidden>Local Files\.\.\.<\/button>/);
+ assert.match(html,/<button type="button" id="oddballz-local-files" aria-haspopup="dialog" data-i18n="menu\.file\.localFiles" hidden>File Manager\.\.\.<\/button>/);
  assert.doesNotMatch(html,/egg-import|odd-file-import/,'the Import Egg Profile dialog is gone: its place is this window');
  // One window for both games: each game's module calls the shared one and builds nothing of a window itself.
  const code=name=>source(name).replace(/^\s*\/\/.*$/gm,'');
@@ -77,9 +77,12 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
  f.control.click();assert.equal(f.panel.isOpen,true);assert.equal(v.overlay().dataset.browserOptions,'local-files');
  f.control.click();assert.equal(f.page.doc.getElementById('area').children.filter(node=>node.dataset.browserOptions).length,1);
  await f.panel.open();
- // Oddballz has no choice of a game to make files for (Petz 5's toolbar has it at its right end): the four buttons,
- // and at that end the game's own Copy Egg (egg-copies.js; tests/oddballz/oddballz-egg-copies.test.mjs).
- assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>[node.tagName,node.textContent]),[['BUTTON','Upload...'],['BUTTON','Download'],['BUTTON','Rename'],['BUTTON','Delete'],['INPUT',''],['BUTTON','Copy Egg']]);assert.equal(v.all('select').length,0);
+ // Copy Egg follows the shared file and folder controls. Oddballz has no export target selector.
+ assert.deepEqual(v.one('[data-local-files-toolbar]').children.map(node=>[node.tagName,node.textContent]),[
+  ['BUTTON','Upload...'],['BUTTON','Upload Folder...'],['BUTTON','Download'],['BUTTON','Rename'],['BUTTON','Delete'],['INPUT',''],
+  ['BUTTON','New Folder'],['BUTTON','Move To'],['BUTTON','Copy Egg']
+ ]);
+ assert.deepEqual(v.all('select').map(node=>[node.getAttribute('aria-label'),node.hidden]),[['Move To',true]]);
  assert.deepEqual(v.all('[data-local-files-folder]').map(node=>[node.dataset.localFilesFolder,node.textContent]),[['songs','Songz'],['profiles','Egg Profiles'],['colours','Palettes'],['shelf','Skinz'],['toys','Toyz']]);
  assert.match(v.dialog().querySelectorAll('p')[0].textContent,/Pop Box songs, your eggs/);
  assert.match(v.note(),/Your own songs for the Pop Box/);assert.match(v.note(),/What files work\?/);
@@ -95,6 +98,7 @@ test('File > Local Files... is Petz 5’s own window on Oddballz’s folders, in
 test('Songs lists the box’s tunes with the player’s own; Upload... adds a song as the panel’s Add Song does',async()=>{
  const f=await playpen(),v=f.view;
  await f.panel.open();
+ assert.deepEqual(v.names(),['Base Game']);v.openBase();
  assert.deepEqual(v.names(),['JB_TUNE1.WAV','JB_TUNE2.WAV']);
  assert.deepEqual(v.cells('JB_TUNE1.WAV'),{check:'',name:'JB_TUNE1.WAV',type:'Song',size:'',status:'Game file'});
  assert.equal(v.tick('JB_TUNE1.WAV').getAttribute('aria-checked'),'true');
@@ -102,6 +106,7 @@ test('Songs lists the box’s tunes with the player’s own; Upload... adds a so
  v.row('JB_TUNE1.WAV').click();assert.deepEqual(pressable(v),[true,false,false,false]);
  v.row('JB_TUNE1.WAV').focus();key(f.doc.activeElement,'Delete');assert.match(v.status().textContent,/one of the Pop Box's own tunes/);assert.equal(v.question(),null);
  assert.equal(f.origin.local(),null,'looking makes no database');
+ v.folder('songs').click();
  const bell=pcmWave({level:3});
  v.upload([wave('Bell.wav'),new File([Uint8Array.from([73,68,51,3,0,0,0,0,0,0])],'song.mp3'),new File([Uint8Array.of(1,2,3)],'thing.bin'),wave('Bell.wav')]);await localFilesIdle(v);
  const lines=v.results();
@@ -111,7 +116,7 @@ test('Songs lists the box’s tunes with the player’s own; Upload... adds a so
  // The song is in the store, in the box's list (ticked) with its file, and chosen in the window.
  assert.deepEqual(f.stored(),['songs\\bell.wav']);
  assert.deepEqual(f.list(),[[S1,true],[S2,true],[BELL,true]]);assert.ok(same(f.files.get(BELL),bell));
- assert.deepEqual(v.names(),['Bell.wav','JB_TUNE1.WAV','JB_TUNE2.WAV']);assert.equal(v.row('Bell.wav').getAttribute('aria-selected'),'true');
+ assert.deepEqual(v.names(),['Base Game','Bell.wav']);assert.equal(v.row('Bell.wav').getAttribute('aria-selected'),'true');
  assert.deepEqual(v.cells('Bell.wav'),{check:'',name:'Bell.wav',type:'Song',size:'8 KB',status:'Yours'});
  assert.equal(v.folder('songs').textContent,'Songz (1)');assert.deepEqual(pressable(v),[true,true,true,true]);
  assert.equal(v.usage(),'Your songs: 1 file, 0.0 MB of the 64 MB the Pop Box can keep (up to 29 songs).');
@@ -133,10 +138,12 @@ test('a song’s check box is the Pop Box’s tick, kept as it is changed; the l
  assert.deepEqual(f.list(),[[S1,true],[S2,true],[BELL,false]]);assert.deepEqual(f.jukebox().ticked,[true,true,false]);
  assert.deepEqual((await f.saved()).excludedPopBoxTunes,[BELL.toUpperCase()]);assert.deepEqual(f.stored(),['songs\\bell.wav'],'the song is kept');
  // A tune of the box itself is ticked the same way.
+ v.openBase();
  v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);assert.deepEqual(f.list(),[[S1,false],[S2,true],[BELL,false]]);
  v.tick('JB_TUNE2.WAV').click();await localFilesIdle(v);
  assert.deepEqual(f.list(),[[S1,false],[S2,true],[BELL,false]]);assert.equal(v.status().textContent,'The Pop Box needs at least one ticked tune.');assert.equal(v.status().dataset.code,'kept');
  // Space ticks the chosen row.
+ v.folder('songs').click();
  v.row('Bell.wav').click();v.row('Bell.wav').focus();assert.equal(key(f.doc.activeElement,' ').defaultPrevented,true);await localFilesIdle(v);
  assert.deepEqual(f.list(),[[S1,false],[S2,true],[BELL,true]]);assert.equal(v.status().textContent,'The Pop Box plays Bell.wav again.');
  assert.deepEqual((await f.saved()).excludedPopBoxTunes,[S1.toUpperCase()]);
@@ -188,14 +195,17 @@ test('Delete takes the song out of the store, the box and the saved ticks; the p
  assert.deepEqual(f.stored(),['songs\\zing.wav']);assert.deepEqual(f.list(),[[S1,true],[S2,true],['\\songs\\Zing.wav',true]]);assert.equal(f.files.has(BELL),false);
  assert.equal(f.box.field7fcb,2,'the box’s tune is still Zing, one row up');
  assert.deepEqual((await f.saved()).excludedPopBoxTunes,[],'the deleted song’s name left the saved ticks');
- assert.deepEqual(f.jukebox().tracks,['JB_TUNE1','JB_TUNE2','Zing']);assert.deepEqual(v.names(),['JB_TUNE1.WAV','JB_TUNE2.WAV','Zing.wav']);
+ assert.deepEqual(f.jukebox().tracks,['JB_TUNE1','JB_TUNE2','Zing']);assert.deepEqual(v.names(),['Base Game','Zing.wav']);
  // The only tune the box plays cannot be deleted.
  f.box.field7fc7=0;
+ v.openBase();
  v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);v.tick('JB_TUNE2.WAV').click();await localFilesIdle(v);
+ v.folder('songs').click();
  v.row('Zing.wav').click();v.button(t('localFiles.action.delete')).click();await answer(v,0);
  assert.equal(v.status().dataset.code,'song-last');assert.deepEqual(f.stored(),['songs\\zing.wav']);
  // A box that has not played yet holds no row in its tune word: a delete leaves it alone.
- v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);f.box.field7fcb=59;
+ v.openBase();v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);f.box.field7fcb=59;
+ v.folder('songs').click();
  v.row('Zing.wav').click();v.button(t('localFiles.action.delete')).click();await answer(v,0);
  assert.deepEqual(f.stored(),[]);assert.equal(f.box.field7fcb,59);assert.equal(v.folder('songs').textContent,'Songz');
  assert.deepEqual(f.errors,[]);f.release();
@@ -268,7 +278,9 @@ test('Download writes an egg’s saved values as the original’s INI, which the
 test('a browser without the store still has the window: the box’s tunes, the eggs, and a song kept by an older build',async()=>{
  const none=await playpen({local:null}),v=none.view;
  await none.panel.open();
+ v.openBase();
  assert.deepEqual(v.names(),['JB_TUNE1.WAV','JB_TUNE2.WAV']);assert.equal(v.status().textContent,'');
+ v.folder('songs').click();
  v.upload([wave('Bell.wav')]);await localFilesIdle(v);
  assert.deepEqual(v.results().map(line=>[line.code,line.text]),[['song-box','Bell.wav: not added. Saving songs is unavailable in this browser.']]);
  v.folder('profiles').click();assert.deepEqual(v.names(),['Walret','Jester']);
@@ -276,9 +288,9 @@ test('a browser without the store still has the window: the box’s tunes, the e
  // A song still in the game's own row (its move has not run): listed, ticked like any tune, and otherwise left alone.
  const old=await playpen({old:new Map([['\\songs\\Old.wav',new Blob([pcmWave({level:9})])]])}),w=old.view;
  await old.panel.open();
- assert.deepEqual(w.names(),['JB_TUNE1.WAV','JB_TUNE2.WAV','Old.wav']);assert.equal(w.cells('Old.wav').status,'Yours (not moved yet)');
+ assert.deepEqual(w.names(),['Base Game','Old.wav']);assert.equal(w.cells('Old.wav').status,'Yours (not moved yet)');
  w.row('Old.wav').click();assert.deepEqual(pressable(w),[true,false,false,false]);
- w.row('Old.wav').focus();key(old.doc.activeElement,'Enter');assert.match(w.status().textContent,/has not been moved into Local Files yet/);
+ w.row('Old.wav').focus();key(old.doc.activeElement,'Enter');assert.match(w.status().textContent,/has not been moved into File Manager yet/);
  w.tick('Old.wav').click();await localFilesIdle(w);assert.deepEqual(old.list().at(-1),['\\songs\\Old.wav',false]);
  assert.equal(old.origin.local(),null);old.release();
 });
@@ -289,4 +301,20 @@ test('every refusal of the window has a sentence, Oddballz’s own or Petz 5’s
  assert.equal(oddballzLocalFilesRefusal(new LocalFileError('store-quota'),t),t('localFiles.refused.store-quota',{detail:''}));
  assert.equal(oddballzLocalFilesRefusal(new LocalFileError('never-heard-of'),t),t('localFiles.refused.other',{detail:''}));
  assert.equal(oddballzLocalFilesRefusal(Error('plain'),t),'plain');
+});
+
+test('the Songz folder keeps a playable tune and restores only tunes it switched off',async()=>{
+ const f=await playpen(),v=f.view;
+ await f.panel.open();
+ v.tick('Base Game').click();await localFilesIdle(v);
+ assert.equal(f.list().filter(([,on])=>on).length,1);
+ v.tick('Base Game').click();await localFilesIdle(v);
+ assert.deepEqual(f.list(),[[S1,true],[S2,true]]);
+ v.upload([wave('Bell.wav')]);await localFilesIdle(v);
+ v.openBase();v.tick('JB_TUNE1.WAV').click();await localFilesIdle(v);
+ v.folder('songs').click();v.tick('Base Game').click();await localFilesIdle(v);
+ assert.deepEqual(f.list(),[[S1,false],[S2,false],[BELL,true]]);
+ v.tick('Base Game').click();await localFilesIdle(v);
+ assert.deepEqual(f.list(),[[S1,false],[S2,true],[BELL,true]]);
+ f.panel.close();f.release();
 });

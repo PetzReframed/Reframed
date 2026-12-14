@@ -43,7 +43,7 @@ export const NATIVE_MUSIC_BOX_TRACK_COMMAND=0xe000;
 // Jukebox Repeat (port), set through the Jukebox panel for the whole world: 'all' (unset), 'one' or
 // 'off'. It applies only while the panel drives a box; a song started from the lid is the original's.
 const REPEAT=Object.freeze(['off','all','one']);
-const trackMenus=new WeakMap(),jukeboxes=new WeakMap(),repeats=new WeakMap();
+const songRevisions=new WeakMap(),trackMenus=new WeakMap(),jukeboxes=new WeakMap(),repeats=new WeakMap();
 export function dispatchNativeMusicBoxTrackMessage(world,message,wParam){
  const command=wParam&65535,pending=trackMenus.get(world);
  if(message===273&&command>=NATIVE_MUSIC_BOX_TRACK_COMMAND&&command<NATIVE_MUSIC_BOX_TRACK_COMMAND+256){trackMenus.delete(world);if(pending)pending.select(command-NATIVE_MUSIC_BOX_TRACK_COMMAND);return true;}
@@ -121,11 +121,45 @@ export function createNativeMusicBox(world,invokeVirtual){
  // a random current song, XSoundInit, the patch stamps and the module registrations.
  // Frame 0x448: descriptor temporaries at 4, the path at 0x30, FindFiles at 0x130 and
  // the found name at 0x348.
+ function readSongs(actor,h,raw,files,finder){
+   const path=h.bytes(raw,0x30,0x100),found=h.bytes(raw,0x348,0x100);
+   const put=(out,value)=>{if(value.length+1>out.length)fail('bounded native ANSI destination');for(let i=0;i<value.length;i++)out[i]=value.charCodeAt(i);out[value.length]=0;};
+    const s=actor.execution;
+    files.enumerate(finder,SONGS,'*.wav',0);
+    const count=files.count(finder);
+    s.field3cb8=0;s.field3cb0=count;
+    if(count!==0){
+     for(let i=0;i<s.field3cb0;i++){
+      files.filename(finder,i,found);
+      put(path,text(shell().field38)+SONGS+text(found));
+      reserve(actor,(s.field3cb8+1)|0);
+      const n=(s.field3cb8+1)|0;s.field3cb8=n;const row=h.bytes(s.field3cb4,(n-1)<<8,256);row.fill(0);row.set(path);
+     }
+    }
+    songRevisions.set(actor,world.localSongRevision??0);
+ }
+ // A box already in the room keeps its own path vector. Rebuild it once
+ // after a File Manager change and retain the current song by its path.
+ function refreshSongs(actor){
+  if((songRevisions.get(actor)??0)===(world.localSongRevision??0))return;
+  const s=actor.execution;
+  frame(actor,0x448,(h,raw)=>{
+   const files=createNativePetSaveFileList(world),finder=h.bytes(raw,0x130,0x218);
+   const playing=s.field3cb0?text(h.bytes(s.field3cb4,s.field3ca8<<8,256)):null;
+   jukeboxes.get(actor)?.invalidate();
+   files.construct(finder);
+   try{readSongs(actor,h,raw,files,finder);}finally{files.destroy(finder);}
+   for(let i=0;i<s.field3cb0;i++){
+    if(text(h.bytes(s.field3cb4,i<<8,256))===playing){s.field3ca8=i;return;}
+   }
+   if(s.flag3c74)stopMine(actor);
+   s.flag3c72=0;s.flag3c74=0;s.flag3c73=0;s.field3ca8=0;
+  });
+ }
  function properties(actor,first){
   const s=actor.execution;
   return frame(actor,0x448,(h,raw)=>{
-   const files=createNativePetSaveFileList(world),finder=h.bytes(raw,0x130,0x218),path=h.bytes(raw,0x30,0x100),found=h.bytes(raw,0x348,0x100);
-   const put=(out,value)=>{if(value.length+1>out.length)fail('bounded native ANSI destination');for(let i=0;i<value.length;i++)out[i]=value.charCodeAt(i);out[value.length]=0;};
+   const files=createNativePetSaveFileList(world),finder=h.bytes(raw,0x130,0x218);
    files.construct(finder);
    try{
     if(Number(first)&255){
@@ -134,16 +168,7 @@ export function createNativeMusicBox(world,invokeVirtual){
     }
     const find=world.getNativeMusicBoxCommentIndex??frames().find,film=s.field3c24;s.field3c9c=word(find.call(world,film,'PushA'));
     const index=find.call(world,film,'PushA');s.field3ca4=world.getNativeMusicBoxCommentCount===undefined?frames().count(film,index):call('getNativeMusicBoxCommentCount',film,index);
-    files.enumerate(finder,SONGS,'*.wav',0);
-    const count=files.count(finder);
-    if(count!==0){s.field3cb0=count;
-     for(let i=0;i<s.field3cb0;i++){
-      files.filename(finder,i,found);
-      put(path,text(shell().field38)+SONGS+text(found));
-      reserve(actor,(s.field3cb8+1)|0);
-      const n=(s.field3cb8+1)|0;s.field3cb8=n;const row=h.bytes(s.field3cb4,(n-1)<<8,256);row.fill(0);row.set(path);
-     }
-    }
+    readSongs(actor,h,raw,files,finder);
     if(s.field3cb0!==0)s.field3ca8=draw()%s.field3cb0;
     if(world.loadNativeMusicBoxSounds===undefined)createNativeSoundStartup(actor,world).load(Uint8Array.from(SOUNDS+'\0',c=>c.charCodeAt(0)));else call('loadNativeMusicBoxSounds',actor,SOUNDS);
     for(let i=0;i<8;i++)s[`field${(0x3cc0+i*4).toString(16)}`]=0;
@@ -327,6 +352,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  // menu instead, retaining the user stop so the same press cannot pick it up.
  // Also accept the second press reported as a double-click; the original ignores it.
  function runClicks(actor,baseInput){
+  refreshSongs(actor);
   const t=actor.execution;
   if(nil(v(actor,0x21c))&&nil(world.global66a088.fieldc)&&nil(world.global66a098.fieldc)&&!nil(t.field3b64)&&!nil(call('castNativeHost',actor,t.field3b64,'Area'))&&((shell().flag2da!==0&&shell().flag2db===0)||(shell().flag2ee!==0&&shell().flag2ef===0))){
    const inside=(l,tp,r,b)=>{const x=shell().field2f8,y=shell().field2fc;return x>=l&&x<r&&y>=tp&&y<b;};
@@ -341,6 +367,7 @@ export function createNativeMusicBox(world,invokeVirtual){
  // a lid toggle waits for the current animation (or SpinA), opens with a song for
  // r%225+675 updates or shuts; while playing, event 13 every 60 updates and SpinA.
  function runUpdate(actor,baseUpdate){
+  refreshSongs(actor);
   const t=actor.execution;baseUpdate(actor);
   if(t.flag3c74!==0){if(shell().flag3ec===0){t.flag3c74=0;stopMine(actor);}}
   else if(t.flag3c72!==0&&shell().flag3ec!==0){t.flag3c74=1;playSong(actor);}

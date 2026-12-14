@@ -471,6 +471,7 @@ the larger backdrop loads.
 
 ## Bugs
 
+- [Leaving the widescreen Circus could stop the game](bugs/port/widescreen-circus-fixture-travel.md)
 - [Wall decorations moved when changing room sizes](bugs/port/wall-items-on-room-switch.md)
 - [Exiting a widescreen room tried to resize a destroyed window](bugs/port/widescreen-close-retired-window.md)
 

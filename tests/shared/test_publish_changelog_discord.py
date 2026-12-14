@@ -123,6 +123,10 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         code,error,_,_ = self.run_tool(fake,GAME_PUBLIC_URL='https://game.example/')
         self.assertEqual((code,error),(0,''))
         self.assertEqual(fake.posts(),tool.build_messages([old,new],'https://game.example/'))
+        cards = fake.posts()[0]['embeds']
+        self.assertEqual([card['description'] for card in cards],
+                         [tool.date_embeds(day)[0]['description'] for day in (old, new)])
+        self.assertEqual([card.get('url') for card in cards], ['https://game.example/', None])
         record = self.state()['deliveries'][0]
         self.assertEqual(record['entries'],[{'date':e['date'],**line} for e in [old,new] for line in e['changes']])
         self.assertEqual((record['messageId'],record['commit'],record['runId']),('101','c'*40,'2'))
@@ -250,6 +254,15 @@ class PublishChangelogDiscordTests(unittest.TestCase):
                     {'GITHUB_TOKEN':''},{'GITHUB_SHA':'bad'},{'GITHUB_RUN_ID':''}]:
             fake=Fake();self.assertEqual(self.run_tool(fake,**env)[0],1);self.assertEqual(fake.posts(),[])
 
+    def test_each_message_links_the_game_once_even_with_several_dates(self):
+        days = [DAY(f'2026-11-{n:02}', LINE(str(n))) for n in range(1, 13)]
+        messages = tool.build_messages(days, 'https://game.example/')
+        self.assertEqual([len(m['embeds']) for m in messages], [10, 2])
+        for message in messages:
+            cards = message['embeds']
+            self.assertEqual(cards[0]['url'], 'https://game.example/')
+            self.assertFalse(any('url' in card for card in cards[1:]))
+
     def test_discord_limits_keep_every_entry_with_its_message(self):
         days=[DAY(f'2026-11-{n:02}',*(LINE(f'{n}-{j} '+('😀'*900)) for j in range(4))) for n in range(1,26)]
         batches=tool.message_batches(days,'https://game.example/')
@@ -258,6 +271,7 @@ class PublishChangelogDiscordTests(unittest.TestCase):
         for batch in batches:
             embeds=batch['payload']['embeds']
             self.assertLessEqual(len(embeds),tool.EMBEDS)
+            self.assertEqual(sum('url' in card for card in embeds), int(any('title' in card for card in embeds)))
             self.assertLessEqual(sum(tool.size(e.get('title',''))+tool.size(e['description']) for e in embeds),tool.TOTAL)
             self.assertTrue(all(tool.size(e['description'])<=tool.DESCRIPTION for e in embeds))
             self.assertEqual(batch['payload']['allowed_mentions'],{'parse':[]})

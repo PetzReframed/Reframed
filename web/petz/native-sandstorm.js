@@ -33,7 +33,7 @@ export function createNativeSandstorm(world,{surface,tumbleweeds={}}){
   if(current!==area){reset();area=current;}
   if(tick===lastTick)return;
   lastTick=tick;
-  if(!(shell.field4f8&255)){active=false;due=stop=null;weeds.clear();return;}
+  if(!(world.nativeSceneOptions?.weatherEnabled?.(current)??(shell.field4f8&255))){active=false;due=stop=null;weeds.clear();return;}
   const mode=world.nativeRoomWeatherMode?.(current.field9b8);
   if(mode!=null&&mode!=='sandstorm'){active=false;due=stop=null;weeds.clear();return;}
   if(mode==='sandstorm'){if(!active)start();stop=null;}

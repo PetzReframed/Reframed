@@ -93,6 +93,11 @@ def paired_frame_delivery(before, after):
             first, second = (rows[lane][metric] for rows in indexed)
             pair[metric] = {'before': first, 'after': second,
                             'delta': round(second - first, 2) if first is not None and second is not None else None}
+        old, new = (rows[lane] for rows in indexed)
+        if all('overBudgetUpdates' in row and row['updates'] > 0 for row in (old, new)):
+            first, second = (100 * r['overBudgetUpdates'] / r['updates'] for r in (old, new))
+            pair['overBudgetPct'] = {'before': round(first, 2), 'after': round(second, 2),
+                                     'delta': round(second - first, 2)}
         old, new = (rows[lane].get('visibleFramePacing') for rows in indexed)
         if (old is None) != (new is None):
             raise ValueError('Only one revision recorded visible frame pacing.')

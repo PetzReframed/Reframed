@@ -17,10 +17,12 @@ import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {browserCheatRemovable} from './browser-cheat-neglect.js';
 import {listLocalFilesFolder} from './browser-local-files-runtime.js';
-import {localPetKind} from './browser-local-pet-files.js';
+import {localFileOffKey,localFilesOff} from './browser-local-files-types.js';
+import {localPetKind,identifyLocalPetFile} from './browser-local-pet-files.js';
+import {browserHexPetKey} from './browser-hex-pets.js';
 const FOLDER='C:\\Petz\\Adopted Petz';
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
-export function createBrowserLocalFilesPets({world,filesystem,cheatPets}){
+export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persistence}){
  if(!filesystem||typeof filesystem.fileBytes!=='function'||typeof cheatPets?.remove!=='function'||typeof cheatPets?.owned!=='function')throw TypeError('Local Files pets require the game filesystem and the pet removal.');
  const files=()=>listLocalFilesFolder(filesystem,FOLDER).filter(row=>/\.pet$/i.test(row.name));
  function roster(){
@@ -56,8 +58,8 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets}){
    const filename=nativeAnsiDisplay(file.name);
    const head=header(FOLDER+'\\'+file.name),guid=head?.subarray(0x320,0x330),view=head?new DataView(head.buffer,head.byteOffset,head.byteLength):null;
    const pet=head?pets.get(filename.toLowerCase())?.find(p=>p.guid.every((b,i)=>b===guid[i])):null;
-   if(pet)return{file:filename,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind,place:pet.out===false?'case':'out',id:pet.id,leave:pet.leave};
-   return{file:filename,size:file.size,name:head?text(head.subarray(2,0x102)):filename.replace(/\.pet$/i,''),breed:head?text(head.subarray(0x102,0x202)):'',kind:head?localPetKind(text(head.subarray(0x202,0x306)),view.getInt32(0x310,true)):'cat',place:null,id:null,leave:false};
+   if(pet)return{file:filename,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind,place:pet.out===false?'case':'out',id:pet.id,leave:pet.leave,hexPetKey:browserHexPetKey(pet.guid)};
+   return{file:filename,size:file.size,name:head?text(head.subarray(2,0x102)):filename.replace(/\.pet$/i,''),breed:head?text(head.subarray(0x102,0x202)):'',kind:head?localPetKind(text(head.subarray(0x202,0x306)),view.getInt32(0x310,true)):'cat',place:null,id:null,leave:false,...(world.nativeContentSwitch?.petOff?.(file.name)?{disabled:true,hexPetKey:browserHexPetKey(guid)}:{})};
   }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.file<b.file?-1:1));
  }
  const find=name=>typeof name==='string'?files().find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
@@ -67,5 +69,38 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets}){
   const row=find(file)?list().find(p=>p.file.toLowerCase()===file.toLowerCase()):null;if(!row)return{ok:false,code:'missing'};if(row.id===null)return{ok:false,code:'pet-not-loaded'};
   const made=await cheatPets.remove(row.id);return made?.ok===true?{ok:true,name:nativeAnsiDisplay(made.name),file:row.file}:{ok:false,code:CODES[made?.code]??'pet-delete-failed'};
  }
- return Object.freeze({list,read,remove});
+ async function switchPets(off){
+  const owner=world.nativeContentSwitch,next=localFilesOff(off),rows=list();
+  const enabled=row=>!next.has(localFileOffKey('petz',row.file));
+  const ids=rows.filter(row=>row.id!==null&&!enabled(row)).map(row=>row.id);
+  const joining=rows.filter(row=>row.disabled&&enabled(row));
+  const previous=owner.off;
+  if(ids.length){
+   const result=await cheatPets.unload(ids);
+   if(!result.ok)return result;
+  }
+  owner.set(off);
+  if(joining.length){
+   await cheatPets.rescan();
+   const loaded=new Set(list().filter(r=>r.id!==null).map(r=>r.file));
+   if(joining.some(r=>!loaded.has(r.file))){
+    const added=list().filter(r=>r.id!==null&&joining.some(j=>j.file===r.file));
+    if(added.length)await cheatPets.unload(added.map(r=>r.id));
+    owner.set(previous);
+    if(ids.length)await cheatPets.rescan();
+    return{ok:false,code:'pet-not-loaded'};
+   }
+  }
+  return{ok:true};
+ }
+ async function import5({name,bytes}){
+  if(find(name))return{ok:false,code:'pet-exists'};
+  try{
+   if(identifyLocalPetFile(name,bytes)?.version!=='petz5')return{ok:false,code:'pet-store'};
+   await persistence.importPet(name,bytes);
+  }catch{return{ok:false,code:'pet-store'};}
+  await cheatPets.rescan();
+  return{ok:true,ready:list().some(row=>row.file.toLowerCase()===name.toLowerCase()&&row.id!==null)};
+ }
+ return Object.freeze({list,read,remove,switchPets,import5});
 }

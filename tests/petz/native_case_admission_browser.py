@@ -16,7 +16,8 @@ def admit_native_case_pet(page,poll,pet_id=None):
   from tests.petz.built_pets import names
   pet_id=native(page,CAT_ID,names()['maleCat'])
  assert isinstance(pet_id,int) and not isinstance(pet_id,bool) and 3000<=pet_id<=3999,pet_id
- slot=native(page,"""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+(d.getInt32(0,true)+d.getInt32(8,true))/2*r.width/client.clientWidth,y:r.top+(d.getInt32(4,true)+d.getInt32(12,true))/2*r.height/client.clientHeight,tick:shell.field368};}""")
+ # The Case button rectangles are in room space, like the Go To button.
+ slot=native(page,"""R=>{const {world,heap,windows}=R.owners,actor=world.global66ab54,s=actor.execution,shell=world.getShlGlobals(),index=[0,1].find(i=>s[i?'field3da8':'field3d98'].fieldc===null);if(index===undefined)throw Error('No empty native Case slot');const b=heap.bytes(actor,0x3c74+index*16,16),d=new DataView(b.buffer,b.byteOffset,16),client=windows.clientElement(shell.field540),r=client.getBoundingClientRect();return{index,x:r.left+((d.getInt32(0,true)+d.getInt32(8,true))/2+shell.field2bc)*r.width/client.clientWidth,y:r.top+((d.getInt32(4,true)+d.getInt32(12,true))/2+shell.field2c0)*r.height/client.clientHeight,tick:shell.field368};}""")
  page.mouse.move(slot['x'],slot['y']);page.mouse.down()
  pressed=page.evaluate("()=>entryModule.applicationSession.snapshot().application.tick")
  poll("tick=>entryModule.applicationSession.snapshot().application.tick>=tick+2",pressed)

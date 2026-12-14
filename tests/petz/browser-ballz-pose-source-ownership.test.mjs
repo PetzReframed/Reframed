@@ -266,3 +266,17 @@ test('expiry removes only the expired actor source and leaves fresh registration
  assert.equal(f.source.answer(first.pet,{tokens:[]}),null);assert.equal(f.source.reset(first.pet),undefined);assert.equal(index.get(other),fresh);
  const again=f.capture();assert.ok(again.pet>second.pet);assert.equal(again.sequence,1);assert.equal(f.source.petId(f.actor,f.ballz),again.pet);
 });
+
+test('pose capture takes the current pet palette and appearance flags into the worker',()=>{
+ const f=fixture(),game=f.h.allocateNativePetConstruction(1024),custom=f.h.allocateNativePetConstruction(1024);
+ game.fill(42);custom.fill(74);f.world.global662cd8=game;
+ f.world.nativePetPalettes={around(actor,draw){
+  assert.equal(actor,f.actor);f.world.global662cd8=custom;
+  try{return draw();}finally{f.world.global662cd8=game;}
+ }};
+ f.world.nativeHexForPet=actor=>({enableTransparency:actor===f.actor,texturedIrises:false});
+ const shot=f.capture();
+ assert.deepEqual(shot.hex,{enableTransparency:true,texturedIrises:false});
+ assert.equal(f.world.global662cd8,game);
+ assert.equal(f.owner().byNode.get(shot.globals.global662cd8.node).raw,custom);
+});

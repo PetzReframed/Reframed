@@ -43,6 +43,8 @@ export function nativeCaseMaxPets(value,cap){
 const ARROW_GAP=0;
 export const CASE_ARROW_WIDTH=13;
 const COLORS=Object.freeze({fill:[0x0b,0x60,0x9e],edge:[0x58,0xc2,0xf3],glyph:[0x58,0xc2,0xf3],disabled:[0x47,0x7e,0x9e],shadow:[0x0d,0x2f,0x3f]});
+// Custom backgrounds use the toolbar's default white ink until a text color is chosen.
+const TOOLBAR_COLORS={...COLORS,glyph:[255,255,255]};
 const UP=Object.freeze(['...X...','..XXX..','.XXXXX.','XXXXXXX']),DOWN=Object.freeze([...UP].reverse());
 
 export function createNativeCaseSlots(world,max){
@@ -118,10 +120,11 @@ export function createNativeCaseSlots(world,max){
  // Speed: the texture drawing calls (which read world at call time) are made once per slot list, and
  // the clip rectangle is read at the first pixel: the pixel stores cannot reach its record.
  let textures=null;
- function draw(actor,destination,clip){
+ function draw(actor,destination,clip,skinColors=TOOLBAR_COLORS){
   const s=exec(actor);if(!shown(s))return;
   const t=textures??=createNativeTextureDrawing(world),bits=t.bitDepth(destination);if(bits!==24&&bits!==8)return;
-  const rgb=caseControlColors(world,COLORS),colors=bits===8?palette(rgb):rgb;if(!colors)return;
+  const themed=world.nativeCaseBackgroundRgb||world.nativeCaseTextRgb;
+  const rgb=caseControlColors(world,themed?skinColors:COLORS),colors=bits===8?palette(rgb):rgb;if(!colors)return;
   const bounds=t.rectangle(destination,{}),origin=t.origin(destination,{}),stride=t.stride(destination),pixels=t.lock(destination),bytes=bits>>3;
   const width=(bounds.field8-bounds.field0)|0,height=(bounds.fieldc-bounds.field4)|0;
   let left,right,top,bottom,read=false;

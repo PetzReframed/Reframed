@@ -524,7 +524,7 @@ python -m tests.petz.check_browser_panel_under_dialog --runtime worker|main --ou
 
 What [Page and windows](../../interface/page-and-windows.md#port-windows-under-the-games-dialogs) describes, on the
 production page with the game running. Each run opens four port windows in turn: Debug Options, Cheat Options and
-File > Local Files in the game area, and Help > Licence..., which lies in the game view instead. With each one
+File > File Manager in the game area, and Help > Licence..., which lies in the game view instead. With each one
 open the game opens two modal dialogs by itself, one after the other. The window covers the menu bar, so the
 check posts the main window the WM_COMMAND of a menu row: Web > Web Fun Pack (`0x4e4f`; the original `4050b0`
 ends in its error box because ShellExecuteA finds no program in a browser; the page's Web menu shows links of its own

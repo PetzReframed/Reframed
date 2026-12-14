@@ -60,6 +60,26 @@ export async function prepareNativeCustomBreeds({payload,files=[]}){
   // The application could not load this one: it is left out and named.
   fail(entry,error){entry.mounted=false;if(!failed.some(row=>row.fileName===entry.description.fileName))failed.push({fileName:entry.description.fileName,...reason(error)});},
   mounted(entry){entry.mounted=true;},
+  async replace(fileName,file,bind){
+   const same=row=>row.fileName.toLowerCase()===fileName.toLowerCase();
+   const prior=entries.find(entry=>same(entry.description)),others=entries.filter(entry=>entry!==prior);
+   let next=null;
+   if(file){
+    const {description,packet}=prepareCustomBreedFile({fileName:file.name,bytes:file.bytes,stockPackets:payload.breeds},others.map(entry=>entry.description));
+    admitNativeBreedChild(description.sha256,description.parentSha256);
+    next={description,packet,bytes:file.bytes,mounted:true,palette:palettes.get(description.palette)??null};
+   }
+   await bind(next);
+   if(prior)entries.splice(entries.indexOf(prior),1);
+   if(next)entries.push(next);
+   for(let i=failed.length-1;i>=0;i--)if(same(failed[i]))failed.splice(i,1);
+  },
+  setPalette(fileName,file){
+   const name=petPaletteName(fileName);
+   if(file)palettes.set(name,readPetPaletteFile(file.bytes));else palettes.delete(name);
+   for(const entry of entries)if(entry.description.palette===name)entry.palette=palettes.get(name)??null;
+  },
+  palette:name=>palettes.get(name),
   // paletteFound: the breed names a palette and the player's file of that name is in use.
   snapshot:()=>({mounted:entries.filter(entry=>entry.mounted&&!entry.pack).map(entry=>({...entry.description,paletteFound:entry.palette!==null})),failed:failed.map(row=>({...row})),palettes:[...palettes.keys()]}),
  });

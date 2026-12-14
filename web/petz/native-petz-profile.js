@@ -347,11 +347,15 @@ export function createNativePetzProfile(world){
    // 40e0a6 removes this mother's dependent newborn; +5bc10 was 0 on entry and
    // the world does not update while the two modal dialogs are open.
    if(!nil(info(index).field5bc10))fail('a dependent newborn erased with its returned mother (40e0a6)');
-   erase(index);
-   const receiver=call('getNativeShellGlobalStorage').global668a84; //CSSvGlobals::SetNumAdoptedPetz 47a460
-   if(world.countNativeAdoptedPets47a460===undefined)createNativeApplicationStartupOptions(world).countAdopted(receiver);else call('countNativeAdoptedPets47a460',receiver);
+   unload(index);
    return true;
   });
+ }
+ // File Manager also drops roster references, but keeps the adopted file.
+ function unload(index){
+  erase(index);
+  const receiver=call('getNativeShellGlobalStorage').global668a84; //CSSvGlobals::SetNumAdoptedPetz 47a460
+  if(world.countNativeAdoptedPets47a460===undefined)createNativeApplicationStartupOptions(world).countAdopted(receiver);else call('countNativeAdoptedPets47a460',receiver);
  }
  // 4e4ff0: each Case slot pet (+3da4/+3db4) takes its roster index (+3db8/+3dbc);
  // a pet no longer in the roster takes the adopted count, an empty slot -1.
@@ -584,5 +588,5 @@ export function createNativePetzProfile(world){
   for(const [pet,index] of [[s.field3da4,s.field3db8],[s.field3db4,s.field3dbc]])if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(index).subarray(2));
   const slots=world.nativeCaseSlots;if(slots)for(let k=2;k<slots.max;k++){const pet=slots.target(s,k);if(!nil(pet))strcpy(memory.bytes(pet,0x3696,0x100),row(slots.index(s,k)).subarray(2));} //port addition: the extra slot pets (native-case-slots.js)
  }
- return{runTask,procedureTask,procedure:(...args)=>runNativeSynchronousTask(procedureTask(...args)),procedureAsync,spayProcedure,confirmProcedure,returnProcedure,importProcedure:(...args)=>runNativeSynchronousTask(importTask(...args)),importProcedureAsync:(...args)=>drive(importTask(...args)),importTask,matchStatus,refreshCaseNames,reindexCase,rename,returnPet,erase};
+ return{runTask,procedureTask,procedure:(...args)=>runNativeSynchronousTask(procedureTask(...args)),procedureAsync,spayProcedure,confirmProcedure,returnProcedure,importProcedure:(...args)=>runNativeSynchronousTask(importTask(...args)),importProcedureAsync:(...args)=>drive(importTask(...args)),importTask,matchStatus,refreshCaseNames,reindexCase,rename,returnPet,erase,unload};
 }

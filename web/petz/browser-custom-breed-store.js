@@ -3,14 +3,14 @@
 // and this module is fetched only to move a browser's earlier files there once (migrateBrowserCustomBreedFiles).
 // Nothing is uploaded. "files" holds what inspectCustomBreedFile says of each file (custom-breed-file.js), keyed by its
 // lower-case name as Windows compares names; "bytes" holds the file under the same key.
-// A palette file (name.bmp, native-pet-palettes.js) a breed names is kept the same way, with kind "palette".
+// A palette file (name.bmp, browser-palette-file.js) a breed names is kept the same way, with kind "palette".
 // - put() checks the file again, then its name and breed ID against the other stored breeds and the store's bounds,
 //   inside its own transaction; a refused file changes nothing. A file of a stored name takes that file's place.
 // - loadFiles() reads every file for a starting game (native-custom-breeds.js), which checks each again.
 // One settings key says whether the store holds anything; a game start reads it and loads no breed module without
 // it. It is not a player setting, so its name is outside the prefixes Back Up, Restore and the resets carry.
 import {CustomBreedError,customBreedClash,customBreedSha256,inspectCustomBreedFile} from './custom-breed-file.js';
-import {PetPaletteError,petPaletteName,readPetPaletteFile} from './native-pet-palettes.js';
+import {PaletteFileError as PetPaletteError,paletteFileName as petPaletteName,readPaletteFile as readPetPaletteFile} from '../shared/browser-palette-file.js';
 export const BROWSER_CUSTOM_BREEDS_DATABASE='petz-custom-breeds.v1',BROWSER_CUSTOM_BREEDS_ACTIVE_KEY='petz-custom-breeds.active';
 export const BROWSER_CUSTOM_BREED_STORE_LIMITS=Object.freeze({files:64,palettes:255,totalBytes:64*1024*1024});
 // What a file is to this store: a breed's description, or a palette's {kind:'palette', fileName, name, size, sha256}.

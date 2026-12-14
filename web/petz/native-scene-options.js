@@ -26,7 +26,7 @@ export function nativeSceneOptionsKey(area){
 // Legacy global choices seed defaults only. New choices never change those globals.
 export function createNativeSceneOptions(world,{gameplay,storage=null}){
  const activity=createNativeMouseActivity(world),lairs=createNativeSceneLairs(world),listeners=new Set();
- let saved={},current=null,kinds=[],signature='';
+ let saved={},current=null,kinds=[],signature='',effects=null;
  try{const value=JSON.parse(storage?.getItem(NATIVE_SCENE_OPTIONS_KEY)??'null');if(value?.version===1&&value.rooms&&typeof value.rooms==='object'&&!Array.isArray(value.rooms))saved=value.rooms;}catch{}
  const shell=()=>world.getShlGlobals();
  const answers=(area,slot)=>{const table=tableOf(area);return(isNativeSceneAreaTable(table)||isNativeFamilyRoomAreaTable(table)||isNativeEditorAreaTable(table))&&(Number(activity.invoke(area,table,slot))&255)!==0;};
@@ -50,15 +50,29 @@ export function createNativeSceneOptions(world,{gameplay,storage=null}){
   ship:{here:area=>isNativeSouthSeasAreaTable(tableOf(area)),...switched(gameplay.disableShip)},
   waves:{here:area=>['beach','southSeas'].includes(nativeSceneOptionsKey(area)),...scoped('disableWaves',wavesDisabled)},
  };
- const rows=()=>kinds.map(kind=>({kind,checked:settings[kind].checked(),toggle:settings[kind].toggle}));
+ const weatherEnabled=area=>value(area,'weatherEnabled',Boolean(shell().field4f8&255));
+ function rows(){
+  const result=kinds.map(kind=>({kind,checked:settings[kind].checked(),toggle:settings[kind].toggle}));
+  const area=current,room=nativeSceneOptionsKey(area);
+  if(!room||!effects)return result;
+  // Check the loaded controllers when the menu opens. Room art can arrive after entry.
+  if(effects.weather.supported(area)){
+   const on=value(area,'weatherEnabled',null);
+   result.push({kind:'weather',room,selected:on===null?'default':on?'enabled':'disabled',
+    select:mode=>choose(area,'weatherEnabled',mode==='default'?undefined:mode==='enabled')});
+  }
+  if(effects.time.supported(area))result.push({kind:'lighting',room,selected:effects.time.selection(area),
+   select:mode=>effects.time.select(area,mode)});
+  return result;
+ }
  function refresh(area){
   current=area;
   if(nativeSceneOptionsKey(area)&&((shell().field278!==1&&!mouseHolesClosed(area))||!cockroachesDisabled(area)))
    (world.ensureNativeSceneLairs??lairs.ensure)(area);
   else lairs.ensure(area,false);
   kinds=Object.keys(settings).filter(kind=>settings[kind].here(area));
-  const now=nativeSceneOptionsKey(area)+':'+rows().map(row=>row.kind+Number(row.checked)).join();
+  const now=nativeSceneOptionsKey(area)+':'+kinds.map(kind=>kind+Number(settings[kind].checked())).join();
   if(now===signature)return;signature=now;for(const listener of [...listeners])listener();
  }
- return{rows,refresh,mouseHolesClosed,cockroachesDisabled,wavesDisabled,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
+ return{rows,refresh,setEffects(value){effects=value;},weatherEnabled,mouseHolesClosed,cockroachesDisabled,wavesDisabled,subscribe(listener){listeners.add(listener);return()=>listeners.delete(listener);}};
 }

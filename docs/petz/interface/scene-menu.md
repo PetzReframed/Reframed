@@ -23,15 +23,17 @@ shows it only where the game gives it rows.
 | Disable Mosquito | 61224 | South Seas in both room sets. |
 | Disable Ship | 61225 | South Seas in both room sets. |
 | Disable Waves | 61226 | Beach and South Seas in both room sets. |
+| Weather Effects | 61227 | Rooms with rain, snow or sandstorms, including window effects. |
+| Day-Night Effects | 61228 | Rooms with native lighting or a loaded alternate lighting picture. |
 
-Every row is a check box. A click turns the setting over and closes the menu, and the row shows a tick while its
-setting is on. Mouse Holes Closed, Disable Cockroaches and Disable Waves are saved per room.
+The first seven rows are switches. A tick shows which ones are on.
+Mouse Holes Closed, Disable Cockroaches and Disable Waves are saved per room.
 Classic and extended views of that room share the same choice. The other switches retain their existing shared settings.
 
 The game decides which rows a room has. Once in every world update it asks the current room
 (`native-scene-options.js`, called from `native-world-update.js`) and tells the menu bar when the list changes, so
-the menu follows the game from room to room. Custom scenes use their individual scene names. Only that step reads the room. The menu itself keeps the list, so opening it never
-asks a room that a change of rooms has already destroyed. A menu that is open when the room changes keeps its
+the menu follows the game from room to room. Custom scenes use their individual scene names. Opening the menu checks the current
+room's lighting and weather support because pictures may finish loading after entry. A menu that is open when the room changes keeps its
 rows until it closes, and a click on a row the new room does not have changes nothing.
 
 The menu is made in `web/shared/browser-application-menu-platform.js` (`BROWSER_SCENE_MENU`,
@@ -115,6 +117,20 @@ While the switch is on:
 
 Turned off again, the room's next update starts a fresh voyage from the left edge.
 
+## Weather and lighting
+
+Choose **Global Weather Effects** and **Global Day-Night Effects** in General Options.
+New rooms follow those choices. To change only the current room, open **Scene** and
+choose a setting from a side menu. A tick marks the selected choice. Choose
+**Use Global** to follow the current and future settings in General Options again.
+
+- **Weather Effects** offers **Enabled** and **Disabled**. Enabling lets the room
+  schedule its normal weather. Disabling stops new precipitation and sandstorms.
+  Any forced weather set in Cheat Options stays saved until weather is enabled again.
+- **Day-Night Effects** offers **Compressed Time**, **Real Time**, **Always Night**
+  and **Off (Always Day)**. This is the same choice as **Time of day** in Cheat
+  Options. Existing room lighting choices are preserved.
+
 ## Disable Waves
 
 Beach and South Seas retain separate choices. Disabling Beach waves prevents new waves and retires an active
@@ -130,6 +146,8 @@ The wave's audio plays once when it starts and respects the Area Sounds setting.
 | Disable Ants | The browser's `petz-port.disable-ants`. | Yes. | Back to off. |
 | Disable Cockroaches | `petz-port.scene-options`, by room. | Yes. | Original room defaults. |
 | Disable Waves | `petz-port.scene-options`, by room. | Yes. | Back to off. |
+| Weather Effects | `petz-port.scene-options`, by room. | Yes. | Use Global. |
+| Day-Night Effects | `petz-port.room-lighting`, by room. | Yes. | Use Global. |
 | Disable Leaking Faucet | The browser's `petz-port.leaking-faucet`, with the inverse checkbox value. | Yes. | Unchecked, allowing leaks. |
 | Disable Mosquito | The browser's `petz-port.disable-mosquito`. | Yes. | Back to off. |
 | Disable Ship | The browser's `petz-port.disable-ship`. | Yes. | Back to off. |
@@ -161,6 +179,8 @@ checkbox is inverted, preserving existing saved choices. The default remains
 | `menu.scene.disable_mosquito`, `command.61224` | Disable Mosquito. |
 | `menu.scene.disable_ship`, `command.61225` | Disable Ship. |
 | `menu.scene.disable_waves`, `command.61226` | Disable Waves. |
+| `menu.scene.weather_effects`, `command.61227` | Weather Effects. |
+| `menu.scene.day_night_effects`, `command.61228` | Day-Night Effects. |
 
 A hidden row is left out of the menu, and a room whose only rows are hidden greys the menu out. A disabled row
 shows its tick and cannot be clicked. The General Options keys do not restrict the Mouse Holes Closed row. For
