@@ -123,28 +123,27 @@ test('Restored window uses OpenA for its click area and paints it only while ope
  assert.equal(heap.stackDiagnostics().frames,0);
 });
 
-test('Family Room weather repeats a live film frame inside both wide panes and respects the dirty clip',()=>{
+test('Petz 5 Family Room weather draws a live film frame inside both wide panes and respects the dirty clip',()=>{
  const rect=(field0,field4,field8,fieldc)=>({field0,field4,field8,fieldc});
  const frame=rect(859,58,1024,196);
- for(const restored of [false,true])for(const open of [false,true]){
-  const world={restoredFamilyRoom:restored,wideFamilyWindowActive:()=>true};
+ for(const open of [false,true]){
+  const world={restoredFamilyRoom:false,wideFamilyWindowActive:()=>true};
   const bounds=familyRoomWeatherBounds(world,frame);
   const strips=[];
-  familyWindowWeatherBlits(restored,open,true,frame,bounds,(dst,mask)=>strips.push({dst,mask}));
+  familyWindowWeatherBlits(open,frame,bounds,(dst,mask)=>strips.push({dst,mask}));
   const covers=(x,y)=>strips.some(({mask})=>x>=mask.field0&&x<mask.field8&&y>=mask.field4&&y<mask.fieldc);
   for(const x of [902,948,953]){
    assert.ok(covers(x,80));
-   assert.ok(covers(x,restored?(open?215:207):(open?207:194)));
+   assert.ok(covers(x,open?207:194));
    assert.equal(covers(x,135),false);
   }
   for(const x of [964,1023,1024,1050])assert.equal(covers(x,80),false);
-  if(restored&&!open){assert.equal(covers(921,125),false);assert.ok(covers(951,125));}
   for(const {dst,mask} of strips){
    const top=mask.field4-dst.field4+frame.field4,bottom=mask.fieldc-dst.field4+frame.field4;
    assert.ok((top>=58&&bottom<=129)||(top>=140&&bottom<=196));
   }
   const wingClip=rect(930,85,941,90),clipped=[];
-  familyWindowWeatherBlits(restored,open,true,frame,wingClip,(_dst,mask)=>clipped.push(mask));
+  familyWindowWeatherBlits(open,frame,wingClip,(_dst,mask)=>clipped.push(mask));
   assert.deepEqual(clipped,[wingClip]);
   world.wideFamilyWindowActive=()=>false;
   assert.equal(familyRoomWeatherBounds(world,frame).field8,1024);

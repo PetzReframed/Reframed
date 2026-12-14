@@ -23,6 +23,10 @@
     {
       "type": "fix",
       "message": "The Yarn Ball now trails a visible string as it moves, including at the edges of widescreen rooms."
+    },
+    {
+      "type": "fix",
+      "message": "In the Petz 4 Family Room, snow drifts and rain streaks past both window panes without repeating the same pattern on each pane."
     }
   ]
 }
