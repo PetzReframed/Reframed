@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "add",
+      "message": "Choose weather and time of day from the Scene menu. Weather Effects now lists the weather types available in each room. Your saved choices carry over from Cheat Options."
+    }
+  ]
+}

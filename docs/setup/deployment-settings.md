@@ -1460,7 +1460,11 @@ Each Cheat Options action has its own key below `menu.options.cheat_options`:
 `finish_pregnancy`, `speed_up_pregnancy`, `love`, `make_pregnant`,
 `retake_picture`, `retake_pictures`, `stop_pregnancy`, `swap_sex`, `reset_neglect`, `neglect_pet`,
 `restore_pet`, `room_weather`, `room_time`, `host_call`, `host_send` and `room_item`. A hidden action is left out
-of the panel; a disabled one stays disabled, and the game also refuses it.
+of the panel. A disabled one stays disabled, and the game also refuses it.
+The panel no longer shows weather or time controls. The `room_weather` key
+also restricts the manual weather types in Scene > Weather Effects.
+Use `menu.scene.weather_effects` or `menu.scene.day_night_effects` to
+restrict the entire corresponding Scene submenu.
 `love` and `make_pregnant` have no button in the panel: the cheat service still
 takes the two actions and refuses one whose key is restricted, and the keys
 restrict Tools > Breed... as described below.

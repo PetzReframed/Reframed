@@ -10,7 +10,7 @@ from playwright.sync_api import sync_playwright
 from server.petz.import_assets import ASSET_ROOT, load_project_assets
 from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.check_browser_native_goto import AREA, SNAPSHOT, travel
-from tests.petz.check_browser_native_options import DIALOG, control, menu, open_general
+from tests.petz.check_browser_native_options import DIALOG, control, open_general, scene_effect
 from tests.petz.native_application_context import native, application_worker
 
 
@@ -326,15 +326,7 @@ def run(browser, origin, runtime, out, pet, compare=False):
         report['lighting'] = []
 
         def weather(mode):
-            menu(page, '^Cheat Options')
-            panel = page.locator('[data-browser-options="cheat"]')
-            poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-            panel.get_by_role('tab', name='Rooms', exact=True).click()
-            panel.get_by_label('Weather', exact=True).select_option(mode)
-            poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-            assert panel.locator('[role=alert]').inner_text() == ''
-            panel.get_by_role('button', name='Close window', exact=True).click()
-            panel.wait_for(state='detached')
+            scene_effect(page, 'weather', mode)
 
         def light(radio):
             open_general(page)

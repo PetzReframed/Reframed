@@ -1,10 +1,10 @@
-"""Public per-room weather/lighting cheats in an empty isolated profile."""
-import argparse, hashlib, json, threading, time, traceback
+"""Scene weather and lighting choices in an empty isolated profile."""
+import argparse, hashlib, json, sys, threading, time, traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, scene_effect
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
@@ -28,13 +28,14 @@ def run(browser,origin,runtime,out):
    raise AssertionError({'timedOut':value})
   def panel():
    menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");p.get_by_role('tab',name='Rooms',exact=True).click();return p
+  p=panel()
+  for label in ('Weather','Time Of Day'):
+   assert p.get_by_label(label,exact=True).count()==0
+  p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
   def set_mode(kind,mode):
-   p=panel();p.get_by_label('Weather' if kind=='weather' else 'Time Of Day',exact=True).select_option(mode)
-   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-   assert p.locator('[role=alert]').inner_text()==''
-   value=observe();assert value['cheats']['room'][kind]['mode']==mode,value
-   page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'-panel.png')))
-   p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
+   scene_effect(page,kind,mode)
+   value=wait_for(lambda v:v['cheats']['room'][kind]['mode']==mode)
+   page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'.png')))
   def go(label):
    current=native(page,AREA)
    if current!=label:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,label)
@@ -71,7 +72,7 @@ def main():
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   with sync_playwright() as pw:
-   browser=pw.chromium.launch(channel='msedge',headless=True)
+   browser=pw.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
    try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out)
    finally:browser.close()
  finally:

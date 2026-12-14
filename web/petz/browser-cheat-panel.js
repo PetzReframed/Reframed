@@ -48,18 +48,9 @@ export async function buildBrowserCheatPanel(p,{node,button,input,run,enabled,fo
  act(toys,t('cheats.unlockToys'),'unlock-toys',async()=>show(await cheats.apply({action:'unlock-toys'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false));
  const roomSummary=add(panels.rooms,node('p')),roomAccess=section(t('cheats.roomAccess'),panels.rooms),roomAccessSummary=add(roomAccess,node('p'));
  act(roomAccess,t('cheats.unlockRooms'),'unlock-rooms',async()=>show(await cheats.apply({action:'unlock-rooms'})),()=>Boolean(p.status?.ready&&p.status.inventory?.ready!==false&&p.status.inventory?.rooms?.available!==p.status.inventory?.rooms?.total));
- const roomFields={};
- for(const [kind,action]of [['weather','set-room-weather'],['time','set-room-time']]){const label=t('cheats.room.'+kind);
-  const gate=control(action);if(gate.hidden)continue;
-  const group=section(label,panels.rooms),wrap=node('label',label+' '),select=node('select'),note=add(group,node('p'));
-  select.className='nd-combo';select.setAttribute('aria-label',label);wrap.appendChild(select);group.appendChild(wrap);roomFields[kind]={select,note};
-  p.controls.push({element:select,allowed:()=>Boolean(gate.allowed&&p.status?.ready&&p.status.room?.[kind]?.supported)});
-  select.addEventListener('change',()=>{if(select.disabled||!isActive())return;const roomId=p.status?.room?.id,mode=select.value;if(!roomId||![...select.children].some(option=>option.value===mode&&!option.disabled)){showRoom();return;}void run(p,async()=>{try{show(await cheats.apply({action,roomId,mode}));}catch(error){showRoom();throw error;}});});
- }
  const hostSection=buildBrowserCheatHostSection(p,{node,button,run,enabled,isActive,visible:()=>!panels.rooms.hidden,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state),refresh:()=>refresh()});
  const itemSection=buildBrowserCheatRoomItemSection(p,{node,button,enabled,isActive,cheats,t,control,section:label=>section(label,panels.rooms),summary,show:state=>show(state)});
  function showRoom(){const room=p.status?.room;roomSummary.textContent=room?.name?t('cheats.room.current',{room:room.name}):t('cheats.room.unavailable');
-  for(const [kind,{select,note}]of Object.entries(roomFields)){const value=room?.[kind];options(select,(value?.choices??[]).map(choice=>[choice.value,t('cheats.'+kind+'.'+choice.value)]),false);select.value=value?.mode??'';for(const option of select.children)option.disabled=value?.enabled===false&&option.value!=='natural';note.textContent=words(value,'reason')??(kind==='weather'&&value?.active?t('cheats.weather.current',{weather:t('cheats.weather.'+value.active)}):'');}
   hostSection.show();itemSection.show();
  }
  const petSection=section(t('cheats.pet'));petSection.appendChild(node('p',t('cheats.saveNote')));

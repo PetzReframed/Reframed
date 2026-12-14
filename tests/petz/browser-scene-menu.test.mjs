@@ -116,6 +116,33 @@ test('Scene effect choices open beside the menu and apply only to the room that 
  assert.deepEqual(bar(scene,{hidden:['command.61227']}).open().map(b=>b.textContent),['Day-Night Effects']);
 });
 
+test('Weather Effects separates the room switch from supported weather and checks the current room again on click',()=>{
+ let room='wildWest',enabled=true,mode='natural';
+ const scene={rows:()=>[{kind:'weather',room,selected:'default',manual:{selected:mode,choices:['natural','clear','sandstorm'],disabled:value=>!enabled&&value!=='natural',select:value=>{mode=value;}}}]};
+ const key='menu.options.cheat_options.room_weather';
+ for(const rule of ['hidden','disabled']){
+  const limited=bar(scene,{[rule]:[key]});limited.open()[0].fire('click');
+  const rows=limited.panel().parentElement.children.at(-1).children;
+  if(rule==='hidden')assert.equal(rows.length,3);
+  else assert.deepEqual(rows.slice(4).map(b=>b.disabled),[true,true,true]);
+ }
+ const f=bar(scene);
+ function open(){
+  f.open()[0].fire('click');
+  const side=f.panel().parentElement.children.at(-1);
+  assert.equal(side.children[3].tag,'hr');
+  return side.children.slice(4);
+ }
+ let choices=open();
+ assert.deepEqual(shown(choices),[['Natural Weather','true',false],['Clear','false',false],['Sandstorm','false',false]]);
+ choices[2].fire('click');assert.equal(mode,'sandstorm');
+ enabled=false;choices=open();
+ assert.deepEqual(shown(choices),[['Natural Weather','false',false],['Clear','false',true],['Sandstorm','true',true]]);
+ choices[1].fire('click');assert.equal(mode,'sandstorm');
+ choices[0].fire('click');assert.equal(mode,'natural');
+ enabled=true;choices=open();room='beach';choices[2].fire('click');assert.equal(mode,'natural');
+});
+
 test('the deployment hides or disables the menu, a row by its key or its command',()=>{
  const all=['mouse-holes','ants','cockroaches'];
  assert.deepEqual(bar(rooms(all),{hidden:['menu.scene']}).names(),['File','Options','Tools','Help']);

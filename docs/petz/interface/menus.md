@@ -537,20 +537,9 @@ Audio is processed in the browser and never stored or sent. The item is command
 Debug Options shares the same pause state. Resume uses the last playing speed, and choosing a playing speed while paused resumes at that speed. Saving and closing work at every speed. Real Time day-night, weather and other calendar-based events follow the real clock. Sounds keep their pitch and length. See [Game speed](../performance/presentation.md#game-speed) for timing details and [deployment settings](../../setup/deployment-settings.md) for control restrictions.
 
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
-Rooms shows the current scene and applies dropdown changes immediately. Weather
-offers Natural weather, Clear, and the rain/snow makers supported by that room.
-The room must have weather enabled to force weather. See
-[Scene settings](scene-menu.md#weather-and-lighting) for the global and room switches.
-Natural remains available to remove the override. Indoor rooms retain their
-window/backdrop weather without outdoor particles. Clearing weather stops new
-repeats while existing falling particles finish normally.
-
-Time of day offers Default (General Options), Always day, Always night,
-Compressed time and Real time. These are per-room overrides and do not change
-the global General Options mode. Both controls persist per browser profile,
-work without an adopted pet, and reset with room/settings reset. Natural and
-Default restore the original automatic policies. See
-[room-cheat checks](../testing/cheats.md#room-weather-and-lighting-cheats).
+Rooms shows the current scene, room access, hosts and room items. For weather
+and time of day, use [Scene settings](scene-menu.md#weather-and-lighting).
+See [room weather and lighting checks](../testing/cheats.md#room-weather-and-lighting).
 
 **Hosts** (port addition) acts on the visiting hosts of the current room (see
 [Scene host characters](../world/hosts.md#scene-host-characters-1)). A line says

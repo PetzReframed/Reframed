@@ -58,7 +58,13 @@ export function createNativeSceneOptions(world,{gameplay,storage=null}){
   // Check the loaded controllers when the menu opens. Room art can arrive after entry.
   if(effects.weather.supported(area)){
    const on=value(area,'weatherEnabled',null);
-   result.push({kind:'weather',room,selected:on===null?'default':on?'enabled':'disabled',
+   const weather=world.global66a810?.field4?.fieldc===area?effects.weather.snapshot():null;
+   const manual=weather?.supported?{
+    choices:weather.choices.map(choice=>choice.value),selected:weather.mode,
+    disabled:mode=>!weather.enabled&&mode!=='natural',
+    select:mode=>effects.weather.apply({mode}),
+   }:null;
+   result.push({kind:'weather',room,manual,selected:on===null?'default':on?'enabled':'disabled',
     select:mode=>choose(area,'weatherEnabled',mode==='default'?undefined:mode==='enabled')});
   }
   if(effects.time.supported(area))result.push({kind:'lighting',room,selected:effects.time.selection(area),

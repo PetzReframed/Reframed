@@ -47,7 +47,7 @@ function fixture({species=2,live=1,ants=true,storage=null}={}){
  return{heap,shell,world,gameplay,options,stored,area,kinds,covered:()=>heap.bytes(shell,0x3ef,1)[0]};
 }
 
-test('Scene effects follow global defaults, persist separately and share the room lighting choice with Cheats',()=>{
+test('Scene effects follow global defaults, persist separately and retain the saved manual weather and lighting choices',()=>{
  const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
  function game(){
   const f=fixture({storage}),a=f.area('familyRoom'),b=f.area('kitchen');
@@ -67,16 +67,23 @@ test('Scene effects follow global defaults, persist separately and share the roo
  f.shell.field4f8=0;assert.equal(f.options.weatherEnabled(f.a),false);
  f.row('weather').select('enabled');assert.equal(f.options.weatherEnabled(f.a),true);
  assert.equal(f.options.weatherEnabled(f.b),false);
+ assert.deepEqual(f.row('weather').manual.choices,['natural','clear','rain']);
+ f.row('weather').manual.select('clear');
+ assert.equal(f.world.nativeRoomWeatherMode(f.a.field9b8),'clear');
  f.row('lighting').select('night');assert.equal(f.world.nativeRoomTimeMode(f.a),3);
  assert.equal(f.world.nativeRoomTimeMode(f.b),null);
  assert.equal(f.row('lighting').selected,'night');
  const g=game();
  assert.equal(g.row('weather').selected,'enabled');
+ assert.equal(g.row('weather').manual.selected,'clear');
  assert.equal(g.row('lighting').selected,'night');
  g.cheats.apply({action:'set-room-time',roomId:'familyRoom',mode:'real-time'});
  assert.equal(g.row('lighting').selected,'real-time');
  g.row('lighting').select('default');assert.equal(g.world.nativeRoomTimeMode(g.a),null);
  g.shell.field4f8=1;g.row('weather').select('disabled');assert.equal(g.options.weatherEnabled(g.a),false);
+ const manual=g.row('weather').manual;
+ assert.equal(manual.disabled('rain'),true);assert.equal(manual.disabled('natural'),false);
+ manual.select('natural');assert.equal(g.row('weather').manual.selected,'natural');
  g.row('weather').select('default');assert.equal(g.options.weatherEnabled(g.a),true);
  g.shell.field4f8=0;assert.equal(g.options.weatherEnabled(g.a),false);
  g.options.refresh(g.b);
