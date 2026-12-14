@@ -376,10 +376,10 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
     return t('oddballz.localFiles.done.copyDeleted',{name:question.entry.name});
    }
    if(pictured(p.folder)){
-    // A picture deleted: the game's own is back from the next start (Petz 5's sentence for a file that replaced one).
+    // A picture deleted: the game's own is back from the next start.
     await p.store.remove(question.entry.key);tickPicture(question.entry.name,false);carry(p.folder,question.entry.name);
     p.chosen=null;
-    return t('localFiles.done.deletedRestored',{name:question.entry.name});
+    return t('oddballz.localFiles.done.pictureDeleted',{name:question.entry.name});
    }
    const entry=question.entry,selection=free(entry);
    if(selection?.songs.some(song=>song.selected&&same(song.filename,entry.filename))&&!selection.songs.some(song=>song.selected&&!same(song.filename,entry.filename)))throw new LocalFileError('song-last');
@@ -426,7 +426,7 @@ export function bindOddballzLocalFiles(doc,world,t,{open,download=null,win=doc.d
     return[...question.conflicts.filter(({found})=>!pictured(found.folder)).map(({found})=>t('oddballz.localFiles.confirm.profile',{name:found.name,egg:found.label,values:describeOddballzEggProfile(found.profile,t)})),
      theirs.length?t('localFiles.confirm.replaceOriginal',{names:list(theirs)}):'',own.length?t('localFiles.confirm.replaceOwn',{names:list(own)}):''].filter(Boolean).join('\n');
    },
-   deleteQuestion:question=>p.folder===PROFILES?t('oddballz.localFiles.confirm.deleteCopy',{name:question.entry.name}):pictured(p.folder)?t('localFiles.confirm.deleteReplaced',{name:question.entry.name}):null,
+   deleteQuestion:question=>p.folder===PROFILES?t('oddballz.localFiles.confirm.deleteCopy',{name:question.entry.name}):pictured(p.folder)?t('oddballz.localFiles.confirm.deletePicture',{name:question.entry.name}):null,
    // In Egg Profiles Delete is for a copy of an egg (egg-copies.js): the game's own eggs stay.
    renames:folder=>folder!==PROFILES&&!pictured(folder),deletes:folder=>folder===PROFILES?Boolean(chosen()?.egg?.key):!(pictured(folder)&&chosen()?.status==='original')};
  };

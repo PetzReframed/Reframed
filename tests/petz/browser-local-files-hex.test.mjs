@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {switchLocalFiles} from '../../web/petz/browser-local-files-live.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {prepareBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
@@ -55,15 +56,21 @@ test('Petz folder switches restore individual choices without opening Hex Option
  const tree=createFileManagerFolders({game:'petz',storage}).category('petz'),group=tree.create('','Group');
  const files=[TEST_PETS.maleCat,TEST_PETS.femaleCat].map(p=>p.name+'.pet');
  for(const file of files)tree.assign(file,group);
- const {view,panel}=await fixture(undefined,storage);
+ const {view,panel,owner}=await fixture(undefined,storage);
+ const live=createNativeContentSwitch({});
+ owner.switch=request=>switchLocalFiles(request,{contentSwitch:live,localFilePets:async(action,off)=>{
+  assert.equal(action,'switchPets');live.set(off);return {ok:true};
+ }});
  const off=()=>JSON.parse(values.get('petz-port.local-files-off')??'{}').off??[];
  const toggle=async name=>{view.tick(name).click();await localFilesIdle(view);};
  view.row('Group').click();view.row('Group').click();
  await toggle(files[0]);
  assert.equal(view.row(files[0]).getAttribute('aria-expanded'),'false');
  assert.equal(view.tick(files[0]).getAttribute('aria-checked'),'false');
- view.row(files[0]).fire('keydown',{key:' '});
+ assert.equal(live.has('petz',files[0]),true);
+ view.row(files[0]).fire('keydown',{key:' '});await localFilesIdle(view);
  assert.equal(view.tick(files[0]).getAttribute('aria-checked'),'true');
+ assert.equal(live.has('petz',files[0]),false);
  await toggle(files[0]);
  view.row(files[0]).click();assert.ok(view.one('[data-local-files-details]'));
  view.folder('petz').click();await toggle('Group');
@@ -300,14 +307,32 @@ test('Hosts groups visitors by room and restores only the hosts that room disabl
  panel.close();
 });
 
+test('a refused live Petz switch keeps the folder enabled and leaves storage unchanged',async()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const tree=createFileManagerFolders({game:'petz',storage}).category('petz'),group=tree.create('','Group');
+ tree.assign(TEST_PETS.maleCat.name+'.pet',group);
+ const {view,panel,owner}=await fixture(undefined,storage);
+ owner.switch=async()=>({ok:false,code:'other'});
+ view.tick('Group').click();await localFilesIdle(view);
+ assert.equal(view.status().dataset.code,'off-other');
+ assert.equal(view.tick('Group').getAttribute('aria-checked'),'true');
+ assert.equal(values.has('petz-port.local-files-off'),false);
+ panel.close();
+});
+
 test('the Base Game folder restores only its own changes after reopening File Manager',async()=>{
  const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
  const originals=['Bell.wav','Horn.wav','tyenchbx_jingle.wav'].map(name=>({name,size:100}));
- const owner={snapshot:async()=>({pets:[],failed:[],mounted:[],folders:[{id:'songz',originals}]})};
+ const live=createNativeContentSwitch({}),applied=[],run=fn=>fn();
+ const owner={snapshot:async()=>({pets:[],failed:[],mounted:[],folders:[{id:'songz',originals}]}),
+  switch:request=>switchLocalFiles(request,{contentSwitch:live,afterAutosave:run,busy:()=>false,debugPause:{run},saveBoundary:{run},
+   localFilesRuntime:async()=>({switchFiles:async(folder,off)=>{applied.push([folder,off]);}})})};
  const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
  await panel.open();view.folder('songz').click();view.openBase();
- view.tick('Bell.wav').click();view.folder('songz').click();
+ view.tick('Bell.wav').click();await localFilesIdle(view);
+ assert.deepEqual(applied,[['songz',['songz\\bell.wav']]]);
+ view.folder('songz').click();
  view.tick('Base Game').click();await localFilesIdle(view);
  assert.equal(view.tick('Base Game').getAttribute('aria-checked'),'false');
  assert.deepEqual(JSON.parse(values.get('petz-port.local-files-off')).off,['songz\\bell.wav','songz\\horn.wav']);
@@ -326,7 +351,7 @@ test('a parent switch includes nested files but preserves an independently disab
  const parent=tree.create('','Music'),child=tree.create(parent,'Quiet');
  tree.assign('Bell.wav',parent);tree.assign('Horn.wav',child);
  const rows=['Bell.wav','Horn.wav'].map(name=>({name,folder:'songz',key:name,size:100}));
- const panel=createBrowserLocalFilesPanel({container,storage,openStore:async()=>({list:async()=>rows,close(){}})});
+ const panel=createBrowserLocalFilesPanel({container,storage,running:()=>false,openStore:async()=>({list:async()=>rows,close(){}})});
  const off=()=>JSON.parse(values.get('petz-port.local-files-off')??'{}').off??[];
  const toggle=async name=>{view.tick(name).click();await localFilesIdle(view);};
  await panel.open();view.folder('songz').click();

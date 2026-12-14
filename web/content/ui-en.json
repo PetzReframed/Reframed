@@ -2576,6 +2576,8 @@
   "oddballz.localFiles.copy.choose": "Choose an egg in Egg Profiles first, then press Copy Egg.",
   "oddballz.localFiles.done.copied": "Another {breed} egg is in egg tray {tray} now. It starts as a fresh egg: nothing learned, no name.",
   "oddballz.localFiles.done.copyDeleted": "{name} was deleted with everything it had saved.",
+  "oddballz.localFiles.confirm.deletePicture": "Delete {name}? The game's own {name} comes back when you reload the game.",
+  "oddballz.localFiles.done.pictureDeleted": "{name} was deleted. The game's own file comes back when you reload the game.",
   "oddballz.localFiles.confirm.deleteCopy": "Delete {name}? This copy of the egg goes for good, with its name, its coat and all it has learned.",
   "oddballz.localFiles.refused.copy-full": "The egg crate cannot hold more copies: there are 400 of them. Delete a copy first.",
   "oddballz.localFiles.refused.copy-unavailable": "Eggs cannot be copied or deleted in this session, because nothing can be saved.",
