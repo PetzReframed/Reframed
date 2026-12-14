@@ -33,6 +33,20 @@ async function fixture(name = 'Alley Cat.cat') {
   Object.assign(world, dispatch.hostServices);
   return { heap, world, actor, dispatch, shell, registry, draws: () => draws };
 }
+test('gaze rectangles stay distinct and live across actors using one breed', original, async () => {
+  const {world,actor,dispatch}=await fixture();
+  const other={execution:{field0:dispatch.vtable,field140:16}};
+  const first=world.getGazeDrawRect(actor),second=world.getGazeDrawRect(other);
+  const again=world.getGazeDrawRect(actor);
+  assert.notEqual(first,again);
+  first.left=-3;
+  assert.equal(again.left,-3);
+  assert.equal(second.left,16);
+  other.execution.field140=40;
+  assert.equal(second.left,40);
+  assert.equal(actor.execution.field140,-3);
+});
+
 test('stock Pig goal and plan calls share late handlers across a suspended plan', original, async () => {
   const {world,actor,dispatch}=await fixture('Pig.dog');
   const second={execution:{field0:dispatch.vtable}};

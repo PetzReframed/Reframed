@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRuntimeMemory,nativeRuntimeInt32,nativeRuntimeOptionalOwner} from '../../web/shared/native-runtime-memory.js';
+
+test('optional snapshot lookup respects heap identity and allocation lifetime',()=>{
+ const create=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const heap=create(),other=create(),raw=heap.hostServices.allocateNativePetConstruction(16);
+ const view=heap.bytes(raw,4,8);
+ assert.equal(nativeRuntimeOptionalOwner(heap,new Uint8Array(16)),null);
+ assert.equal(nativeRuntimeOptionalOwner(other,raw),null);
+ assert.equal(nativeRuntimeOptionalOwner(heap,view),raw);
+ heap.hostServices.freeNativePetConstruction(raw);
+ assert.equal(nativeRuntimeOptionalOwner(heap,view),null);
+ assert.equal(nativeRuntimeOptionalOwner(heap,raw),null);
+ assert.throws(()=>heap.owner(raw),/not been freed/);
+});
 
 // The base-alignment optimization must keep the intrinsic view's current
 // bounds and lifetime. An unaligned view becomes aligned on detach/shrink,
@@ -136,4 +149,22 @@ test('creating a temporary still checks a holder freed during token creation', (
     return undefined;
   }};
   assert.throws(() => memory.writePointer(raw, 0, ref), /not been freed/);
+});
+
+test('signed scalar reads respect each allocation offset, extent and lifetime',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(new ArrayBuffer(n+3),3,n)});
+ const raw=heap.hostServices.allocateNativePetConstruction(20);
+ new DataView(raw.buffer,raw.byteOffset).setInt32(5,-76543,true);
+ assert.equal(nativeRuntimeInt32(raw,5),-76543);
+ const slice=heap.bytes(raw,4,8);
+ assert.equal(nativeRuntimeInt32(slice,1),-76543);
+ assert.throws(()=>nativeRuntimeInt32(slice,5),/in-bounds byte view/);
+ assert.throws(()=>nativeRuntimeInt32(raw,17),/in-bounds byte view/);
+ assert.equal(nativeRuntimeInt32({},0),undefined);
+ const bytes=heap.bytes;let lookups=0;
+ Object.defineProperty(heap,'bytes',{get(){lookups++;return bytes;},configurable:true});
+ assert.equal(nativeRuntimeInt32(raw,5),-76543);assert.equal(lookups,1);
+ Object.defineProperty(heap,'bytes',{value:bytes,writable:true,configurable:true});
+ heap.hostServices.freeNativePetConstruction(raw);
+ assert.throws(()=>nativeRuntimeInt32(raw,5),/not been freed/);
 });

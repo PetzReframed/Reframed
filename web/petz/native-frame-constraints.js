@@ -13,7 +13,7 @@ import { NATIVE_AREA_TABLES } from './native-area-construction.js';
 import { NATIVE_SPECIAL_AREA_TABLES } from './native-special-area-construction.js';
 import { isNativePlaypenAreaTable } from './native-playpen-area-tables.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
-import { createNativePettingContact } from './native-petting-contact.js';
+import { nativePettingModelBall } from './native-petting-contact.js';
 import {createNativeEditorObjects} from './native-editor-objects.js';
 import {isNativeAlpoSpriteTable} from './native-alpo-sprite-tables.js';
 
@@ -98,7 +98,7 @@ export function createNativeFrameConstraints(world, points = createNativeFramePo
    case 0x374:
     if(args[0]===actor)return s.field32dc; //4b6050 self's26c->10 true
     return call('invokeUnknownNativeFrameConstraintVirtual',actor,table,slot,...args);
-   case 0xe8:return createNativePettingContact(actor,world).getModelBall(args[0]);
+   case 0xe8:return nativePettingModelBall(actor,world,args[0]);
    case 0xec:{
     const frame=s.field31b8,ballz=s.field3080;
     const raw=call('acquireRawFrame',actor,ballz,frame);

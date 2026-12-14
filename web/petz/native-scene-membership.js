@@ -147,7 +147,7 @@ const at = (storage, index) => {
 };
 const put = (storage, index, value) => {
   const slots = nativeRuntimePointerSlots(storage);
-  if (slots) { slots.memory.writePointer(storage, fastSlot(slots, index), value); return; }
+  if (slots) { slots.write(fastSlot(slots, index), value); return; }
   const memory = directMemory(storage);
   if (memory) { memory.writePointer(storage, directSlot(memory, storage, index), value); return; }
   const words = pointers(storage); words[wordSlot(words, index)] = value;

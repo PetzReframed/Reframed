@@ -289,9 +289,9 @@ export function tryWriteNativeRuntimePointerWord(memory, pointerWords, storage, 
 }
 // Pointer slots of a live, DWORD-aligned base allocation of a heap whose byte
 // and pointer methods are its own: count is pointerWordCount(storage), and
-// read(offset) is readPointer(storage, offset) for an in-range slot offset.
+// read(offset) and write(offset, value) use the same pointer operations as the heap.
 // Null otherwise, including freed storage, so callers keep their checked path
-// and its failures. Nothing between this call and read() may run other code.
+// and its failures. Reacquire slots after any callback that can replace the heap operations.
 export function nativeRuntimePointerSlots(storage) {
   const record = object(storage) ? registered.get(storage) : undefined;
   if (record === undefined || storage !== record.raw || record.freed) return null;
@@ -308,14 +308,15 @@ export function nativeRuntimePointerSlots(storage) {
 function createPointerSlots(record) {
   const { memory, internal, raw } = record;
   const read = offset => internal.resolvePointer(baseDataView(record).getUint32(offset, true));
+  const write = (offset, pointer) => internal.writeBaseSlot(record, offset, pointer);
   if (!record.fixed) {
     // A length-tracking view can grow or temporarily fall outside its buffer.
-    return { memory, get count() { return Math.floor(typedLength.call(raw) / 4); }, read };
+    return { memory, get count() { return Math.floor(typedLength.call(raw) / 4); }, read, write };
   }
   const count = Math.floor(typedLength.call(raw) / 4);
   // Also retain the original reader so a batch can detect replaced slot access.
   if (count) record.nonemptySlots = read;
-  return { memory, count, read };
+  return { memory, count, read, write };
 }
 const pointerDataPrototype = DataView.prototype;
 const readUint32 = pointerDataPrototype.getUint32, writeUint32 = pointerDataPrototype.setUint32;
@@ -394,6 +395,19 @@ function baseDataView(record) {
     record.viewOffset = offset;
   }
   return record.dataView;
+}
+// Short scalar reads from a base allocation can reuse its DataView. Slices,
+// changed byte accessors and invalid ranges still use the exact byte request.
+export function nativeRuntimeInt32(value, offset) {
+  const record = locate(value);
+  if (!record) return undefined;
+  const memory = record.memory, read = memory.bytes;
+  if (value === record.raw && record.fixed && !record.freed && read === record.internal.bytes &&
+      Number.isInteger(offset) && offset >= 0 && offset + 4 <= typedBytes.call(value)) {
+    return baseDataView(record).getInt32(offset, true);
+  }
+  const bytes = Reflect.apply(read, memory, [value, offset, 4]);
+  return new DataView(bytes.buffer, bytes.byteOffset, 4).getInt32(0, true);
 }
 // A registered byte view keeps its owner, and a typed array its bounds, so for
 // such a view inside its owner bytes(view) only repeats the freed check and
@@ -900,7 +914,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const raw = owner.raw;
     if (owner.freed || !owner.fixed || !Number.isInteger(offset) || offset < 0 || offset > 0xffffffff ||
         (offset & 3) || (typedOffset.call(raw) & 3) || offset + 4 > typedLength.call(raw)) return writePointer(raw, offset, pointer);
-    const destination = owner.dataView, next = pointerToken(pointer, false), previous = destination.getUint32(offset, true);
+    const destination = baseDataView(owner), next = pointerToken(pointer, false), previous = destination.getUint32(offset, true);
     destination.setUint32(offset, next, true);
     if (previous !== next) trackPointer(owner, offset, raw, offset, previous, next);
   }

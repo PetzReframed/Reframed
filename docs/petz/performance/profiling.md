@@ -1381,6 +1381,141 @@ just before shifting sprites. Moving the handoff to one of those points
 leaves little extra time. A matching index by itself also cannot validate
 drawing inputs.
 
+#### Optional storage during pose capture
+
+The [pose source](../../../web/petz/browser-ballz-pose-source.js) copies
+a 256-byte color table at `global663388` even when it has no heap record.
+Looking up that record used to throw once per capture. The optional lookup
+returns no owner for unregistered storage. A replaced lookup still runs.
+The source continues copying the current bytes, including the last entry.
+
+Two paired replays of 12,000 warmed captures per path reduced thread CPU
+time from 345 to 279 ms and from 485 to 297 ms. The second replay reversed
+the execution order.
+Two shorter runs disagreed on the direction of the change. This measures
+capture for pose interpolation and the drawing experiment. It does not
+establish a change in game throughput.
+
+Three separate drawing trials used 1,200 draws per path after warmup.
+Each matched the ten reference poses for pixels, changed byte ranges and
+final scanline counts. None reduced thread CPU time, so none was kept.
+
+| Trial | Existing ms | Trial ms |
+| --- | ---: | ---: |
+| Cache the last model | 7,108 | 7,204 |
+| Use DataView for private stack frames | 8,656 | 8,813 |
+| Reuse rotation inputs across three axes | 8,046 | 8,219 |
+
+#### Floor and foot contact reads
+
+The Family Room profile attributed 0.7% of work outside publication to
+horizon calls through the footstep handler. The
+[floor lookup](../../../web/petz/native-pet-restored-admission.js) now
+reads a signed word directly from a fixed allocation's checked DataView.
+It reads the current bytes at each call. Slices, invalid ranges and
+replaced readers keep the four-byte request. Both
+[foot placement](../../../web/petz/native-frame-constraints.js) and
+[pet state dispatch](../../../web/petz/native-pet-state-virtuals.js)
+use the existing model point mapping directly. It still asks for the
+current species or calls the custom mapping on each request.
+
+Each pair below alternated paths for 24 rounds after eight warmup rounds.
+The second run reversed the order. The floor trial varied x across the
+Family Room surface map and both edges. The other two trials alternated
+species and cycled through the four foot keys. The two paths returned
+equal sums in every round.
+
+| Operation | Calls per path | Former / current thread CPU ms | Reversed order, former / current ms |
+| --- | ---: | ---: | ---: |
+| Floor height | 72,000 | 217 / 96 | 328 / 31 |
+| Frame constraint point mapping | 576,000 | 548 / 77 | 578 / 109 |
+| Pet state point mapping | 576,000 | 501 / 78 | 531 / 94 |
+
+These are repeated lookups with a generated map. The timer has coarse
+resolution and these figures do not measure the cost of a complete tick.
+
+#### Checking predicted poses and copying scene lists
+
+The experimental scheduler searches the four frames with the same 57-word
+key as the [pose cache](../../../web/petz/native-cartesian-pose-cache.js).
+Reading the saved word array once per candidate instead of once per word
+reduced thread CPU time for 96,000 searches from 1,077 to 110 ms and from
+1,031 to 109 ms in reverse order. The searches included an invalid frame,
+a difference in the last key word and a change after the key.
+
+Separate tests compared the workers with the ordinary draw, including
+pixels, changed bytes, scanline counts, pointer tokens and random state.
+All 536 eligible draws before the search change and 540 after it matched.
+Four early jobs in the second comparison lacked a pointer token. The
+ordinary renderer handled these and the other ineligible draws.
+
+Two more trials delayed stores to the private polygon frame. Both matched
+the reference output. Over 1,200 draws per path, thread CPU time went from
+6,688 to 6,671 ms in one trial and from 6,703 to 6,938 ms in the other.
+Neither change was retained.
+
+The following measurements used two experimental drawing workers for ten
+pets and regular drawing for two, with the same household and 40 settling
+updates at 20 presentation FPS. The counters for publication and presentation
+are sampled independently. CPU load is for the whole machine at the start and end.
+
+| Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | CPU load % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10 | 12.08 | 75.9 / 113.7 | 164 / 164 | 12.00 | 162 / 163 | 75.2 / 2174 | 2403 | 72 / 44 |
+| 10 | 13.91 | 62.5 / 108.9 | 151 / 164 | 13.91 | 162 / 163 | 74.5 / 2198 | 2426 | 32 / 55 |
+| 2 | 19.99 | 27.3 / 46.4 | 3 / 164 | 20.11 | 165 / 164 | 60.7 / 1649 | 2269 | 17 / 73 |
+
+In the first 160 updates of each ten-pet run, 1,448 and 1,442 draws out
+of 1,600 used worker output. Capture and dispatch took 2.57 and 2.60 ms
+at the median, checks took 2.59 and 2.22 ms, and installation took 0.71
+and 0.66 ms. The first pet accounted for 60 of 75 and 79 of 96 late
+results. Publication took 16.8 and 15.3 ms at the median. Work outside
+publication took 58.6 and 46.5 ms, exceeding 50 ms on 124 and 66 updates.
+These results are slower than the earlier runs despite shorter preparation.
+Workload variation prevents attributing the difference to the search.
+
+The subsequent [scene list writes](../../../web/shared/native-runtime-memory.js)
+use the allocation already checked for pointer reads. They retain the
+normal pointer numbering and temporary reference counts. A write checks
+the slot again for detachment, alignment, extent and lifetime. Resizable
+storage still uses the general writer.
+
+Clearing and writing 921,600 actor pointers took 234 and 219 ms of thread
+CPU time through the general writer and 140 and 157 ms through the slots.
+A paired [ID search](../../../web/petz/native-alpo-id-allocation.js) with
+144 actors, one unavailable, took 593 and 515 ms for 8,000 searches with
+the general writer and 500 and 391 ms with the slots. Both comparisons
+reversed the order in the second run. These are isolated costs.
+
+The ordinary renderer after the scene list change measured 9.77 TPS
+and 9.71 FPS at ten pets. Median and p95 update time were 98.5 and
+127.1 ms. All 161 updates exceeded 50 ms. Publication took 47.6 ms at
+the median and other work took 49.0 ms. The page presented 159 frames
+and published 160. Native heap and Edge private memory reached 74.7 and
+1,839 MB with a 2,297 MiB job peak. Machine load was 39% and 40%.
+
+Head targeting accounted for 4.03% of samples outside publication through
+the frame point dispatcher. The [breed adapter](../../../web/petz/native-breed-dispatch.js)
+now reuses that dispatcher for gaze rectangle requests while returning a
+distinct live view each time. Two comparisons reading 128,000 rectangles
+over ten actor records took 453 and 310 ms of thread CPU time with a new
+dispatcher per call and 344 and 299 ms with a shared dispatcher.
+
+A follow-up comparison with both changes matched all 508 eligible draws
+out of 580 scheduled. Seven jobs could not resolve a pointer token. These
+jobs used ordinary drawing, as did jobs that arrived late, used randomness
+or failed the input and side effect checks.
+
+The corresponding timed run reached 12.55 TPS and 12.47 FPS. Median
+and p95 were 64.9 and 131.5 ms with 148 of 161 updates over 50 ms.
+The page presented 159 of 160 published frames. Native heap was 74.9 MB,
+Edge private memory 2,134 MB and job peak 2,390 MiB. Machine load was
+78% and 76%. The median time outside publication was 50.1 ms, with 81
+updates over budget there alone. Publication took 16.0 ms at the median.
+Of the first 1,600 scheduled draws, 1,462 used worker output. The first
+pet accounted for 73 of 81 late results. Median capture and dispatch,
+checking and application took 2.54, 2.39 and 0.68 ms respectively.
+
 #### Shifting a pet's goals
 
 A follow-up worker profile after a ten-pet timing run collected 9,821

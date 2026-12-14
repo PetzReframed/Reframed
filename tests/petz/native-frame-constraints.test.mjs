@@ -131,3 +131,16 @@ test('the Editor Area height (+bc) is the imported DownloadArea::GetHorizonAt (4
  const context={drawRect:{left:0,right:30,top:-50,bottom:50}};f.api.constrainFrameUpdateRect(f.actor,context);
  assert.deepEqual(context.drawRect,{left:0,right:30,top:-20,bottom:80});assert.deepEqual(calls.map(c=>c.slice(0,3)),Array(4).fill([true,true,0xbc]));assert.deepEqual(calls[0].slice(3),[15,0]);
 });
+
+test('foot mapping reads the current species or custom model on each contact',()=>{
+ const {world,api,actor,s}=fixture();
+ delete world.getModelBall;
+ let reads=0;
+ world.getAdjValue=(owner,key)=>{assert.equal(owner,actor);assert.equal(key,1);return reads++%2;};
+ const foot=()=>api.invoke(actor,s.field0,0xe8,6);
+ assert.equal(foot(),22);assert.equal(foot(),13);
+ world.getModelBall=(owner,key)=>{assert.equal(owner,actor);assert.equal(key,6);return 31;};
+ assert.equal(foot(),31);assert.equal(reads,2);
+ delete world.getModelBall;
+ assert.equal(foot(),22);assert.equal(reads,3);
+});
