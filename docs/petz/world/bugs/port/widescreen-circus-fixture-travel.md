@@ -8,9 +8,14 @@ past the end of the [room record](../../../../../web/petz/native-area-constructi
 The [widescreen renderer](../../../../../web/petz/native-wide-room.js) stops
 using the outgoing fixtures when travel starts. After bitmap selection, the
 active room must still match the installed backdrop before the renderer reads
-fixture fields. A lighting change within one room keeps the installed fixtures
+fixture fields. A late Circus backdrop can also arrive when the incoming
+room is already active. Before reading the three controls, the renderer
+checks that the active room uses the registered Circus table.
+
+A lighting change within one room keeps the installed fixtures
 until the replacement is ready.
 
 The [travel regression](../../../../../tests/petz/native-wide-circus-fixtures.test.mjs)
 draws sprites during the switch to a native Family Room record, checks that
 the previous backdrop stays visible and verifies the machine mask on return.
+It also installs a late Circus backdrop with the smaller room already active.

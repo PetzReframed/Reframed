@@ -69,7 +69,7 @@ export function browserPetEditorState(policy){
 // Port addition: a Scene menu after Tools on the main window's bar, with the settings of the room the game is in. Like
 // Tools it is the port's own and has no native menu behind it. The game gives it through sceneMenu: rows() answers the
 // room's settings, each {kind, checked, toggle()} with kind one of BROWSER_SCENE_ROWS, and subscribe(listener) tells when
-// that list changes. Every row is a check box that a click turns over. In a room without a setting the menu is greyed
+// that list changes. Effect rows instead give a room, selection and select(mode). In a room without a setting the menu is greyed
 // out. A game that gives no sceneMenu (Oddballz) has no Scene menu.
 // - mouse-holes, Mouse Holes Closed (command 61220): the original's option, which was a box of General Options; in a
 //   room with mouse holes.
@@ -79,7 +79,9 @@ export function browserPetEditorState(policy){
 // - mosquito, Disable Mosquito (61224): in the South Seas, the room that can have the Mosquito.
 // - ship, Disable Ship (61225): in the South Seas, the room the pirate ship sails into.
 export const BROWSER_SCENE_MENU='menu.scene';
-export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'}].map(Object.freeze));
+export const BROWSER_SCENE_ROWS=Object.freeze([{kind:'mouse-holes',id:61220,text:'Mouse Holes Closed',caption:'menu.scene.mouseHoles'},{kind:'ants',id:61221,text:'Disable Ants',caption:'menu.scene.disableAnts'},{kind:'cockroaches',id:61222,text:'Disable Cockroaches',caption:'menu.scene.disableCockroaches'},{kind:'leaking-faucet',id:61223,text:'Leaking Faucet',caption:'menu.scene.leakingFaucet'},{kind:'mosquito',id:61224,text:'Disable Mosquito',caption:'menu.scene.disableMosquito'},{kind:'ship',id:61225,text:'Disable Ship',caption:'menu.scene.disableShip'},{kind:'waves',id:61226,text:'Disable Waves',caption:'menu.scene.disableWaves'},
+ {kind:'weather',id:61227,text:'Weather Effects',caption:'menu.scene.weather',choices:Object.freeze(['default','enabled','disabled'])},
+ {kind:'lighting',id:61228,text:'Day-Night Effects',caption:'menu.scene.lighting',choices:Object.freeze(['default','compressed','real-time','night','day'])}].map(Object.freeze));
 export const browserSceneRowKeys=kind=>{const row=BROWSER_SCENE_ROWS.find(row=>row.kind===kind);return row?[BROWSER_SCENE_MENU,menuControlKey(BROWSER_SCENE_MENU,row.text),'command.'+row.id]:[];};
 export const browserSelectSkinzKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,BROWSER_LOCAL_FILES_COMMAND.parent+'.select_skinz','command.'+BROWSER_LOCAL_FILES_COMMAND.after];
 export const browserLocalFilesKeys=()=>[BROWSER_LOCAL_FILES_COMMAND.parent,'menu.file.local_files','command.'+BROWSER_LOCAL_FILES_COMMAND.id];
@@ -162,7 +164,7 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   // The Scene menu (BROWSER_SCENE_ROWS): on the main bar, where the game gives its rows and a deployment does not hide it.
   // sceneRows(): the rows of the room the game is in now, without those a deployment hides.
   const sceneText=main&&typeof sceneMenu?.rows==='function'&&!policy.hidden(BROWSER_SCENE_MENU)?i18n.t('menu.scene.title'):null;
-  const sceneRows=()=>sceneMenu.rows().flatMap(row=>{const known=BROWSER_SCENE_ROWS.find(known=>known.kind===row.kind);return known&&!browserSceneRowKeys(row.kind).some(policy.hidden)?[{...known,checked:row.checked===true,toggle:row.toggle}]:[];});
+  const sceneRows=()=>sceneMenu.rows().flatMap(row=>{const known=BROWSER_SCENE_ROWS.find(known=>known.kind===row.kind);return known&&!browserSceneRowKeys(row.kind).some(policy.hidden)?[{...row,...known}]:[];});
   owners.set(hwnd,handle);
   presentBrowserMenubar(container);container.style.position||='relative';
   let inMenuLoop=false,disposed=false;
@@ -218,13 +220,72 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   // A Scene row is a check box: its tick stands in the gutter left of its name (the page's rule for a ticked
   // data-port-command "scene-" row, shared/browser-game-page.js). A click turns over the setting the room has then.
+  function sceneMark(item,checked,role){
+   item.setAttribute('role',role);item.setAttribute('aria-checked',String(checked));
+   Object.assign(item.style,{position:'relative',paddingLeft:'22px'});
+   if(checked){const tick=doc.createElement('span');tick.textContent='\u2713';tick.setAttribute('aria-hidden','true');Object.assign(tick.style,{position:'absolute',left:'7px'});item.appendChild(tick);}
+  }
   function sceneMenuRows(parent,anchor){
-   for(const {kind,id,caption,checked}of sceneRows()){
-    const keys=browserSceneRowKeys(kind),allowed=()=>keys.every(policy.allowed),item=button({displayText:i18n.t(caption),id,flags:0},{key:keys[1],allowed:allowed()});item.dataset.portCommand='scene-'+kind;
-    item.setAttribute('role','menuitemcheckbox');item.setAttribute('aria-checked',String(checked));Object.assign(item.style,{position:'relative',paddingLeft:'22px'});
-    // The tick stands in the gutter left of the name. aria-checked says it, so the mark is no part of the row's name.
-    if(checked){const tick=doc.createElement('span');tick.textContent='\u2713';tick.setAttribute('aria-hidden','true');Object.assign(tick.style,{position:'absolute',left:'7px'});item.appendChild(tick);}
-    item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();sceneRows().find(row=>row.kind===kind)?.toggle();});parent.appendChild(item);
+   let side=null,opener=null;
+   // Reserve both columns before hover so the submenu cannot cover its opener.
+   const sideWidth=Math.min(150,Math.floor(container.clientWidth*.45));
+   const rows=sceneRows();
+   if(rows.some(row=>row.choices)){
+    const width=Math.min(180,container.clientWidth-sideWidth);
+    const left=anchor.offsetLeft>=sideWidth?anchor.offsetLeft:Math.min(anchor.offsetLeft,container.clientWidth-width-sideWidth);
+    Object.assign(parent.style,{minWidth:'0',width:width+'px',left:left+'px',boxSizing:'border-box'});
+   }
+   function hideSide(){
+    if(!side)return;
+    panels.delete(side);side.remove();opener.setAttribute('aria-expanded','false');opener=side=null;
+   }
+   function alignSide(){
+    if(side)side.style.top=Math.max(22,Math.min(parent.offsetTop+opener.offsetTop-parent.scrollTop,container.parentElement.clientHeight-26-side.offsetHeight))+'px';
+   }
+   parent.addEventListener('scroll',alignSide);
+   for(const {kind,id,caption,checked,choices,room}of rows){
+    const keys=browserSceneRowKeys(kind),allowed=()=>keys.every(policy.allowed),item=button({displayText:i18n.t(caption),id,flags:0},{key:keys[1],allowed:allowed()});
+    item.dataset.portCommand='scene-'+kind;parent.appendChild(item);
+    const current=()=>sceneRows().find(row=>row.kind===kind&&row.room===room);
+    if(!choices){
+     sceneMark(item,checked===true,'menuitemcheckbox');
+     item.addEventListener('pointerenter',hideSide);
+     item.addEventListener('click',()=>{if(item.disabled||!allowed())return;close();anchor.focus();current()?.toggle();});
+     continue;
+    }
+    item.setAttribute('aria-haspopup','menu');item.setAttribute('aria-expanded','false');
+    Object.assign(item.style,{paddingLeft:'22px',paddingRight:'20px',position:'relative'});
+    const arrow=doc.createElement('span');arrow.textContent='\u25b8';arrow.setAttribute('aria-hidden','true');Object.assign(arrow.style,{position:'absolute',right:'6px'});item.appendChild(arrow);
+    function showSide(focus){
+     if(opener===item){if(focus)side.querySelector('[aria-checked=true]')?.focus();return;}
+     hideSide();
+     const row=current();if(!row||item.disabled||!allowed())return;
+     opener=item;item.setAttribute('aria-expanded','true');
+     side=doc.createElement('div');presentBrowserMenuPanel(side);side.setAttribute('aria-label',i18n.t(caption));
+     Object.assign(side.style,{position:'absolute',width:sideWidth+'px',boxSizing:'border-box',maxHeight:parent.style.maxHeight,zIndex:'11'});
+     for(const mode of choices){
+      const option=button({displayText:i18n.t('menu.scene.effect.'+mode),id,flags:0},{key:keys[1],allowed:true});
+      sceneMark(option,row.selected===mode,'menuitemradio');
+      option.addEventListener('click',()=>{if(!allowed())return;close();anchor.focus();current()?.select(mode);});
+      side.appendChild(option);
+     }
+     side.addEventListener('keydown',event=>{
+      if(event.key==='ArrowLeft'||event.key==='Escape'){event.preventDefault();hideSide();item.focus();}
+      if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+       event.preventDefault();
+       const buttons=Array.from(side.children),step=event.key==='ArrowUp'?-1:1;
+       buttons[(buttons.indexOf(event.target)+buttons.length+step)%buttons.length].focus();
+      }
+     });
+     container.appendChild(side);panels.add(side);
+     const right=parent.offsetLeft+parent.offsetWidth;
+     side.style.left=(right+sideWidth<=container.clientWidth?right:parent.offsetLeft-sideWidth)+'px';
+     alignSide();
+     if(focus)side.querySelector('[aria-checked=true]')?.focus();
+    }
+    item.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')showSide(false);});
+    item.addEventListener('click',()=>showSide(true));
+    item.addEventListener('keydown',event=>{if(event.key==='ArrowRight'){event.preventDefault();showSide(true);}});
    }
   }
   function playerFileRows(parent,path,anchor){

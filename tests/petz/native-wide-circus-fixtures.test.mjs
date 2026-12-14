@@ -7,6 +7,7 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 import {createNativeWorldRendererSurfaces} from '../../web/petz/native-world-renderer-surfaces.js';
 import {constructNativeWorldRenderer} from '../../web/petz/native-world-renderer-construction.js';
 import {createNativeShellStorage} from '../../web/petz/native-shell-construction.js';
+import {nativeCircusAreaTables,NATIVE_CIRCUS_MODULE_SHA256} from '../../web/petz/native-circus-area-construction.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {createNativeWideRoom} from '../../web/petz/native-wide-room.js';
 
@@ -35,7 +36,7 @@ test('the Circus matte follows its machine controls through lighting changes, ro
  const parts=Array.from({length:3},()=>({execution:{}}));
  const world={...heap.hostServices,...gdi.hostServices,getShell:()=>shell,getShlGlobals:()=>shell,nextRandom:()=>0,
   global662cb0:info,global6626b4:gdi.createMemoryContext(),global6626b8:gdi.createMemoryContext(),global668e20:16,
-  initializeNativeScreenSurface464790(){},global663500:{},global66a820:{fieldc8c:parts[0],fieldc90:parts[1],fieldc94:parts[2]},restoredRoomSet:{'Gypsy Circus':{},'Family Room':{}},
+  initializeNativeScreenSurface464790(){},global663500:{},global66a820:{field0:nativeCircusAreaTables({container:'Area/Circus.env',sha256:NATIVE_CIRCUS_MODULE_SHA256}).root,fieldc8c:parts[0],fieldc90:parts[1],fieldc94:parts[2]},restoredRoomSet:{'Gypsy Circus':{},'Family Room':{}},
   readNativeAreaHelpOption:(_registry,_key,out)=>{out[0]=0;},getNativeBitmapDibPalette:()=>new Uint8Array(1024),getPaletteEntries:()=>0};
  world.global668e30=constructNativeWorldRenderer(world.allocateNativePetConstruction(0xbc),world);
  const surfaces=createNativeWorldRendererSurfaces(world),source=surfaces.constructSurface(world.allocateNativePetConstruction(0xac));
@@ -69,6 +70,9 @@ test('the Circus matte follows its machine controls through lighting changes, ro
  world.selectRoomBitmap(bitmap,source);
  assert.equal(wide.install('p4-circus',art,undefined,f.mask),true);
  assert.notEqual(world.shadeWideRoomFixture(parts[0],f.film,0),f.film,'returning restores the machine controls');
+ world.global66a820=family;
+ assert.equal(wide.install('p4-circus',art,undefined,f.mask),true);
+ assert.equal(world.shadeWideRoomFixture(parts[0],f.film,0),f.film,'a late Circus backdrop cannot turn a smaller room into a Circus');
  wide.end();assert.equal(world.shadeWideRoomFixture(parts[0],f.film,0),f.film);wide.dispose();
  assert.deepEqual(heap.stackDiagnostics(),{frames:0,bytes:0});
  assert.equal(wideCircusFixtures('circus'),null);assert.equal(wideCircusFixtures('p4-circustrn'),null);

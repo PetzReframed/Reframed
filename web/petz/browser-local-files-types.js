@@ -42,9 +42,9 @@ export {LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,LOCAL_FILE_HEAD_BYTES,l
 const MiB=1024*1024;
 const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 // The folders of the window, in its order. accepts: the kind a folder takes. live: a file can enter a running game
-// (nothing but the Select Skinz picker reads the folder); otherwise the folder is read when the game starts.
+// through sync(). Other categories have their own import or offer commands.
 // unsupported: why nothing can be added (localFiles.unsupported.<reason>). external: the files are not this store's.
-// prepared: the store's files of the folder are handed to the breed loader at a start and never mounted from here.
+// prepared: the store's files of the folder are handed to the breed loader at startup and on changes.
 // pigsBunnies: Pigz and Bunnyz, whose one row's box is the "adoptable pigs and bunnies" choice (the page's setting,
 // read when the game starts; native-pigs-bunnies.js). With it on the game has Pigz\Pig.pig and Bunnyz\Bunny.bunny;
 // with it off it keeps them as Dogz\Pig.dog and Catz\Bunny.cat, and the window shows them in these folders all the same.
@@ -58,13 +58,13 @@ const reject=(code,detail)=>{throw new LocalFileError(code,detail);};
 export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'petz',path:'C:\\Petz\\Adopted Petz',accepts:'pet',external:true,pets:true,switch:true},
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
- {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:false,switch:true},
+ {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:true,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
  // The species' folders (species.js): an engine's own takes breed files, one with a single breed of its own has its box.
  ...PETZ_SPECIES.map(s=>s.breed?{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,unsupported:'breed-'+s.animal,pigsBunnies:s.breed+s.extension}
-  :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:false,prepared:true,offer:true}),
- {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:false,prepared:true,switch:true},
- {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:false,switch:true},
+  :{id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,accepts:s.animal,live:true,prepared:true,offer:true}),
+ {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:true,prepared:true,switch:true},
+ {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:true,switch:true},
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',unsupported:'toy',offer:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',unsupported:'clothes',offer:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},

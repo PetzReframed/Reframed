@@ -539,7 +539,8 @@ Debug Options shares the same pause state. Resume uses the last playing speed, a
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
 Rooms shows the current scene and applies dropdown changes immediately. Weather
 offers Natural weather, Clear, and the rain/snow makers supported by that room.
-General Options’ Weather Effects switch must be enabled to force weather;
+The room must have weather enabled to force weather. See
+[Scene settings](scene-menu.md#weather-and-lighting) for the global and room switches.
 Natural remains available to remove the override. Indoor rooms retain their
 window/backdrop weather without outdoor particles. Clearing weather stops new
 repeats while existing falling particles finish normally.

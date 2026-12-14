@@ -185,7 +185,7 @@ test('the folder table: every kind has one folder that takes it, the others say 
  assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
- // a pet is never a stored kind. Its switch takes effect on reload.
+ // a pet is never a stored kind. Its switch belongs to the roster.
  const petz=LOCAL_FILE_FOLDERS[0];assert.deepEqual([petz.path,petz.accepts,petz.external,petz.pets,petz.switch,petz.offer],['C:\\Petz\\Adopted Petz','pet',true,true,true,undefined]);
  assert.equal(LOCAL_FILE_KINDS.pet,undefined);const pet=ADOPTION_NAMES.adopted+'.pet';assert.deepEqual([...localFilesOff(['petz\\'+pet.toLowerCase()])],['petz\\'+pet.toLowerCase()]);code(()=>checkLocalFile('petz',pet,new Uint8Array(0x400)),'folder','petz');
  for(const folder of LOCAL_FILE_FOLDERS)assert.ok(Boolean(folder.accepts)!==Boolean(folder.unsupported)&&/^C:\\Petz\\/.test(folder.path));
@@ -270,14 +270,21 @@ test('a store that cannot be opened leaves the game as it is',async()=>{
  assert.deepEqual(report.failed,[{folder:'',name:'',code:'store'}]);assert.deepEqual(report.mounted,[]);assert.deepEqual(listLocalFilesFolder(fs,SONGZ).map(r=>r.name),['Blinky.wav','Pop.wav']);
  const other=await createBrowserLocalFilesRuntime({filesystem:filesystem(),open:async()=>{throw Error('boom');}}).start();assert.equal(other.failed[0].code,'store');
 });
-test('a skin enters and leaves a running game; songs and replacements of game files wait for the next start',async()=>{
+test('skins and songs enter and leave a running game',async()=>{
  const fs=filesystem(),files=[],s=store(files),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open:s.open});
  assert.equal(runtime.snapshot().started,false,'opened from the window, nothing was mounted at start');
  files.push(await stored('skinz','Sunset.bmp',skinBmp()));assert.deepEqual(await runtime.sync({folder:'skinz',name:'Sunset.bmp'}),{applied:true});
  assert.deepEqual(fs.fileBytes(SKINZ+'\\Sunset.bmp'),skinBmp());assert.deepEqual(runtime.skins().map(x=>x.label),['Sunset']);
  files[0]=await stored('skinz','Sunset.bmp',skinBmp([9,9,9]));await runtime.sync({folder:'skinz',name:'sunset.BMP'});assert.deepEqual(fs.fileBytes(SKINZ+'\\Sunset.bmp'),skinBmp([9,9,9]),'replaced by the player');
  files.length=0;assert.deepEqual(await runtime.sync({folder:'skinz',name:'Sunset.bmp'}),{applied:true});assert.equal(fs.fileExists(SKINZ+'\\Sunset.bmp'),false);assert.deepEqual(runtime.skins(),[]);
- files.push(await stored('songz','Rain.wav',song('Rain.wav')));assert.deepEqual(await runtime.sync({folder:'songz',name:'Rain.wav'}),{applied:false});assert.equal(fs.fileExists(SONGZ+'\\Rain.wav'),false);
+ files.push(await stored('songz','Rain.wav',song('Rain.wav')));assert.deepEqual(await runtime.sync({folder:'songz',name:'Rain.wav'}),{applied:true});
+ const path=SONGZ+'\\Rain.wav',stock=SONGZ+'\\Blinky.wav',original=fs.fileBytes(stock);
+ assert.ok(original);assert.ok(fs.fileExists(path));
+ await runtime.switchFiles('songz',['songz\\rain.wav','songz\\blinky.wav']);
+ assert.ok(!fs.fileExists(path)&&!fs.fileExists(stock));assert.equal(runtime.snapshot().hidden.length,2);
+ await runtime.switchFiles('songz',[]);
+ assert.deepEqual(fs.fileBytes(stock),original);assert.deepEqual(fs.fileBytes(path),files[0].bytes);
+ assert.deepEqual(runtime.snapshot().hidden,[]);
  assert.deepEqual(await runtime.sync({folder:'catz',name:'a.cat'}),{applied:false});assert.deepEqual(await runtime.sync({}),{applied:false});assert.ok(s.opened.every(o=>o.closed));
 });
 test('the Playscenes folder lists the game\'s stored playscenes as the player\'s; nothing of it is mounted or synced here',async()=>{
@@ -293,10 +300,11 @@ test('the Playscenes folder lists the game\'s stored playscenes as the player\'s
  // Without the game's store owner (a build without playscene storage) the folder is all the game's.
  const bare=createBrowserLocalFilesRuntime({filesystem:fs,open:store([]).open}).snapshot();assert.deepEqual(bare.playscenes,[]);assert.equal(bare.folders.find(f=>f.id==='area').originals.length,3);
 });
-test('a skin named like a file the game already has in Skinz is not changed under a running game',async()=>{
+test('removing a live skin override restores the built-in bytes',async()=>{
  const fs=createBrowserRuntimeFilesystem({files:[{path:SKINZ+'\\Travel.bmp',bytes:skinBmp([5,5,5])}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'}),files=[await stored('skinz','travel.bmp',skinBmp())];
  const runtime=createBrowserLocalFilesRuntime({filesystem:fs,open:store(files).open});
- assert.deepEqual(await runtime.sync({folder:'skinz',name:'travel.bmp'}),{applied:false});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp([5,5,5]));
+ assert.deepEqual(await runtime.sync({folder:'skinz',name:'travel.bmp'}),{applied:true});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp());
+ files.length=0;await runtime.sync({folder:'skinz',name:'travel.bmp'});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp([5,5,5]));
 });
 
 test('backup entries: paths stay inside the two folders and every file passes the upload checks again',async()=>{

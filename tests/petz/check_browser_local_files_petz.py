@@ -18,8 +18,8 @@ a player.
     with the file already chosen (no dialog 168): dialog 171, "Petz Imported"; the cat is in the Case. A Dogz 1.0 dog
     uploaded as its folder's three files (dogz.ini, saved.lnz, Dogz.exe) is one import: dialog 171, "Petz Imported", one
     line.
- 6. The downloaded Petz 5 cat is uploaded: imported as File > Import From > Petz 5... did, listed "(after reload)" with
-    the reload notice; Delete and Download refuse it until the reload; F2 says a pet keeps its name; a cut copy, the same
+ 6. The downloaded Petz 5 cat is uploaded and joins the Case immediately. Delete and Download are available.
+    F2 says a pet keeps its name. a cut copy, the same
     name again, a lone saved.lnz, a lone dogz.ini, a .pet no game wrote and a Catz 1.0 INI that names no cat are refused
     with their sentences, each naming the game it was taken for.
  7. Reload game: the window opens again on Petz; the cats and the dog are in the Case.
@@ -261,16 +261,15 @@ def run(browser, server, handlers, origin, runtime, out):
         assert list(lines) == ['dogz.ini'] and lines['dogz.ini']['code'] == 'pet-imported-now' and dog in lines['dogz.ini']['text'] and 'Dogz 1.0' in lines['dogz.ini']['text'], lines
         assert sorted(native(page, ROSTER)) == sorted([first, cat, legacy, dog]), native(page, ROSTER)
 
-        # 6. The downloaded Petz 5 cat back: imported, waiting for the reload; refusals.
+        # 6. The downloaded Petz 5 cat back in the Case without a reload, then refusals.
         upload([paths[second_file]]); settle()
         line = results()[second_file]; result['petz5Line'] = line
-        assert line['code'] == 'pet-imported' and line['ready'] == 'false' and 'joins the game when you reload' in line['text'], line
-        waiting = next(r for r in rows() if r['file'] == second_file)
-        assert waiting['waiting'] == 'true' and waiting['cells'][0] == f'{second} the Siamese' and waiting['cells'][3] == 'Imported (after reload)', waiting
-        assert panel.locator('[data-local-files-banner]').is_visible(), 'the reload notice'
+        assert line['code'] == 'pet-imported-now' and line['ready'] == 'true' and 'in the Case' in line['text'], line
+        imported = next(r for r in rows() if r['file'] == second_file)
+        assert imported['waiting'] == 'false' and imported['cells'][0] == f'{second} the Siamese' and imported['cells'][3] == 'In the Case', imported
+        assert not panel.locator('[data-local-files-banner]').is_visible()
         choose(second_file)
-        assert button('Delete').is_disabled() and button('Download').is_disabled() and button('Rename').is_disabled()
-        page.keyboard.press('Delete'); assert code() == 'pet-waiting', code()
+        assert button('Delete').is_enabled() and button('Download').is_enabled()
         page.keyboard.press('F2'); assert 'keeps the name inside its file' in status(), status()
         cut = out / 'fixtures' / 'Cut.pet'; cut.write_bytes(saved[:len(saved) // 2])
         upload([cut, paths[second_file], paths['saved.lnz'], paths[unknown_file], paths['Nameless.cat']]); settle()

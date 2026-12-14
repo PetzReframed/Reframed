@@ -17,7 +17,7 @@ function rooms(kinds){
 function bar(scene,uiConfiguration={},{tools=['breed'],main=true}={}){
  const doc={...target(),defaultView:target()};
  doc.createElement=tag=>({...target(),tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],disabled:false,offsetLeft:0,setAttribute(name,value){this.attributes[name]=value;},appendChild(child){child.parentElement=this;this.children.push(child);return child;},remove(){this.parentElement.children=this.parentElement.children.filter(c=>c!==this);},replaceWith(other){const p=this.parentElement;other.parentElement=p;p.children[p.children.indexOf(this)]=other;},contains(node){return node===this||this.children.some(c=>c.contains(node));},querySelector(){return null;},focus(){doc.fire('focusin',{target:this});}});
- const root=doc.createElement('div');root.parentElement={clientHeight:500};
+ const root=doc.createElement('div');root.clientWidth=800;root.parentElement={clientHeight:500};
  const menu={},handles=['File','Options','Help'].map(()=>({})),sent=[],items=new Map([[menu,['File','Options','Help'].map((text,i)=>({text,children:handles[i],flags:0}))],...handles.map((handle,i)=>[handle,[{text:'Row '+i,id:100+i,flags:0}]])]);
  const platform=createBrowserApplicationMenuPlatform({menuItems:h=>items.get(h)},{uiConfiguration,sceneMenu:scene,optionsPanels:Object.fromEntries(tools.map(kind=>[kind,()=>{}])),sendMessage:(...args)=>sent.push(args)}),attached=platform.attachMenu(menu,root,{},{main});
  const header=text=>root.children.find(e=>e.tag==='button'&&e.textContent===text),panel=()=>root.children.find(e=>e.tag==='div');
@@ -27,7 +27,7 @@ const shown=rows=>rows.map(row=>[row.textContent,row.attributes['aria-checked'],
 
 test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.equal(BROWSER_SCENE_MENU,'menu.scene');
- assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves']]);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(row=>[row.kind,row.id,row.text,row.caption]),[['mouse-holes',61220,'Mouse Holes Closed','menu.scene.mouseHoles'],['ants',61221,'Disable Ants','menu.scene.disableAnts'],['cockroaches',61222,'Disable Cockroaches','menu.scene.disableCockroaches'],['leaking-faucet',61223,'Leaking Faucet','menu.scene.leakingFaucet'],['mosquito',61224,'Disable Mosquito','menu.scene.disableMosquito'],['ship',61225,'Disable Ship','menu.scene.disableShip'],['waves',61226,'Disable Waves','menu.scene.disableWaves'],['weather',61227,'Weather Effects','menu.scene.weather'],['lighting',61228,'Day-Night Effects','menu.scene.lighting']]);
  assert.ok(Object.isFrozen(BROWSER_SCENE_ROWS)&&BROWSER_SCENE_ROWS.every(row=>Object.isFrozen(row)));
  assert.deepEqual(browserSceneRowKeys('mouse-holes'),['menu.scene','menu.scene.mouse_holes_closed','command.61220']);
  assert.deepEqual(browserSceneRowKeys('ants'),['menu.scene','menu.scene.disable_ants','command.61221']);
@@ -35,7 +35,9 @@ test('the Scene menu rows have their commands and deployment keys',()=>{
  assert.deepEqual(browserSceneRowKeys('leaking-faucet'),['menu.scene','menu.scene.leaking_faucet','command.61223']);
  assert.deepEqual(browserSceneRowKeys('mosquito'),['menu.scene','menu.scene.disable_mosquito','command.61224']);
  assert.deepEqual(browserSceneRowKeys('ship'),['menu.scene','menu.scene.disable_ship','command.61225']);
- assert.deepEqual(browserSceneRowKeys('weather'),[]);
+ assert.deepEqual(browserSceneRowKeys('weather'),['menu.scene','menu.scene.weather_effects','command.61227']);
+ assert.deepEqual(browserSceneRowKeys('lighting'),['menu.scene','menu.scene.day_night_effects','command.61228']);
+ assert.deepEqual(browserSceneRowKeys('unknown'),[]);
 });
 
 test('Scene stands after Tools on the main bar, and only where the game gives its rows',()=>{
@@ -55,7 +57,7 @@ test('Scene is greyed out in a room without settings and follows the game from r
  assert.deepEqual(shown(f.open()),[['Disable Cockroaches','false',false]]);
  header.fire('click');scene.show();assert.equal(header.disabled,true);
  // A row the game names that the menu does not know is left out.
- scene.show('weather');assert.equal(header.disabled,true);
+ scene.show('unknown');assert.equal(header.disabled,true);
  f.attached.dispose();assert.equal(scene.listeners.size,0,'a bar that is gone no longer listens');
 });
 
@@ -95,6 +97,23 @@ test('Disable Leaking Faucet shows the disabled state and retains its row and co
   const lockedScene=rooms(['leaking-faucet']),locked=bar(lockedScene,{disabled:[key]}).open();
   assert.deepEqual(shown(locked),[['Disable Leaking Faucet','false',true]],key);locked[0].fire('click');assert.deepEqual(lockedScene.toggled,[]);
  }
+});
+
+test('Scene effect choices open beside the menu and apply only to the room that opened it',()=>{
+ let room='beach',selected='default';
+ const scene={rows:()=>['weather','lighting'].map(kind=>({kind,room,selected,select:value=>{selected=value;}}))};
+ const f=bar(scene),[weather,lighting]=f.open(),root=f.panel().parentElement;
+ assert.equal(weather.attributes['aria-haspopup'],'menu');
+ weather.fire('click');
+ const choices=()=>root.children.filter(e=>e.tag==='div').at(-1).children;
+ assert.deepEqual(shown(choices()),[['Use Global','true',false],['Enabled','false',false],['Disabled','false',false]]);
+ lighting.fire('click');
+ assert.equal(weather.attributes['aria-expanded'],'false');
+ assert.deepEqual(choices().map(b=>b.textContent),['Use Global','Compressed Time','Real Time','Always Night','Off (Always Day)']);
+ choices()[3].fire('click');assert.equal(selected,'night');assert.equal(f.panel(),undefined);
+ f.open()[1].fire('click');assert.equal(choices()[3].attributes['aria-checked'],'true');
+ room='kitchen';choices()[0].fire('click');assert.equal(selected,'night');
+ assert.deepEqual(bar(scene,{hidden:['command.61227']}).open().map(b=>b.textContent),['Day-Night Effects']);
 });
 
 test('the deployment hides or disables the menu, a row by its key or its command',()=>{

@@ -157,6 +157,28 @@ test('a saved hidden menu crops the room on first layout and only resizes the pa
   }finally{layout.dispose();}
  }
 });
+test('desktop loading keeps the fitted frame when a room is not ready on repeated layout checks',()=>{
+ const p=fakePage({width:1024,height:742,touch:false});
+ p.view.__REFRAMED_DESKTOP_PETZ__=true;
+ Object.assign(p.main.style,{padding:'16px'});
+ Object.assign(p.viewport.style,{overflow:'auto'});
+ const layout=createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,extendedRoom:{arrange:()=>null}});
+ try{
+  for(const [width,height] of [[1024,742],[800,600],[900,371],[1024,742]]){
+   p.resize(width,height);
+   const scale=Math.min(width/1024,height/742);
+   for(let i=0;i<2;i++){
+    layout.refresh();
+    assert.equal(p.main.style.padding,'0');
+    assert.equal(p.viewport.style.overflow,'hidden');
+    assert.equal(p.viewport.style.width,1024*scale+'px');
+    assert.equal(p.viewport.style.height,742*scale+'px');
+    assert.equal(p.workspace.style.transform,'scale('+scale+') translateY(-26px)');
+   }
+  }
+ }finally{layout.dispose();}
+});
+
 test('Desktop presents a full monitor without scaling sprites and restores the fitted room',()=>{
  const p=fakePage({width:1024,height:742,touch:false});
  p.view.__REFRAMED_DESKTOP_PETZ__=true;

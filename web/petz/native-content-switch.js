@@ -68,10 +68,8 @@ export function nativeContentSwitchKey(path){
 }
 export function createNativeContentSwitch(world,{off=null}={}){
  let unticked=localFilesOff(off),keys=null,version=1,counts=null;
- // The adopted roster is built once per start. A live change to another
- // category must not reintroduce disabled pets during a directory rescan.
- const startup=unticked;
- const petOff=file=>startup.has(localFileOffKey('petz',nativeAnsiDisplay(file)));
+ // Both the initial scan and live rescans use the current File Manager choices.
+ const petOff=file=>unticked.has(localFileOffKey('petz',nativeAnsiDisplay(file)));
  // The Case's view exists even where a deployment leaves the name search out (browser-case-search.js makes none then).
  if(!world.nativeCaseSearch)world.nativeCaseSearch=createNativeCaseSearch(world);
  if(!world.nativeClothesClosetFilter)world.nativeClothesClosetFilter=createNativeClothesClosetFilter(world);
@@ -164,5 +162,5 @@ export function createNativeContentSwitch(world,{off=null}={}){
   set(off);
   return {ok:true,off};
  }
- return Object.freeze({set,has,petOff,pathOff,any,count,hidden,refusal,disableFolder,breedOff,breedOffered,get size(){return unticked.size;},get version(){return version;}});
+ return Object.freeze({set,has,petOff,get off(){return [...unticked];},pathOff,any,count,hidden,refusal,disableFolder,breedOff,breedOffered,get size(){return unticked.size;},get version(){return version;}});
 }

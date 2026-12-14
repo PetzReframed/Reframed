@@ -6,7 +6,7 @@
     },
     {
       "type": "fix",
-      "message": "Fixed a crash when leaving the widescreen Petz 4 Circus for another room."
+      "message": "Fixed crashes when switching to or from the widescreen Petz 4 Circus."
     },
     {
       "type": "fix",
@@ -27,6 +27,30 @@
     {
       "type": "fix",
       "message": "In the Petz 4 Family Room, snow drifts and rain streaks past both window panes without repeating the same pattern on each pane."
+    },
+    {
+      "type": "fix",
+      "message": "Unticking a pet or folder in File Manager now saves the pets and removes them from play. Tick it again to bring them back to the Case without restarting."
+    },
+    {
+      "type": "add",
+      "message": "File Manager can now load Petz 5 pets, breeds, songs, textures and palettes during play. The Music Box updates its song list when you change files."
+    },
+    {
+      "type": "fix",
+      "message": "The desktop loading screen stays centered and fits smaller windows without scrollbars."
+    },
+    {
+      "type": "add",
+      "message": "Set weather and day-night effects for each supported room in the Scene menu. Choose Use Global to follow General Options again."
+    },
+    {
+      "type": "fix",
+      "message": "The game can continue starting up if a saved pet fails to load."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash during an interaction between two pets."
     }
   ]
 }

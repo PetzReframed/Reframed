@@ -271,6 +271,28 @@ test('Local Files preserves short pet names and propagates deferred and failed r
 });
 const field=(value,size=256)=>{const b=new Uint8Array(size);b.set(enc(value));return b;};
 const row=(id,name,breed,guid,path=`\\Resource\\Catz\\${breed}.cat`)=>{const g=new Uint8Array(16);g[0]=guid;return{field0:id,field2:field(name),field102:field(breed),field202:field(path,260),field310:0,field320:g,field330:field(breed)};};
+test('a folder switch removes roster entries without deleting saves and restores only enabled pets',async()=>{
+ const {createNativeContentSwitch}=await import('../../web/petz/native-content-switch.js');
+ const names=[FIRST,SECOND],files=names.map((name,i)=>({path:ADOPTED+'\\'+name+'.pet',bytes:buildPet({name,guid:i+1})}));
+ const filesystem=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const all=names.map((name,i)=>row(3000+i,name,'Calico',i+1));
+ const world={global66aa04:2,global66aa00:all,global66aa10:all.map(()=>({flag5bbb2:0,field5bc10:null}))};
+ const owner=world.nativeContentSwitch=createNativeContentSwitch(world);
+ const roster=rows=>{world.global66aa00=rows;world.global66aa04=rows.length;};
+ const pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{
+  owned:()=>world.global66aa00.map(r=>({id:r.field0,out:false})),remove(){assert.fail('unexpected deletion');},
+  async unload(ids){roster(world.global66aa00.filter(r=>!ids.includes(r.field0)));return{ok:true};},
+  async rescan(){roster(all.filter((_,i)=>!owner.petOff(names[i]+'.pet')));}
+ }});
+ const keys=pets.list().map(r=>'petz\\'+r.file.toLowerCase());
+ assert.deepEqual(await pets.switchPets(keys),{ok:true});
+ assert.deepEqual(pets.list().map(p=>[p.disabled,p.id]),[[true,null],[true,null]]);
+ assert.deepEqual(await pets.switchPets(keys.slice(0,1)),{ok:true});
+ assert.deepEqual(pets.list().map(p=>p.place),[null,'case']);
+ assert.deepEqual(await pets.switchPets([]),{ok:true});
+ assert.deepEqual(pets.list().map(p=>p.id),[3000,3001]);
+ for(const file of files)assert.deepEqual(filesystem.fileBytes(file.path),file.bytes);
+});
 function gameSide({removed=[],answer=null}={}){
  // Four pet files: the first and the third are this game's pets; the fourth has no roster row.
  const files=[[FIRST+'.pet',buildPet({name:FIRST,guid:1})],[THIRD+'.pet',buildPet({name:THIRD,guid:2})],[FOURTH+'.pet',buildPet({name:FOURTH,guid:9})],[SECOND+'.pet',buildPet({name:SECOND,guid:7})],['notes.txt',enc('x')]];

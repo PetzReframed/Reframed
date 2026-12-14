@@ -9,6 +9,7 @@ import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {createWideBeachLighting,createWidePaletteBitmapLighting} from './native-wide-beach-lighting.js';
 import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-snow-fixtures.js';
+import {nativeSceneOfAreaTable} from './native-scene-area-tables.js';
 import {createWideCircusFixtures} from './native-wide-circus-fixtures.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
@@ -245,7 +246,8 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
    if(!currentFixtures())return film;
-   if(circusFixtures){
+   // A late backdrop install can capture the incoming area before its own art arrives.
+   if(circusFixtures&&nativeSceneOfAreaTable(world.global66a820?.field0)==='circus'){
     const area=world.global66a820,parts=[area?.fieldc8c,area?.fieldc90,area?.fieldc94];
     const row=parts.findIndex(part=>part?.execution===actor.execution);
     if(row>=0)return circusFixtures(film,index,row);

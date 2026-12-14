@@ -17,8 +17,8 @@ accessible captions without changing native option names or saved values.
 **General Options** (`0x4e2a`) opens the original dialog 128. Its check
 boxes show and change the original options: Petz Door Locked, Mouse Holes
 Closed, Show On-screen Tips, Start Petz 5 When Windows Starts, Startup in
-Desktop Mode, Weather Effects and the Day-Night Effects choice (Compressed
-Time, Real Time, Always Night, Off). Each takes effect as it is changed and is
+Desktop Mode, Global Weather Effects and the Global Day-Night Effects choice (Compressed
+Time, Real Time, Always Night, Off). [Scene settings](scene-menu.md#weather-and-lighting) can override each effect for one room. Each takes effect as it is changed and is
 stored with it, in the browser's copy of the original option storage. Reset
 turns the warnings and confirmations back on. The game world
 keeps running behind the dialog, as in the original, whose modal loop still

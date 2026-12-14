@@ -11,9 +11,8 @@
 //   wrong, the game starts.
 // - snapshot(), for the window: what each folder held before the player's files entered it (the game's own files),
 //   which of the player's files this game has, and which were left out.
-// - sync(), after the window changed a stored file of a folder a running game may take from (Skinz, read only by
-//   the Select Skinz picker): the game's folder is made to match the store for that one name. A name the game has a
-//   file of its own for, and every other folder (the Music Box lists its songs once), waits for the next start.
+// - sync() publishes a change from the store. switchFiles() keeps disabled
+//   files in storage and restores the original when an override is removed.
 // - skins(): the player's skins this game has, for the Select Skinz picker's list.
 // - off: the content the player switched off (localFilesOff). start() does not add a stored file that is off, and
 //   takes a file of the game's that is off out of its folder before native startup: the game then finds the folder
@@ -53,13 +52,24 @@ export function listLocalFilesFolder(filesystem,path){
 }
 // readSync(blob): a synchronous read of a stored file's Blob (a worker's FileReaderSync); null where there is none.
 const workerRead=typeof globalThis.FileReaderSync==='function'?blob=>new globalThis.FileReaderSync().readAsArrayBuffer(blob):null;
-export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
+export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=[],storage=null,open=()=>openBrowserLocalFilesStore(),playscenes=null,off=null,breeds=()=>null,prepare=null,readSync=workerRead,keeper=browserPictureKeeper()}={}){
  if(!filesystem||!['directoryExists','mountFile','removeFile'].every(k=>typeof filesystem[k]==='function')||typeof filesystem.hostServices?.findFirstFileA!=='function')throw TypeError('Local files require the game filesystem.');
  const mounted=new Map(),failed=[],hidden=[],unticked=localFilesOff(off),isOff=(folder,name)=>localFileFolder(folder)?.switch===true&&unticked.has(localFileOffKey(folder,name))&&localFileKept(folder,name)===null; /*a folder whose boxes switch off an offer keeps every file (native-content-switch.js)*/let originals=null,started=false;
  // A breed the player added is in its folder already (the breed loader put it there): it is not one of the game's own.
  const added=()=>new Set((breeds()?.mounted??[]).filter(breed=>breed.replaces===null).map(breed=>String(breed.fileName).toLowerCase()));
  const capture=()=>originals??=new Map(LOCAL_FILE_FOLDERS.filter(f=>f.accepts&&!f.external).map(f=>{const mine=f.prepared?added():null;return[f.id,listLocalFilesFolder(filesystem,f.path).filter(row=>!mine?.has(row.name.toLowerCase()))];}));
- const original=(folder,name)=>capture().get(folder).some(row=>row.name.toLowerCase()===name.toLowerCase());
+ const originalsKept=new Map();
+ function keepOriginal(folder,name){
+  const key=localFileKey(folder,name);
+  if(originalsKept.has(key))return originalsKept.get(key);
+  const row=capture().get(folder)?.find(row=>row.name.toLowerCase()===name.toLowerCase());
+  if(!row)return null;
+  const path=localFileFolder(folder).path+'\\'+row.name,bytes=filesystem.fileBytes(path);
+  if(!bytes)throw new LocalFileError('missing',row.name);
+  const original={path,bytes};
+  originalsKept.set(key,original);
+  return original;
+ }
  // file: a stored file the store has verified and checked (read), whose bytes nothing else keeps; or, lazy, one
  // checked by its record and header (handles), whose Blob is read when the game first opens it. A read that fails
  // then, or bytes that are not the file that was checked, open as a missing file and are named in failed.
@@ -68,6 +78,7 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=
   if(file.folder==='textures'&&!filesystem.directoryExists(folder.path))filesystem.createDirectory(folder.path);
   if(!folder?.accepts||folder.external||folder.prepared||!filesystem.directoryExists(folder.path)||filesystem.directoryExists(path))throw new LocalFileError('folder',file.folder);
   if(!lazy)checkStoredLocalFile(file.folder,file.name,file.bytes);
+  keepOriginal(file.folder,file.name);
   if(lazy)filesystem.mountFile({path,size:file.size,load:()=>{try{let bytes=new Uint8Array(readSync(file.blob));if(file.packed)bytes=keeper.unpackNow(bytes);if(bytes.length!==file.size)throw new LocalFileError('stored','size');checkStoredLocalFile(file.folder,file.name,bytes);return bytes;}catch(error){failed.push({folder:file.folder,name:file.name,code:error instanceof LocalFileError?error.code:'read'});mounted.delete(file.key);return null;}}});
   else filesystem.mountFile({path,bytes:file.bytes,owned:true});
   mounted.set(file.key,{key:file.key,folder:file.folder,name:file.name,id:file.id,size:file.size});
@@ -160,11 +171,11 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=
   finally{try{store?.close();}catch{}}
   keeper.later(async()=>{let later=null;try{later=await open();await later.convert?.();}catch{}finally{try{later?.close();}catch{}}});
   // The game's own files that are off leave their folder (a stored file of the same name that is on has taken the place).
-  for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
+  for(const folder of LOCAL_FILE_FOLDERS)if(folder.switch===true&&!folder.external)for(const row of capture().get(folder.id)??[]){if(!isOff(folder.id,row.name)||[...mounted.values()].some(m=>m.folder===folder.id&&m.name.toLowerCase()===row.name.toLowerCase()))continue;try{keepOriginal(folder.id,row.name);if(filesystem.removeFile(folder.path+'\\'+row.name)&&!hidden.some(h=>h.folder===folder.id&&h.name.toLowerCase()===row.name.toLowerCase()))hidden.push({folder:folder.id,name:row.name,size:row.size});}catch{}}
   return snapshot();
  }
  async function sync({folder,name,previousName}={}){
-  const where=localFileFolder(folder);if(!where?.live||typeof name!=='string'||original(folder,name))return{applied:false};
+  const where=localFileFolder(folder);if(!where?.live||typeof name!=='string'||where.prepared&&!prepare)return{applied:false};
   const key=localFileKey(folder,name);let store=null,file;try{store=await open();
    if(folder==='sounds'){
     for(let i=failed.length-1;i>=0;i--)if(failed[i].folder==='sounds')failed.splice(i,1);
@@ -172,9 +183,47 @@ export function createBrowserLocalFilesRuntime({filesystem,world={},stockSounds=
     await refreshSounds(store,rows,{name,previousName});return {applied:true};
    }
    file=await store.read(key);}finally{try{store?.close();}catch{}}
-  if(file)place(file);else if(mounted.has(key)){filesystem.removeFile(where.path+'\\'+mounted.get(key).name);mounted.delete(key);}
+  await publish(folder,name,file,isOff(folder,name));
   return{applied:true};
  }
+ async function publish(folder,name,file,disabled){
+  const where=localFileFolder(folder),key=localFileKey(folder,name),before=mounted.get(key);
+  if(where.prepared){
+   await prepare(folder,name,disabled?null:file);
+   if(!disabled&&file)mounted.set(key,{key,folder,name:file.name,id:file.id,size:file.size});
+   else mounted.delete(key);
+  }else if(!disabled&&file)place(file);
+  else{
+   const original=keepOriginal(folder,name);
+   if(!disabled&&original)filesystem.mountFile(original);
+   else if(original||before)filesystem.removeFile(original?.path??where.path+'\\'+before.name);
+   mounted.delete(key);
+  }
+  for(const rows of [hidden,failed]){
+   for(let i=rows.length-1;i>=0;i--)if(localFileKey(rows[i].folder,rows[i].name)===key)rows.splice(i,1);
+  }
+  if(disabled&&(file||originalsKept.has(key)))hidden.push({folder,name,size:file?.size??originalsKept.get(key).bytes.length});
+  if(folder==='songz')world.localSongRevision=(world.localSongRevision??0)+1;
+ }
+ async function switchFiles(folder,off){
+  const next=localFilesOff(off),keys=new Set([...unticked,...next]);
+  const changed=[...keys].filter(key=>key.startsWith(folder+'\\')&&unticked.has(key)!==next.has(key));
+  if(!changed.length)return;
+  const store=await open(),applied=[];
+  try{
+   for(const key of changed){
+    const name=key.slice(folder.length+1);
+    if(localFileKept(folder,name)!==null)continue;
+    const file=await store.read(key);
+    await publish(folder,name,file,next.has(key));
+    applied.push(key);
+   }
+  }catch(error){
+   for(const key of applied.reverse())await publish(folder,key.slice(folder.length+1),await store.read(key),unticked.has(key));
+   throw error;
+  }finally{store.close();}
+  for(const key of changed)if(next.has(key))unticked.add(key);else unticked.delete(key);
+ }
  const skins=()=>[...mounted.values()].filter(row=>row.folder==='skinz').map(row=>({label:row.name.replace(/\.bmp$/i,''),path:localFileFolder('skinz').path+'\\'+row.name})).sort((a,b)=>a.label.localeCompare(b.label,'en',{sensitivity:'base'}));
- return Object.freeze({start,snapshot,sync,skins,petSounds,setPetSounds,previewSound:(id,name)=>banks.get(id)?.preview(name)});
+ return Object.freeze({start,snapshot,sync,switchFiles,skins,petSounds,setPetSounds,previewSound:(id,name)=>banks.get(id)?.preview(name)});
 }

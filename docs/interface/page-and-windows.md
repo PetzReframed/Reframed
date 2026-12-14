@@ -776,6 +776,8 @@ See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-di
 
 ## Bugs
 
+- [The desktop loading screen overflowed small windows](bugs/port/desktop-loading-overflow.md) (port).
+
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).
 - [Expanding a room exposed the previous room](../petz/interface/bugs/port/expanded-room-stale-pixels.md) (port).

@@ -109,5 +109,13 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   }
   return step.value;
  }
- return{save,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ // Publish a new File Manager import to the live filesystem only after the
+ // durable transaction succeeds. Its next native save must match this head.
+ async function importPet(name,bytes){
+  const seconds=nativeUnixTime(now());
+  const file=await store.commit({name,bytes,expectedId:null,stat:{ctime:seconds,mtime:seconds}});
+  remember(pathKey(nativeStorageName(file.path)),file);
+  filesystem.mountFile({path:file.path,stat:file.stat,bytes});
+ }
+ return{save,importPet,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

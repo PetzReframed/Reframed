@@ -20,7 +20,7 @@ export function createBrowserCheatRoomWeather(world,{storage=null}={}){
   if(supportsNativeSandstorm(area))choices.push('sandstorm');
   return{controller:heap?controller:null,choices,active:supportsNativeSandstorm(area)&&world.nativeSandstorm?.active?'sandstorm':bytes?.[0xc]?'rain':bytes?.[0xd]?'snow':'clear'};
  }
- const enabled=()=>Boolean(world.getShlGlobals().field4f8&255);
+ const enabled=()=>world.nativeSceneOptions?.weatherEnabled?.(world.global66a810?.field4?.fieldc)??Boolean(world.getShlGlobals().field4f8&255);
  // A reason, a refusal and a result are sentences of the catalog (browser-cheat-options.js): cheats.result.weather.<mode>.
  function snapshot(){const room=browserCheatCurrentRoom(world),c=capabilities(room?.area),supported=c.choices.length>2,on=enabled();
   return{supported,enabled:on,mode:room&&c.choices.includes(saved[room.key])?saved[room.key]:'natural',choices:supported?c.choices.map(value=>({value,label:labels[value]})):[],active:c.active,...(!supported?browserCheatSaid('reason','cheats.refusal.noWeather'):!on?browserCheatSaid('reason','cheats.refusal.weatherOff'):{})};
@@ -39,5 +39,5 @@ export function createBrowserCheatRoomWeather(world,{storage=null}={}){
   let key=roomKeys.get(area);if(key===undefined){key=browserCheatCurrentRoom(world)?.key??null;roomKeys.set(area,key);}
   const mode=key&&saved[key];return mode&&capabilities(area).choices.includes(mode)?mode:null;
  }
- return Object.freeze({snapshot,apply,modeForController});
+ return Object.freeze({snapshot,apply,modeForController,supported:area=>capabilities(area).choices.length>2});
 }

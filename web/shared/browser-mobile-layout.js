@@ -497,7 +497,9 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
    const scale=Math.min(width/BROWSER_GAME_AREA.width,height/shownHeight);
-   if(state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
+   // The room check above restores the base styles even before a room is ready.
+   // A matching scale then describes the previous frame, not the current styles.
+   if(!extendedRoom&&state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
    restore();
    style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
    style(viewport,{position:'absolute',inset:'0',margin:'auto',width:BROWSER_GAME_AREA.width*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});

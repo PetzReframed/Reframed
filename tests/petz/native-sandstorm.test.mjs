@@ -15,6 +15,15 @@ function fixture(seed=0,tumbleweeds={load:()=>null}){
  const api=createNativeSandstorm(world,{surface,tumbleweeds}),advance=()=>{shell.field368++;api.update(area);};
  return{api,area,other,shell,pixels,world,advance,setMode:value=>mode=value,samples:()=>samples,rects:()=>{const values=[];api.dirty(r=>values.push({...r}));return values;}};
 }
+test('Wild West can enable or stop sandstorms independently of global weather',()=>{
+ const f=fixture();
+ f.shell.field4f8=0;
+ f.world.nativeSceneOptions={weatherEnabled:area=>area===f.area};
+ f.advance();assert.equal(f.api.active,true);
+ f.shell.field4f8=1;f.world.nativeSceneOptions.weatherEnabled=()=>false;
+ f.advance();assert.equal(f.api.active,false);
+});
+
 // Four 40 by 12 frames of palette index 7, with a one-row wobble. The floor's top is the room's top, so a weed's
 // ground line is 50 pixels above the room's bottom.
 const weedFrames=()=>Array.from({length:4},(_,k)=>({x:0,y:k%2,width:40,height:12,pixels:new Int16Array(40*12).fill(7)}));

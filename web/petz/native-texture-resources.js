@@ -95,7 +95,7 @@ const wordResourceNames = Object.freeze({
 // Explicitly shared by breed and clothing acquisition. Separate registries
 // remain isolated: identical metadata alone never authorizes a foreign handle.
 export function createNativeResourceModuleRegistry() {
-  const modules = new Map(), records = new Map(), leases = new Map();
+  const modules = new Map(), records = new WeakMap(), leases = new Map();
   const state = {modules, records, profile:null};
   let loadedBytes = 0, loads = 0, releases = 0;
   const live = module => {
@@ -274,6 +274,14 @@ async function shareVerifiedSnapshots(registry,snapshots,published){
 // Validate the complete transaction before adding a canonical module/resource.
 // bytes null registers a deferred row: its metadata (the resource handle) is
 // final, and a later registration with verified bytes supplies them in place.
+// Release only the catalog name while switching a verified breed. Existing
+// actors and libraries keep their old handles until their last use.
+export function detachNativeBreedModule(registry,module){
+  const state=moduleRegistries.get(registry),key=module.container.toLowerCase();
+  if(!/^(catz\/[^/]+\.cat|dogz\/[^/]+\.dog)$/.test(key)||state.modules.get(key)!==module)fail('registered breed module');
+  state.modules.delete(key);
+  return ()=>state.modules.set(key,module);
+}
 export function registerNativeResourceModules(registry, entries, {pinned = true, onRollback} = {}) {
   const state = moduleRegistries.get(registry);
   if (!state) fail("explicit native resource module registry required");
