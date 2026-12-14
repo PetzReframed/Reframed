@@ -343,7 +343,8 @@ commit. With no delivery receipts, it posts the full existing history, oldest da
 first. Each card is titled `Petz Reframed YYYY-MM-DD`, with its summary and typed
 marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
 only unrecorded `(date, type, message)` entries, including additions to an existing
-date. A changed message is a distinct entry.
+date. A changed message is a distinct entry. Only the first titled card in
+each message links to the game. Discord hides later cards with the same URL.
 
 **Delivery record.** A successful or skipped workflow step is not evidence that a
 message was sent. Discord must return a message ID from a request using
@@ -759,3 +760,7 @@ The November 2026 rehoming and desktop packaging changes provide baselines for i
 | [Main at 72ce2735](https://github.com/PetzReframed/Reframed/actions/runs/45915886422) | 53m 31s | 63m 07s | 11m 26s | 16m 13s |
 
 The retail Oddballz interaction and profile step took 192–258 seconds over three runs before batching (median 223 seconds) and 130–202 seconds over three runs after batching (median 162 seconds). The runs used different commits and runners. [Earlier run](https://github.com/PetzReframed/Reframed/actions/runs/45911388370) · [Batched run](https://github.com/PetzReframed/Reframed/actions/runs/46010826187) · [Workflow measurement issue](https://github.com/PetzReframed/Reframed/issues/29)
+
+## Bugs
+
+- [Discord could hide later dates in an announcement](bugs/port/discord-changelog-embeds.md)

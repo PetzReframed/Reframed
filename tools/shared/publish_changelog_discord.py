@@ -91,6 +91,9 @@ def message_batches(entries, link=None, title=TITLE):
             if embeds and (len(embeds) == EMBEDS or total + units > TOTAL):
                 batches.append({'payload': {'embeds': embeds, 'allowed_mentions': {'parse': []}}, 'entries': lines})
                 embeds, lines, total = [], [], 0
+            # Discord displays only the first embed per URL in a message.
+            if 'url' in embed and any('url' in card for card in embeds):
+                del embed['url']
             embeds.append(embed)
             lines.extend(changes)
             total += units
