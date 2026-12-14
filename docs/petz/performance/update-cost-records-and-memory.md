@@ -303,6 +303,16 @@ points. Each comparison previously located the frame and the points twice and bu
 (`integer`), conversion failures and DataView range errors are raised at the same point. Its share fell from 2.9%
 to 0.13% of the update.
 
+### Surface access for facial details
+
+Whiskers and clipped and rotated circles use the
+[draw spans](../../../web/petz/native-draw-spans.js) for surface pixels and
+stride. Each request checks the current surface again because a callback can
+change its method table or storage. A heap with custom accessors keeps the
+record path. In four paired Node samples of 8,000 whisker lines on a 64 by 64
+surface, median drawing time fell from 25.3 to 15.0 ms with identical pixels.
+This measures the raster routine alone.
+
 ## Smaller changes, and changes not kept
 
 - **Wave copies** (`native-sound-wave-playback.js`). The DWORD-then-byte copy made two subviews and a

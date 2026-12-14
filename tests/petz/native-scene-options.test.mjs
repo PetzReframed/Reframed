@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createBrowserCheatRooms} from '../../web/petz/browser-cheat-rooms.js';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {nativePlainHeapRecord} from '../../web/petz/native-actor-storage.js';
@@ -46,6 +47,42 @@ function fixture({species=2,live=1,ants=true,storage=null}={}){
  return{heap,shell,world,gameplay,options,stored,area,kinds,covered:()=>heap.bytes(shell,0x3ef,1)[0]};
 }
 
+test('Scene effects follow global defaults, persist separately and share the room lighting choice with Cheats',()=>{
+ const saved=new Map(),storage={getItem:key=>saved.get(key),setItem:(key,value)=>saved.set(key,value)};
+ function game(){
+  const f=fixture({storage}),a=f.area('familyRoom'),b=f.area('kitchen');
+  f.world.nativeSceneOptions=f.options;
+  f.world.global66a810={field4:{fieldc:a}};
+  f.world.restoredWideRoomTimeAvailable=area=>area===a;
+  const cheats=createBrowserCheatRooms(f.world,{storage});
+  const weather=f.world.allocateNativePetConstruction(0x44);
+  f.heap.bytes(weather).fill(0);f.heap.bytes(weather)[15]=1;f.heap.writePointer(weather,4,{});
+  a.field9b8=weather;
+  f.options.refresh(a);
+  return{...f,a,b,cheats,row:kind=>f.options.rows().find(r=>r.kind===kind)};
+ }
+ const f=game();
+ assert.equal(f.row('weather').selected,'default');
+ assert.equal(f.row('lighting').selected,'default');
+ f.shell.field4f8=0;assert.equal(f.options.weatherEnabled(f.a),false);
+ f.row('weather').select('enabled');assert.equal(f.options.weatherEnabled(f.a),true);
+ assert.equal(f.options.weatherEnabled(f.b),false);
+ f.row('lighting').select('night');assert.equal(f.world.nativeRoomTimeMode(f.a),3);
+ assert.equal(f.world.nativeRoomTimeMode(f.b),null);
+ assert.equal(f.row('lighting').selected,'night');
+ const g=game();
+ assert.equal(g.row('weather').selected,'enabled');
+ assert.equal(g.row('lighting').selected,'night');
+ g.cheats.apply({action:'set-room-time',roomId:'familyRoom',mode:'real-time'});
+ assert.equal(g.row('lighting').selected,'real-time');
+ g.row('lighting').select('default');assert.equal(g.world.nativeRoomTimeMode(g.a),null);
+ g.shell.field4f8=1;g.row('weather').select('disabled');assert.equal(g.options.weatherEnabled(g.a),false);
+ g.row('weather').select('default');assert.equal(g.options.weatherEnabled(g.a),true);
+ g.shell.field4f8=0;assert.equal(g.options.weatherEnabled(g.a),false);
+ g.options.refresh(g.b);
+ assert.equal(g.row('weather'),undefined);assert.equal(g.row('lighting'),undefined);
+});
+
 test('every playable room offers mice and cockroaches with original defaults',()=>{
  const f=fixture();
  for(const [name,mice,roaches] of [['familyRoom',true,false],['backYard',true,false],['kitchen',false,true],['southSeas',true,false],['salon',false,false],['editor',false,false],['playpen',false,false]]){
@@ -55,7 +92,7 @@ test('every playable room offers mice and cockroaches with original defaults',()
  }
  assert.deepEqual(f.kinds(f.area(NATIVE_AREA_TABLES.root)),[]);
  assert.deepEqual(f.kinds(f.area({})),[]);
- assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship','waves']);
+ assert.deepEqual(BROWSER_SCENE_ROWS.map(r=>r.kind),['mouse-holes','ants','cockroaches','leaking-faucet','mosquito','ship','waves','weather','lighting']);
 });
 
 test('room choices survive travel and reload without changing global options',()=>{

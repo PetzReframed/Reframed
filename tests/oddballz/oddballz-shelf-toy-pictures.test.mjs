@@ -164,9 +164,9 @@ test('Skinz and Toyz in the window: the game’s pictures by name, Download of o
  const f=await playpen(),v=f.view;
  await f.panel.open();
  assert.deepEqual([v.folder('shelf').textContent,v.folder('toys').textContent],['Skinz','Toyz']);
- v.folder('toys').click();assert.deepEqual(v.names(),['BALL.bmp'],'the toys this game has');assert.match(v.note(),/pictures the toys are drawn from/);
+ v.folder('toys').click();v.openBase();assert.deepEqual(v.names(),['BALL.bmp'],'the toys this game has');assert.match(v.note(),/pictures the toys are drawn from/);
  v.folder('shelf').click();assert.match(v.note(),/pictures the Toy Shelf is drawn from/);assert.match(v.note(),/256-colour BMP named like the game's picture/);
- assert.deepEqual(v.names(),['SHLF.bmp']);
+ v.openBase();assert.deepEqual(v.names(),['SHLF.bmp']);
  let cells=v.cells('SHLF.bmp');assert.deepEqual([cells.name,cells.type,cells.status],['SHLF.bmp','Shelf picture','Game file']);
  assert.ok(v.tick('SHLF.bmp').getAttribute('aria-checked')==null,'the game\'s own picture has no box');
  // Download on the game's row: its sheet with the game's colours, the file to paint over.
@@ -175,6 +175,7 @@ test('Skinz and Toyz in the window: the game’s pictures by name, Download of o
  // The game's own picture is not deleted or renamed.
  press(v,'delete');assert.equal(v.question(),null);press(v,'rename');assert.equal(v.renameBox(),null);
  // Added here: a bitmap under another name is no palette; one of another size is refused with the size needed.
+ v.folder('shelf').click();
  v.upload([file('my shelf.bmp',MINE),file('SHLF.bmp',bitmap(8,6,new Uint8Array(48),RGB)),file('thing.bin',Uint8Array.of(1,2,3)),file('shlf.BMP',MINE)]);await localFilesIdle(v);
  assert.deepEqual(v.results().map(line=>[line.kind,line.name,line.code]),[['refused','my shelf.bmp','picture-name'],['refused','SHLF.bmp','picture-size'],['refused','thing.bin','unknown']]);
  assert.match(v.results()[1].text,/must be 8 × 5 pixels/);assert.match(v.results()[2].text,/pictures for the Toy Shelf and the toys/);
@@ -214,7 +215,7 @@ test('Skinz and Toyz in the window: the game’s pictures by name, Download of o
  v.question().buttons[0].click();await localFilesIdle(v);
  assert.equal(v.status().textContent,'BALL.bmp was deleted. The game\'s own file comes back when you reload the game.');
  assert.deepEqual(f.stored(),['shelf\\shlf.bmp']);assert.equal(f.origin.storage.getItem('oddballz.pictures'),'SHLF.bmp');
- assert.equal(v.cells('BALL.bmp').status,'Game file');
+ v.openBase();assert.equal(v.cells('BALL.bmp').status,'Game file');
  assert.deepEqual(f.errors,[]);f.keeper.close();
 });
 
@@ -225,7 +226,7 @@ test('a row says “after reload” while its state is not the running game’s'
  v.tick('SHLF.bmp').click();await localFilesIdle(v);
  assert.equal(v.cells('SHLF.bmp').status,'Yours (replaces the game\'s) (after reload)');
  v.row('SHLF.bmp').click();press(v,'delete');v.question().buttons[0].click();await localFilesIdle(v);
- assert.equal(v.cells('SHLF.bmp').status,'Game file (after reload)','the running game still shows the deleted picture');
+ v.openBase();assert.equal(v.cells('SHLF.bmp').status,'Game file (after reload)','the running game still shows the deleted picture');
  assert.deepEqual(f.errors,[]);f.keeper.close();
 });
 

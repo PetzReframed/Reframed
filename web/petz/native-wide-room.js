@@ -9,6 +9,7 @@ import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {createWideFixtureLighting} from './native-wide-yard-lighting.js';
 import {createWideBeachLighting,createWidePaletteBitmapLighting} from './native-wide-beach-lighting.js';
 import {createWideSnowFixtureBackdrop,createWideSnowSmoke} from './native-wide-snow-fixtures.js';
+import {nativeSceneOfAreaTable} from './native-scene-area-tables.js';
 import {createWideCircusFixtures} from './native-wide-circus-fixtures.js';
 import {prepareWideKitchenDoor} from './native-wide-kitchen-door.js';
 import {createNativeWideRoomRegions} from './native-wide-room-regions.js';
@@ -147,8 +148,11 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   transition=false;key=next;room=entry?.name??null;source=nativeSurface;
   loading=Boolean(key&&enabled());awaitingFrame=false;notify(key,++revision);
  }
+ // The previous backdrop stays visible during travel. Its fixture offsets
+ // belong to the installed Area, even after the world selects another one.
+ const currentFixtures=()=>!transition&&previous?.area===world.global66a820;
  function refreshWindow(force=false){
-  if(!force&&(loading||transition))return;
+  if(!force&&(loading||!currentFixtures()))return;
   if(familyWindow&&familyWindow(Boolean(world.global66a820?.fieldc70?.execution?.flag3c60)))
    world.global668e30.flag10=1;
  }
@@ -241,7 +245,9 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
   keepWideRoomLedgePosition:actor=>Boolean(enabled()&&(loading||transition||world.global66a138)&&regions.mounted(actor)),
   wideAdoptionFacadeActive:()=>Boolean(background&&litRoom==='p4-adoptioncenter'),
   shadeWideRoomFixture(actor,film,index){
-   if(circusFixtures){
+   if(!currentFixtures())return film;
+   // A late backdrop install can capture the incoming area before its own art arrives.
+   if(circusFixtures&&nativeSceneOfAreaTable(world.global66a820?.field0)==='circus'){
     const area=world.global66a820,parts=[area?.fieldc8c,area?.fieldc90,area?.fieldc94];
     const row=parts.findIndex(part=>part?.execution===actor.execution);
     if(row>=0)return circusFixtures(film,index,row);
@@ -269,7 +275,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    return fixtureLighting(film,index);
   },
   wideKitchenDoorFor(actor){
-   if(!kitchenDoor)return null;
+   if(!kitchenDoor||!currentFixtures())return null;
    const fridge=world.global66a820?.fieldc6c;
    if(!fridge)return null;
    if(fridge!==doorActor){doorActor=fridge;doorBacking=heap.owner(fridge);}

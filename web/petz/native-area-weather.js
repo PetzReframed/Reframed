@@ -28,7 +28,8 @@ export function createNativeAreaWeather(world){
   if(bytes[0xe])child(0x3c94,'constructNativeSnowMaker4f11b0','initializeNativeSnowMaker4f13f0',0);
   if(first)child(0x3c9c,'constructNativeRainMaker4f0c30','initializeNativeRainMaker4f0e70',4);
  }
- function choose(owner){const {bytes,record:r}=storage(owner);if(!(shell().field4f8&255)||(!bytes[0xe]&&!bytes[0xf]))return false;const now=time();if(r.field20!==now.getUint16(10,true))return false;
+ const enabled=area=>world.nativeSceneOptions?.weatherEnabled?.(area)??Boolean(shell().field4f8&255);
+ function choose(owner,area){const {bytes,record:r}=storage(owner);if(!enabled(area)||(!bytes[0xe]&&!bytes[0xf]))return false;const now=time();if(r.field20!==now.getUint16(10,true))return false;
   const rand=world.nextRandom,sample=random(rand);r.field8=0;r.field1c=sample%divisor(r);const snow=bytes[0xe],rain=bytes[0xf];
   if(snow&&!rain){if(random(rand)%100<25)r.field8=1;}
   else if(rain&&!snow){if(random(rand)%100<25)r.field8=2;}
@@ -48,16 +49,16 @@ export function createNativeAreaWeather(world){
   }
   r.field8=mode==='rain'?2:mode==='snow'?1:0;
  }
- function update(owner){const {bytes,d,record:r}=storage(owner);if(nil(r.field4)&&nil(r.field0))return;
+ function update(owner,area){const {bytes,d,record:r}=storage(owner);if(nil(r.field4)&&nil(r.field0))return;
   const override=world.nativeRoomWeatherMode?.(owner)??(world.nativeSandstorm?.isActiveFor(owner)?'sandstorm':null);
   if(override!=null)setWeather(owner,override==='sandstorm'?'clear':override);
   else{
   if(bytes[0xc]||bytes[0xd]){
-   let stop=!(shell().field4f8&255);
+   let stop=!enabled(area);
    if(!stop){const now=time();if((d.getUint16(0x3e,true)+r.field1c|0)<now.getUint16(10,true)){const divide=divisor(r),sample=random();let minute=now.getUint16(10,true)+sample%divide;if(minute>=60)minute-=60;r.field20=minute;r.field8=0;stop=true;}}
    if(stop){if(bytes[0xc]){invoke(r.field4,0x2dc);bytes[0xc]=0;}if(bytes[0xd])invoke(r.field0,0x2dc);bytes[0xd]=0;}
   }
-  if(!bytes[0xc]&&!bytes[0xd]&&choose(owner)){
+  if(!bytes[0xc]&&!bytes[0xd]&&choose(owner,area)){
    if(r.field8===2){invoke(r.field4,0x2d8);bytes[0xc]=1;}
    else if(r.field8===1){invoke(r.field0,0x2d8);bytes[0xd]=1;}
    else if(r.field8===0){if(!nil(r.field0))invoke(r.field0,0x2dc);if(!nil(r.field4))invoke(r.field4,0x2dc);bytes[0xd]=0;bytes[0xc]=0;}

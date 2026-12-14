@@ -20,7 +20,7 @@ To get the kids of two Petz at once, use the Breed Tool in the Tools menu.
 
 Restore, under Pets that left, brings back a Petz that ran away or that you returned with the Petz Profile. It waits in your Carrying Case, no longer neglected.
 
-Note: Neglect... makes a Petz run away, just as a neglected Petz does. It asks you first, and only Restore brings the Petz back. To delete a Petz for good, use Local Files in the File menu.
+Note: Neglect... makes a Petz run away, just as a neglected Petz does. It asks you first, and only Restore brings the Petz back. To delete a Petz for good, use File Manager in the File menu.
 
 ## Toyz and Play Scenes
 

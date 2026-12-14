@@ -35,3 +35,16 @@ export function spanPointer(span,offset){
  if(!(absolute&3)&&!(bytes.byteOffset&3)&&absolute+4<=bytes.length&&span.direct())return span.resolvePointer(span.data.getUint32(absolute,true));
  return span.memory.readPointer(bytes,absolute);
 }
+
+// Each lock, stride read or unlock sees the current surface, even after a
+// palette callback changes its pixels, table or heap accessors.
+const surfacePointers=Object.freeze([0,0x94]);
+export function nativeDrawSurfaceSlot(surface,slot,record,fallback){
+ const view=nativeDrawRecordSpan(surface,0xa0);
+ const fields=view?null:record(surface,0xa0,surfacePointers);
+ const table=view?spanPointer(view,0):fields.field0;
+ if(table?.address!==0x5aa34c)return fallback(surface,table,slot);
+ if(slot===4)return view?spanPointer(view,0x94):fields.field94;
+ if(slot===0x10)return view?spanInt(view,0x1c):fields.field1c;
+ // The standard surface's unlock (slot 8) has no effect.
+}

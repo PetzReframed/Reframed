@@ -412,7 +412,10 @@ export function createNativePhotoDialog(world){
     yield* automaticTask(0x100,function*(buffer,m){
      const file=m.bytes(buffer,0,0x100),index=freeName(file);
      if(index<dlg().field2c){
-      yield* save(file,world.global65975c,true);
+      // A background shot includes the room inside the crop. A cutout draws only the collected sprites.
+      const drawn=byte(shell(),0x3e5)[0]?null:new Set(Array.from({length:list.field4},(_,i)=>pointerAt(list.field0,i)));
+      world.browserPhotoPetNames=world.getBrowserPhotoPetNames?.(area,drawn);
+      try{yield* save(file,world.global65975c,true);}finally{world.browserPhotoPetNames=null;}
       const probe=call('fopen',file,Uint8Array.from('rb\0',c=>c.charCodeAt(0)));if(!nil(probe)){call('fclose',probe);const path=text(file);world.browserPhotoKept=path.slice(path.lastIndexOf('\\')+1);}
      }else{const held=dlg().flag28;dlg().flag28=1;yield* message(0x21,(dlg().field2c+1)|0,0x40);dlg().flag28=held;}
     });

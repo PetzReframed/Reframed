@@ -8,6 +8,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
 import {createBrowserOptionsPanels} from '../../web/petz/browser-options-panels.js';
+import {createBrowserHexSettings,BROWSER_HEX_OPTIONS_KEY} from '../../web/petz/browser-hex-options.js';
 import {createBrowserMutationSettings,BROWSER_MUTATION_OPTIONS_KEY} from '../../web/petz/browser-mutation-options.js';
 import {MUTATION_DEFAULTS,mutationRate} from '../../web/petz/native-mutation-rates.js';
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
@@ -23,17 +24,46 @@ function dom(){
  doc.root=doc.createElement('main');return{doc,container:doc.root};
 }
 // The game's side as browser-native-application.js gives it (browserMutationOptions): the stored chances.
-function fixture({help=null}={}){
+function fixture({help=null,hex=null}={}){
  const f=dom(),values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,String(value))};
  const settings=createBrowserMutationSettings({storage}),applied=[];
  const mutations={snapshot:async()=>settings.snapshot(),apply:async value=>{applied.push({...value});settings.apply(value);return settings.snapshot();}};
- const api=createBrowserOptionsPanels({container:f.container,mutations,help,onError:()=>{}});
+ const api=createBrowserOptionsPanels({container:f.container,mutations,hex,help,onError:()=>{}});
  const overlay=()=>f.container.children.find(e=>e.dataset.browserOptions),dialog=()=>overlay()?.children.find(e=>e.getAttribute('role')==='dialog');
  const every=()=>{const out=[];const visit=n=>{for(const c of n.children){out.push(c);visit(c);}};if(dialog())visit(dialog());return out;};
  const button=name=>every().find(e=>e.tag==='button'&&e.textContent===name),box=key=>every().find(e=>e.tag==='input'&&e.dataset.mutation===key);
  const grid=()=>every().find(e=>e.style.display==='grid'),type=(key,text)=>{const e=box(key);e.value=text;e.fire('change');};
  return{...f,api,values,settings,mutations,applied,overlay,dialog,every,button,box,grid,type};
 }
+test('Hex Options saves all choices, restores them on Cancel, and keeps the default palette when its file is disabled',async()=>{
+ let record=null,palettes=['Blue'];const storage={getItem:key=>key===BROWSER_HEX_OPTIONS_KEY?record:null,setItem:(key,value)=>{assert.equal(key,BROWSER_HEX_OPTIONS_KEY);record=value;}};
+ const load=()=>createBrowserHexSettings({storage,palettes:()=>palettes}),{service,options}=load(),asked=[];
+ const f=fixture({hex:service,help:page=>asked.push(page)}),field=name=>f.every().find(e=>e.getAttribute('aria-label')===name);
+ const toggle=name=>{const box=field(name);box.checked=!box.checked;box.fire('change');};
+ await f.api.open('hex');
+ assert.equal(f.dialog().getAttribute('aria-label'),'Hex Options');
+ assert.deepEqual(options,{enablePaletteSwaps:true,defaultPalette:'',unlockPalette:false,tweakEyelidColors:false});
+ assert.deepEqual(f.every().filter(e=>e.tag==='legend').map(e=>e.textContent),['Palettes','Breeding']);
+ for(const name of ['Textured Irises','Enable Transparency'])assert.equal(field(name),undefined);
+ f.button('Help').fire('click');assert.deepEqual(asked,['hex-options']);
+ const select=field('Default Palette');assert.equal(select.className,'nd-combo');assert.deepEqual(select.children.map(e=>e.textContent),['Game Palette','Blue']);
+ select.value='Blue';select.fire('change');
+ for(const name of ['Unlock Palette','Use Alternate Eyelid Gene Colors'])toggle(name);
+ f.every().find(e=>e.className==='nd-close').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.deepEqual(load().options,{enablePaletteSwaps:true,defaultPalette:'Blue',unlockPalette:true,tweakEyelidColors:true});
+ palettes=[];await f.api.open('hex');
+ assert.equal(field('Default Palette').children.at(-1).textContent,'Blue (Unavailable)');
+ toggle('Enable Palette Swaps');assert.equal(field('Default Palette').disabled,true);await settle();assert.equal(options.enablePaletteSwaps,false);
+ toggle('Unlock Palette');f.button('Cancel').fire('click');await settle();
+ assert.equal(f.overlay(),undefined);assert.equal(load().options.enablePaletteSwaps,true);assert.equal(load().options.unlockPalette,true);
+ await f.api.open('hex');toggle('Use Alternate Eyelid Gene Colors');f.dialog().fire('keydown',{key:'Enter',target:field('Use Alternate Eyelid Gene Colors')});await settle();
+ assert.equal(f.overlay(),undefined);assert.equal(load().options.tweakEyelidColors,false);
+ assert.throws(()=>service.apply({...options,texturedIrises:true}),TypeError);
+ assert.throws(()=>service.apply({...options,defaultPalette:'../Blue'}),TypeError);
+ record='{';assert.equal(load().options.defaultPalette,'');
+ f.api.dispose();
+});
+
 const NAMES=['Eye Color','Eyelid Color','Coat Color 1','Coat Color 2','Coat Color 3','Coat Color 4','Markings','Spots','Eye Shade','Odd Eyes'];
 
 test('Mutation Options is a window of its own: a note, then one group box with a line for each mutation, no tabs and no fixed height',async()=>{
@@ -172,8 +202,8 @@ test('the game reads the chances it publishes; Reset Game removes the record and
 
 test('the window is wired: menu row 61211 after Behavior Options, the page panel, the worker commands, the game\'s chances, the reset key and the served files',()=>{
  const menu=source('shared/browser-application-menu-platform.js'),page=source('petz/native-application-page.js'),worker=source('petz/browser-native-application-worker.js'),host=source('petz/browser-native-application-host.js'),application=source('petz/browser-native-application.js'),reset=source('petz/browser-game-reset.js'),panels=source('petz/browser-options-panels.js');
- assert.match(menu,/\['behavior',61207,'Behavior Options\.\.\.'\],\['mutation',61211,'Mutation Options\.\.\.'\]/);assert.match(menu,/'behavior_options','mutation_options','keybind_options'/);
- assert.match(page,/'keybind','mutation'\]\.includes\(kind\)/);assert.match(page,/mutation:61211\}/);assert.match(page,/mutations:\{snapshot:\(\)=>application\.mutationOptions\.snapshot\(\),apply:value=>application\.mutationOptions\.apply\(value\)\}/);
+ assert.match(menu,/\['behavior',61207,'Behavior Options\.\.\.'\],\['mutation',61211,'Mutation Options\.\.\.'\]/);assert.match(menu,/'behavior_options','mutation_options','hex_options','keybind_options'/);
+ assert.match(page,/'keybind','mutation','hex'\]\.includes\(kind\)/);assert.match(page,/mutation:61211,hex:61214\}/);assert.match(page,/mutations:\{snapshot:\(\)=>application\.mutationOptions\.snapshot\(\),apply:value=>application\.mutationOptions\.apply\(value\)\}/);
  assert.match(application,/mutation:\(\)=>onOptionsRequest\('mutation'\)/);assert.match(application,/mutationOptions:browserMutationOptions/);
  assert.match(application,/world\.nativeMutationOptions=createBrowserMutationSettings\(\{storage:optionStorage\}\);const publishMutationRates=rates=>\{world\.nativeMutationRates=rates;\};publishMutationRates\(world\.nativeMutationOptions\.snapshot\(\)\);world\.nativeMutationOptions\.subscribe\(publishMutationRates\);/);
  assert.match(worker,/mutationSnapshot:\(\)=>application\.mutationOptions\.snapshot\(\)/);assert.match(worker,/mutationApply:value=>application\.mutationOptions\.apply\(value\)/);assert.match(host,/mutationOptions:\{snapshot:\(\)=>command\('mutationSnapshot'\),apply:value=>command\('mutationApply',value\)\}/);

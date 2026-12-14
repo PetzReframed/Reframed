@@ -11,7 +11,7 @@ import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
 import { createNativeFramePointVirtuals } from './native-frame-point-virtuals.js';
-import { createNativePetStartupWorldReferences } from './native-pet-startup-world-references.js';
+import { nativePetStartupWorldReferencesFor } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink, constructNativeSpriteReference, NATIVE_SPRITE_REFERENCE_LINK_VTABLE } from './native-reference-link.js';
 import { createNativeWorldFrameOutput } from './native-world-frame-output.js';
 import { randomSample } from './goal-selection.js';
@@ -32,7 +32,7 @@ const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
 
 export function createNativePetSocialAwareness(world) {
-  let stateVirtuals, framePoints, caseReferences, links, predicates, viewsCache;
+  let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache;
   const call = (name, ...args) => {
     if (typeof world[name] !== 'function') fail(name);
     const value = world[name].call(world, ...args); if (value?.then) fail(`synchronous ${name}`); return value;
@@ -128,7 +128,7 @@ export function createNativePetSocialAwareness(world) {
       }
     }
     if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&[0x348,0x350].includes(slot))return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor,captured,slot,...args);
-    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number(createNativePetCaseOpen(world).invoke(actor,captured,slot));
+    if (captured===NATIVE_MOUSE_SPRITE_TABLES.root&&slot===0x34c)return Number((caseOpen ??= createNativePetCaseOpen(world)).invoke(actor,captured,slot));
     if (known(captured)) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
@@ -138,7 +138,7 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);
       if ([0x348, 0x350, 0xdc].includes(slot)) return (stateVirtuals ??= createNativePetStateVirtuals(world)).invoke(actor, captured, slot, ...args);
-      if (slot === 0x34c) return Number(createNativePetCaseOpen(world).invoke(actor, captured, slot));
+      if (slot === 0x34c) return Number((caseOpen ??= createNativePetCaseOpen(world)).invoke(actor, captured, slot));
     }
     if (slot === 0x28 || slot === 0x34) {
       const points = framePoints ??= createNativeFramePointVirtuals(world, false);
@@ -162,7 +162,7 @@ export function createNativePetSocialAwareness(world) {
     try {
       let point;
       if (shell().field274 !== 0 && shell().field30 !== 0) {
-        ref = (caseReferences ??= createNativePetStartupWorldReferences(world)).caseReference();
+        ref = (caseReferences ??= nativePetStartupWorldReferencesFor(world)).caseReference();
         point = virtual(ref.fieldc, 0x34, view(stack, 4, 8));
       } else point = virtual(global('global66aacc'), 0x34, view(stack, 12, 8));
       const x = point.field0, y = point.field4;

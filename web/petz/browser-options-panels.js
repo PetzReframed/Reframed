@@ -1,7 +1,7 @@
 // Petz 5's browser-owned settings panels; native General Options remains a separate dialog.
 // Presentation FPS is in General Options (browser-general-options-extension.js).
 // The panel window and Sound Options are web/shared/browser-options-panels.js's, which Oddballz uses too; this
-// module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Mutation, Cheat and Debug
+// module gives it Petz 5's sound categories and its own panels: Keybind, Hosts, Behavior, Mutation, Hex, Cheat and Debug
 // Options, and the Tools menu's Breed and Editor windows.
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {createBrowserOptionsPanels as createOptionsPanels,browserLatestWrites} from '../shared/browser-options-panels.js';
@@ -13,11 +13,11 @@ import {buildBrowserMutationPanel} from './browser-mutation-panel.js';
 import {buildBrowserBreedPanel} from './browser-breed-panel.js';
 import {buildBrowserPetEditorPanel} from './browser-pet-editor-panel.js';
 import {BROWSER_KEYBIND_ACTIONS,BROWSER_KEYBIND_CODES,BROWSER_KEYBIND_DEFAULTS} from './browser-keybind-settings.js';
-export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,mutations,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
+export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,behavior,mutations,hex,breed,editor,keybinds,i18n=createBrowserI18n(),reset,onError,help=null}={}){
  const {t}=i18n;let keybindWrites=Promise.resolve();
- // Hosts, Behavior and Mutation Options apply each change at once, through the game's command boundary (the worker's,
+ // Hosts, Behavior, Mutation and Hex Options apply each change at once, through the game's command boundary (the worker's,
  // in the worker runtime): one write at a time, the newest waiting, so the game ends with the last change.
- const hostWrites=browserLatestWrites(value=>hosts.apply(value)),behaviorWrites=browserLatestWrites(value=>behavior.apply(value)),mutationWrites=browserLatestWrites(value=>mutations.apply(value));
+ const hostWrites=browserLatestWrites(value=>hosts.apply(value)),behaviorWrites=browserLatestWrites(value=>behavior.apply(value)),mutationWrites=browserLatestWrites(value=>mutations.apply(value)),hexWrites=browserLatestWrites(value=>hex.apply(value));
  const panels={
   keybind:{title:()=>t('keybinds.title'),async build(p,{node,button,run,enabled,footer,close,isActive}){
    let initial=null,values=null,restoring=null;const fields={};
@@ -87,6 +87,47 @@ export function createBrowserOptionsPanels({container,debug,sound,cheats,hosts,b
   mutation:{title:()=>t('mutation.title'),async build(p,{node,footer,isActive,close}){
    const service={flush:mutationWrites.flush,snapshot:async()=>{await mutationWrites.flush();return mutations.snapshot();},apply:mutationWrites.write};
    const loading=buildBrowserMutationPanel(p,{node,mutations:service,isActive,i18n,close});footer(p,{cancel:true,cancelLabel:t('mutation.cancel'),help:'mutation-options'});await loading;
+  }},
+  hex:{title:()=>t('hex.title'),async build(p,{node,input,footer,isActive,close,enabled}){
+   let initial=null,changed=false,cancel=false,pending=null;
+   const group=key=>{const box=node('fieldset');box.appendChild(node('legend',t('hex.'+key)));p.body.appendChild(box);return box;};
+   const palettes=group('palettes'),fields={};
+   const check=(parent,key)=>{fields[key]=input(p,t('hex.'+key),'checkbox',parent);};
+   check(palettes,'enablePaletteSwaps');
+   const label=node('label'),select=node('select'),title=t('hex.defaultPalette');
+   Object.assign(label.style,{display:'flex',alignItems:'center',gap:'8px',margin:'6px 0'});
+   select.className='nd-combo';select.setAttribute('aria-label',title);Object.assign(select.style,{flex:'1',minWidth:'0'});
+   label.appendChild(node('span',title));label.appendChild(select);palettes.appendChild(label);
+   p.controls.push({element:select,allowed:()=>fields.enablePaletteSwaps.checked});
+   check(palettes,'unlockPalette');palettes.appendChild(node('p',t('hex.note')));
+   const genes=group('genetics');check(genes,'tweakEyelidColors');genes.appendChild(node('p',t('hex.genesNote')));
+   const choice=(name,text)=>{const item=node('option',text);item.value=name;select.appendChild(item);};
+   choice('',t('hex.game'));
+   const apply=()=>{
+    if(!isActive()||p.closing||!initial)return;
+    changed=true;enabled(p);
+    const value={defaultPalette:select.value};for(const [key,box] of Object.entries(fields))value[key]=box.checked;
+    pending=hexWrites.write(value);
+    pending.then(()=>{if(isActive())p.error.textContent='';},error=>{if(isActive())p.error.textContent=String(error.message??error);});
+   };
+   for(const field of [...Object.values(fields),select])field.addEventListener('change',apply);
+   p.dismiss=()=>{if(!p.closing){cancel=true;return close();}};
+   p.beforeClose=()=>{p.busy=true;enabled(p);return cancel&&changed?hexWrites.write(initial):pending;};
+   p.closeFailed=()=>{cancel=false;p.busy=!initial;enabled(p);};
+   p.dialog.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.defaultPrevented&&event.target!==select&&event.target?.tagName!=='BUTTON'){event.preventDefault();void close();}
+   });
+   footer(p,{cancel:true,cancelLabel:t('messageBox.cancel'),help:'hex-options'});
+   p.busy=true;enabled(p);
+   try{
+    await hexWrites.flush();const state=await hex.snapshot();if(!isActive()||p.closing)return;
+    initial=state.options;
+    for(const name of state.palettes)choice(name,name);
+    if(initial.defaultPalette&&!state.palettes.includes(initial.defaultPalette))choice(initial.defaultPalette,t('hex.missing',{name:initial.defaultPalette}));
+    select.value=initial.defaultPalette;
+    for(const [key,box] of Object.entries(fields))box.checked=initial[key];
+    p.busy=false;enabled(p);
+   }catch(error){if(isActive())p.error.textContent=String(error.message??error);}
   }},
   // Tools > Breed (browser-breed-panel.js): nothing to put back, so the window just closes.
   breed:{title:()=>t('breed.title'),async build(p,{node,button,input,run,enabled,footer,isActive}){

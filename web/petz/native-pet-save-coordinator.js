@@ -24,6 +24,8 @@ export function createNativePetSaveCoordinator(world){
    const allocation=call('allocateNativePetConstruction',1);if(nil(allocation)){const e=call('getRawMemoryErrorState');e.parameter='0';e.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(Error('Native save vector allocation failed'),{nativeCode:e.code});}heap.bytes(allocation).fill(0);vector.field0=allocation;allocated=true;
    const nameBytes=heap.bytes(descriptor,2,256),end=nameBytes.indexOf(0);if(end<0)fail('terminated descriptor name');
    const name=new TextDecoder('windows-1252').decode(nameBytes.subarray(0,end)),relativePath='\\Adopted Petz\\'+name+'.pet',pathBytes=Uint8Array.from([...Array.from('\\Adopted Petz\\',c=>c.charCodeAt(0)),...nameBytes.subarray(0,end),46,112,101,116,0]);if(pathBytes.length>260)fail('native filename buffer bounds');bytes.set(pathBytes,40);
+   // A disabled save has no roster row to catch a duplicate name.
+   if(world.nativeContentSwitch?.petOff?.(name+'.pet')){retire();return false;}
    if(Number(synchronize)&255){
     frames.constructPredicate(filter,0);active=true;filter.field0=NATIVE_PET_SCENE_PREDICATE;filter.fieldc=0;
     const registry={get field110(){return world.global66a85c;},get field114(){return world.global66a860;},flag109:0};createNativeSceneCandidateQuery(world).enumerate(registry,vector,filter,0);frames.destroyPredicate(filter);active=false;

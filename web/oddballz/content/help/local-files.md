@@ -1,6 +1,6 @@
-# Local Files
+# File Manager
 
-Local Files, in the File menu, keeps the files you add to the game in this browser. Choose a folder to see what is in it.
+File Manager, in the File menu, keeps the files you add to the game in this browser. Choose a folder to see what is in it.
 
 - Songz: your own Pop Box songs (WAV files), with the box's own tunes. Tick a tune to have the Pop Box play it.
 - Egg Profiles: your eggs. Download saves the chosen egg's values as an original egg profile (an INI file), and adding such a file puts its values into the chosen egg. Copy Egg makes another egg of the same breed.

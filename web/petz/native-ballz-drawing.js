@@ -2,6 +2,7 @@ import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
 import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {createNativeBallzIris} from './native-ballz-iris.js';
 import {createNativeBallzPaint} from './native-ballz-paint.js';
+import {withNativeTransparentPalette} from './native-palette-spans.js';
 import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {createNativeBallzLineDrawing} from './native-ballz-line-drawing.js';
@@ -75,9 +76,13 @@ export function createNativeBallzDrawing(world,beforeStacked){
  //with that palette's colours. world.nativePetPalettes exists only while such a breed is in the game.
  function draw(actor,ballz,destination,bounds,state){
   const palettes=world.nativePetPalettes;
-  return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state));
+  return palettes===undefined?drawBallz(actor,ballz,destination,bounds,state):palettes.around(actor,()=>drawBallz(actor,ballz,destination,bounds,state),ballz);
  }
  function drawBallz(actor,ballz,destination,bounds,state){
+  if((world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.enableTransparency)return withNativeTransparentPalette(world.global662cd8,()=>paintBallz(actor,ballz,destination,bounds,state));
+  return paintBallz(actor,ballz,destination,bounds,state);
+ }
+ function paintBallz(actor,ballz,destination,bounds,state){
   const memory=nativeRuntimeMemoryFor(ballz);if(!memory)fail('actual Ballz receiver');
   const raw=call('getNativeBallzDrawingStackBytes',0x294);
   if(!(raw instanceof Uint8Array)||raw.length!==0x294)fail('explicit 0x294 stack bytes');
@@ -122,12 +127,14 @@ export function createNativeBallzDrawing(world,beforeStacked){
   const drawn=bytes(ballz).subarray(0x9014);if(total<0||total>drawn.length)fail('bounded native drawn flags');drawn.fill(0,0,total);
   if(b(ballz,0x78e8)){sort.sort(ballz,frame,0);data(ballz).setUint8(0x78e8,0);}else sort.sort(ballz,frame,4);
   // The same loop over per-draw storage views when the Ballz is canonical.
+  const parts=world.nativePetPalettes?.parts;
   const kernel=createNativeBallzDrawKernel(world,memory,ballz,frame,destination,stack);
   if(kernel)effect=drawNativeBallzKernelLoop(kernel,{actor,destination,state,frame,total,drawn,stack,views,pen,point,offset,lineFlags,call,invoke,resource,resourceRow,
    paint:index=>drawPaint(actor,ballz,destination,index,pen,state,frame),
    effectDraw:()=>{if(world.drawNativeBallzEffect459040===undefined)restoreClip(state,bounds,temporary,destination);else call('drawNativeBallzEffect459040',actor,ballz,state,bounds,temporary,destination);}});
   else for(let position=0;position<total;position++){
    const index=ballz.field9a20[position];let model=ballz.field184;
+   if(parts)world.global662cd8=parts.balls[index]??parts.base;
    const category=i(model,0x74+index*4),head=NATIVE_HEAD_FLAGS[category];if(head===undefined)fail('native head category');
    if(head){headCount++;
     if(!headStarted){headStarted=true;const r=ptr(ptr(state,0xe4),0x18);if(!nil(r))invoke(actor,r,0x70,destination,1);}

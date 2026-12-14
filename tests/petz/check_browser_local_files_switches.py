@@ -163,6 +163,8 @@ def run(browser, origin, runtime, out, fixtures):
             g.open()
             g.folder(folder)
             names = [r['name'] for r in g.rows()]
+            g.base()
+            names.extend(r['name'] for r in g.rows())
             g.close()
             return names
         stored = lambda: json.loads(page.evaluate(OFF_KEY) or '{"off":[]}')['off']
@@ -174,14 +176,19 @@ def run(browser, origin, runtime, out, fixtures):
         assert [r['kind'] for r in g.upload([fixtures / (SCENE + '.env'), fixtures / (TOYS + '.env')]).values()] == ['added', 'added'], g.results()
         g.folder('area')
         shape, rows = g.geometry(), shown()
+        g.base()
+        rows.update(shown())
         assert all(r['ticked'] == 'true' and r['off'] == 'false' and not r['grey'] for r in rows.values()) and page.evaluate(OFF_KEY) is None and {'Kitchen.env', 'Family Room.env', SCENE + '.env'} <= set(rows), rows
         note = panel.locator('[data-local-files-note]').inner_text()
         assert 'Untick one to hide it from Go To' in note and 'nothing is deleted' in note, note
         said = box('Kitchen.env')
         assert 'Kitchen.env is off: Go To no longer shows it. Nothing is deleted.' in said[0] and said[1] is None, said
+        g.folder('area')
         said = box(SCENE + '.env', 'space')
         assert SCENE + '.env is off' in said[0], said
         rows = shown()
+        g.base()
+        rows.update(shown())
         for name, whose in [('Kitchen.env', 'Game file'), (SCENE + '.env', 'Yours')]:
             assert (rows[name]['off'], rows[name]['ticked'], rows[name]['waiting'], rows[name]['cells'][3], rows[name]['grey'] or rows[name]['name'] == SCENE + '.env') == ('true', 'false', 'false', whose, True), rows[name]
         assert stored() == ['area\\kitchen.env', 'area\\' + SCENE.lower() + '.env'] and g.banner() == '' and g.geometry() == shape and g.lines()['heights'] == before_heights(g), (stored(), g.banner())
@@ -201,12 +208,17 @@ def run(browser, origin, runtime, out, fixtures):
         go('Beach')
         g.open()
         g.folder('area')
-        refused = {'current': box('Beach.env'), 'toys': box(TOYS + '.env')}
+        refused = {'toys': box(TOYS + '.env')}
+        assert shown()[TOYS + '.env']['ticked'] == 'true'
+        g.base()
+        refused['current'] = box('Beach.env')
         assert refused['current'][1] == 'off-scene-current' and 'so it stays on' in refused['current'][0] and refused['toys'][1] == 'off-scene-toys' and 'There are toys in that playscene, so it stays on' in refused['toys'][0], refused
-        assert shown()['Beach.env']['ticked'] == 'true' and shown()[TOYS + '.env']['ticked'] == 'true' and len(stored()) == 2 and g.geometry() == shape
+        assert shown()['Beach.env']['ticked'] == 'true' and len(stored()) == 2 and g.geometry() == shape
         # On again: at once.
         said = box('Kitchen.env', 'space')
         assert 'Kitchen.env is on again: it is back in Go To.' in said[0], said
+        assert all(r['ticked'] == 'true' for r in shown().values())
+        g.folder('area')
         box(SCENE + '.env')
         assert page.evaluate(OFF_KEY) is None and all(r['ticked'] == 'true' for r in shown().values()) and g.banner() == ''
         g.close()
@@ -219,7 +231,7 @@ def run(browser, origin, runtime, out, fixtures):
         case = native(page, CASE, 'Tulip Seeds.toy')
         assert case['open'] == 1 and case['shown'] == case['all'] and 'Tulip Seeds.toy' in case['all'] and case['cell'], case
         g.open()
-        g.folder('toyz')
+        g.base('toyz')
         rows = shown()
         assert len(rows) > 100 and all(r['ticked'] == 'true' and r['status'] == 'original' for r in rows.values()) and g.geometry() == shape and g.lines()['heights'] == before_heights(g), len(rows)
         note = panel.locator('[data-local-files-note]').inner_text()
@@ -248,7 +260,7 @@ def run(browser, origin, runtime, out, fixtures):
         g.session.rest()
         assert native(page, TOYS_OUT, other) == 1 and native(page, TOYS_OUT, 'Tulip Seeds.toy') == 0, other
         g.open()
-        g.folder('toyz')
+        g.base('toyz')
         said = box('Tulip Seeds.toy', 'space')
         assert 'Tulip Seeds.toy is on again' in said[0] and page.evaluate(OFF_KEY) is None, said
         g.close()
@@ -316,7 +328,7 @@ def run(browser, origin, runtime, out, fixtures):
         other_row = next(i for i in s['shown'] if i >= 0 and paths[i].replace('/', '\\').split('\\')[-1] != sweater)
         other = paths[other_row].replace('/', '\\').split('\\')[-1]
         g.open()
-        g.folder('clothes')
+        g.base('clothes')
         rows = shown()
         assert len(rows) > 100 and {sweater, other} <= set(rows) and all(r['ticked'] == 'true' for r in rows.values()) and g.geometry() == shape and g.lines()['heights'] == before_heights(g), len(rows)
         said = box(other)
@@ -331,7 +343,7 @@ def run(browser, origin, runtime, out, fixtures):
         assert s['names'] == names and s['filter']['view'] and other_row not in s['filter']['view']['rows'] and s['filter']['view']['count'] == len(names) - 1 and other_row not in s['shown'] and len(wearing()) == 1, (s['filter'], s['shown'])
         page.screenshot(path=str(out / 'closet-without-garment.png'))
         g.open()
-        g.folder('clothes')
+        g.base('clothes')
         said = box(other, 'space')
         assert other + ' is on again' in said[0] and page.evaluate(OFF_KEY) is None, said
         g.close()
@@ -374,11 +386,11 @@ def run(browser, origin, runtime, out, fixtures):
         mine, gone_row = split(catalog['rows'][15]['path']), next(i for i in range(catalog['eligible']) if i != 15)
         gone = split(catalog['rows'][gone_row]['path'])
         g.open()
-        g.folder(mine[0])
+        g.base(mine[0])
         assert all(r['ticked'] == 'true' for r in shown().values()) and g.geometry() == shape and g.lines()['heights'] == before_heights(g)
         pet_breed = box(mine[1])
         assert pet_breed[1] == 'off-breed-pet' and 'One of your pets is of this breed, so it stays on.' in pet_breed[0], pet_breed
-        g.folder(gone[0])
+        g.base(gone[0])
         said = box(gone[1], 'space')
         assert gone[1] + ' is off: the Adoption Center no longer offers this breed. Nothing is deleted.' in said[0] and said[1] is None, said
         assert stored() == [gone[0] + '\\' + gone[1].lower()] and g.banner() == '' and g.geometry() == shape and shown()[gone[1]]['cells'][3] == 'Game file'
@@ -388,7 +400,7 @@ def run(browser, origin, runtime, out, fixtures):
         less, after = pick_a_pet(), native(page, BREEDS)
         assert [r[:2] for r in less] == [r[:2] for r in menu if r[0] != 3000 + gone_row] and after['rows'] == catalog['rows'] and gone_row not in after['drawn'] and sorted(set(after['drawn'])) == [i for i in range(catalog['eligible']) if i != gone_row], (less, after['drawn'])
         g.open()
-        g.folder(gone[0])
+        g.base(gone[0])
         said = box(gone[1])
         assert gone[1] + ' is on again' in said[0] and page.evaluate(OFF_KEY) is None, said
         g.close()
@@ -424,9 +436,9 @@ def run(browser, origin, runtime, out, fixtures):
         assert [r for r in loaded['menu']['rows'] if r in before['menu']['rows'][:15]] == ['Adoption Center', 'Family Room'] and loaded['menu']['custom'] == [], loaded['menu']
         assert loaded['files'] == counts and loaded['catalog']['rows'] == catalog['rows'] and set(loaded['catalog']['drawn']) == {-1}, (loaded['files'], counts)
         g.open()
-        g.folder('toyz')
+        g.base('toyz')
         assert all(r['off'] == 'true' and r['waiting'] == 'false' for r in shown().values()) and g.banner() == '' and g.geometry() == shape
-        g.folder('area')
+        g.base('area')
         rows = shown()
         assert rows['Family Room.env']['ticked'] == 'true' and rows['Adoption Center.env']['ticked'] == 'true' and rows['Kitchen.env']['off'] == 'true', rows['Family Room.env']
         said = box('Kitchen.env')
@@ -490,11 +502,11 @@ def run(browser, origin, runtime, out, fixtures):
         go('Adoption Center')
         plain = {r[1] for r in pick_a_pet()}
         g.open()
-        g.folder('pigz')
+        g.base('pigz')
         assert [(n, r['ticked'], r['cells'][3]) for n, r in shown().items()] == [('Pig.pig', 'false', 'Game file')] and g.geometry() == shape, shown()
         said = box('Pig.pig')
         assert 'Pigs are adoptable from the next reload.' in said[0] and page.evaluate(PIGS_KEYS) == ['true', None] and shown()['Pig.pig']['cells'][3] == 'Game file (after reload)', (said, shown())
-        g.folder('bunnyz')
+        g.base('bunnyz')
         assert [(n, r['ticked'], r['cells'][3]) for n, r in shown().items()] == [('Bunny.bunny', 'false', 'Game file')], shown()
         g.close()
         restart_saved()
@@ -505,10 +517,10 @@ def run(browser, origin, runtime, out, fixtures):
         offered_pig = {r[1] for r in pick_a_pet()}
         assert offered_pig == plain | {'Pig'} and 'Bunny' not in offered_pig, offered_pig
         g.open()
-        g.folder('pigz')
+        g.base('pigz')
         said = box('Pig.pig', 'space')
         assert 'Pigs are no longer adoptable from the next reload.' in said[0], said
-        g.folder('bunnyz')
+        g.base('bunnyz')
         said = box('Bunny.bunny')
         assert 'Bunnies are adoptable from the next reload.' in said[0] and page.evaluate(PIGS_KEYS) == ['false', 'true'], said
         g.close()
@@ -522,7 +534,7 @@ def run(browser, origin, runtime, out, fixtures):
         assert offered_bunny == plain | {'Bunny'} and 'Pig' not in offered_bunny, offered_bunny
         named = adopt_from(next(r[0] for r in rows if r[1] == 'Bunny'), 'Hopper')
         g.open()
-        g.folder('bunnyz')
+        g.base('bunnyz')
         refused = box('Bunny.bunny')
         assert refused[1] == 'off-bunny-pet' and 'One of your pets is a bunny, so bunnies stay adoptable.' in refused[0] and shown()['Bunny.bunny']['ticked'] == 'true' and page.evaluate(PIGS_KEYS) == ['false', 'true'], refused
         g.close()

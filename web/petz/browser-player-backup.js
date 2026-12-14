@@ -9,6 +9,7 @@ import {browserUploadBackupEntries,browserUploadBackupPath} from './browser-nati
 import {playsceneLookupKeys} from './browser-playscene-file.js';
 import {selectedSavedModSkin} from './browser-mod-saved-references.js';
 import {createBrowserOptionCheckpoint} from './browser-option-checkpoint.js';
+import {BROWSER_PET_SOUND_KEY,checkBrowserPetSoundSettings} from './browser-pet-sounds.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath} from './browser-local-files-store.js';
 import {browserPictureBackupEntries,browserPictureBackupPath,browserPictureBackupMember,browserPictureUploadMember,BROWSER_PICTURE_BACKUP_VERSION,BROWSER_PICTURE_BACKUP_UPLOADS_VERSION,framePictureBackupLimits} from './browser-picture-storage.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
@@ -69,6 +70,7 @@ export const browserSettingsBackupKey=key=>typeof key==='string'&&(key.startsWit
 export const createBrowserSettingsBackupStore=storage=>createBackupSettingsStore(storage,browserSettingsBackupKey);
 function settingsBackupEntries(row,bytes,id){
  const record={entries:readBackupSettingsMember(row,bytes,id,{format:BROWSER_SETTINGS_BACKUP_FORMAT,accepts:browserSettingsBackupKey})},values=new Map(record.entries);
+ if(values.has(BROWSER_PET_SOUND_KEY))try{checkBrowserPetSoundSettings(JSON.parse(values.get(BROWSER_PET_SOUND_KEY)));}catch{throw new BrowserRefusal('restore.check.settings.key');}
  // The game refuses to start on a room checkpoint it cannot read, so check it with the game's own reader.
  try{createBrowserOptionCheckpoint({storage:{getItem:key=>values.get(key)??null,setItem(){},removeItem(){}},namespace:SETTINGS_NAMESPACE});}catch{throw new BrowserRefusal('restore.check.settings.checkpoint');}
  return record.entries;

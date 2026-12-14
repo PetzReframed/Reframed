@@ -307,6 +307,10 @@ test('a name is the registry\'s, as the game shows it, and a new name is taken u
 test('the camera: the room a photo needs above its pets\' heads, and their tags in the photo\'s pixels',()=>{
  const f=fixture();f.adopt(3000,FIRST);f.adopt(3001,SECOND);
  const firstPet=f.pet(3000),secondPet=f.pet(3001,[400,100,470,180]),a=f.body(),b=f.body({head:[30,-20]});
+ const full={field0:0,field4:0,field8:640,fieldc:480};
+ assert.equal(f.tags.photo.names(full),FIRST+' & '+SECOND,'the gallery reads names with both tag options off');
+ assert.equal(f.tags.photo.names(full,new Set([secondPet])),SECOND,'a cutout draws only the collected sprites');
+ assert.equal(f.tags.photo.names({...full,field8:300}),FIRST,'a pet outside the crop is omitted');
  f.tags.use({photos:true});
  const photo=f.world.nativePetNameTags.photo,area={field0:200,field4:225,field8:280,fieldc:380};
  // Before any drawing a pet counts as reaching its rectangle's top: the whole room, and no tag yet.

@@ -201,7 +201,7 @@ page around the game (toolbar, settings panels) keeps normal page cursors.
 ## Options menu organization
 
 The menu groups General Options, Hosts Options, Sound Options, Voice Commands,
-Behavior Options, Mutation Options, Keybind Options and Online Options together, in that order. Screen Saver
+Behavior Options, Mutation Options, Hex Options, Keybind Options and Online Options together, in that order. Screen Saver
 Options has its own group, followed by Mods, Cheat Options and Debug Options. The last group contains
 Cleanup and Put All Petz Away. Put All Petz Away returns the player’s pets in the current room to the Carrying Case
 (`organizeOptions` in `web/shared/browser-application-menu-platform.js`). Separators appear only between groups that
@@ -408,7 +408,7 @@ controls belong to `web/petz/browser-options-panels.js`. The panel window (overl
 **Leaving an options panel** In every panel
 built on `web/shared/browser-options-panels.js` (Petz 5: Sound, Keybind, Hosts, Behavior, Mutation, Cheat and Debug
 Options; both games: Online Options; Oddballz: Sound Options) OK or Close, the title-bar X and Escape keep what was changed. Only a
-Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior and Mutation Options have one. What
+Cancel button puts it back (the panel's `dismiss`), and Sound, Keybind, Behavior, Mutation and Hex Options have one. What
 that means in each panel:
 
 - Sound Options: the levels, Mute, the background mute and a game's own check boxes stay as set. A
@@ -416,6 +416,7 @@ that means in each panel:
 - Keybind Options: the chosen keys stay. Nothing happens while a change is still being written; the
   next press closes.
 - [Behavior Options](options-windows.md#behavior-options) applies each change immediately. Cancel restores the settings the window opened with. X, Escape and opening another panel keep the changes.
+- [Hex Options](options-windows.md#hex-options) applies palette and breeding choices immediately. Cancel restores the opening settings.
 - [Mutation Options](options-windows.md#mutation-options) applies each number when its box is left or Enter is pressed. Cancel restores the chances the window opened with. X, Escape and opening another panel keep the changes, a number typed and not yet entered too.
 - Hosts and Online Options apply each change at once and have no OK and no Cancel: their **Close** button,
   the X and Escape only close them, and so does opening another options panel over them. Closing waits for a write
@@ -489,7 +490,7 @@ as in Petz 4.
 - **The first time:** the speech engine (about 76 MB of files, 38 MB to
   download) is not part of the game's own download. The status line counts
   "Downloading the speech engine (42%)… This is done once: this browser keeps
-  it, and File > Local Files can delete it.", then "Loading the speech engine";
+  it, and File > File Manager can delete it.", then "Loading the speech engine";
   every later time it only loads. When the engine cannot be had, voice
   commands are turned off again and a red line says why: the server has no
   speech engine installed, the browser gives the game no storage (a private
@@ -538,7 +539,8 @@ Debug Options shares the same pause state. Resume uses the last playing speed, a
 **Cheat Options** separates actions into **Pets**, **Toys** and **Rooms** tabs.
 Rooms shows the current scene and applies dropdown changes immediately. Weather
 offers Natural weather, Clear, and the rain/snow makers supported by that room.
-General Options’ Weather Effects switch must be enabled to force weather;
+The room must have weather enabled to force weather. See
+[Scene settings](scene-menu.md#weather-and-lighting) for the global and room switches.
 Natural remains available to remove the override. Indoor rooms retain their
 window/backdrop weather without outdoor particles. Clearing weather stops new
 repeats while existing falling particles finish normally.
@@ -824,7 +826,7 @@ one writes the field the original game uses for that state:
 **Neglect (port additions).** The **Pet** list also shows the pets put away in
 the Case, as "Name (in the Case)". Three actions work on either kind of pet; the
 other pet controls stay disabled for a pet in the Case. Deleting a pet for good
-is not a cheat: it is the Delete of [File > Local Files](../../interface/local-files.md#file--local-files)'
+is not a cheat: it is the Delete of [File > File Manager](../../interface/local-files.md#file--file-manager)'
 Petz folder.
 
 - **Reset neglect** (beside Heal pet) gives the pet the neglect state of a pet
@@ -928,7 +930,7 @@ keys `menu.options.cheat_options.love` and
 Breed... as well (see [deployment keys](tools-menu.md#deployment-keys)).
 
 The partner is a second live adopted pet: an adult of the same species and the
-other sex, neither spayed. With pigs on (their box in File > Local Files), a
+other sex, neither spayed. With pigs on (their box in File > File Manager), a
 pig pair can also be loved and made pregnant, and with bunnies on a bunny
 pair; their stage words are Piglet and Baby-Bunny (Petz 4's string 1100).
 
@@ -1061,7 +1063,7 @@ Choose Default, Travel or Mythos Case from the installed skins, or browse for a 
 
 The original's **Select Skinz...** puts an imported bitmap on the Case (the
 suitcase). In the port the Case's skin is chosen in
-[File > Local Files](../../interface/local-files.md#file--local-files), in its Skinz folder, and the File menu
+[File > File Manager](../../interface/local-files.md#file--file-manager), in its Skinz folder, and the File menu
 shows **Local Files...** in the place of Select Skinz.... The window sends the
 game the original's own Select Skinz command (20114) with the chosen file as the
 answer to its file question, so everything after the choice is the original's:
@@ -1174,7 +1176,7 @@ Tests: `tests/petz/browser-shell-bitmap-modules.test.mjs` (fails before the fix 
 the shell-media owner error), `tests/petz/test_special_breed_case_icon_resources.py`
 (byte evidence from the 32 installed breed modules) and
 `tests/petz/check_browser_native_special_breed_case_icon.py` (both runtimes: imports a
-Petz 4 Bunny cat and a Petz 4 Pig dog with the Petz 3 importer (uploaded in the Petz folder of File > Local Files),
+Petz 4 Bunny cat and a Petz 4 Pig dog with the Petz 3 importer (uploaded in the Petz folder of File > File Manager),
 opens the Case popup with the pointer and checks both rows, their species
 default icons and that the game keeps running).
 Evidence limits: the original's behavior with these two pets is read from its
@@ -1309,6 +1311,8 @@ unchanged, and a press in the game still goes to the game. See
 [Save Petz after a right-click popup](../testing/mobile-layout.md#save-petz-after-a-right-click-popup).
 
 ## Bugs
+
+- [Empty Nursery pet list blocked input](bugs/port/empty-pet-menu-blocked-input.md) (port)
 
 - [Popups clipped by the visible room](bugs/port/popups-clipped-by-visible-room.md) (port): Colour and Go To menus fitted the full workspace instead of the visible window.
 

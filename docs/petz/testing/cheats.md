@@ -263,7 +263,7 @@ select them with the Pick a Pet buttons.", with the test female cat's name.
 The panel suite (`tests/petz/browser-cheat-neglect-panel.test.mjs`, with the DOM
 double of the Cheat Options suite) checks that Neglect, Reset neglect and
 Restore are disabled without a selected pet or a running game and that the panel
-has no Delete pet... (deleting a pet is in File > Local Files, [the Petz
+has no Delete pet... (deleting a pet is in File > File Manager, [the Petz
 folder](../../testing/local-files.md#local-files-the-petz-folder)); that the first press of Neglect only
 opens the confirmation, which
 names the pet, says it cannot be undone and focuses No, while the panel is busy;

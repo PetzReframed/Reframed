@@ -25,7 +25,11 @@ function indexedBitmap(indices) {
 }
 
 export default async function runNativeTextureLoadingTests(test, equal, assert) {
-  for (const mode of ["probe", "indexed", "decoded", "lnz", "parsed", "selected", "loaded"]) await test(mode === "loaded"
+  for (const mode of ["probe", "indexed", "decoded", "lnz", "parsed", "selected", "loaded", "loose", "loose24"]) await test(mode === "loose24"
+    ? "a missing LnZ texture draws a 24-bit bitmap using the game palette"
+    : mode === "loose"
+    ? "a missing LnZ texture draws the indexed pixels of a File Manager bitmap"
+    : mode === "loaded"
     ? "native supplied LnZ text acquires parses sorts and draws source textures without loader overrides under CSP"
     : mode === "selected"
     ? "native section selection reaches literal texture rows and real source pixels under CSP"
@@ -37,8 +41,9 @@ export default async function runNativeTextureLoadingTests(test, equal, assert) 
     ? "native source textures decode BMP pixels and draw tiles without codec or draw overrides under CSP"
     : mode === "indexed"
     ? "native indexed bitmap drawing writes source pixels and releases retained locks under CSP"
-    : "native source loader composes bitmap IO, inclusive draw calls, offsets and final release under CSP", () => {
-    const parsedMode = mode === "parsed" || mode === "selected" || mode === "loaded", lnzMode = mode === "lnz" || parsedMode;
+    : "native source loader composes bitmap IO, inclusive draw calls, offsets and final release under CSP", async () => {
+    const loose = mode.startsWith("loose");
+    const parsedMode = mode === "parsed" || mode === "selected" || mode === "loaded" || loose, lnzMode = mode === "lnz" || parsedMode;
     const nativeDrawing = mode !== "probe", nativeCodec = mode === "decoded" || lnzMode;
     const input = nativeCodec ? indexedBitmap([1, 2, 3, 4, 5, 6, 7, 10]) : Uint8Array.of(0x42, 0x4d, 3, 7);
     const module = {};
@@ -94,6 +99,29 @@ export default async function runNativeTextureLoadingTests(test, equal, assert) 
         owners.unlockPixels(texture);
       },
     };
+    if (loose || mode === "parsed") {
+      const {createBrowserLocalFilesRuntime} = await import("/petz/browser-local-files-runtime.js");
+      const {createBrowserRuntimeFilesystem} = await import("/petz/browser-runtime-filesystem.js");
+      const filesystem = createBrowserRuntimeFilesystem({files:[], directories:["C:\\Petz\\Resource"], currentDirectory:"C:\\Petz"});
+      const state = {code:0}, file = {folder:"textures", name:"coat.bmp", key:"textures\\coat.bmp", size:input.length};
+      let bytes = input.slice();
+      if (mode === "loose24") {
+        bytes = bytes.slice(0,78);
+        const header = new DataView(bytes.buffer);
+        header.setUint32(2,78,true); header.setUint32(10,54,true);
+        header.setUint16(28,24,true); header.setUint32(34,24,true);
+        bytes.fill(0,54,66); bytes.fill(255,66);
+        file.size = bytes.length;
+        globals.field298 = 24;
+      }
+      if (mode === "parsed") bytes.fill(12,1078); // The embedded coat takes precedence.
+      const open = async () => ({records:async()=>({rows:[file],damaged:[]}),read:async()=>({...file,bytes}),close(){}});
+      Object.assign(world,filesystem.hostServices,{getRawMemoryErrorState:()=>state});
+      globals.field38 = "C:\\Petz\\";
+      if (loose) world.findResource = () => null;
+      const report = await createBrowserLocalFilesRuntime({filesystem,world,open,keeper:{later(){}}}).start();
+      equal(report.failed,[]);
+    }
     if (nativeDrawing) delete world.drawNativeBitmap;
     if (nativeCodec) {
       delete world.decodeNativeBitmapMemory;
@@ -106,7 +134,7 @@ export default async function runNativeTextureLoadingTests(test, equal, assert) 
     const path = new TextEncoder().encode("Coat.bmp\0"), rows = new Set();
     let texture, lnz, textures, loadedSection, sections;
     if (lnzMode) {
-      const line = parsedMode ? new TextEncoder().encode("Coat.bmp 0 4,4\0") : Uint8Array.of(120, 0);
+      const line = parsedMode ? new TextEncoder().encode(loose ? "\\art\\textures\\Coat.bmp 0 4,4\0" : "Coat.bmp 0 4,4\0") : Uint8Array.of(120, 0);
       if (parsedMode) world.getNativeLnzTextureLocale = () => "C";
       else {
         world.readNativeLnzTextureRow = (input, row) => {
@@ -160,7 +188,10 @@ export default async function runNativeTextureLoadingTests(test, equal, assert) 
     const pixels = owners.lockPixels(texture);
     equal(pixels.length, 16);
     equal(decoded, nativeCodec ? 0 : 1);
-    if (nativeCodec) equal([...pixels], [5,6,7,10,1,2,3,4,5,6,7,10,1,2,3,4]);
+    if (mode === "loose24") {
+      const lookup = world.getNativeBitmapPaletteLookup();
+      equal([...pixels], Array.from({length:16}, (_,i)=>lookup[i%8<4 ? 4095 : 0]));
+    } else if (nativeCodec) equal([...pixels], [5,6,7,10,1,2,3,4,5,6,7,10,1,2,3,4]);
     else if (nativeDrawing) equal([...pixels], [3,4,3,4,1,2,1,2,3,4,3,4,1,2,1,2]);
     else equal(draws, [[0,0],[2,0],[4,0],[0,2],[2,2],[4,2],[0,4],[2,4],[4,4]]);
     equal([texture.field134.field17c, texture.field134.field180], [2, 2]);

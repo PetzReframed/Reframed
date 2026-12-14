@@ -55,9 +55,27 @@ test('per-room overrides persist across new controllers and Natural removes only
  const replacement=f.room('arabia');f.world.global66a810.field4.fieldc=replacement.area;assert.equal(reload.modeForController(replacement.raw),'rain');assert.equal(reload.modeForController(f.a.raw),null);
 });
 
+test('room weather gates natural scheduling and forced precipitation independently of the global switch',()=>{
+ const f=fixture();
+ let enabled=true;
+ f.world.nativeSceneOptions={weatherEnabled:area=>{assert.equal(area,f.a.area);return enabled;}};
+ f.shell.field4f8=0;
+ assert.equal(f.api.snapshot().enabled,true);
+ const random=f.random();
+ f.a.native.update(f.a.raw,f.a.area);
+ assert.ok(f.random()>random);
+ f.api.apply({mode:'rain'});assert.equal(f.a.raw[0xc],1);
+ enabled=false;f.shell.field4f8=1;
+ f.a.native.update(f.a.raw,f.a.area);assert.equal(f.a.raw[0xc],0);
+ assert.equal(f.api.snapshot().enabled,false);
+ const stopped=f.random();
+ f.a.native.update(f.a.raw,f.a.area);assert.equal(f.random(),stopped);
+ enabled=true;f.a.native.update(f.a.raw,f.a.area);assert.equal(f.a.raw[0xc],1);
+});
+
 test('General Options weather-off stops forced effects and still permits Natural reset',()=>{
  const f=fixture();f.api.apply({mode:'rain'});f.shell.field4f8=0;
- assert.equal(f.api.snapshot().enabled,false);assert.match(f.api.snapshot().reason,/General Options/);assert.equal(f.api.modeForController(f.a.raw),null);
+ assert.equal(f.api.snapshot().enabled,false);assert.match(f.api.snapshot().reason,/Scene/);assert.equal(f.api.modeForController(f.a.raw),null);
  assert.throws(()=>f.api.apply({mode:'snow'}),/Weather Effects/);f.a.native.update(f.a.raw);assert.equal(f.a.raw[0xc],0);
  f.api.apply({mode:'natural'});assert.equal(f.api.snapshot().mode,'natural');assert.deepEqual(JSON.parse(f.saved.get(BROWSER_ROOM_WEATHER_KEY)).rooms,{});
 });
@@ -68,7 +86,7 @@ test('the weather results, reasons and refusals carry the record of their catalo
  assert.deepEqual(f.api.apply({mode:'rain'}),{message:'Rain selected for this room.',said:{message:{key:'cheats.result.weather.rain',values:{}}}});
  assert.deepEqual(f.api.apply({mode:'natural'}),{message:'Natural weather restored.',said:{message:{key:'cheats.result.weather.natural',values:{}}}});
  f.shell.field4f8=0;assert.deepEqual(f.api.snapshot().said,{reason:{key:'cheats.refusal.weatherOff',values:{}}});
- assert.throws(()=>f.api.apply({mode:'snow'}),error=>error.message==='Enable Weather Effects in General Options first.'&&error.said.message.key==='cheats.refusal.weatherOffFirst');
+ assert.throws(()=>f.api.apply({mode:'snow'}),error=>error.message==='Enable Weather Effects for this room in Scene first.'&&error.said.message.key==='cheats.refusal.weatherOffFirst');
  f.a.area.field9b8=null;assert.deepEqual(f.api.snapshot().said,{reason:{key:'cheats.refusal.noWeather',values:{}}});
  assert.throws(()=>f.api.apply({mode:'rain'}),error=>error.message==='Choose weather supported by the current room.'&&error.said.message.key==='cheats.refusal.weatherUnsupported');
 });

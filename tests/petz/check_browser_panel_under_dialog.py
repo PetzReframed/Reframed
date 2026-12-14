@@ -6,7 +6,7 @@ browser, so it ends in the original error box, ErrorMessage 401380) and Options 
 128, an original dialog the dialog platform draws, as the litter's naming dialog 188 is). The page's Web menu shows
 links of its own in place of Web's rows (web/shared/browser-application-menu-platform.js), but the posted command still
 runs the original arm. The windows are Debug Options, Cheat
-Options and File > Local Files in the game area, and Help > Licence..., which lies in the game view instead.
+Options and File > File Manager in the game area, and Help > Licence..., which lies in the game view instead.
 
 For each window and each dialog:
 - the dialog is on top and takes the input: its button is what lies under the button's own centre, and a real click on
@@ -18,7 +18,7 @@ For each window and each dialog:
   caption; no point of the window takes a press, and Playwright cannot click its close box;
 - after the dialog has closed, the same window is back as it was: not inert, at its own z-index, the active caption on
   the screen, every point of it takes presses again, and it has the keyboard focus. Then one of its controls acts (Debug
-  Options' Refresh diagnostics, Cheat Options' Toys tab, Local Files' Songz folder) and it closes: by its Close button,
+  Options' Refresh diagnostics, Cheat Options' Toys tab, File Manager' Songz folder) and it closes: by its Close button,
   the Licence window by Escape, which reaches it only with its focus given back.
 
 All of it at 1200 by 900, then at a phone size (390 by 844, touch: the fitted game area is scaled). Before the fix the
@@ -81,7 +81,7 @@ def panels(page):
     def open_debug(): menu(page, '^Debug Options')
     def open_cheat(): menu(page, '^Cheat Options')
     def open_local():
-        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='File Manager...', exact=True).click()
     def open_licence():
         page.get_by_role('menubar').get_by_role('menuitem', name='Help', exact=True).click(); page.get_by_role('menuitem', name=re.compile('^Licence')).click()
     def settle_local():
@@ -100,7 +100,7 @@ def panels(page):
     def close_button(label): return lambda node: node.get_by_role('button', name=label, exact=True).click()
     return [Panel('Debug Options', '[data-browser-options="debug"]', open_debug, lambda: busy('debug'), act_debug, close_button('Close window')),
             Panel('Cheat Options', '[data-browser-options="cheat"]', open_cheat, lambda: busy('cheat'), act_cheat, close_button('Close window')),
-            Panel('Local Files', '[data-browser-options="local-files"]', open_local, settle_local, act_local, close_button('Close window')),
+            Panel('File Manager', '[data-browser-options="local-files"]', open_local, settle_local, act_local, close_button('Close window')),
             Panel('Licence', '[data-licence]', open_licence, lambda: page.wait_for_timeout(200), act_licence, close_key, game_area=False)]
 
 

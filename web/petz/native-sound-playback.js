@@ -130,6 +130,7 @@ export function createNativeSoundPlayback(actor, world) {
     // Port addition (native-pig-bunny-sounds.js): a pig's or bunny's young rows and the
     // pig's dog-voice rows play the closest row of its own list, and a bunny's voice and
     // eating rows its own rabbit recordings; young rows pitched up.
+    const requestedRow = soundId;
     const pigBunny = nativePigBunnySoundRow(nativePigBunnyBreed(world, actor), soundId);
     if (pigBunny) soundId = pigBunny.row;
     try {
@@ -160,8 +161,17 @@ export function createNativeSoundPlayback(actor, world) {
         convertedFX.flagc = loop;
       };
       convert();
-      copy(handle, call("playCachedSound", mixer, name, convertedFX, owner));
+      const clip = world.nativePetSounds?.resolve(actor, name.value, requestedRow);
+      copy(handle, call("playCachedSound", mixer, clip?.name ?? name, convertedFX, owner));
       if (byte(call("isSoundHandleValid", handle), "sound handle validity")) return finish();
+      if (clip) {
+        // WaveFile takes its own copy before the mixer returns. Leave the
+        // original XMemory and the shared sound-name buffer untouched.
+        const data = heap.registerStackStorage(clip.read ? clip.read() : clip.bytes.slice());
+        try { copy(handle, call("cacheAndPlaySound", mixer, clip.name, data, data.length, convertedFX, owner)); }
+        finally { heap.releaseStackStorage(data); }
+        return finish();
+      }
       const memory = record(state.field24, "field24 memory");
       const error = signed(call("loadSoundFile", memory, name, "rb", 4, false), "file error");
       if (error !== 0) {

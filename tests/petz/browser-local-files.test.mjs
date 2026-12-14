@@ -182,12 +182,12 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','catz','dogz','pigz','bunnyz','palettes','toyz','clothes','area','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
- // a pet is never a stored kind, and its folder has no check boxes.
- const petz=LOCAL_FILE_FOLDERS[0];assert.deepEqual([petz.path,petz.accepts,petz.external,petz.pets,petz.switch,petz.offer],['C:\\Petz\\Adopted Petz','pet',true,true,undefined,undefined]);
- assert.equal(LOCAL_FILE_KINDS.pet,undefined);const pet=ADOPTION_NAMES.adopted+'.pet';assert.deepEqual([...localFilesOff(['petz\\'+pet.toLowerCase()])],[]);code(()=>checkLocalFile('petz',pet,new Uint8Array(0x400)),'folder','petz');
+ // a pet is never a stored kind. Its switch belongs to the roster.
+ const petz=LOCAL_FILE_FOLDERS[0];assert.deepEqual([petz.path,petz.accepts,petz.external,petz.pets,petz.switch,petz.offer],['C:\\Petz\\Adopted Petz','pet',true,true,true,undefined]);
+ assert.equal(LOCAL_FILE_KINDS.pet,undefined);const pet=ADOPTION_NAMES.adopted+'.pet';assert.deepEqual([...localFilesOff(['petz\\'+pet.toLowerCase()])],['petz\\'+pet.toLowerCase()]);code(()=>checkLocalFile('petz',pet,new Uint8Array(0x400)),'folder','petz');
  for(const folder of LOCAL_FILE_FOLDERS)assert.ok(Boolean(folder.accepts)!==Boolean(folder.unsupported)&&/^C:\\Petz\\/.test(folder.path));
  assert.equal(browserLocalFileBackupPath('songz','a.wav'),'Resource\\Songz\\a.wav');assert.equal(browserLocalFileBackupPath('skinz','s.bmp'),'Skinz\\s.bmp');
  assert.equal(browserLocalFileBackupPath('catz','Hexcat.cat'),'Resource\\Catz\\Hexcat.cat');assert.equal(browserLocalFileBackupPath('dogz','Rex.dog'),'Resource\\Dogz\\Rex.dog');assert.equal(browserLocalFileBackupPath('palettes','HexPal.bmp'),'Resource\\palettes\\HexPal.bmp');
@@ -201,6 +201,50 @@ async function stored(folder,name,bytes){return{key:localFileKey(folder,name),fo
 // store leaves out, as its records() names them.
 function store(files,damaged=[]){const opened=[];return{opened,open:async()=>{const entry={closed:false};opened.push(entry);return{loadFiles:async()=>({files:files.map(f=>({...f})),damaged}),records:async()=>({rows:files.map(({bytes,...row})=>row).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0),damaged:damaged.map(d=>({...d}))}),read:async key=>{const f=files.find(f=>f.key===key);return f?{...f}:null;},close(){entry.closed=true;}};}};}
 const song=name=>identifyLocalFile(name,wav({seconds:0.05,hertz:900,bits:16})).bytes;
+
+test('a short texture palette expands without changing color entries, indices or row padding',()=>{
+ const original=paletteBitmap(CHECK_PALETTE,{width:3,height:2});
+ const compact=new Uint8Array(66+8),header=new DataView(compact.buffer);
+ compact.set(original.subarray(0,66));
+ header.setUint32(2,compact.length,true);header.setUint32(10,66,true);header.setUint32(46,3,true);
+ compact.set([0,1,2,255,2,1,0,255],66);
+ const name='Stripe.bmp',found=identifyLocalFile(name,compact,{folder:'textures'});
+ assert.equal(found.converted,true);
+ assert.deepEqual(found.bytes.slice(54,66),compact.slice(54,66));
+ assert.deepEqual(found.bytes.slice(1078),compact.slice(66));
+ assert.deepEqual(checkLocalFile('textures',name,found.bytes).info,{width:3,height:2,bits:8});
+ compact[66]=3;
+ code(()=>identifyLocalFile(name,compact,{folder:'textures'}),'texture-format');
+});
+
+test('Textures distinguishes coat bitmaps from palettes and skins across import, backup and startup',async()=>{
+ const bytes=paletteBitmap(CHECK_PALETTE,{width:4,height:2}),name='Coat.bmp';
+ await loadLocalBreedTools();
+ assert.equal(identifyLocalFile(name,bytes).kind,'palette');
+ assert.equal(identifyLocalFile(name,bytes,{folder:'textures'}).kind,'texture');
+ assert.equal(checkLocalFile('textures',name,skinBmp()).info.bits,24);
+ for(const [offset,value] of [[10,54],[18,0],[22,-2],[30,1],[46,12]]){
+  const broken=bytes.slice();new DataView(broken.buffer).setInt32(offset,value,true);
+  code(()=>checkLocalFile('textures',name,broken),'texture-format');
+ }
+ code(()=>checkLocalFile('textures',name,bytes.slice(0,-1)),'texture-format');
+ const file=await stored('textures',name,bytes),path=browserLocalFileBackupPath(file.folder,name);
+ const restored=await browserLocalFileBackupEntries([{path,id:file.id,size:file.size,...file.stat}],async member=>{
+  assert.equal(member,'Local Files/Textures/Coat.bmp');return {bytes};
+ });
+ assert.equal(restored[0].key,file.key);
+ for(const disabled of [false,true]){
+  const fs=filesystem(),world={},off=disabled?[file.key]:[];
+  const report=await createBrowserLocalFilesRuntime({filesystem:fs,world,open:store([file]).open,off}).start();
+  assert.deepEqual(report.failed,[]);
+  assert.equal(report.mounted.length,disabled?0:1);
+  if(disabled){assert.equal(world.localTexturePath,undefined);continue;}
+  const resolved=world.localTexturePath(new TextEncoder().encode('\\art\\textures\\COAT.BMP\0'));
+  assert.equal(resolved,'C:\\Petz\\Resource\\Textures\\Coat.bmp');
+  assert.deepEqual(fs.fileBytes(resolved),bytes);
+  assert.equal(world.localTexturePath('other.bmp'),null);
+ }
+});
 
 test('at start the player\'s files enter their folders; one named like a game file takes its place',async()=>{
  const fs=filesystem(),mine=song('Blinky.wav'),files=[await stored('skinz','Sunset.bmp',skinBmp()),await stored('songz','blinky.wav',mine),await stored('songz','Rain.wav',song('Rain.wav'))],s=store(files);
@@ -226,14 +270,21 @@ test('a store that cannot be opened leaves the game as it is',async()=>{
  assert.deepEqual(report.failed,[{folder:'',name:'',code:'store'}]);assert.deepEqual(report.mounted,[]);assert.deepEqual(listLocalFilesFolder(fs,SONGZ).map(r=>r.name),['Blinky.wav','Pop.wav']);
  const other=await createBrowserLocalFilesRuntime({filesystem:filesystem(),open:async()=>{throw Error('boom');}}).start();assert.equal(other.failed[0].code,'store');
 });
-test('a skin enters and leaves a running game; songs and replacements of game files wait for the next start',async()=>{
+test('skins and songs enter and leave a running game',async()=>{
  const fs=filesystem(),files=[],s=store(files),runtime=createBrowserLocalFilesRuntime({filesystem:fs,open:s.open});
  assert.equal(runtime.snapshot().started,false,'opened from the window, nothing was mounted at start');
  files.push(await stored('skinz','Sunset.bmp',skinBmp()));assert.deepEqual(await runtime.sync({folder:'skinz',name:'Sunset.bmp'}),{applied:true});
  assert.deepEqual(fs.fileBytes(SKINZ+'\\Sunset.bmp'),skinBmp());assert.deepEqual(runtime.skins().map(x=>x.label),['Sunset']);
  files[0]=await stored('skinz','Sunset.bmp',skinBmp([9,9,9]));await runtime.sync({folder:'skinz',name:'sunset.BMP'});assert.deepEqual(fs.fileBytes(SKINZ+'\\Sunset.bmp'),skinBmp([9,9,9]),'replaced by the player');
  files.length=0;assert.deepEqual(await runtime.sync({folder:'skinz',name:'Sunset.bmp'}),{applied:true});assert.equal(fs.fileExists(SKINZ+'\\Sunset.bmp'),false);assert.deepEqual(runtime.skins(),[]);
- files.push(await stored('songz','Rain.wav',song('Rain.wav')));assert.deepEqual(await runtime.sync({folder:'songz',name:'Rain.wav'}),{applied:false});assert.equal(fs.fileExists(SONGZ+'\\Rain.wav'),false);
+ files.push(await stored('songz','Rain.wav',song('Rain.wav')));assert.deepEqual(await runtime.sync({folder:'songz',name:'Rain.wav'}),{applied:true});
+ const path=SONGZ+'\\Rain.wav',stock=SONGZ+'\\Blinky.wav',original=fs.fileBytes(stock);
+ assert.ok(original);assert.ok(fs.fileExists(path));
+ await runtime.switchFiles('songz',['songz\\rain.wav','songz\\blinky.wav']);
+ assert.ok(!fs.fileExists(path)&&!fs.fileExists(stock));assert.equal(runtime.snapshot().hidden.length,2);
+ await runtime.switchFiles('songz',[]);
+ assert.deepEqual(fs.fileBytes(stock),original);assert.deepEqual(fs.fileBytes(path),files[0].bytes);
+ assert.deepEqual(runtime.snapshot().hidden,[]);
  assert.deepEqual(await runtime.sync({folder:'catz',name:'a.cat'}),{applied:false});assert.deepEqual(await runtime.sync({}),{applied:false});assert.ok(s.opened.every(o=>o.closed));
 });
 test('the Playscenes folder lists the game\'s stored playscenes as the player\'s; nothing of it is mounted or synced here',async()=>{
@@ -249,10 +300,11 @@ test('the Playscenes folder lists the game\'s stored playscenes as the player\'s
  // Without the game's store owner (a build without playscene storage) the folder is all the game's.
  const bare=createBrowserLocalFilesRuntime({filesystem:fs,open:store([]).open}).snapshot();assert.deepEqual(bare.playscenes,[]);assert.equal(bare.folders.find(f=>f.id==='area').originals.length,3);
 });
-test('a skin named like a file the game already has in Skinz is not changed under a running game',async()=>{
+test('removing a live skin override restores the built-in bytes',async()=>{
  const fs=createBrowserRuntimeFilesystem({files:[{path:SKINZ+'\\Travel.bmp',bytes:skinBmp([5,5,5])}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'}),files=[await stored('skinz','travel.bmp',skinBmp())];
  const runtime=createBrowserLocalFilesRuntime({filesystem:fs,open:store(files).open});
- assert.deepEqual(await runtime.sync({folder:'skinz',name:'travel.bmp'}),{applied:false});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp([5,5,5]));
+ assert.deepEqual(await runtime.sync({folder:'skinz',name:'travel.bmp'}),{applied:true});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp());
+ files.length=0;await runtime.sync({folder:'skinz',name:'travel.bmp'});assert.deepEqual(fs.fileBytes(SKINZ+'\\Travel.bmp'),skinBmp([5,5,5]));
 });
 
 test('backup entries: paths stay inside the two folders and every file passes the upload checks again',async()=>{
@@ -316,7 +368,7 @@ test('a local file that stops Back Up or Restore is named in the page\'s words',
  const torn={key:'songz\\torn {name}.wav',folder:'songz',name:'Torn {name}.wav',id:'0'.repeat(64),size:9,stat:{ctime:10,mtime:11}};
  const backUp=async(error,options={})=>{try{await exportBrowserPlayerBackup({...stores,...options,localFiles:{async list(){return[torn];},async backupEntry(){throw error;}}});}catch(reason){return reason.message;}assert.fail('the backup was made');};
  const damaged=new LocalFileError('stored','checksum'),busy=new LocalFileError('store','read');
- assert.equal(await backUp(damaged),'A local file is damaged: Torn {name}.wav. Delete it in File > Local Files..., then back up again.');
+ assert.equal(await backUp(damaged),'A local file is damaged: Torn {name}.wav. Delete it in File > File Manager..., then back up again.');
  assert.equal(await backUp(busy),'A local file could not be read just now: Torn {name}.wav. Nothing was changed. Back up again.');
  assert.equal(await backUp(busy),english.t('backup.reason.localFileUnreadable',{name:torn.name}));
  assert.equal(await backUp(damaged,{i18n}),'Damaged: Torn {name}.wav');assert.equal(await backUp(busy,{i18n}),'Not now: Torn {name}.wav');
@@ -325,7 +377,7 @@ test('a local file that stops Back Up or Restore is named in the page\'s words',
  const made=await exportBrowserPlayerBackup({...stores,localFiles:{async list(){return[row];},async backupEntry(){return{...row,blob:new Blob([bytes]),crc:crc32(bytes)};}}});
  const full={async fits(){throw new LocalFileError('store-quota','128');},async restoreFiles(){assert.fail('written without room');}};
  const restore=async(options={})=>{try{await restoreBrowserPlayerBackup({...stores,...options,localFiles:full,file:made.file,beforeRestore:()=>assert.fail('closed without room')});}catch(reason){return reason.message;}assert.fail('restored without room');};
- assert.equal(await restore(),'This browser has no room for the local files of this backup. Delete some in File > Local Files..., then restore again.');
+ assert.equal(await restore(),'This browser has no room for the local files of this backup. Delete some in File > File Manager..., then restore again.');
  assert.equal(await restore({i18n}),'No room here.');
  // The store's bounds, in the page's words; the size, which the injected catalog leaves out, in English.
  await assert.rejects(browserLocalFileBackupEntries(Array.from({length:LOCAL_FILE_LIMITS.files+1},()=>({})),async()=>null,undefined,i18n),{message:'1001 files, 1000 kept.'});
@@ -392,9 +444,9 @@ test('the Hosts folder lists the room hosts, which are no files: each box is kep
  assert.deepEqual(rows.map(r=>r.name),['pg-FantCasthost.lnz','bn-FantCasthost.lnz','bd-southhost.lnz','ta-southhost.lnz','mt-arabhost.lnz','si-arabhost.lnz','dh-circhost.lnz','rb-circhost.lnz','ch-westhost.lnz','ac-westhost.lnz','sd-snowhost.lnz','rd-snowhost.lnz']);
  assert.deepEqual(rows[4],{name:'mt-arabhost.lnz',size:0,room:'arabia',breed:'Mutt',species:'dog'});assert.deepEqual(folders.find(f=>f.id==='area').originals,[{name:'Arabia.env',size:2}]);
  assert.equal(localFilesOff(rows.map(r=>localFileOffKey('hostz',r.name))).size,12,'every host has a box the list keeps');code(()=>checkLocalFile('hostz','mt-arabhost.lnz',Uint8Array.of(1)),'folder','hostz');
- const {t}=createBrowserI18n();assert.deepEqual(rows.slice(0,2).map(r=>t('localFiles.host.name',{room:t('hosts.room.'+r.room),breed:r.breed})),['Back Yard: Pig','Back Yard: Bunny']);
+ const {t}=createBrowserI18n();assert.deepEqual(rows.slice(0,2).map(r=>[t('hosts.room.'+r.room),r.breed]),[['Back Yard','Pig'],['Back Yard','Bunny']]);
  assert.equal(t('localFiles.folder.hostz'),'Hosts');assert.equal(t('localFiles.status.host'),'Game host');assert.ok(t('localFiles.unsupported.host').includes('cannot be added yet'));
- assert.equal(t('localFiles.done.offNow.hostz',{name:'Arabia: Mutt'}),'Arabia: Mutt is off: this host no longer visits. Nothing is deleted.');assert.equal(t('localFiles.done.onNow.hostz',{name:'Arabia: Mutt'}),'Arabia: Mutt is on again: this host may visit again.');assert.ok(t('localFiles.readonlyHost').length>10);
+ assert.equal(t('localFiles.done.offNow.hostz',{name:'Mutt'}),'Mutt is off: this host no longer visits. Nothing is deleted.');assert.equal(t('localFiles.done.onNow.hostz',{name:'Mutt'}),'Mutt is on again: this host may visit again.');assert.ok(t('localFiles.readonlyHost').length>10);
 });
 test('a skin is accepted exactly where the Case\'s loader accepts a file: rows either way up, anything after the pixels',()=>{
  const top=skinBmp();new DataView(top.buffer).setInt32(22,-600,true);assert.equal(identifyLocalFile('top-down.bmp',top).kind,'skin');
@@ -406,7 +458,7 @@ test('a skin is accepted exactly where the Case\'s loader accepts a file: rows e
 });
 
 test('the switched-off list: plain lower-case names of folders that can be switched, bounded; the toys\' tunes stay on',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['songz','palettes']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['petz','songz','palettes','textures']);
  // The folders whose boxes switch off the game's offer and never a file (native-content-switch.js).
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','toyz','clothes','area','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
  assert.deepEqual([...localFilesOff(['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env','pigz\\pig.pig'])],['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env']);

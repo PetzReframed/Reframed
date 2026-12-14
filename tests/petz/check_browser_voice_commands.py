@@ -12,7 +12,7 @@ tests/petz/native-voice-recognition-original.test.mjs.
 With Vosk it also covers the Voice Commands Engine as the browser keeps it
 (web/shared/browser-voice-engine-store.js): from an empty store every listed file is
 fetched once, with the download said in the panel; a second session with voice
-commands left on fetches nothing and hears the same words; File > Local Files
+commands left on fetches nothing and hears the same words; File > File Manager
 shows the engine with its size; from the Welcome page's Files button Delete
 empties the store and turns voice commands off; a session with voice commands
 off fetches nothing; turned on again the engine is downloaded again and Delete
@@ -106,7 +106,7 @@ def mic_off(panel, poll):
 
 
 def engine_row(page, opener):
-    """Opens Local Files with opener and chooses the Voice Commands Engine; answers what the window says of it."""
+    """Opens File Manager with opener and chooses the Voice Commands Engine; answers what the window says of it."""
     opener()
     window = page.locator(LOCAL)
     window.wait_for(state='visible', timeout=60000)
@@ -118,7 +118,7 @@ def engine_row(page, opener):
 
 def file_menu(page):
     page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-    page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+    page.get_by_role('menuitem', name='File Manager...', exact=True).click()
 
 
 def delete_engine(page, window, on):
@@ -152,7 +152,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         assert native(page, VOICE)['installed'] is False and voice_requests() == [] and page.evaluate(KEPT) is None, REQUESTS
         result['offState'] = 'no voice module, no microphone request, no game hook, nothing fetched from /voice/, no store'
         if engine == 'vosk':
-            # Local Files lists the engine as not downloaded, with nothing to delete.
+            # File Manager lists the engine as not downloaded, with nothing to delete.
             window, row = engine_row(page, lambda: file_menu(page))
             assert row['folder'] == 'Voice Commands Engine' and row['chosen'] == 'voice', row
             assert row['row'][1:] == ['Voice Commands Engine', 'Engine', '', 'Not downloaded'] and row['status'] == 'voice.none', row
@@ -212,7 +212,7 @@ def run(browser, origin, runtime, expect='sit down', engine='vosk', out=None, pr
         mic_off(panel, poll)
         panel.get_by_role('button', name='Close window', exact=True).click()
         result['secondSession'] = {'fetched': 0, 'lastWord': result['lastWord']}
-        # Local Files shows the engine with its size, in the usage line too; only Delete applies to it.
+        # File Manager shows the engine with its size, in the usage line too; only Delete applies to it.
         window, row = engine_row(page, lambda: file_menu(page))
         assert row['folder'] == 'Voice Commands Engine' and row['row'][1:] == ['Voice Commands Engine', 'Engine', SIZE, 'Downloaded'], row
         assert row['status'] == 'voice.kept' and row['canDelete'] and not row['canRename'] and not row['canDownload'], row

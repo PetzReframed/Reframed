@@ -1,5 +1,5 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
-Baby Book, Local Files, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
+Baby Book, File Manager, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
 from the hand, the baby's voice, a frame of the baby drawn live, the idle goal's crawl, the baby turned back into the
 room, the changing table and the diaper genie over HTTP."""
 
@@ -2157,7 +2157,7 @@ def authored_house_server(book=False, local_files=False):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
     with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
     keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
-    With `local_files` it also carries the palette of Local Files, here the grays."""
+    With `local_files` it also carries the palette of File Manager, here the grays."""
     root = Path(__file__).resolve().parents[2]
     art = ""
     if book:
@@ -2359,7 +2359,7 @@ def local_files_bitmap(*pixels):
 
 
 def check_local_files(browser, url):
-    """Add a bitmap and a Baby Book with its photo through Local Files, find the bitmap in the Picture Gallery and the
+    """Add a bitmap and a Baby Book with its photo through File Manager, find the bitmap in the Picture Gallery and the
     book's page with its photo and caption, then download both and compare their bytes, with no content security
     policy error or page error on the way (babyz/photos-and-baby-book.md#local-files)."""
     from playwright.sync_api import expect
@@ -2375,13 +2375,13 @@ def check_local_files(browser, url):
         page.on("console", lambda message: refused.append(message.text)
                 if message.type == "error" and "Content Security Policy" in message.text else None)
         page.goto(url)
-        opener = page.get_by_role("button", name="Local Files")
+        opener = page.get_by_role("button", name="File Manager")
         expect(opener).to_be_visible()
         window = page.locator('[data-browser-options="local-files"]')
 
         def open_window():
             opener.click()
-            expect(window.get_by_role("dialog", name="Local Files")).to_be_visible()
+            expect(window.get_by_role("dialog", name="File Manager")).to_be_visible()
 
         def download(folder, row):
             window.locator(f'[data-local-files-folder="{folder}"]').click()
@@ -2398,7 +2398,7 @@ def check_local_files(browser, url):
         added = window.locator('[data-local-files-results] [data-result="added"]')
         expect(added).to_have_count(2)
         assert window.locator('[data-local-files-results] [data-result="refused"]').count() == 0
-        window.get_by_role("dialog", name="Local Files").press("Escape")
+        window.get_by_role("dialog", name="File Manager").press("Escape")
         expect(window).to_have_count(0)
         # The bitmap is a photo of the Picture Gallery under its own name.
         page.get_by_role("button", name="Picture Gallery").click()
@@ -3362,7 +3362,7 @@ def main():
                        help="Put a photo in the Baby Book, write its caption, reload, open the book with Ctrl+Z and "
                             "back it up")
     group.add_argument("--local-files-only", action="store_true",
-                       help="Add a bitmap and a Baby Book through Local Files, find them, download both and compare")
+                       help="Add a bitmap and a Baby Book through File Manager, find them, download both and compare")
     group.add_argument("--goals-only", action="store_true",
                        help="Run the goal manager on the floor: the drawn goal's action from the script queue and the "
                             "goal a second landing draws")

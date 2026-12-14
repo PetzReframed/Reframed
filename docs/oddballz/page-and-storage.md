@@ -569,7 +569,7 @@ buttons, its texts replaced by a box with the changelog, Exit reading Play, and 
 | --- | --- | --- |
 | The changelog: read, checked, shown newest first with the type marks | `loadIntroChangelog`, `parseIntroChangelog`, `INTRO_CHANGE_MARKS` | its address, `/oddballz/content/changelog.json` (its own dated files, below) |
 | The page's port layout | `introWelcomeSizeLayout` (larger by Petz 5's 134 by 111 dialog units), `introHelpLayout` (Help hidden, its place the port's buttons') | the template: the original's own first startup page, "Welcome to Oddballz" (the startup program's dialog 2001), with its control numbers |
-| The panel in the dialog's client: the changelog box with its scroll bar, the Discord and Games buttons, the centred row | `createIntroWelcomeExtension` | no Files button (Oddballz's Local Files window needs the running playpen: File > Local Files...); Games is the page's own link to the chooser, the one File > Exit follows |
+| The panel in the dialog's client: the changelog box with its scroll bar, the Discord and Games buttons, the centred row | `createIntroWelcomeExtension` | no Files button (Oddballz's Local Files window needs the running playpen: File > File Manager...); Games is the page's own link to the chooser, the one File > Exit follows |
 | The window | Petz 5: its native dialog platform. Oddballz: `layoutClassicDialog`, as every Oddballz dialog | a page-owned `<dialog id="oddballz-welcome-dialog">` with the title, the picture and Play |
 
 The template is page 2001 changed as Petz 5 changes its dialog 2006 (`oddballzWelcomeTemplate`): the texts are left
@@ -691,7 +691,7 @@ a portrait; the port generates it on its own timer.
   second egg's first return while the prompt is still open is not lost: it waits and is asked when the first is
   answered (skipped if it was named in Egg Info meanwhile).
 - **New Egg** announcements follow one another as each is closed; the eggs are already in their tray.
-- **An egg profile** (File > Local Files, Egg Profiles) needs every egg in its tray, when the file is added and
+- **An egg profile** (File > File Manager, Egg Profiles) needs every egg in its tray, when the file is added and
   again when its question is answered: an egg taken out meanwhile refuses the write with the reason.
 - **Egg Info** shows the pages of the egg that was out when it was opened and writes to that egg's slot. If the player clicks the playpen while the book loads, the arriving page leaves keyboard focus on the stage so Space can still take a photo.
 - **Select Tunes** was modal to Toy Options. It now has no window: the Pop Box's panel lists every
@@ -757,7 +757,7 @@ Not run when written (unit tests and syntax checks only: see the end of this sec
 `web/shared/browser-local-files-window.js` is the whole window for both games: the frame, the folder list, the file
 list with its check box column and sizes, Upload..., Download, Rename and Delete, the questions and the rename box
 inside the window, the progress and status lines, the list of what happened to each added file, the usage line, the
-keys, the Tab order and the phone layout ([File > Local Files](../interface/local-files.md#file--local-files) describes it;
+keys, the Tab order and the phone layout ([File > File Manager](../interface/local-files.md#file--file-manager) describes it;
 [Oddballz's Local Files](#oddballzs-local-files) the storage). `web/oddballz/local-files-page.js` gives it
 Oddballz's folders and what each action does here; it creates no element of its own. The row is the first of the
 File menu, with Picture Gallery... right under it, as in Petz 5 (command 61601, the catalogue's
@@ -1449,7 +1449,7 @@ The files a player adds to Oddballz are kept by the same store as
 Petz 5's [local files](../interface/local-files.md#how-local-files-are-stored), in a database of Oddballz's own,
 `oddballz.local-files.v1` (no run is recorded here). The store has
 one kind, a song for the Pop Box. A song is added in the Pop Box's panel or in
-[File > Local Files](#file--local-files), the same window as Petz 5's,
+[File > File Manager](#file--local-files), the same window as Petz 5's,
 which also renames, downloads and deletes it and has a second folder, Egg Profiles,
 whose rows are the game's own and keep no file here.
 
@@ -1633,7 +1633,7 @@ here until the listed tests and the browser step have run.
 
 **Open issue — naming a replaced egg copy.** In tab A, hatch a player-created
 Honker copy, return it to the tray and leave its first-return Name prompt open.
-In tab B, open File > Local Files > Egg Profiles, delete that copy and make
+In tab B, open File > File Manager > Egg Profiles, delete that copy and make
 another copy in the freed slot. Submit the old name in A and reopen the game.
 The Name form writes by tray and slot, so the replacement receives the old
 copy's name. This sequence follows the current handlers and still needs a

@@ -68,11 +68,14 @@ export function browserPictureGalleryLabel(text){const label=String(text??'').re
 // Keep format out of display names and export stems, including old labels such
 // as "Tabby.png" or "Tabby.png.jxl". The actual stored name/format is untouched.
 const pictureStem=name=>String(name).replace(/(?:\.(?:bmp|png|gif|jxl))+$/i,'');
-export const browserPictureGalleryTitle=(item,fallback='')=>pictureStem(item.label??item.name??fallback)||fallback;
+export function browserPictureGalleryTitle(item,fallback=''){
+ const label=item.label,stem=pictureStem(label??item.name??fallback)||fallback;
+ const pets=!label&&item.kind==='photo'&&item.petNames?browserPictureGalleryLabel(item.petNames):null;
+ return pets?pets+' - '+stem:stem;
+}
 export function browserPictureGalleryName(item,taken=new Set(),extension='bmp'){
  let name;
- if(item.label){const stem=pictureStem(item.label.replace(/[\\/:*?"<>|]/g,'_').replace(/[. ]+$/,''))||'picture';name=stem+'.'+extension;}
- else if(item.kind==='photo')name=(pictureStem(item.name)||'picture')+'.'+extension;
+ if(item.label||item.kind==='photo'){const stem=pictureStem(browserPictureGalleryTitle(item).replace(/[\\/:*?"<>|]/g,'_').replace(/[. ]+$/,''))||'picture';name=stem+'.'+extension;}
  else{for(let n=12;n<=64;n++){name='picture-'+item.id.slice(0,n)+'.'+extension;if(!taken.has(name.toLowerCase()))break;}}
  for(let i=2;taken.has(name.toLowerCase());i++)name=name.replace(/(?: \(\d+\))?(\.[^.]+)$/,` (${i})$1`);
  taken.add(name.toLowerCase());return name;

@@ -11,11 +11,11 @@ const ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const ENTRIES={app:'app.js',worker:'browser-native-application-worker.js',voiceWorker:'browser-voice-recognizer-worker.js',voiceWorklet:'browser-voice-capture-worklet.js',style:'style.css'};
 const COPIES=['native-wasm-kernels.wasm','native-wasm-kernels-scalar.wasm','style.css'];
 // Workers a module starts by URL (new URL('./name.js',import.meta.url)): built as entries of their own, not manifest entries.
-const WORKERS=['browser-rehome-network-worker.js','browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
+const WORKERS=['browser-file-archive-worker.js','browser-rehome-network-worker.js','browser-picture-keep-worker.js','browser-ballz-pose-worker.js','browser-mod-archive-worker.js'];
 // The source is web/petz (Petz 5's own modules) and web/shared (those Oddballz uses too); a release is one flat folder of
 // their names. SHARED names the entries that live in web/shared.
 // A web root without those folders (a test's small one) holds every file at its top.
-const SHARED=new Set(['browser-picture-keep-worker.js','browser-native-photo-storage.js','browser-rehome-network-worker.js','browser-voice-recognizer-worker.js','browser-voice-capture-worklet.js']);
+const SHARED=new Set(['browser-file-archive-worker.js','browser-picture-keep-worker.js','browser-native-photo-storage.js','browser-rehome-network-worker.js','browser-voice-recognizer-worker.js','browser-voice-capture-worklet.js']);
 // Oddballz, the second game (web/oddballz, when the web root has it): compiled by a build of its own into the same
 // release, so Petz 5's files are the bytes they are without it. Each of its files is named oddballz-… (the server
 // leaves those out with the game chooser off); its page is written beside index.html as oddballz.html.
@@ -94,6 +94,9 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
     contents=once(contents,"context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js')","context.audioWorklet.addModule(new URL('./browser-voice-capture-worklet.js',import.meta.url))",name);
    }
    if(name==='oddballz/app.js'){contents=once(contents,"'./background-ticker-worker.js'","'./oddballz-background-ticker-worker.js'",name);transformed.push(name);}
+   if(name==='browser-file-archive-worker.js'){
+    contents=once(contents,"'../vendor/libarchive.wasm'","'./libarchive.wasm'",name);transformed.push(name);
+   }
    if(name==='browser-picture-jxl.js'){for(const file of JXL.filter(f=>f.endsWith('.wasm')))contents=once(contents,"'../vendor/"+file+"'","'./"+file+"'",name);transformed.push(name);}
    walk(parse(contents),node=>{
     if(node.type!=='ImportExpression'||node.source.type==='Literal')return;
@@ -120,7 +123,7 @@ export async function buildWebRelease({webRoot=path.join(ROOT,'web'),outRoot=pat
  for(const name of COPIES)outputs.set(name,await fs.readFile(path.join(webRoot,sourceOf(name))));
  outputs.set('fflate.js',await fs.readFile(path.join(webRoot,'vendor/fflate.js')));
  outputs.set('fflate.LICENSE',await fs.readFile(path.join(webRoot,'vendor/fflate.LICENSE')));
- for(const name of JXL)outputs.set(name,await fs.readFile(path.join(webRoot,'vendor',name)));
+ for(const name of [...JXL,'libarchive.wasm','libarchive.LICENSE'])outputs.set(name,await fs.readFile(path.join(webRoot,'vendor',name)));
  if(oddballz)outputs.set(ODDBALLZ.oddballzStyle,await fs.readFile(path.join(webRoot,'oddballz','style.css')));
  auditOutput(outputs);
  // Reject changed inputs instead of publishing a graph assembled across edits.

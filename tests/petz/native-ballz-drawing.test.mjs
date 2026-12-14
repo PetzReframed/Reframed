@@ -5,6 +5,8 @@ import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {nativeBallzFrameStorage,prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
+import {createNativeLnzClothingConstruction} from '../../web/petz/native-lnz-clothing-construction.js';
 function fixture(count=1){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices},alloc=n=>world.allocateNativePetConstruction(n),record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
  const ballz=prepareNativeBallzStorage(heap,alloc(0xb220)),model=record(0x1e274),state=record(0x134),frame=record(0x550),shell=record(8),retained=record(0x20);
@@ -15,8 +17,32 @@ function fixture(count=1){
  const api=createNativeBallzDrawing(world),run=()=>api.draw(actor,ballz,destination,bounds,state);
  const word=(p,o,v)=>{const bytes=heap.bytes(p);new DataView(bytes.buffer,bytes.byteOffset,bytes.length).setInt16(o,v,true);};
  const byte=(p,o,v)=>{heap.bytes(p)[o]=v;};
- return {heap,world,ballz,model,state,frame,shell,retained,events,points,bounds,api,run,word,byte};
+ return {heap,world,actor,ballz,model,state,frame,shell,retained,events,points,bounds,api,run,word,byte};
 }
+test('flat and added clothing use independent palettes and leave uncovered balls in the pet palette',()=>{
+ const f=fixture(3),{world,actor,ballz,heap}=f,clothing=createNativeLnzClothingConstruction(world);
+ const items=new Map([['clothes/shirt.clo','Blue'],['clothes/hat.clo','Gold']]);
+ const tables=new Map([['Blue',new Uint8Array(1024).fill(2)],['Gold',new Uint8Array(1024).fill(3)]]);
+ const game=world.global662cd8=new Uint8Array(1024);
+ world.nativePetPalettes=createNativePetPalettes({world,heap,items:()=>items,palette:n=>tables.get(n)});
+ const c={field0:new Uint8Array(0x110),field4:1,fieldc:new Uint8Array(0x128),field10:1};
+ actor.execution={field0:{module:{}},field4b64:{field462c:c}};
+ world.nativePetPalettes.assign(actor.execution.field0.module,new Uint8Array(1024).fill(1));
+ const flat=clothing.vectorEntry(c,0,'flat',0),added=clothing.vectorEntry(c,12,'added',0);
+ flat.field8.set(new TextEncoder().encode('Shirt.clo'));
+ flat.fieldc8={};flat.fielde0=new Uint8Array(0x30);flat.fielde4=1;
+ clothing.vectorEntry(flat,0xe0,'part',0).field0=1;
+ added.field8.set(new TextEncoder().encode('\\Resource\\Clothes\\Hat.clo'));
+ added.fieldc8={};added.field10c=0;added.field110=1;
+ ballz.field150=2;ballz.field10c0=1;ballz.field9cc[0]=1;ballz.field9a20.set([0,1,2]);
+ for(let i=0;i<3;i++){f.word(f.frame,0x144+i*2,3);f.word(f.points,i*10,4+i);f.word(f.points,i*10+2,7);}
+ const seen={};
+ world.prepareNativeBallzPen458740=()=>{};
+ world.drawNativeSurfaceCircle467500=(_,pen)=>{seen[pen.field20]=world.global662cd8[0];return 0;};
+ f.run();assert.deepEqual(seen,{11:1,12:2,13:3});assert.equal(world.global662cd8,game);
+ items.delete('clothes/hat.clo');f.run();assert.deepEqual(seen,{11:1,12:2,13:1});
+});
+
 test('empty drawing bounds still acquire actual Cartesian state before returning',()=>{
  const f=fixture();f.bounds.field8=10;f.run();assert.deepEqual(f.events,['Cartesian']);
 });

@@ -1,7 +1,7 @@
 """File > Import From > Dogz 1.0... and Catz 1.0... (ImportAnyPetz 4c4ed0 types 0 and 1) through the page.
 
 An isolated browser profile with no pets adds its pet files with Upload... in File >
-Local Files (the Petz folder), where these imports are now: each file runs its
+File Manager (the Petz folder), where these imports are now: each file runs its
 game's import with the file already chosen (no dialog 168, no picker). A Catz 1.0
 .cat (an INI naming Asiamese.lnz, with saved colours) answers the user name dialog
 189 when it comes first, takes Female in dialog 171 and OK; the pet creation 4c5ea0
@@ -77,7 +77,7 @@ def run(browser, origin, runtime):
         def open_files():
             if not files.count():
                 page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+                page.get_by_role('menuitem', name='File Manager...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
             idle_files()
 
         def close_files():
@@ -86,7 +86,7 @@ def run(browser, origin, runtime):
                 idle_files(); files.get_by_role('button', name='Close window', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
 
         def upload(paths):
-            """Upload... in File > Local Files: each pet file goes to its game's import with the file already chosen."""
+            """Upload... in File > File Manager: each pet file goes to its game's import with the file already chosen."""
             open_files(); files.locator('input[type=file]').set_input_files([str(p) for p in paths])
 
         def line(name):

@@ -22,43 +22,71 @@ function wideGlassRight(restored,y){
  return restored?963:955+Math.round((Math.min(209,Math.max(52,y))-52)*.055);
 }
 
-// The precipitation films have two populated bands, y=58..128 and 140..195.
-// Clip their current frame into each visible pane. The authored blank rows
-// between the two bands must never become a horizontal gap inside a pane.
-export function familyWindowWeatherBlits(restored,open,wide,frame,clip,paint){
- function tile(left,top,right,bottom,dx,dy){
-  const bounds={field0:frame.field0+dx,field4:frame.field4+dy,field8:frame.field8+dx,fieldc:frame.fieldc+dy};
-  const mask={field0:Math.max(left,clip.field0,bounds.field0),field4:Math.max(top,clip.field4,bounds.field4),
-   field8:Math.min(right,clip.field8,bounds.field8),fieldc:Math.min(bottom,clip.fieldc,bounds.fieldc)};
-  if(mask.field0<mask.field8&&mask.field4<mask.fieldc)paint(bounds,mask);
- }
- function pane(left,top,right,bottom,dy){
-  if(!wide||restored){tile(left,top,Math.min(right,1024),bottom,0,dy);return;}
-  // The right curtain slopes outwards from x=955 at the top of the glass.
-  const edge=y=>wideGlassRight(false,y);
-  for(let y=top;y<bottom;){
+// Petz 5 uses its original film behind the sloping widescreen curtain.
+export function familyWindowWeatherBlits(open,frame,clip,paint){
+ function pane(top,bottom,dy){
+  const bounds={field0:frame.field0,field4:frame.field4+dy,field8:frame.field8,fieldc:frame.fieldc+dy};
+  const left=Math.max(855,clip.field0,bounds.field0),limit=Math.min(bottom,clip.fieldc,bounds.fieldc);
+  for(let y=Math.max(top,clip.field4,bounds.field4);y<limit;){
+   const edge=wideGlassRight(false,y),right=Math.min(edge,clip.field8,bounds.field8);
    let end=y+1;
-   while(end<bottom&&edge(end)===edge(y))end++;
-   tile(left,y,Math.min(right,edge(y)),end,0,dy);y=end;
+   while(end<limit&&wideGlassRight(false,end)===edge)end++;
+   if(left<right)paint(bounds,{field0:left,field4:y,field8:right,fieldc:end});
+   y=end;
   }
  }
- if(restored&&!wide){
-  if(open){pane(890,65,1024,128,7);pane(890,145,1024,216,20);}
-  else{pane(890,57,1024,122,-1);pane(890,143,1024,208,12);}
- }else if(restored){
-  const left=882,right=963;
-  if(open){pane(left,65,right,128,7);pane(left,145,right,216,87);}
-  else{
-   pane(left,56,right,122,-2);
-   // The closed latch projects above the middle rail.
-   pane(left,122,911,129,3);pane(932,122,right,129,3);
-   pane(left,143,right,208,85);
-  }
- }else{
-  pane(855,58,1024,61,0);
-  pane(855,75,1024,129,0);
-  pane(855,154,1024,open?208:195,open?12:0);
+ pane(58,61,0);pane(75,129,0);pane(154,open?208:195,open?12:0);
+}
+
+// One outdoor trajectory crosses both panes. The sash only occludes it.
+// Positions depend on the simulation tick so partial repaints agree and
+// weather has no effect on the random stream used by the pets.
+function restoredPrecipitation(drawing,destination,clip,glass,open,wide,snow,day,tick){
+ const origin=drawing.origin(destination,{}),size=drawing.rectangle(destination,{});
+ const left=Math.max(glass.field0,clip.field0,-origin.field0),right=Math.min(glass.field8,clip.field8,size.field8-origin.field0);
+ const top=Math.max(open?65:glass.field4,clip.field4,-origin.field4),bottom=Math.min(open?216:208,clip.fieldc,size.fieldc-origin.field4);
+ if(left>=right||top>=bottom)return;
+ // Scene surfaces hold bottom-up, 24-bit BGR pixels.
+ const stride=drawing.stride(destination),pixels=drawing.lock(destination);
+ const latch=wide?921:969,span=glass.field8-glass.field0+16;
+ const count=Math.round(span*(snow ? .45 : .5));
+ const railTop=open?128:129,railBottom=open?145:143;
+ function blend(x,y,a,edge=false){
+  if(x<left||x>=right||y<top||y>=bottom)return;
+  if(y>=railTop&&y<railBottom)return;
+  if(!open&&y>=122&&y<railTop&&Math.abs(x-latch)<=10)return;
+  const offset=(size.fieldc-1-origin.field4-y)*stride+(x+origin.field0)*3;
+  // A cool edge keeps the bright highlights visible against the sky.
+  pixels[offset]+=Math.round(((edge?182:255)-pixels[offset])*a);
+  pixels[offset+1]+=Math.round(((edge?125:day?252:226)-pixels[offset+1])*a);
+  pixels[offset+2]+=Math.round(((edge?80:day?250:203)-pixels[offset+2])*a);
  }
+ // Vary speed and apparent size with distance. Start just above the glass
+ // and wrap outside the visible area, including the tail of each raindrop.
+ for(let i=0;i<count;i++){
+  const depth=(i*47%83)/83,phase=i*2.4;
+  const fall=tick*(snow?1+depth*1.7:7+depth*6)+(i*i*17+i*47)%184;
+  const y=44+fall%184;
+  const drift=snow?6*Math.sin(tick*.074+phase)+tick*.22:fall*.15;
+  const x=glass.field0-8+((i*71+drift+span)%span);
+  const alpha=(.55+depth*.44)*(day?1:.84);
+  if(snow){
+   const radius=1.25+depth*1.2;
+   for(let v=Math.ceil(y-radius);v<=y+radius;v++)for(let u=Math.ceil(x-radius);u<=x+radius;u++){
+    const weight=radius-Math.hypot(u-x,v-y);
+    if(weight>.5)blend(u,v,alpha*Math.min(1,weight));
+    else if(weight>0)blend(u,v,alpha*weight*.65,true);
+   }
+  }else{
+   const length=6+Math.floor(depth*7);
+   for(let j=0;j<length;j++){
+    const px=x-j*.15,u=Math.floor(px),v=Math.floor(y)-j,a=alpha*(1-j/length),fraction=px-u;
+    blend(u-1,v,a*(1-fraction)*.48,true);
+    blend(u,v,a*(1-.64*fraction));blend(u+1,v,a*(.36+.64*fraction));
+   }
+  }
+ }
+ drawing.unlock(destination);
 }
 
 // FamilyRoom Host receivers are actor+3430. Canonical table identity selects
@@ -184,12 +212,16 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===8&&kind==='foreground')return runWindow(actor);
   return call('invokeUnknownNativeFamilyRoomHostPhase',actor,table,slot);
  }
- function drawWindowWeather(strip,clip,destination){
-  const frame=strip.field112,source=createNativeFilmstripFrames(world).rectangle(strip,{},frame);
+ function drawWindowWeather(s,clip,destination){
   const open=Boolean(world.global66a820.fieldc70.execution.flag3c60);
   const drawing=createNativeTextureDrawing(world);
-  familyWindowWeatherBlits(world.restoredFamilyRoom===true,open,Boolean(world.wideFamilyWindowActive?.()),source,clip,
-   (bounds,mask)=>drawing.draw(strip,frame,destination,bounds,mask,253,true));
+  if(world.restoredFamilyRoom===true){
+   // The weather actor stores the name Snow or Rain at +3c61.
+   return restoredPrecipitation(drawing,destination,clip,familyRoomWeatherBounds(world),open,
+    Boolean(world.wideFamilyWindowActive?.()),s.flag3c61==='S'.charCodeAt(0),s.flag3c81,call('getShlGlobals').field368);
+  }
+  const strip=s.field3c24,frame=strip.field112,source=createNativeFilmstripFrames(world).rectangle(strip,{},frame);
+  familyWindowWeatherBlits(open,source,clip,(bounds,mask)=>drawing.draw(strip,frame,destination,bounds,mask,253,true));
  }
  function invoke(actor,table,slot,...args){
   const kind=nativeFamilyRoomBackgroundKind(table);if(!kind)return call('invokeUnknownNativeFamilyRoomDrawingVirtual',actor,table,slot,...args);
@@ -199,7 +231,7 @@ export function createNativeFamilyRoomBackgroundPhases(world,updateScenePhase){
   if(slot===0x74){
    if(kind==='foreground'&&world.wideFamilyWindowActive?.())return;
    if(!s.flag3c60&&(kind==='weather'||(kind==='foreground'&&world.restoredFamilyRoom===true)))return;
-   if(kind==='weather'&&(world.restoredFamilyRoom===true||world.wideFamilyWindowActive?.()))return drawWindowWeather(s.field3c24,args[0],args[2]);
+   if(kind==='weather'&&(world.restoredFamilyRoom===true||world.wideFamilyWindowActive?.()))return drawWindowWeather(s,args[0],args[2]);
    use('drawNativeFamilyRoomAlpo',(a,...v)=>createNativeToyDrawing(world).drawAlpo(a,...v),actor,...args);
    if(kind==='background'&&s.flag3c70){
     const heap=nativeRuntimeMemoryFor(actor),rect=createNativeHeapRecordViews(heap,heap.owner(actor)).record(0x3c60,16),strip=s.field3c24;

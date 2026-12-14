@@ -2,11 +2,11 @@
 
 [Documentation](../../README.md) | [Interface](README.md)
 
-File > Import From is the original's import of pets from earlier Petz games, which the port runs from the Local Files window that both games share ([File > Local Files](../../interface/local-files.md)). This page describes the command and the port of ImportAnyPetz.
+File > Import From is the original's import of pets from earlier Petz games, which the port runs from the Local Files window that both games share ([File > File Manager](../../interface/local-files.md)). This page describes the command and the port of ImportAnyPetz.
 
 **The submenu is in Local Files.** The original's Import From (Dogz 1.0...,
 Catz 1.0..., Petz II..., Petz 3...) and the port's Petz 4... and Petz 5... rows
-are run from [File > Local Files](../../interface/local-files.md#file--local-files)' Petz folder: a pet file
+are run from [File > File Manager](../../interface/local-files.md#file--file-manager)' Petz folder: a pet file
 uploaded there goes to the import of the game its bytes name, with the file
 already chosen. The File menu therefore shows Import From only where Local Files cannot
 be opened: the page gives no window, or a deployment hides or disables Local Files
@@ -55,7 +55,7 @@ GetOpenFileNameA is an `open-file` task intent (page file picker,
 Auto Search has no listable drive in the browser and ends with "Nothing Found".
 Dogz 1.0/Catz 1.0 (`4c4160`/`4c3790`, INI reading, `4c3a40`/`4c5ea0` creation,
 GetPrivateProfileStringA) are `native-import-legacy-petz.js`. Port addition: the
-arms are run from File > Local Files' Petz folder (the File menu shows Import From
+arms are run from File > File Manager' Petz folder (the File menu shows Import From
 only where that window cannot be opened). For a file it has already read there
 (`web/petz/browser-local-pet-files.js`: a strict whole-file reader per format) the page
 sends the row's own WM_COMMAND with `world.nativeImportFileChosen()` true: the

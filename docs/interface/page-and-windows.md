@@ -278,11 +278,11 @@ development-status sentence.
   while a line is shown. Not covered, because each runs inside one synchronous
   native step with no earlier event the page could show a ring for: Editor
   open and save, Petz Profile Return and Copy, and the Petz II and Petz 3
-  imports (File > Local Files' Petz folder; their rescan already shows the
+  imports (File > File Manager' Petz folder; their rescan already shows the
   original "Please wait" window). The file pickers these open wait for the
   player, not for loading.
   Its check is described in [Loading indicator](../petz/testing/startup-and-loading.md#loading-indicator).
-- **Importing a pet** is done in [File > Local Files](local-files.md#file--local-files), in its
+- **Importing a pet** is done in [File > File Manager](local-files.md#file--file-manager), in its
   Petz folder ([what became of File > Import From](../petz/interface/import-from.md)).
 - **The game window has no visible caption.** The window is 1024 by 768 (the
   port's fixed logical desktop) at the top left of the game area, with no
@@ -709,7 +709,7 @@ General Options, Petz Profile and naming dialogs have on a phone.
 
 The port's own windows are classic windows the page draws over the game
 (`classicPortPanel`, which marks each one `data-port-panel`): Sound, Debug,
-Cheat and Hosts Options, Voice Commands, Options > Mods, File > Local Files,
+Cheat and Hosts Options, Voice Commands, Options > Mods, File > File Manager,
 File > Picture Gallery, the rehoming dialogs, the Vase's room list, About Host, the Jukebox,
 Help > Licence and the note about saved data on an iPhone or iPad. They lie
 above the game's own windows (z-index 10000; the dialog platform puts an
@@ -743,7 +743,7 @@ is available again. The game's dialogs keep their own behaviour, place and
 order among themselves.
 
 A window the open dialog itself opens is that dialog's own, as an owned window
-is in Windows: File > Local Files from the Welcome page's Files button (its
+is in Windows: File > File Manager from the Welcome page's Files button (its
 holder marked `data-port-owned`) stays above the Intro dialog at its own
 z-index, takes the input, and covers the dialog until it is closed; then the
 Welcome page is on top again and has the focus. So is the Picture Gallery that
@@ -775,6 +775,8 @@ it, without the window looking unavailable.
 See [the check](../petz/testing/mobile-layout.md#port-windows-under-the-games-dialogs).
 
 ## Bugs
+
+- [The desktop loading screen overflowed small windows](bugs/port/desktop-loading-overflow.md) (port).
 
 - [Cropped rooms shook as page scrollbars changed](../petz/interface/bugs/port/cropped-room-scrollbar-shake.md) (port).
 - [Cropping a room moved mounted items](../petz/interface/bugs/port/cropped-room-mounted-items-moved.md) (port).

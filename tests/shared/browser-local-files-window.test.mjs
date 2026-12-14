@@ -1,10 +1,11 @@
-// The Local Files window both games share (web/shared/browser-local-files-window.js), with a game that is neither:
+// The shared File Manager (web/shared/browser-local-files-window.js) with a synthetic game and
 // three folders of plain rows and a store that is a Map. What is checked is the window's own part: its lists, buttons,
 // questions, keys and lines, and what it asks of a game. Petz 5's use of it is checked in a browser
 // (tests/petz/check_browser_local_files.py); Oddballz's in tests/oddballz/oddballz-local-files-window.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLocalFilesWindow,LOCAL_FILES_AT_ONCE,LOCAL_FILES_RESULTS_KEPT,localFilesSize} from '../../web/shared/browser-local-files-window.js';
+import {createFileManagerFolders} from '../../web/shared/browser-file-manager-folders.js';
 import {LocalFileError} from '../../web/shared/browser-local-files-core.js';
 import {localFilesDocument,localFilesWindowView,localFilesIdle,shownText} from './local-files-window-dom.mjs';
 
@@ -20,7 +21,7 @@ function game({rows=[],hooks=()=>({}),options={}}={}){
  const store={list:async()=>[...files.values()],close(){calls.push('close');}};
  let api=null;
  const session=given=>{api=given;const {p}=given;return{
-  entries:folder=>p.rows.filter(r=>r.folder===folder).map(r=>({id:'own:'+r.key,key:r.locked?null:r.key,name:r.name,size:r.size,status:r.locked?'original':'own',waiting:false,current:false,off:r.off===true,failed:null})),
+  entries:folder=>p.rows.filter(r=>r.folder===folder).map(r=>({id:'own:'+r.key,key:r.locked?null:r.key,name:r.name,size:r.size,status:r.status??'own',waiting:false,current:false,off:r.off===true,failed:null})),
   refresh:async()=>{calls.push('refresh');p.rows=await p.store.list();},
   texts:entry=>[entry.name,'Note',entry.size?given.size(entry.size):'',entry.status],
   count:folder=>p.rows.filter(r=>r.folder===folder.id&&!r.locked).length,
@@ -45,7 +46,7 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
   [['check',''],['name','localFiles.column.name'],['type','localFiles.column.type'],['size','localFiles.column.size'],['status','localFiles.column.status']]);
  assert.deepEqual(v.names(),['b.txt','A.txt']);
  assert.deepEqual(v.cells('b.txt'),{check:'',name:'b.txt',type:'Note',size:'localFiles.size.kb {"size":2}',status:'own'});
- assert.deepEqual([v.row('A.txt').dataset.status,v.row('A.txt').dataset.waiting,v.row('A.txt').dataset.off,v.row('A.txt').title],['original','false','false','A.txt']);
+ assert.deepEqual([v.row('A.txt').dataset.status,v.row('A.txt').dataset.waiting,v.row('A.txt').dataset.off,v.row('A.txt').title],['own','false','false','A.txt']);
  assert.equal(v.usage(),'usage 3');
  // A folder that takes files says what works; one that does not has its own sentence.
  assert.ok(v.note().startsWith('localFiles.note.notes'));assert.ok(v.note().includes('localFiles.works.notes'));
@@ -82,7 +83,7 @@ test('a game’s own summary stands right below the usage line and above the foo
  let made=0;const g=game({rows:ROWS(),options:{reload:true,restart:async()=>{},summary:doc=>{made++;const own=doc.createElement('div');own.textContent='summary '+made;return own;}}});
  await g.panel.open();
  const own=g.view.one('[data-local-files-summary]'),body=own.parentElement.children,usage=g.view.one('[data-local-files-usage]');
- assert.equal(own.textContent,'summary 1');assert.equal(body.indexOf(own),body.indexOf(usage)+1);assert.ok(body.at(-1).querySelector('[data-local-files-reload]'),'the footer stays the last row');
+ assert.equal(own.textContent,'summary 1');assert.equal(body.indexOf(own),body.indexOf(usage)+1);assert.equal(body.at(-1),own);assert.ok(g.view.dialog().children.at(-1).querySelector('[data-local-files-reload]'),'the footer stays visible outside the scrolling body');
  await g.panel.open();assert.equal(made,2);assert.equal(g.view.one('[data-local-files-summary]').textContent,'summary 2');
  const plain=game({rows:ROWS()});await plain.panel.open();assert.equal(plain.view.one('[data-local-files-summary]'),null);
 });
@@ -175,6 +176,43 @@ test('files dropped on the window are added; a drag that carries no file is not 
  await localFilesIdle(v);assert.deepEqual(v.names(),['dropped.txt']);
 });
 
+test('the folder picker keeps nested files past the loose-file cap and skips refused rows',async()=>{
+ let data=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>data,setItem:(_,value)=>{data=value;}}});
+ const g=game({options:{tree},hooks:adding}),v=g.view;
+ let picker;
+ const create=g.doc.createElement;
+ g.doc.createElement=tag=>{
+  const node=create(tag),click=node.click;
+  node.click=()=>{if(node.webkitdirectory)picker=node;else click.call(node);};
+  return node;
+ };
+ await g.panel.open();
+ v.button('localFiles.action.uploadFolder').click();
+ const child=(name,folder)=>Object.defineProperty(file(name),'webkitRelativePath',{value:folder+'/'+name});
+ picker.files=[...Array.from({length:70},(_,i)=>child(i+'.txt','Pack/Set')),child('bad.txt','Pack/Empty')];
+ picker.fire('change');await localFilesIdle(v);
+ const notes=tree.category('notes'),[root,set]=notes.list();
+ assert.equal(notes.list().length,2);assert.equal(root.name,'Pack');assert.equal(set.name,'Set');assert.equal(set.parent,root.id);
+ assert.equal(notes.folder('0.txt'),set.id);assert.equal(notes.folder('69.txt'),set.id);
+ assert.equal(g.files.size,70);
+ g.panel.close();
+});
+
+test('a drop reads all directory batches and splits nested WAV sets by folder',async()=>{
+ const calls=[],g=game({hooks:()=>({acceptsDirectory:folder=>folder==='notes',addDirectory:(name,files)=>calls.push([name,files.map(file=>file.name)])})}),v=g.view;
+ await g.panel.open();
+ const dir=(name,...batches)=>({name,isDirectory:true,createReader:()=>({readEntries:done=>done(batches.shift()??[])})});
+ const entry=name=>({isFile:true,file:done=>done(file(name))});
+ const drop=(...dirs)=>v.dialog().fire('drop',{dataTransfer:{types:['Files'],items:dirs.map(dir=>({webkitGetAsEntry:()=>dir}))}});
+ drop(dir('Set',[entry('a.wav')],[dir('Nested',[entry('b.wav')]),entry('c.wav')]),dir('Other',[entry('d.wav')]));
+ await localFilesIdle(v);
+ assert.deepEqual(calls,[['Set',['a.wav','c.wav']],['Nested',['b.wav']],['Other',['d.wav']]]);
+ drop(dir('Too many',Array(1025).fill(entry('extra.wav'))));await localFilesIdle(v);
+ assert.equal(v.results()[0].code,'batch-limit');assert.equal(calls.length,3);
+ g.panel.close();
+});
+
 test('Delete asks in the window; Escape leaves the question, then the window',async()=>{
  const g=game({rows:ROWS(),hooks:(api,files)=>({deleteQuestion:question=>question.entry.name==='c.txt'?'really '+question.entry.name+'?':undefined,
   async remove(question){files.delete(question.entry.key);api.p.chosen=null;return'gone '+question.entry.name;}})}),v=g.view;
@@ -259,9 +297,90 @@ test('the keys move through both lists, a row without a file says why nothing ca
  key(g.doc.activeElement,'ArrowDown');assert.equal(v.folder('other').getAttribute('aria-selected'),'true');assert.deepEqual(v.names(),['d.txt']);assert.equal(g.doc.activeElement,v.folder('other'));
  // Tab from the last control goes to the first, and back (the caption's X is not a Tab stop, as in Windows).
  const tabbable=v.all('button,input,select,textarea,[tabindex="0"]').filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&x.style.visibility!=='hidden');
- const first=v.button('localFiles.action.upload'),last=tabbable.at(-1);assert.equal(tabbable[0],first);
+ const first=v.button('localFiles.explorer.back'),last=tabbable.at(-1);assert.equal(tabbable[0],first);
  last.focus();assert.equal(key(last,'Tab').defaultPrevented,true);assert.equal(g.doc.activeElement,first);
  assert.equal(key(first,'Tab',{shiftKey:true}).defaultPrevented,true);assert.equal(g.doc.activeElement,last);
+});
+
+test('File Manager keeps the selected file in navigation history and opens folders from My Files',async()=>{
+ const g=game({rows:ROWS()}),v=g.view;await g.panel.open();
+ const nav=id=>v.one('[data-file-nav='+id+']');
+ assert.equal(nav('back').disabled,true);v.row('b.txt').click();v.folder('other').click();
+ assert.deepEqual(v.names(),['c.txt']);nav('back').click();
+ assert.equal(v.row('b.txt').getAttribute('aria-selected'),'true');
+ key(v.dialog(),'ArrowRight',{altKey:true});assert.deepEqual(v.names(),['c.txt']);
+ nav('up').click();assert.equal(nav('up').disabled,true);
+ assert.deepEqual(v.all('[data-file-shortcut]').map(row=>row.dataset.fileShortcut),['notes','other','fixed']);
+ v.one('[data-file-shortcut=notes]').click();assert.equal(nav('forward').disabled,true);
+ assert.equal(v.one('[aria-current=page]').textContent,'localFiles.folder.notes');
+ assert.equal(g.doc.activeElement,v.row('b.txt'));
+ g.panel.close();
+});
+
+test('right-click and Shift+F10 use the selected file and its permitted toolbar actions',async()=>{
+ const g=game({rows:ROWS(),hooks:()=>({renames:()=>false})}),v=g.view;await g.panel.open();
+ const items=()=>v.all('[role=menuitem]');
+ assert.equal(v.row('b.txt').fire('contextmenu').defaultPrevented,true);
+ assert.deepEqual(items().map(item=>item.textContent),['localFiles.action.download','localFiles.action.delete','localFiles.explorer.refresh']);
+ assert.equal(g.doc.activeElement,items()[0]);key(g.doc.activeElement,'ArrowDown');assert.equal(g.doc.activeElement,items()[1]);
+ key(g.doc.activeElement,'Escape');assert.equal(items().length,0);assert.equal(g.doc.activeElement,v.row('b.txt'));
+ key(v.row('A.txt'),'F10',{shiftKey:true});assert.deepEqual(items().map(item=>item.textContent),['localFiles.explorer.refresh']);
+ key(g.doc.activeElement,'Escape');key(v.row('b.txt'),'F10',{shiftKey:true});items()[1].click();
+ assert.equal(v.question().kind,'delete');assert.equal(items().length,0);
+ g.panel.close();
+});
+
+test('Base Game shows original files separately from personal files and folders',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const notes=tree.category('notes'),saved=notes.create('','Sorted');
+ notes.assign('b.txt',saved);
+ const g=game({rows:[...ROWS(),row('notes','game.txt',1,{locked:true,status:'original'})],options:{tree}}),v=g.view;
+ await g.panel.open();
+ assert.deepEqual(v.names(),['localFiles.explorer.baseGame','Sorted','A.txt']);
+ v.openBase();
+ assert.deepEqual(v.names(),['game.txt']);
+ assert.equal(v.row('game.txt').dataset.status,'original');
+ v.row('game.txt').click();
+ for(const action of ['rename','delete'])assert.equal(v.button('localFiles.action.'+action).disabled,true);
+ v.one('[data-file-nav=up]').click();
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');assert.deepEqual(v.names(),['b.txt']);
+ v.folder('other').click();assert.deepEqual(v.names(),['c.txt']);
+ assert.equal(notes.folder('b.txt'),saved);
+ g.panel.close();
+});
+
+test('folders organize files without changing their keys and refuse deletion until empty',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const g=game({rows:ROWS(),options:{tree}}),v=g.view;await g.panel.open();
+ const nav=id=>v.one('[data-file-nav='+id+']'),name=text=>{const input=v.renameBox();input.value=text;key(input,'Enter');};
+ nav('newFolder').click();name('First');assert.deepEqual(v.names(),['First','b.txt','A.txt']);
+ key(v.row('First'),'F2');name('Sorted');assert.equal(v.names()[0],'Sorted');
+ const dataTransfer={setData(){}};v.row('b.txt').fire('dragstart',{dataTransfer});v.row('Sorted').fire('drop',{dataTransfer});
+ assert.deepEqual(v.names(),['Sorted','A.txt']);assert.equal(g.files.has(keyOf('notes','b.txt')),true);
+ v.row('Sorted').click();v.button('localFiles.action.delete').click();v.question().buttons[0].click();
+ assert.equal(v.status().textContent,'localFiles.explorer.error.not-empty');
+ key(v.row('Sorted'),'Enter');assert.deepEqual(v.names(),['b.txt']);
+ assert.equal(v.one('[aria-current=page]').textContent,'Sorted');
+ v.row('b.txt').click();nav('moveTo').click();v.button('localFiles.action.ok').click();
+ assert.deepEqual(v.names(),[]);nav('up').click();assert.deepEqual(v.names(),['Sorted','b.txt','A.txt']);
+ v.row('Sorted').click();v.button('localFiles.action.delete').click();v.question().buttons[0].click();
+ assert.deepEqual(v.names(),['b.txt','A.txt']);assert.deepEqual(tree.category('notes').list(),[]);
+ g.panel.close();
+});
+
+test('successful file renames preserve folder placement and deletion removes it',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const category=tree.category('notes'),folder=category.create('','Sorted');category.assign('b.txt',folder);
+ const g=game({rows:ROWS(),options:{tree},hooks:(api,files)=>({
+  async rename(entry,typed){const next=row('notes',typed+'.txt',entry.size);files.delete(entry.key);files.set(next.key,next);api.p.chosen='own:'+next.key;},
+  async remove(question){files.delete(question.entry.key);api.p.chosen=null;},
+ })}),v=g.view;await g.panel.open();
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');v.row('b.txt').click();key(v.row('b.txt'),'F2');
+ v.renameBox().value='renamed';key(v.renameBox(),'Enter');await localFilesIdle(v);
+ assert.deepEqual(v.names(),['renamed.txt']);assert.equal(category.folder('renamed.txt'),folder);
+ key(v.row('renamed.txt'),'Delete');v.question().buttons[0].click();await localFilesIdle(v);
+ assert.equal(category.folder('renamed.txt'),'');assert.deepEqual(v.names(),[]);
+ g.panel.close();
 });
 
 test('one operation runs at a time, and the game’s lists are read again after each',async()=>{
@@ -308,4 +427,147 @@ test('what is pressed or typed in the window stays in it, and closing gives the 
  // The layer itself is not the window: the page decides whether a press beside the window reaches its game.
  assert.equal(v.overlay().style.background,'transparent');assert.equal(v.overlay().children.length,1);
  assert.equal(g.panel.close(),true);assert.equal(g.doc.activeElement,before);assert.equal(g.panel.close(),true);
+});
+
+test('imports keep the open subfolder for new matching files and route other types to their category',async()=>{
+ let storage=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>storage,setItem:(_,value)=>{storage=value;}}});
+ const notes=tree.category('notes'),sub=notes.create('','Sorted');
+ tree.category('other').create('','Separate');
+ const g=game({rows:ROWS(),hooks:adding,options:{tree}}),v=g.view;
+ await g.panel.open();
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');assert.deepEqual(v.names(),[]);
+ v.upload([file('one.txt'),file('bad.txt'),file('two.txt')]);await localFilesIdle(v);
+ assert.deepEqual(v.names(),['one.txt','two.txt']);
+ assert.equal(notes.folder('bad.txt'),'');
+ assert.equal(notes.folder('one.txt'),sub);
+ v.dialog().fire('drop',{dataTransfer:{types:['Files'],files:[file('extra.txt')]}});
+ await localFilesIdle(v);assert.equal(notes.folder('extra.txt'),sub);
+ v.folder('other').click();v.row('Separate').click();key(v.row('Separate'),'Enter');assert.deepEqual(v.names(),[]);
+ v.upload([file('auto.txt')]);await localFilesIdle(v);
+ assert.equal(notes.folder('auto.txt'),'');assert.ok(v.names().includes('auto.txt'));
+ assert.equal(tree.category('other').folder('auto.txt'),'');
+ g.panel.close();
+});
+
+test('an external drop on a folder or ancestor imports there and leaves replacements in place',async()=>{
+ let storage=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>storage,setItem:(_,value)=>{storage=value;}}});
+ const notes=tree.category('notes'),sub=notes.create('','Sorted');
+ const g=game({rows:ROWS(),hooks:adding,options:{tree}}),v=g.view;
+ await g.panel.open();
+ const dataTransfer={types:['Files'],files:[file('new.txt'),file('b.txt')]};
+ v.row('Sorted').fire('dragover',{dataTransfer});
+ assert.equal(v.row('Sorted').dataset.fileTarget,'true');
+ assert.equal(dataTransfer.dropEffect,'copy');
+ v.row('Sorted').fire('drop',{dataTransfer});
+ await localFilesIdle(v);
+ assert.equal(notes.folder('new.txt'),sub);
+ assert.equal(notes.folder('b.txt'),'');
+ assert.deepEqual(v.names(),['new.txt']);
+ key(v.dialog(),'Escape');
+ await localFilesIdle(v);
+ const parent=v.all('[data-file-crumb]')[1];
+ parent.fire('drop',{dataTransfer:{types:['Files'],files:[file('top.txt')]}});
+ await localFilesIdle(v);
+ assert.equal(notes.folder('top.txt'),'');
+ assert.ok(v.names().includes('top.txt'));
+ g.panel.close();
+});
+
+test('Refresh and reopening the panel pick up folder changes made in another window',async()=>{
+ let record=null;
+ const storage={getItem:()=>record,setItem:(_,value)=>{record=value;}};
+ const open=()=>createFileManagerFolders({game:'petz',storage});
+ const tree=open(),g=game({rows:ROWS(),options:{tree}}),v=g.view;
+ await g.panel.open();
+ const other=open().category('notes'),folder=other.create('','Sorted');
+ other.assign('b.txt',folder);
+ assert.throws(()=>tree.category('notes').create('','Stale'),{code:'storage'});
+ key(v.dialog(),'F5');await localFilesIdle(v);
+ assert.deepEqual(v.names(),['Sorted','A.txt']);
+ v.row('Sorted').click();key(v.row('Sorted'),'Enter');
+ assert.deepEqual(v.names(),['b.txt']);
+ other.removeFile('b.txt');other.remove(folder);
+ v.one('[data-file-nav=refresh]').click();await localFilesIdle(v);
+ assert.deepEqual(v.names(),['b.txt','A.txt']);
+ g.panel.close();
+ other.create('','New');
+ await g.panel.open();
+ assert.deepEqual(v.names(),['New','b.txt','A.txt']);
+ tree.category('notes').create('','Here');
+ assert.equal(open().category('notes').list().length,2);
+ g.panel.close();
+});
+
+test('File Manager selects individual rows, additive ranges and shrinking keyboard ranges',async()=>{
+ const g=game({rows:['a','b','c','d','e'].map(name=>row('notes',name,1))}),v=g.view;
+ await g.panel.open();
+ const selected=()=>v.rows().filter(b=>b.getAttribute('aria-selected')==='true').map(b=>b.dataset.localFilesRow);
+ const press=(name,fields)=>key(g.doc.activeElement,name,fields);
+ v.row('b').click();v.row('d').fire('click',{ctrlKey:true});
+ assert.deepEqual(selected(),['b','d']);
+ v.row('e').fire('click',{ctrlKey:true,shiftKey:true});
+ assert.deepEqual(selected(),['b','d','e']);
+ v.row('b').fire('click',{metaKey:true});
+ assert.deepEqual(selected(),['d','e']);
+ v.row('d').fire('click',{shiftKey:true});
+ assert.deepEqual(selected(),['b','c','d']);
+ press('ArrowUp',{shiftKey:true});assert.deepEqual(selected(),['b','c']);
+ press('End',{ctrlKey:true});assert.deepEqual(selected(),['b','c']);
+ assert.equal(g.doc.activeElement,v.row('e'));
+ press(' ',{ctrlKey:true,repeat:true});assert.deepEqual(selected(),['b','c']);
+ press(' ',{ctrlKey:true});assert.deepEqual(selected(),['b','c','e']);
+ press('a',{metaKey:true});assert.deepEqual(selected(),v.names());
+ press('a',{ctrlKey:true});assert.deepEqual(selected(),[]);
+ press('Home',{shiftKey:true});assert.deepEqual(selected(),v.names());
+ press('Escape');assert.deepEqual(selected(),[]);assert.equal(g.panel.isOpen,true);
+ v.row('a').click();v.row('c').fire('click',{shiftKey:true});
+ v.row('e').click();assert.deepEqual(selected(),['e']);
+ press('Home',{ctrlKey:true});press(' ');assert.deepEqual(selected(),['a']);
+ g.panel.close();
+});
+
+test('right-click preserves selected rows and dragging moves files and folders together',async()=>{
+ let record=null;const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ const notes=tree.category('notes'),target=notes.create('','Target'),sub=notes.create('','Sub');
+ const g=game({rows:['a','b','c'].map(name=>row('notes',name,1)),options:{tree}}),v=g.view;
+ await g.panel.open();
+ v.row('Sub').click();v.row('a').fire('click',{ctrlKey:true});v.row('c').fire('click',{ctrlKey:true});
+ v.row('a').fire('contextmenu');
+ assert.deepEqual(v.all('[role=menuitem]').map(b=>b.textContent),['localFiles.explorer.moveTo','localFiles.explorer.refresh']);
+ key(g.doc.activeElement,'Escape');
+ key(g.doc.activeElement,'Delete');assert.equal(v.question(),null);
+ const dataTransfer={setData(){}};
+ v.row('c').fire('dragstart',{dataTransfer});v.row('Target').fire('drop',{dataTransfer});
+ assert.deepEqual(v.names(),['Target','b']);
+ assert.equal(notes.list().find(f=>f.id===sub).parent,target);
+ assert.deepEqual(['a','b','c'].map(name=>notes.folder(name)),[target,'',target]);
+ v.row('Target').click();v.row('Target').click();
+ v.row('a').click();v.row('c').fire('click',{shiftKey:true});
+ v.one('[data-file-nav=moveTo]').click();v.button('localFiles.action.ok').click();
+ assert.deepEqual(v.names(),['Sub']);
+ assert.deepEqual(['a','c'].map(name=>notes.folder(name)),['','']);
+ g.panel.close();
+});
+
+test('repeated navigation keys never double-click a folder or a file',async()=>{
+ let record=null;
+ const tree=createFileManagerFolders({game:'petz',storage:{getItem:()=>record,setItem:(_,value)=>{record=value;}}});
+ tree.category('notes').create('','First');
+ const activated=[];
+ const g=game({rows:ROWS(),options:{tree},hooks:()=>({pressed(entry,{twice}){if(twice)activated.push(entry.name);}})}),v=g.view;
+ await g.panel.open();
+ key(v.folder('notes'),'ArrowRight');
+ assert.equal(v.row('First').getAttribute('aria-selected'),'true');
+ key(g.doc.activeElement,'Home');key(g.doc.activeElement,'ArrowUp');
+ assert.deepEqual(v.names(),['First','b.txt','A.txt']);
+ key(g.doc.activeElement,'End');key(g.doc.activeElement,'ArrowDown');
+ v.row('A.txt').click();
+ assert.deepEqual(activated,[]);
+ v.row('A.txt').click();
+ assert.deepEqual(activated,['A.txt']);
+ key(v.row('A.txt'),'Home');key(g.doc.activeElement,'Enter');
+ assert.deepEqual(v.names(),[]);
+ g.panel.close();
 });

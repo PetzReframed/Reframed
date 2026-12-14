@@ -8,7 +8,7 @@ dragged three times: 120 pixels right and 90 down, far up and left, then far rig
 - shrink back to its opening size and no further (the Help viewer to its own minimum, 320 by 240);
 - stop at the game area's right and bottom edges.
 Windows: Options > Keybind Options (a footer), Behavior Options (its goal list), Debug Options (its diagnostics),
-Tools > Breed... (its Refresh and Help row), File > Local Files... (its two lists), the Help viewer's topic window and
+Tools > Breed... (its Refresh and Help row), File > File Manager... (its two lists), the Help viewer's topic window and
 Help > Report a Bug... ("What happened?" takes the added height; the dialog is not centred again while it is resized).
 The original game's dialogs that a menu opens resize by the rule of their templates (browser-classic-dialog-layout.js
 classicTemplateReflow), dragged by 120 and 90 and back: Options > General Options keeps OK, Cancel and Help
@@ -162,8 +162,8 @@ def run(browser, origin, runtime):
         page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click(); page.get_by_role('menuitem', name=re.compile('^Breed')).click()
         page.locator('[data-browser-options="breed"]').wait_for(state='visible', timeout=60000); busy('breed'); page.wait_for_timeout(300)
         out['breed'] = resize(page, '[data-browser-options="breed"] [role=dialog]', 'breed'); assert out['breed']['opened']['footer'], out['breed']; close('breed')
-        # File > Local Files...: its two lists take the added height.
-        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+        # File > File Manager...: its two lists take the added height.
+        page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click(); page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         page.locator('[data-browser-options="local-files"]').wait_for(state='visible', timeout=60000)
         page.wait_for_function("()=>!document.querySelector('[data-browser-options=local-files] [data-local-files-list]').textContent.includes('Reading')", timeout=30000); page.wait_for_timeout(300)
         out['localFiles'] = resize(page, '[data-browser-options="local-files"] [role=dialog]', 'local-files'); assert len(out['localFiles']['opened']['grow']) == 2, out['localFiles']; close('local-files')

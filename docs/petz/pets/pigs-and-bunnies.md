@@ -15,7 +15,7 @@ original. Strays stay cats and dogs either way.
 
 **The switch.** `PETZ_PIGS_BUNNIES` (default `true`; see
 [deployment settings](../../setup/deployment-settings.md#adoptable-pigs-and-bunnies)), and
-a box for each animal in File > Local Files' Breeds: Pigz and Breeds: Bunnyz,
+a box for each animal in File > File Manager' Breeds: Pigz and Breeds: Bunnyz,
 kept per browser under `petz-port.pigs` and `petz-port.bunnies`, UI key
 `menu.options.general_options.pigs_bunnies`. Without a stored choice the
 deployment default applies to each. They are read when the game loads (the breed
@@ -341,7 +341,7 @@ neutered (Adopt Now `4de7a0`) and never lets them breed (`543020`, `55f9f0`,
 [quirks](../original-game/quirks.md#pigs-and-bunnies-are-in-petz-5-just-hidden). This is the
 original design, not a defect, so the change is a deliberate deviation. The
 switch is on by default (`PETZ_PIGS_BUNNIES`,
-one box for the pig and one for the bunny, in File > Local Files' Breeds: Pigz and Breeds: Bunnyz, on reload); Pick A Pet
+one box for the pig and one for the bunny, in File > File Manager' Breeds: Pigz and Breeds: Bunnyz, on reload); Pick A Pet
 lists both; they arrive able to breed; a pig breeds only with a pig and a bunny
 only with a bunny; strays stay cats and dogs; the litter banner says "piglet"
 and "baby bunny"; and Petz 4's life-stage names, Case icon and Bunny's
@@ -710,7 +710,7 @@ d5d1a79f, frequencies 17b45424…; the Node scene bench is identical (Back Yard
 Family Room 241 / 7aa2f1aa / 554 / 26e62515).
 `tests/petz/check_browser_native_special_breed_case_icon.py` (switch off, and with
 `--pigs-bunnies`) imports the saved Petz 4 test bunny and pig through
-the Petz 3 importer (uploaded in File > Local Files' Petz folder): both Case rows show the restored icon, and the
+the Petz 3 importer (uploaded in File > File Manager' Petz folder): both Case rows show the restored icon, and the
 cache holds "Newborn Infant Baby-Bunny Adult" and "Newborn Infant Piglet
 Adult". It also shows that both saved Petz 4 pets are neutered (`+5bbb1` 1,
 from Petz 4's Adopt Now) and that their chromosome 2 is unset (every gene −1,

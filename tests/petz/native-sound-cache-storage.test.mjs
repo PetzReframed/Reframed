@@ -22,3 +22,18 @@ test('sound conversion FX retains dirty upper DWORD padding through cached playb
  Object.assign(f.world,{getShlGlobals:()=>({flag2b:0,flag2e:1}),getSoundName:()=>({value:'tone'}),getNativeSoundPlaybackFxScratch:(_actor,n)=>new Uint8Array(n).fill(0xa5),playCachedSound:(_actor,m,name,fx)=>{assert.equal(fx.flagc,1);assert.equal(fx.fieldc,0xa5a5a501|0);return[1,2,1,0,3];},isSoundHandleValid:()=>1});
  assert.deepEqual(createNativeSoundPlayback(f.actor,f.world).play(new Array(5),7,a,0),[1,2,1,0,3]);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
+
+test('a cached name follows byte edits, terminator changes and reuse of the last mixer slot',()=>{
+ const {raw,globals}=setup(),cache=nativeSoundCacheStorage(globals),slot=cache.slots[79];
+ const alias=raw.subarray(79*0x15c+8,79*0x15c+8+0x120);
+ alias.set([65,255,67,0]);
+ assert.equal(slot.field0,'AÿC');
+ assert.equal(slot.field0,'AÿC');
+ alias[1]=66;assert.equal(slot.field0,'ABC');
+ alias[1]=0;assert.equal(slot.field0,'A');
+ alias[1]=66;assert.equal(slot.field0,'ABC');
+ alias.fill(65);assert.throws(()=>slot.field0,/terminated slot/);
+ alias[0x11f]=0;assert.equal(slot.field0,'A'.repeat(0x11f));
+ alias[0]=0;assert.equal(slot.field0,'');
+ assert.equal(cache.slots[78].field0,'');
+});

@@ -33,8 +33,8 @@ export function createNativeTextureConversion(world, surface) {
     if (result && typeof result.then === "function") fail(`synchronous ${name}`);
     return result;
   };
-  function indexed(bitmap, input, header, width, height, sourceStride, targetStride) {
-    const source = input.field4, output = surface ? surface.lock(bitmap) : bitmap.field11c.fieldc;
+  function indexed(bitmap, input, header, width, height, sourceStride, targetStride, destination = null) {
+    const source = input.field4, output = destination ?? (surface ? surface.lock(bitmap) : bitmap.field11c.fieldc);
     const bits = read(header, 28, 2);
     // The native switch has no 8-bit case, even when source and DIB are8.
     if (![16, 24, 32].includes(bits)) return;

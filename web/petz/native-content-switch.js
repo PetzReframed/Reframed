@@ -54,6 +54,7 @@ import {createNativeCasePetPopup} from './native-case-pet-popup.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {menuControlKey} from '../shared/ui-availability.js';
+import {nativeAnsiDisplay} from './native-ansi-text.js';
 import {PETZ_SPECIES} from './species.js';
 import {LOCAL_FILE_FOLDERS,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 
@@ -67,6 +68,8 @@ export function nativeContentSwitchKey(path){
 }
 export function createNativeContentSwitch(world,{off=null}={}){
  let unticked=localFilesOff(off),keys=null,version=1,counts=null;
+ // Both the initial scan and live rescans use the current File Manager choices.
+ const petOff=file=>unticked.has(localFileOffKey('petz',nativeAnsiDisplay(file)));
  // The Case's view exists even where a deployment leaves the name search out (browser-case-search.js makes none then).
  if(!world.nativeCaseSearch)world.nativeCaseSearch=createNativeCaseSearch(world);
  if(!world.nativeClothesClosetFilter)world.nativeClothesClosetFilter=createNativeClothesClosetFilter(world);
@@ -124,24 +127,40 @@ export function createNativeContentSwitch(world,{off=null}={}){
   if(unticked.size===0||!breedsOff())return index;const on=[];for(let i=0;i<size;i++)if(!breedOff(i))on.push(i);
   return on.length===0?-1:on[Math.min(on.length-1,Math.floor(index*on.length/size))];
  }
- function breedRefusal(folder,name){
+ function breedRefusal(folder,name,pending){
   const key=localFileOffKey(folder,name),total=world.global66a59c|0;let found=-1;
   for(let i=0;i<total;i++)if(nativeContentSwitchKey(text(breedRow(i).field202))===key){found=i;break;}
   if(found<0)return null;
   const names=new Set([text(breedRow(found).field102),text(breedRow(found).field330)].map(n=>n.toLowerCase())),popup=createNativeCasePetPopup(world);
   for(let i=0;i<(world.global66aa04|0);i++){const shown=popup.displayName(i);if(names.has(text(nativeRuntimeMemoryFor(shown)?.bytes(shown)??shown).toLowerCase()))return'breed-pet';}
   const eligible=nativeAdoptionEligibleBreedCount(world);if(found>=eligible)return null;
-  for(let i=0;i<eligible;i++)if(i!==found&&!breedOff(i))return null;
+  for(let i=0;i<eligible;i++)if(i!==found&&!breedOff(i)&&!pending?.has(nativeContentSwitchKey(text(breedRow(i).field202))))return null;
   return'breed-last';
  }
- function refusal({folder,name}={}){
+ function refusal({folder,name}={},pending=null){
   const where=localFileFolder(folder);if(where?.offer!==true||typeof name!=='string')return'other';
   if(localFileKept(folder,name)!==null)return'kept';
   if(folder==='area'){const r=room(name);if(r===null)return null;const why=createNativePlaysceneAreas(world).use(r.name,createNativeAreaLookup(world).find(world.global66a810,r.name));return why==='scene-toys'&&!r.custom?null:why;}
   if(folder==='toyz')return toyOut(name)?'toy-out':null;
   if(folder==='clothes')return worn(name)||toyOut(name,'clothes')?'clothes-worn':null;
-  if(BREEDS.includes(folder))return breedRefusal(folder,name);
+  if(BREEDS.includes(folder))return breedRefusal(folder,name,pending);
   return null;
  }
- return Object.freeze({set,has,pathOff,any,count,hidden,refusal,breedOff,breedOffered,get size(){return unticked.size;},get version(){return version;}});
+ // Check a folder against one live scene. Later breed decisions account for
+ // earlier ones, and the running game sees one change to the offer list.
+ function disableFolder({folder,names,off:previous}){
+  const next=previous?localFilesOff(previous):new Set(unticked),before=next.size;
+  let first=null;
+  for(const name of names){
+   const code=refusal({folder,name},next);
+   if(code===null)next.add(localFileOffKey(folder,name));
+   else first??={code,name};
+  }
+  if(next.size===before)return {ok:false,...first};
+  const off=[...next];
+  if(localFilesOff(off).size!==next.size)return {ok:false,code:'other'};
+  set(off);
+  return {ok:true,off};
+ }
+ return Object.freeze({set,has,petOff,get off(){return [...unticked];},pathOff,any,count,hidden,refusal,disableFolder,breedOff,breedOffered,get size(){return unticked.size;},get version(){return version;}});
 }

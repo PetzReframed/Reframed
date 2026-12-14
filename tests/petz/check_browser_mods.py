@@ -10,7 +10,7 @@ One browser profile is carried through every stage:
  2. install a pack with a dependency: the plan names both packs and the download size; both are pending;
     an older version is installed, Updates finds the newer one and replaces it, the unused ones are removed;
  3. Restart Now: both packs are mounted and enabled; the Music Box lists the track by its label and plays the
-    pack's file; File > Local Files... lists the pack's skin in Skinz and the Case takes it when it is ticked;
+    pack's file; File > File Manager... lists the pack's skin in Skinz and the Case takes it when it is ticked;
  4. the game's own close, then a fresh page: the skin and the track are still there; the pack in use cannot be
     disabled, the pack another one requires cannot be disabled;
  5. a local package is imported; after a restart its skin replaces the first, whose pack stays protected until
@@ -449,11 +449,11 @@ def run(browser, origin, runtime, out, fixtures, host, served, restore_skin_only
             return page.evaluate("()=>{const s=document.querySelector('[data-game-status]');return s&&!s.hidden?s.textContent:'';}")
 
         def pick_skin(label=None, upload=None):
-            """The Case's skin in File > Local Files..., Skinz: answers the enabled packs' skins listed there; ticks
+            """The Case's skin in File > File Manager..., Skinz: answers the enabled packs' skins listed there; ticks
             the one named, or a picture from this device after adding it."""
             assert page.get_by_role('menuitem', name=re.compile(r'^Select Skinz', re.I)).count() == 0
             page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-            page.get_by_role('menuitem', name='Local Files...', exact=True).click()
+            page.get_by_role('menuitem', name='File Manager...', exact=True).click()
             files = page.locator('[data-browser-options=local-files]')
             files.wait_for(state='visible', timeout=30000)
 

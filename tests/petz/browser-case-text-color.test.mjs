@@ -54,19 +54,32 @@ test('resetting dividers restores automatic contrast or the original skin edge',
  assert.equal(colors({divider:null}),defaults);
 });
 
-test('a pet badge keeps its shape and shading when its ink and background change',()=>{
+test('black Case text on white leaves the original pet badge colors and shading intact',()=>{
  const box={field0:0,field4:0,field8:6,fieldc:5},data=new Uint8Array(90);
  const texture={bitDepth:()=>24,origin:()=>({field0:0,field4:0}),rectangle:()=>box,stride:()=>18,lock:()=>data,unlock(){}};
- const base=[11,96,158],fill=[121,32,65],ink=[250,160,30],theme={fill,glyph:ink,edge:fill,shadow:fill};
+ const base=[11,96,158],fill=[255,255,255],ink=[0,0,0],theme={fill,glyph:ink,edge:fill,shadow:fill};
  for(let at=0;at<data.length;at+=3)data.set([...base].reverse(),at);
  data.set([238,188,83],42); // Original rounded corner.
  data.set([103,62,6],45); // Shaded blue from a pressed button.
  data.set([128,64,32],48);
- paintCaseFace(texture,{},box,box,theme,null,false,base,ink);
- assert.deepEqual([...data.slice(39,42)],[65,32,121]);
- assert.deepEqual([...data.slice(42,45)],[65,32,121]);
- assert.deepEqual([...data.slice(45,48)],[65,32,121]);
- assert.deepEqual([...data.slice(48,51)],[15,80,125]);
+ paintCaseFace(texture,{},box,box,theme,null,false,base);
+ assert.deepEqual([...data.slice(39,48)],Array(9).fill(255));
+ assert.deepEqual([...data.slice(48,51)],[128,64,32]);
+});
+
+test('pig and bunny badges use the Case face behind both normal and pressed silhouettes',()=>{
+ const box={field0:0,field4:0,field8:9,fieldc:5},data=new Uint8Array(135),palette=new Uint8Array(1024);
+ const texture={bitDepth:()=>24,origin:()=>({field0:0,field4:0}),rectangle:()=>box,stride:()=>27,lock:()=>data,unlock(){}};
+ const fill=[255,255,255],theme={fill,edge:fill,shadow:fill,glyph:[0,0,0]};
+ for(const [i,index] of [140,224,149,147].entries()){
+  const shade=[190-i*25,96-i*12,45];
+  palette.set(shade,index*4);
+  data.set(shade,63+i*3);
+ }
+ data.set([220,120,235],75);
+ paintCaseFace(texture,{},box,box,theme,null,false,[11,96,158],palette);
+ assert.deepEqual([...data.slice(63,75)],Array(12).fill(255));
+ assert.deepEqual([...data.slice(75,78)],[220,120,235]);
 });
 
 test('the camera samples distinct original skin frames at full resolution for both bitmap orientations',()=>{

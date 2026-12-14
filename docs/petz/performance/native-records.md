@@ -60,6 +60,13 @@ The runtime memory side:
 - `resolvePointer` returns held references first, and the pointer-word path for base allocations uses the
   allocation's DataView. Pointer-token maps are created only when an allocation is first tokenized. The
   pointer-array cache is keyed by number.
+- A temporary reference stored through a fixed base or an aligned byte view uses the allocation-relative
+  offset already computed for the write. A nested write during token creation cannot change that saved offset.
+  Mutable projections and holders freed by a getter still go through the live byte check. The
+  [alignment checks](../../../tests/petz/native-runtime-memory-alignment.test.mjs) cover overlapping views,
+  nested writes and a freed holder. In alternating runs of the [Case workload](../../../tests/petz/benchmark-native-case-world-references.mjs)
+  with a heap link head and a shared service, the median for 4,000 shelf checks went from 10.59 to 9.09 ms
+  and for 4,000 reference cycles from 7.03 to 6.20 ms. These are isolated Node timings.
 
 **Verification**, on copies of the same tree with only these files reverted:
 

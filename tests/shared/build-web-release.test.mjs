@@ -13,6 +13,8 @@ async function fixture(t){
  t.after(async()=>{assert.ok(path.resolve(root).startsWith(path.resolve(os.tmpdir())+path.sep));await fs.rm(root,{recursive:true,force:true});});
  const web=path.join(root,'web');await fs.mkdir(path.join(web,'vendor'),{recursive:true});
  const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/petz/style.css"><script id="game-entry" type="module" src="/petz/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
+ files['browser-file-archive-worker.js']="export const decoder=new URL('../vendor/libarchive.wasm',import.meta.url);";
+ files['vendor/libarchive.wasm']='archive fixture';files['vendor/libarchive.LICENSE']='archive licence';
  files['browser-mod-archive-worker.js']="import {value} from './shared.js';globalThis.fixtureModWorker=value;";
  files['browser-rehome-network-worker.js']="import {value} from './shared.js';globalThis.fixtureRehomeWorker=value;";
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
@@ -23,11 +25,13 @@ async function fixture(t){
 test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
  const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
  const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
- assert.equal(first.release,second.release);assert.equal(first.inputs,10);
+ assert.equal(first.release,second.release);assert.equal(first.inputs,11);
  const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
  assert.equal(hash(bytes),first.release);
  const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');
  assert.ok(manifest.files.some(file=>file.path==='browser-rehome-network-worker.js'));
+ assert.match(await fs.readFile(path.join(directory,'browser-file-archive-worker.js'),'utf8'),/\.\/libarchive\.wasm/);
+ for(const name of ['libarchive.wasm','libarchive.LICENSE'])assert.ok(manifest.files.some(file=>file.path===name));
  assert.deepEqual(await fs.readFile(path.join(directory,'fflate.js')),await fs.readFile(path.join(web,'vendor','fflate.js')));
  for(const file of manifest.files){const data=await fs.readFile(path.join(directory,file.path));assert.equal(data.length,file.size);assert.equal(hash(data),file.sha256);assert.deepEqual(data,await fs.readFile(path.join(b,'releases',second.release,file.path)));}
  assert.match(await fs.readFile(path.join(a,'index.html'),'utf8'),new RegExp('<script id="game-entry" type="module" src="/releases/'+first.release+'/app.js"'));
@@ -50,7 +54,7 @@ test('a web root with Oddballz compiles it into the same release under its own n
  for(const [name,body]of Object.entries(game))await fs.writeFile(path.join(web,'oddballz',name),body);
  const second=await buildWebRelease({webRoot:web,outRoot:both}),directory=path.join(both,'releases',second.release);
  const manifest=JSON.parse(await fs.readFile(path.join(directory,'manifest.json')));
- assert.notEqual(second.release,first.release);assert.equal(second.inputs,first.inputs);assert.equal(second.oddballzInputs,4);assert.deepEqual(second.transformed,['oddballz/app.js']);
+ assert.notEqual(second.release,first.release);assert.equal(second.inputs,first.inputs);assert.equal(second.oddballzInputs,4);assert.deepEqual(second.transformed,['browser-file-archive-worker.js','oddballz/app.js']);
  assert.deepEqual(manifest.entries,{...before.entries,oddballzApp:'oddballz-app.js',oddballzStyle:'oddballz-style.css'});
  const rows=new Map(manifest.files.map(file=>[file.path,file]));
  for(const file of before.files)assert.deepEqual(rows.get(file.path),file,file.path);
@@ -156,6 +160,24 @@ test('nested update factories retain behavior without added function-name proper
  assert.ok(map.sourcesContent.includes(source));assert.equal(map.sourceRoot,'petz-source:///');
 });
 
+test('the File Manager worker loads the decoder from the same release',async t=>{
+ const {root,web}=await fixture(t);
+ for(const file of ['browser-file-archive-worker.js','browser-file-import.js','vendor/libarchive.js','vendor/libarchive.wasm']){
+  const source=file.startsWith('vendor/')?file:'shared/'+file;
+  const url=new URL('../../web/'+source,import.meta.url);
+  // The miniature release fixture keeps shared modules at the web root.
+  if(file==='browser-file-archive-worker.js'){
+   const worker=await fs.readFile(url,'utf8');
+   await fs.writeFile(path.join(web,file),worker.replace('../vendor/libarchive.js','./vendor/libarchive.js'));
+  }else await fs.copyFile(url,path.join(web,file));
+ }
+ const outRoot=path.join(root,'archive');
+ const {release}=await buildWebRelease({webRoot:web,outRoot});
+ const text=await fs.readFile(path.join(outRoot,'releases',release,'browser-file-archive-worker.js'),'utf8');
+ assert.ok(text.includes('./libarchive.wasm'));
+ assert.ok(!text.includes('../vendor/libarchive.wasm'));
+});
+
 test('unknown dynamic module imports fail before publication',async t=>{
  const {root,web}=await fixture(t);await fs.writeFile(path.join(web,'app.js'),"export const load=name=>import(name);");
  await assert.rejects(buildWebRelease({webRoot:web,outRoot:path.join(root,'out')}),/Unresolved source dynamic import/);
@@ -178,7 +200,7 @@ test('build-only transforms resolve crash-store imports and version the optional
  for(const name of names)await fs.writeFile(path.join(web,'browser-native-'+name+'-storage.js'),'export const storage=true;');
  await fs.writeFile(path.join(web,'browser-voice-capture.js'),"export function start(view,context){context.audioWorklet.addModule('/shared/browser-voice-capture-worklet.js');return new view.Worker('/shared/browser-voice-recognizer-worker.js',{type:'module'});}");
  const result=await buildWebRelease({webRoot:web,outRoot:path.join(root,'out')});
- assert.deepEqual(result.transformed,['browser-crash-attachments.js','browser-voice-capture.js']);
+ assert.deepEqual(result.transformed,['browser-crash-attachments.js','browser-file-archive-worker.js','browser-voice-capture.js']);
  assert.match(await fs.readFile(path.join(web,'browser-crash-attachments.js'),'utf8'),/import\(module\)/);
  const app=await fs.readFile(path.join(root,'out','releases',result.release,'app.js'),'utf8');assert.match(app,/new URL\("\.\/browser-voice-recognizer-worker\.js", import\.meta\.url\)/);
  assert.match(app,/addModule\(new URL\("\.\/browser-voice-capture-worklet\.js", import\.meta\.url\)\)/);

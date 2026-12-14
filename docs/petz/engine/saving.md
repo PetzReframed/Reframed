@@ -407,5 +407,6 @@ boundary (locomotion tests and original-source checks cover it).
 
 ## Bugs
 
+- [A pet that failed to load could stop startup](bugs/port/failed-breed-admission.md) (port)
 - [Daily history evicts snapshots without freeing their storage](bugs/original/daily-history-leaks-evicted-snapshots.md) (original game): The daily history drops its oldest snapshot without freeing it.
 - [A history sample in the future blocks that tag](bugs/original/future-history-sample-blocks-its-tag.md) (original game): A history sample moved past the clock blocks new samples of its tag.

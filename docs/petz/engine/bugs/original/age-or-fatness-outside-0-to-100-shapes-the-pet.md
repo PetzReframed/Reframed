@@ -40,7 +40,7 @@ the original's drawing behaves with sizes thousands of times too large or negati
 and drawing code (which stops the game when a number leaves the range its recovered routine handles) copes with
 them, was established by reading. Not run: a pet with a value from 101 to 200 drawn in a browser.
 
-File > Local Files accepts a pet with any 32-bit value in the nine traits, for the Petz 5 layout and for the Petz 3
+File > File Manager accepts a pet with any 32-bit value in the nine traits, for the Petz 5 layout and for the Petz 3
 and Petz 4 layout (whose reader never checked them), and so do the readers of the player's own stored pets
 (`web/petz/browser-rehoming-pet-file.js`, the `ownPet` option). The file is kept as it is. The copy of a pet that is
 given to other players is stored with each trait brought into 0 to 100

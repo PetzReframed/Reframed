@@ -86,7 +86,7 @@ name check below refuses, which is stored as "Unknown".
 
 **A hand-edited pet.** A pet file changed with a hex editor can hold values the game
 reads but never writes; the player's own game accepts them
-([Local Files](../../interface/local-files.md#file--local-files)), and such a pet can be offered like
+([Local Files](../../interface/local-files.md#file--file-manager)), and such a pet can be offered like
 any other. The copy the server stores is repaired, with nothing said in the dialog: a sex
 or spayed byte that is neither 0 nor 1 becomes 1 (the game reads each as "not zero"); a
 saved trait outside 0 to 100 becomes 0 or 100, whichever is nearer; in the two LnZ texts

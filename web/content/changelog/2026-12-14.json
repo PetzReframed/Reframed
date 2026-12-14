@@ -1,0 +1,56 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Sound folders with an action list now play their recordings when assigned to a pet or breed, even if the breed uses different filenames."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed crashes when switching to or from the widescreen Petz 4 Circus."
+    },
+    {
+      "type": "fix",
+      "message": "Pets can play recordings from older WAV-only imports when the folder matches a Base Game sound list."
+    },
+    {
+      "type": "add",
+      "message": "In File Manager > Sounds, click the TXT file above the recordings to read the sound list for an imported or Base Game folder."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed silent previews in File Manager > Sounds > Base Game, including Bunnyz and Pigz recordings."
+    },
+    {
+      "type": "fix",
+      "message": "The Yarn Ball now trails a visible string as it moves, including at the edges of widescreen rooms."
+    },
+    {
+      "type": "fix",
+      "message": "In the Petz 4 Family Room, snow drifts and rain streaks past both window panes without repeating the same pattern on each pane."
+    },
+    {
+      "type": "fix",
+      "message": "Unticking a pet or folder in File Manager now saves the pets and removes them from play. Tick it again to bring them back to the Case without restarting."
+    },
+    {
+      "type": "add",
+      "message": "File Manager can now load Petz 5 pets, breeds, songs, textures and palettes during play. The Music Box updates its song list when you change files."
+    },
+    {
+      "type": "fix",
+      "message": "The desktop loading screen stays centered and fits smaller windows without scrollbars."
+    },
+    {
+      "type": "add",
+      "message": "Set weather and day-night effects for each supported room in the Scene menu. Choose Use Global to follow General Options again."
+    },
+    {
+      "type": "fix",
+      "message": "The game can continue starting up if a saved pet fails to load."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed a crash during an interaction between two pets."
+    }
+  ]
+}

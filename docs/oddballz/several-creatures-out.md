@@ -428,7 +428,7 @@ is added after the installed eggs. A listed copy this game cannot hold stays in 
 its slot taken for new copies. A stored value that is not such a list is not read (named in the console, left as it
 is) and Copy Egg is then refused, so it is never written over.
 
-**Copy and Delete.** File > Local Files > Egg Profiles (the shared window, `local-files-page.js`). **Copy Egg** is
+**Copy and Delete.** File > File Manager > Egg Profiles (the shared window, `local-files-page.js`). **Copy Egg** is
 the game's own button at the toolbar's other end (the shared window's `tool` hook, made with the shared
 `classicPushButton`): it copies the egg chosen in the list, whether the game's own or a copy, and the new egg lies
 in the crate at once while the game runs on. Pressed with no egg chosen it says where to choose one. **Delete** is

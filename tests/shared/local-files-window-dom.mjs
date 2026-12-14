@@ -66,6 +66,7 @@ export function localFilesWindowView(container){
  const rows=()=>all('[data-local-files-row]'),row=name=>rows().find(node=>node.dataset.localFilesRow===name)??null;
  const button=label=>all('button').find(node=>node.getAttribute('role')!=='option'&&node.textContent===label)??null;
  return{overlay,one,all,rows,row,button,
+  openBase(){one('[data-file-directory=base]').click();one('[data-file-directory=base]').click();},
   dialog:()=>overlay()?.children[0]??null,
   folder:id=>all('[data-local-files-folder]').find(node=>node.dataset.localFilesFolder===id)??null,
   names:()=>rows().map(node=>node.dataset.localFilesRow),

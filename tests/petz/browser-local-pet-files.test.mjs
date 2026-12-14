@@ -2,6 +2,9 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {readRehomingPet,readSavedPetBreedPaths,RehomingPetFileError} from '../../web/petz/browser-rehoming-pet-file.js';
 import {identifyLocalPetFile,localPetKind,LOCAL_PET_VERSIONS} from '../../web/petz/browser-local-pet-files.js';
 import {createBrowserLocalFilesPets} from '../../web/petz/browser-local-files-pets.js';
+import {createBrowserNativePetPersistence} from '../../web/petz/browser-native-pet-persistence.js';
+import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
+import {browserHexActorKey,browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {LocalFileError} from '../../web/petz/browser-local-files-types.js';
 import {prepareLocalPetImportFiles} from '../../web/petz/browser-local-pet-upload.js';
@@ -244,10 +247,10 @@ test('Local Files lists only each mounted pet header and downloads the complete 
  const filesystem={...fs,hostServices:{...host,fread(...args){
   const count=host.fread(...args);reads.push(count*args[1]);return count;
  }},fileBytes(path){const bytes=fs.fileBytes(path);reads.push(bytes.length);return bytes;}};
- const pets=createBrowserLocalFilesPets({world:{},filesystem,cheatPets:{remove(){},owned:()=>[]}});
+ const pets=createBrowserLocalFilesPets({world:{nativeContentSwitch:{petOff:file=>file===SECOND+'.pet'}},filesystem,cheatPets:{remove(){},owned:()=>[]}});
  fs.setLastError(123);
  const before=fs.diagnostics();
- assert.deepEqual(pets.list().map(p=>[p.name,p.size]),[[FIRST,entries[1].bytes.length],[SECOND,entries[0].bytes.length]]);
+ assert.deepEqual(pets.list().map(p=>[p.name,p.size,!!p.disabled]),[[FIRST,entries[1].bytes.length,false],[SECOND,entries[0].bytes.length,true]]);
  assert.deepEqual(reads,[0x330,0x330]);
  assert.deepEqual(fs.diagnostics(),before);assert.equal(fs.getLastError(),123);
  const downloaded=pets.read({file:SECOND+'.pet'}).bytes;
@@ -268,6 +271,28 @@ test('Local Files preserves short pet names and propagates deferred and failed r
 });
 const field=(value,size=256)=>{const b=new Uint8Array(size);b.set(enc(value));return b;};
 const row=(id,name,breed,guid,path=`\\Resource\\Catz\\${breed}.cat`)=>{const g=new Uint8Array(16);g[0]=guid;return{field0:id,field2:field(name),field102:field(breed),field202:field(path,260),field310:0,field320:g,field330:field(breed)};};
+test('a folder switch removes roster entries without deleting saves and restores only enabled pets',async()=>{
+ const {createNativeContentSwitch}=await import('../../web/petz/native-content-switch.js');
+ const names=[FIRST,SECOND],files=names.map((name,i)=>({path:ADOPTED+'\\'+name+'.pet',bytes:buildPet({name,guid:i+1})}));
+ const filesystem=createBrowserRuntimeFilesystem({files,directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ const all=names.map((name,i)=>row(3000+i,name,'Calico',i+1));
+ const world={global66aa04:2,global66aa00:all,global66aa10:all.map(()=>({flag5bbb2:0,field5bc10:null}))};
+ const owner=world.nativeContentSwitch=createNativeContentSwitch(world);
+ const roster=rows=>{world.global66aa00=rows;world.global66aa04=rows.length;};
+ const pets=createBrowserLocalFilesPets({world,filesystem,cheatPets:{
+  owned:()=>world.global66aa00.map(r=>({id:r.field0,out:false})),remove(){assert.fail('unexpected deletion');},
+  async unload(ids){roster(world.global66aa00.filter(r=>!ids.includes(r.field0)));return{ok:true};},
+  async rescan(){roster(all.filter((_,i)=>!owner.petOff(names[i]+'.pet')));}
+ }});
+ const keys=pets.list().map(r=>'petz\\'+r.file.toLowerCase());
+ assert.deepEqual(await pets.switchPets(keys),{ok:true});
+ assert.deepEqual(pets.list().map(p=>[p.disabled,p.id]),[[true,null],[true,null]]);
+ assert.deepEqual(await pets.switchPets(keys.slice(0,1)),{ok:true});
+ assert.deepEqual(pets.list().map(p=>p.place),[null,'case']);
+ assert.deepEqual(await pets.switchPets([]),{ok:true});
+ assert.deepEqual(pets.list().map(p=>p.id),[3000,3001]);
+ for(const file of files)assert.deepEqual(filesystem.fileBytes(file.path),file.bytes);
+});
 function gameSide({removed=[],answer=null}={}){
  // Four pet files: the first and the third are this game's pets; the fourth has no roster row.
  const files=[[FIRST+'.pet',buildPet({name:FIRST,guid:1})],[THIRD+'.pet',buildPet({name:THIRD,guid:2})],[FOURTH+'.pet',buildPet({name:FOURTH,guid:9})],[SECOND+'.pet',buildPet({name:SECOND,guid:7})],['notes.txt',enc('x')]];
@@ -283,6 +308,30 @@ test('the folder lists the pet files of Adopted Petz; a file is this game\'s pet
   [FIRST+'.pet',FIRST,'Calico','cat','out',3000,true],[SECOND+'.pet',SECOND,'Calico','cat',null,null,false],[THIRD+'.pet',THIRD,'Siamese','cat','case',3001,false],[FOURTH+'.pet',FOURTH,'Calico','cat',null,null,false]]);
  assert.ok(list.every(p=>p.size>0));
  assert.throws(()=>createBrowserLocalFilesPets({world:{},filesystem:null,cheatPets:{}}),TypeError);
+});
+test('Local Files rendering choices follow the saved identity across a rename and stop at a replacement pet',()=>{
+ const [first,unmatched,third]=gameSide().list();
+ assert.equal(unmatched.hexPetKey,undefined);
+ assert.notEqual(first.hexPetKey,third.hexPetKey);
+ const guid=Uint8Array.of(1,...zeros(15)),native=setupAuthoredSave(authoredCurrentSave(TEST_PETS.femaleCat,{guid}));
+ try{
+  assert.equal(native.read(false),true);
+  const execution={field0:{address:0x5b7e28},field4b64:native.info,field3694:first.id},actor={execution};
+  assert.equal(browserHexActorKey(actor),first.hexPetKey);
+  const renamed=row(4000,FOURTH,first.breed,1);
+  execution.field3694=renamed.field0;
+  assert.equal(browserHexActorKey(actor),browserHexPetKey(renamed.field320));
+  const replacement=row(4000,FOURTH,first.breed,2);
+  native.info.field5bbb4.field1c.set(replacement.field320);
+  assert.equal(browserHexActorKey(actor),third.hexPetKey);
+  execution.flag3e14=1;
+  assert.equal(browserHexActorKey(actor),null,'a host cannot borrow a pet override');
+  execution.flag3e14=0;
+  native.info.field5bbb4.field1c.fill(0);
+  assert.equal(browserHexActorKey(actor),null);
+  assert.equal(browserHexActorKey({execution:{field0:{},field4b64:native.info}}),null);
+  assert.equal(browserHexPetKey(guid.subarray(1)),null);
+ }finally{native.retire();}
 });
 test('Local Files matches a large roster by filename once and distinguishes pets with the same name by GUID',t=>{
  const names=Array.from({length:24},(_,i)=>'Pet'+i);
@@ -335,5 +384,61 @@ test('Delete is the pet removal Cheat Options had: only a pet of this game, its 
  assert.deepEqual(await pets.remove({file:'Nobody.pet'}),{ok:false,code:'missing'});assert.deepEqual(removed,[3000],'nothing else was asked');
  for(const [code,want]of [['window','pet-window'],['newborn','pet-newborn'],['mother','pet-mother'],['missing','busy'],['put-away','pet-put-away'],['failed','pet-delete-failed'],['strange','pet-delete-failed']]){
   const refusing=gameSide({answer:()=>({ok:false,code})});assert.deepEqual(await refusing.remove({file:THIRD+'.pet'}),{ok:false,code:want},code);
+ }
+});
+
+test('pet appearance inherits live defaults, persists overrides and rejects a stale file or a genetic option',()=>{
+ const rows=gameSide().list(),[first,unmatched,third]=rows;
+ let data,blocked=false;
+ const storage={getItem:()=>data,setItem:(_,text)=>{if(blocked)throw Error('storage unavailable');data=text;}};
+ const load=()=>createBrowserHexSettings({storage,palettes:()=>[]});
+ const actor={execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:Uint8Array.of(1,...zeros(15))}}}};
+ const a=load(),key=first.hexPetKey;
+ assert.deepEqual(a.petSnapshot(rows).pets.map(row=>row.name),[first.file,third.file]);
+ const set=(options,file=first.file)=>a.petApply(rows,file,options,key);
+ assert.throws(()=>set({tweakEyelidColors:true}));
+ assert.throws(()=>set({enableTransparency:true},unmatched.file));
+ assert.throws(()=>set({enableTransparency:true},third.file));
+ assert.throws(()=>set({defaultPalette:'../bad'}));
+ set({enableTransparency:true,texturedIrises:false,defaultPalette:''});
+ assert.equal(a.forPet(actor).enableTransparency,true);
+ a.service.apply({...a.options,unlockPalette:true,tweakEyelidColors:true});
+ const b=load();
+ for(const hex of [a,b]){
+  const current=hex.forPet(actor);
+  assert.equal(current.texturedIrises,false);assert.equal(current.petPalette,'');
+  assert.equal(current.unlockPalette,true);assert.equal(current.tweakEyelidColors,true);
+  assert.equal(hex.forPet(null),hex.options);
+ }
+ blocked=true;assert.throws(()=>set({}),/storage unavailable/);
+ assert.equal(a.forPet(actor).enableTransparency,true);
+ blocked=false;set({});
+ assert.equal(a.forPet(actor),a.options);
+ assert.equal(load().forPet(actor).enableTransparency,undefined);
+});
+
+test('old drawing defaults follow existing saved identities only and keep explicit choices and item palettes',async()=>{
+ const [first,,third]=gameSide().list();
+ let data;
+ const storage={getItem:()=>data,setItem:(_,text)=>{data=text;}};
+ const load=()=>createBrowserHexSettings({storage,palettes:()=>['Blue']});
+ data=JSON.stringify({version:1,options:{...load().options,texturedIrises:true,enableTransparency:true,defaultPalette:'Blue'},
+  pets:{[first.hexPetKey]:{texturedIrises:false}},items:{'toyz/ball.toy':'Blue'}});
+ function file(row){
+  const bytes=new Uint8Array(0x330);
+  bytes.set(Buffer.from(row.hexPetKey,'hex'),0x320);
+  return {path:ADOPTED+'\\'+row.file,bytes,stat:{ctime:0,mtime:0}};
+ }
+ const hex=load();
+ const filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',ADOPTED],currentDirectory:'C:\\Petz'});
+ await createBrowserNativePetPersistence({store:{mountFiles:async()=>[file(first)]},filesystem,migrateAppearance:hex.migrateAppearance});
+ const restored=load();
+ restored.migrateAppearance([file(first),file(third)]);
+ for(const settings of [hex,restored]){
+  const {options,pets,items}=settings.petSnapshot([first,third]);
+  assert.equal(options.defaultPalette,'Blue');
+  assert.equal(Object.hasOwn(options,'enableTransparency'),false);
+  assert.deepEqual(pets.map(pet=>pet.options),[{texturedIrises:false,enableTransparency:true},{}]);
+  assert.equal(items['toyz/ball.toy'],'Blue');
  }
 });

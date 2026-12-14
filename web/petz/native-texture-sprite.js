@@ -91,7 +91,7 @@ export function createNativeTextureSprite(world, views) {
     }
     const source = views ?? (drawing ??= createNativeTextureDrawing(world));
     return blitNativeTextureSpritePixels(typeof source.held === "function" ? source.held() : source,
-      sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage,clipPixels);
+      sprite, frame, surface, area, sourcePoint, world?.desktopSpriteCoverage,clipPixels,world?.nativePetPalettes?.spriteTable?world:null);
   }
   // chosen: the selection draw's bounds made for owner shared, passed only
   // when only reads ran since; for the same owner and a frame that is not

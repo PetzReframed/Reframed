@@ -17,6 +17,24 @@ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(m=>m.container==='To
 const ansi=s=>Uint8Array.from(s+'\0',c=>c.charCodeAt(0));
 // rand values whose (r>>2)%100 is each given percentage.
 const draws=list=>{const queue=list.map(p=>p*4);return()=>{if(!queue.length)throw Error('unexpected rand');return queue.shift();};};
+test('a Music Box in the room follows the current song by path across live Songz edits',()=>{
+ const {world,api,box,s}=fixture();
+ let names=['Rock.wav'],scans=0;
+ Object.assign(world,{
+  getNativePetSaveStackBytes:n=>new Uint8Array(n),getCurrentDirectoryA:()=>0,setCurrentDirectoryA:()=>1,
+  findFirstFileA(_pattern,out){scans++;if(!names.length)return -1;out.set(ansi(names[0]),44);return 1;},
+  findNextFileA:()=>0,findClose(){}
+ });
+ s.field3ca8=2;world.localSongRevision=1;
+ api.runClicks(box,()=>{});
+ assert.equal(s.field3cb0,1);assert.equal(s.field3ca8,0);
+ api.runClicks(box,()=>{});assert.equal(scans,1);
+ names=[];world.localSongRevision++;
+ api.runClicks(box,()=>{});
+ assert.equal(s.field3cb0,0);assert.equal(s.flag3c74,0);
+ names=['Blinky.wav'];world.localSongRevision++;
+ api.runClicks(box,()=>{});assert.equal(s.field3cb0,1);
+});
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),events=[],songs=[],sounds=[],groups=[];
  const world={...heap.hostServices,nextUnixTime:()=>123,nextRandom:()=>0,getNativeNullSprite:()=>null,global66acf8:null};

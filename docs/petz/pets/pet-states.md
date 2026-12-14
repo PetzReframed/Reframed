@@ -842,6 +842,7 @@ natural sleep-together interaction still requires original-resource evidence.
 
 ## Bugs
 
+- [An interaction between pets could stop the game](bugs/port/peer-action-reset.md) (port)
 - [Throwing a pet reads garbage first](bugs/original/throwing-a-pet-reads-garbage-first.md) (original game): State 65 reads an uninitialized floor point before its first script.
 - [A catch attachment stopped the game at an unimplemented hook](bugs/port/pickup-attachment-stopped-at-an-unimplemented-hook.md) (port): The attachment test asked an unimplemented hook for a pet target's state.
 - [A thrown pet with the Case in its room stopped the game](bugs/port/thrown-pet-near-the-case-stopped-the-game.md) (port): The Case z-sort did not route +21c for a pet in state 65.

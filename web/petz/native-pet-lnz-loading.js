@@ -1,4 +1,6 @@
 import { createNativeLnzLoading } from "./native-lnz-loading.js";
+import { createNativeLnzSections } from "./native-lnz-sections.js";
+import { PALETTE_FILE_LIMITS, paletteFileName, PaletteFileError } from "../shared/browser-palette-file.js";
 import { createNativeResourceLibrary } from "./native-resource-library.js";
 import { createNativePetLnzLibraries } from "./native-pet-lnz-libraries.js";
 import { createNativePetLnzGeometry } from "./native-pet-lnz-geometry.js";
@@ -172,6 +174,18 @@ export function createNativePetLnzLoading(actor, world) {
     loadMember(juvenile, littleName, juvenileReference, getSeed(adult));
     root.field5a75c = getSeed(adult);
   }
+  // A saved adult LnZ can override its breed's palette. Look up the parsed row
+  // without changing the section cursor or retaining a pointer into the pet.
+  function savedPalette(adult) {
+    if (!adult.field8b4) return null;
+    const section = createNativeLnzSections(world).find(adult.field8b0.field17c, nameBytes("[Palette]"));
+    if (!section || !section.field8) return null;
+    const row = section.field4[0], end = row.indexOf(0);
+    if (end < 1 || end > PALETTE_FILE_LIMITS.name + 1) return null;
+    const name = String.fromCharCode(...row.subarray(0, end)).trim();
+    try { return paletteFileName(name + ".bmp"); }
+    catch (error) { if (error instanceof PaletteFileError) return null; throw error; }
+  }
   function load(name) {
     const shell = record(call("getScriptCallbackGlobals"), "shell");
     let index = -1;
@@ -182,6 +196,7 @@ export function createNativePetLnzLoading(actor, world) {
     const seed = index < 0 ? dword(visitor ? info().field4c : state().field3e10)
       : dword(record(record(call("getPetLnzBreedRecords")?.[index], "breed seed record").fieldc, "breed data").field4c);
     loadAggregate(aggregate(), name, seed);
+    world.nativePetPalettes?.setPetPalette(actor, savedPalette(aggregate().field1e274));
     let valid = 1;
     if (index >= 0 || visitor) {
       const descriptor = visitor || record(record(call("getReservedAlpoInitializationIds"), "breed registry").entries?.[index], "breed entry");

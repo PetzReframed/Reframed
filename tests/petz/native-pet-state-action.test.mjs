@@ -149,6 +149,33 @@ function peerFixture(answers){
  f.world.callNativePetManagerVirtual=(manager,slot,...args)=>{calls.push(['own manager',slot,...args]);};
  return{...f,peer,toy,calls};
 }
+test('State1 event18 only resets a pet target in State1 and queues action 0x1fe',()=>{
+ for(const [pet,state,reset] of [[1,1,true],[256,1,false],[1,2,false]]){
+  const f=peerFixture({0x26c:pet});f.s.field3068=1<<18;f.peer.stateMachine.field4=state;
+  f.api.execute(f.actor,0,0);
+  const expected=[['pet',0x26c,'peer']];
+  if(reset)expected.push(['peer',0x84,2,5],['peer',0xbc],['peer',0x8b8,0x1fe]);
+  assert.deepEqual(f.calls,expected);assert.equal(f.heap.stackDiagnostics().frames,0);
+ }
+});
+test('State1 event18 routes the live target through pet detection, stack reset and action mapping',()=>{
+ const f=peerFixture({}),calls=[];
+ f.peer.execution.field0={address:0x5b92d8};f.peer.stateMachine.field4=1;
+ // Supply only viewport and playback. The frame event uses the actual action dispatcher.
+ f.world.invokeNativePetActionStateVirtual=(_actor,_table,slot,out)=>{
+  if(slot===0x4e8)return;
+  assert.equal(slot,0x4a0);delete f.world.invokeNativePetActionStateVirtual;
+  f.s.field3068=1<<18;out.field0=0;return 0;
+ };
+ f.world.resetStack=(target,...args)=>{assert.equal(target,f.peer);calls.push(['reset',...args]);};
+ f.world.invokeNativePetActionMappingVirtual=(target,_table,slot,...args)=>{
+  assert.equal(target,f.peer);assert.equal(target.execution.flag3015,1);
+  calls.push([slot,...args]);return 123;
+ };
+ f.api.execute(f.actor,0,0);
+ assert.deepEqual(calls,[['reset',2,5],[0x8bc,0x1fe],[0xac,123,-1,0]]);
+ assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 test('State1 event6 on a newborn peer resets it and pushes user action 0x20, then later events still run',()=>{
  const f=peerFixture({0x10:1,0x47c:1,0x18c:12});
  f.api.execute(f.actor,0,0);

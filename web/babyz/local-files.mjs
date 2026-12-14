@@ -1,5 +1,5 @@
-// Local Files on the house page (babyz/photos-and-baby-book.md#local-files): a Local Files button beside the Picture
-// Gallery and Baby Book buttons opens the Local Files window of Petz 5 and Oddballz
+// File Manager on the house page (babyz/photos-and-baby-book.md#local-files): a File Manager button beside the Picture
+// Gallery and Baby Book buttons opens the File Manager window of Petz 5 and Oddballz
 // (../shared/browser-local-files-window.js) with Babyz's folders. The forms of the files are local-files-plan.mjs's.
 // - Photos: the Picture Gallery's photos. Upload... takes Windows bitmaps, each kept in the gallery as it came under
 //   its own name; a name the gallery holds with another picture is asked about (Replace / Skip). Download gives an
@@ -62,7 +62,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
   const opener = doc.createElement("button");
   opener.type = "button";
   opener.id = IDS.open;
-  opener.textContent = "Local Files";
+  opener.textContent = "File Manager";
   beside.after(opener);
   // The window's layer covers the page without taking its presses; the window itself takes them.
   const layer = doc.createElement("div");
@@ -269,9 +269,9 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       return;
     }
     if (loading) return;
-    loading = Promise.all([load("browser-local-files-window.js"), load("browser-i18n.js")]).then(
-      ([{createLocalFilesWindow}, {createBrowserI18n}]) => {
-        panel = createLocalFilesWindow({container: layer,
+    loading = Promise.all([load("browser-local-files-window.js"), load("browser-i18n.js"), load("browser-file-manager-folders.js")]).then(
+      ([{createLocalFilesWindow}, {createBrowserI18n}, {createFileManagerFolders}]) => {
+        panel = createLocalFilesWindow({container: layer, tree: createFileManagerFolders({storage, game: "babyz"}),
           folders: [{id: PHOTOS, accepts: true}, ...books ? [{id: BOOKS, accepts: true}] : []],
           bounds: {fileBytes: PHOTO_BYTES, nameLength: PHOTO_NAME_LIMIT}, openStore: async () => ({close() {}}),
           download: ({name, bytes}) => download(new File([bytes], name)), reload: false, refusal, session,
@@ -280,7 +280,7 @@ export function bindBabyzLocalFiles(doc, {storage, indexedDB, load = loadShared,
       },
       error => {
         loading = null;
-        say("Local Files could not be opened: " + error.message);
+        say("File Manager could not be opened: " + error.message);
       });
   });
   return {opener};

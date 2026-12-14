@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {initializeNativeGenomePhenotypeTables,NATIVE_GENOME_PALETTE_CANDIDATES} from './native-genome-phenotypes.js';
+import {initializeNativeGenomePhenotypeTables,nativeGenomePaletteCandidates} from './native-genome-phenotypes.js';
 import {createNativeLnzAddedBalls} from './native-lnz-added-balls.js';
 import {createNativeLnzLoading} from './native-lnz-loading.js';
 import {createNativeLnzFurFinish} from './native-lnz-fur-finish.js';
@@ -24,7 +24,7 @@ const tables=initializeNativeGenomePhenotypeTables(new Uint8Array(0x74)),tongue=
 // Unhandled slots remain explicit dependencies.
 export function createNativePhenotypeMixHelpers(world){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`Native phenotype mix helpers require ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`Native phenotype mix helpers require synchronous ${n}.`);return r;},nil=p=>p===null||p===0,key=o=>'field'+o.toString(16),read=(p,o)=>{const h=nativeRuntimeMemoryFor(p),b=h?h.bytes(p,o,4):p.subarray(o,o+4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);};
- function getInt(selector,index){const value=selector[key(Math.imul(index,4))];if(index===12||index===13){const list=NATIVE_GENOME_PALETTE_CANDIDATES[index-12];if(value<0||value>=list.length)throw Error('Native phenotype palette index exceeds source table.');return list[value];}if(index>=14&&index<=18)return read(world.nativeGenomePhenotypeTables??tables,Math.imul(value,4));return value;}
+ function getInt(selector,index){const value=selector[key(Math.imul(index,4))];if(index===12||index===13){const list=nativeGenomePaletteCandidates(world,index);if(value<0||value>=list.length)throw Error('Native phenotype palette index exceeds source table.');return list[value];}if(index>=14&&index<=18)return read(world.nativeGenomePhenotypeTables??tables,Math.imul(value,4));return value;}
  function initFromBase(receiver,source){const destination=receiver.field15110,input=source.field15110;for(let i=0;i<10;i++){for(let j=0;j<14;j++)destination[i*14+j]=input[i*14+j];destination[i*14+12]=-1;destination[i*14+7]=-1;}}
  function setValid(lnz){const count=lnz.fieldc;createNativeLnzAddedBalls(world).copy(lnz,0,count);createNativeLnzLoading(world).availableGroups(lnz);const source=lnz.fieldd7d4,destination=lnz.fielddfd4;for(let i=0;i<512;i++)destination[i]=source[i];const fur=lnz.field3214;lnz.field4=1;if(!nil(fur))createNativeLnzFurFinish(world).finish(fur);}
  function invoke(receiver,table,slot,...args){if(world.invokeNativePhenotypeMixHelperVirtual!==undefined)return call('invokeNativePhenotypeMixHelperVirtual',receiver,table,slot,...args);const address=table?.address??table;if(address===0x5aa4a0&&slot===4)return createNativePhenotypeBaseOffset(world).invoke(receiver,table,slot,...args);if(address!==0x5aa99c)return call('invokeUnknownNativePhenotypeMixVirtual',receiver,table,slot,...args);

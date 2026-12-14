@@ -578,7 +578,7 @@ the shorter, scrolled window.
 default, `--runtime main` pins the main thread) drags the size grip of
 windows with the mouse at 1200 by 900 pixels ([resizing a
 window](../../interface/page-and-windows.md#resizing-a-window-by-its-grip)):
-Keybind, Behavior and Debug Options, Tools > Breed..., File > Local Files...,
+Keybind, Behavior and Debug Options, Tools > Breed..., File > File Manager...,
 the Help viewer's topic window and Help > Report a Bug.... Dragged 120 pixels
 right and 90 down, a window must grow by that much (as far as its area lets
 it) with its top-left corner in place, its shown growing lists taller by what
@@ -687,7 +687,7 @@ tests cover native menu-loop exit messages and listener cleanup.
 ## Select Skinz
 
 `tests/petz/check_browser_native_import_skin.py` chooses the Case's skin where the game
-now offers it, in File > Local Files... (Skinz), with public pointer input in an
+now offers it, in File > File Manager... (Skinz), with public pointer input in an
 isolated profile, and then repeats the former steps through File > Select Skinz...
 on a second server whose deployment hides Local Files (the one case in which that
 row remains). Worker and main-thread runs pass. First pass: the File

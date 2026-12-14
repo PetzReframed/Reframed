@@ -3,8 +3,8 @@
 The production page with touch (Chromium emulation: has_touch and CDP touch events, no physical device), with scroll
 bars drawn as a desktop browser draws them (they take room; a phone's overlay scroll bars do not). At 844x390 (the
 touch bar's column beside the game) and 390x844 (the bar below it):
-- the Licence window (Help > Licence..., beside the native workspace over the game area), Local Files (File > Local
-  Files..., in the workspace, reflowed by the phone layout) and a Rehome a Pet list (browser-rehoming.js in the
+- the Licence window (Help > Licence..., beside the native workspace over the game area), File Manager (File > File
+  Manager..., in the workspace, reflowed by the phone layout) and a Rehome a Pet list (browser-rehoming.js in the
   workspace; its rows are twelve made-up pets, since the list box and its phone layout are what is checked): a
   finger swiped up over the list scrolls the box that holds it, and so does the wheel over it;
 - the page itself never scrolls, and the phone layout is not arranged again while nothing changes (the page's own
@@ -59,7 +59,7 @@ REHOMING="""async()=>{const [{createBrowserRehoming},{createBrowserI18n}]=await 
  const pets=Array.from({length:12},(_,i)=>({id:'panel-scroll-'+i,name:'Pet '+(i+1),breed:'Calico',reason:null})),live={snapshot:async()=>({available:true,pets}),file:async()=>null,describe:async()=>({rows:[['Breed:','Calico']]})};
  window.panelScrollRehoming??=createBrowserRehoming({container:document.querySelector('[aria-label="Petz game"]'),runtime:()=>live,uiConfiguration:{},i18n:createBrowserI18n(),fetch:()=>Promise.reject(Error('offline'))});
  await window.panelScrollRehoming.open('rehome');}"""
-# Each window's scroll boxes: name -> element whose scroll box is swiped and wheeled. Local Files shows the Catz folder
+# Each window's scroll boxes: name -> element whose scroll box is swiped and wheeled. File Manager shows the Catz folder
 # (the game's own breeds, enough rows to scroll) and has the phone layout's panel body as well, when that can scroll.
 WINDOWS={
  'licence':{'overlay':'[data-licence]','boxes':{'list':'[data-licence] [data-port-about-list]'}},
@@ -86,10 +86,11 @@ def open_window(page,name):
   page.locator('[role=menubar] [data-ui-control="menu.help"]:visible').click();page.locator('[role=menubar] [data-ui-command="61311"]:visible').click()
   page.locator('[data-licence] [data-port-about=licence]').wait_for(state='visible',timeout=30000)
  elif name=='local files':
-  page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.get_by_role('menuitem',name='Local Files...',exact=True).click()
+  page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.get_by_role('menuitem',name='File Manager...',exact=True).click()
   page.locator(WINDOWS[name]['overlay']).wait_for(state='visible',timeout=30000)
   page.wait_for_function("()=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]'),d=l?.closest('[role=dialog]');return l&&!l.textContent.includes('Reading')&&d.getAttribute('aria-busy')!=='true';}",timeout=30000)
   page.locator('[data-browser-options=local-files] [data-local-files-folder=catz]').click()
+  page.locator('[data-browser-options=local-files] [data-file-directory=base]').dblclick()
   page.wait_for_function("()=>document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]').length>=6",timeout=30000)
  else:
   page.evaluate(REHOMING);page.locator(WINDOWS[name]['boxes']['list']+' [role=option]').first.wait_for(state='visible',timeout=30000)

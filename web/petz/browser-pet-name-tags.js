@@ -2,7 +2,7 @@
 // pets"; off by default) and the Petz Photo dialog's Name tags box: the game's side, where the Application runs (the
 // page or its worker). The tags themselves are drawn by shared/browser-name-tags.js, on the page.
 // Presentation only and read-only: nothing here writes native memory, draws on a game surface or draws a random
-// number; with the option off and the photo box unticked the game has no world.nativePetNameTags and none of this runs.
+// number. With both boxes off only the gallery reads names, once per photo.
 // - head(): every Ballz draw (native-ballz-drawing.js 459140) into the room's picture tells where it drew the pet's
 //   head: the largest ball of the [Head Balls] body area (XBallzDataBase +74 = 8), whose centre on the surface is
 //   bounds - frame origin + point and whose radius is the frame's +144 word, as the draw itself places every ball.
@@ -184,16 +184,19 @@ export function createBrowserPetNameTags(world,{surface,pets,client,canvas,overl
  // touches it. room(): how far the photo's top must move up so each of them has a tag's room above its head (a pet
  // whose head is not known yet counts as reaching its rectangle's top). tags(): their tags in the photo's pixels,
  // corner being the photo's top left in the room.
- function photoPets(area){
+ function photoPets(area,drawn=null,fresh=false){
   const out=[];
   for(const actor of roster()){
+   if(drawn&&!drawn.has(actor))continue;
    const s=actor.execution;
    if(!(s.field140<area.field8&&area.field0<s.field148&&s.field144<area.fieldc&&area.field4<s.field14c))continue;
+   if(fresh)names.delete(actor);
    const name=nameOf(actor);if(name)out.push({name,at:headOf(actor)});
   }
   return out;
  }
  const photo=Object.freeze({
+  names(area,drawn){return [...new Set(photoPets(area,drawn,true).map(pet=>pet.name))].join(' & ');},
   room(area){let room=0;for(const pet of photoPets(area))room=Math.max(room,pet.at?BROWSER_NAME_TAG_ROOM-(pet.at.y-area.field4):BROWSER_NAME_TAG_ROOM);return Math.min(BROWSER_NAME_TAG_ROOM,room)|0;},
   tags(area,corner){return photoPets(area).filter(pet=>pet.at).map(pet=>({name:pet.name,x:pet.at.x-corner.x,y:pet.at.y-corner.y}));},
   stamp:(dib,tags)=>stampBrowserPhotoNameTags(dib,tags),

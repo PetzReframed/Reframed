@@ -7,7 +7,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 | Page | Contents |
 | --- | --- |
 | [Backup and restore](backup-and-restore.md) | Backup contents, how the game restores them, the choice of making files for an original game instead, and when it reminds players to save a backup. |
-| [File > Local Files](local-files.md) | Files players import and files the game saves. |
+| [File > File Manager](local-files.md) | Files players import and files the game saves. |
 | [The Music Box Jukebox](music-box-jukebox.md) | Playback controls, track selection and limits of the Music Box Jukebox. |
 | [The page around the game and its windows](page-and-windows.md) | The browser page, shared window controls and how the port draws game dialogs. |
 | [File > Picture Gallery](picture-gallery.md) | How both games display pictures saved in the current browser. |
@@ -18,6 +18,11 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 
 | Bug | Summary |
 | --- | --- |
+| [Base Game sound previews could be silent](bugs/port/sound-previews.md) | The browser received an object instead of WAV bytes. |
+| [A pet with a WAV-only folder could be silent](bugs/port/missing-sound-list.md) | The pet needed a sound list before it could play any recordings. |
+| [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md) | A breed could use different filenames for the same actions. |
+| [Room sounds could stop the game](bugs/port/custom-sounds-on-room-objects.md) | Custom pet sound lookup could read outside a room object's storage. |
+| [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md) | File Manager replaced the folder button between clicks. |
 | [A Repeat mode change reached only one of two Music Boxes](bugs/port/repeat-mode-reached-only-one-music-box.md) | Only the box whose window was open followed a Repeat change. |
 | [A browser too old for the game's scripts showed the loading line for ever](bugs/port/old-browser-showed-the-loading-line-for-ever.md) | Browsers that could not run the game scripts continued to show the loading message. |
 | [Error reports hid the browser's version numbers](bugs/port/error-reports-hid-the-browser-version.md) | Error reports replaced version numbers in the browser’s user agent with `[path]`. |

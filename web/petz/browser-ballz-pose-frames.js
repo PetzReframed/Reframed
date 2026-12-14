@@ -310,7 +310,8 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const count=(ballz.field150+ballz.field10c0)|0,points=frame.field544;
   if(count<=0||count>MAX_BALLS||!points)return;
   const surfaceBefore=heap.bytes(destination).slice(),m=mapping(destination,surfaceBefore);if(!m)return;
-  const away=remote?.wants(actor,ballz)===true;
+  // The replica has one palette. Repaint multi-palette outfits with the local pose renderer.
+  const away=!world.nativePetPalettes?.parts&&remote?.wants(actor,ballz)===true;
   const frameSource=frame.bytes,privateFrame=away?reportsWorkerCopies&&privateWorkerSlice(frameSource):ordinarySlice(frameSource),frameCopy=frameSource.slice(0,FRAME_BYTES);
   const privatePoints=privateFrame&&(away?privateWorkerSlice(points):ordinarySlice(points)),pointCopy=points.slice(0,count*POINT_BYTES);
   const stateSource=heap.bytes(state),privateState=!away&&privatePoints&&ordinarySlice(stateSource),stateCopy=stateSource.slice(0,STATE_BYTES);

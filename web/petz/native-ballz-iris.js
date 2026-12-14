@@ -1,5 +1,6 @@
 import {nativeRuntimeMemoryFor,nativeByteDataView} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeBallzPen} from './native-ballz-pen.js';
 import {createNativeSurfaceCircle} from './native-surface-circle.js';
 import {NATIVE_HEAD_FLAGS} from './native-base-ball-sizes.js';
 import {rotateNativeAddedOffsetInPlace,rotateHeadPointInPlace,rotateNativeActorPointInPlace} from '../shared/texture-orientation.js';
@@ -13,7 +14,7 @@ export function createNativeBallzIris(world){
  const data=p=>{const h=nativeRuntimeMemoryFor(p);if(!h)fail('shared storage');const b=h.bytes(p);return b instanceof Uint8Array?nativeByteDataView(b):new DataView(b.buffer,b.byteOffset,b.length);};
  const i=(p,o)=>data(p).getInt32(o,true),w=(p,o)=>data(p).getInt16(o,true);
  // The surface circle module keeps no state of its own, so one serves every call.
- let surfaceCircle;
+ let surfaceCircle,irisPen;
  const circle=(surface,pen)=>{if(world.drawNativeSurfaceCircle467500===undefined)return (surfaceCircle??=createNativeSurfaceCircle(world)).draw(surface,pen);const r=world.drawNativeSurfaceCircle467500(surface,pen);if(r?.then)fail('synchronous circle');return r;};
  function basis(ballz,state,frame,index,vector){
   const p=data(frame.field544),at=index*10;
@@ -36,6 +37,13 @@ export function createNativeBallzIris(world){
   for(let o=0x20;o<=0x2c;o+=4)pen['field'+o.toString(16)]=0;pen.field30=null;pen.field34=0;pen.field38=0;pen.field3c=null;
   const irisRadius=w(frame,0x144+iris*2),place=(x,y)=>{pen.field20=(point.field0+x-irisRadius)|0;pen.field24=(point.field4+y-irisRadius)|0;pen.field28=(point.field0+x+irisRadius)|0;pen.field2c=(point.field4+y+irisRadius)|0;};place(dx,dy);
   model=ballz.field184;pen.field1c=i(model,0xefd4+iris*4);pen.field4=i(model,0xd7d4+iris*4);pen.field8=i(model,0xe7d4+iris*4);pen.fieldc=i(model,0x1ca70+iris*4);pen.field3c=parent;
+  const textured=(world.nativeHexForPet?.(actor)??world.nativeHexOptions)?.texturedIrises;
+  if(textured){
+   // The iris has its own ball number, texture and orientation. The lid
+   // reuses this record but must never inherit the iris texture.
+   if(world.prepareNativeBallzPen458740)world.prepareNativeBallzPen458740(actor,ballz,pen,state,frame,iris);
+   else (irisPen??=createNativeBallzPen(world)).prepare(actor,ballz,pen,state,frame,iris);
+  }
   if(closure===0){circle(destination,pen);heap.releaseStackStorage(stack);return;}
   const otherEye=[0,0,0];
   const average=vector=>{
@@ -68,6 +76,7 @@ export function createNativeBallzIris(world){
   const height=Math.trunc(Math.imul((i(parent,0x2c)-i(parent,0x24))|0,closure)/100),radians=rotation*(world.global6631a8??0.02454369260617026),sine=Math.sin(radians),negativeCosine=-Math.cos(radians),shift=-(height-radius+dy*negativeCosine+dx*sine);
   if(shift<0)place((dx+round(shift*sine))|0,(dy+round(shift*negativeCosine))|0);
   circle(destination,pen);
+  if(textured){pen.field10=null;pen.field14=0;pen.flag18=0;pen.field30=null;}
   pen.field20=i(parent,0x20);pen.field28=i(parent,0x28);pen.field24=i(parent,0x24);pen.field2c=i(parent,0x2c);pen.field4=i(ballz.field184,0x35c0);pen.fieldc=0;pen.field3c=null;pen.field38=height;pen.field8=244;pen.field1c=-4;pen.field34=rotation;
   circle(destination,pen);heap.releaseStackStorage(stack);
  }

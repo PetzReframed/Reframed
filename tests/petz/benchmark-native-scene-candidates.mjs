@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeActorStorage, createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
@@ -23,7 +23,7 @@ const absoluteImports = source.replace(/(\bfrom\s*['"])(\.[^'"]+)(['"])/g,
 const before = (await import('data:text/javascript;base64,' + Buffer.from(absoluteImports).toString('base64'))).createNativeSceneCandidateQuery;
 const breeds = await Promise.all(NATIVE_BREED_STARTUP_EVIDENCE.slice(0, 2).map(row => authoredChildBinding(row)));
 
-function fixture(pets, footprints, toys) {
+function fixture(pets, footprints, toys, collect = false) {
   const heap = createNativeRuntimeMemory({allocateBytes:size => new Uint8Array(size)});
   const world = {...heap.hostServices};
   function record(size, pointer, bytes = []) {
@@ -42,27 +42,43 @@ function fixture(pets, footprints, toys) {
   scene.field114 = tables.length;
   scene.field110 = world.allocateNativePetConstruction(tables.length * 4);
   for (const [i, table] of tables.entries()) {
-    const execution = record(0x1cc, 0, [0x1c8]);
-    execution.field0 = table;
-    execution.flag1c8 = 0;
-    heap.writePointer(scene.field110, i * 4, {execution});
+    const actor = collect && i > 0 && i <= pets
+      ? createNativeActorStorage(heap, world.allocateNativePetConstruction(0x4be4), 'pet')
+      : {execution:record(0x1cc, 0, [0x1c8])};
+    actor.execution.field0 = table;
+    actor.execution.flag1c8 = 0;
+    heap.writePointer(scene.field110, i * 4, actor);
   }
-  return {scene, filter, before:before(world), after:createNativeSceneCandidateQuery(world)};
+  return {scene, filter, output:collect ? record(12, 0) : null, heap, world, before:before(world), after:createNativeSceneCandidateQuery(world)};
 }
 
-for (const [pets, footprints, toys] of [[2, 0, 0], [8, 12, 0], [8, 12, 20]]) {
-  const f = fixture(pets, footprints, toys);
+// --collect measures the ordered list used by social awareness, including
+// allocation and release of a fresh result, instead of just counting matches.
+const collect = process.argv.includes('--collect');
+const cases = collect ? [2, 10, 20, 50, 80].map(n => [n, 12, 0]) : [[2, 0, 0], [8, 12, 0], [8, 12, 20]];
+for (const [pets, footprints, toys] of cases) {
+  const f = fixture(pets, footprints, toys, collect);
+  function query(api, check) {
+    const {output, world, heap, scene, filter} = f;
+    output.field0 = world.allocateNativePetConstruction(1);
+    output.field4 = output.field8 = 0;
+    const count = api.query(scene, output, filter);
+    if (check) for (let i = 0; i < pets; i++)
+      assert.ok(heap.readPointer(output.field0, 4 * i) === heap.readPointer(scene.field110, 4 * (i + 1)));
+    world.freeNativePetConstruction(output.field0);
+    return count;
+  }
   function measure(api, iterations) {
     let total = 0;
     const start = performance.now();
-    for (let i = 0; i < iterations; i++) total += api.count(f.scene, f.filter);
+    for (let i = 0; i < iterations; i++) total += collect ? query(api, i === 0) : api.count(f.scene, f.filter);
     const elapsed = performance.now() - start;
     assert.equal(total, pets * iterations);
     return elapsed;
   }
   measure(f.before, 100);
   measure(f.after, 100);
-  const iterations = 1500;
+  const iterations = collect ? Math.ceil(9000 / (pets + footprints)) : 1500;
   const rounds = [];
   for (let i = 0; i < 6; i++) {
     const times = {};

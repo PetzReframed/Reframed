@@ -41,3 +41,12 @@ test('normal case retirement preserves dead temporary storage while unlinking ne
  assert.equal(f.head.field4,f.head);assert.equal(f.head.field8,f.head);
  assert.equal(saved.field4,f.head);assert.equal(saved.field8,f.head);assert.equal(saved.field0.address,0x5b1524);
 });
+
+test('one dispatcher follows changing actors, target bounds and null targets',()=>{
+ const api=createNativePetRelativePoint({global66ab54:null}),actor=pet(),target=pet(-30,50);
+ assert.deepEqual(api.getPettingRelativePoint(actor,target),{x:-30,y:50});
+ target.execution.field140=70;target.execution.field148=80;
+ assert.deepEqual(api.getPettingRelativePoint(actor,target),{x:75,y:50});
+ assert.deepEqual(api.getPettingRelativePoint(target,actor),{x:10,y:20});
+ assert.deepEqual(api.getPettingRelativePoint(target,null),{x:75,y:50});
+});

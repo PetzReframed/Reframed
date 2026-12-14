@@ -96,7 +96,9 @@ test('reset all removes the kept Voice Commands Engine and its option; room/sett
   assert.deepEqual(deleted,gone?['petz-voice-engine-v1']:[]);assert.equal(f.values.has('petz-port.voice'),!gone);
  }
  // A browser without Cache Storage resets as before.
- const f=fixture();assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
+ const f=fixture();f.values.set('petz-port.file-manager-folders','folders');
+ assert.equal(await resetBrowserGame({...f,scope:'all',indexedDB,cacheStorage:null,close:async()=>true,reload(){}}),true);
+ assert.equal(f.values.has('petz-port.file-manager-folders'),false);
 });
 test('desktop reset retains custom scenes and imports, and refuses a concurrent pet edit',async()=>{
  const indexedDB={open(){const request={transaction:{abort(){queueMicrotask(()=>request.onerror());}}};
@@ -118,4 +120,13 @@ test('desktop reset retains custom scenes and imports, and refuses a concurrent 
  calls.length=0;conflict=false;await run('all');
  assert.deepEqual(calls,[...files.slice(0,5).map(row=>'/__desktop/resources/'+row.folder+'/Sam.pet'),'/__desktop/voice']);
  assert.equal(reloads,2);
+});
+
+test('a settings reset clears sound overrides and keeps the file organization',async()=>{
+ const f=fixture();
+ f.values.set('petz-port.file-manager-folders','folders');
+ f.values.set('petz-port.pet-sounds','assignments');
+ await resetBrowserGame({...f,close:async()=>true,reload(){}});
+ assert.equal(f.values.has('petz-port.pet-sounds'),false);
+ assert.equal(f.values.get('petz-port.file-manager-folders'),'folders');
 });

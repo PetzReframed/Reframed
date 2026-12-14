@@ -22,23 +22,57 @@ test('Weather paint and RunUpdate honor the real enable byte without touching di
  const {actor,api,heap}=fixture('weather');api.invoke(actor,actor.execution.field0,0x74);api.invokeHost(actor,actor.execution.field3430.field0,8);assert.equal(heap.stackDiagnostics().frames,0);
 });
 test('restored Family Room weather draws only inside the current sash and the dirty rectangle',()=>{
- const {world,actor,api}=fixture('weather'),s=actor.execution,frames=new Uint8Array(24),descriptor=new DataView(frames.buffer);
- descriptor.setInt16(0,859,true);descriptor.setInt16(2,58,true);
- descriptor.setUint16(8,138,true);descriptor.setUint16(10,165,true);
- const strip={field112:0,fieldc:1,field148:{field88:1,field84:[{field14:0,field1c:1,field18:frames}]}};
- const sash={flag3c60:0},draws=[];
+ const {world,actor,api}=fixture('weather'),s=actor.execution;
+ const sash={flag3c60:0},shell={field368:0};
  world.global66a820={fieldc70:{execution:sash}};world.restoredFamilyRoom=true;
- s.flag3c60=1;s.field3c24=strip;
- world.drawNativeBitmap=(_strip,_frame,_port,placed,clip)=>draws.push([placed.field4,clip.field0,clip.field4,clip.field8,clip.fieldc]);
- const paint=clip=>api.invoke(actor,s.field0,0x74,clip,clip,{},0);
- paint({field0:840,field4:0,field8:1050,fieldc:240});
- assert.deepEqual(draws,[[57,890,57,1024,122],[70,890,143,1024,208]]);
- sash.flag3c60=1;draws.length=0;
- paint({field0:935,field4:108,field8:1001,fieldc:224});
- assert.deepEqual(draws,[[65,935,108,1001,128],[78,935,145,1001,216]]);
- draws.length=0;
- paint({field0:935,field4:130,field8:1001,fieldc:140});
- assert.deepEqual(draws,[]);
+ world.getShlGlobals=()=>shell;
+ s.flag3c60=1;s.field3c24={};
+ const rect=(field0,field4,field8,fieldc)=>({field0,field4,field8,fieldc});
+ const full=rect(840,0,1060,240);
+ for(const wide of [false,true]){
+  const x0=wide?882:890,x1=wide?963:1024,origin=wide?448:0,width=1024+origin*2;
+  const pixels=new Uint8Array(width*240*3),port={};
+  world.wideFamilyWindowActive=()=>wide;
+  world.getNativeTextureRectangle=()=>rect(0,0,width,240);
+  world.getNativeTextureOrigin=()=>({field0:origin,field4:0});
+  world.getNativeTextureStride=()=>width*3;
+  world.lockNativeTexturePixels=()=>pixels;
+  world.unlockNativeTexturePixels=()=>{};
+  const paint=clip=>api.invoke(actor,s.field0,0x74,clip,clip,port,0);
+  let snow;
+  for(const open of [0,1])for(const kind of ['Snow','Rain']){
+   sash.flag3c60=open;s.flag3c61=kind.charCodeAt(0);s.flag3c81=1;
+   pixels.fill(0);shell.field368=36;paint(full);
+   const initial=pixels.slice();
+   if(kind==='Snow')snow=initial;
+   else assert.ok(initial.some((v,i)=>v!==snow[i]),'rain and snow have different shapes');
+   pixels.fill(0);paint(rect(840,0,933,240));paint(rect(933,0,1060,240));
+   assert.deepEqual(pixels,initial,'partial redraws reproduce the same frame');
+   pixels.fill(0);shell.field368++;paint(full);
+   assert.ok(initial.some((v,i)=>v!==pixels[i]),'weather moves on the next tick');
+   let top=0,bottom=0;
+   for(let i=0;i<pixels.length;i+=3)if(pixels[i]){
+    const x=(i/3)%width-origin,y=239-Math.floor(i/3/width);
+    assert.ok(x>=x0&&x<x1);
+    if(y<130){
+     assert.ok(y>=(open?65:wide?56:57)&&y<(open?128:129));
+     if(!open&&y>=122)assert.ok(x<(wide?911:958)||x>=(wide?932:980));
+     top++;
+    }else{
+     assert.ok(y>=(open?145:143)&&y<(open?216:208));
+     bottom++;
+    }
+   }
+   assert.ok(top&&bottom);
+   pixels.fill(0);paint(rect(935,130,1001,140));
+   assert.ok(!pixels.some(Boolean),'the sash alone never receives precipitation');
+   pixels.fill(0);shell.field368=36;s.flag3c81=0;paint(full);
+   assert.ok(initial.some((v,i)=>v>pixels[i]),'night light is softer');
+   pixels.fill(0);s.flag3c60=0;paint(full);s.flag3c60=1;
+   assert.ok(!pixels.some(Boolean));
+  }
+ }
+ world.wideFamilyWindowActive=()=>false;
  s.flag3690=1;
  const originalFrame={field0:859,field4:58,field8:1024,fieldc:196};
  let nextBounds;
