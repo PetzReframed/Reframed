@@ -164,7 +164,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
  let localDrawing,spareBallz,spareSurface,sparePixels,spareTextures;
  // The pose drawing worker's side of the capture (browser-frame-producer.js sets it, or null): wants(actor, ballz)
  // is whether the worker draws this pet (a pet it does not draw is captured for render() as without a worker);
- // capture(actor, ballz, destination) copies the pet's replica bytes for a continuous step and returns that part
+ // capture(actor, ballz, destination, state) copies the pet's replica bytes for a continuous step and returns that part
  // of its job, or null; recordLocks() notes the blocks the native draw locks; drawn(actor, previous, current)
  // receives the two snapshots of the step.
  let remote=null,reportsWorkerCopies=false,spent=0;
@@ -335,7 +335,7 @@ export function createBrowserBallzPoseFrames({world,heap,surface},idleSampling){
   const entry=poses.get(actor);
   if(entry&&exposed.has(entry)&&entry.current)exposed.add(entry.current);
   poses.set(actor,{previous:entry?.current??null,current:snapshot});observed.add(actor);
-  if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination);
+  if(away&&continuous(entry?.current,snapshot))snapshot.replica=remote.capture(actor,ballz,destination,stateCopy);
   const shared=world.nextRandom;recording={actor,shared,snapshot,m,rowCapture,unlock:away?remote.recordLocks():null};
   spent+=performance.now()-drawStarted;
   world.nextRandom=()=>{const value=shared();snapshot.draws.push(value);return value;};

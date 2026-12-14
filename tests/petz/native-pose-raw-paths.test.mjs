@@ -16,6 +16,7 @@ import { nativeCartesianRecordData } from "../../web/petz/native-cartesian-buffe
 import { createNativeLnzStorage } from "../../web/petz/native-lnz-storage.js";
 import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
 import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "../../web/petz/native-raw-frame-storage.js";
+import { createNativeDynamicBallSizes } from "../../web/petz/native-dynamic-ball-sizes.js";
 import { createNativeInitialFrameSizing } from "../../web/petz/native-initial-frame-sizing.js";
 import { createNativeFrameBounds } from "../../web/petz/native-frame-bounds.js";
 import { createNativeFramePose } from "../../web/petz/native-frame-pose.js";
@@ -391,6 +392,31 @@ test("difference frames publish only occupied size ranges and avoid empty scratc
     assert.equal(accumulators,0); // The preceding checked call warmed the shared private table if needed.
   }
 });
+test("dynamic sizes preserve chained radius changes and partial writes on invalid references", () => {
+  for (const last of [14, -1, 512]) {
+    const make = () => {
+      const f = fixture(5, { base: 12, added: 4 });
+      f.frames[0].sizeChangeCount = 0;
+      f.lnz.field8a0 = f.lnz.field8a4 = -1;
+      f.lnz.field15108 = 1;
+      f.state.field3c = 256;
+      f.frame.field144.fill(4);
+      for (const [i, ref] of [0, 12, 13, last].entries()) {
+        f.lnz.field15110[i * 14 + 13] = ref;
+        f.node.field188[12 + i] = 10;
+      }
+      return f;
+    };
+    const fast = make(), slow = make();
+    const run = f => createNativeDynamicBallSizes({}, world(f)).apply(
+      f.node, f.state, f.frames[0], f.frame.field144, f === fast ? f.state.words : null);
+    const result = outcome(fast, run);
+    assert.deepEqual(result, outcome(slow, run));
+    assert.equal(Boolean(result.error), last === 512);
+    assert.deepEqual([...fast.frame.field144.slice(12, 16)], [14, 24, 34, last === 14 ? 44 : 4]);
+  }
+});
+
 test("canonical storage is recognised and replaced accessors are not", () => {
   const f = fixture(1);
   assert.equal(nativeBallzAccessorsIntact(f.node, ["field150", "field184"]), true);

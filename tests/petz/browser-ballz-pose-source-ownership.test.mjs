@@ -87,6 +87,29 @@ test('one bitmap pixel lookup serves a batch of newly discovered heap pointers',
  const next=f.capture();assert.equal(next.bitmap.bits,bitmap);
 });
 
+test('first pose freezes paint rows, paint textures, line tables and retained resources before drawing',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const model=alloc(0x3100),row=alloc(0x90),textures=alloc(8),texture=alloc(0x144),state=alloc(0x134),resources=alloc(28);
+ const offsets=alloc(24),corners=alloc(36),line=alloc(32),polygon=alloc(208);
+ f.ballz.field184=model;f.memory.writePointer(f.ballz,0x184,model);
+ f.memory.writePointer(model,0x8e4+20,row);f.memory.writePointer(model,0x8cc,textures);
+ f.memory.writePointer(textures,4,texture);f.memory.writePointer(state,0xe4,resources);
+ f.world.global663328=offsets;f.world.global6634a0=corners;
+ f.memory.writePointer(offsets,12,line);f.memory.writePointer(corners,24,polygon);
+ const inputs=[row,texture,resources,line,polygon];
+ for(const bytes of inputs)bytes[1]=17;
+ const part=f.source.capture(f.actor,f.ballz,f.destination,state);
+ for(const bytes of inputs)bytes[1]=51;
+ f.source.settle(part);
+ for(const bytes of inputs){
+  const ref=part.learned.named.find(item=>f.memory.resolvePointer(item.token)===bytes);
+  assert.ok(ref,'missing input of length '+bytes.length);
+  const at=part.layout.findIndex((id,i)=>i%4===0&&id===ref.node);
+  assert.notEqual(at,-1);
+  assert.equal(new Uint8Array(part.buffer)[part.layout[at+1]+1],17);
+ }
+});
+
 test('initial pose prefetch shares a successful bitmap lookup and retries a transient lookup failure',()=>{
  const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n),table=alloc(8),first=alloc(4),second=alloc(4);
  f.memory.writePointer(f.ballz,0x10dc,table);f.memory.writePointer(table,0,first);f.memory.writePointer(table,4,second);

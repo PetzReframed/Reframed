@@ -592,6 +592,26 @@ preserve the original draw until each new or changed pet can be drawn
 correctly, including the first frame after a room change. Replaying the two
 poses does not exercise changing sprite order, gameplay writes or input.
 
+#### Capturing the first pose
+
+Replaying the first capture with a fresh replica still produced four
+differences among ten pets. Even a replay immediately after each live draw
+differed for three pets in a separate run. The draw itself modifies paint
+records, so resolving a pointer after drawing can return newer bytes.
+
+The [pose source](../../../web/petz/browser-ballz-pose-source.js) now follows
+the model's paint rows and texture array, retained resources from the pose
+state, and the thick-line and polygon vectors before the first draw. The
+[storage check](../../../tests/petz/browser-ballz-pose-source-ownership.test.mjs)
+changes those inputs after capture and checks the earlier bytes.
+
+In two isolated ten-pet comparisons, all ten initial replicas matched the
+native pixels without asking for additional references. Capturing that first
+batch took 55.9 and 54.5 ms respectively. These observations cover the
+individual pet draws. They leave the synchronous 20 FPS renderer in place.
+To time a persistent helper, acknowledge only packets actually delivered to
+it and reject the entire measurement if any pet is missing from either pose.
+
 #### JavaScript and WebAssembly span batches
 
 A local replay of the 37,966 spans above used three words per command for

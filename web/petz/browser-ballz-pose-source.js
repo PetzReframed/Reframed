@@ -111,7 +111,7 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  }
  // What every pet's draw reads, named when the pet is first captured so its replica is whole after a few
  // questions: the LnZ (+184), the texture array (+10dc) with every texture, the destination's tables, the globals.
- function prefetch(p,ballz,destination){
+ function prefetch(p,ballz,destination,state){
   let z,d,range;try{z=heap.owner(ballz);d=heap.owner(destination);range=heap.bytes(destination);}catch{return;}
   const batch={bits:null};
   followAt(p,z,destination,0x184,batch);
@@ -121,6 +121,20 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
    followAt(p,texture,destination,0,batch);
    const data=followAt(p,texture,destination,0x134,batch);
    if(data)textureData(p,data,destination,batch);
+  }
+  // The draw writes back into the model's paint rows. A later answer can
+  // supply the right pointer with the wrong frame's contents. Follow the
+  // LnZ view, which can begin partway through a larger allocation.
+  let model;try{model=heap.bytes(p.lnz);}catch{}
+  if(model){
+   for(let i=0;i<512;i++)followAt(p,model,destination,0x8e4+i*20,batch);
+   const paint=followAt(p,model,destination,0x8cc,batch);
+   if(paint)follow(p,paint,destination,0,paint.length,batch);
+  }
+  if(state)followAt(p,state,destination,0xe4,batch);
+  // Thick lines and polygon edges use vectors of 12-byte records.
+  for(const list of [world.global663328,world.global6634a0]){
+   if(list instanceof Uint8Array)for(let at=0;at<list.length;at+=12)followAt(p,list,destination,at,batch);
   }
   const start=range.byteOffset-d.byteOffset,end=start+range.length;
   for(let o=start;o+4<=end;o+=4)followAt(p,d,destination,o,batch);
@@ -220,10 +234,10 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  }
  // At the observation of a pet's native draw: the replica's bytes as they are now. Returns the job's replica part,
  // or null when the pet cannot be copied.
- function capture(actor,ballz,destination){
+ function capture(actor,ballz,destination,state){
   const p=pet(actor,ballz);p.destination=destination;p.seen=performance.now();
   try{p.lnz=ballz.field184;}catch{return null;}
-  if(!p.fetched){p.fetched=true;prefetch(p,ballz,destination);}
+  if(!p.fetched){p.fetched=true;prefetch(p,ballz,destination,state);}
   let shell;try{shell=world.getShell();}catch{return null;}
   const roots={ballz:locate(p,ballz,'ballz'),destination:locate(p,destination,null),shell:locate(p,shell,null)};
   if(!roots.ballz||!roots.destination||!roots.shell)return null;

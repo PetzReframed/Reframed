@@ -1,3 +1,6 @@
+import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
+import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 import { nativeLnzAddedSizeReference } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256:
@@ -12,7 +15,7 @@ import { nativeLnzAddedSizeReference } from "./native-lnz-added-storage.js";
 // 457120=0faf7d3c; 457124=c1ff08; 45712b=66893c43;
 // 457133=8b81c0100000; 45713a=83c238; 45717c=668b09; 45718c=c20c00.
 //
-// apply(nodeKey,ballState,rawFrame,radii) mutates live signed-short radii,
+// apply(nodeKey,ballState,rawFrame,radii[,words]) mutates live signed-short radii,
 // returning void. getRawFrameNode(actor,key) is synchronous, world-bound.
 // Receiver field150/field10c0 are signed i32 base/active-added counts;
 // field188/field9218 are embedded signed i32 diameters/offsets.
@@ -25,6 +28,34 @@ import { nativeLnzAddedSizeReference } from "./native-lnz-added-storage.js";
 // Only reached slots are required. No decoder prevalidation, snapshots,
 // locks, rollback, preview sizing, or automatic array extension. Unsupported
 // pointer/out-of-storage accesses fail at observation/store, retaining writes.
+// The heap pose supplies the scale word and fixed arrays. Validate before
+// writing so a short or malformed row takes the checked path with its
+// original partial writes. A reference may read a radius just written.
+const SIZE_FIELDS = ["field150", "field10c0", "field184", "field188"];
+function privateArray(value, type) {
+  return ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === type.prototype &&
+    !Object.hasOwn(value, "buffer") && !Object.hasOwn(value, "length") &&
+    value.buffer instanceof ArrayBuffer && !value.buffer.resizable;
+}
+function applyAddedSizes(node, words, radii) {
+  if (!words || !nativeBallzAccessorsIntact(node, SIZE_FIELDS) || !nativeRuntimeSpan(node)) return false;
+  const base = node.field150, added = node.field10c0, own = node.field184;
+  if (!nativeHeapRecordHasDirectFields(own, ["field15108"])) return false;
+  const rows = Object.getOwnPropertyDescriptor(own, "field15110")?.value, diameters = node.field188;
+  if (!privateArray(rows, Int32Array) || !privateArray(diameters, Int32Array) ||
+      !privateArray(radii, Int16Array) || !privateArray(words, Uint32Array) || words.length !== 77 ||
+      !Number.isInteger(base) || base < 0 || !Number.isInteger(added) || added <= 0 ||
+      base + added > diameters.length || base + added > radii.length || added * 14 > rows.length ||
+      radii.buffer === rows.buffer || radii.buffer === diameters.buffer || radii.buffer === words.buffer) return false;
+  for (let i = 0; i < added; i++) if (rows[i * 14 + 13] >= radii.length) return false;
+  const scale = words[0x3c / 4] | 0;
+  for (let i = 0; i < added; i++) {
+    const reference = rows[i * 14 + 13];
+    if (reference >= 0) radii[base + i] = (Math.imul(diameters[base + i], scale) >> 8) + radii[reference];
+  }
+  return true;
+}
+
 export function createNativeDynamicBallSizes(actor, world) {
   const fail = message => { throw new Error(`Native dynamic ball sizes ${message}.`); };
   const integer = (value, name, low = -0x80000000, high = 0x7fffffff) => {
@@ -46,7 +77,7 @@ export function createNativeDynamicBallSizes(actor, world) {
   const i16 = (value, name) => integer(value, name, -32768, 32767);
   const params = node => object(node.field184, "receiver.field184 params");
 
-  function apply(nodeKey, ballState, rawFrame, radii) {
+  function apply(nodeKey, ballState, rawFrame, radii, words) {
     if (typeof world?.getRawFrameNode !== "function") fail("requires getRawFrameNode");
     const result = world.getRawFrameNode(actor, nodeKey);
     if (result && typeof result.then === "function") fail("requires synchronous getRawFrameNode");
@@ -84,7 +115,7 @@ export function createNativeDynamicBallSizes(actor, world) {
       writeRadius(eye2, readRadius(eye2) + offset);
     }
     const references = integer(params(node).field15108, "field15108 byte", 0, 255);
-    if (references !== 0 && integer(node.field10c0, "field10c0") > 0) {
+    if (references !== 0 && integer(node.field10c0, "field10c0") > 0 && !applyAddedSizes(node, words, radii)) {
       let index = 0;
       do {
         const reference = integer(nativeLnzAddedSizeReference(params(node).field15110, index), "field34 reference");
