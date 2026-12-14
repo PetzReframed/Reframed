@@ -58,6 +58,44 @@ function fixture(width,height,topDown,SetType=Set,onLearn=null,ByteArray=Uint8Ar
  return {replica,first,bitmap,palette,render,select:shape=>{active=shape;},setDraw:fn=>{draw=fn;},job,constructed:()=>constructed};
 }
 
+test('a worker reuses the room bitmap across pets with separate pointer tables and alternating palettes',()=>{
+ const scratch={},seen=[];
+ const pets=[0,1].map(i=>{
+  const f=fixture(2,2,true,Set,null,Uint8Array,{clonedGlobals:true,scratch});
+  const id=32+i,token=0x8000a000+i;
+  f.replica.learn({added:[{kind:'bits',id,length:16}],named:[
+   {token,node:id,offset:0,length:16},{token:token+2,node:id,offset:4,length:8},
+  ]});
+  const job=f.job();
+  job.bitmap.bits=id;
+  job.globals.global663488={node:id,offset:0,length:16};
+  if(i)new Uint8Array(job.buffer).set(colourBytes(0xfe01fe));
+  f.setDraw((world,_actor,ballz)=>{
+   const raw=world.global663488,heap=nativeRuntimeMemoryFor(ballz);
+   assert.equal(heap.resolvePointer(token),raw);
+   const slice=heap.resolvePointer(token+2);
+   assert.equal(slice.buffer,raw.buffer);
+   assert.equal(slice.byteOffset,raw.byteOffset+4);
+   assert.equal(slice.length,8);
+   assert.throws(()=>heap.resolvePointer(0x8000a000+(1-i)),e=>e.kind==='token');
+   seen.push(raw);
+   raw.set([10+i,40,60],i*3);
+  });
+  return {...f,job};
+ });
+ for(const i of [0,1,0,1]){
+  const {replica,job}=pets[i];
+  // The second pet already moved the shared bitmap to the colour
+  // the first pet now needs. Its old cleanup row must not be reused.
+  if(seen.length===2)new Uint8Array(job.buffer).set(colourBytes(0xfe01fe));
+  const output=replica.render(job,1,true);
+  assert.deepEqual([...output.mask],i?[0,1,0,0]:[1,0,0,0]);
+  assert.deepEqual([...output.pixels.slice(i*3,i*3+3)],[10+i,40,60]);
+  assert.ok(replica.blank());
+ }
+ assert.equal(new Set(seen).size,1);
+});
+
 test('worker pose phases reuse native draw-order scratch across three draws',()=>{
  const f=fixture(2,1,true),job=f.job();
  const model={field878:-1,field3230:0,field874:2,field8a4:0,field8a0:1,field880:3,flag89e:0};

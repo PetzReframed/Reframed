@@ -279,3 +279,37 @@ test('pure-loop raw allocation alias requires the exact canonical data execution
  assert.ok(nativeActorStorageExecution(f.raw)===s);
  f.world.freeNativePetConstruction(f.raw);assert.throws(()=>nativeActorStorageExecution(f.raw),/freed/);
 });
+
+test("record pointer writes preserve temporary holds across embedded offsets and public writes", () => {
+  const memory = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(new ArrayBuffer(n + 4), 4, n)});
+  const raw = memory.hostServices.allocateNativePetConstruction(48);
+  const record = createNativeHeapRecordViews(memory, raw).record(16, 16);
+  const ref = {field4: null, field8: null, fieldc: null};
+  record.field4 = ref;
+  const token = new DataView(raw.buffer, raw.byteOffset).getUint32(20, true);
+  assert.equal(memory.readPointer(raw, 20), ref);
+  memory.writePointer(raw, 24, ref);
+  record.field4 = null;
+  assert.equal(memory.resolvePointer(token), ref);
+  record.field8 = null;
+  assert.throws(() => memory.resolvePointer(token), /temporary reference/);
+});
+
+test("a pointer-set hook can replace the writer, detach storage or free the record before the store", () => {
+  for (const action of ["replace", "detach", "free"]) {
+    const memory = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+    const raw = memory.hostServices.allocateNativePetConstruction(32);
+    const views = createNativeHeapRecordViews(memory, raw), record = views.record(8, 16);
+    const target = {}, calls = [];
+    views.pointers.add = offset => {
+      assert.equal(offset, 12);
+      if (action === "detach") structuredClone(raw.buffer, {transfer: [raw.buffer]});
+      if (action === "free") memory.hostServices.freeNativePetConstruction(raw);
+      if (action === "replace") memory.writePointer = function (...args) { calls.push([this, ...args]); };
+    };
+    if (action === "replace") {
+      record.field4 = target;
+      assert.deepEqual(calls, [[memory, raw, 12, target]]);
+    } else assert.throws(() => { record.field4 = target; }, action === "free" ? /freed/ : /in-bounds/);
+  }
+});

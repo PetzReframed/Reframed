@@ -98,7 +98,15 @@ BallState angles through accessors and went through the rotation primitives' arg
   earlier writes.
 - **Dynamic ball sizes** (`457010`): the final 0..64 clamp reads each radius once when the radii are an
   `Int16Array` holding every active ball (the native code reads an in-range value twice; both reads see the same
-  cell).
+  cell). When the heap pose supplies private, disjoint arrays, the added-ball
+  loop reads the scale and resolves the arrays once. Each radius still reads
+  earlier results in order. Unusual accessors, aliasing and invalid references
+  keep the checked path and its partial writes. The [paired sizing benchmark](../../../tests/petz/benchmark-native-dynamic-ball-sizes.mjs)
+  compared six alternating rounds of 1,500 poses against the previous loop.
+  With 67 base balls, median time fell from 10.69 to 4.60 ms for 25 added balls
+  and from 32.96 to 4.29 ms for 96. These are times per round. The [chained
+  reference test](../../../tests/petz/native-pose-raw-paths.test.mjs) compares
+  the resulting bytes and the failure after an invalid final reference.
 - **Per-call factories.** The heap wrapper and the raw frame host keep one instance per actor of each stage factory
   they call (frame data, composition, species modifications, frame pose, sizing, dynamic sizes, bounds, the pose
   cache, frame geometry, raw offsets, leg extensions, the raw ball modifiers, and the raw frame cache, release and
@@ -399,6 +407,17 @@ Every footstep (PlayFootstep `4b0530`, reached from Contact) plays a sound and l
 footprint is a complete Alpo actor that is built, initialized, moved into the scene and later destroyed. The first
 profile put footsteps and footprints at up to 16% of an update with two pets; the second at about 4.2 ms an update.
 
+The [scalar write guard](../../../web/petz/native-actor-storage.js) checks the live pointer bitmap
+when validating each motion record. A [regression](../../../tests/petz/native-record-scalars-fast.test.mjs)
+covers pointer slots added and removed after construction, overridden membership checks and
+rejection before the first write. A focused Node comparison used all 59 records of one Alpo
+and the initial values from [script sprite construction](../../../web/petz/native-script-sprite-construction.js).
+Each round wrote the records 400 times and compared all actor bytes. After four warmup rounds,
+14 timed rounds covered 330,400 record writes per path. Alternating the order each round,
+thread CPU time fell from 1,796 to 1,298 ms in one run and from 1,989 to 1,824 ms with the
+starting order reversed. This measures initialization alone. It does not establish a change
+in game throughput.
+
 Footprint initialization now calls the same texture bitmap constructor as the filmstrip loader directly.
 This avoids constructing the loading facade and its five component services solely to construct the
 bitmap. The subsequent load retains its own services and still observes the current footprint load hook.
@@ -442,6 +461,27 @@ What the group costs, in the Node scene bench where the cat walks in the Back Ya
   reading its snapshot through a `pointerWords` array built for every new vector 0.16; the registry removal 0.41);
   the build 1.4 ms, of which ScriptSprite construction (`47bb50`) is 0.77 and the actor storage projection 0.31,
   with AlpoSprite construction's own code about 0.1.
+
+### Initializing footprint movement records
+
+Each ScriptSprite initializes 59 Fudgers. The
+[constructor](../../../web/petz/native-script-sprite-construction.js)
+keeps the ordered offsets and values for all 44 stores. The
+[storage helper](../../../web/petz/native-actor-storage.js) uses the general
+scalar writer until it has installed the accessors. On subsequent records
+of the same layout it can skip parsing field names and checking widths.
+It still checks the prototype, shadowing, pointer slots and allocation
+lifetime. The [scalar tests](../../../tests/petz/native-record-scalars-fast.test.mjs)
+cover late overrides, promoted pointers and the untouched padding next to
+byte fields.
+
+Two runs alternated the order of the original and specialized paths.
+For 6,000 groups of 59 records with alias checks, thread CPU time fell
+from 1,970 to 1,234 ms and from 1,717 to 1,486 ms. For 800 complete
+footprint constructions per path after warmup, the corresponding totals
+were 1,065 versus 919 ms and 1,013 versus 893 ms. The last actor in
+each paired batch had identical bytes. These measurements exclude
+filmstrip loading, admission, drawing and destruction.
 
 ### GetUniqueID slots
 

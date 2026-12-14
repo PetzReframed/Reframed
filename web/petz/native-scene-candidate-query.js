@@ -38,7 +38,7 @@ export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
 const actorTableClasses=new WeakMap();
 const PET_TABLES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),UTILITY_TABLES=new Set([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8]);
 // Filling an empty result needs only the copy. Reserve also clears slots.
-const BATCH_SIZE=16,RESULT_BATCH_SIZE=12;
+const BATCH_SIZE=16,RESULT_BATCH_SIZE=9;
 const VECTOR_COUNT_FIELDS=Object.freeze(['field4','field8']),VECTOR_STORAGE=Object.freeze(['field0']);
 const SCENE_FIELDS=Object.freeze(['field110','field114']),FILTER_FIELDS=Object.freeze(['field0','fieldc']);
 // The four predicate tables 5a76e0 itself answers (pet, kind, character, basket).

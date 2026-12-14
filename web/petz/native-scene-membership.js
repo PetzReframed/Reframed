@@ -51,14 +51,14 @@ import {createNativeEdibleToySceneMembership} from './native-edible-toy-scene-me
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToySceneMembership} from './native-toy-scene-membership.js';
-import { createNativeActorStorage, nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
+import { createNativeActorStorage, isNativeBaseActor, nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
 import { createNativeAlpoDrawPoint } from "./native-alpo-draw-point.js";
 import { isNativeAdoptionSpriteTable } from "./native-adoption-sprite-construction.js";
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail, tryCopyNativeActorTail } from "../shared/native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteSeed } from "./native-sprite-seed.js";
 import { createNativeSpriteWateringCan } from "./native-sprite-watering-can.js";
@@ -204,6 +204,7 @@ export function createNativeSceneMembership(world) {
     for (let i = 0; i < copied; i++) {
       const value = at(old, i);
       put(destination, i, value);
+      if (i === 0 && copied >= 16 && tryCopyNativeActorTail(destination, old, copied, vector, isNativeBaseActor)) break;
     }
     release(old);
   }
@@ -502,6 +503,13 @@ export function createNativeSceneMembership(world) {
           const value = at(temporary.field0, i);
           const out = appendSlot(vector, false);
           put(out.output, out.index, value);
+          // Both snapshot vectors are local. Keep the first append and its
+          // checks, then copy only verified live actor slots in their order.
+          if (i === 0 && count === 0 && temporary.field4 >= 16 &&
+              tryCopyNativeActorTail(out.output, temporary.field0, temporary.field4, vector, isNativeBaseActor)) {
+            vector.field4 = temporary.field4;
+            break;
+          }
         }
       }
     } catch (error) {

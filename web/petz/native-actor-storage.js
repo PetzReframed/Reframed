@@ -157,6 +157,12 @@ function readPointerSlot(s, absolute) {
   if (base && s.slotLimit < 0 && s.memory.readPointer === base.readPointer && !(absolute & 3) && !(typedOffset.call(s.backing) & 3) && absolute + 4 <= typedLength.call(s.backing)) return base.resolvePointer(s.data.getUint32(absolute, true));
   return s.memory.readPointer(s.backing, absolute);
 }
+function writePointerSlot(s, absolute, value) {
+  s.pointers.add(absolute);
+  const base = s.base, write = s.memory.writePointer;
+  if (base && write === base.writePointer) base.writeSlot(absolute, value);
+  else Reflect.apply(write, s.memory, [s.backing, absolute, value]);
+}
 function read(s, relative, kind) {
   const absolute = s.offset + relative;
   if (kind === BYTE) return s.data.getUint8(absolute);
@@ -169,7 +175,7 @@ function write(s, relative, kind, value) {
   if (kind === BYTE) s.data.setUint8(absolute, value);
   else if (kind === WORD) s.data.setInt16(absolute, value, true);
   else if (value === null || typeof value === "object" || s.pointers.has(absolute)) {
-    s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value);
+    writePointerSlot(s, absolute, value);
   } else s.data.setInt32(absolute, value, true);
 }
 // Generic field access: the owner check precedes width and range checks.
@@ -222,7 +228,7 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
-    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
+    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) writePointerSlot(s, absolute, value);
     else s.data.setInt32(absolute, value, true);
   },
 });
@@ -449,7 +455,7 @@ export function nativeHeapRecordHasDirectFields(value, names, scalar = false) {
     const parsed = list !== undefined ? parsedField(list, step++, name) : field(name);
     if (!parsed || ownProperty(value, name) || name in fallbackTarget || (!plain && fudgerAliasNames.has(name))) return false;
     const [relative, flag] = parsed;
-    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && info.pointers.has(info.offset + relative))) return false;
+    if (relative + (kindOf(info.layout, relative, flag) & 7) > info.layout.length || (scalar && pointerMember(info.pointers, info.offset + relative))) return false;
   }
   return true;
 }
@@ -482,6 +488,35 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
     else s.data.setInt32(absolute, values[i], true);
   }
   return true;
+}
+
+// Each ScriptSprite initializes 59 Fudgers with the same ordered stores.
+// Only the names, widths and values are constant. Aliases, promoted pointers
+// and allocation lifetime must still be checked for each record.
+export function createNativeFudgerInitializer(fields) {
+  const offsets = fields.map(([offset]) => offset);
+  const names = offsets.map(key);
+  const values = fields.map(([, value]) => value);
+  let ready = false;
+  return value => {
+    const s = recordState(value);
+    if (!ready || s?.layout !== fudgerLayout || prototypeOf(value) !== recordPrototype) {
+      const written = tryWriteNativeHeapRecordScalars(value, names, values);
+      if (written && !ready && s.layout === fudgerLayout) ready = names.every(name => definedNames.has(name));
+      return written;
+    }
+    for (let i = 0; i < names.length; i++) {
+      if (ownProperty(value, names[i]) || names[i] in fallbackTarget || pointerMember(s.pointers, s.offset + offsets[i])) return false;
+    }
+    s.access();
+    const data = s.data, start = s.offset, kinds = s.kinds;
+    for (let i = 0; i < offsets.length; i++) {
+      const at = offsets[i];
+      if (kinds[at] === BYTE) data.setUint8(start + at, values[i]);
+      else data.setInt32(start + at, values[i], true);
+    }
+    return true;
+  };
 }
 
 // Optional REP MOVSD path for plain shared records. Eligibility never writes;

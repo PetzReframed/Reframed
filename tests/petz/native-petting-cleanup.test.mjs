@@ -132,6 +132,41 @@ test("deletion copies in-place, retains vtables, reference rings, uncopied plan 
   assert.equal(plans[9].flag6e, 0);
 });
 
+test("goal shifting copies each scalar once in assignment order and preserves the gaps", () => {
+  const f = fixture(), [destination, source] = f.gm.field14;
+  const events = [];
+  function trace(object) {
+    return new Proxy(object, {
+      get(target, key) {
+        if (typeof target[key] === "number") events.push("read " + key);
+        return target[key];
+      },
+      set(target, key, value) {
+        events.push("write " + key);
+        target[key] = value;
+        return true;
+      },
+    });
+  }
+  const original = destination.field40;
+  original.flag6f = 90;
+  destination.field40 = trace(original);
+  source.field40 = trace(source.field40);
+  createNativePettingCleanup(f.actor, f.world).copyGoalToken(destination, source);
+  const fields = ["field4"];
+  for (let offset = 0x28; offset <= 0x68; offset += 4) fields.push("field" + offset.toString(16));
+  fields.push("flag6c", "flag6d", "flag6e");
+  for (let offset = 0x70; offset <= 0xbc; offset += 4) {
+    if (offset === 0x94 || offset === 0xa4) {
+      fields.push("field" + (offset + 4).toString(16), "field" + offset.toString(16));
+      offset += 4;
+    } else fields.push("field" + offset.toString(16));
+  }
+  fields.push("fielde0");
+  assert.deepEqual(events, fields.flatMap(key => ["read " + key, "write " + key]));
+  assert.equal(original.flag6f, 90);
+});
+
 test("goal shifting reads each plan component after the preceding destination write", () => {
   const f = fixture(), [destination, source] = f.gm.field14;
   const from = source.field40, to = destination.field40;

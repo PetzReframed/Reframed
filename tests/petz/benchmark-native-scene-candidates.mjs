@@ -57,7 +57,7 @@ function fixture(pets, footprints, toys, collect = false) {
 const collect = process.argv.includes('--collect');
 // Use longer batches around the copy thresholds for coarse thread CPU clocks.
 const cpu = process.argv.includes('--thread-cpu');
-const sizes = cpu ? [7, 8, 10, 12, 13, 14, 15, 16] : [2, 10, 20, 50, 80];
+const sizes = cpu ? [8, 9, 10, 11, 12, 14, 15, 16] : [2, 10, 20, 50, 80];
 const cases = collect ? sizes.map(n => [n, 12, 0]) : [[2, 0, 0], [8, 12, 0], [8, 12, 20]];
 for (const [pets, footprints, toys] of cases) {
   const f = fixture(pets, footprints, toys, collect);

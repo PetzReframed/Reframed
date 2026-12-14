@@ -160,7 +160,7 @@ export class NativeRuntimeView {
   static owner(value) { return #owner in value ? value.#owner : null; }
   // Shared projection state for a live base allocation when the heap's byte
   // access is unmodified: its checked access, a DataView over it, the heap's
-  // own readPointer/resolvePointer/bindView, and attach(), which binds a view
+  // own pointer operations and bindView, and attach(), which binds a view
   // with bindView's checks. Other memories and interior views get null.
   static base(memory, allocation) {
     const internal = viewBases.get(memory);
@@ -169,7 +169,8 @@ export class NativeRuntimeView {
     if (allocation !== record.raw) return null;
     return record.view ??= {
       access: pureAccess(record, false), life: lifeOf(record), backing: record.raw, data: baseDataView(record), fixed: record.fixed,
-      readPointer: internal.readPointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
+      readPointer: internal.readPointer, writePointer: internal.writePointer, resolvePointer: internal.resolvePointer, bindView: internal.bindView,
+      writeSlot(offset, pointer) { return internal.writeBaseSlot(record, offset, pointer); },
       attach(view) { if (record.freed) fail('allocation that has not been freed'); view.#owner = record; },
     };
   }
@@ -201,6 +202,14 @@ function locateIndirect(value) {
   return null;
 }
 export function nativeRuntimeMemoryFor(value) { return locate(value)?.memory ?? null; }
+// Presentation snapshots also include byte arrays outside the game heap.
+// An absent owner is normal for these. Keep a replaced lookup observable.
+export function nativeRuntimeOptionalOwner(memory, value) {
+  const owner = memory.owner;
+  if (viewBases.get(memory)?.owner !== owner) return owner.call(memory, value);
+  const record = locate(value);
+  return record?.memory === memory && !record.freed ? record.raw : null;
+}
 // Inspect a stored pointer without running an unresolved-pointer callback.
 // A caller that cannot batch the operation can still read the slot normally.
 export function nativeRuntimeKnownPointer(memory, word) {
@@ -883,7 +892,19 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   function writePointer(value, offset, pointer) {
     const destination = word(value, offset), owner = wordRecord, at = offset + wordShift, next = pointerToken(pointer, false), previous = destination.getUint32(at, true);
     destination.setUint32(at, next, true);
-    if (previous === next) return;
+    if (previous !== next) trackPointer(owner, at, value, offset, previous, next);
+  }
+  // The record already knows its base. Check again after the pointer-set
+  // hook, including the current length in case the buffer was transferred.
+  function writeBaseSlot(owner, offset, pointer) {
+    const raw = owner.raw;
+    if (owner.freed || !owner.fixed || !Number.isInteger(offset) || offset < 0 || offset > 0xffffffff ||
+        (offset & 3) || (typedOffset.call(raw) & 3) || offset + 4 > typedLength.call(raw)) return writePointer(raw, offset, pointer);
+    const destination = owner.dataView, next = pointerToken(pointer, false), previous = destination.getUint32(offset, true);
+    destination.setUint32(offset, next, true);
+    if (previous !== next) trackPointer(owner, offset, raw, offset, previous, next);
+  }
+  function trackPointer(owner, at, value, offset, previous, next) {
     const record = owner ?? locate(value), state = temporaries.get(tokenKey(next));
     if (!state && !record.temporarySlots) return;
     // Slots changed by raw byte copies are not tracked; their holds only stay higher.
@@ -1023,7 +1044,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return { frames, bytes };
     } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  internal = { base, checked, bytes, createByteAccess, readPointer, writePointer, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
+  internal = { base, checked, owner, bytes, createByteAccess, readPointer, writePointer, writeBaseSlot, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
   viewBases.set(memory, internal);
   return memory;
 }

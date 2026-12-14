@@ -62,9 +62,14 @@ function restoreBackgroundRows(raw,info,line,bytes,first,last){
  return true;
 }
 
-export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
+export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
+ // The worker draws one pet at a time. Share the first empty destination
+ // across replicas, including its clean flag, geometry and sentinel colour.
+ // The game sends only its length and pointer names, never room pixels.
+ let sharedBits,bitPointers;
  const nodes=new Map(),numbers=new Set(),refused=new Set(),named=new Set(),blocks=new Map(),views=new Map();
  const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size),firstToken:FIRST_TOKEN,unresolvedPointer(word){
+  if(bitPointers?.has(word))return bitPointers.get(word);
   if(numbers.has(word))return word;
   if(refused.has(word))throw new BallzPoseUnsupported('pointer '+word.toString(16));
   throw new BallzPoseMissing('token',word);
@@ -88,7 +93,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   Object.defineProperty(receiver,key,{value,writable:true,configurable:true,enumerable:false});
   return value;
  }}));
- let shell=null,frame=null,draws=null,drawIndex=0,random=null,sentinel=null,line=null,drawing=null;
+ let shell=null,frame=null,draws=null,drawIndex=0,random=null,sentinel=null,drawing=null;
  world.getShell=()=>shell??(()=>{throw new BallzPoseMissing('root','shell');})();
  let outstandingLocks=0;
  world.globalLock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('lock of an unknown block');block.locks++;outstandingLocks++;return block.raw;};
@@ -108,9 +113,9 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
  const node=id=>nodes.get(id)??(()=>{throw new BallzPoseUnsupported('unknown copy '+id);})();
  // The value for (node, offset, length): the copy itself or one registered view of it per range.
  function reference(spec){
-  const {raw}=node(spec.node);if(spec.offset===0&&spec.length===raw.length)return raw;
+  const {raw,memory}=node(spec.node);if(spec.offset===0&&spec.length===raw.length)return raw;
   const key=spec.node+':'+spec.offset+':'+spec.length;let view=views.get(key);
-  if(!view){view=heap.bytes(raw,spec.offset,spec.length);views.set(key,view);}
+  if(!view){view=(memory??heap).bytes(raw,spec.offset,spec.length);views.set(key,view);}
   return view;
  }
  function adopt(value,token){Object.defineProperty(value,'address',{value:token});heap.token(value);}
@@ -118,6 +123,16 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
  function learn(answers){
   for(const item of answers.added??[]){
    if(nodes.has(item.id))continue;
+   if(scratch&&!sharedBits&&item.kind==='bits'&&!item.bytes){
+    sharedBits=scratch.last?.deref();
+    if(!sharedBits||sharedBits.raw.length!==item.length){
+     const memory=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
+     const raw=memory.registerStaticStorage(new Uint8Array(item.length));
+     sharedBits={raw,memory,kind:'bits',clean:false};
+     scratch.last=new WeakRef(sharedBits);
+    }
+    nodes.set(item.id,sharedBits);continue;
+   }
    const raw=item.kind==='loose'?new Uint8Array(item.length):heap.registerStaticStorage(new Uint8Array(item.length));
    if(item.bytes)raw.set(item.bytes);
    if(item.kind==='ballz')prepareNativeBallzStorage(heap,raw);
@@ -127,7 +142,10 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   for(const item of answers.named??[]){
    // A refusal the game's side may lift later (a block no native draw has locked yet) is asked for again.
    if(named.has(item.token)||item.retry)continue;named.add(item.token);
-   if(item.number)numbers.add(item.token);
+   // A shared bitmap belongs to its own heap. Its tokens are local to
+   // each replica and must never be stamped onto the shared byte array.
+   if(sharedBits&&nodes.get(item.node)===sharedBits)(bitPointers??=new Map()).set(item.token,reference(item));
+   else if(item.number)numbers.add(item.token);
    else if(item.refused)refused.add(item.token);
    else if(item.table){const table=TABLES.get(item.token)??Object.freeze({address:item.token});heap.token(table);}
    else if(item.block!==undefined){const handle={};adopt(handle,item.token);blocks.set(handle,{raw:node(item.block).raw,locks:0});}
@@ -220,10 +238,10 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
   // another bitmap may already have selected a new palette-safe colour.
   if(colour!==bits.colour||!bits.clean||width!==bits.width||height!==bits.height||stride!==bits.stride){
    const {raw}=bits,b=colour&255,g=colour>>8&255,r=colour>>16&255,bytes=width*3;
-   line=null;
+   bits.line=null;
    if(ownedJob&&height>=8&&stride>=bytes&&Number.isSafeInteger(bytes)&&bytes>0&&bytes<=raw.length)
-    line=backgroundLine(bytes,b,g,r);
-   if(!line||!restoreBackgroundRows(raw,info,line,bytes,0,height))
+    bits.line=backgroundLine(bytes,b,g,r);
+   if(!bits.line||!restoreBackgroundRows(raw,info,bits.line,bytes,0,height))
     for(let y=0;y<height;y++)for(let i=y*stride,end=i+bytes;i<end;i+=3){raw[i]=b;raw[i+1]=g;raw[i+2]=r;}
    bits.colour=colour;bits.width=width;bits.height=height;bits.stride=stride;bits.clean=true;
   }
@@ -318,7 +336,8 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false}={}){
     for(const block of blocks.values())block.locks=0;
     outstandingLocks=0;
    }
-   const {info}=m,bytes=info.width*3;if(!line||line.length!==bytes)line=backgroundLine(bytes,blue,green,red);
+   const {info}=m,bytes=info.width*3;
+   const line=m.bits.line??=backgroundLine(bytes,blue,green,red);
    if(!ownedJob||!restoreBackgroundRows(raw,info,line,bytes,first,last)){
     for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
    }
