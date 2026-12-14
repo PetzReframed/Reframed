@@ -48,7 +48,8 @@ function soundList(data){
  const root=header?.match(/^Sounds root path=(ptzfiles\\(?:cat|dog))$/i)?.[1];
  if(!root||!/^[\w +\-]{1,80}$/.test(folder)||!name||!/^[\w +\-]{0,80}snd\.txt$/i.test(name)||
     !rows.length||rows.length>limits.clips||rows.some(row=>row.length>180||!/^(?:[\w +\-]+\\)*[\w +.\-]+\.wav$/i.test(row)))throw new LocalFileError('wave-damaged');
- return {rows,path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
+ const body=data.subarray(data.indexOf(10,data.indexOf(10)+1)+1);
+ return {name,body,rows,path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
 }
 export async function prepareBrowserPetSoundFolder(name,files){
  if(!name||/[\\/]/.test(name))throw new LocalFileError('name');
@@ -147,12 +148,14 @@ export function browserOriginalPetSounds(resources){
    return clip;
   });
   if(!files.size)continue;
+  const file=listName&&list?{name:listName+'.txt',size:list.length}:null;
   banks.set(id,{listName,list,get:(_,row)=>events[row],preview(name){
+   if(file&&name===file.name)return list.split('\0',1)[0];
    const clip=files.get(name.toLowerCase());
    if(!clip)throw new LocalFileError('missing',name);
    return cleanLocalWave(clip.read(),decodeRecording).bytes;
   }});
-  originals.push({id,clips:[...files.values()].map(clip=>clip.info).sort((a,b)=>a.name.localeCompare(b.name,'en'))});
+  originals.push({id,list:file,clips:[...files.values()].map(clip=>clip.info).sort((a,b)=>a.name.localeCompare(b.name,'en'))});
  }
  originals.sort((a,b)=>a.id.localeCompare(b.id,'en'));
  return {banks,originals};

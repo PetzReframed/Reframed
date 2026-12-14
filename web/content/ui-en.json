@@ -1955,6 +1955,7 @@
   "localFiles.folder.skinz": "Skinz",
   "localFiles.folder.sounds": "Sounds",
   "localFiles.type.wav": "WAV sound",
+  "localFiles.type.soundList": "Sound list",
   "localFiles.sounds.preview": "Play {name}",
   "localFiles.sounds.stop": "Stop {name}",
   "localFiles.sounds.failed": "Could not play {name}.",

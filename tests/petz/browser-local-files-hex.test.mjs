@@ -152,12 +152,17 @@ test('Sounds lists original recordings by species and breed and links a saved pe
  snapshot.hex.pets[0].key=key;
  snapshot.petSounds={folders:[id],pets:{},breeds:{}};
  owner.snapshot=async()=>snapshot;
- owner.petSounds=async()=>({originals:[{id,clips:[{name:'AC_BREED00.wav',size:13538}]}]});
+ const list='Sounds root path=ptzfiles\\cat\nac\\sounds\\AC_BREED00.wav\n';
+ owner.petSounds=async()=>({originals:[{id,list:{name:'ACSND.txt',size:list.length},clips:[{name:'AC_BREED00.wav',size:13538}]}]});
+ owner.previewSound=async(bank,name)=>{assert.equal(bank,id);assert.equal(name,'ACSND.txt');return list;};
  owner.setPetSounds=async updates=>Object.assign(snapshot.petSounds,updates);
  panel.close();await panel.open();
  view.folder('sounds').click();view.openBase();
  for(const name of ['Catz','Alley Cat']){view.row(name).click();view.row(name).click();}
- assert.deepEqual(view.names(),['AC_BREED00.wav']);
+ assert.deepEqual(view.names(),['ACSND.txt','AC_BREED00.wav']);
+ view.row('ACSND.txt').click();await localFilesIdle(view);
+ assert.equal(view.one('[data-sound-list]').value,list);
+ assert.equal(view.all('[data-sound-preview]').length,1);
  assert.equal(view.one('[data-file-nav=newFolder]').disabled,true);
  view.folder('petz').click();view.row(pets[0].file).click();
  const choice=view.one('[data-sound-folder=pets]');
@@ -178,7 +183,8 @@ test('a sound folder stays under the pointer on the first click and opens its WA
  };
  const wav=new Uint8Array(48),header=new DataView(wav.buffer);
  for(const [at,n] of [[0,0x46464952],[4,40],[8,0x45564157],[12,0x20746d66],[16,16],[20,65537],[24,22050],[28,22050],[32,524289],[36,0x61746164],[40,4]])header.setUint32(at,n,true);
- const pack=await prepareBrowserPetSoundFolder('Voices',[new File([wav],'call.wav'),new File([wav],'purr.wav')]);
+ const list='Sounds root path=ptzfiles\\cat\nVoices\\call.wav\nVoices\\purr.wav';
+ const pack=await prepareBrowserPetSoundFolder('Voices',[new File([wav],'call.wav'),new File([wav],'purr.wav'),new File([list],'VoicesSnd.txt')]);
  const key='sounds\\voices.pzsound',row={folder:'sounds',name:pack.name,key,id:'packed',size:pack.bytes.length};
  let reads=0;
  const store={list:async()=>[row],read:async id=>{assert.equal(id,key);reads++;return pack;},close(){}};
@@ -191,8 +197,14 @@ test('a sound folder stays under the pointer on the first click and opens its WA
  assert.equal(reads,0);
  folder.fire('click',{detail:2,timeStamp:630});
  await localFilesIdle(view);
- assert.deepEqual(view.names(),['call.wav','purr.wav']);
+ assert.deepEqual(view.names(),['VoicesSnd.txt','call.wav','purr.wav']);
  assert.equal(view.one('[aria-current=page]').textContent,'Voices');
+ view.row('VoicesSnd.txt').click();await localFilesIdle(view);
+ const text=view.one('[data-sound-list]');
+ assert.equal(text.value,list);
+ assert.equal(text.readOnly,true);
+ assert.equal(view.all('[data-sound-preview]').length,2);
+ assert.equal(played.length,0);
  const [first,second]=view.all('[data-sound-preview]');
  assert.equal(first.getAttribute('aria-label'),'Play call.wav');
  first.click();first.click();first.click();
@@ -214,7 +226,7 @@ test('a sound folder stays under the pointer on the first click and opens its WA
  assert.equal(closed.length,4);
  view.row('Voices').click();
  view.row('Voices').fire('keydown',{key:'Enter'});
- assert.deepEqual(view.names(),['call.wav','purr.wav']);
+ assert.deepEqual(view.names(),['VoicesSnd.txt','call.wav','purr.wav']);
  assert.equal(reads,1);
  view.one('[data-sound-preview]').click();await localFilesIdle(view);
  panel.close();

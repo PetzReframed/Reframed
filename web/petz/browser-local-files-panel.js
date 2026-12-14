@@ -168,9 +168,14 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      const {readBrowserPetSoundFolder}=await import('./browser-pet-sounds.js');
      if(!alive()||pack!==openedPack)return;
      const file=await p.store.read(row.key);
-     pack.rows=readBrowserPetSoundFolder(file.bytes).map(({name,bytes})=>({
+     const clips=readBrowserPetSoundFolder(file.bytes);
+     pack.rows=clips.map(({name,bytes})=>({
       name,size:bytes.length,id:inside+'/'+name,key:null,status:'own',inside,preview:()=>bytes
      }));
+     if(clips.list){
+      const {name,body}=clips.list;
+      pack.rows.unshift({name,size:body.length,id:inside+'/'+name,key:null,status:'own',inside,readList:()=>new TextDecoder().decode(body)});
+     }
      if(alive()&&p.subfolder===inside&&pack===openedPack)render();
     }catch(error){if(alive()&&p.subfolder===inside&&pack===openedPack)refuse(error);}
    })();
@@ -243,7 +248,11 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function entries(id){
    if(id==='sounds'&&p.folder===id&&p.subfolder.startsWith('base/')){
     const bank=recordings?.find(bank=>'base/'+bank.id.slice(5)===p.subfolder);
-    if(bank)return bank.clips.map(({name,size})=>({name,size,id:bank.id+'/'+name,key:null,status:'original',baseFolder:p.subfolder,preview:()=>game()?.previewSound(bank.id,name)}));
+    if(bank){
+     const rows=bank.clips.map(({name,size})=>({name,size,id:bank.id+'/'+name,key:null,status:'original',baseFolder:p.subfolder,preview:()=>game()?.previewSound(bank.id,name)}));
+     if(bank.list)rows.unshift({...bank.list,id:bank.id+'/'+bank.list.name,key:null,status:'original',baseFolder:p.subfolder,readList:()=>game().previewSound(bank.id,bank.list.name)});
+     return rows;
+    }
    }
    if(id===VOICE)return voiceEntries();
    if(petsFolder(id))return petEntries();
@@ -275,7 +284,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    }
    // A skin chosen with the former picker lives outside Skinz (C:\\Uploads): it is listed while the Case wears it.
    if(current!==null&&!all.some(e=>plain(e.path)===current))all.push({id:'worn:'+current,key:null,path:skins.current,name:skins.current.slice(skins.current.lastIndexOf('\\')+1),size:0,status:'worn',failed:null,waiting:false});
-   return all.map(e=>({...e,current:current!==null&&plain(e.path)===current})).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
+   return all.map(e=>({...e,current:current!==null&&plain(e.path)===current})).sort((a,b)=>Boolean(b.readList)-Boolean(a.readList)||a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.id<b.id?-1:1));
   }
   const original=(folder,name)=>(p.game?.folders.find(f=>f.id===folder)?.originals??[]).some(o=>o.name.toLowerCase()===name.toLowerCase());
   // The store differs from what this game took at its start (a file left out at the start is not a pending change).
@@ -338,7 +347,19 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    });
    return box;
   }
+  function soundDetails(entry,row,expanded){
+   if(!entry.readList)return;
+   row.setAttribute('aria-expanded',String(expanded));
+   if(!expanded)return;
+   const text=node('textarea');
+   text.className='nd-edit nd-sunken';text.readOnly=true;text.wrap='off';
+   text.dataset.soundList=entry.name;text.setAttribute('aria-label',entry.name);
+   Object.assign(text.style,{flex:'none',height:'130px',minWidth:'0',margin:'3px 6px',resize:'none',fontFamily:'monospace',overflow:'auto'});
+   Promise.resolve(entry.readList()).then(value=>{text.value=value;},error=>{if(alive()&&text.isConnected)refuse(error);});
+   return text;
+  }
   function details(folder){
+   if(folder==='sounds'&&(p.subfolder.startsWith('pack/')||p.subfolder.startsWith('base/')))return soundDetails;
    if(!hexAllowed())return null;
    if(petsFolder(folder)&&hex)return petDetails;
    if((folder==='toyz'||folder==='clothes')&&p.game?.hex?.items&&game()?.itemPalette)return itemDetails;
@@ -603,7 +624,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // off (and, in Skinz, the skin the Case wears) is the box's to show.
   function texts(entry){
    const pet=petsFolder(p.folder),whose=t((pet?'localFiles.status.pet.':'localFiles.status.')+entry.status),state=entry.failed?t('localFiles.status.failed',{status:whose,code:entry.failed}):entry.waiting?t('localFiles.status.waiting',{status:whose}):entry.breed?.failed?t('localFiles.status.breedFailed',{status:whose}):entry.breed?.mounted?.palette?t(entry.breed.mounted.paletteFound?'localFiles.status.palette':'localFiles.status.paletteMissing',{status:whose,palette:entry.breed.mounted.palette}):whose;
-   return[entry.label??entry.name,t(p.folder==='sounds'&&(entry.baseFolder||entry.inside)?'localFiles.type.wav':pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
+   return[entry.label??entry.name,t(entry.readList?'localFiles.type.soundList':entry.preview?'localFiles.type.wav':pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',state];
   }
   // The check box column. In Skinz it is the Case's skin, ticked on the one it wears; in a switched folder, whether the
   // game offers the file. null: the row has no box.
@@ -612,6 +633,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   function space(entry){if(p.folder==='skinz'&&skinChoice){void tick(entry);return true;}if(switchable(p.folder)){toggle(entry);return true;}return false;}
   // Delete, F2 or Enter on a row that has no such action: the window says why.
   function keyRefused(entry,key){
+   if(entry.readList&&key==='Enter'){p.expanded=entry.id;render();focusList();return true;}
    if(p.folder===VOICE&&(key!=='Delete'||!entry.key)){message(t(entry.key?'localFiles.voice.only':'localFiles.voice.none'));return true;}
    if(petsFolder(p.folder)&&key==='F2'){message(t('localFiles.petRename'));return true;} //a pet's name is in its file; the Petz Profile renames it
    if(!entry.key&&petsFolder(p.folder)){refuse(new LocalFileError('pet-waiting'));return true;}

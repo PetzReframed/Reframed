@@ -224,6 +224,9 @@ self.onmessage=async({data})=>{
    const {bytes,...metadata}=value,buffer=bytes.buffer;
    const file=buffer instanceof ArrayBuffer&&!buffer.resizable&&bytes.byteOffset===0&&bytes.byteLength===buffer.byteLength?bytes:new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(metadata)),bytes:file}},[file.buffer]);
+  }else if(data.name==='localFilesPreviewSound'&&value instanceof Uint8Array){
+   // cleanLocalWave builds a fresh WAV. JSON would turn its bytes into numbered properties.
+   post({k:'result',i:data.i,v:value},[value.buffer]);
   }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
    const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);

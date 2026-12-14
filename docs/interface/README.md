@@ -18,6 +18,7 @@ Petz 5 and Oddballz share the game chooser, browser windows and tools for managi
 
 | Bug | Summary |
 | --- | --- |
+| [Base Game sound previews could be silent](bugs/port/sound-previews.md) | The browser received an object instead of WAV bytes. |
 | [A pet with a WAV-only folder could be silent](bugs/port/missing-sound-list.md) | The pet needed a sound list before it could play any recordings. |
 | [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md) | A breed could use different filenames for the same actions. |
 | [Room sounds could stop the game](bugs/port/custom-sounds-on-room-objects.md) | Custom pet sound lookup could read outside a room object's storage. |

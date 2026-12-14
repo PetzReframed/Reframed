@@ -66,6 +66,26 @@ test('Local Files worker transfers only the downloaded '+method+' bytes and pres
  }finally{await app.close();}
 });
 
+test('File Manager worker previews keep WAV bytes playable across folders and return sound lists as text',async()=>{
+ const f=fixture({heldCommand:'localFilesPreviewSound'}),app=await f.factory(f.options);
+ const source=readFileSync(new URL('../../web/petz/browser-native-application-worker.js',import.meta.url),'utf8');
+ const handler=source.slice(source.indexOf('const commands='),source.indexOf("self.addEventListener('error'"));
+ const wav=Uint8Array.of(82,73,70,70,0,255),list='call.wav';
+ const application={localFiles:{previewSound:(_id,name)=>name.endsWith('.txt')?list:wav.slice()}};
+ const receive=new Function('application','post','const create=()=>{},bridge=null,self={},publishSnapshot=()=>{},failure=e=>({m:e.message});'+handler+';return self.onmessage;')(application,(message,transfer=[])=>f.receive(structuredClone(message,{transfer})));
+ async function preview(id,name){
+  const pending=app.localFiles.previewSound(id,name);
+  await receive({data:f.messages.at(-1)});
+  return pending;
+ }
+ try{
+  for(const id of ['game:Catz/Bunny.cat','game:Dogz/Pig.dog','game:Catz/Maine Coon.cat']){
+   assert.equal(await preview(id,'snd.txt'),list);
+   assert.deepEqual(await preview(id,'call.wav'),wav);
+  }
+ }finally{await app.close();}
+});
+
 test('Debug geometry worker controls preserve boolean arguments, status and rejected commands',async()=>{
  const f=fixture({heldCommand:'debug'}),app=await f.factory(f.options),writes=[];let shown=false;
  const application={debugOptions:createBrowserDebugOptions({snapshot:()=>({state:'initialized',tick:17,loop:{running:false}}),start:()=>assert.fail('geometry must not resume'),stop:()=>assert.fail('geometry must not pause'),geometry:{shown:()=>shown,set:value=>{writes.push(value);shown=value;}}})};

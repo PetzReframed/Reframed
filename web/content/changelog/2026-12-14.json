@@ -11,6 +11,14 @@
     {
       "type": "fix",
       "message": "Pets can play recordings from older WAV-only imports when the folder matches a Base Game sound list."
+    },
+    {
+      "type": "add",
+      "message": "In File Manager > Sounds, click the TXT file above the recordings to read the sound list for an imported or Base Game folder."
+    },
+    {
+      "type": "fix",
+      "message": "Fixed silent previews in File Manager > Sounds > Base Game, including Bunnyz and Pigz recordings."
     }
   ]
 }

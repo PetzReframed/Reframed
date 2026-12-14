@@ -216,6 +216,9 @@ test('original breed folders follow event numbers, retain shared clips and survi
  assert.deepEqual([cat,dog],['game:Catz/Alley Cat.cat','game:Dogz/Bulldog.dog']);
  assert.deepEqual(page.petSounds().originals[0].clips,[{name:'AC_CALL.wav',size:48},{name:'TINY.wav',size:48}]);
  assert.equal(page.snapshot().petSounds.originals,undefined);
+ const list='Sounds root path=ptzfiles\\cat\r\nsharedsnd\\kitten\\tiny.wav\r\nac\\sounds\\ac_call.wav\r\n';
+ assert.deepEqual(page.petSounds().originals[0].list,{name:'ACSND.txt',size:list.length});
+ assert.equal(page.previewSound(cat,'ACSND.txt'),list);
  assert.deepEqual(page.previewSound(cat,'AC_CALL.wav'),clip('AC_CALL',1).bytes);
  assert.deepEqual(page.previewSound(cat,'TINY.wav'),clip('TINY',2).bytes);
  assert.throws(()=>page.previewSound(cat,'BARK.wav'),{code:'missing'});

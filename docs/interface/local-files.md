@@ -512,8 +512,14 @@ the player's files.
 
 Open **Sounds** and choose **Upload Folder...**, upload an archive or drop folders on that category.
 Each folder with WAV files becomes its own set. Double-click the set or press
-Enter to browse the recordings. Rename, move, download and delete apply to
-the whole set. Use the play button beside an imported or Base Game recording
+Enter to browse the recordings. If an imported or Base Game folder contains
+a `*snd.txt` sound list, it appears above the WAV files. Click the list or
+select it and press Enter to read it. The preview is read-only. Folders
+imported with only WAV files show only those files, even when playback
+uses a matching Base Game list.
+
+Rename, move, download and delete apply to the whole imported set.
+Use the play button beside an imported or Base Game recording
 to hear it without assigning a sound folder. Press it again to stop.
 Opening another recording or leaving the folder also stops playback.
 
@@ -923,6 +929,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Base Game sound previews could be silent](bugs/port/sound-previews.md)
 - [A pet with a WAV-only folder could be silent](bugs/port/missing-sound-list.md)
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
