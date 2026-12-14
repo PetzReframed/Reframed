@@ -19,6 +19,10 @@
     {
       "type": "fix",
       "message": "Fixed silent previews in File Manager > Sounds > Base Game, including Bunnyz and Pigz recordings."
+    },
+    {
+      "type": "fix",
+      "message": "The Yarn Ball now trails a visible string as it moves, including at the edges of widescreen rooms."
     }
   ]
 }
