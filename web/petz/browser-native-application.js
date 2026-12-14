@@ -9,7 +9,6 @@ import {encodePhoto} from '../shared/browser-photo-encoding.js';
 import {createMusicBoxJukeboxController} from './browser-music-box-controller.js';
 import {createBrowserHostSettings} from './browser-host-options.js';
 import {createBrowserBehaviorSettings} from './browser-behavior-options.js';
-import {updateLocalBreed,switchLocalFiles,syncLocalFileEntry} from './browser-local-files-live.js';
 import {createBrowserHexSettings} from './browser-hex-options.js';
 import {createBrowserMutationSettings} from './browser-mutation-options.js';
 import {nativeBehaviorVeto} from './native-behavior-options.js';
@@ -715,13 +714,14 @@ function localFilePlayscene(action,request){
 // the enabled packs' skins, for the window's list.
 let localSkinAnswer=null;
 function localContentSwitch(off){return import('./native-content-switch.js').then(m=>{if(contentSwitch===null)world.nativeContentSwitch=contentSwitch=m.createNativeContentSwitch(world,{off});else contentSwitch.set(off);return contentSwitch;});}
+const liveFiles=()=>import('./browser-local-files-live.js');
 async function prepareLocalResource(folder,name,file){
  customBreeds??=await import('./native-custom-breeds.js').then(m=>m.prepareNativeCustomBreeds({payload:breedSource}));
  if(folder==='palettes'){customBreeds.setPalette(name,file);return bindPalettes();}
- return updateLocalBreed(folder,name,file,{world,fs,registry,breeds,breedSource,customBreeds,breedProvider,routing,breedPlatform});
+ return (await liveFiles()).updateLocalBreed(folder,name,file,{world,fs,registry,breeds,breedSource,customBreeds,breedProvider,routing,breedPlatform});
 }
 function localFilesBusy(){return state!=='initialized'||closingOperation!==null||saveBoundary.saving;}
-function localFileSwitch(request){return switchLocalFiles(request,{world,contentSwitch,localContentSwitch,localFilePets,afterAutosave,busy:localFilesBusy,debugPause,saveBoundary,localFilesRuntime});}
+async function localFileSwitch(request){return (await liveFiles()).switchLocalFiles(request,{world,contentSwitch,localContentSwitch,localFilePets,afterAutosave,busy:localFilesBusy,debugPause,saveBoundary,localFilesRuntime});}
 const caseSkinPath=()=>{const actor=world.global66ab54;if(actor===null||actor===undefined||actor===0)return null;const text=heap.bytes(actor,0x3e48,260),end=text.indexOf(0);return end<0?null:String.fromCharCode(...text.subarray(0,end));};
 const localFileSkins=()=>({current:caseSkinPath(),mods:(modsMounted?.skins??[]).map(skin=>({label:skin.label,path:skin.path,pack:skin.pack}))});
 // The Picture Gallery's side (port addition; browser-picture-gallery-runtime.js, imported when the window first asks): the
@@ -735,7 +735,7 @@ const galleryRuntime=()=>galleryOwner??=import('./browser-picture-gallery-runtim
 const pictureGallery=Object.freeze({frames:async()=>(await galleryRuntime()).frames(),references:async()=>(await galleryRuntime()).references(),put:async request=>(await galleryRuntime()).put(request),
  async removePicture({id}={}){try{if(!pictures||!/^[0-9a-f]{64}$/.test(String(id)))return{ok:false,code:'gone'};if(await pictures.isFavorite(id))return{ok:false,code:'favorite'};const emptied=await(await galleryRuntime()).empty(id,async()=>({ok:await pictures.remove(id),code:'gone'}));if(!emptied.ok)return emptied;const path=BROWSER_PICTURE_ROOT+'\\'+id+'.bmp';if(fs.fileExists(path))fs.removeFile(path);return{ok:true,emptied:emptied.emptied};}catch(error){if(error?.code==='favorite')return{ok:false,code:'favorite'};throw error;}},
  async removePhoto({key,expectedId}={}){try{if(!photoStorage||!photos)return{ok:false,code:'gone'};if(!await photoStorage.remove({key,expectedId}))return{ok:false,code:'gone'};photos.forget(key);return{ok:true};}catch(error){if(error?.code==='favorite')return{ok:false,code:'favorite'};throw error;}}});
-function syncLocalFile(entry){return syncLocalFileEntry(entry,{afterAutosave,busy:localFilesBusy,debugBusy,debugPause,saveBoundary,localFilesRuntime,caseSkinPath,localFileSkin,fs});}
+async function syncLocalFile(entry){return (await liveFiles()).syncLocalFileEntry(entry,{afterAutosave,busy:localFilesBusy,debugBusy,debugPause,saveBoundary,localFilesRuntime,caseSkinPath,localFileSkin,fs});}
 function localFileSkin(request){
  return afterAutosave(()=>{
   const main=world.getShlGlobals()?.field540,path=typeof request?.path==='string'?request.path:'';

@@ -635,6 +635,10 @@ it was and nothing more is read or loaded. A name that is no longer there is ign
 used as ticked whatever the list says, and nothing is ever deleted or changed. With the deployment key
 `local_files.switch` hidden, the list is not passed at all.
 
+[Live file changes](../../web/petz/browser-local-files-live.js) load on demand.
+While a game is running, File Manager waits for the game to accept a switch
+before saving the new selection. A refusal keeps the previous setting.
+
 The folders are switched in two ways (`browser-local-files-types.js`):
 - **At the file** (Music, Palettes, Textures). File Manager keeps the stored
   file and updates the virtual folder or the palette lookup. A Music Box
