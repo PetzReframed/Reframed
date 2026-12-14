@@ -52,6 +52,7 @@ function drawAlpoFrame(world,value,clip,bounds,destination,observeMotion){
   if(observeMotion)world.nativeFrameMotion?.sprite?.(actor,destination,view,bounds,world.drawNativeBitmap===undefined&&world.drawNativeBitmapSpriteClipped===undefined&&world.blitNativeBitmapSpriteFrame===undefined);
   let textures=texturesByWorld.get(world);
   if(!textures){textures=createNativeTextureDrawing(world);texturesByWorld.set(world,textures);}
+  if(world.nativePetPalettes)return world.nativePetPalettes.aroundSprite(actor,()=>textures.draw(view,view.field112,destination,bounds,clip,253));
   return textures.draw(view,view.field112,destination,bounds,clip,253);
 }
 export function createNativeToyDrawing(world){

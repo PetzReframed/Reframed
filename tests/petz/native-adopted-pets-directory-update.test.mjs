@@ -22,6 +22,12 @@ function fixture(specs=[]){
  function run(path='\\Adopted Petz'){const task=createNativeAdoptedPetsDirectoryUpdate(world).updateTask({flag15:0},path);let result=task.next();while(!result.done){assert.equal(result.value.kind,'test-save');result=task.next(true);}assert.equal(result.value,0);}
  return{heap,world,registry,fs,events,options,shell,roots,add,done,run};
 }
+import {TEST_PETS} from './test-pets.js';
+test('an Adopted Petz change leaves disabled saves outside the roster',()=>{
+ const file=TEST_PETS.maleCat.name,f=fixture([{file,id:3010}]);
+ f.world.nativeContentSwitch={petOff:name=>name===file+'.pet'};
+ f.run();assert.deepEqual(f.events,[['refresh',1]]);f.done();
+});
 test('self-announced change constructs and retires both native vectors without scanning',()=>{const f=fixture(),baseline=f.heap.diagnostics().heapAllocations,owner={flag15:1};assert.equal(createNativeAdoptedPetsDirectoryUpdate(f.world).update(owner,'\\Adopted Petz'),0);assert.equal(owner.flag15,0);assert.equal(f.heap.diagnostics().heapAllocations,baseline);assert.deepEqual(f.events,[]);f.done();});
 test('empty foreign scan refreshes but neither saves nor posts and balances automatic owners',()=>{const f=fixture();f.run();assert.deepEqual(f.events,[['refresh',1]]);f.done();});
 test('same filename and session identity retains existing pet despite differing header GUID',()=>{const f=fixture([{file:'Pet',id:3010,guid:8}]),old=f.add({file:'Pet',id:3010,guid:9});f.run();assert.equal(f.registry.infoRows()[0].fieldc,old);assert.equal(f.world.global66aa04,1);assert.deepEqual(f.events,[['load','Pet',true],['refresh',1]]);f.done();});

@@ -13,7 +13,7 @@ Oddballz that are out together notice each other: now and then one watches anoth
 
 ## More Than One Egg of a Breed
 
-1. Click on the File menu and choose Local Files...
+1. Click on the File menu and choose File Manager...
 2. Open Egg Profiles, choose an egg and click on Copy Egg.
 
 The copy appears in the egg tray as a fresh egg and grows up by itself, with its own name, coat, lessons and Egg Info page. Delete, in the same list, takes a copy away for good.

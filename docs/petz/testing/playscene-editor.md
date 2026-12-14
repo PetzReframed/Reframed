@@ -292,7 +292,7 @@ the game it shows its restore button greyed (`window.restore_minimized`
 disabled). Its menu bar has no Web, a disabled Help, no download icon
 (`menu.back_up_now` hidden) and a greyed save icon (`menu.save_now` disabled).
 Options has General Options... disabled and no Hosts Options...
-(`menu.options.hosts_options` hidden). With File > Local Files... disabled, File
+(`menu.options.hosts_options` hidden). With File > File Manager... disabled, File
 has Select Skinz... and Import From (Petz 3... and Petz 4..., not the Petz 5...
 that `toolbar.import_pet` hides); with the save icon unusable it has Save Petz,
 which saves; Back Up... stays. The same menus without restrictions have both
@@ -646,7 +646,7 @@ BMP subtype, interaction sprites, or saving/reloading embedded pictures.
 ## Playscenes in Local Files
 
 Playscenes made in the Playscene Editor are added, downloaded, renamed, replaced and
-deleted in [File > Local Files](../../interface/local-files.md#file--local-files); what a file must
+deleted in [File > File Manager](../../interface/local-files.md#file--file-manager); what a file must
 satisfy is in [file storage](../interface/file-storage.md#the-playscene-check). No playscene file
 is kept in the repository. The unit tests write theirs with
 `tests/petz/playscene-fixture.mjs`, a writer for the Editor's layout that shares no code

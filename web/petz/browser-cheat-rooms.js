@@ -7,6 +7,7 @@ import {BrowserCheatRefusal} from './browser-cheat-options.js';
 
 export function createBrowserCheatRooms(world,{storage=null}={}){
  const time=createBrowserCheatRoomTime(world,{storage}),weather=createBrowserCheatRoomWeather(world,{storage}),hosts=createBrowserCheatHosts(world),items=createBrowserCheatRoomItems(world,{hosts});
+ world.nativeSceneOptions?.setEffects?.({time,weather});
  world.nativeRoomTimeMode=time.modeForArea;world.nativeRoomWeatherMode=weather.modeForController;
  return Object.freeze({
   snapshot(){const room=browserCheatCurrentRoom(world);if(!room)return null;const visiting=hosts.status(room);return{id:room.key,name:room.label,time:time.snapshot(),weather:weather.snapshot(),hosts:visiting,items:items.status(room,visiting)};},

@@ -20,6 +20,47 @@ Petz 5 runs game logic at its original update rate. These measurements show what
 | [Update cost: scenes and weather](update-cost-scenes-and-weather.md) | Outdoor room timings compared with the Family Room. Covers weather particles, sprite passes, region updates and scene searches. |
 | [WebAssembly pixel kernels](wasm-kernels.md) | How the browser loads WebAssembly for display conversion and motion comparison, which page policy it needs and when it falls back to JavaScript. Includes benchmark results. |
 
+## Crowded-room plan
+
+The original timer gives the game 50 ms to finish an update at normal speed.
+Measure sustained progress at 20 ticks per second (TPS), the share of updates
+over 50 ms, median and 95th percentile update time, visible frame gaps and
+memory. Count ticks independently of presentation FPS. Keep input live, all
+simulation steps and every update's picture. An isolated routine timing is
+evidence about that routine only.
+
+1. **Establish the baseline.** Use the [populated-room check](../../../tests/petz/check_browser_many_pets.py)
+   with a fresh household in a separate profile. Compare the same household,
+   runtime, viewport, room, pet count and presentation settings on both builds.
+   Start with two and ten pets in the Family Room at 20 FPS. Profile separately
+   from timing. Repeat in reverse order to expose machine load and warm-up effects.
+   Then test rain, a restored room and 60 FPS. Increase the count only within the
+   machine budget. For a comparison with installed Petz 4 and 5, match the room,
+   species, number out, screen area and effects within each game's limits. Record
+   observed tick intervals separately from the original timer setting. A comparison
+   of two port builds cannot establish parity with either original.
+2. **Reduce drawing cost.** Follow the [pet draw profile](profiling.md#where-a-busy-updates-time-goes)
+   into lines, circles, textures and pose setup. Remove repeated reads and allocation
+   inside a single draw first. For a [flat renderer](profiling.md#a-flat-renderer-for-pet-drawing),
+   start with opaque independent spans. Compare pixels, clipping, dirty regions,
+   draw flags, texture writes, callbacks and random state against the current path
+   before expanding to other modes.
+3. **Reduce behaviour cost.** Measure normal social queries and bursts of goal
+   selection separately. Reuse data only while the underlying state cannot change.
+   Verify candidate order, eligibility, callback order, random draws, selected
+   actions and the following tick. Keep the original frequency of all decisions.
+4. **Test an additional core.** Measure dispatch, copying, completion and composition
+   together. Start with one helper and a bounded batch of immutable drawing data.
+   Keep simulation mutations, random draws and ordered composition on the game
+   thread. Reject work that depends on earlier pixels or reads live objects. Test
+   overlaps, late results, worker failure and room changes against the synchronous
+   path. Retain the synchronous path unless total update time improves without
+   increasing input latency or causing stalls. See [helper threads](profiling.md#pets-drawn-on-helper-threads).
+
+For each step, keep focused correctness tests and compare unprofiled room runs.
+Report the slow cases and variation between runs. A change that only raises
+display FPS or CPU use has not demonstrated improved simulation throughput.
+
 ## Bugs
 
 For defects across all Petz 5 systems, see the [original-game bug index](../original-game/README.md#bugs-of-the-original-game).

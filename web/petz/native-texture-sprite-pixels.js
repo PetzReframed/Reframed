@@ -39,7 +39,7 @@ function tail(value, offset) {
 export function createNativeTextureSpritePixels(world, views) {
   return {blit:(sprite,frame,surface,area,sourcePoint)=>blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,world?.desktopSpriteCoverage)};
 }
-export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,desktopSpriteCoverage=false,clipPixels=false) {
+export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,sourcePoint,desktopSpriteCoverage=false,clipPixels=false,itemWorld=null) {
     frame = signed(frame);
     if (frame < 0) return false;
     const frameCount = sprite.field1c;
@@ -86,8 +86,11 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
     // Restore the true underlying colour before any literal RGB or blend.
     if (mode === 2 || mode === 3) cancelStackedPortrait(surface);
     // A successful kernel draw needs no scalar run readers or writers.
+    // True-colour frames have no indices. Use the game's 12-bit bitmap lookup
+    // before blending each source colour, preserving the original opacity.
+    const lookup = itemWorld && (mode === 2 || mode === 3) ? itemWorld.getNativeBitmapPaletteLookup() : null;
     const desktopBlend = mode === 3 && desktopSpriteCoverage === true;
-    if (mode >= 1 && mode <= 4 && (crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
+    if (mode >= 1 && mode <= 4 && (lookup || crop || desktopBlend || !runNativeTextureSpriteKernel(views, sprite, descriptors, descriptor, source, destination,
         sourceOffset, destinationOffset, length, stride, mode, at))) {
       let column = 0, row = 0, palette = null, runs = 0;
       const read = () => bytes(source, sourceOffset)[sourceOffset++];
@@ -98,6 +101,22 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
           const value = bytes(palette, index * 4 + component)[index * 4 + component];
           bytes(destination, destinationOffset)[destinationOffset] = value;
           destinationOffset = add(destinationOffset, 1);
+        }
+      }
+      function mapped(count, opacity, leading) {
+        const table = itemWorld.nativePetPalettes.spriteTable;
+        for (let i = 0; i < count; i++) {
+          const cell = ((read() & 240) << 4) | (read() & 240) | (read() >>> 4);
+          const start = lookup[cell] * 4;
+          const keyed = desktopBlend && destination[destinationOffset] === 3 &&
+            destination[destinationOffset + 1] === 254 && destination[destinationOffset + 2] === 1;
+          if (keyed && (row + column + leading + i) % 3 >= opacity) { skip(1); continue; }
+          for (let channel = 0; channel < 3; channel++) {
+            const value = table[start + channel], out = bytes(destination, destinationOffset);
+            out[destinationOffset] = keyed || opacity === 3 ? value :
+              Math.trunc((value * opacity + out[destinationOffset] * (3 - opacity)) / 3);
+            destinationOffset++;
+          }
         }
       }
       function copy(count) {
@@ -132,10 +151,12 @@ export function blitNativeTextureSpritePixels(views,sprite,frame,surface,area,so
           else for (let i = 0; i < count; i++) writeIndex(read());
         } else if (mode === 2) {
           if (control & 128) skip(count);
+          else if (lookup) mapped(count, 3, leading);
           else copy(count);
         } else if (mode === 3) {
           const operation = control >>> 6;
           if (operation === 0) skip(count);
+          else if (lookup) mapped(count, operation, leading);
           else if (operation === 3) copy(count);
           else if (desktopBlend && sourceOffset >= 0 && sourceOffset + count*3 <= source.length &&
                    destinationOffset >= 0 && destinationOffset + count*3 <= destination.length) {

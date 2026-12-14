@@ -117,7 +117,7 @@ export function createNativeTextureCodec(world) {
       throw error;
     }
   }
-  function decode(bitmap, input, transparent = 250, forcePalette = 1) {
+  function decode(bitmap, input, transparent = 250, forcePalette = 1, indexedTexture = false) {
     if (!Number.isInteger(transparent) || transparent < -2147483648 || transparent > 2147483647) fail("signed transparency DWORD");
     if (typeof forcePalette === "boolean") forcePalette = Number(forcePalette);
     if (!Number.isInteger(forcePalette) || forcePalette < 0 || forcePalette > 255) fail("forcePalette byte");
@@ -128,7 +128,10 @@ export function createNativeTextureCodec(world) {
       const header = span(source, 14, 40).slice();
       memory.unlock(input);
       const bits = read(header, 14, 2);
-      let useHighColor = bits > 8;
+      // Loose RGB coats draw into a one-byte texture surface. Map their colors
+      // through the game palette before the normal sprite transparency pass.
+      const rgbTexture = indexedTexture && bits === 24;
+      let useHighColor = bits > 8 && !rgbTexture;
       if (!useHighColor && !forcePalette && displayDepth() > 8) {
         let count = read(header, 32, 4) | 0;
         if (count === 0 || count > 228) count = 228;
@@ -150,7 +153,7 @@ export function createNativeTextureCodec(world) {
         const stride = aligned(width), size = Math.imul(stride, height) | 0;
         memory.allocate(temporary, (size + 10) | 0, 0);
         const pixels = memory.lock(temporary, 0, 0), file = memory.lock(input, 0, 0);
-        if (read(file, 26, 2) !== 1 || read(file, 28, 2) !== 8) {
+        if (read(file, 26, 2) !== 1 || (!rgbTexture && bits !== 8)) {
           memory.unlock(input);
           const state = call("getRawMemoryErrorState");
           state.parameter = "(Not 8 bit art)"; state.code = 9;
@@ -160,7 +163,9 @@ export function createNativeTextureCodec(world) {
         }
         const dibHeader = span(file, 14, file.length - 14);
         const start = 14 + read(dibHeader, 0, 4) + (nativeDibPaletteSize(dibHeader) & 0xffff);
-        for (let y = 0; y < height; y++) {
+        if (rgbTexture) {
+          conversion.indexed(bitmap, input, file, width, height, aligned(width * 3), stride, pixels);
+        } else for (let y = 0; y < height; y++) {
           for (let x = 0; x < stride; x++) {
             const index = read(file, start + y * stride + x);
             const palette = call("getNativeBitmapDibPalette");

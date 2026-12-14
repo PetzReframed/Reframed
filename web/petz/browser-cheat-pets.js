@@ -345,5 +345,5 @@ export function createBrowserCheatPets(world,{pets,manager,drive=null}){
   }
   throw Error('Unknown pet cheat action.');
  }
- return{snapshot,apply,live,stored:neglect.stored,owned:neglect.owned,remove:neglect.remove}; //owned, remove: File > Local Files' Petz folder (browser-local-files-pets.js); live: the pets out, for Tools > Breed (browser-breed-tool.js)
+ return{snapshot,apply,live,stored:neglect.stored,owned:neglect.owned,remove:neglect.remove,unload:neglect.unload,rescan:neglect.rescan}; //owned, remove: File > Local Files' Petz folder (browser-local-files-pets.js); live: the pets out, for Tools > Breed (browser-breed-tool.js)
 }

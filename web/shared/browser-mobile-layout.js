@@ -86,7 +86,9 @@ function browserOptions(overlay,width,height,menuRow,scale,style){
  // Hosts has its own desktop scroller; on phones the whole body is the one
  // scroll surface, keeping room labels next to their full-width selectors.
  const host=body.querySelector('[data-host-room]');if(host)style(host.parentElement.parentElement,{gridTemplateColumns:'minmax(0, 1fr)',maxHeight:'none',overflowY:'visible',gap:'12px'});
- const footer=body.lastElementChild;if(footer&&footer.tagName==='DIV'&&footer.querySelector('button'))style(footer,{position:'sticky',bottom:'-10px',background:'#d4d0c8',padding:'8px 0',flexWrap:'wrap',zIndex:'1'});
+ // File Manager has its own footer outside the scroller. Its last body
+ // section contains storage information and must scroll away with the list.
+ const footer=body.lastElementChild;if(!dialog.dataset.fileManager&&footer&&footer.tagName==='DIV'&&footer.querySelector('button'))style(footer,{position:'sticky',bottom:'-10px',background:'#d4d0c8',padding:'8px 0',flexWrap:'wrap',zIndex:'1'});
 }
 // General Options has ordinary DOM controls, so it can reflow without changing
 // native control IDs, command handlers or the window geometry seen by the game.
@@ -495,7 +497,9 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   if(view.__REFRAMED_DESKTOP_PETZ__===true&&!phone){
    // Scale the workspace, keeping the page overlays in viewport coordinates.
    const scale=Math.min(width/BROWSER_GAME_AREA.width,height/shownHeight);
-   if(state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
+   // The room check above restores the base styles even before a room is ready.
+   // A matching scale then describes the previous frame, not the current styles.
+   if(!extendedRoom&&state?.desktop&&state.scale===scale&&state.roomMenuHidden===roomMenuHidden)return state;
    restore();
    style(page,{position:'fixed',inset:'0',maxWidth:'none',margin:'0',padding:'0',overflow:'hidden',background:'#202020'});
    style(viewport,{position:'absolute',inset:'0',margin:'auto',width:BROWSER_GAME_AREA.width*scale+'px',height:shownHeight*scale+'px',overflow:'hidden'});

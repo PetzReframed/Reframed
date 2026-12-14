@@ -340,7 +340,7 @@ test('a damaged or altered backup is refused before anything is written',async()
  // The stores a backup needs must be there before anything is written.
  await assert.rejects(restoreOddballzBackup({...own,settings:null,file:made.file,beforeRestore:()=>assert.fail('asked')}),/need this browser's settings storage/);
  await assert.rejects(restoreOddballzBackup({...own,photos:null,file:made.file,beforeRestore:()=>assert.fail('asked')}),/need the photo store/);
- await assert.rejects(restoreOddballzBackup({...own,songs:null,file:made.file,beforeRestore:()=>assert.fail('asked')}),/need the Local Files store/);
+ await assert.rejects(restoreOddballzBackup({...own,songs:null,file:made.file,beforeRestore:()=>assert.fail('asked')}),/need File Manager storage/);
  assert.deepEqual(everything(b,photos),before);
  // And a "no" once the archive is good stops it with nothing changed.
  assert.equal(await restoreOddballzBackup({...own,file:made.file,beforeRestore:()=>false}),null);

@@ -2,9 +2,9 @@
 
 [Documentation](../README.md) | [Testing](README.md)
 
-What is verified about the File > Local Files window: its folders (songs, skins, pets, breeds, playscenes), the
+What is verified about the File > File Manager window: its folders (songs, skins, pets, breeds, playscenes), the
 focus and readiness of the window, the limits on stored files with their memory measurements, the storage summary,
-and backup and restore of what it holds. The window is described in [Local Files](../interface/local-files.md).
+and backup and restore of what it holds. The window is described in [File Manager](../interface/local-files.md).
 
 Browser checks run the published page in headless Edge with `--disable-gpu`, their own server and storage and
 real input, and need a new folder for `--out`.
@@ -13,7 +13,7 @@ real input, and need a new folder for `--out`.
 
 A successful pet or playscene download from the game worker transfers the private byte buffer returned by the virtual filesystem to the page. Two command round-trip tests verified that editing the downloaded bytes leaves the mounted file intact. A test provider returning four bytes in a larger buffer delivered only those four bytes and retained the source buffer. Both commands preserved the existing result metadata.
 
-[File > Local Files](../interface/local-files.md#file--local-files) is tested with synthetic files
+[File > File Manager](../interface/local-files.md#file--file-manager) is tested with synthetic files
 only (`tests/petz/local-files-fixture.mjs`: generated 800 × 600 bitmaps and a PNG, PCM
 tones, and small files that only look like breeds, toys, clothes, playscenes, a
 pet, a program and archives). No test uses a game asset or a player's file as
@@ -41,7 +41,7 @@ profile through the stages with real menu, mouse, keyboard and touch input, then
 second, fresh profile:
 
 1. **No local files.** The start requests no `browser-local-files-*` module and
-   sets no key. The window opens from File > Local Files... on Petz, its first
+   sets no key. The window opens from File > File Manager... on Petz, its first
    folder (empty in this profile; [its own check](#local-files-the-petz-folder)); Music lists the
    game's songs as game files; Delete, F2 and Enter on one say that game files
    cannot be changed; Breeds: Catz and Dogz say which breed files they take,
@@ -292,7 +292,7 @@ update, which builds the first scene (the next section).
 ### Local Files: the reopened window waits for the game
 
 After Reload game the page opens the Local Files window again only when the game
-is ready ([File > Local Files](../interface/local-files.md#file--local-files), Reload game). The
+is ready ([File > File Manager](../interface/local-files.md#file--file-manager), Reload game). The
 game was given no new signal for it: the page reads two things it already sees
 in both runtimes.
 
@@ -378,7 +378,7 @@ the task was not traced inside the game.
 
 ### Local Files: the Petz folder
 
-[File > Local Files](../interface/local-files.md#file--local-files)' first folder lists the player's
+[File > File Manager](../interface/local-files.md#file--file-manager)' first folder lists the player's
 pets, imports pet files of every game File > Import From knows, downloads a pet's
 saved file and deletes a pet for good (the removal Cheat Options' Delete pet... had).
 Every pet file the tests use is built by the test: synthetic Petz 5, Petz 3/4 and
@@ -391,7 +391,7 @@ Node (`node --test tests/<file>`):
 | File | Cases | What they establish |
 | --- | --- | --- |
 | `browser-local-pet-files.test.mjs` | 6 | A pet file says by its bytes which game wrote it: Petz 5 (the rehoming reader), Petz 3 or Petz 4 (one format; a pregnant cat and a mother with her dependent newborn and its picture read too), Petz II, a Catz 1.0 INI, a Dogz 1.0 `dogz.ini` and its `saved.lnz` (colours, not a pet alone); bitmaps, sounds, programs, text and other INI files are not pets. Every truncation of a Petz 3/4 or Petz 5 pet, bytes after the pictures, a damaged header checksum, an empty name, a huge count, a Petz II file of another size or with a bad checksum and an INI with the game's section that names no pet are refused with the reader's reason and the game (`pet-damaged`), never thrown otherwise; a `.pet` no game wrote (an unknown version mark, or too short) is refused (`pet-unknown`), never guessed. The animal comes from the breed file's folder (the pig and the bunny also as `Pig.dog` and `Bunny.cat`). The game's side lists the files of Adopted Petz over the real virtual filesystem, links a file to a roster pet only by the pet's name and saved GUID (a copy of an older pet is not linked), reads a file only by its name in the folder (never a path), and deletes only a pet of this game, with the removal's refusals as the window's codes. |
-| `browser-local-files.test.mjs` | +1 assertion block | Petz is the first folder: external, not this store's nor its backup's, no check boxes, its key refused by the switched-off list. |
+| `browser-local-files.test.mjs` | +1 assertion block | Petz uses separate pet storage and backup. Its checkbox keys are accepted in the switched-off list. |
 | `browser-local-files-menu.test.mjs` | 5 | File > Import From leaves the File menu wherever Local Files can be opened and stays (with its six rows) where it is hidden, disabled or has no window; each game's import has its row's keys (`menu.file.import_from.<row>`, its command, and `toolbar.import_pet` for Petz 5); Delete keeps `menu.options.cheat_options.delete_pet`. |
 | `native-import-any-petz.test.mjs` | 14 | A row sent with its file already chosen runs without dialog 168 (see [Import From](../petz/testing/adoption-and-pet-files.md#import-from)). |
 | `browser-cheat-neglect-panel.test.mjs` | 6 | Cheat Options has no Delete pet... any more. |
@@ -404,7 +404,7 @@ A fresh profile adopts two cats (the first put away, the second out), then:
 
 1. The File menu has no Import From. The window opens on Petz: the put-away cat's row
    ("<name> the Calico", Cat, its size, In the Case) and the out cat's ("... the
-   Siamese", Out in the game), the file name as tooltip, no check box, one line each,
+   Siamese", Out in the game), the file name as tooltip, a switch for each pet, one line each,
    the column headed Where; the window has one size in Petz, Skinz, Music and
    Playscenes alike.
 2. A Petz II cat added while a cat is out: the game's "Put Petz Away" message lies
@@ -447,7 +447,7 @@ Petz folder's game side), `_native_import_from`, `_native_import_legacy` and `_n
 `_local_files_switches`, `_local_files_playscenes` and `_native_menu_dismissal` passed, as did
 `check_browser_native_application_page --import-pet` (worker; main thread with `--skip-pregame --fps 40`) and
 `check_browser_application_entry`. `_local_files_switches` can stop at its stage 5 on
-opening File > Local Files... when the menu item is not there yet after a scene change; it passed when run again.
+opening File > File Manager... when the menu item is not there yet after a scene change; it passed when run again.
 `check_ui_availability_browser` stops before its Import From step for reasons outside this change: with its
 TestStore the page shows Run after about 9 to 10 seconds (it loads about 1,260 modules statically, through
 `browser-frame-rate-setting.js` and `browser-frame-motion.js`), while the check waits 5 seconds, and with a longer
@@ -466,7 +466,7 @@ a game window being open at Delete (the game's codes are checked in Node, not dr
 ### Local Files: switching off what the game offers
 
 The check boxes of the Playscenes, Toyz, Clothes, Breeds: Catz and Breeds: Dogz
-folders switch off an offer and never a file ([File > Local Files](../interface/local-files.md#file--local-files),
+folders switch off an offer and never a file ([File > File Manager](../interface/local-files.md#file--file-manager),
 [storage](../interface/local-files.md#how-local-files-are-stored)); the boxes of Breeds: Pigz and Breeds: Bunnyz
 are each animal's adoptable choice ([below](#local-files-plain-words-reload-game-the-whose-column-pigs-and-bunnies)).
 
@@ -509,7 +509,7 @@ Results: both runtimes pass every stage;
 ### Local Files: the Hosts folder
 
 The Hosts folder lists the hosts that visit the game's rooms and its boxes switch
-off a host's visits ([File > Local Files](../interface/local-files.md#file--local-files),
+off a host's visits ([File > File Manager](../interface/local-files.md#file--file-manager),
 [storage](../interface/local-files.md#how-local-files-are-stored)).
 
 Node:
@@ -606,7 +606,7 @@ Results: both runtimes pass;
 
 ### Local Files: plain words, Reload game, the Whose column, pigs and bunnies
 
-What the window gained ([File > Local Files](../interface/local-files.md#file--local-files)):
+What the window gained ([File > File Manager](../interface/local-files.md#file--file-manager)):
 notes in plain words with a "What files work?" line, a Reload game button that
 reopens the window as it was, a Whose column that never repeats what the box shows,
 and a box for the pig and one for the bunny in place of General Options' single
@@ -730,7 +730,7 @@ phone's browser would count these peaks.
 What changed after the measurements above: a start in a worker reads a
 stored file only when the game opens it; Back Up and Restore hold about one file at a
 time; the window opens from the page's own File menu before Run and after Close
-([the store](../interface/local-files.md#how-local-files-are-stored), [the window](../interface/local-files.md#file--local-files)).
+([the store](../interface/local-files.md#how-local-files-are-stored), [the window](../interface/local-files.md#file--file-manager)).
 The store keeps each file as a Blob; the game's filesystem lists such a file with its
 size and reads it on the first open or read (`mountFile` with `load`); a backup is a
 File made of parts and is read back member by member (`createBackupArchiveWriter`,

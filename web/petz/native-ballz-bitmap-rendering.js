@@ -52,7 +52,11 @@ export function createNativeBallzBitmapRendering(world){
      }
      if(!stacked||!heap.bytes(pose,0xe8,1)[0]){
       const palettes=[world.global662cd8];
-      world.nativePetPalettes?.around(actor,()=>palettes.push(world.global662cd8));
+      world.nativePetPalettes?.around(actor,()=>{
+       palettes.push(world.global662cd8);
+       const parts=world.nativePetPalettes.parts;
+       if(parts)for(const table of new Set([...parts.balls,...parts.lines]))if(table)palettes.push(table);
+      },ballz);
       finishCoverage=beginPortraitCoverage(heap.bytes(surface.field94),surface.field1c,surface.field18,dst.field8-dst.field0,dst.fieldc-dst.field4,palettes);
       if(stacked&&finishCoverage){
        watchStackedPortrait(surface,()=>{finishCoverage();finishCoverage=null;});

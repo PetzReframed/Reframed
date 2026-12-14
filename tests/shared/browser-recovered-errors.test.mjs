@@ -79,8 +79,8 @@ test('one window per kind of error: the same error again does not open it, and o
  assert.equal(errors.report(same(),'page error'),false,'the same error, thrown again at the same place');
  assert.equal(errors.report(first,'page error'),false);
  assert.equal(errors.report(Error('another failure'),'page error'),true,'not counted while the other window was open');
- w.made[1].close();assert.equal(errors.report(first,'Local Files window'),true,'the same error caught elsewhere is another kind');
- assert.deepEqual(w.made.map(x=>x.where),['page error','page error','Local Files window']);
+ w.made[1].close();assert.equal(errors.report(first,'File Manager window'),true,'the same error caught elsewhere is another kind');
+ assert.deepEqual(w.made.map(x=>x.where),['page error','page error','File Manager window']);
 });
 
 test('never over the crash window: not while the page has failed or a crash window is open, and close() takes it away',()=>{

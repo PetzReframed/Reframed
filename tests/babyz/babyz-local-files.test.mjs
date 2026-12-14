@@ -1,6 +1,6 @@
-// Local Files on the house page (web/babyz/local-files-plan.mjs, local-files.mjs): the bitmaps the Picture Gallery
+// File Manager on the house page (web/babyz/local-files-plan.mjs, local-files.mjs): the bitmaps the Picture Gallery
 // takes in, a camera photo written as the original's camera writes one, a .babybook file read and written as the
-// original reads and writes it, a book's ZIP, and the shared Local Files window with Babyz's folders on a model of the
+// original reads and writes it, a book's ZIP, and the shared File Manager window with Babyz's folders on a model of the
 // page, with the photo store on a model of IndexedDB and the JPEG XL codec in Node
 // (babyz/photos-and-baby-book.md#local-files). The installation's own books and photos are read by
 // babyz-installed-books.test.mjs.
@@ -224,7 +224,7 @@ function browserDatabases() {
   };
 }
 
-// The house page's buttons and palette with Local Files bound, and the window once it is open.
+// The house page's buttons and palette with File Manager bound, and the window once it is open.
 function housePage({books = true} = {}) {
   const {doc, add} = localFilesDocument();
   const beside = add("babyz-book-open", "button");
@@ -248,13 +248,13 @@ async function downloaded(page) {
   return new Uint8Array(await page.downloads.at(-1).arrayBuffer());
 }
 
-test("only a page with the palette and a book or gallery button has Local Files, and the window lets the page through",
+test("only a page with the palette and a book or gallery button has File Manager, and the window lets the page through",
   async () => {
     const {doc} = localFilesDocument();
     assert.equal(bindBabyzLocalFiles(doc, {storage: memoryStorage(), indexedDB: null, load, download() {}, say() {}}),
       null);
     const page = housePage();
-    assert.equal(page.bound.opener.textContent, "Local Files");
+    assert.equal(page.bound.opener.textContent, "File Manager");
     assert.deepEqual([page.layer.style.position, page.layer.style.pointerEvents], ["fixed", "none"]);
     await page.open();
     assert.equal(page.view.dialog().style.pointerEvents, "auto");

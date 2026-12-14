@@ -166,6 +166,35 @@ test('new actor realization uses actual download library, rebinds PetzInfo ring,
  assert.equal(r.field4,head);assert.equal(r.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);
 });
 
+test('a failed breed load retires the constructed pet and releases its roster reference during admission',async()=>{
+ const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
+ const {nativeLoadInfoRows}=await import('../../web/petz/native-breed-load-info.js');
+ const {createNativePetConstruction}=await import('../../web/petz/native-pet-construction.js');
+ const {NATIVE_BREED_STARTUP_EVIDENCE}=await import('../../web/petz/native-breed-startup-values.js');
+ const {authoredChildBinding}=await import('./admitted-breed-fixture.mjs');
+ const breed=NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='Calico.cat');
+ const {vtable}=await authoredChildBinding(breed);
+ const f=populatedFixture();Object.assign(f.shell,{flag11:0,flag2c:0,flag2d:1,field2c8:null,field38:new Uint8Array(1)});
+ nativeLoadInfoRows(f.world.global66aa00)[0].field202.set(Buffer.from(breed.name+'\0'));
+ Object.assign(f.world,{global66a598:f.world.global66aa00,global66a59c:2,global66a5a0:2,getNativeWorldAdmissionStackBytes:n=>new Uint8Array(n),global6696c0:7,global6696c4:0,getProcAddress:()=>({}),
+  nextUnixTime:()=>123,nextRandom:()=>20,getNativeNullSprite:()=>null,getShlGlobals:()=>f.shell,updateInitGasGuage(){},global66aacc:null,global66ab54:null,global66a820:null,global66a810:{field50:0,field4c:[]},resolveReferenceLinkHead:(p,n)=>p.execution['field'+n.toString(16)]});
+ const {constructNativePetzInfo}=await import('../../web/petz/native-petz-info-construction.js');
+ const info=constructNativePetzInfo(f.world.allocateNativePetConstruction(0x5bc88),f.world);
+ f.heap.writePointer(f.world.global66aa10,12,info);
+ const head=info.field1408,link={field4:head,field8:head,fieldc:info};head.field4=link;head.field8=link;
+ const before=f.heap.diagnostics().heapAllocations;
+ const actor=createNativeActorStorage(f.heap,f.world.allocateNativePetConstruction(0x4be4),'pet');
+ createNativePetConstruction(actor,f.world).construct(1);actor.execution.field0=vtable;
+ const queued=[],module={};
+ f.world.loadLibraryA=()=>module;
+ f.world.queueNativeResourceLibraryModule=handle=>queued.push(handle);
+ f.world.invokeNativeDownloadExport=(_module,_entry,_row,library)=>{actor.execution.field4=library;return actor;};
+ f.world.initializeNativeBreedNormal=()=>{throw Object.assign(Error('native init'),{nativeCode:7});};
+ createNativeWorldAdmissionRealization(f.world).admit(0,{field0:-1});
+ assert.equal(f.world.global6696c0,0);assert.equal(f.world.global6696c4,7);
+ assert.deepEqual(queued,[module]);assert.equal(head.field4,link);assert.equal(head.field8,link);assert.equal(link.field4,head);assert.equal(link.field8,head);
+ assert.equal(f.heap.diagnostics().heapAllocations,before);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
 test('selected native actor initialization failure dispatches actor deletion and transfers native error globals',async()=>{
  const {createNativeWorldAdmissionRealization}=await import('../../web/petz/native-world-admission-realization.js');
  const {nativeLoadInfoRows}=await import('../../web/petz/native-breed-load-info.js');

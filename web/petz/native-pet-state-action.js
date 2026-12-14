@@ -109,6 +109,7 @@ export function createNativePetStateAction(world){
     if(world.invokeUnknownNativePetActionStateVirtual===undefined)fail(`invokeUnknownNativePetActionStateVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
     return call('invokeUnknownNativePetActionStateVirtual',owner,table,slot,...args);
    }
+   if(slot===0x26c)return createNativeGoalTargetTypes(world).invoke(actor,table,slot,...args);
    if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
    if(slot===0x34)return createNativeFramePointVirtuals(world).invoke(actor,table,slot,...args);
    if(slot===0x350)return createNativePetStateVirtuals(world).invoke(actor,table,slot,...args);
@@ -229,7 +230,10 @@ export function createNativePetStateAction(world){
     const machine=s.field4b2c.execution.field3d48,current=machine.field0?.address===0x5b87d4?machine.field4:call('invokeUnknownNativePetActionStateVirtual',machine,machine.field0,0x28);
     if(current===1){v(s.field4b2c,0x84,2,5);v(s.field4b2c,0xbc);v(s.field4b2c,0x8b8,0x1fe);}
    }
-   if(!twelve&&event(18))fail('504629 peer reset event18');
+   // 504629 reads the peer's local state at +3d04. State12 checks its global machine above.
+   if(!twelve&&event(18)&&low(v(actor,0x26c,s.field4b2c))&&s.field4b2c.stateMachine.field4===1){
+    v(s.field4b2c,0x84,2,5);v(s.field4b2c,0xbc);v(s.field4b2c,0x8b8,0x1fe);
+   }
    if((event(10)||event(11))&&v(s.field4b2c,0x18c,2)===16){
     //504698..5048b4: a hole target (adjective2 16) gets a dirt sprite from the area's +104 at
     //the pet's centre, boarded on the Case when the pet is on the shelf; events10/11 dig deeper

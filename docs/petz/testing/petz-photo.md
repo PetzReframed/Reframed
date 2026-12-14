@@ -728,8 +728,9 @@ window (`web/shared/browser-picture-gallery.js`, `-panel.js`, `-runtime.js`).
 of `web/` and the test alone) runs the real frame picture and photo stores on a small in-memory IndexedDB with a keeper
 that packs on the calling thread; every picture is made in the test:
 
-- download names: a BMP photo its own, a PNG or GIF photo `petz3-png.bmp` / `petz4-gif.bmp`, a frame picture
-  `picture-<the first 12 hex digits of its SHA-256>.bmp`, with more digits, then a number, when two would meet;
+- Download names use the requested extension and number collisions. The camera check covers
+  multiple pet names, search, an override and its removal, ZIP entries and reuse of a photo number.
+  An unnamed frame picture takes `picture-<the first 12 hex digits of its SHA-256>.bmp`.
 - the frame pictures the stored settings name: each `<toy> <id>'s PictFile` value of the game's registry key, the
   world checkpoint's entry first (also one it deleted), any case, and no other file;
 - the window's data: every stored picture newest first with its thumbnail decoded to its size, each as its BMP (a PNG
@@ -746,10 +747,8 @@ that packs on the calling thread; every picture is made in the test:
 - a Transparent photo: listed with `alpha` and a see-through thumbnail, shown with its own alpha and its fill's
   colour under the clear pixels, its BMP the photo without the box, its JPEG XL and PNG files with the transparency
   and its BMP and GIF flagged as flat;
-- names: a typed name is one line of at most 80 characters without control characters (or none); a picture is shown
-  under it, else its file name, else "Frame picture"; a download takes it with the extension of the format asked for,
-  with characters a file name cannot have replaced, and a photo without one keeps its format in the name
-  (`petz3-png.jxl`);
+- A typed name is one line of at most 80 characters without control characters. It overrides the
+  automatic title. Downloads replace characters a file name cannot have.
 - what a window shows: Show by kind, favorites or room, a search whose words must all be in the shown name, the five
   orders with their ties, the rooms and the counts, and the list given left as it was;
 - a name, a star and a room kept with the picture: listed again, the picture itself untouched, one field written at a
@@ -766,7 +765,7 @@ that packs on the calling thread; every picture is made in the test:
   stored as the `.jxl` file itself (no package; its content ID the file's SHA-256; thumbnail; `alpha` for the
   Transparent one; its room), the game's file replaced by it, listed as `jxl` with its size and alpha, its thumbnail
   and pixels, downloaded as itself, as the writer's RGBA PNG byte for byte, as BMP and GIF on its fill, named
-  `petz0.jxl` / `petz0-jxl.png`, zipped; a start mounts it as bytes; a backup's entries take it and a restore into
+  `petz0.jxl` / `petz0.png`, zipped; a start mounts it as bytes; a backup's entries take it and a restore into
   another store keeps its thumbnail and alpha; a PNG named `.jxl` in a backup is refused; the name written twice
   before the first was stored ends as the second photo's file in the store and the folder;
 - Add pictures... with a `.jxl` (a lossless file of the project's encoder, 32 × 20): its BMP is the BMP of the same
@@ -816,7 +815,7 @@ list.
   a JPEG XL file and the game's own `PetzPix\petz0.jxl` becomes that file) and a BMP photo is stored. From File
   the window shows the three as drawn thumbnails with JPEG XL as the chosen download format; a double click opens the
   frame picture, whose details name the frame of this room that shows it. With BMP chosen, Download gives the frame
-  picture's BMP and the JPEG XL photo, whose details say JPEG XL, as `petz0-jxl.bmp` holding exactly the photo
+  picture's BMP and the JPEG XL photo, whose details say JPEG XL, as `<pet name> - petz0.bmp` holding exactly the photo
   DIB's rows; Download all one ZIP of the three. Put in a frame... gives the
   BMP photo to the frame. Deleting that picture asks, naming this room's frame, and the frame shows the game's own
   picture; deleting `petz0.jxl` takes it out of the store, and the next photo taken takes `petz0.jxl` again with no

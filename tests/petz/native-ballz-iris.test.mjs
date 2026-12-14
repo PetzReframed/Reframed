@@ -86,3 +86,17 @@ test('eyelid row count is captured pixel height, not percent or a callback-mutat
   f.draw();assert.equal(f.calls[1].closure,expected);assert.equal(f.calls[1].rect[3],120);
  }
 });
+
+test('Hex iris texture uses the iris ball number and leaves the eyelid untextured',()=>{
+ const f=fixture(),texture={},seen=[];
+ f.world.nativeHexOptions={texturedIrises:true};
+ f.data(f.state).setInt32(0x70,50,true);
+ f.world.prepareNativeBallzPen458740=(_actor,ballz,pen,state,frame,index)=>{
+  assert.equal(ballz,f.ballz);assert.equal(state,f.state);assert.equal(frame,f.frame);assert.equal(index,2);
+  pen.field10=texture;pen.field14=30;pen.flag18=1;
+ };
+ f.world.drawNativeSurfaceCircle467500=(_surface,p)=>seen.push([p.field10,p.field14,p.flag18]);
+ f.draw();assert.deepEqual(seen,[[texture,30,1],[null,0,0]]);
+ f.world.nativeHexOptions.texturedIrises=false;seen.length=0;f.draw();
+ assert.deepEqual(seen,[[null,0,0],[null,0,0]]);
+});

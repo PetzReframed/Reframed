@@ -2,7 +2,11 @@
 
 [Documentation](../README.md) | [Interface](README.md)
 
-File > Picture Gallery holds the pictures a player keeps in this browser, and both games use it. Petz 5's camera, postcards and pet pictures are described in [Petz Photo, postcards and pictures](../petz/interface/petz-photo.md).
+File > Picture Gallery holds the pictures a player keeps in this browser. Petz, Oddballz and Babyz share the gallery controls. Petz 5's camera, postcards and pet pictures are described in [Petz Photo, postcards and pictures](../petz/interface/petz-photo.md).
+
+Right-click a thumbnail or an open picture for actions on that picture alone. Other checked pictures stay selected. With the grid or viewer focused, Shift+F10 opens the menu, the arrow keys move between actions and Escape dismisses it.
+
+Choose **Copy Picture** from the menu or the details panel, or press Ctrl+C (Command+C on Mac). The clipboard gets the full-size PNG with transparency, regardless of the zoom level or download format. If the browser blocks clipboard access, use **Download** instead.
 
 Search and sort reuse the current catalog’s room choices and thumbnail cache. When the catalog changes, the gallery recounts rooms and matches cached thumbnails by picture key and stored revision. Replacing a photo under the same filename clears its old selection and prevents a late thumbnail from displaying the previous image.
 
@@ -12,7 +16,7 @@ A multiword search reads each eligible picture’s title once. Sorting by name r
 row under Local Files...; it is the first row in the page's own File menu before Run and after Close. It opens a classic window
 inside the game area with the pictures the player keeps in this browser: the photos and postcards the game saved
 ([Petz Photo](../petz/interface/petz-photo.md#petz-photo-the-case-camera)) and the pictures put into picture frames and the Wild West's Wanted
-Poster. Bitmaps in `C:\Uploads` and the skins of [Local Files](local-files.md#file--local-files) are not in it. Nothing is
+Poster. Bitmaps in `C:\Uploads` and the skins of [File Manager](local-files.md#file--file-manager) are not in it. Nothing is
 uploaded; every picture is kept as before ([storage](../petz/interface/file-storage.md#pictures-kept-as-jpeg-xl)). It also opens from
 an alternate press on the Case's camera button, from the Petz Photo dialog's **Gallery** button ([above](../petz/interface/petz-photo.md#petz-photo-the-case-camera)) and from Select a Picture's **Picture Gallery...**.
 
@@ -43,7 +47,8 @@ pictures...** and **Details**, and the grid ends under the second separator.
   browser), and on the right **Add pictures...**, **Slideshow** and **Details**.
 - **Grid.** As many columns as fit the window (five beside the details panel, seven without it; three on a phone,
   four sideways), newest first unless sorted otherwise. A cell shows the picture's stored thumbnail at its own size (a small picture up to
-  twice, never blown up to the box), its name (the name given in the gallery, else a photo's file stem, `petz3`,
+  twice, never blown up to the box), its name (the name given in the gallery, else a photo's file stem with
+  [pet names](../petz/interface/petz-photo.md) in front when recorded,
   or a frame picture's chosen file's name, else "Frame picture"), a star when it is a favorite, a frame mark when a
   picture frame shows it, and squares behind a photo taken with Transparent. Only the rows near the view are in the
   page: rows are made and dropped as the grid scrolls, and a thumbnail is decoded when its row comes near (two at a
@@ -102,7 +107,8 @@ pictures...** and **Details**, and the grid ends under the second separator.
   needed in another format is decoded in the codec worker at that moment.
   Display names and download stems omit trailing picture extensions, including repeated suffixes such as
   `.png.jxl`. The download appends only its requested extension: `petz3.png`, not `petz3-jxl.png`.
-  A gallery name supplies the stem; an unnamed frame picture uses `picture-<content ID prefix>`.
+  A gallery name overrides the automatic title for single and ZIP downloads. Clearing the name
+  restores the automatic title, including any recorded pet names. An unnamed frame picture uses `picture-<content ID prefix>`.
   Collisions gain numbered suffixes, such as `petz3 (2).png`. Several pictures, or all, come as one ZIP
   (`Photos/` and `Frame Pictures/`) offered with a **Save** button; unreadable pictures are left out with a count.
 - **Put in a frame...** asks which picture frame of the room the player is in (or the Wanted Poster) should show

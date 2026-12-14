@@ -289,7 +289,7 @@ pregnancy. Love, which sets a pair's last courtship stage, has no counterpart in
 
 - A put-away pet that is pregnant or keeps a newborn litter must be taken out to be a parent.
 - A kid is never a newborn or an infant: the tool's youngest kid is 12.
-- The tool has no undo. A kid is a saved pet; File > Local Files' Petz folder deletes one.
+- The tool has no undo. A kid is a saved pet; File > File Manager' Petz folder deletes one.
 - Each kid is a pet the game loads, pictures and saves, and each put-away parent is loaded once more for its
   stand-in, so ten kids take a noticeable moment.
 - A stand-in's copy is the pet as the game holds it now. A change made to a put-away pet that is not saved yet is in

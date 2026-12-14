@@ -1,3 +1,4 @@
+import {fillNativePaletteSpan,copyNativeTextureSpan,copyNativeTextureSpanAt,withNativeTransparentPalette} from '../../web/petz/native-palette-spans.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
@@ -80,4 +81,45 @@ test('a breed file names its palette in its adult definition',context=>{
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('\r\n[palette]\r\n  my palette.bmp   ;the file\r\n')).palette,'my palette.bmp'); //the line as written: PetzA looks the name up as it stands
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('\r\n[Palette]\r\n..\\secret\r\n')).palette,null);
  assert.equal(inspectCustomBreedFile('Hexcat.cat',made('\r\n[Palette]\r\n\r\nFestive\r\n')).palette,null);
+});
+
+test('Hex palette choices distinguish saved pets, breed declarations, defaults and non-pet draws',()=>{
+ const files=new Map(['breed','own','fallback','petz'].map((name,i)=>[name,new Uint8Array(1024).fill(i+1)]));
+ const heap={registerStaticStorage:bytes=>bytes,bytes:storage=>storage};
+ const options={enablePaletteSwaps:true,defaultPalette:'fallback'},world={global662cd8:new Uint8Array(1024),nativeHexOptions:options};
+ const tables=createNativePetPalettes({world,heap,palette:name=>files.get(name)});
+ const pet=()=>({execution:{field0:{module:{}}}}),stock=pet(),custom=pet(),missing=pet(),toy=pet();
+ tables.assign(stock.execution.field0.module,null);
+ tables.assign(custom.execution.field0.module,files.get('breed'),'breed');
+ tables.assign(missing.execution.field0.module,null,'absent');
+ const color=actor=>tables.around(actor,()=>world.global662cd8[0]);
+ assert.deepEqual([stock,custom,missing,toy].map(color),[3,1,0,0]);
+ tables.setPetPalette(custom,'own');
+ assert.equal(color(custom),2);
+ options.enablePaletteSwaps=false;
+ assert.deepEqual([stock,custom,missing,toy].map(color),[0,0,0,0]);
+ options.unlockPalette=true;
+ assert.deepEqual([stock,custom,missing,toy].map(color),[4,4,4,0]);
+ options.enablePaletteSwaps=true;
+ assert.deepEqual([stock,custom,missing,toy].map(color),[3,2,4,0]);
+ tables.setPetPalette(custom,'absent');assert.equal(color(custom),4);
+ tables.setPetPalette(custom,null);assert.equal(color(custom),1);
+ world.nativeHexForPet=actor=>actor===custom?{...options,petPalette:'fallback'}:options;
+ assert.equal(color(custom),3);
+ world.nativeHexForPet=actor=>actor===custom?{...options,petPalette:''}:options;
+ assert.deepEqual([stock,custom,toy].map(color),[3,0,0]);
+});
+
+test('Hex transparency keeps the underlay at palette index 253 for flat and shifted texture spans',()=>{
+ const palette=new Uint8Array(1024).fill(88),pixels=new Uint8Array(24).fill(19);
+ const texture=Uint8Array.of(5,252,253,254,0,4);
+ assert.throws(()=>withNativeTransparentPalette(palette,()=>{
+  fillNativePaletteSpan(pixels,palette,0,2,253);
+  copyNativeTextureSpan(pixels,palette,6,texture,1,3,true,2);
+  copyNativeTextureSpanAt(pixels,palette,15,texture,1,4,0,3,false,1);
+  throw Error('stop');
+ }),/stop/);
+ assert.deepEqual([...pixels], [19,19,88,19,88,19,88,88].flatMap(c=>[c,c,c]));
+ fillNativePaletteSpan(pixels,palette,0,1,253);
+ assert.equal(pixels[0],88);
 });

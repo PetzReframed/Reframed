@@ -36,10 +36,10 @@ function fixture({configuration={enabled:true,maxBytes:65536,screenshotEnabled:t
 }
 
 test('a recovered error opens a calm window with its own ERR report, its message and a picture of that moment',()=>{
- const f=fixture();assert.equal(f.reporter.report(Error('The list could not be read'),'Local Files window'),true);
+ const f=fixture();assert.equal(f.reporter.report(Error('The list could not be read'),'File Manager window'),true);
  const [dialog]=shown(f.doc);assert.ok(dialog);assert.equal(dialog.dataset.recoveredError,'true');assert.equal(dialog.modal,undefined,'not modal');
  const text=all(dialog).find(n=>n.tag==='textarea').value;
- assert.match(text,/^Petz Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: Local Files window\nError: Error: The list could not be read\n/);
+ assert.match(text,/^Petz Reframed recovered error report\nCode: ERR-[0-9A-F]{8}\nTime: 2000-01-01T00:00:00\.000Z\nKind: error the game recovered from; the game did not stop\nCaught: File Manager window\nError: Error: The list could not be read\n/);
  const code=text.split('\n')[1].slice(6),message=all(dialog).find(n=>n.tag==='p');
  assert.equal(message.textContent,'error.recovered '+JSON.stringify({code,message:'The list could not be read'}));
  assert.equal(f.evidence.captured,1);
@@ -80,7 +80,7 @@ test('with another report server, Send, the boxes and the picture wait for its a
  const text=all(dialog).find(n=>n.tag==='textarea').value;await send.click();
  assert.deepEqual(sent,[['/api/crash-reports',{code:text.split('\n')[1].slice(6),report:text}]]);assert.deepEqual(f.posts,[],'not by the page\'s own fetch');
  // A server that cannot be reached or takes no reports: no Send and no boxes, and the window says so.
- f.reporter.close();f.reporter.report(Error('second failure'),'Local Files window');const [other]=shown(f.doc);
+ f.reporter.close();f.reporter.report(Error('second failure'),'File Manager window');const [other]=shown(f.doc);
  answers.shift()({configuration:null,said:'not there'});
  assert.equal(button(other,'error.send').hidden,true);assert.equal(all(other).filter(n=>n.tag==='input').length,0);assert.equal(status(other).textContent,'not there');
  // A window closed before the answer takes nothing from it.
@@ -112,5 +112,5 @@ test('the page sends the errors it recovered from to the reporter and closes its
  // An uncaught error stops a game that plays and is recovered from otherwise; an error event without an error opens nothing.
  assert.ok(page.includes("if(phase==='playing')runtimeFailed(reason);else if(event.error!=null)recoveredErrors.report(reason,'page error');"));
  assert.ok(page.includes("if(phase==='playing')runtimeFailed(event.reason);else recoveredErrors.report(event.reason,'unhandled rejection');"));
- for(const where of ['Mods window','Picture Gallery window','Local Files window','touch bar arrow','save on leaving the page','Local Files at the start'])assert.ok(page.includes(`recovered(reason,'${where}')`)||page.includes(`recovered(error,'${where}')`),where);
+ for(const where of ['Mods window','Picture Gallery window','File Manager window','touch bar arrow','save on leaving the page','File Manager at the start'])assert.ok(page.includes(`recovered(reason,'${where}')`)||page.includes(`recovered(error,'${where}')`),where);
 });

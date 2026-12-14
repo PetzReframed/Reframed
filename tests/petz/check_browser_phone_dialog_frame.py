@@ -10,7 +10,7 @@ reports a coarse pointer there, as a phone does, so the touch bar shows before a
 At every size, each of these is opened from the menu bar:
 - the original dialogs the port draws: General Options (128, reflowed), How To Order (2000) and Startup Screens (2006)
   (reflowed Intro pages), About Area (190) and About (129) (fitted as a whole);
-- the port's panels: Sound, Cheat, Hosts and Debug Options, Voice Commands, Mods, File > Local Files and Help > Licence.
+- the port's panels: Sound, Cheat, Hosts and Debug Options, Voice Commands, Mods, File > File Manager and Help > Licence.
 For each: its rectangle (getBoundingClientRect) lies inside the frame; its title bar and close button, where it has
 them, are inside the frame and on top; its scroll box, when the content is taller, is inside the frame and at its top
 shows the first content uncut (a native paint surface, which an Intro page offsets to show its picture box, aside); its
@@ -31,7 +31,7 @@ frame and on top; the Custom Scenes submenu's rows are as high and it lies insid
 row travels there (Family Room, Adoption Center, Family Room, Wild West, whose row is below the fold sideways, and
 Adoption Center again).
 The game is then closed (its own Exit), and at 412x915 and 844x390 the page's own File menu opens the Picture Gallery
-(that menu has no Local Files row): it lies on
+(that menu has no File Manager row): it lies on
 the screen, below that menu's bar and clear of the touch bar (where the page shows one then), and its Close is pressed.
 The closed game holds nothing (check_held), the About Area icons included: the original never deletes the icon that
 dialog paints; the port does (petz/interface/bugs/original/about-area-leaks-its-icon.md).
@@ -75,7 +75,7 @@ CASES = [
     ('debug-options', 'Options', 'Debug Options...', PANEL.format('debug'), None, CLOSE),
     ('voice-commands', 'Options', 'Voice Commands Options...', PANEL.format('voice'), None, CLOSE),
     ('mods', 'Options', 'Mods...', PANEL.format('mods'), None, CLOSE),
-    ('local-files', 'File', 'Local Files...', PANEL.format('local-files'), None, CLOSE),
+    ('local-files', 'File', 'File Manager...', PANEL.format('local-files'), None, CLOSE),
     ('how-to-order', 'Help', 'How To Order...', '[data-native-dialog-id="2000"]', None, 'text=OK'),
     ('startup-screens', 'Help', 'Startup Screens...', '[data-native-dialog-id="2006"]', None, 'text=Play'),  # the Welcome page closes with Play (it has no Done)
     ('about-area', 'Help', 'About Area...', '[data-native-dialog-id="190"]', None, None),
@@ -277,8 +277,8 @@ def check_held(held, findings):
 
 def check_closed(page, size, out, findings):
     """The game closed: the page's own File menu opens the Picture Gallery, which lies on the screen below that menu's
-    bar and clear of the touch bar; its caption's close button is pressed (the gallery has no Close button below). (This step opened Local Files; the page's own File menu has
-    had no Local Files row since 2026-11-21 at the latest: attachBrowserIdleFileMenu hides it. The Picture Gallery is
+    bar and clear of the touch bar; its caption's close button is pressed (the gallery has no Close button below). (This step opened File Manager; the page's own File menu has
+    had no File Manager row since 2026-11-21 at the latest: attachBrowserIdleFileMenu hides it. The Picture Gallery is
     the page-owned window that menu has.)"""
     label = f'{size[0]}x{size[1]} picture-gallery (game closed)'; selector = PANEL.format('picture-gallery')
     page.locator('[data-game-controls] [role=menubar]').get_by_role('menuitem', name='File', exact=True).click()

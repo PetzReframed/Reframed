@@ -76,6 +76,8 @@ export function createNativeAdoptionDialogs(world){
    yield Object.freeze({kind:'message-box',parent:null,title:'Petz 5',message,flags:0x2040});
    return false;
   }
+  // A disabled save still owns its filename, even though it has no roster row.
+  if(world.nativeContentSwitch?.petOff?.(text(name)+'.pet')){yield* message(0x1d,0x158b,0x1589,0x40,1);return false;}
   const fold=v=>v.replace(/[A-Z]/g,c=>c.toLowerCase()),value=fold(text(name)); //_strnicmp over equal lengths
   for(let i=0;i<global('global66aa04');i++){const row=nativeLoadInfoRows(global('global66aa00'))[i];if(fold(text(row.field2))===value&&i!==index){yield* message(0x1d,0x158b,0x1589,0x40,1);return false;}}
   return true;

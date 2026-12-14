@@ -56,7 +56,7 @@ test('a gift says a host brings it; the game shows its own name for a toy; every
  assert.deepEqual(f.field('Item').children.map(o=>o.textContent),['Genie Lamp','ScarabA (A Host Brings It)']);
  f.choose('ScarabA');await f.button('Bring').fire('click');await settle();assert.deepEqual(f.calls,[{action:'bring-room-item',roomId:'arabia',itemId:'ScarabA'}]);assert.equal(f.said('status'),'A host is on the way with ScarabA.');
  for(const [reason,text]of [['host.policy','A host brings this item. Hosts Options is set to No hosts for this room.'],['host.allOff','A host brings this item. Disable all hosts is on in Hosts Options.'],
-   ['host.localFiles','A host brings this item. This room\'s other hosts are switched off in File > Local Files (the Hosts folder).'],['host.noHosts','A host brings this item. No hosts visit this room.']]){
+   ['host.localFiles','A host brings this item. This room\'s other hosts are switched off in File > File Manager (the Hosts folder).'],['host.noHosts','A host brings this item. No hosts visit this room.']]){
   await f.refresh({ready:true,pets:[],inventory:{},room:arabia(reason)});f.choose('ScarabA');assert.equal(f.button('Bring').disabled,true,reason);assert.equal(f.why(),text);}
  await f.refresh({ready:true,pets:[],inventory:{},room:place('snowScene','Snow Scene',[item('Carrot Seeds',{name:'Carrot'})])});
  assert.deepEqual(f.field('Item').children.map(o=>[o.value,o.textContent]),[['Carrot Seeds','Carrot']]);await f.button('Bring').fire('click');await settle();assert.deepEqual(f.calls.at(-1),{action:'bring-room-item',roomId:'snowScene',itemId:'Carrot Seeds'});assert.equal(f.said('status'),'Carrot is in the room.');

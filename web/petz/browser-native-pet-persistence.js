@@ -3,13 +3,15 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 // Drives native 4d9d20 yielded writes across the durable browser boundary.
 // Files become visible to the native scanner only after the head transaction.
 // File times are the native signed32-bit time_t, wrapped after 2038 like time().
-export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now,flushPortraitCoverage=null}){
+export async function createBrowserNativePetPersistence({store,filesystem,now=Date.now,flushPortraitCoverage=null,migrateAppearance=null}){
  const pathKey=path=>path.replaceAll('/','\\').toLowerCase();
  const heads=new Map();
  // The filesystem owns its mounted bytes. A later save needs only the ID and original creation time.
  function remember(key,file){heads.set(key,{id:file.id,ctime:file.stat.ctime});}
  const filesToMount=()=>store.mountFiles?store.mountFiles():store.loadFiles();
- for(const file of await filesToMount()){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');filesystem.mountFile(file);remember(pathKey(file.path),file);}
+ const files=await filesToMount();
+ migrateAppearance?.(files);
+ for(const file of files){const directory=file.path.slice(0,file.path.lastIndexOf('\\'));if(typeof filesystem.directoryExists==='function'&&!filesystem.directoryExists(directory)&&!filesystem.createDirectory(directory))throw Error('Native pet restore requires its saved directory.');filesystem.mountFile(file);remember(pathKey(file.path),file);}
  const ansi=value=>{if(typeof value==='string')return value.split('\0')[0];if(!(value instanceof Uint8Array)||value.indexOf(0)<0)throw Error('Native file operation requires terminated ANSI paths.');return String.fromCharCode(...value.subarray(0,value.indexOf(0)));};
  function* moveNativePetFileTask(source,target){return yield {kind:'file-move',source:filesystem.normalizePath(ansi(source)),target:filesystem.normalizePath(ansi(target))};}
  function* deleteNativePetFileTask(path){return yield {kind:'file-delete',path:filesystem.normalizePath(ansi(path))};}
@@ -107,5 +109,13 @@ export async function createBrowserNativePetPersistence({store,filesystem,now=Da
   }
   return step.value;
  }
- return{save,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
+ // Publish a new File Manager import to the live filesystem only after the
+ // durable transaction succeeds. Its next native save must match this head.
+ async function importPet(name,bytes){
+  const seconds=nativeUnixTime(now());
+  const file=await store.commit({name,bytes,expectedId:null,stat:{ctime:seconds,mtime:seconds}});
+  remember(pathKey(nativeStorageName(file.path)),file);
+  filesystem.mountFile({path:file.path,stat:file.stat,bytes});
+ }
+ return{save,importPet,hostServices:{nativePetRenameAtomic:typeof store.rename==='function',moveNativePetFileTask,deleteNativePetFileTask,copyNativePetFileTask,writeNativePetFileTask}};
 }

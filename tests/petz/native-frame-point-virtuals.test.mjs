@@ -75,6 +75,32 @@ test('c4 runs complete gaze calculation and mutates real aim channels',()=>{
  f.api.frameUpdatePointC4(f.actor,null,0);assert.equal(f.actor.fudgers['0x408'].field10,0);
 });
 
+test('nested gaze commands keep each pet’s aim separate and read new geometry on the next call',()=>{
+ const {actor,target,world,api}=fixture(),point={x:0,y:0};
+ for(const pet of [actor,target])pet.execution.field3080={fieldc:{field184:{field898:9,field87c:3}}};
+ world.getGazeDrawRect=()=>({left:0,top:0,right:100,bottom:100});
+ world.getGazeBallOffset=(pet,resource,base,rect,ball)=>{
+  assert.equal(resource,pet.execution.field3080);
+  if(ball===9){
+   api.frameUpdatePointC8(actor,point);
+   api.frameUpdatePointC8(target,point);
+   return {x:10,y:0};
+  }
+  return {x:pet===actor?100:50,y:0};
+ };
+ api.frameUpdatePointC0(actor,point);
+ assert.equal(actor.fudgers['0x1e0'].field10,64);
+ assert.equal(actor.fudgers['0x910'].field10,-10);
+ assert.equal(target.fudgers['0x910'].field10,-5);
+ actor.execution.field3080={fieldc:{field184:{field87c:7}}};
+ world.getGazeBallOffset=(pet,resource,base,rect,ball)=>{
+  assert.equal(ball,7);
+  return {x:30,y:0};
+ };
+ api.frameUpdatePointC8(actor,point);
+ assert.equal(actor.fudgers['0x910'].field10,-3);
+ assert.equal(target.fudgers['0x910'].field10,-5);
+});
 
 test('canonical weather rectangle remains live and its +34 is the shared 48d490 midpoint',()=>{
  const f=fixture(),table=NATIVE_WEATHER_PARTICLE_TABLES.snow.root;

@@ -3,8 +3,8 @@
 [Documentation](../../README.md) | [Interface](README.md)
 
 The rows of the Options menu that open a window or act at once: the original's General Options, Screen Saver
-Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options
-and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
+Options and Cleanup, each with what the player sees and how it is ported; the port's Behavior Options, Mutation Options,
+Hex Options and Keybind Options; and how the keyboard, the wheel and the middle button reach the game.
 
 English settings labels, section titles, buttons and choices capitalize each word.
 Acronyms, product names, keyboard mnemonics and substituted names retain their
@@ -17,8 +17,8 @@ accessible captions without changing native option names or saved values.
 **General Options** (`0x4e2a`) opens the original dialog 128. Its check
 boxes show and change the original options: Petz Door Locked, Mouse Holes
 Closed, Show On-screen Tips, Start Petz 5 When Windows Starts, Startup in
-Desktop Mode, Weather Effects and the Day-Night Effects choice (Compressed
-Time, Real Time, Always Night, Off). Each takes effect as it is changed and is
+Desktop Mode, Global Weather Effects and the Global Day-Night Effects choice (Compressed
+Time, Real Time, Always Night, Off). [Scene settings](scene-menu.md#weather-and-lighting) can override each effect for one room. Each takes effect as it is changed and is
 stored with it, in the browser's copy of the original option storage. Reset
 turns the warnings and confirmations back on. The game world
 keeps running behind the dialog, as in the original, whose modal loop still
@@ -253,7 +253,7 @@ The adoption catalog switch takes effect on the next game load.
   (`tests/petz/browser-gameplay-options.test.mjs`); no browser run is recorded.
 - Adoptable pigs and bunnies is not in this dialog: the pig and the bunny each have
   a box, the one row of Breeds: Pigz and of Breeds: Bunnyz in
-  [File > Local Files](../../interface/local-files.md#file--local-files).
+  [File > File Manager](../../interface/local-files.md#file--file-manager).
 - The port's pet rules (the two Prevent neglect switches, Cats hunt and eat
   mice, Petz grow up while game is closed) are not in this dialog:
   they are in [Behavior Options](#behavior-options), under
@@ -1131,6 +1131,44 @@ check of the classic panels (`tests/petz/check_browser_classic_panels.py`) measu
 rounding and column of its number boxes, the room "100" has in them and the column of its "?" buttons, on a desktop
 page in Edge. No run of that check with this window, and no phone run, is recorded yet.
 
+## Hex Options
+
+Use **Options > Hex Options** for shared palette defaults and the breeding
+rule. Only **Enable Palette Swaps** starts checked.
+
+Open **File > File Manager > Petz** and click a pet's name to override
+any of the three palette settings or switch on textured irises and
+transparency. These two effects are off for new pets. When loading older
+settings, the game copies the previous drawing choices to existing adopted
+pets and keeps explicit overrides. Changes are saved immediately for the pet's
+[saved identifier](../../../web/petz/browser-hex-pets.js) in this browser.
+Renaming the pet preserves them. Another pet with the same name has its
+own settings. The eyelid gene rule always applies to all pets.
+
+- **Enable Palette Swaps** uses named palettes. **Default Palette** supplies
+  colors when a pet has no named palette. The list includes **Game Palette**
+  and the enabled [palette files](file-storage.md#players-breed-files) loaded
+  at startup. An unavailable choice stays in the list until changed, so
+  switching its file back on and restarting restores it.
+- **Unlock Palette** uses an enabled `petz.bmp` for the default pet colors
+  even if palette swaps are off. Without that file the usual game colors remain.
+- **Textured Irises** uses the iris ball's texture.
+- **Enable Transparency** treats color 253 as transparent.
+- **Use Alternate Eyelid Gene Colors** reads the eyelid genes for colors 91 and 30 as
+  colors 45 and 115. It also affects existing carriers. Switching it off
+  restores the normal interpretation without rewriting saved genes.
+
+In Hex Options, changes apply immediately. OK, the caption X and Escape keep them.
+Cancel restores the values from when the window opened, including when a change
+is still reaching the worker. Help opens the
+[Hex Options page](../../../web/content/help/hex-options.md).
+
+The [options panel](../../../web/petz/browser-options-panels.js) queues
+complete choices independently of the other windows. The
+[settings service](../../../web/petz/browser-hex-options.js)
+keeps them in `petz-port.hex-options` and updates `world.nativeHexOptions`
+in place. Reset rooms and settings restores the defaults.
+
 ## Options > Keybind Options
 
 The camera shortcut defaults to Space. The four arrow keys default to the original
@@ -1272,7 +1310,7 @@ Rehome's so that a browser page keeps sending to its own server unless the playe
 game, which has no report server, sends to the public site. Checks:
 [sending to another report server](../../testing/crash-and-bug-reports.md#sending-to-another-report-server).
 
-Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater reads the saved choices on the next launch. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
+Desktop Petz and Oddballz also show the update server and **Check for updates automatically**, initially checked. Reset restores the packaged release endpoint. The desktop updater checks on launch even with **Skip The Intro** selected. **Help > Check for Updates** is available only on desktop. It checks the saved server once without changing the automatic setting. Each change of either writes both to the installed game's own server (`desktop/src/update_settings.rs`, which checks the server), one write at a time: a change made while one is under way waits, the newest taking the place of any that waits, and a window opened meanwhile reads them after the writes. A write the installed game refuses shows on the error line. Oddballz's window has no Rehome section: Oddballz has no rehoming.
 
 Hosts can hide or disable the menu or command using `menu.options`, `menu.options.online_options`, or `command.61210`. Petz player backups include the browser's Rehome and report preferences when settings are included. Desktop update preferences are stored by the installed application.
 

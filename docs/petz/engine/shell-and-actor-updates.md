@@ -588,8 +588,8 @@ after Run and after a page reload, which reads the saved copy back and saves
 nothing further.
 
 Foreground drawing dispatches original Adoption controls, LargePost/SmallPost,
-Door and starter-toy bodies. Yarn's custom lines preserve local RNG and byte-step
-quirks. Native text retains original font selectors, palette colors, alignment,
+Door and starter-toy bodies. The [Yarn Ball string](../world/bugs/port/yarn-string.md)
+uses the toy's local random sequence and indexed pixel steps. Native text retains original font selectors, palette colors, alignment,
 ellipsis mutation, font replacement and selection cleanup. In particular, fitting
 uses size0 after the first measurement fails and appends two dots even when no
 prefix fits. The actual ENV probe reaches the font platform after drawing its

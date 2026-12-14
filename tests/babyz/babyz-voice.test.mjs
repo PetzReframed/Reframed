@@ -147,7 +147,7 @@ test("the panel's sentences that name Petz 5 have Babyz's own, with the same pla
   for (const key of ["voice.intro", "voice.downloadingProgress", "voice.error.storage"]) {
     const own = t("babyz." + key, {percent: "{percent}", detail: "{detail}"});
     assert.doesNotThrow(() => createBrowserI18n({messages: {[key]: own}}), key);
-    assert.doesNotMatch(own, /Petz|Local Files/, key);
+    assert.doesNotMatch(own, /Petz|Local Files|File Manager/, key);
   }
 });
 

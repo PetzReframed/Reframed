@@ -16,9 +16,9 @@ opens a port panel like the Breed window: centred in the game area, movable, and
 | Control | What it does |
 | --- | --- |
 | Open | A new pet from a template, or One of your petz. |
-| Kind, Breed | The breeds the Adoption Center's Pick A Pet offers: every installed breed, the Pig and the Bunny while their switch is on, none the player switched off in File > Local Files. |
+| Kind, Breed | The breeds the Adoption Center's Pick A Pet offers: every installed breed, the Pig and the Bunny while their switch is on, none the player switched off in File > File Manager. |
 | Sex, Age | Male or female; an age from 12 (the age Adopt Now gives) to 100, as in the Breed window. |
-| Pet | The player's pets as File > Local Files' Petz folder lists them: a file of the Adopted Petz folder that the roster holds, out in the room or put away. A newborn that lives in its mother's file is not a row. |
+| Pet | The player's pets as File > File Manager' Petz folder lists them: a file of the Adopted Petz folder that the roster holds, out in the room or put away. A newborn that lives in its mother's file is not a row. |
 | Open in the editor | Pauses and saves the game, gets the pet's bytes and swaps to the editor. The line under it says why the editor did not open. |
 | Help | At the right end of the Refresh row: opens the chooser's Help page, The Pet Editor ([Help buttons of the port's windows](help-and-profile.md#help-buttons-of-the-ports-windows)). |
 

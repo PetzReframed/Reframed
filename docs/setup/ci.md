@@ -100,7 +100,11 @@ to establish that the installed game starts under WebKitGTK.
 
 ### Desktop updates
 
-Automatic update checks default to on. Each packaged game reads its own settings before contacting an update server. With automatic checks off it sends no update request. With the default settings it checks its game-specific feed on GitHub Releases once at startup, in the background. An offline game
+Automatic checks default to on. The desktop app checks its game's feed once in the background at launch,
+even with **Skip The Intro** selected. Turning off automatic checks stops that startup request.
+**Help > Check for Updates** checks the saved server on demand, even with automatic checks off.
+Both paths use the same verification and save steps. Only one check or installation can run at a time.
+The default server is GitHub Releases. An offline game
 starts normally. A newer native package version offers **Update** or **Later**. Choosing **Update** downloads the
 package, waits for the game to save the session, then installs the update and restarts. A failed save cancels installation.
 Windows runs the NSIS installer in quiet mode. macOS installs the universal application from the
@@ -339,7 +343,8 @@ commit. With no delivery receipts, it posts the full existing history, oldest da
 first. Each card is titled `Petz Reframed YYYY-MM-DD`, with its summary and typed
 marks (🆕 add, 🐛 fix, ⚒️ tweak, ❌ remove). Mentions are disabled. Later builds post
 only unrecorded `(date, type, message)` entries, including additions to an existing
-date. A changed message is a distinct entry.
+date. A changed message is a distinct entry. Only the first titled card in
+each message links to the game. Discord hides later cards with the same URL.
 
 **Delivery record.** A successful or skipped workflow step is not evidence that a
 message was sent. Discord must return a message ID from a request using
@@ -755,3 +760,7 @@ The November 2026 rehoming and desktop packaging changes provide baselines for i
 | [Main at 72ce2735](https://github.com/PetzReframed/Reframed/actions/runs/45915886422) | 53m 31s | 63m 07s | 11m 26s | 16m 13s |
 
 The retail Oddballz interaction and profile step took 192–258 seconds over three runs before batching (median 223 seconds) and 130–202 seconds over three runs after batching (median 162 seconds). The runs used different commits and runners. [Earlier run](https://github.com/PetzReframed/Reframed/actions/runs/45911388370) · [Batched run](https://github.com/PetzReframed/Reframed/actions/runs/46010826187) · [Workflow measurement issue](https://github.com/PetzReframed/Reframed/issues/29)
+
+## Bugs
+
+- [Discord could hide later dates in an announcement](bugs/port/discord-changelog-embeds.md)

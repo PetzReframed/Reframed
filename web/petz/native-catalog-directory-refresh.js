@@ -9,11 +9,21 @@ import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.
 export function createNativeCatalogDirectoryRefresh(world){
  const fail=n=>{throw Error(`Native catalog directory refresh requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const text=b=>typeof b==='string'?b.split('\0')[0]:String.fromCharCode(...b.subarray(0,b.indexOf(0)));
- function refresh(directory,kind,breed){
+ function refresh(directory,kind,breed,replaced=null){
   const base=breed?0x66a598:0x66a348,vector={};for(let i=0;i<3;i++){const name=`global${(base+i*4).toString(16)}`;if(world[name]===undefined)fail(name);Object.defineProperty(vector,`field${(i*4).toString(16)}`,{get:()=>world[name],set:x=>{world[name]=x;}});}
   const h=nativeRuntimeMemoryFor(vector.field0);if(!h)fail('shared catalog storage');const bytes=call('getNativeCatalogDirectoryRefreshStackBytes',0x428);if(!(bytes instanceof Uint8Array)||bytes.length!==0x428)fail('actual0x428 automatic bytes');
   const frame=h.registerStackStorage(bytes),at=(o,n)=>h.bytes(frame,o,n),files=at(breed?0x210:0x10c,0x218),name=at(breed?8:0x324,260),path=at(breed?0x10c:8,260),api=createNativePetSaveFileList(world);let live=false;
   try{
+   // GetLoadInfo rejects duplicate IDs. Retire the old rows for a
+   // replacement before loading the new module under the same path.
+   function erase(i){
+    vector.field4--;
+    if(i<vector.field4)h.bytes(vector.field0).copyWithin(i*0x430,(i+1)*0x430,(vector.field4+1)*0x430);
+   }
+   if(replaced){
+    const path=(text(directory)+'\\'+replaced).toLowerCase();
+    for(let i=vector.field4-1;i>=0;i--)if(text(nativeLoadInfoRows(vector.field0)[i].field202).toLowerCase()===path)erase(i);
+   }
    api.construct(files);live=true;const captured=vector.field4;api.enumerate(files,directory,breed?(kind===1?'*.dog':'*.cat'):((kind&255)?'*.clo':'*.toy'),0);
    for(let i=0;i<captured;i++)nativeLoadInfoRows(vector.field0)[i].field314&=~0x100;
    for(let i=0;i<api.count(files);i++){
@@ -21,9 +31,11 @@ export function createNativeCatalogDirectoryRefresh(world){
     let found=false;for(let j=0;j<captured;j++){if(call('stricmp',path,nativeLoadInfoRows(vector.field0)[j].field202)===0){nativeLoadInfoRows(vector.field0)[j].field314|=0x100;found=true;if(breed)break;}}
     if(!found){if(world.nativeApplicationMessage463790!==undefined)call('nativeApplicationMessage463790',vector,breed?kind:2,path);else createNativeRuntimeCatalogScan(world).load(vector,breed?kind:2,path);}
    }
-   for(let i=captured-1;i>=0;i--){const row=nativeLoadInfoRows(vector.field0)[i];if(row.field314&0x100)row.field314&=~0x100;else if(breed?row.field310===kind:Number(row.field0>=15000)===(kind&255)){vector.field4=(vector.field4-1)|0;if(i<vector.field4){const bytes=h.bytes(vector.field0);bytes.copyWithin(i*0x430,(i+1)*0x430,(vector.field4+1)*0x430);}}}
+   // The pig and bunny use the dog and cat engines, but their own
+   // directories are outside the scan when they are adoptable.
+   for(let i=captured-1;i>=0;i--){const row=nativeLoadInfoRows(vector.field0)[i];if(row.field314&0x100)row.field314&=~0x100;else if(breed?row.field310===kind&&!/\.(pig|bunny)$/i.test(text(row.field202)):Number(row.field0>=15000)===(kind&255))erase(i);}
    const catalogs=createNativeAreaDirectoryRefresh(world);catalogs.shrink(vector);catalogs.sort();live=false;api.destroy(files);h.releaseStackStorage(frame);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(live)api.destroy(files);h.releaseStackStorage(frame);}throw error;}
  }
- return{toys:(_owner,directory,clothes)=>refresh(directory,clothes,false),breeds:(_owner,directory,species)=>refresh(directory,species,true)};
+ return{toys:(_owner,directory,clothes)=>refresh(directory,clothes,false),breeds:(_owner,directory,species,replaced)=>refresh(directory,species,true,replaced)};
 }

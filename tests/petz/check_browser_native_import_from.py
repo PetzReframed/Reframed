@@ -1,7 +1,7 @@
 """File > Import From > Petz 3... and Petz II... (ImportAnyPetz 4c4ed0) through the page.
 
 An isolated browser profile with no pets adds its pet files with Upload... in File >
-Local Files (the Petz folder), where these imports are now: each file runs its
+File Manager (the Petz folder), where these imports are now: each file runs its
 game's import with the file already chosen, so dialog 168 and the file picker are
 not shown. A Petz 4 female cat (0xacb0002, the Petz 3 format) goes to the Petz 3
 import: the test doe (a Bunny), built for the run through the port's adoption with
@@ -71,7 +71,7 @@ def run(browser, origin, runtime, out_dir, bunny):
         def open_files():
             if not files.count():
                 page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
-                page.get_by_role('menuitem', name='Local Files...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
+                page.get_by_role('menuitem', name='File Manager...', exact=True).click(); files.wait_for(state='visible', timeout=30000)
             idle_files()
 
         def close_files():
@@ -80,7 +80,7 @@ def run(browser, origin, runtime, out_dir, bunny):
                 idle_files(); files.get_by_role('button', name='Close window', exact=True).last.click(); files.wait_for(state='detached', timeout=30000)
 
         def upload(paths):
-            """Upload... in File > Local Files: each pet file goes to its game's import with the file already chosen."""
+            """Upload... in File > File Manager: each pet file goes to its game's import with the file already chosen."""
             open_files(); files.locator('input[type=file]').set_input_files([str(p) for p in paths])
 
         def line(name):

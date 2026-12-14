@@ -61,8 +61,8 @@ store, so pets saved on `localhost` do not appear on another address.
 
 ## Importing a pet
 
-Pets are imported in **File > Local Files...**, in its Petz folder
-([how](../../interface/local-files.md#file--local-files)): upload the file there. A Petz 5 `.pet`
+Pets are imported in **File > File Manager...**, in its Petz folder
+([how](../../interface/local-files.md#file--file-manager)): upload the file there. A Petz 5 `.pet`
 file passes the strict pet reader first and is then
 stored under its own name, as the port's File > Import From > Petz 5... stores it
 (that row is in the File menu only where Local Files cannot be opened). One
@@ -816,7 +816,7 @@ changes. State: written and covered by Node tests; not run in a browser.
 | Uploads, the Editor's sound files (`petz-native.uploads.v1`) | `{jxl, sum, size}` in place of `bytes`: `jxl` is the package (the field's name is the pictures'; it holds a sound package here), `sum` the package's SHA-256, `size` the WAV's length | `bytes`, with `plain: true` once tried |
 | Mod packs (`petz-mods.packs.v1`) | the file's entry in the version's `files` holds the package; the record's `packed` lists `[path, the package's SHA-256]` | the file's bytes; a version with a `packed` list was tried |
 
-- **When.** Before the row is written (a song added in File > Local Files, a sound file added in the Editor, a
+- **When.** Before the row is written (a song added in File > File Manager, a sound file added in the Editor, a
   restored backup, a staged mod pack). `plain` only saves trying again; a rename of a song drops it, and the song is
   tried once more.
 - **Stored before.** A song, an upload or a mod version stored by an earlier build is read as before and packed in
@@ -860,7 +860,7 @@ the playscene store and a mod pack's playscene passed their Node tests on the de
 | Playscenes (`petz-native.playscenes.v1`) | `{jxl, sum, size}` in place of `bytes`: the form, its SHA-256 and the file's length | `bytes`, with `plain: true` once tried |
 | Mod packs (`petz-mods.packs.v1`) | the file's entry in the version's `files` holds the form; `packed` lists `[path, the form's SHA-256]`; the size is the manifest row's | the file's bytes; `forms: 1` on the record says its containers were tried |
 
-- **When.** A breed file added in File > Local Files, every container of a restored backup and of a staged mod pack
+- **When.** A breed file added in File > File Manager, every container of a restored backup and of a staged mod pack
   are packed before the row is written. An Editor save is different: it is written as its bytes at once, as before,
   and exchanged for its form after the keeper's quiet time (20 seconds), in the background. A save never waits for
   the codec, and a tab closed in that time leaves the playscene stored as its bytes, to be exchanged after a later
@@ -886,7 +886,7 @@ Tests: `tests/petz/browser-container-form.test.mjs`, `tests/petz/test_container_
 
 ## Voice Commands Engine
 
-In the Petz desktop app, enabling Voice Commands prepares the selected Vosk or Moonshine engine. The installer includes a file catalog with pinned sources, sizes and SHA-256 digests. The desktop app downloads missing model files on first use and reuses verified files offline. File > Local Files shows both the native downloads and the browser engine cache in its storage total. Deleting the engine removes both copies.
+In the Petz desktop app, enabling Voice Commands prepares the selected Vosk or Moonshine engine. The installer includes a file catalog with pinned sources, sizes and SHA-256 digests. The desktop app downloads missing model files on first use and reuses verified files offline. File > File Manager shows both the native downloads and the browser engine cache in its storage total. Deleting the engine removes both copies.
 
 The speech engine of [Voice Commands](menus.md#native-page-menus-go-to-and-options) is not one of the game's files and is not downloaded
 with them. The first time a player turns Voice Commands on, the recognizer worker downloads the Vosk engine, its
@@ -909,7 +909,7 @@ Storage cache `petz-voice-engine-v1`
 - **Why Cache Storage.** It already holds the game's own files; a worker reads an entry straight into memory;
   one call removes the whole cache; and the player's own data stays alone in IndexedDB. The engine's cache is
   apart from the game files' cache, so the loader's clean-up of that one never touches it.
-- **Deleting.** [File > Local Files](../../interface/local-files.md#file--local-files) shows the engine with its size and deletes
+- **Deleting.** [File > File Manager](../../interface/local-files.md#file--file-manager) shows the engine with its size and deletes
   it; Options > Debug Options > Reset game with the scope that also deletes all pets removes it with the Voice
   Commands option. The browser can also evict it, as any site storage; it is then downloaded again.
 - **Not in a backup.** File > Backup... never reads Cache Storage: the engine is downloaded again where a backup
@@ -934,7 +934,7 @@ Go To > Custom Scenes and the name its toys are kept under.
 The player's playscenes are kept in IndexedDB `petz-native.playscenes.v1`
 ([`browser-native-playscene-storage.js`](../../../web/petz/browser-native-playscene-storage.js)).
 Three things write there: the Editor's Save, File > Restore..., and
-[File > Local Files...](../../interface/local-files.md#file--local-files), whose Playscenes folder
+[File > File Manager...](../../interface/local-files.md#file--file-manager), whose Playscenes folder
 shows these files as the player's. The running game owns the store while it runs,
 so the window asks the game to add, rename, replace or delete
 ([`native-playscene-files.js`](../../../web/petz/native-playscene-files.js)):
@@ -1105,7 +1105,7 @@ Close. See
 The game can hold breed files (`.cat`, `.dog`) that players made from a Petz 5
 breed by changing its resources ("hexed" breeds), and the palette files (`.bmp`)
 such a breed may name. The player adds them in
-[File > Local Files](../../interface/local-files.md#file--local-files), folders Breeds: Catz, Breeds:
+[File > File Manager](../../interface/local-files.md#file--file-manager), folders Breeds: Catz, Breeds:
 Dogz and Palettes; the modules below do the checking and the loading.
 
 **What a breed file is to the port.** In the original a breed file is a program
@@ -1245,21 +1245,27 @@ a bitmap of that name in `Resource\palettes`
 ([`paletteswapunit.pas`](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/paletteswapunit.pas),
 [`petzaunit.pas`](https://github.com/mnemoli/PetzA/blob/a8ff750cf4af7b5021542a729599ee7d23ae1824/source/petzaunit.pas)
 `myloadlnz`); breeds that use it are distributed with their palette bitmap. The
-port reads the section from a player's breed file (its adult definition) and
-draws every pet of that breed with the 256 colours of the player's palette file
-of that name
+port checks the pet's saved adult LNZ first, then the breed's adult definition.
+In Options > Hex Options, choose a Default Palette for pets that name neither.
+Under File Manager > Petz, click a pet to override its palette and
+other appearance settings. A specific choice there takes priority over
+both declarations. Choosing Game Palette uses the original game colours.
+Inheriting restores the saved pet, breed and default lookup order. These
+preferences stay in the browser and leave exported pet files untouched.
+Uncheck Enable Palette Swaps to ignore both names and the default. Unlock
+Palette independently uses an enabled `petz.bmp` for the base pet colours
 ([`native-pet-palettes.js`](../../../web/petz/native-pet-palettes.js)).
 
 | | PetzA (Petz 4 only, from its source) | The port |
 | --- | --- | --- |
 | Name | the line after `[Palette]`, looked up exactly among the palette files' names without their ending | the same |
 | File | any bitmap; only its 256 palette entries are used | an uncompressed 8-bit Windows bitmap with a 40-byte header and all 256 colours (the form of the game's own `\Art\palette.bmp`); only the colour table is read |
-| Unknown name, missing file | the game's palette | the same; `paletteFound` is false in the game's snapshot |
+| Unknown name, missing file | the game's palette | base pet colours. `paletteFound` reports whether the breed's named file is present |
 | Several pets | each its own palette at once (a palette number per pixel on a second surface) | each its own, beside shipped pets, in one frame |
 | Sprites a pet carries or wears | the game's palette | the game's palette (unit test; not watched in the game) |
-| Where the name lives | each pet's own LNZ; written into an adopted pet's LNZ | the breed file: every pet of that breed has the palette while the file is there; pet files are not changed, and a section in a pet's own file is not read |
-| Switch | "Enable palette swaps" | the palette file's check box in File > Local Files (Palettes): in use when a breed names a palette file the player added and its box is ticked; read at a start |
-| "Unlock palette", `petz.bmp` as the game's palette, "Default palette" | yes | no; a pet's palette is all 256 entries of its file |
+| Where the name lives | each pet's own LNZ; written into an adopted pet's LNZ | saved adult LNZ or breed file. Adoption does not add a new section |
+| Switch | "Enable palette swaps" | Enable Palette Swaps in Hex Options. The file must also be checked under Local Files > Palettes at startup |
+| "Unlock palette", `petz.bmp` as the game's palette, "Default palette" | yes | Hex Options. All 256 colours are available. Unlock Palette applies to pets only |
 
 The port can do this without a second surface because the original's drawing
 surfaces are 24-bit: one function draws a pet (`XBallz` draw, `459140`) and every
@@ -1274,8 +1280,8 @@ port.
 **Not supported.** Breeds with changed program code; Petz 3 breed files; breeds
 made from Pig or Bunny; texture bitmaps and LNZ files kept loose beside the breed
 file; LNZ text with bytes outside ASCII; a texture of the shared Rez files that no
-shipped breed uses; PetzA's other LNZ extensions (`[No Texture Rotate]`, textured
-irises, transparency). Breeding with a pet of an added breed has not been
+shipped breed uses; PetzA's `[No Texture Rotate]` quadrant selection. File Manager > Petz lets you enable
+textured irises and transparency for palette index 253 for individual pets. Breeding with a pet of an added breed has not been
 exercised.
 
 Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.test.mjs`,
@@ -1285,10 +1291,10 @@ Tests: `tests/petz/custom-breed-file.test.mjs`, `tests/petz/native-pet-palettes.
 
 ## Managing stored files
 
-File > Local Files lists individual pets and lets players download or delete them. Stored photos and frame pictures are listed,
+File > File Manager lists individual pets and lets players download or delete them. Stored photos and frame pictures are listed,
 viewed, downloaded and deleted in
 [File > Picture Gallery...](../../interface/picture-gallery.md). Stored playscenes are listed, downloaded,
-renamed and deleted in [File > Local Files...](../../interface/local-files.md#file--local-files), and
+renamed and deleted in [File > File Manager...](../../interface/local-files.md#file--file-manager), and
 can be deleted in the Editor as described above. The backup includes the stored photos
 and frame pictures, uploaded files, local files (the player's breed and palette files
 among them), game settings, room contents and Case toys. **Debug > Reset game** does not clear playscenes. See

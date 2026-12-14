@@ -960,6 +960,8 @@ and restoration checks described above.
 
 ## Bugs
 
+- [The Yarn Ball string was compressed or missing](bugs/port/yarn-string.md)
+
 - [Drawing recolored coal stopped the game](bugs/port/colored-coal-drawing-stopped-the-game.md): The private sprite list did not expose the pointer array required by frame selection.
 - [Restoring colored coal stopped initialization](bugs/port/colored-coal-save-initialization.md): The initialization dispatcher omitted the redraw callback used by saved-color restoration.
 

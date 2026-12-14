@@ -19,7 +19,7 @@ Other pairs follow the boxes of Affinity Goals in Options > Behavior Options:
 
 - Two females can be parents while Female + female litter is ticked on their kind's tab, with the boxes it needs. Two males need Male + male litter.
 - Petz of two kinds can be parents while their pair's litter box is ticked with the boxes it needs, such as Dogz with Catz courtship, Dogz with Catz mating and Dogz with Catz litter for a Dogz and a Catz. Their kids are of the mother's kind and look like the mother's family, with some of the other parent's personality. With Mixed looks ticked too, the kids take after both parents in their looks, and the line under the lists says so. The kids of a Dogz and a Pigz then also get real parts from both, such as a pig's snout or a dog's ears, and the line says that too. Two females or two males of two kinds need both sets of boxes.
-- A Pigz or a Bunnyz can only be a parent while it is in the game: Breeds: Pigz or Breeds: Bunnyz ticked in File > Local Files.
+- A Pigz or a Bunnyz can only be a parent while it is in the game: Breeds: Pigz or Breeds: Bunnyz ticked in File > File Manager.
 
 The second list shows all your other Petz, those of the first parent's kind first. A Petz that can't be the second parent yet is greyed, and the line under the lists tells you which box to tick.
 

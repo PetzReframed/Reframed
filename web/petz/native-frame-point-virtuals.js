@@ -54,6 +54,18 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
   // Most instances serve one call: the first record's view is held here and
   // later records' views go to a WeakMap made on demand.
   let firstState = null, firstRect = null, rectangles = null;
+  // The three gaze commands share only the actor and world bindings. Each
+  // call reads the live pose and aim channels, even during a nested command.
+  let gazeTargets;
+  function gaze(actor) {
+    gazeTargets ??= new WeakMap();
+    let targets = gazeTargets.get(actor);
+    if (!targets) {
+      targets = createNativeGazeTargets(actor, world);
+      gazeTargets.set(actor, targets);
+    }
+    return targets;
+  }
   function unknown(actor,table,slot,args) {
     if (typeof world?.invokeUnknownNativeFramePointVirtual !== 'function') fail(`invokeUnknownNativeFramePointVirtual (slot0x${slot.toString(16)}, ${table?.module?.container??'EXE'}:${table?.rva!==undefined?'rva0x'+table.rva.toString(16):'0x'+Number(table?.address).toString(16)})`);
     const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
@@ -112,9 +124,9 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
       if (typeof world?.makeFocusRectBall !== 'function') fail('makeFocusRectBall');
       return world.makeFocusRectBall(actor,...args);
     }
-    if (slot===0xc0) return createNativeGazeTargets(actor,world).setTargetLocation(...args);
-    if (slot===0xc4) return createNativeGazeTargets(actor,world).setHeadTarget(...args);
-    if (slot===0xc8) return createNativeGazeTargets(actor,world).setEyesTarget(...args);
+    if (slot===0xc0) return gaze(actor).setTargetLocation(...args);
+    if (slot===0xc4) return gaze(actor).setHeadTarget(...args);
+    if (slot===0xc8) return gaze(actor).setEyesTarget(...args);
     fail(`recovered virtual ${slot.toString(16)}`);
   }
   const hostServices=Object.freeze({

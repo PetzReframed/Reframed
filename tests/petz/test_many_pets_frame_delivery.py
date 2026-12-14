@@ -1,12 +1,32 @@
 import unittest
 from io import BytesIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tests.petz.many_pets_frame_delivery import frame_delivery, paired_frame_delivery, visible_frame_pacing
 from tests.petz.room_performance_server import runtime_evidence
 
 
 class ManyPetsFrameDeliveryTests(unittest.TestCase):
+    def test_rain_observation_waits_for_busy_read_only(self):
+        from tests.petz.check_browser_many_pets import yard_rain
+
+        game = Mock()
+        room = dict(name='Back Yard', weather=dict(mode='rain'), time=dict(mode='day'))
+        state = dict(cheats=dict(room=room), rainMaker=dict(active=True, suppressed=False, count=320),
+                     rain=1, snow=0, night=0)
+        game.native.side_effect = [None, state, 21]
+        self.assertEqual(yard_rain(game)['activeRainParticles'], 21)
+        game.page.wait_for_timeout.assert_called_once_with(100)
+        game.native.side_effect = [dict(state, rain=0)]
+        self.assertIsNone(yard_rain(game))
+        game.native.side_effect = RuntimeError('unavailable')
+        with self.assertRaisesRegex(RuntimeError, 'unavailable'):
+            yard_rain(game)
+        game.native.side_effect = None
+        game.native.return_value = None
+        with self.assertRaisesRegex(AssertionError, 'busy'):
+            yard_rain(game)
+
     def test_served_release_requires_both_transforms_and_a_browser_fixture(self):
         source = b'export function createNativeHeapRecordViews() {}'
         first = b'const RELEASE_FIELD_ACCESSORS = new Map('
@@ -30,6 +50,15 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         before = {**run, 'rows': [first, second]}
         after = {**run, 'rows': [{**second, 'fps': 48, 'updateP95': 32}, first], 'served': {'modules': 'release', 'sha256': 'after'}}
         report = paired_frame_delivery(before, after)
+        self.assertNotIn('overBudgetPct', report['rows'][0])
+        timed = paired_frame_delivery(
+            {**before, 'rows': [dict(first, updates=120, overBudgetUpdates=30), second]},
+            {**after, 'rows': [dict(first, updates=125, overBudgetUpdates=10), second]})
+        self.assertEqual(timed['rows'][0]['overBudgetPct'], {'before': 25, 'after': 8, 'delta': -17})
+        empty = paired_frame_delivery(
+            {**before, 'rows': [dict(first, updates=0, overBudgetUpdates=0), second]},
+            {**after, 'rows': [dict(first, updates=125, overBudgetUpdates=10), second]})
+        self.assertNotIn('overBudgetPct', empty['rows'][0])
         paired = {**first, 'visibleFramePacing': {'p95Ms': 45}}
         changed = {**first, 'visibleFramePacing': {'p95Ms': 33}}
         with self.assertRaisesRegex(ValueError, 'Only one'):

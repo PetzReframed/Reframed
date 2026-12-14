@@ -156,7 +156,7 @@ const signed = value => {
 };
 
 export function createNativeSharedWorldRouting(world, memory, { moduleRegistry = createNativeResourceModuleRegistry() } = {}) {
-  const factories = new Map(), roots = new Map(), hosts = new Map(), actors = new WeakMap(), hostOwners = new WeakMap();
+  const factories = new WeakMap(), roots = new WeakMap(), hosts = new WeakMap(), actors = new WeakMap(), hostOwners = new WeakMap();
   const sharedOperations=new Map();
   // One world update serves the hosts below: building it reads and changes
   // nothing, and it keeps no state between calls.

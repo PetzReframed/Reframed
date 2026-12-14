@@ -1,3 +1,4 @@
+import {nativeDrawSurfaceSlot} from './native-draw-spans.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-storage.js';
 import {createNativeCircleTexture} from './native-circle-texture.js';
@@ -17,7 +18,8 @@ export function createNativeClippedCircle(world){
  const mapped=n=>nativeColorTableByte(data(global('global663388','getNativeBitmapColorMap')),n===255?244:n===0?245:n===8?7:n===9?248:n);
  const triangle=n=>{const product=Math.imul(n-1,n);return ((product-(product>>31))|0)>>1;};
  const nil=x=>x===null||x===0;
- function virtual(surface,slot){const s=record(surface,0xa0,[0,0x94]),table=s.field0;if(table?.address===0x5aa34c)return slot===0x10?s.field1c:s.field94;return call('invokeNativeClippedCircleVirtual',surface,table,slot);}
+ const fallback=(surface,table,slot)=>call('invokeNativeClippedCircleVirtual',surface,table,slot);
+ const virtual=(surface,slot)=>nativeDrawSurfaceSlot(surface,slot,record,fallback);
  function draw(surface,pen){
   const heap=nativeRuntimeMemoryFor(surface);if(!heap)fail('shared surface');
   const raw=call('getNativeClippedCircleStackBytes',0x60);if(!(raw instanceof Uint8Array)||raw.length!==0x60)fail('actual96-byte automatic storage');

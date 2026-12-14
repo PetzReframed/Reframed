@@ -8,6 +8,7 @@ import {createNativeRunawayPetCommand} from './native-runaway-pet-command.js';
 import {createNativePetSaveCoordinator} from './native-pet-save-coordinator.js';
 import {createNativeAdoptedPetsDirectoryUpdate} from './native-adopted-pets-directory-update.js';
 import {resolveNativeTaskResultTask} from './native-runtime-continuation.js';
+import {createNativePetzProfile} from './native-petz-profile.js';
 import {removeNativeRosterPetTask} from './native-pet-removal.js';
 import {BrowserCheatRefusal,browserCheatSaid} from './browser-cheat-options.js';
 
@@ -143,5 +144,33 @@ export function createBrowserCheatNeglect(world,{live,drive}){
   if(!await drive(removeNativeRosterPetTask(world,indexOf(t.id)))||indexOf(t.id)>=0)return{ok:false,code:'failed'};
   return{ok:true,name:t.name};
  }
- return{stored,apply,owned,remove};
+ // Save every affected pet before releasing any roster references. This
+ // deliberately bypasses Return's file move and Delete's storage intent.
+ async function unload(ids){
+  const active=live(),targets=[];
+  for(const id of ids){
+   const index=indexOf(id);
+   if(index<0)return{ok:false,code:'busy'};
+   const info=infoAt(index);
+   if(!browserCheatRemovable(info))return{ok:false,code:info.flag5bbb2?'pet-newborn':'pet-mother'};
+   const actor=active.find(x=>(x.actor.execution.field3694&65535)===id)?.actor;
+   if(!actor&&sceneIds().has(id))return{ok:false,code:'busy'};
+   targets.push({actor,info,id});
+  }
+  for(const t of targets){
+   if(t.actor&&!await putAway(t))return{ok:false,code:'pet-put-away'};
+   if(!await save(t))return{ok:false,code:'pet-store'};
+  }
+  const profile=createNativePetzProfile(world);
+  for(const i of ids.map(indexOf).sort((a,b)=>b-a))profile.unload(i);
+  if(!nil(world.global66ab54))profile.reindexCase(world.global66ab54);
+  return{ok:true};
+ }
+ async function rescan(){
+  // An explicit scan must not consume the monitor's skip-next-notice flag.
+  await drive(createNativeAdoptedPetsDirectoryUpdate(world).updateTask(null,'\\Adopted Petz'));
+  call('getNativeApplicationGlobals').flag168=0;
+  if(!nil(world.global66ab54))createNativePetzProfile(world).reindexCase(world.global66ab54);
+ }
+ return{stored,apply,owned,remove,unload,rescan};
 }

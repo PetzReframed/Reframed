@@ -301,7 +301,7 @@ test('outside focus and browser blur dismiss menus; disposal releases every list
 });
 
 test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, close the menu, and honor deployment restrictions',()=>{
- for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207],['mutation',61211]]){
+ for(const [kind,id] of [['sound',61200],['keybind',61206],['debug',61201],['cheat',61202],['hosts',61204],['behavior',61207],['mutation',61211],['hex',61214]]){
   let calls=0;const setup=config=>{const f=fixture(false,{uiConfiguration:config,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [f,row]=setup({});assert.ok(row);row.fire('click');assert.equal(calls,1);assert.equal(f.panel(),undefined);assert.ok(!f.sent.some(([,message])=>message===0x111));
   for(const key of ['menu.options.'+kind+'_options','command.'+id]){
@@ -313,7 +313,7 @@ test('Sound, Keybind, Debug, Cheat and Hosts Options rows use their callbacks, c
 });
 
 test('browser-added Options labels use the catalog while policy keys and command callbacks keep their identities',()=>{
- for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mutation',61211,'mutation_options','Mutation Options...'],['mods',61205,'mods','Mods...']]){
+ for(const [kind,id,key,english]of[['sound',61200,'sound_options','Sound Options...'],['keybind',61206,'keybind_options','Keybind Options...'],['debug',61201,'debug_options','Debug Options...'],['cheat',61202,'cheat_options','Cheat Options...'],['voice',61203,'voice_commands','Voice Commands Options...'],['hosts',61204,'hosts_options','Hosts Options...'],['behavior',61207,'behavior_options','Behavior Options...'],['mutation',61211,'mutation_options','Mutation Options...'],['hex',61214,'hex_options','Hex Options...'],['mods',61205,'mods','Mods...']]){
   const message=kind==='keybind'?'keybinds.menu':'menu.options.'+kind,translated='Changed '+kind+' & <literal> && more';let calls=0;
   const setup=(messages=null,uiConfiguration={})=>{const f=fixture(true,{...(messages?{i18n:createBrowserI18n({messages})}:{}),uiConfiguration,optionsPanels:{[kind]:()=>calls++}});f.root.children[1].fire('click');return[f,f.panel()?.children.find(n=>n.dataset.portCommand===kind+'-options')];};
   const [fallback,plain]=setup();assert.equal(plain.textContent,english);fallback.binding.dispose();
@@ -335,6 +335,24 @@ test('file-backed Help menu retains stable policy keys when labels change, runs 
  f.open();f.panel().children.at(-1).fire('click');assert.deepEqual(f.sent.at(-1).slice(1),[0x111,20025,0]);
  const hidden=setup({hidden:['menu.help.help']});hidden.open();assert.ok(!hidden.panel().children.some(n=>n.textContent==='Edited guide'));
  const disabled=setup({disabled:['command.20025']});disabled.open();const row=disabled.panel().children.at(-1);assert.equal(row.disabled,true);row.fire('click');assert.ok(!disabled.sent.some(([,m])=>m===0x111));
+});
+
+test('only desktop Help offers Check for Updates and dispatches it outside the native game',()=>{
+ const helpMenu=validateBrowserHelpMenu({version:1,items:[{key:'help',label:'Help...',command:20020,nativeCommand:20020}]});
+ const requests=[];
+ for(const desktopBuild of [false,true]){
+  const f=fixture(false,{helpMenu,uiConfiguration:{desktopBuild},onHelpMenuRequest:item=>requests.push(item)});
+  f.open();
+  const row=f.panel().children.find(n=>n.dataset?.uiControl==='menu.help.check_for_updates');
+  assert.equal(Boolean(row),desktopBuild);
+  if(row){
+   assert.equal(row.textContent,'Check for Updates');
+   row.fire('click');
+   assert.equal(f.panel(),undefined);
+   assert.equal(requests.pop().action,'check-for-updates');
+  }
+  f.binding.dispose();
+ }
 });
 
 test('About Host follows the current room and policy without dispatching native commands',()=>{
@@ -379,13 +397,13 @@ test('idle File menu uses the page catalog and shows only gallery, backup and re
  rows[0].fire('click');assert.deepEqual(calls,['album']);binding.dispose();
 });
 
-test('idle File menu offers Local Files before the gallery when the page gives it, and no row action can stop the page',async()=>{
+test('idle File menu offers File Manager before the gallery when the page gives it, and no row action can stop the page',async()=>{
  const f=fixture(),calls=[],errors=[];f.binding.dispose();
- const i18n=createBrowserI18n({messages:{'menu.file.localFiles':'Local Files...','picturePicker.gallery':'Picture Gallery...'}});
+ const i18n=createBrowserI18n({messages:{'menu.file.localFiles':'File Manager...','picturePicker.gallery':'Picture Gallery...'}});
  const open=binding=>{f.root.children[0].fire('click');return f.panel().children.filter(node=>node.tag==='button');};
  let binding=attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration:{},playerFiles:kind=>calls.push(kind),pictureGallery:()=>calls.push('gallery'),localFiles:()=>calls.push('local-files'),onError:reason=>errors.push(reason.message)});
  let rows=open();
- assert.deepEqual(rows.map(row=>row.dataset.portCommand),['local-files','picture-gallery','backup','restore']);assert.equal(rows[0].textContent,'Local Files...');
+ assert.deepEqual(rows.map(row=>row.dataset.portCommand),['local-files','picture-gallery','backup','restore']);assert.equal(rows[0].textContent,'File Manager...');
  rows[0].fire('click');assert.deepEqual(calls,['local-files']);binding.dispose();
  // The row keeps the game menu's policy keys.
  binding=attachBrowserIdleFileMenu(f.root,{i18n,uiConfiguration:{hidden:['command.61403']},pictureGallery:()=>{},localFiles:()=>calls.push('hidden')});
@@ -485,12 +503,12 @@ test('Petz orders Options and separates only the visible groups',()=>{
   const f=fixture();f.binding.dispose();
   const root={},options={},native=[['Cleanup',20011],['Screen Saver Options...',20012],['General Options...',20010]];
   const resources={menuItems:h=>h===root?[{text:'Options',children:options,flags:0}]:native.map(([text,id])=>({text,id,flags:0}))};
-  const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','mutation','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
+  const optionsPanels=Object.fromEntries(['hosts','sound','voice','behavior','mutation','hex','keybind','online','cheat','debug'].map(kind=>[kind,()=>{}]));
   const platform=createBrowserApplicationMenuPlatform(resources,{uiConfiguration:{desktopScreenSaver},optionsPanels,sendMessage:()=>0});
   const binding=platform.attachMenu(root,f.root,{}, {main:true});
   f.root.children[0].fire('click');
   assert.deepEqual(f.panel().children.map(row=>row.tag==='hr'?'-':row.textContent),[
-   'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Mutation Options...','Keybind Options...','Online Options...',
+   'General Options...','Hosts Options...','Sound Options...','Voice Commands Options...','Behavior Options...','Mutation Options...','Hex Options...','Keybind Options...','Online Options...',
    ...(desktopScreenSaver?['-','Screen Saver Options...']:[]),'-','Cheat Options...','Debug Options...','-','Cleanup']);
   binding.dispose();
  }
@@ -502,7 +520,7 @@ test('Help shows Startup Screens only in the browser and collapses its separator
  for(const desktopBuild of [false,true]){
   const f=fixture(false,{helpMenu,uiConfiguration:{desktopBuild},onHelpMenuRequest(){}});
   f.open();
-  assert.deepEqual(f.panel().children.map(n=>n.tag==='hr'?'-':n.textContent),desktopBuild?['Help...','-','About...']:['Help...','-','Startup Screens...','-','About...']);
+  assert.deepEqual(f.panel().children.map(n=>n.tag==='hr'?'-':n.textContent),desktopBuild?['Help...','-','About...','-','Check for Updates']:['Help...','-','Startup Screens...','-','About...']);
   f.binding.dispose();
  }
 });

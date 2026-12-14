@@ -25,7 +25,7 @@ number in a numeric row, as a letter would be; part of the name in a texture row
 space to every reader, like a tab; other control characters are ordinary characters. The text is kept byte for byte:
 the parser works on a copy, and the pet's file is written from the kept text.
 
-File > Local Files accepts a pet whose LnZ texts hold any bytes, for both layouts (the Petz 3 and Petz 4 reader never
+File > File Manager accepts a pet whose LnZ texts hold any bytes, for both layouts (the Petz 3 and Petz 4 reader never
 checked them); each text must still end within 65536 bytes and be followed by its end marker. The copy of a pet that
 is given to other players is stored with only the characters the game writes
 ([Rehoming a pet](../../../interface/rehoming-and-sharing.md#rehoming-a-pet)).

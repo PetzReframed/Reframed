@@ -4,7 +4,7 @@ the right end of the game's menu bar.
 Own servers on free ports, one per deployment setting; Edge headless; --runtime main|worker; evidence and screenshots
 in --out. Every pet, photo and file is made by the check in a fresh browser profile.
 - Before play (the idle page, no game): no icon, in the idle File menu bar or the touch bar; the idle File menu has
-  Picture Gallery..., Back Up... and Restore..., and neither Local Files... nor Save Petz (the page's own File menu
+  Picture Gallery..., Back Up... and Restore..., and neither File Manager... nor Save Petz (the page's own File menu
   omits both: petz/interface/menus.md, Download and save icons).
 - Desktop (1200x900, mouse), in play: the menu bar ends with the download icon, then 6 pixels further the save icon, its
   right edge on the bar's, or, where the browser lets a page fill the screen, 6 pixels left of the Full screen icon
@@ -225,8 +225,8 @@ def idle(browser,origin,result):
   assert row['inBars']==0 and row['shown']==0 and row['bars']==[['File','Options']],row
   page.get_by_role('menubar').get_by_role('menuitem',name='File',exact=True).click();page.locator('[role=menubar] [role=menu]').first.wait_for()
   row['fileRows']=page.evaluate(FILE_ROWS);result['beforePlay']=row
-  # The page's own File menu offers Local Files... and omits Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
-  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('Local Files...',False),('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
+  # The page's own File menu offers File Manager... and omits Save Petz (attachBrowserIdleFileMenu, browser-application-menu-platform.js).
+  assert [(r['text'],r['disabled']) for r in row['fileRows']]==[('File Manager...',False),('Picture Gallery...',False),(BACKUP_ROW,False),('Restore...',False)],row
   assert not errors,errors
  finally:context.close()
 

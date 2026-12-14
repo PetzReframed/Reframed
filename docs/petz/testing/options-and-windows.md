@@ -537,7 +537,7 @@ entry may be unreleased, the 1.0.0 entry has the first release's date), so it pa
 the Welcome logo's control two thirds as large with its top and centre kept, only on the
 Welcome page with an image line; the extension with those keys (Files in Help's
 place, Discord in How to Order's), with the default keys (six buttons sharing the row,
-apart and inside it), Files greyed or left out by the keys of File > Local Files...,
+apart and inside it), Files greyed or left out by the keys of File > File Manager...,
 Files opening Local Files through the page, the box (`nd-scroll`, `overflow-y: scroll`,
 focusable, `touch-action: pan-y`) holding all 40 entries of a fixture at its own size.
 

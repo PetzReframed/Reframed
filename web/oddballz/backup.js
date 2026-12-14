@@ -186,7 +186,7 @@ export async function exportOddballzBackup({game,songs=null,photos=null,settings
    try{file=await store.backupEntry(row.key);}
    catch(error){
     if(error?.code==='store')throw Error('A '+what+' could not be read just now: '+row.name+'. Nothing was changed. Back up again.');
-    throw Error('A '+what+' is damaged: '+row.name+'. Delete it in File > Local Files..., then back up again.');
+    throw Error('A '+what+' is damaged: '+row.name+'. Delete it in File > File Manager..., then back up again.');
    }
    if(!file)continue;
    if(pictures){
@@ -280,9 +280,9 @@ export async function restoreOddballzBackup({file,game,songs=null,photos=null,se
  const expected=[...(withGame?[[ODDBALLZ_BACKUP_GAME_MEMBER,manifest.game.id]]:[]),...songEntries.map(entry=>[entry.member,entry.id]),...paletteEntries.map(entry=>[entry.member,entry.id]),...pictureEntries.map(entry=>[entry.member,entry.id]),...photoEntries.map(entry=>[photoMember(entry.name),entry.id]),...(withSettings?[[ODDBALLZ_BACKUP_SETTINGS_MEMBER,manifest.settings.id]]:[])];
  if(expected.length!==members.size||expected.some(([member,id])=>ids.get(member)!==id))throw Error('Player backup files do not match its backup.json list.');
  if(withGame&&typeof game?.replace!=='function')throw Error('This backup has saved eggs, which need the game\'s storage.');
- if(songEntries.length&&!songs)throw Error('This backup has songs, which need the Local Files store.');
- if(paletteEntries.length&&!songs)throw Error('This backup has palettes, which need the Local Files store.');
- if(pictureEntries.length&&!songs)throw Error('This backup has pictures, which need the Local Files store.');
+ if(songEntries.length&&!songs)throw Error('This backup has songs, which need File Manager storage.');
+ if(paletteEntries.length&&!songs)throw Error('This backup has palettes, which need File Manager storage.');
+ if(pictureEntries.length&&!songs)throw Error('This backup has pictures, which need File Manager storage.');
  if(photoEntries.length&&!photos)throw Error('This backup has photos, which need the photo store.');
  if(withSettings&&!settings)throw Error('This backup has preferences, which need this browser\'s settings storage.');
  // The songs must fit this browser's store beside the ones it holds: found out now, while nothing has changed. A
@@ -291,7 +291,7 @@ export async function restoreOddballzBackup({file,game,songs=null,photos=null,se
   let store=null;
   try{store=await songs.open({create:false});}catch(error){if(!absent(error))throw error;}
   if(store)try{await store.fits([...songEntries,...paletteEntries,...pictureEntries]);}
-  catch{throw Error('This browser has no room for the '+(pictureEntries.length?'songs, palettes and pictures':paletteEntries.length?'songs and palettes':'songs')+' of this backup. Delete some in File > Local Files..., then restore again.');}
+  catch{throw Error('This browser has no room for the '+(pictureEntries.length?'songs, palettes and pictures':paletteEntries.length?'songs and palettes':'songs')+' of this backup. Delete some in File > File Manager..., then restore again.');}
   finally{try{store.close();}catch{}}
  }
  if(!await beforeRestore({rows:rows?.length??0,songs:songEntries.length,photos:photoEntries.length,settings:settingEntries?.length??0}))return null;

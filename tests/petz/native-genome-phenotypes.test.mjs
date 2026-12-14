@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeLnzStorage } from '../../web/petz/native-lnz-storage.js';
+import { createNativePhenotypeMixHelpers } from '../../web/petz/native-phenotype-mix-helpers.js';
 import { nativeLnzFurAllocationView } from '../../web/petz/native-lnz-fur-storage.js';
 import { createNativeGenomePhenotypes, initializeNativeGenomePhenotypeTables, NATIVE_GENOME_PALETTE_CANDIDATES } from '../../web/petz/native-genome-phenotypes.js';
 function fixture() {
@@ -19,6 +20,20 @@ test('actual candidate indices, first ties, and initial zero still scan the comp
   assert.equal(f.api.map(12,f.lnz),0);assert.equal(calls,93);
   calls=0;assert.equal(f.api.map(13,f.lnz),0);assert.equal(calls,18);
   assert.equal(NATIVE_GENOME_PALETTE_CANDIDATES[0].length,93);
+});
+test('Change eyelid genes reads existing carriers and maps new colours through the same reversible table',()=>{
+  const f=fixture(),mix=createNativePhenotypeMixHelpers(f.world);
+  for(const [index,original,alternate] of [[5,30,115],[11,91,45],[6,35,35]]){
+    const carrier=Object.freeze({field34:index,field30:84});
+    for(const enabled of [false,true,false]){
+      f.world.nativeHexOptions={tweakEyelidColors:enabled};
+      const color=enabled?alternate:original;
+      assert.equal(mix.getInt(carrier,13),color);
+      f.lnz.field35c4=color;
+      assert.equal(f.api.map(13,f.lnz),index);
+      assert.equal(mix.getInt(carrier,12),91);
+    }
+  }
 });
 test('fur mapping uses owner LnZ, initialized inverse mapping, and modifier defaults',()=>{
   const f=fixture();assert.equal(f.api.map(14,f.lnz),0);assert.equal(f.api.map(19,f.lnz),100);assert.equal(f.api.map(20,f.lnz),100);

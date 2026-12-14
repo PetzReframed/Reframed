@@ -105,3 +105,35 @@ test('an interior slice still checks its owner when a resizable buffer shrinks',
   buffer.resize(64);
   assert.equal(memory.readPointer(slice, 0), 27);
 });
+
+test('temporary holds follow the allocation slot through overlapping byte views and nested writes', () => {
+  const memory = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(new ArrayBuffer(n + 4), 4, n)});
+  const raw = memory.hostServices.allocateNativePetConstruction(24);
+  const left = memory.bytes(raw, 4, 12), right = memory.bytes(raw, 8, 12);
+  const ref = {field4: null, field8: null, fieldc: null, get address() {
+    memory.writePointer(raw, 20, 99);
+    return undefined;
+  }};
+  memory.writePointer(left, 4, ref);
+  const token = new DataView(raw.buffer, raw.byteOffset).getUint32(8, true);
+  assert.equal(memory.readPointer(right, 0), ref);
+  memory.writePointer(right, 4, ref);
+  memory.writePointer(raw, 8, null);
+  assert.equal(memory.resolvePointer(token), ref);
+  memory.writePointer(left, 8, null);
+  assert.throws(() => memory.resolvePointer(token), /temporary reference/);
+  assert.equal(memory.readPointer(raw, 20), 99);
+});
+
+test('creating a temporary still checks a holder freed during token creation', () => {
+  const memory = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const raw = memory.hostServices.allocateNativePetConstruction(8);
+  const ref = {field4: null, field8: null, fieldc: null, get address() {
+    if (!this.released) {
+      this.released = true;
+      memory.hostServices.freeNativePetConstruction(raw);
+    }
+    return undefined;
+  }};
+  assert.throws(() => memory.writePointer(raw, 0, ref), /not been freed/);
+});

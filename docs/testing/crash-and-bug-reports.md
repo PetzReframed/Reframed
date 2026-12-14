@@ -381,7 +381,7 @@ python -m tests.petz.check_browser_recovered_error --runtime main|worker --out <
   with attachments as a folder that the next report's quota scan accepts; a code and first line that disagree are
   refused; the size and quota limits and the per-peer allowance are the crash reports'.
 - `tests/petz/check_browser_recovered_error.py`: headless Edge, either runtime. The served copy of the Local Files
-  panel rejects its read of the game's files once, when armed. Opened during play, File > Local Files... then opens
+  panel rejects its read of the game's files once, when armed. Opened during play, File > File Manager... then opens
   the calm window (not modal, no focus taken, caption "The game ran into a problem", no Reload game) with an `ERR-`
   report naming the Local Files window; the game's updates go on with no crash window; Send stores the report under
   its code; the X closes it and the game goes on; the same failure again opens no second window. The served copy of

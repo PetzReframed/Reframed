@@ -1,14 +1,14 @@
-"""Local Files: File > Local Files... and the add, use, rename, replace, delete, restart, export, import cycle.
+"""File Manager: File > File Manager... and the add, use, rename, replace, delete, restart, export, import cycle.
 
 Synthetic files only (tests/petz/local-files-fixture.mjs). One browser profile is carried through the stages, then a
 second, fresh profile receives the first one's backup:
 
- 1. no local files: the game starts without fetching a Local Files module; the window opens, lists the game's own
+ 1. no local files: the game starts without fetching a File Manager module; the window opens, lists the game's own
     songs and breeds as game files, refuses to rename or delete them, and answers the keyboard;
  2. many files at once: two skins (a BMP and a PNG), three songs and sixteen files the game cannot use, each
     placed or refused with its reason; the skins are in the running game at once and ticking one in the Skinz
     folder (its box, Space, a double click) puts it on the Case; the default comes back the same way;
-    offers and applies one; the songs wait for the restart;
+    offers and applies one; songs enter the running game;
  3. a song named like one of the game's asks first (Skip, then Replace); rename by F2, refusals of a taken or
     unusable name, a renamed skin in the running game, Download of the stored bytes, a file dropped on the
     window, Delete with its question (while it is open Reload game is greyed, with the reason beside it);
@@ -20,8 +20,8 @@ second, fresh profile receives the first one's backup:
     the Case still has the skin, the Music Box lists and plays the songs (stereo 16-bit, mono 8-bit, the
     replacement, a romance song);
  4b. Music's check boxes: a game song and one of the player's are switched off (box, Space), a tune a toy plays
-    stays on with its reason, the running game is unchanged, the next game's Songz and Jukebox lack the two, and
-    ticking them again brings them back at the start after;
+    stays on with its reason, Songz loses the two immediately and they stay out after a restart, while
+    ticking them again brings them back immediately;
  5b. a breed made from the game's Calico (tests/petz/custom-breed-fixture.mjs, never a downloaded file) is added under a
      wrong name and kept under its own, with the palette it names; a cut palette and a module that is no breed are
      refused in the breed loader's words; a rename that breaks the breed's name is refused; after a restart the game
@@ -32,7 +32,7 @@ second, fresh profile receives the first one's backup:
     with a notice;
  6. a 21 MB song is added and File > Back Up... carries the local files (time and longest page stall recorded);
  7. a fresh profile restores that backup: files, the replaced song, the skin, a song played from the Music Box;
- 8. deleting the replacement brings the game's own song back after a restart;
+ 8. deleting the replacement brings the game's own song back at once;
  9. the window at 390x844 and 844x390 with touch: inside the screen, 44-pixel controls and close box, a 44-pixel
     Reload game; Reload game by touch opens the window again on the same folder and row.
 
@@ -130,7 +130,7 @@ target.dispatchEvent(new DragEvent('dragenter',{dataTransfer:data,bubbles:true,c
 REFUSED = {'Small.bmp': 'skin-size', 'Float.wav': 'wave-compressed', 'Fast.wav': 'wave-rate', 'Broken.wav': 'wave-damaged', 'Mystery.cat': 'breed:module',
            'Ball.toy': 'toy-unsupported', 'Hat.clo': 'clothes-unsupported', 'Garden.env': 'playscene-unsupported', 'Mine.env': 'playscene-damaged', 'tool.exe': 'program',
            'pack.zip': 'archive', 'pack.petzmod': 'mod-pack', 'song.mp3': 'wave-compressed', 'notes.txt': 'unknown', 'Huge.bmp': 'too-large', 'Friend.pet': 'pet-damaged'}
-ADDED = {'Sunset.bmp': ('skinz', 'true'), 'Meadow.bmp': ('skinz', 'true'), 'Rain Song.wav': ('songz', 'false'), 'Stereo Tune.wav': ('songz', 'false'), 'LoveLocal.wav': ('songz', 'false')}
+ADDED = {'Sunset.bmp': ('skinz', 'true'), 'Meadow.bmp': ('skinz', 'true'), 'Rain Song.wav': ('songz', 'true'), 'Stereo Tune.wav': ('songz', 'true'), 'LoveLocal.wav': ('songz', 'true')}
 sha = lambda data: hashlib.sha256(data).hexdigest()
 
 
@@ -175,7 +175,7 @@ class Game:
     def open(self, tap=False):
         if self.panel.count() and self.panel.is_visible():
             return
-        menu, item = self.page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True), self.page.get_by_role('menuitem', name='Local Files...', exact=True)
+        menu, item = self.page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True), self.page.get_by_role('menuitem', name='File Manager...', exact=True)
         (menu.tap if tap else menu.click)()
         (item.tap if tap else item.click)()
         self.panel.wait_for(state='visible', timeout=30000)
@@ -194,8 +194,19 @@ class Game:
         (target.tap if tap else target.click)()
         self.page.wait_for_timeout(150)
 
+    def base(self, key=None, tap=False):
+        if key:
+            self.folder(key, tap=tap)
+        directory = self.panel.locator('[data-file-directory=base]')
+        if tap:
+            directory.tap()
+            directory.tap()
+        else:
+            directory.dblclick()
+        directory.wait_for(state='detached')
+
     def rows(self):
-        return self.page.evaluate("()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]')].map(r=>({name:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,failed:r.dataset.failed??null,current:r.dataset.current,off:r.dataset.off,grey:getComputedStyle(r).color==='rgb(128, 128, 128)',ticked:r.querySelector('[data-local-files-check]')?.dataset.localFilesCheck??null,title:r.title,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent)}))")
+        return self.page.evaluate("()=>[...document.querySelectorAll('[data-browser-options=local-files] [data-local-files-row]:not([data-file-directory])')].map(r=>({name:r.dataset.localFilesRow,status:r.dataset.status,waiting:r.dataset.waiting,failed:r.dataset.failed??null,current:r.dataset.current,off:r.dataset.off,grey:getComputedStyle(r).color==='rgb(128, 128, 128)',ticked:r.querySelector('[data-local-files-check]')?.dataset.localFilesCheck??null,title:r.title,cells:[...r.children].filter(c=>c.dataset.column!=='check').map(c=>c.textContent)}))")
 
     def geometry(self):
         """The window's rectangle and its Reload game button's, whole pixels: they must not depend on what is shown."""
@@ -209,6 +220,8 @@ class Game:
         """Puts a skin on the Case from the Skinz folder; answers the status line."""
         self.open(tap=tap)
         self.folder('skinz', tap=tap)
+        if not self.row(name).count():
+            self.base(tap=tap)
         row = self.row(name)
         if how == 'box':
             check = row.locator('[data-column=check]')
@@ -470,15 +483,15 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Skinz', 'Songz', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Skinz', 'Songz', 'Sounds', 'Breeds: Catz', 'Breeds: Dogz', 'Breeds: Pigz', 'Breeds: Bunnyz', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Hosts', 'Voice Commands Engine'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
         page.keyboard.press('Escape')
-        assert 'Local Files...' in file_rows and not any(t.startswith('Select Skinz') for t in file_rows), ('Local Files... has the place of Select Skinz...', file_rows)
+        assert 'File Manager...' in file_rows and not any(t.startswith('Select Skinz') for t in file_rows), ('File Manager... has the place of Select Skinz...', file_rows)
         g.open()
         assert panel.locator('[data-local-files-folder][aria-selected=true]').get_attribute('data-local-files-folder') == 'petz' and g.rows() == [], 'the window opens on Petz, its first folder (no pets here)'
-        g.folder('skinz')
+        g.base('skinz')
         assert g.ticked() == ['Default.bmp'], (g.rows(), 'the Case wears the default skin')
         colors = panel.get_by_role('button', name='Button Colors...', exact=True)
         colors.click()
@@ -501,7 +514,7 @@ def run(browser, origin, runtime, out, fixtures, served):
             assert worn['frameCount'] == (47 if name == 'Default.bmp' else 59), worn['frameCount']
         assert g.panel.get_by_role('button', name='Use for the Case').count() == 0, 'the box chooses the skin: there is no button for it'
         assert sorted(r['name'] for r in g.rows()) == sorted(baseline['skins']) and 'Skins for the Case' in panel.locator('[data-local-files-note]').inner_text()
-        g.folder('songz')
+        g.base('songz')
         listed = g.rows()
         assert sorted(r['name'] for r in listed) == sorted(baseline['songs']) and all(r['status'] == 'original' and r['cells'][3] == 'Game file' and r['cells'][1] == 'Song' for r in listed), listed
         assert g.button('Download').is_disabled() and g.button('Rename').is_disabled() and g.button('Delete').is_disabled()
@@ -513,7 +526,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         page.screenshot(path=str(out / 'desktop-game-files.png'))
         unsupported, shapes, rowsOf = {}, {'songz with a status line': g.geometry()}, {}
         for key, word in [('catz', 'breed'), ('dogz', 'breed'), ('pigz', 'breed'), ('bunnyz', 'breed'), ('toyz', 'toy'), ('clothes', 'clothes')]:
-            g.folder(key)
+            g.base(key)
             note = panel.locator('[data-local-files-note]')
             # Cat and dog breeds can be added; pig and bunny breeds, toys and clothes cannot. Every one of them has its box.
             if key in ('catz', 'dogz'):
@@ -528,52 +541,55 @@ def run(browser, origin, runtime, out, fixtures, served):
         # With pigs and bunnies off (the default here) the game keeps the pig as Dogz\Pig.dog and the bunny as Catz\Bunny.cat;
         # the window lists them in Breeds: Pigz and Breeds: Bunnyz all the same, one row each, and not in Dogz or Catz.
         assert unsupported['pigz'] == 1 and unsupported['bunnyz'] == 1 and {'Pig.dog', 'Bunny.cat'} <= set(native(page, FOLDER, 'C:\\Petz\\Resource\\Dogz') + native(page, FOLDER, 'C:\\Petz\\Resource\\Catz')), unsupported
-        g.folder('dogz')
+        g.base('dogz')
         assert g.row('Pig.dog').count() == 0
-        g.folder('catz')
+        g.base('catz')
         assert g.row('Bunny.cat').count() == 0
-        g.folder('pigz')
+        g.base('pigz')
         assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Pig.pig', 'false', 'Game file')] and 'while you have a pig' in panel.locator('[data-local-files-note]').inner_text(), g.rows()
-        # Each animal has its own box, used from the next start: ticking the pig leaves the bunny as it is; the bunny is
+        # Each animal has its own box, applied immediately: ticking the pig leaves the bunny as it is; the bunny is
         # ticked with Space and unticked again, then the pig.
         g.row('Pig.pig').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
-        assert 'Pigs are adoptable from the next reload.' in g.status() and g.rows()[0]['cells'][3] == 'Game file (after reload)' and 'when you reload the game' in g.banner() and page.evaluate(PIGS_KEYS) == ['true', None], (g.status(), g.rows())
-        g.folder('bunnyz')
+        assert 'Pigs are adoptable.' in g.status() and g.rows()[0]['cells'][3] == 'Game file' and g.banner() == '' and page.evaluate(PIGS_KEYS) == ['true', None], (g.status(), g.rows())
+        g.base('bunnyz')
         assert [(r['name'], r['ticked'], r['cells'][3]) for r in g.rows()] == [('Bunny.bunny', 'false', 'Game file')] and 'while you have a bunny' in panel.locator('[data-local-files-note]').inner_text(), g.rows()
         g.row('Bunny.bunny').click()
         page.keyboard.press('Space')
         page.wait_for_timeout(250)
-        assert 'Bunnies are adoptable from the next reload.' in g.status() and g.rows()[0]['cells'][3] == 'Game file (after reload)' and page.evaluate(PIGS_KEYS) == ['true', 'true'], (g.status(), g.rows())
+        assert 'Bunnies are adoptable.' in g.status() and g.rows()[0]['cells'][3] == 'Game file' and page.evaluate(PIGS_KEYS) == ['true', 'true'], (g.status(), g.rows())
         page.keyboard.press('Space')
         page.wait_for_timeout(250)
-        assert 'Bunnies are no longer adoptable from the next reload.' in g.status() and g.rows()[0]['cells'][3] == 'Game file', (g.status(), g.rows())
-        g.folder('pigz')
+        assert 'Bunnies are no longer adoptable.' in g.status() and g.rows()[0]['cells'][3] == 'Game file', (g.status(), g.rows())
+        g.base('pigz')
         g.row('Pig.pig').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
-        assert 'Pigs are no longer adoptable from the next reload.' in g.status() and g.rows()[0]['cells'][3] == 'Game file' and g.banner() == '' and page.evaluate(PIGS_KEYS) == ['false', 'false'], (g.status(), g.rows())
+        assert 'Pigs are no longer adoptable.' in g.status() and g.rows()[0]['cells'][3] == 'Game file' and g.banner() == '' and page.evaluate(PIGS_KEYS) == ['false', 'false'], (g.status(), g.rows())
         # Playscenes made in the Editor can be added (tests/petz/check_browser_local_files_playscenes.py); the game's own are listed.
-        g.folder('area')
+        g.base('area')
         note = panel.locator('[data-local-files-note]')
         assert note.get_attribute('data-supported') == 'true' and 'Go To > Custom Scenes at once' in note.inner_text(), note.inner_text()
         unsupported['area'] = len(g.rows())
         shapes['area'], rowsOf['area'] = g.geometry(), g.lines()
-        for key in ['songz', 'skinz', 'palettes']:
-            g.folder(key)
+        for key in ['songz', 'skinz', 'textures', 'palettes']:
+            (g.folder if key in ('palettes', 'textures') else g.base)(key)
             shapes[key], rowsOf[key] = g.geometry(), g.lines()
         assert panel.locator('[data-local-files-note]').inner_text().startswith('Colour palettes') and g.rows() == []
         # One window size whichever folder is shown; every row one line, the game's names uncut, the header over its columns.
-        assert len({json.dumps(v, sort_keys=True) for v in shapes.values()}) == 1 and len(shapes) == 11, shapes
+        assert len({json.dumps(v, sort_keys=True) for v in shapes.values()}) == 1 and len(shapes) == 12, shapes
         for key, seen in rowsOf.items():
             assert len(seen['heights']) <= 1 and (not seen['heights'] or seen['heights'][0] <= 16) and not seen['cut'] and not seen['wrapped'], (key, seen)
             assert seen['first'] is None or seen['header'] == seen['first'], (key, seen)
-        g.folder('area')
+        g.base('area')
         assert unsupported['area'] >= 16 and all(r['status'] == 'original' and r['cells'][1] == 'Playscene' for r in g.rows()), g.rows()
         # Keyboard: the folder list and the file list with the arrow keys, Tab inside the window, Escape closes.
         panel.locator('[data-local-files-folder=skinz]').click()
         page.keyboard.press('ArrowDown')
         assert panel.locator('[data-local-files-folder=songz]').get_attribute('aria-selected') == 'true'
         page.keyboard.press('ArrowRight')
+        assert panel.locator('[data-file-directory=base]').get_attribute('aria-selected') == 'true'
+        page.keyboard.press('Enter')
+        page.keyboard.press('Home')
         page.keyboard.press('ArrowDown')
         page.keyboard.press('ArrowDown')
         chosen = panel.locator('[data-local-files-list] [aria-selected=true]')
@@ -605,13 +621,13 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert sorted((f, n) for f, n, _, _ in stored) == sorted((folder, name) for name, (folder, _) in ADDED.items()) and g.flag() == '5', stored
         sizes = {n: (size, ident) for _, n, size, ident in stored}
         assert sizes['Sunset.bmp'] == (len(data['Sunset.bmp']), sha(data['Sunset.bmp'])) and sizes['Stereo Tune.wav'][1] == sha(data['Stereo Tune.wav']) and sizes['Rain Song.wav'][0] == len(data['Rain Song.wav']) - 18
-        assert 'when you reload the game' in g.banner()
+        assert g.banner() == ''
         assert sorted(g.skins()) == sorted(baseline['skins'] + ['Meadow.bmp', 'Sunset.bmp']), g.skins()
-        assert g.songs() == baseline['songs'], 'songs do not enter a running game'
+        assert sorted(g.songs()) == sorted(baseline['songs'] + [name for name, (folder, _) in ADDED.items() if folder == 'songz'])
         g.folder('songz')
         mine = [(r['name'], r['status'], r['waiting']) for r in g.rows() if r['status'] != 'original']
-        assert mine == [('LoveLocal.wav', 'own', 'true'), ('Rain Song.wav', 'own', 'true'), ('Stereo Tune.wav', 'own', 'true')], mine
-        assert any('after reload' in r['cells'][3] for r in g.rows())
+        assert mine == [('LoveLocal.wav', 'own', 'false'), ('Rain Song.wav', 'own', 'false'), ('Stereo Tune.wav', 'own', 'false')], mine
+        assert not any('after reload' in r['cells'][3] for r in g.rows())
         g.folder('skinz')
         assert [(r['name'], r['status'], r['waiting']) for r in g.rows() if r['status'] != 'original'] == [('Meadow.bmp', 'own', 'false'), ('Sunset.bmp', 'own', 'false')], g.rows()
         assert '5 files' in panel.locator('[data-local-files-usage]').inner_text()
@@ -651,8 +667,8 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.settle()
         assert g.results()['Blinky.wav']['kind'] == 'replaced' and g.question() == '', g.results()
         blinky = next(r for r in g.rows() if r['name'] == 'Blinky.wav')
-        assert (blinky['status'], blinky['waiting']) == ('replaced', 'true') and "replaces the game's" in blinky['cells'][3], blinky
-        assert sum(r['name'].lower() == 'blinky.wav' for r in g.rows()) == 1 and g.file(SONGZ + 'Blinky.wav') == baseline['blinky'], 'the running game keeps its own song'
+        assert (blinky['status'], blinky['waiting']) == ('replaced', 'false') and "replaces the game's" in blinky['cells'][3], blinky
+        assert sum(r['name'].lower() == 'blinky.wav' for r in g.rows()) == 1 and g.file(SONGZ + 'Blinky.wav')['sha'] == sha(data['Blinky.wav'])
         g.upload([fixtures / 'Sunset.bmp'])
         assert 'You already have a file with this name: Sunset.bmp' in g.question(), g.question()
         g.button('Replace').click()
@@ -663,7 +679,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         assert "one of the game's own files: Default.bmp" in g.question(), g.question()
         g.button('Replace').click()
         g.settle()
-        assert g.results()['Default.bmp']['ready'] == 'false' and g.file(DEFAULT) == baseline['default'], 'a replacement waits for the restart'
+        assert g.results()['Default.bmp']['ready'] == 'true' and g.file(DEFAULT)['sha'] == sha(data['Default.bmp'])
         # Rename with F2 and Enter; refusals.
         g.folder('songz')
         g.row('Rain Song.wav').click()
@@ -768,17 +784,18 @@ def run(browser, origin, runtime, out, fixtures, served):
         # 4. Reload game: used. Pressed in Music (not the first folder) with a row chosen, the line about the file
         #    dropped above still listed: once the game is back the window opens again as it was.
         del served[:]
-        g.folder('songz')
-        g.row('Rainy Day.wav').click()
+        g.base('songz')
+        last_song = g.rows()[-1]['name']
+        g.row(last_song).click()
         page.wait_for_timeout(300)
         footer, before_reload = page.evaluate(FOOTER), page.evaluate(REOPENED)
         assert footer['text'] == 'Reload game' and not footer['disabled'] and footer['reason'] == '' and footer['reload']['left'] - footer['dialog']['left'] < 30, footer
-        assert before_reload['folder'] == 'songz' and before_reload['row'] == 'Rainy Day.wav' and before_reload['list'] > 0 and before_reload['results'] and before_reload['focused'] == 'Rainy Day.wav', before_reload
+        assert before_reload['folder'] == 'songz' and before_reload['row'] == last_song and before_reload['list'] > 0 and before_reload['results'] and before_reload['focused'] == last_song, before_reload
         g.restart()
         assert g.reopened == before_reload, (g.reopened, before_reload)
         # No pet is out: this start built the Adoption Center in its task, which had ended when the window was attached,
         # and the game area did not become inert again before the keyboard was on the row.
-        assert g.shown['on'] == 'Rainy Day.wav' and g.shown['before'] >= 1 and g.shown['keyboard']['inert'] == 0, g.shown
+        assert g.shown['on'] == last_song and g.shown['before'] >= 1 and g.shown['keyboard']['inert'] == 0, g.shown
         # The start fetches the three start-up modules; the window that opens again brings its own.
         # The reopened window lists the Petz folder too: its game side (browser-local-files-pets.js) loads with it.
         assert local_modules() == ['/petz/browser-local-files-panel.js', '/petz/browser-local-files-pets.js', '/petz/browser-local-files-runtime.js', '/petz/browser-local-files-store.js', '/petz/browser-local-files-types.js', '/shared/browser-local-files-core.js', '/shared/browser-local-files-store-core.js', '/shared/browser-local-files-window.js'], local_modules()
@@ -806,23 +823,28 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.open()
         g.folder('songz')
         shape = g.geometry()
-        assert all(r['ticked'] == 'true' and r['off'] == 'false' and not r['grey'] for r in g.rows()) and page.evaluate(OFF_KEY) is None, 'everything starts on'
+        personal = g.rows()
+        g.base()
+        assert all(r['ticked'] == 'true' and r['off'] == 'false' and not r['grey'] for r in personal + g.rows()) and page.evaluate(OFF_KEY) is None, 'everything starts on'
         g.row('Pop.wav').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
         assert 'Pop.wav is off' in g.status() and 'The file is kept' in g.status(), g.status()
+        g.folder('songz')
         g.row('Rainy Day.wav').click()
         page.keyboard.press('Space')
         page.wait_for_timeout(250)
         assert 'Rainy Day.wav is off' in g.status(), g.status()
+        personal = g.rows()
+        g.base()
         g.row('TYhbox_tune.wav').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
         assert 'TYhbox_tune.wav stays on' in g.status() and 'toys plays this tune' in g.status() and g.code() == 'kept', g.status()
-        switched = {r['name']: r for r in g.rows()}
+        switched = {r['name']: r for r in personal + g.rows()}
         for name, whose in [('Pop.wav', 'Game file'), ('Rainy Day.wav', 'Yours')]:
-            assert (switched[name]['off'], switched[name]['ticked'], switched[name]['waiting'], switched[name]['cells'][3]) == ('true', 'false', 'true', whose + ' (after reload)'), switched[name]
+            assert (switched[name]['off'], switched[name]['ticked'], switched[name]['waiting'], switched[name]['cells'][3]) == ('true', 'false', 'false', whose), switched[name]
         assert switched['Pop.wav']['grey'] and (switched['TYhbox_tune.wav']['off'], switched['TYhbox_tune.wav']['ticked']) == ('false', 'true') and not switched['Blinky.wav']['grey']
         assert json.loads(page.evaluate(OFF_KEY)) == {'version': 1, 'off': ['songz\\pop.wav', 'songz\\rainy day.wav']}
-        assert 'when you reload the game' in g.banner() and g.geometry() == shape and sorted(g.songs()) == expected_songs, 'the running game keeps its songs'
+        assert g.banner() == '' and g.geometry() == shape and sorted(g.songs()) == sorted(n for n in expected_songs if n not in ('Pop.wav', 'Rainy Day.wav'))
         assert len(g.store()) == 6, 'nothing is deleted'
         page.screenshot(path=str(out / 'desktop-songs-off.png'))
         g.restart()
@@ -833,17 +855,21 @@ def run(browser, origin, runtime, out, fixtures, served):
         page.keyboard.press('Escape')
         g.open()
         g.folder('songz')
-        switched = {r['name']: r for r in g.rows()}
+        personal = g.rows()
+        g.base()
+        switched = {r['name']: r for r in personal + g.rows()}
         assert (switched['Pop.wav']['off'], switched['Pop.wav']['waiting'], switched['Pop.wav']['cells'][3]) == ('true', 'false', 'Game file') and switched['Rainy Day.wav']['cells'][3] == 'Yours' and g.banner() == '', (switched['Pop.wav'], switched['Rainy Day.wav'])
         # On again: the box for one, Space for the other.
         g.row('Pop.wav').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
+        originals = g.rows()
+        g.folder('songz')
         g.row('Rainy Day.wav').click()
         page.keyboard.press('Space')
         page.wait_for_timeout(250)
-        switched = {r['name']: r for r in g.rows()}
+        switched = {r['name']: r for r in originals + g.rows()}
         assert 'Rainy Day.wav is on again' in g.status() and page.evaluate(OFF_KEY) is None, (g.status(), page.evaluate(OFF_KEY))
-        assert switched['Pop.wav']['cells'][3] == 'Game file (after reload)' and switched['Rainy Day.wav']['cells'][3] == 'Yours (after reload)' and not switched['Pop.wav']['grey'] and 'when you reload the game' in g.banner(), (switched['Pop.wav'], switched['Rainy Day.wav'])
+        assert switched['Pop.wav']['cells'][3] == 'Game file' and switched['Rainy Day.wav']['cells'][3] == 'Yours' and not switched['Pop.wav']['grey'] and g.banner() == '', (switched['Pop.wav'], switched['Rainy Day.wav'])
         g.close()
         save('songs-switched-off', without=without, jukebox=listed)
 
@@ -874,13 +900,13 @@ def run(browser, origin, runtime, out, fixtures, served):
         (fixtures / 'Cut.bmp').write_bytes(colours[:900])
         added = g.upload([fixtures / 'Greeny.cat', fixtures / 'Cut.bmp', fixtures / 'Mystery.cat'])
         breed = added['Hexcat.cat']
-        assert (breed['kind'], breed['folder'], breed['ready']) == ('added', 'catz', 'false') and "kept under the breed's own name, Hexcat.cat" in breed['text'] and 'a breed made from Calico, breed number 21001' in breed['text'] and 'asks for the palette HexPal' in breed['text'] and 'It is used when you reload the game' in breed['text'] and 'restart' not in breed['text'], breed
+        assert (breed['kind'], breed['folder'], breed['ready']) == ('added', 'catz', 'true') and "kept under the breed's own name, Hexcat.cat" in breed['text'] and 'a breed made from Calico, breed number 21001' in breed['text'] and 'asks for the palette HexPal' in breed['text'] and 'Available in this game' in breed['text'] and 'restart' not in breed['text'], breed
         assert added['Cut.bmp']['code'] == 'breed:palette-size' and 'A palette file holds 256 colours' in added['Cut.bmp']['text'] and added['Mystery.cat']['code'] == 'breed:module' and 'not a Petz breed file' in added['Mystery.cat']['text'], added
         again_breed = g.upload([fixtures / 'HexPal.bmp'])
         assert (again_breed['HexPal.bmp']['kind'], again_breed['HexPal.bmp']['folder']) == ('added', 'palettes'), again_breed
         g.folder('catz')
         row = next(r for r in g.rows() if r['name'] == 'Hexcat.cat')
-        assert (row['status'], row['waiting'], row['ticked'], row['cells'][1], row['cells'][3]) == ('own', 'true', 'true', 'Cat breed', 'Yours (after reload)') and 'when you reload the game' in g.banner() and g.geometry() == shapes['skinz'], row
+        assert (row['status'], row['waiting'], row['ticked'], row['cells'][1], row['cells'][3]) == ('own', 'false', 'true', 'Cat breed', 'Yours, palette HexPal') and g.banner() == '' and g.geometry() == shapes['skinz'], row
         g.row('Hexcat.cat').click()
         g.button('Rename').click()
         box = panel.locator('[data-local-files-rename] input')
@@ -889,7 +915,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         g.settle()
         assert g.code() == 'breed:name-mismatch' and 'This breed calls itself Hexcat' in g.status() and g.row('Hexcat.cat').count() == 1, (g.code(), g.status())
         g.folder('palettes')
-        assert [(r['name'], r['status'], r['ticked'], r['cells'][1], r['cells'][3]) for r in g.rows()] == [('HexPal.bmp', 'own', 'true', 'Palette', 'Yours (after reload)')] and g.geometry() == shapes['skinz'], g.rows()
+        assert [(r['name'], r['status'], r['ticked'], r['cells'][1], r['cells'][3]) for r in g.rows()] == [('HexPal.bmp', 'own', 'true', 'Palette', 'Yours')] and g.geometry() == shapes['skinz'], g.rows()
         assert page.evaluate("()=>localStorage.getItem('petz-custom-breeds.active')") == '2' and g.flag() == '7'
         page.screenshot(path=str(out / 'desktop-breed-added.png'))
         g.restart()
@@ -917,7 +943,7 @@ def run(browser, origin, runtime, out, fixtures, served):
         upload_stall, upload_seconds = page.evaluate(WATCHED), round(time.monotonic() - began, 2)
         megabytes = len(data['Long Song.wav']) / 1048576
         assert long_result['Long Song.wav']['kind'] == 'added' and megabytes > 19, long_result
-        g.folder('songz')
+        g.base('songz')
         g.row('Calypso.wav').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
         assert 'Calypso.wav is off' in g.status()
@@ -992,18 +1018,21 @@ def run(browser, origin, runtime, out, fixtures, served):
         save('restored-in-fresh-profile', restoreSeconds=restore_seconds, stored=[r[:3] for r in restored], played=played, skinPath=there['path'])
 
         # 8. Deleting the replacement brings the game's own song back.
+        other.base()
         assert next(r for r in other.rows() if r['name'] == 'Calypso.wav')['cells'][3] == 'Game file'
         other.row('Calypso.wav').locator('[data-column=check]').click()
         page.wait_for_timeout(250)
+        other.folder('songz')
         other.row('Blinky.wav').click()
         page.keyboard.press('Delete')
         asked_delete = other.question()
         assert "The game's own Blinky.wav comes back" in asked_delete, asked_delete
         other.button('Delete').last.click()
         other.settle()
-        assert 'comes back when you reload the game' in other.status() and 'when you reload the game' in other.banner()
+        assert 'own file is back' in other.status() and other.banner() == ''
+        other.base()
         back = next(r for r in other.rows() if r['name'] == 'Blinky.wav')
-        assert back['status'] == 'original' and other.file(SONGZ + 'Blinky.wav')['sha'] == sha(data['Blinky.wav']), 'still the replacement until the restart'
+        assert back['status'] == 'original' and other.file(SONGZ + 'Blinky.wav') == baseline['blinky']
         other.folder('skinz')
         other.row('Default.bmp').click()
         other.button('Delete').click()
@@ -1059,6 +1088,9 @@ def run(browser, origin, runtime, out, fixtures, served):
             assert not layout['overflowX'] and layout['close']['width'] >= 43.5 and layout['close']['height'] >= 43.5, layout
             small = [b for b in layout['buttons'] if b['height'] < 43.5 or b['width'] < 43.5]
             assert not small, small
+            assert panel.locator('[role=dialog] > .nd-scroll').evaluate(
+                "(body) => getComputedStyle(body.lastElementChild).position !== 'sticky'"
+            ), 'storage information must scroll away so it does not cover files'
             footer = page.evaluate(FOOTER)
             assert not footer['disabled'] and footer['reload']['height'] >= 43.5 and footer['reload']['width'] >= 43.5, ('Reload game, 44 pixels', footer)
             # Reload game by touch: the window opens again on Music with the same row chosen.
@@ -1082,8 +1114,8 @@ def run(browser, origin, runtime, out, fixtures, served):
             # One window size whichever folder is shown, every row one line (44 pixels here), also while a skin is ticked.
             page.wait_for_timeout(300)
             sizes, heights = {}, {}
-            for key in ['skinz', 'songz', 'catz', 'dogz', 'pigz', 'bunnyz', 'palettes', 'toyz', 'clothes', 'area']:
-                other.folder(key, tap=True)
+            for key in ['skinz', 'songz', 'catz', 'dogz', 'pigz', 'bunnyz', 'palettes', 'textures', 'toyz', 'clothes', 'area']:
+                (other.folder if key in ('palettes', 'textures') else other.base)(key, tap=True)
                 page.wait_for_timeout(250)
                 sizes[key], seen = other.geometry(), other.lines()
                 heights[key] = seen['heights']
@@ -1098,6 +1130,41 @@ def run(browser, origin, runtime, out, fixtures, served):
         other.close()
         page.set_viewport_size({'width': 1200, 'height': 900})
         save('phone', layout=phone)
+
+        # Moving a breed in the Explorer must keep its sound choice and native filename.
+        clips = out / 'Clips'
+        clips.mkdir(exist_ok=True)
+        (clips / 'call.wav').write_bytes(tiny_wav(1))
+        other.open()
+        other.folder('sounds')
+        with page.expect_file_chooser() as prompt:
+            other.button('Import Sound Folder...').click()
+        prompt.value.set_files(clips.resolve())
+        panel.locator('[data-local-files-row="Clips.pzsound"]').wait_for()
+        other.settle()
+        assert other.upload([fixtures / 'Greeny.cat'])['Hexcat.cat']['kind'] == 'added'
+        other.folder('catz')
+        breed = panel.locator('[data-local-files-row="Hexcat.cat"]')
+        choice = panel.locator('[data-sound-folder=breeds]')
+        breed.click()
+        choice.select_option('Clips.pzsound')
+        other.settle()
+        panel.locator('[data-local-files-folder=catz]').focus()
+        page.keyboard.press('Control+Shift+n')
+        panel.locator('[data-local-files-rename] input').fill('Favorites')
+        page.keyboard.press('Enter')
+        favorites = panel.locator('[data-local-files-row="Favorites"]')
+        breed.drag_to(favorites)
+        breed.wait_for(state='detached')
+        other.close()
+        other.open()
+        other.folder('catz')
+        assert breed.count() == 0
+        favorites.dblclick()
+        breed.click()
+        assert choice.input_value() == 'Clips.pzsound'
+        other.close()
+        save('breed-sound-folder')
         close_game(page, other.poll)
         assert not other.errors, other.errors
         result['status'] = 'passed'

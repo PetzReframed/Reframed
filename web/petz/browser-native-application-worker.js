@@ -155,6 +155,8 @@ const commands={
  hostApply:value=>application.hostOptions.apply(value),
  behaviorSnapshot:()=>application.behaviorOptions.snapshot(),
  behaviorApply:value=>application.behaviorOptions.apply(value),
+ hexSnapshot:()=>application.hexOptions.snapshot(),
+ hexApply:value=>application.hexOptions.apply(value),
  mutationSnapshot:()=>application.mutationOptions.snapshot(),
  mutationApply:value=>application.mutationOptions.apply(value),
  cheatSnapshot:()=>application.cheatOptions.snapshot(),
@@ -182,6 +184,11 @@ const commands={
  vaseSendMove:(token,name)=>application.vaseSend.move(token,name),
  // Local Files (port addition, browser-local-files-runtime.js): the page's window asks what the game holds.
  localFilesSnapshot:()=>application.localFiles.snapshot(),
+ localFilesPetSounds:()=>application.localFiles.petSounds(),
+ localFilesPreviewSound:(id,name)=>application.localFiles.previewSound(id,name),
+ localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
+ localFilesItemPalette:(folder,file,name)=>application.localFiles.itemPalette(folder,file,name),
+ localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),
  pictureGalleryReferences:()=>application.pictureGallery.references(),
  pictureGalleryPut:request=>application.pictureGallery.put(request),
@@ -217,6 +224,9 @@ self.onmessage=async({data})=>{
    const {bytes,...metadata}=value,buffer=bytes.buffer;
    const file=buffer instanceof ArrayBuffer&&!buffer.resizable&&bytes.byteOffset===0&&bytes.byteLength===buffer.byteLength?bytes:new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(metadata)),bytes:file}},[file.buffer]);
+  }else if(data.name==='localFilesPreviewSound'&&value instanceof Uint8Array){
+   // cleanLocalWave builds a fresh WAV. JSON would turn its bytes into numbered properties.
+   post({k:'result',i:data.i,v:value},[value.buffer]);
   }else if(data.name==='petEditorTemplate'&&value?.made?.bytes instanceof Uint8Array){
    const {made:{bytes,...made},...rest}=value,file=new Uint8Array(bytes);
    post({k:'result',i:data.i,v:{...JSON.parse(JSON.stringify(rest)),made:{...JSON.parse(JSON.stringify(made)),bytes:file}}},[file.buffer]);

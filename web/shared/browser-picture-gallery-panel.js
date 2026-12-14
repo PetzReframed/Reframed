@@ -19,7 +19,8 @@
 //   selected, Download all of what is shown, and Favorite, Delete and Clear selection greyed. The toolbar and the bar
 //   share one grid on a computer (the top area, below).
 // - Details: the active picture's name, kind, format, size, date, room and the frames that show it, with its actions
-//   (Open, Rename..., Favorite, Put in a frame..., Download, Delete; as a picker, Use this picture).
+//   (Open, Copy Picture, Rename..., Favorite, Put in a frame..., Download, Delete; as a picker, Use this picture).
+//   Right-click or Shift+F10 opens actions for one picture. Ctrl+C copies its full-size PNG.
 // - Viewer: the picture at fit (a small one enlarged by a whole factor), its place ("12 of 63"), Previous and Next
 //   (wrapping), Zoom in, Zoom out and Fit (+, -, 0, Ctrl+wheel, two fingers), dragging to pan, a swipe at fit for
 //   the next or previous one, and a slideshow (Play / Pause first in its order; any key or press stops it).
@@ -87,6 +88,7 @@ ${G} [data-gallery-side] dl{margin:0 0 10px;display:grid;grid-template-columns:a
 ${G} [data-gallery-side] dt{color:#404040}
 ${G} [data-gallery-side] dd{margin:0;overflow-wrap:anywhere}
 ${G} [data-gallery-acts]{display:flex;flex-direction:column;gap:4px}
+${G} [data-file-menu] button:disabled{color:#808080!important;background:transparent!important}
 ${G} [data-gallery-view]{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
 ${G} [data-gallery-big]{flex:1 1 auto;min-height:0;position:relative;overflow:auto;background-color:#ece9d8;border:2px inset #d4d0c8;touch-action:none;display:flex}
 ${G} [data-gallery-big] canvas{flex:none;margin:auto;display:block}
@@ -98,6 +100,7 @@ ${G} [data-gallery-lines] p{margin:0;min-height:13px}
 ${G} [data-gallery-question]{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);width:min(460px,calc(100% - 24px));max-height:calc(100% - 64px);overflow:auto;box-sizing:border-box;z-index:2;padding:10px;background:#d4d0c8;border:2px outset #fff;box-shadow:2px 2px 4px #0006}
 ${G} [data-gallery-question] input{width:100%;height:21px;box-sizing:border-box;margin-bottom:8px;font:inherit;appearance:none;border:2px inset #d4d0c8;border-radius:0;background:#fff;padding:0 3px}
 @media(max-width:${PHONE}px){${G} [data-gallery-main]{flex-direction:column;flex:none}
+${G} [data-file-menu] button{min-height:44px}
 ${G} [data-gallery-top]{display:contents}
 ${G} [data-gallery-tools],${G} [data-gallery-bar]{flex:none;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
 ${G} [data-gallery-group],${G} [data-gallery-group=end],${G} [data-gallery-group=act]{display:flex;flex:1 1 100%;flex-wrap:wrap;margin:0}
@@ -301,6 +304,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   function clearSelection(){p.selected=new Set();mark();}
   // What is shown, from the list read: filtered and sorted; the active picture and the selection stay with their pictures.
   function apply(){
+   dismissMenu();
    const was=current(),key=was?id(was):null;p.shown=browserPictureGalleryView(p.items,{show:p.show,search:p.search,sort:p.sort,fallback:t('pictureGallery.framePicture')});
    const at=key?p.shown.findIndex(item=>id(item)===key):-1;p.at=at>=0?at:Math.min(p.at,Math.max(0,p.shown.length-1));p.anchor=p.at;
    const present=new Set(p.shown.map(id));p.selected=new Set([...p.selected].filter(k=>present.has(k)));
@@ -346,14 +350,64 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    fact('format',item.format==='jxl'?t('pictureGallery.format.jxl'):item.format?.toUpperCase());fact('pixels',t('pictureGallery.pixels',{width:item.width??'?',height:item.height??'?'}));fact('bytes',size(item.size));fact(item.kind==='photo'?'saved':'added',when(item.time));
    if(item.kind==='photo'&&!photoAlbum)fact('room',item.room??t('pictureGallery.noRoom'));
    if(item.kind==='frame')fact('frames',[here.length?t('pictureGallery.framesHere',{names:here.join(', ')}):'',elsewhere?t('pictureGallery.framesElsewhere',{count:elsewhere}):''].filter(Boolean).join('; ')||t('pictureGallery.noFrames'));
-   // With pictures ticked in the grid, Favorite, Download and Delete here act on the ticked pictures, as the bar's do (never on
-   // the active picture alone, which may not be one of them); in the viewer they act on the picture shown.
-   const chosen=()=>!p.viewing&&p.selected.size?targets(false):[item];
-   const starred=button(t(item.favorite?'pictureGallery.unfavorite':'pictureGallery.favorite'),()=>favorite(chosen()));starred.setAttribute('aria-pressed',String(item.favorite===true));
-   const deleteOne=button(t('pictureGallery.delete'),()=>ask(chosen()));deleteOne.disabled=Boolean(item.favorite)&&chosen().length===1&&chosen()[0]===item;deleteOne.title=item.favorite?t('pictureGallery.deleteRefused.favorite'):'';
-   acts.append(...(p.viewing?[]:[button(t('pictureGallery.open'),()=>show(p.at))]),...(choose?[button(t('pictureGallery.use'),()=>use(item))]:[button(t('pictureGallery.rename'),()=>rename(item)),starred,...(photoAlbum?[]:[button(t('pictureGallery.put'),()=>put(item))]),button(t('pictureGallery.download'),()=>downloadMany(chosen())),deleteOne]));
+   acts.append(...pictureActions(item));
    const name=node('h3',title(item));name.dataset.galleryName='';side.replaceChildren(name,facts,acts);
   }
+  function pictureActions(item,context=false){
+   // Only the grid's Details pane shares the selection bar's bulk actions.
+   const chosen=()=>!context&&!p.viewing&&p.selected.size?targets(false):[item];
+   const action=(key,fn)=>{
+    if(!context)return button(t('pictureGallery.'+key),fn);
+    const b=node('button',t('pictureGallery.'+key));b.type='button';b.tabIndex=-1;b.setAttribute('role','menuitem');
+    b.addEventListener('click',()=>{dismissMenu();if(alive()&&!p.busy)void run(fn);});
+    return b;
+   };
+   const list=p.viewing?[]:[action('open',()=>show(p.at))];
+   if(choose)return [...list,action('use',()=>use(item))];
+   const star=action(item.favorite?'unfavorite':'favorite',()=>favorite(chosen()));
+   if(!context)star.setAttribute('aria-pressed',String(item.favorite===true));
+   const del=action('delete',()=>ask(chosen()));
+   del.disabled=Boolean(item.favorite)&&chosen().length===1&&chosen()[0]===item;
+   if(del.disabled)del.title=t('pictureGallery.deleteRefused.favorite');
+   list.push(action('copy',()=>copyPicture(item)),action('rename',()=>rename(item)),star);
+   if(!photoAlbum)list.push(action('put',()=>put(item)));
+   return [...list,action('download',()=>downloadMany(chosen())),del];
+  }
+  let menu=null;
+  function dismissMenu(restore=true){
+   if(!menu)return;
+   menu.remove();menu=null;
+   if(restore)(p.viewing?big:grid).focus({preventScroll:true});
+  }
+  function pictureMenu(event,cell){
+   event.preventDefault();event.stopPropagation();
+   if(!alive()||p.busy||p.question)return;
+   dismissMenu(false);play(false);clicked={i:-1,time:0};
+   if(cell){p.at=p.anchor=Number(cell.dataset.index);mark();describe();}
+   const item=current();if(!item)return;
+   menu=node('div');menu.dataset.fileMenu='';menu.setAttribute('role','menu');menu.setAttribute('aria-label',title(item));
+   const actions=pictureActions(item,true),enabled=actions.filter(b=>!b.disabled);
+   menu.append(...actions);dialog.append(menu);
+   const rect=dialog.getBoundingClientRect(),anchor=(cell??big).getBoundingClientRect();
+   const pointer=event.type==='contextmenu'&&(event.clientX||event.clientY);
+   const x=((pointer?event.clientX:anchor.left)-rect.left)*dialog.offsetWidth/rect.width;
+   const y=((pointer?event.clientY:anchor.bottom)-rect.top)*dialog.offsetHeight/rect.height;
+   menu.style.left=Math.max(0,Math.min(dialog.clientWidth-menu.offsetWidth,x))+'px';
+   menu.style.top=Math.max(0,Math.min(dialog.clientHeight-menu.offsetHeight,y))+'px';
+   menu.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&enabled.includes(e.target)&&doc.activeElement!==e.target)e.target.focus({preventScroll:true});});
+   menu.addEventListener('keydown',e=>{
+    e.stopPropagation();
+    const i=enabled.indexOf(doc.activeElement),n=enabled.length;
+    const next={ArrowUp:(i+n-1)%n,ArrowDown:(i+1)%n,Home:0,End:n-1}[e.key];
+    if(Number.isInteger(next)){e.preventDefault();enabled[next].focus();}
+    else if(e.key==='Escape'||e.key==='Tab'){e.preventDefault();dismissMenu();}
+   });
+   enabled[0].focus({preventScroll:true});
+  }
+  grid.addEventListener('contextmenu',e=>{const cell=e.target.closest('[data-gallery-cell]');if(cell)pictureMenu(e,cell);});
+  big.addEventListener('contextmenu',e=>pictureMenu(e));
+  overlay.addEventListener('pointerdown',e=>{if(menu&&!menu.contains(e.target))dismissMenu();},true);
+  view.addEventListener('resize',()=>dismissMenu(),{signal:p.listening.signal});
   // ---- the viewer
   let shownPicture=null,token=0;
   const zoomOut=button(t('pictureGallery.zoomOut'),async()=>{zoom(1/1.5);}),zoomIn=button(t('pictureGallery.zoomIn'),async()=>{zoom(1.5);}),fitButton=button(t('pictureGallery.fit'),async()=>{p.zoom=null;scale();});
@@ -388,7 +442,7 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
   function back(){token++;play(false);p.viewing=false;shownPicture=null;viewer.hidden=true;grid.hidden=false;top.hidden=false;tools.hidden=false;bar.hidden=false;big.replaceChildren();describe();draw(true);reveal(p.at);draw();grid.focus();}
   // Two fingers zoom; one pointer drags a zoomed picture, or at fit swipes to the next or previous one.
   const fingers=new Map();let gesture=null;
-  big.addEventListener('pointerdown',event=>{if(p.playing)play(false);fingers.set(event.pointerId,[event.clientX,event.clientY]);
+  big.addEventListener('pointerdown',event=>{if(p.playing)play(false);if(event.button!==0)return;fingers.set(event.pointerId,[event.clientX,event.clientY]);
    if(fingers.size===2){const [a,b]=[...fingers.values()];gesture={kind:'pinch',span:Math.hypot(a[0]-b[0],a[1]-b[1])||1,from:p.zoom??fitScale()};}else gesture={kind:'drag',x:event.clientX,y:event.clientY,left:big.scrollLeft,top:big.scrollTop,touch:event.pointerType!=='mouse'};
    try{big.setPointerCapture(event.pointerId);}catch{}});
   big.addEventListener('pointermove',event=>{if(!fingers.has(event.pointerId)||!gesture)return;fingers.set(event.pointerId,[event.clientX,event.clientY]);
@@ -407,6 +461,20 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    const made=choices.map(([value,label])=>{const b=classicPushButton(doc,label);b.addEventListener('click',()=>done(value));row.append(b);return b;});
    box.append(words,...(entry?[entry]:[]),row);dialog.append(box);if(entry){entry.focus();entry.select();}else made[first]?.focus();});}
   // ---- actions
+  async function copyPicture(item){
+   play(false);
+   const clipboard=view.navigator.clipboard;
+   if(!clipboard?.write||!view.ClipboardItem){say(t('pictureGallery.copyUnavailable'));return;}
+   // Start the clipboard write during the gesture, even when decoding takes time.
+   const png=gallery.download(item,'png').then(({bytes})=>new view.Blob([bytes],{type:'image/png'}));
+   try{
+    await Promise.all([png,clipboard.write([new view.ClipboardItem({'image/png':png})])]);
+    say(t('pictureGallery.copied',{name:title(item)}));
+   }catch{
+    await png; // Let the gallery report a missing or unreadable picture separately.
+    say(t('pictureGallery.copyUnavailable'));
+   }
+  }
   const fileOf=async item=>{const made=await gallery.download(item,p.format);return{file:new view.File([made.bytes],gallery.name(item,new Set(),made.extension),{type:made.type}),note:[made.instead?t('pictureGallery.instead'):'',made.flat?t('pictureGallery.flat'):''].filter(Boolean).join(' ')};};
   const downloaded=(file,note='')=>say(t('pictureGallery.downloaded',{name:file.name,size:size(file.size)})+(note?' '+note:''));
   async function downloadMany(list){
@@ -467,6 +535,14 @@ export function createBrowserPictureGalleryPanel({container,gallery,game=()=>nul
    if(key==='Escape'){event.preventDefault();event.stopPropagation();if(p.question)p.question();else if(p.viewing)back();else if(search.value&&event.target===search){search.value='';p.search='';apply();}else if(p.selected.size)clearSelection();else close();return;}
    if(key==='Tab'){const focusable=[...dialog.querySelectorAll('button:not([disabled]),select:not([disabled]),input:not([type=file]):not([disabled]),[tabindex="0"]')].filter(e=>e.offsetParent!==null&&(!p.question||e.closest('[data-gallery-question]')));if(!focusable.length)return;const i=focusable.indexOf(doc.activeElement);if(event.shiftKey&&i<=0){event.preventDefault();focusable.at(-1).focus();}else if(!event.shiftKey&&(i<0||i===focusable.length-1)){event.preventDefault();focusable[0].focus();}return;}
    if(p.question||p.busy||typing&&!(p.viewing&&event.target===big))return;
+   if(current()&&(event.target===grid||p.viewing)){
+    if(key==='ContextMenu'||(event.shiftKey&&key==='F10')){
+     pictureMenu(event,p.viewing?null:rows.querySelector('[data-active]'));return;
+    }
+    if(!choose&&(event.ctrlKey||event.metaKey)&&key.toLowerCase()==='c'&&!event.altKey&&!event.shiftKey){
+     event.preventDefault();event.stopPropagation();void run(()=>copyPicture(current()));return;
+    }
+   }
    if(p.viewing){
     if(p.playing&&key!==' '){play(false);if(!['ArrowLeft','ArrowRight'].includes(key))return;}
     const act={ArrowLeft:()=>step(-1),ArrowRight:()=>step(1),'+':()=>zoom(1.5),'=':()=>zoom(1.5),'-':()=>zoom(1/1.5),'0':()=>{p.zoom=null;scale();},' ':()=>play(!p.playing),Home:()=>show(0),End:()=>show(p.shown.length-1)}[key];
