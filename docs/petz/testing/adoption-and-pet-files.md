@@ -522,7 +522,7 @@ confirms directory rescans do not invoke this launch-only normalization path.
 The settings and layout, timing and reset tests, the runtime configuration tests and the original-source tests
 (`PETZ_GAME_DIR`, reading original bytes without executing them) cover the rest.
 Reset rooms/settings preserves earned timing credits and resets the future
-offline policy to off; deleting all pets also removes their timing ledger.
+offline policy to the deployment default. Deleting all pets also removes their timing ledger.
 
 All six browser checks pass: `check_browser_general_options_port_settings.py`,
 `check_browser_classic_panels.py` and `check_browser_native_neglect_timing.py`
@@ -538,7 +538,7 @@ was skipped because these browser runs did not set `PETZ_GAME_DIR`; the DOM
 geometry assertions ran in both runtimes.
 
 The real-roster check imports read-only male cat into isolated storage, admits
-him through the Case, enables put-away protection through General Options and
+him through the Case, disables closed-game protection in Behavior Options and
 observes the persisted `petz-native.application.v1:neglect-timing` ledger. With
 native actions paused, the active pet receives no credit during a short real
 time interval. Public travel to the Adoption Center puts him away; the ledger

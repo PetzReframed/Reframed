@@ -331,20 +331,26 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    const folder=p.folder,state=p.game.hex,title=t('localFiles.hex.for',{name:entry.name});
    row.setAttribute('aria-expanded',String(expanded));row.title=title;
    if(!expanded)return;
-   const box=node('fieldset'),line=node('label'),select=node('select');
+   const box=node('fieldset'),key=folder+'/'+entry.name.toLowerCase();
    box.id='local-files-item-hex';row.setAttribute('aria-controls',box.id);box.style.flex='none';
-   box.append(node('legend',title));box.append(line);
-   line.append(node('span',t('localFiles.hex.palette')),select);
-   Object.assign(line.style,{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',alignItems:'center',gap:'6px',margin:'3px 0'});
-   select.className='nd-combo';select.style.minWidth='0';select.dataset.itemPalette=folder;
-   const current=state.items[folder+'/'+entry.name.toLowerCase()]??'';
-   paletteChoices((value,text)=>{const item=node('option',text);item.value=value;select.append(item);},state.palettes,current);
-   select.value=current;select.disabled=p.busy||Boolean(p.question)||!state.options.enablePaletteSwaps;
-   select.addEventListener('change',()=>{
-    if(!alive()||!box.isConnected||p.busy||!hexAllowed()||select.disabled)return;
-    const name=select.value;
-    void run(async()=>{await game().itemPalette(folder,entry.name,name);});
-   });
+   box.append(node('legend',title));
+   for(const added of [false,true]){
+    const line=node('label'),select=node('select');
+    line.append(node('span',t(added?'localFiles.hex.addballz':'localFiles.hex.palette')),select);
+    Object.assign(line.style,{display:'grid',gridTemplateColumns:'minmax(0,1fr) minmax(0,1fr)',alignItems:'center',gap:'6px',margin:'3px 0'});
+    select.className='nd-combo';select.style.minWidth='0';select.dataset[added?'addballzPalette':'itemPalette']=folder;
+    const current=added?state.items['addballz/'+key]??':same':state.items[key]??'';
+    function option(value,text){const item=node('option',text);item.value=value;select.append(item);}
+    if(added)option(':same',t('localFiles.hex.sameBallz'));
+    paletteChoices(option,state.palettes,current===':same'?'':current);
+    select.value=current;select.disabled=p.busy||Boolean(p.question)||!state.options.enablePaletteSwaps;
+    select.addEventListener('change',()=>{
+     if(!alive()||!box.isConnected||p.busy||!hexAllowed()||select.disabled)return;
+     const name=select.value===':same'?null:select.value;
+     void run(async()=>{await game().itemPalette(folder,entry.name,name,added);});
+    });
+    box.append(line);
+   }
    return box;
   }
   function soundDetails(entry,row,expanded){

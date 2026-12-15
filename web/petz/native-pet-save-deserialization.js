@@ -1,4 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {resolveSavedPigBunnyPath} from './native-pigs-bunnies.js';
 import {createNativeLoadInfoReading} from './native-load-info-reading.js';
 import {createNativePetSaveWriting} from './native-pet-save-writing.js';
 import {createNativePetzInfoReading} from './native-petz-info-reading.js';
@@ -37,7 +38,11 @@ export function createNativePetSaveDeserialization(world){
  function readBitmap(info,input){const h=heap(info),raw=call('allocateNativePetConstruction',8),owner=nil(raw)?null:bitmap.construct(raw);h.writePointer(info,0x1404,owner);const valid=bitmap.read(owner,input);if(!valid){destroyBitmap(info);h.writePointer(info,0x1404,null);}return valid;}
  function read(input,loadInfo,info,headerOnly,speciesMismatch,missingBreed){const h=heap(info);if(!(speciesMismatch instanceof Uint8Array)||speciesMismatch.length<1||!(missingBreed instanceof Uint8Array)||missingBreed.length<1)fail('explicit output byte owners');missingBreed[0]=0;const initial=call('getNativePetSaveStackBytes',0x2c4);if(!(initial instanceof Uint8Array)||initial.length!==0x2c4)fail('exact stack bytes');const stack=h.registerStackStorage(initial);
   try{destroyBitmap(info);createNativeLoadInfoReading(world).read(loadInfo,input);world.global66aa28=get(h,loadInfo,0x318);let valid=(input.rdstate??(input.failed?2:0))===0;const stored=dv(h,loadInfo,0x31c,2).getUint16(0,true);dv(h,loadInfo,0x31c,2).setUint16(0,0,true);if(valid){const output=createNativePetSaveOutput();createNativePetSaveWriting(world).writeLoadInfo(loadInfo,output);valid=stored===output.checksum;}
-   const first=call('getShell');let mismatch=first.field278===1&&get(h,loadInfo,0x310)===0;if(!mismatch){const second=call('getShell');mismatch=second.field278===0&&get(h,loadInfo,0x310)===1;}speciesMismatch[0]=mismatch?1:0;if(mismatch)return false;if(headerOnly)return valid;if(!valid)return false;
+   const first=call('getShell');let mismatch=first.field278===1&&get(h,loadInfo,0x310)===0;if(!mismatch){const second=call('getShell');mismatch=second.field278===0&&get(h,loadInfo,0x310)===1;}speciesMismatch[0]=mismatch?1:0;if(mismatch||!valid)return false;
+   // Verify the original header before adapting the in-memory breed path.
+   // Petz II resolves its breed by name in readLegacy.
+   if(world.global66aa28!==0x4d3)resolveSavedPigBunnyPath(world,h.bytes(loadInfo,0x202,260));
+   if(headerOnly)return true;
    const expected=dv(h,loadInfo,0x31e,2).getUint16(0,true);
    if(get(h,loadInfo,0x318)===0x4d3)valid=readLegacy(info,loadInfo,input,expected,missingBreed);
    else{if(world.global66aa28!==0xacb0002&&world.global66aa28!==0xacb0003)fail('verified saved-pet format version');readInfo(info,input);valid=(input.rdstate??(input.failed?2:0))===0;if(valid){const output=createNativePetSaveOutput();createNativePetzInfoWriting(world).write(info,output);valid=expected===output.checksum;}

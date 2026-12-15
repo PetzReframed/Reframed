@@ -26,7 +26,7 @@ export function localFilesDocument(){
   const element={tagName:tag.toUpperCase(),ownerDocument:doc,style:{},dataset:{},children:[],parentElement:null,className:'',textContent:'',id:'',title:'',value:'',type:'',
    hidden:false,disabled:false,tabIndex:tag==='button'||tag==='input'?0:-1,files:[],scrollTop:0,scrollHeight:0,clientHeight:0,offsetTop:0,offsetHeight:0,
    setAttribute(name,value){attributes.set(name,String(value));},getAttribute:name=>attributes.get(name)??null,
-   get offsetParent(){return this.parentElement;},
+   get offsetParent(){return this.dataset.fileToggle&&!this.offsetWidth?null:this.parentElement;},
    get isConnected(){return this===doc.body||Boolean(this.parentElement?.isConnected);},
    // A string given to append is a run of text after the element's own.
    append(...nodes){for(const node of nodes){if(typeof node==='string'){this.textContent+=node;continue;}node.remove?.();node.parentElement=this;this.children.push(node);}},
