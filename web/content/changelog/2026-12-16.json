@@ -1,0 +1,16 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Imported bunnies and pigs can come out of the Case even if their save uses the original breed file name."
+    },
+    {
+      "type": "fix",
+      "message": "Taking toys or clothing out of the closet with palette swaps enabled could stop the game. Sweater lines now follow the colors of the balls they inherit from."
+    },
+    {
+      "type": "add",
+      "message": "In File Manager, choose a separate Addballz palette for a toy or garment, keep the original colors on its extra balls, or match the rest of the item."
+    }
+  ]
+}

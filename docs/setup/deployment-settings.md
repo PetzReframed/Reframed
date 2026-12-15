@@ -249,12 +249,12 @@ existing `.env` keeps working. Hiding all of General Options
 (`menu.options.general_options`) no longer hides them; hide
 `menu.options.behavior_options` or the single keys for that.
 
-The two independent neglect switches default off:
+Both neglect switches are on by default.
 
 | Setting | Deployment default | Browser preference | UI availability key |
 | --- | --- | --- | --- |
-| Prevent neglect while put away | `PETZ_PREVENT_PUT_AWAY_NEGLECT=false` | `petz-port.neglect-put-away` | `menu.options.behavior_options.neglect_put_away` (earlier `menu.options.general_options.neglect_put_away`) |
-| Prevent neglect while game is closed | `PETZ_PREVENT_OFFLINE_NEGLECT=false` | `petz-port.neglect-offline` | `menu.options.behavior_options.neglect_offline` (earlier `menu.options.general_options.neglect_offline`) |
+| Prevent neglect while put away | `PETZ_PREVENT_PUT_AWAY_NEGLECT=true` | `petz-port.neglect-put-away` | `menu.options.behavior_options.neglect_put_away` (earlier `menu.options.general_options.neglect_put_away`) |
+| Prevent neglect while game is closed | `PETZ_PREVENT_OFFLINE_NEGLECT=true` | `petz-port.neglect-offline` | `menu.options.behavior_options.neglect_offline` (earlier `menu.options.general_options.neglect_offline`) |
 
 A stored browser choice overrides its deployment default. Hidden controls keep
 the configured choice in effect; disabled controls display it without allowing

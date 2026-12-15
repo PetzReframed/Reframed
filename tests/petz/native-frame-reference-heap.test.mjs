@@ -60,6 +60,23 @@ test('BallState resets keep live list and trailing setters in order for both act
   assert.equal(raw.subarray(base+0xec,base+0x134).some(Boolean),false);
  }
 });
+test('a reset clears exactly the 19 words after each retained list',()=>{
+ for(const base of [0x3084,0x31b8]){
+  const {source,heap}=actors(),s=source.execution,raw=heap.bytes(source);
+  raw.fill(0x75,base+0xe8,base+0x134);
+  const after=raw[base+0x134];
+  zeroNativeBallStateWords(s,base);
+  assert.equal(raw.subarray(base,base+0x134).some(Boolean),false);
+  assert.equal(raw[base+0x134],after);
+ }
+});
+test('a retained list setter can free a frame before any trailing store',()=>{
+ const {source,heap,world}=actors(),s=source.execution,raw=heap.bytes(source);
+ raw.fill(0x75,0x316c,0x31b8);
+ Object.defineProperty(s,'field3168',{set(){world.freeNativePetConstruction(source);}});
+ assert.throws(()=>zeroNativeBallStateWords(s,0x3084),/freed/);
+ assert.ok(raw.subarray(0x316c,0x31b8).every(byte=>byte===0x75));
+});
 test('a throwing BallState setter leaves the following words untouched',()=>{
  const {source,heap}=actors(),s=source.execution,raw=heap.bytes(source);
  raw.fill(0x75,0x3084,0x31b8);
@@ -188,6 +205,16 @@ test('raw eligibility rejects decorators, widths, promoted pointers, foreign hea
  for(const types of[{bytes:[4]},{words:[4]},{unsigned:[4]}]){const other=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(32)).record(0,32,types);assert.equal(tryCopyNativeHeapRecordDwords(d,0,other,0,4),false);}
  const foreign=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),other=createNativeHeapRecordViews(foreign,foreign.hostServices.allocateNativePetConstruction(32)).record(0,32);assert.equal(tryCopyNativeHeapRecordDwords(d,0,other,0,4),false);
  heap.hostServices.freeNativePetConstruction(raw);assert.equal(tryCopyNativeHeapRecordDwords(d,0,s,0,4),false);
+});
+
+test('a long DWORD range cannot reuse a shorter range at a different offset',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const raw=heap.hostServices.allocateNativePetConstruction(4100);
+ const state=createNativeHeapRecordViews(heap,raw).record(0,4100);
+ assert.equal(tryCopyNativeHeapRecordDwords(state,4,state,4,1),true);
+ Object.defineProperty(state,'field1000',{value:1});
+ assert.equal(tryCopyNativeHeapRecordDwords(state,0,state,0,1025),false);
+ assert.equal(tryCopyNativeHeapRecordDwords(state,4,state,4,1),true);
 });
 
 function projectedStates(sourceMemory){

@@ -470,7 +470,16 @@ Short literal BGR copies of 12 through 48 disjoint private bytes now transfer co
 then the remaining bytes. An authored 16-pixel sprite run uses twelve loads and twelve stores
 instead of 48 of each. The fixture tests all four tail lengths, unaligned starts and complete output
 bytes, including untouched padding. Smaller runs retain byte copies, and longer runs retain their
-bulk transfer. There is no isolated timing for these short runs.
+bulk transfer. For consecutive short BGR runs the sprite decoder checks the fixed private
+views once after reading the width. A bulk copy or an overlapping or truncated run drops
+those views. Each run still checks the two ranges and reads the current bytes.
+
+A Node comparison drew 2,400 frames per batch with 26 groups of 24, 2, 8, 8 and 8 pixels.
+The median of ten timed batches fell from 93.90 to 55.03 ms, then from 98.14 to 53.82 ms
+when the starting order was reversed. Each batch compared all destination bytes. The
+[sprite tests](../../../tests/petz/native-texture-sprite-pixels-kernel.test.mjs) also compare
+a second draw after the source changes, a shared destination and a truncated final pixel.
+These timings cover one sprite fixture. They do not measure the Family Room update rate.
 
 What an update allocates and which of it outlives the scavenges, and two changes that cut allocations without
 changing a drawn pixel. Measured in Node with one built male cat in the Family Room; another program

@@ -8,8 +8,10 @@ the game. Petz 5's File > Import From, which the port runs from that window, has
 [a page of its own](../petz/interface/import-from.md).
 
 On a narrow screen each row puts the filename and size above its type and status.
-Scroll past the toolbar to see the files. Storage information scrolls with the
-list so the controls at the bottom remain accessible.
+Tap **Folders** to change categories or **Upload** to add files. **File Actions**
+opens the remaining commands and export settings. Tap a folder in the path
+to go back to it. Storage information scrolls with the list so the controls at
+the bottom remain accessible.
 
 ## File Manager implementation plan
 
@@ -334,6 +336,11 @@ name to choose its palette. The checkbox still controls availability. Choose
 **Game Palette** to clear the override. **Enable Palette Swaps** in Hex Options
 controls whether assigned palettes are used. A disabled or missing palette
 keeps its assignment for when the file returns.
+
+**Addballz Palette** controls extra balls on a toy or garment. Choose
+**Same as Ballz** to follow the item's palette (the default), **Game Palette**
+to keep the original colors, or another palette to mix two sets of colors.
+This setting has no effect on items without extra balls.
 
 Each choice follows the item file across all copies. Worn garments recolor
 only the parts and lines they replace or add. Indexed frames use the selected
@@ -934,6 +941,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
 - [Returned Petz was missing from File Manager](bugs/port/returned-pet-files.md)
 - [A pet could stay silent after choosing a voice](bugs/port/muted-pet-voice.md)

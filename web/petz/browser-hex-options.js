@@ -28,7 +28,8 @@ export function createBrowserHexSettings({storage,palettes}){
     previous={texturedIrises:record.options.texturedIrises,enableTransparency:record.options.enableTransparency};
    }
    for(const [id,name] of Object.entries(record.items??{})){
-    if(itemKey(...id.split('/'))===id&&name&&valid({...defaults,defaultPalette:name}))items.set(id,name);
+    const added=id.startsWith('addballz/'),key=added?id.slice('addballz/'.length):id;
+    if(itemKey(...key.split('/'))===key&&(added||name)&&valid({...defaults,defaultPalette:name}))items.set(id,name);
    }
    for(const [id,value] of Object.entries(record.pets??{})){
     if(/^[0-9a-f]{32}$/.test(id)&&appearance(value))overrides.set(id,value);
@@ -60,11 +61,12 @@ export function createBrowserHexSettings({storage,palettes}){
   const pets=rows.filter(row=>row.hexPetKey).map(({file,hexPetKey:key})=>({name:file,key,options:{...overrides.get(key)}}));
   return {...snapshot(),pets,items:Object.fromEntries(items)};
  }
- function itemApply(folder,file,name){
-  const key=itemKey(folder,file);
-  if(!key||!valid({...defaults,defaultPalette:name})||name&&!palettes().includes(name))throw TypeError('Invalid item palette');
-  const next=new Map(items);
-  if(name)next.set(key,name);else next.delete(key);
+ function itemApply(folder,file,name,added=false){
+  const fileKey=itemKey(folder,file),inherit=added&&name===null;
+  if(!fileKey||typeof added!=='boolean')throw TypeError('Invalid item palette');
+  if(!inherit&&(!valid({...defaults,defaultPalette:name})||name&&!palettes().includes(name)))throw TypeError('Invalid item palette');
+  const next=new Map(items),key=added?'addballz/'+fileKey:fileKey;
+  if(inherit||!added&&!name)next.delete(key);else next.set(key,name);
   save(options,overrides,next);
   items=next;
  }

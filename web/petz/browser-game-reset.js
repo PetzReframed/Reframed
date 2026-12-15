@@ -14,7 +14,7 @@ import {BROWSER_GAMEPLAY_TOGGLES} from './browser-general-options-extension.js';
 // cacheStorage: the browser's Cache Storage (null where there is none). The all scope also removes the Voice Commands
 // Engine kept there (browser-voice-engine-store.js, imported only then: no voice module loads while voice commands
 // are off), with the Voice Commands option, so that the reload does not download the engine again.
-export async function resetBrowserGame({scope='rooms',storage,desktopFetch=null,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
+export async function resetBrowserGame({scope='rooms',storage,offlineDefault=true,desktopFetch=null,indexedDB=globalThis.indexedDB,cacheStorage=(()=>{try{return globalThis.caches??null;}catch{return null;}})(),close,reload,namespace='petz-native.application.v1'}){
  if(!['rooms','all'].includes(scope))throw Error('Choose what to reset.');
  if(!await close())return false;
  if(scope==='all'){
@@ -44,7 +44,7 @@ export async function resetBrowserGame({scope='rooms',storage,desktopFetch=null,
   // Keep credited care time with the pets; reset the future offline policy.
   const stored=storage.getItem?.(timingKey);let timing;
   try{timing=JSON.parse(stored??'null');}catch{}
-  if(timing?.version===1&&timing.offline===true){timing.offline=false;storage.setItem(timingKey,JSON.stringify(timing));}
+  if(timing?.version===1&&timing.offline!==offlineDefault){timing.offline=offlineDefault;storage.setItem(timingKey,JSON.stringify(timing));}
  }
  const keys=[];
  for(let i=0;i<storage.length;i++){
