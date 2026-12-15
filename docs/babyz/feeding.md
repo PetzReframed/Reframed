@@ -49,7 +49,20 @@ Plan 15, `BabyPlanHighchair::Execute` (VA `0x56d6ae`), runs these steps:
 
 When step 0 completes, the plan looks at what the baby is offered and holds. An interactor in baby field `0x540c` leads to step 44 when it is a food bowl, toy type 8, that passes the bowl's slot `+0x3fc` test and has food left, and to step 40 otherwise (`0x56d7a6–0x56d84c`). A held sprite in field `0x5430` that passes its slot `+0x350` test and is closer than 100 to the mouth leads to step 36 when its medicine adjective, 16, is 0 or less, or when value 3 is nonzero and value 4 is at most 50 (`0x56d8a9–0x56d955`). A held sprite whose edible adjective, 12, is below 99 leads to step 48 (`0x56d992–0x56d9ad`). The distance is `GetToyDistFromChrzMouth`, described under [bottle feeding](#bottle-feeding). Step 3 goes back to step 0, and so do steps 38 and 39, which follow the suckle state (step table at `0x56e18c`, `0x56da51–0x56da6b`, `0x56db9c–0x56dbb6`). `Highchair1` and `SuckleSprite1` keep the rest of the current action with `ResetStack(0, 5)` before they enter states 25 and 46 (`0x52c229–0x52c240`, `0x52d283–0x52d29a`).
 
-State 25 starts with action 433, or 449 while `GetWhatThisSpriteIsHolding` finds something, or 677 when the baby holds nothing and baby field `0x7624` is 2 (`0x5c5554–0x5c55a6`). Its entry also draws `rand2(30, 500)`, which a later test of the state reads (`0x5c5718–0x5c571f`). Each update counts (`0x5c5798`). While the baby holds nothing and the count has passed 3, the state ends with status 3 after `ResetStack(0, 5)` when the cursor holds a sprite that passes its slot `+0x350` test with its measuring ball within 20 of the baby's suckle ball (`0x5c57a7–0x5c582a`, `0x5c5a3d–0x5c5aa1`). It ends in the same way for a held sprite with an edible adjective of at least 99, and for any other held sprite but a spoon whose adjective 8 is below 100 when `ShouldWeFumbleGrasp` is false (`0x5c5939–0x5c5a1c`). `ShouldWeFumbleGrasp` is true, without a draw, for a baby at development stage 0 in skill 3 (VA `0x44a0c8–0x44a0ec`). After each pop, states 25 and 46 move the baby so that ball 70 lies on the seat point (`0x5c771a–0x5c77ef`, `0x58b70a–0x58b7e0`). When the queue is empty, state 25 chooses its next action among 433, 436, 438, 449, 451, 457 and 631 by chances and its counters, and asks for vocalizations (`0x5c6b75–0x5c76f4`). That choice was not traced in detail.
+State 25 starts with action 433, or 449 while `GetWhatThisSpriteIsHolding` finds something, or 677 when the baby holds nothing and baby field `0x7624` is 2 (`0x5c5554–0x5c55a6`). Its entry also draws `rand2(30, 500)`, which a later test of the state reads (`0x5c5718–0x5c571f`). Each update counts (`0x5c5798`). While the baby holds nothing and the count has passed 3, the state ends with status 3 after `ResetStack(0, 5)` when the cursor holds a sprite that passes its slot `+0x350` test with its measuring ball within 20 of the baby's suckle ball (`0x5c57a7–0x5c582a`, `0x5c5a3d–0x5c5aa1`). It ends in the same way for a held sprite with an edible adjective of at least 99, and for any other held sprite but a spoon whose adjective 8 is below 100 when `ShouldWeFumbleGrasp` is false (`0x5c5939–0x5c5a1c`). `ShouldWeFumbleGrasp` is true, without a draw, for a baby at development stage 0 in skill 3 (VA `0x44a0c8–0x44a0ec`). After each pop, states 25 and 46 move the baby so that ball 70 lies on the seat point (`0x5c771a–0x5c77ef`, `0x58b70a–0x58b7e0`).
+
+### The next action with empty hands
+
+With all three tray places empty and no previous look target, state 25 takes a 50 percent chance of looking somewhere. If it looks, it looks at the user at a 70 percent chance. Otherwise it draws two coordinates for a random point (`0x5c6b75–0x5c70b7`, `0x4db9f2`).
+
+At the end of an action the baby first chooses a movement, then decides whether to cry.
+
+1. With empty hands it chooses 438 at a 30 percent chance, rising to 50 percent if it already wants out. If that draw fails it chooses 433 at a 90 percent chance or 436 otherwise (`0x5c7254–0x5c72e2`).
+2. The baby wants out when its count exceeds the wait drawn on entry times 14, or when its last cry was less than 30 seconds ago. The flag lasts until the next entry into state 25 (`0x5c7315–0x5c7361`).
+3. While the baby wants out, a 75 percent draw replaces the movement with metascript 631, records the frame and suspends automatic speech. A failed draw restores automatic speech (`0x5c7361–0x5c73e5`).
+4. A cry gets an emotion of strength `rand2(1, 30)` and one of two kinds with equal chances. Other movements get an emotion of strength `rand2(1, 100)` at a 75 percent chance. The new script starts in that update (`0x5c740c–0x5c74c2`, `0x5c76f4–0x5c7706`).
+
+The four scripts of 631 look at the user or a random point, then play 630, whose two scripts put vocal action 112 or 113 on the layer. Two scripts of 631 then play 433 from two to four times. The other two play 632, whose scripts play 438 or 436. These actions are separate from the [crying stage](autonomous-play.md#the-crying-stage) that an unfinished meal can start.
 
 ## Bottle feeding
 
@@ -154,6 +167,10 @@ The meal's sounds come from the baby's actions and vocalizations and from the bo
 | --- | --- | --- | --- |
 | 435, into the chair | 6 to 42 | 2365–2390 | the cue-24 diaper sound before 2367 and 2384, the held scuffle before 2376 |
 | 433, seated | 42 | 2940–2955 | none |
+| 436 | 42 | 2703–2718, 2582–2607 or 2608–2638 | cue 24 before 2705 and 2716 |
+| 437 | 42 to 43 | 2760–2765 | none |
+| 438 | 43 | 2902–2915 or 2916–2931 | cue 24 before 2902 or 2916, cue 6 before 2910 or 2923 |
+| 439 | 43 to 42 | 2932–2939 | none |
 | 466, the transition from 42 to 16 | 42 to 16 | 2893–2901 | the cue-24 diaper sound before 2893 |
 | 62, suckling | 16 | 6191–6203 | `soundPlay5` of the child sound-list slots 2395 to 2399 before 6194 |
 | 651, suckling | 16 | 6253–6268 | none |
@@ -203,6 +220,7 @@ In the page, [entry playback](../../web/babyz/entry-playback.mjs) follows the ru
 
 - A release whose draw point lies in the seat's region starts action 435 at once and moves ball 70 to the seat over the next 18 updates. State 25 starts in the update that finds the queue empty, and the page dispatches `babyz-resume-after-held` with `detail.goal` set to `highchair` in that update.
 - State 25 pushes action 433 and draws its `rand2(30, 500)`. Each update it counts and, from the fourth, hands the baby to the suckle state while the cursor holds the bottle with ball 3 within 20 of ball 123.
+- With the later chair groups, the baby [chooses its next movement](#the-next-action-with-empty-hands) after 433 and each completed action. The page plays all three scripts of 436 and both of 438. It plays 437 to enter script state 43 and 439 to leave it, including when feeding interrupts 438. Metascript 631 plays where the page has its scripts, with the two vocal actions where available. A page with only the seven basic groups keeps the last frame of 433.
 - State 46 pushes action 62 behind the transition from state 42, hides the bottle's ball 3 with a `babyz-suckle-start` event, and ends when the hand is more than 100 from ball 123 or the bottle is put down. At each completed action it dispatches a `babyz-meal` event on the first and every other one, draws the full chance, the eyes and the next action, and ends by the full rule after more than ten. Leaving it, the page dispatches `babyz-suckle-end`, which shows ball 3 and plays `popout`, and goes back to state 25 behind the transition from state 16. Where the pose view holds the baby's voice, the entry ends a cry and a hungry baby's exit starts one ([the bottle and the cry](#the-bottle-and-the-cry)).
 - States 25 and 46 hold ball 70 on the seat after each frame. When a state changes, the queue keeps the rest of the action on screen. An action is pushed behind a transition from the end state of the action that last emptied the queue.
 - Pressing the seated baby picks it up with action 442, or with action 17 from a suckle frame, and the ordinary landing and goal draw follow its release.
@@ -217,8 +235,8 @@ The page has these limits.
 
 - The page has one baby and the Kitchen's one chair, so the occupied test always passes. It takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
 - The frames keep the entry turn: the turn toward the chair's sit angle and state 12's move by the hand on its first update are not modelled. The bottle keeps its resting orientation at the hand, and the turn toward the mouth and the bottle's fields `0x4564` and `0x4568` are not modelled.
-- After action 433 the seated baby keeps its last frame. State 25's choice of further chair actions and its vocalizations are not played.
-- The page takes a fresh baby's development stage 0, so only the bottle ends state 25, and trait 0 as 50, so the full chance above fullness 95 is 20 percent. Medicine bottles, the tray and plan steps 40, 44, 48 and 49 are not modelled. Steps 48 and 49 reach for an offered toy and may cry for it ([the crying stage](autonomous-play.md#the-crying-stage)).
+- The page makes the draws for the chair's looks and emotions without aiming the head or storing an emotion. It tracks the last chair cry while the baby stays in the chair, including across feeding. The tray response to cue 6 and the state's separate vocal requests are left out.
+- The page takes a fresh baby's development stage 0, so the baby fumbles an offered toy, and trait 0 as 50, so the full chance above fullness 95 is 20 percent. Medicine bottles, the tray and plan steps 40, 44, 48 and 49 are not modelled. Steps 48 and 49 reach for an offered toy and may cry for it ([the crying stage](autonomous-play.md#the-crying-stage)).
 - A plan acts on a state's status in the same update.
 - The eyes are drawn but not shown. The want of a hungry baby at the end of the suckle state is not kept, as nothing that reads it plays on the pages, and its cry plays only where the pose view holds the baby's voice. The tears of a cry in the chair are not drawn, as the pose view prepares them only for the floor's frames.
 - The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. A released bottle is set down at once with its bottom on the floor below, and the drop plays whatever the bottle's speed: the toss, the fall, the rebound and the surface contact sound are not modelled. The page draws the bottle above the baby, and a cancelled hold puts the bottle back where it was taken.
@@ -289,7 +307,7 @@ These deviations follow from what the page has:
 
 The playable feeding of issue #35 needs, in this order:
 
-1. State 25's later chair actions, action 449 for a baby that holds a toy, the tray, and the turn toward the chair's sit angle. The bottle loop itself is described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
+1. The tray and its response to cue 6, actions 449, 451 and 457 for a baby holding a toy, and the turn toward the chair's sit angle. The empty-handed choices and the bottle loop are described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
 2. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
 3. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
 4. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).

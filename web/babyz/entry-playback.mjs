@@ -166,7 +166,7 @@ export function runMetascript(program, scripts, stored, rand15, voice) {
   // its own count there (0x4de2aa-0x4de2cd, 0x4de4bc). LoadScripts sets those counts to -1 (0x4d2df9), and the
   // original keeps them across scripts. The page keeps them with the script, as each of its metascripts opens an
   // else block only after a block at the same depth. endBlock0 runs the block again until its count runs out
-  // (0x4e049c-0x4e0595). The looks and the fudgers draw their arguments, and lookAtRandomPtEyes0 its point, but the
+  // (0x4e049c-0x4e0595). The looks and the fudgers draw their arguments, and both random looks their points, but the
   // page aims neither head nor eyes. lookForward0 draws nothing.
   //
   // `voice` holds the baby's voice (babyz/autonomous-play.md#the-babys-voice): canTalk() is GetCanIDoVocalScripts
@@ -217,7 +217,7 @@ export function runMetascript(program, scripts, stored, rand15, voice) {
       if (loop.count !== 999) loop.count--;
       if (loop.count < 1) loops.pop();
       else program.pos = loop.pos;
-    } else if (command === "lookAtRandomPtEyes0") {
+    } else if (command === "lookAtRandomPtEyes0" || command === "lookAtRandomPt0") {
       rand15();
       rand15();
     } else args.forEach(value);
@@ -1053,7 +1053,7 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "hold-17-7-", "hold-18-7-", "hold-19-7-", "hold-20-7-", "hold-21-7-", "hold-7-9-", "hold-9-7-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
                      "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
-                     "tickle-70-3-"];
+                     "tickle-70-3-", "chair-42-43-", "chair-43-42-"];
 // BabySprite::WhichRegionBeingPet (VA 0x5ce90d, babyz/autonomous-play.md#tickling): the petting region of a ball, by
 // the index table at VA 0x5ce99b. Region 1 holds the head's ball 63 and the ball at its top, 35, region 7 the diaper's
 // balls 66, 67 and 70 with ball 4, and region 3 the feet's balls 59 and 60 among its own.
@@ -1447,14 +1447,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function resetStack() {
     // ResetStack(0, 5) keeps the rest of the action on screen and drops the actions queued after it.
     seat.queue = seat.queue.filter(entry => entry.action === seat.shown?.action);
+    // Feeding can interrupt a chair action on its very last frame, before the next pop sets its end state.
+    if (seat.state === "seated" && !seat.queue.length) seat.neutral = seat.shown.action.end;
   }
   // The idle goal's metascripts and the groups of the sitting actions they play (babyz/autonomous-play.md#metascripts),
   // and the group of each script of the actions the entry's follow-up plays (variants). The actions whose every script
   // the page holds take their script as a metascript does, and the baby keeps the script each played last
   // (createBabyState).
   const scripts = JSON.parse(doc.getElementById("baby-scripts")?.dataset.scripts ?? "null");
-  const playable = scripts && {...scripts.variants, ...scripts.actions};
-  const metascript = (action, variant) => ({program: {ops: scripts.actions[action][variant], pos: 0, loops: []}});
+  const chairScripts = JSON.parse(doc.getElementById("chair-scripts")?.dataset.scripts ?? "null");
+  const actions = {...scripts?.actions, ...chairScripts?.actions};
+  const variants = {...scripts?.variants, ...chairScripts?.variants};
+  const playable = {...variants, ...actions};
+  const metascript = (action, variant) => ({program: {ops: actions[action][variant], pos: 0, loops: []}});
   function expand(plays) {
     // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
     // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
@@ -1467,11 +1472,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.neutral = seat.shown.action.end;
     for (const [action, variant] of plays) {
       const events = doc.getElementById(`events-${action}-${variant}`);
-      if (scripts.actions[action]) seat.queue.push(metascript(action, variant));
+      if (actions[action]) seat.queue.push(metascript(action, variant));
       // On the changing table a metascript's actions play by the table's groups (pushTable).
       else if (seat.state === "table" && tableActions[action]) push(tableActions[action][variant]);
       else if (action === 2) push(actionTwo(queuedEnd()));
-      else if (scripts.variants?.[action]) push(scripts.variants[action][variant], events);
+      else if (variants[action]) push(variants[action][variant], events);
       else if (scripts.frames[action]) push(scripts.frames[action], events);
     }
     seat.queue.push(...rest);
@@ -1483,7 +1488,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     while (entry?.program) {
       const plays = runMetascript(entry.program, seat.state === "table" ? {...playable, ...tableActions} : playable,
                                   storedScripts, random,
-                                  voice && {canTalk, layered: (action, count) => pushLayered(String(action), count)});
+                                  (voice || seat.state === "seated") &&
+                                  {canTalk, layered: (action, count) => pushLayered(String(action), count)});
       if (plays) {
         seat.queue.unshift(entry);
         expand(plays);
@@ -2130,8 +2136,36 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     resetStack();
     seat.state = "seated";
     seat.counter = 0;
+    seat.wantsOut = false;
     push("chair-sit-");
-    random();
+    seat.wait = rand2(30, 500, random);
+  }
+  function completedInChair() {
+    // With an empty tray and no target, a 50 percent look is at the user 70 percent of the time. A random point
+    // takes two draws (VA 0x5c6f24-0x5c6fa8, 0x4db9f2). As for the idle goal, the page keeps the draws only.
+    if (percentChance(50) && !percentChance(70)) {
+      random();
+      random();
+    }
+    // State 25 chooses an empty-handed action before testing its wait or the time since the last cry. Once the
+    // baby wants out, it can replace the choice with metascript 631 (VA 0x5c7254-0x5c73e5).
+    const action = percentChance(seat.wantsOut ? 50 : 30) ? 438 : percentChance(90) ? 433 : 436;
+    if (seat.counter > seat.wait * 14 || (seat.lastCry > 0 && seat.ticks - seat.lastCry < 30 * 14)) {
+      seat.wantsOut = true;
+    }
+    const cry = seat.wantsOut && actions[631] && percentChance(75);
+    if (seat.wantsOut) goals.free.talk = !cry;
+    // The emotion's strength, and for 631 its kind, are drawn before the script (VA 0x5c740c-0x5c74c2).
+    if (cry) {
+      seat.lastCry = seat.ticks;
+      rand2(1, 30, random);
+      percentChance(50);
+      seat.queue.push(metascript(631, (random() >> 2) % actions[631].length));
+    } else {
+      if (percentChance(75)) rand2(1, 100, random);
+      const groups = variants[action];
+      push(groups[groups.length > 1 ? (random() >> 2) % groups.length : 0]);
+    }
   }
   function seated() {
     // State 25 ends after its third update while the cursor holds a bottle whose ball 3 lies within 20 of the suckle
@@ -2163,7 +2197,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       enterHandFed();
       return;
     }
-    pop();
+    if (pop() && chairScripts) {
+      completedInChair();
+      pop();
+    }
     align();
   }
   function enterHandFed() {

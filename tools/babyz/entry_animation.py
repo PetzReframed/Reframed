@@ -97,6 +97,13 @@ CHAIR_GROUPS = (
     ("suckle-a-", 62, 16, 16), ("suckle-b-", 651, 16, 16), ("suckle-end-", None, 16, 42),
     ("chair-lift-", 442, 42, 6),
 )
+# The empty-handed baby's later choices in state 25 (VA 0x5c7254-0x5c73e5). Action 438 plays in state 43.
+# Metascript 631 plays the vocal metascript 630 and then 433 or, through 632, one of 438 and 436.
+CHAIR_IDLE_GROUPS = (
+    ("chair-436-0-", 436, 42, 42, 0), ("chair-436-1-", 436, 42, 42, 1), ("chair-436-2-", 436, 42, 42, 2),
+    ("chair-42-43-", None, 42, 43), ("chair-438-0-", 438, 43, 43, 0), ("chair-438-1-", 438, 43, 43, 1),
+    ("chair-43-42-", None, 43, 42),
+)
 
 
 def chair_frames(sources, master, rows=CHAIR_GROUPS, **options):
@@ -136,7 +143,7 @@ IDLE_GROUPS = (("idle-sit-", 2, 24, 24, 0), ("idle-3-2-", None, 3, 2), ("idle-2-
 METASCRIPTS = (10, 9, 11, 12)
 METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActionRecall2", "startBlockLoop1",
                        "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
-                       "lookAtRandomPtEyes0", "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
+                       "lookAtRandomPtEyes0", "lookAtRandomPt0", "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
                        "playLayeredAction3")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
@@ -926,6 +933,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     ids.extend(f"planner-{i}" for i in range(len(rise) + len(sit)))
                                     held.extend(rise + sit)
                             chair = chair_frames(sources, master) if include_chair else []
+                            if chair and candidate.get("stateSixPickup"):
+                                later = chair_frames(sources, master, CHAIR_IDLE_GROUPS, cues=(6, 24))
+                                if later:
+                                    variants = {"433": ["chair-sit-"]}
+                                    for prefix, action, *_ in CHAIR_IDLE_GROUPS:
+                                        if action is not None:
+                                            variants.setdefault(str(action), []).append(prefix)
+                                    chair = chair[:-1] + later + chair[-1:]
+                                    candidate["chairScripts"] = {"variants": variants,
+                                                                 "actions": metascripts(sources, (631, 630, 632))}
+                                    if candidate["chairScripts"]["actions"]:
+                                        candidate["chairVocal"] = vocal_actions(sources, (112, 113))
                             # The spoon's bite and its layered actions join the chair only when all of them play.
                             spoon = chair_frames(sources, master, SPOON_GROUPS) if chair else []
                             layered = layered_actions(sources) if spoon else {}
@@ -937,9 +956,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}
                                 for prefix, start, end, frames in chair:
-                                    # A frame in script state 42 is picked up with action 442, one in state 6 or
+                                    # A frame in script state 42 or 43 is picked up with action 442, one in state 6 or
                                     # 16 with action 17 (GetNearestActionForCorePose, 0x5943cb, 0x5944ad).
-                                    pickup = chair[-1][0] if end == lift_state else candidate["stateSixPickup"]
+                                    pickup = chair[-1][0] if end in (lift_state, 43) else candidate["stateSixPickup"]
                                     candidate["chairGroups"][prefix] = {"states": (start, end), "pickup": pickup}
                                     for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                         if sound:

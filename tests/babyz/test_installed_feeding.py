@@ -12,7 +12,7 @@ import unittest
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.care_fields import BRAINS, POD_FIELDS, fed_copy, read_care_fields
-from tools.babyz.entry_animation import transition_action
+from tools.babyz.entry_animation import CHAIR_IDLE_GROUPS, chair_frames, metascripts, transition_action, vocal_actions
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.pose_preview import added_ball
 
@@ -388,6 +388,57 @@ class InstalledFeedingTests(unittest.TestCase):
         # Step 3 and steps 38 and 39, after the suckle state, go back to step 0.
         self.assertEqual([targets[steps[step]] for step in (0, 2, 3, 36, 38, 39)],
                          [0x56d746, 0x56d766, 0x56da51, 0x56db76, 0x56db9c, 0x56db9c])
+
+    def test_state_25_empty_hands_choose_the_next_action_before_testing_the_wait(self):
+        # With an empty tray and no look target, a 50 percent look at the user (70) or a point (two draws).
+        self.same([(0x5c6f40, "add", "esi, 0x32"), (0x5c6f43, "call", RAND), (0x5c6f7b, "cmp", "edx, 0x46"),
+                   (0x5c6f92, "call", "dword ptr [edx + 0xf4]"), (0x5c6fa8, "call", "dword ptr [edx + 0xfc]"),
+                   (0x4dba49, "call", RAND), (0x4dba9e, "call", RAND)])
+        # With nothing held, action 438 at 30 or 50 percent, else 433 at 90 percent or 436.
+        self.same([(0x5c712f, "je", "0x5c7205"), (0x5c7259, "mov", "dl, byte ptr [ecx + 0x7568]"),
+                   (0x5c7263, "and", "edx, 0x14"), (0x5c7266, "add", "edx, 0x1e"), (0x5c726f, "call", RAND),
+                   (0x5c729e, "add", "ecx, 0x1b6"), (0x5c72be, "call", RAND), (0x5c72d1, "cmp", "edx, 0x5a"),
+                   (0x5c72e0, "and", "al, 0xfd"), (0x5c72e2, "add", "eax, 0x1b4")])
+        # Count above wait * 14 or last cry less than 30 seconds ago. A 75 percent draw replaces the action with
+        # 631, takes away automatic speech, and records the frame. The other branch restores automatic speech.
+        self.same([(0x5c7320, "imul", "ecx, ecx, 0xe"), (0x5c7326, "cmp", "dword ptr [edx + 0x7564], ecx"),
+                   (0x5c732c, "jg", "0x5c7357"), (0x5c7331, "cmp", "dword ptr [eax + 0x51b0], 0"),
+                   (0x5c7352, "cmp", "eax, 0x1e"), (0x5c7355, "jge", "0x5c7361"),
+                   (0x5c735a, "mov", "byte ptr [eax + 0x7568], 1"), (0x5c7398, "cmp", "edx, 0x4b"),
+                   (0x5c73aa, "mov", "dword ptr [ecx + 0x5420], 0x277"), (0x5c73b4, "push", "0"),
+                   (0x5c73be, "call", "dword ptr [eax + 0x524]"), (0x5c73d3, "mov", "dword ptr [ecx + 0x51b0], eax"),
+                   (0x5c73db, "push", "1"), (0x5c73e5, "call", "dword ptr [edx + 0x524]")])
+        self.same([(0x5c7440, "cmp", "edx, 0x4b"), (0x5c7460, "push", "0x1e"), (0x5c7464, "call", "0x4f9165"),
+                   (0x5c7474, "push", "0x64"), (0x5c7478, "call", "0x4f9165"), (0x5c74a6, "cmp", "edx, 0x32"),
+                   (0x5c76f4, "call", "dword ptr [edx + 0x8e8]"), (0x5c7706, "call", "dword ptr [edx + 0x578]")])
+        # GetNearestActionForCorePose reaches the same case for states 42 and 43.
+        self.assertEqual(self.read(0x59450a + 42 - 2, 2), b"\x07\x07")
+        self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
+
+    def test_the_later_chair_scripts_and_their_vocal_actions(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        table = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), table)
+        sources = [("BABY", master)]
+        self.assertEqual((transition_action(master, 42, 43), transition_action(master, 43, 42)), (437, 439))
+        groups = chair_frames(sources, master, CHAIR_IDLE_GROUPS, cues=(6, 24))
+        self.assertEqual([(prefix, frames[0][0], frames[-1][0]) for prefix, _, _, frames in groups], [
+            ("chair-436-0-", 2703, 2718), ("chair-436-1-", 2582, 2607), ("chair-436-2-", 2608, 2638),
+            ("chair-42-43-", 2760, 2765), ("chair-438-0-", 2902, 2915), ("chair-438-1-", 2916, 2931),
+            ("chair-43-42-", 2932, 2939)])
+        self.assertEqual([(frame, mask) for *_, frames in groups for frame, mask, *_ in frames if mask],
+                         [(2705, 1 << 24), (2716, 1 << 24), (2902, 1 << 24), (2910, 1 << 6),
+                          (2916, 1 << 24), (2923, 1 << 6)])
+        self.assertEqual(metascripts(sources, (631, 630, 632)), {
+            "631": [[[look], ["playAction2", 630, 1], play]
+                    for play in (["playAction2", 433, ["rand2", 2, 4]], ["playAction2", 632, 1])
+                    for look in ("lookAtUser0", "lookAtRandomPt0")],
+            "630": [[["playLayeredVocalAction3", action, 1, 0]] for action in (112, 113)],
+            "632": [[["playAction2", action, 1]] for action in (438, 436)]})
+        for name, counts in [("CU", (19, 23)), ("CR", (19, 23)), ("SH", (19, 19))]:
+            child = ScpFile(module.get("SCP", name), table)
+            vocal = vocal_actions(sources + [(name, child)], (112, 113))
+            self.assertEqual((len(vocal["112"]), len(vocal["113"])), counts)
 
     def test_state_46_feeds_every_other_action_until_the_bottle_leaves_or_the_baby_is_full(self):
         self.same([(0x58adf2, "cmp", "eax, 0x24"), (0x58ae12, "push", "0"), (0x58ae14, "push", "3"),

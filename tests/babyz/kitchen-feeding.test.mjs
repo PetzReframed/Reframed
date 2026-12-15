@@ -75,7 +75,7 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness, stored, state} = {}) {
+function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -86,6 +86,31 @@ function kitchenBaby({words = [], fullness, stored, state} = {}) {
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
     for (let i = 0; i < count; i++) {
       nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
+    }
+  }
+  if (chair) {
+    const variants = {433: ["chair-sit-"], 436: ["chair-436-0-", "chair-436-1-", "chair-436-2-"],
+                      438: ["chair-438-0-", "chair-438-1-"]};
+    const actions = {
+      630: [112, 113].map(id => [["playLayeredVocalAction3", id, 1, 0]]),
+      631: [0, 1, 2, 3].map(i => [[i % 2 ? "lookAtRandomPt0" : "lookAtUser0"], ["playAction2", 630, 1],
+                                  i < 2 ? ["playAction2", 433, ["rand2", 2, 4]] : ["playAction2", 632, 1]]),
+      632: [438, 436].map(id => [["playAction2", id, 1]]),
+    };
+    nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify({variants, actions})}};
+    const pose = states => frame({states, suckleBall: "0,-10", pickupSequence: "chair-lift-"});
+    nodes["chair-42-43-0"] = pose("42,43");
+    nodes["chair-43-42-0"] = pose("43,42");
+    for (const prefix of variants[436]) nodes[prefix + 0] = pose("42,42");
+    for (const prefix of variants[438]) {
+      nodes[prefix + 0] = pose("43,43");
+      nodes[prefix + 0].dataset.cueMask = String(1 << 24);
+      nodes[prefix + 1] = pose();
+    }
+    for (const id of [112, 113]) {
+      nodes["layered-" + id] = {dataset: {frames: "2", voice: ""}, children: [
+        {dataset: {layerFrame: "1", sound: "voice-" + id}},
+      ]};
     }
   }
   nodes["suckle-a-1"].dataset.sound = "2395,2396";
@@ -208,7 +233,7 @@ test("a baby released near the high chair glides onto the seat during action 435
   assert.deepEqual(baby.events, [["resume", "highchair"]]);
   assert.equal(baby.room.transform, "translate(150 95)");
   assert.equal(baby.tick(), "chair-sit-1");
-  // After action 433 the page plays no other chair action, and its last pose stays on the seat.
+  // Without the optional later chair groups the last pose stays on the seat.
   assert.equal(baby.tick(), "chair-sit-1");
   assert.deepEqual(baby.words, []);
 });
@@ -219,13 +244,64 @@ test("a baby released away from the chair lands on the floor", () => {
   assert.equal(baby.room.href, "#landing-0");
 });
 
-function seated(words = []) {
-  const baby = kitchenBaby({words: [0, ...words]});
+function seated(words = [], chair = false) {
+  const baby = kitchenBaby({words: [0, ...words], chair});
   baby.carry(150, 60);
   for (let i = 0; i < 4; i++) baby.tick();
   assert.equal(baby.room.href, "#chair-sit-1");
   return baby;
 }
+
+test("an empty chair tray allows all three actions, their transitions, cues and pickup in state 43", () => {
+  // Draws after shifting the random word. A random look takes two draws, a look at the user none.
+  const baby = seated([
+    49, 70, 0, 0, 30, 89, 75,  // 433 at the lower edge of its range
+    49, 69, 30, 90, 74, 0, 2,  // 436, emotion and third script
+    50, 29, 75, 1,              // 438, second script
+    50, 30, 90, 75, 0,          // back to 436
+    50, 0, 75, 0,               // 438, first script
+  ].map(draw => draw * 4), true);
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-436-2-0", "chair-42-43-0", "chair-438-1-0",
+                    "chair-438-1-1", "chair-43-42-0", "chair-436-0-0", "chair-42-43-0", "chair-438-0-0"]) {
+    assert.equal(baby.tick(), id);
+    assert.equal(baby.room.transform, "translate(150 95)");
+  }
+  assert.equal(baby.cues, 3);
+  baby.press(150, 95);
+  assert.equal(baby.room.href, "#chair-lift-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("a bottle during or just after 438 keeps its remaining frames and returns through states 42 and 16", () => {
+  for (const last of [false, true]) {
+    const baby = seated([200, 0, 300, 0], true);
+    assert.equal(baby.tick(), "chair-42-43-0");
+    assert.equal(baby.tick(), "chair-438-0-0");
+    if (last) assert.equal(baby.tick(), "chair-438-0-1");
+    baby.hold([146, 91]);
+    if (!last) assert.equal(baby.tick(), "chair-438-0-1");
+    assert.equal(baby.tick(), "chair-43-42-0");
+    assert.equal(baby.tick(), "suckle-start-0");
+    assert.equal(baby.tick(), "suckle-a-0");
+    assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined]]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("after the chair wait, 631 can replace a choice with a vocal and repeated sits or a 632 action", () => {
+  // One-frame actions through update 420. The strict 30 * 14 wait first passes on update 421.
+  const baby = seated([
+    ...Array(418).fill([50, 30, 90, 75, 1]).flat(),
+    50, 49, 89, 74, 0, 0, 1, 0, 0, 1, 0, // pre-wait chance, cry, random look, 113 and two sits
+    50, 49, 74, 0, 0, 2, 0, 1, 2,        // raised chance, cry, 112 and 632's second action
+    50, 49, 75, 75, 0,                    // keep 438 at the 75 percent boundary
+  ].map(draw => draw * 4), true);
+  for (let i = 3; i <= 420; i++) assert.equal(baby.tick(), "chair-436-1-0");
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1", "chair-436-2-0",
+                    "chair-42-43-0", "chair-438-0-0"]) assert.equal(baby.tick(), id);
+  assert.deepEqual(baby.events.slice(1), [["baby-voice", "voice-113"], ["baby-voice", "voice-112"]]);
+  assert.deepEqual(baby.words, []);
+});
 
 test("the bottle held at the seated baby's mouth starts the suckle actions and feeds every other action", () => {
   // The eyes and the next action at the first completed action, then the same at the second.

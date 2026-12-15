@@ -580,7 +580,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
     # The vocal actions in the same form, a frame count for each script and each sound marked with its script, and the
     # babble's action for each phoneme (babyz/autonomous-play.md#the-babys-voice).
-    for action_id, scripts in candidate.get("vocalActions", {}).items():
+    # Action 631 can call for the chair's two vocal actions even on a Kitchen page without automatic speech.
+    for action_id, scripts in {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}.items():
         reference_frames.append(
             f'<g id="layered-{action_id}" data-frames="{",".join(str(count) for count, _ in scripts)}" data-voice="">'
             + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
@@ -596,6 +597,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             f'<g data-at="{at}" data-layered-vocal="{rest[0]}" '
             f'data-count="{",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]}"></g>'
             for at, kind, *rest in events) + "</g>")
+    if candidate.get("chairScripts"):
+        reference_frames.append(f"<g id=\"chair-scripts\" data-scripts='"
+                                f"{json.dumps(candidate['chairScripts'], separators=(',', ':'))}'></g>")
     # The groups of each script of the changing table's actions (babyz/clothing.md#the-changing-table-on-the-pages).
     if candidate.get("tableActions"):
         reference_frames.append(f"<g id=\"table-actions\" data-actions='"
