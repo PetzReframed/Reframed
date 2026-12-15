@@ -68,6 +68,17 @@ const tableAccessor = i => tableAccessors[i] ??= {
   },
 };
 export function createNativeRawFrameStorage(bytes, ballCount) {
+  return frameStorage(bytes, ballCount, false);
+}
+
+// The group cache holds every frame visited by alignment, even when all
+// consumers use the packed DataView. Only these long-lived internal frames
+// defer the arrays. Standalone frames keep their own data properties.
+export function createCachedRawFrameStorage(bytes, ballCount) {
+  return frameStorage(bytes, ballCount, true);
+}
+
+function frameStorage(bytes, ballCount, cached) {
   if (!(bytes instanceof Uint8Array)) {
     throw new TypeError("Native raw frame storage requires Uint8Array bytes.");
   }
@@ -101,11 +112,11 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
   };
   // Trailer capacity reaches the end of the supplied bytes (a whole BDT group
   // for frame pointers), so its fixed row array is built on first read.
-  let sizeChanges = null;
+  let points, rotations, trailingBytes, sizeChanges;
   const frame = {
-    points: rows(ballCount, i => row(3, 14 + i * 10, 2, "Int16"), [0, 1, 2], true),
-    rotations: rows(ballCount, i => row(3, 20 + i * 10, 1, "Int8"), [0, 1, 2], true),
-    trailingBytes: row(ballCount, 23, 10, "Uint8"),
+    get points() { return points ??= rows(ballCount, i => row(3, 14 + i * 10, 2, "Int16"), [0, 1, 2], true); },
+    get rotations() { return rotations ??= rows(ballCount, i => row(3, 20 + i * 10, 1, "Int8"), [0, 1, 2], true); },
+    get trailingBytes() { return trailingBytes ??= row(ballCount, 23, 10, "Uint8"); },
     get sizeChanges() {
       return sizeChanges ??= rows(Math.floor((bytes.byteLength - trailer - 2) / 4), i => {
         const change = {};
@@ -115,6 +126,11 @@ export function createNativeRawFrameStorage(bytes, ballCount) {
       }, ["ball", "delta"], false);
     },
   };
+  if (!cached) {
+    for (const name of ["points", "rotations", "trailingBytes"]) {
+      Object.defineProperty(frame, name, { value: frame[name] });
+    }
+  }
   for (const [i, name] of ["field0", "field2", "field4", "field6", "field8", "fielda"].entries()) {
     field(frame, name, i * 2, "Int16");
   }

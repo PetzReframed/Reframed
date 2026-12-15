@@ -9,6 +9,7 @@
 // not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
 // has asked for it): a pet drawn into another surface later has another.
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
+import {nativeRuntimeOptionalOwner} from '../shared/native-runtime-memory.js';
 
 // An allocation above this size is not copied (the destination's bits are recognised before the limit applies).
 const LIMIT=1<<20;
@@ -42,7 +43,9 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   let n=p.nodes.get(raw);
   // Destination bits are never read or copied here: only their identity and
   // length name the replica's scratch bitmap. Other nodes keep their live bytes.
-  if(!n){n={id:p.nextNode++,raw:kind==='bits'?undefined:raw,kind,low:raw.length,high:0};p.nodes.set(raw,n);p.byNode.set(n.id,n);if(kind!=='block'&&kind!=='bits'){p.order.push(n);p.layout=null;}if(kind==='textureData')p.textures.push(raw);p.added.push({id:n.id,kind,length:raw.length});p.verify=true;}
+  // Empty paint arrays still need distinct nodes and pointer tokens.
+  // They have no bytes to restore when the next pose arrives.
+  if(!n){n={id:p.nextNode++,raw:kind==='bits'?undefined:raw,kind,low:raw.length,high:0};p.nodes.set(raw,n);p.byNode.set(n.id,n);if(kind!=='block'&&kind!=='bits'&&raw.length!==0){p.order.push(n);p.layout=null;}if(kind==='textureData')p.textures.push(raw);p.added.push({id:n.id,kind,length:raw.length});p.verify=true;}
   return n;
  }
  // The part of an allocation the replica has values for: only that part is copied at each capture (a pet's LnZ is
@@ -50,11 +53,16 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  function reach(p,n,offset,length){if(offset<n.low){n.low=offset;p.layout=null;}if(offset+length>n.high){n.high=offset+length;p.layout=null;}}
  // (node, offset, length) of a heap value, or null when it is not storage of this heap or is too large.
  function locate(p,value,rootKind){
-  let owner,bytes;try{owner=heap.owner(value);bytes=heap.bytes(value);}catch{return null;}
+  let owner,bytes;try{owner=nativeRuntimeOptionalOwner(heap,value);if(!owner)return null;bytes=heap.bytes(value);}catch{return null;}
   if(owner.length>LIMIT)return null;
   const kind=rootKind&&owner===value?rootKind:owner.length===0x184&&Object.hasOwn(owner,'field154')?'textureData':'heap';
-  const n=nodeFor(p,owner,kind),offset=bytes.byteOffset-owner.byteOffset;reach(p,n,offset,bytes.length);
-  return {node:n.id,offset,length:bytes.length};
+  const n=nodeFor(p,owner,kind),offset=bytes.byteOffset-owner.byteOffset;
+  // PetzInfo +1414 embeds the active LnZ followed by two growth models.
+  // The draw uses just the first record. A pointer into either of the
+  // other models still extends this node's range through reach().
+  const length=value===p.lnz&&offset===0x1414&&bytes.length===0x5a764?0x1e274:bytes.length;
+  reach(p,n,offset,length);
+  return {node:n.id,offset,length};
  }
  function bitsOf(destination){try{return heap.owner(surface.bitmapPixels(surface.bitmapForSurface(destination)));}catch{return null;}}
  // One pointer word of the game's heap for the replica. soft: named ahead of the draw, so a word that is not an
@@ -66,13 +74,14 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   let value;try{value=heap.resolvePointer(token);}catch{return refuse();}
   if(typeof value==='number'){if(!soft){p.tokens.add(token);p.named.push({token,number:true});}return null;}
   if(value===null||(typeof value!=='object'&&typeof value!=='function'))return refuse();
-  let owner=null;try{owner=heap.owner(value);}catch{}
+  // Tables and movable texture handles normally have no allocation of their own.
+  let owner=null;try{owner=nativeRuntimeOptionalOwner(heap,value);}catch{}
   if(owner){
    // The synchronous scan borrows the destination's pixel owner only for
    // this batch. A failed lookup is retried on the next live pointer.
    const bits=batch?(batch.bits??=bitsOf(destination)):bitsOf(destination);
    if(owner===bits){const bytes=heap.bytes(value);p.tokens.add(token);p.named.push({token,node:nodeFor(p,owner,'bits').id,offset:bytes.byteOffset-owner.byteOffset,length:bytes.length});return null;}
-   if(soft&&owner.length>SMALL&&value!==p.lnz)return null;
+   if(soft&&owner.length>SMALL&&value!==p.lnz&&p.nodes.get(owner)?.kind!=='block')return null;
    const place=locate(p,value,null);if(!place)return refuse();
    // What the drawing code reads through a value's own accessors is rebuilt by the replica: an XMemory, the pet's
    // LnZ (the Ballz's +184), and any other record as a plain record of its range.
@@ -105,13 +114,20 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  }
  // A texture's data (+134), the data's own XMemory handle (+14c) and its ten variants' XMemory (+154) with theirs (+18).
  function textureData(p,data,destination,batch){
-  followAt(p,data,destination,0x14c,batch);
+  textureMemory(p,data,destination,0x134,batch);
   const variants=follow(p,data,destination,0x154,0x17c,batch);
-  if(variants)for(const memory of variants)followAt(p,memory,destination,0x18,batch);
+  if(variants)for(const memory of variants)textureMemory(p,memory,destination,0,batch);
+ }
+ // A nested XMemory lock reads +4 without asking globalLock for the
+ // pixels again. Name the handle first so both references share one block.
+ function textureMemory(p,raw,destination,start,batch){
+  followAt(p,raw,destination,start+0x18,batch);
+  const i=start+0xc;
+  if((raw[i]|raw[i+1]<<8|raw[i+2]<<16|raw[i+3]<<24)>0)followAt(p,raw,destination,start+4,batch);
  }
  // What every pet's draw reads, named when the pet is first captured so its replica is whole after a few
  // questions: the LnZ (+184), the texture array (+10dc) with every texture, the destination's tables, the globals.
- function prefetch(p,ballz,destination){
+ function prefetch(p,ballz,destination,state){
   let z,d,range;try{z=heap.owner(ballz);d=heap.owner(destination);range=heap.bytes(destination);}catch{return;}
   const batch={bits:null};
   followAt(p,z,destination,0x184,batch);
@@ -122,6 +138,29 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
    const data=followAt(p,texture,destination,0x134,batch);
    if(data)textureData(p,data,destination,batch);
   }
+  // The draw writes back into the model's paint rows. A later answer can
+  // supply the right pointer with the wrong frame's contents. Follow the
+  // LnZ view, which can begin partway through a larger allocation.
+  let model;try{model=heap.bytes(p.lnz);}catch{}
+  if(model){
+   for(let i=0;i<512;i++){
+    const at=0x8e4+i*20,rows=followAt(p,model,destination,at,batch);
+    if(!rows||at+8>model.length)continue;
+    // followAt returned a newly named allocation. Only its named range
+    // belongs to this array. Each paint pen stores a pointer at +7c to
+    // its angles at +3c. Teach the replica the existing token before it
+    // writes the pointer, otherwise it allocates a private token instead.
+    const {offset,length}=p.named.at(-1);
+    const count=model[at+4]|model[at+5]<<8|model[at+6]<<16|model[at+7]<<24;
+    const end=offset+Math.min(count*0x90,length);
+    for(let row=offset;row+0x90<=end;row+=0x90)followAt(p,rows,destination,row+0x7c,batch);
+   }
+   const paint=followAt(p,model,destination,0x8cc,batch);
+   if(paint)follow(p,paint,destination,0,paint.length,batch);
+  }
+  if(state)followAt(p,state,destination,0xe4,batch);
+  const lines=world.global663328;
+  if(lines instanceof Uint8Array)for(let at=0;at<lines.length;at+=12)followAt(p,lines,destination,at,batch);
   const start=range.byteOffset-d.byteOffset,end=start+range.length;
   for(let o=start;o+4<=end;o+=4)followAt(p,d,destination,o,batch);
   for(const key of GLOBALS)p.globals.add(key);
@@ -215,15 +254,21 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   const value=key==='global662cd8'&&world.nativePetPalettes?world.nativePetPalettes.around(p.actor,()=>world[key]):world[key];
   if(value===undefined||value===null||typeof value==='number'||typeof value==='boolean')return value;
   if(!(value instanceof Uint8Array))return {refused:true};
+  // The scanline renderer can grow a fuzz vector after the first pose.
+  // Capture its new offsets alongside the 12-byte vector that names them.
+  if(key==='global6634a0'){
+   const batch={bits:null};
+   for(let at=0;at<value.length;at+=12)followAt(p,value,p.destination,at,batch);
+  }
   const place=locate(p,value,null);if(place)return place;
   const n=nodeFor(p,value,'loose');reach(p,n,0,value.length);return {node:n.id};
  }
  // At the observation of a pet's native draw: the replica's bytes as they are now. Returns the job's replica part,
  // or null when the pet cannot be copied.
- function capture(actor,ballz,destination){
+ function capture(actor,ballz,destination,state){
   const p=pet(actor,ballz);p.destination=destination;p.seen=performance.now();
   try{p.lnz=ballz.field184;}catch{return null;}
-  if(!p.fetched){p.fetched=true;prefetch(p,ballz,destination);}
+  if(!p.fetched){p.fetched=true;prefetch(p,ballz,destination,state);}
   let shell;try{shell=world.getShell();}catch{return null;}
   const roots={ballz:locate(p,ballz,'ballz'),destination:locate(p,destination,null),shell:locate(p,shell,null)};
   if(!roots.ballz||!roots.destination||!roots.shell)return null;

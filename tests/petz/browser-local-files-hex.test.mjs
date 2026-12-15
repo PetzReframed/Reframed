@@ -51,6 +51,45 @@ test('Toyz and Clothes offer separate persistent palette choices without pets in
  panel.close();
 });
 
+test('Move to Petz sends just the selected returned file to the main Petz folder',async()=>{
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const {name}=TEST_PETS.maleCat,file=name+'.pet',pet={name,file,kind:'cat',size:50},returned=[pet],pets=[];
+ const tree=createFileManagerFolders({storage,game:'petz'}),category=tree.category('petz');
+ category.assign(file,category.create('','Old'));
+ const owner={snapshot:async()=>({pets,returned,failed:[],folders:[],mounted:[]}),
+  async pets(action,request){
+   assert.equal(action,'restore');assert.deepEqual(request,{file});
+   pets.push(returned.pop());return {ok:true,file,name};
+  }};
+ const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ await panel.open();view.folder('returned').click();
+ const move=view.button('Move to Petz');
+ assert.equal(move.disabled,true);view.row(file).click();assert.equal(move.disabled,false);
+ move.click();await localFilesIdle(view);
+ assert.deepEqual(view.names(),[]);view.folder('petz').click();
+ assert.equal(move.hidden,true);assert.ok(view.row(file));panel.close();
+});
+
+test('Returned Petz confirms deletion separately from the matching active file',async()=>{
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const {name}=TEST_PETS.maleCat,file=name+'.pet',pet={name,file,kind:'cat',size:50},returned=[pet];
+ const owner={snapshot:async()=>({pets:[pet],returned,failed:[],folders:[],mounted:[]}),
+  async pets(action,request){
+   assert.equal(action,'remove');assert.deepEqual(request,{file,returned:true});
+   returned.pop();return {ok:true,name:file};
+  }};
+ const panel=createBrowserLocalFilesPanel({container,pets:{deletion:{}},game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ await panel.open();
+ view.folder('returned').click();view.row(file).click();view.button('Delete').click();
+ assert.match(view.question().text,/returned copy/);
+ view.question().buttons[1].click();assert.equal(returned.length,1);
+ view.button('Delete').click();view.question().buttons[0].click();await localFilesIdle(view);
+ assert.equal(returned.length,0);assert.deepEqual(view.names(),[]);
+ view.folder('petz').click();assert.ok(view.row(file));
+ panel.close();
+});
+
 test('Petz folder switches restore individual choices without opening Hex Options',async()=>{
  const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
  const tree=createFileManagerFolders({game:'petz',storage}).category('petz'),group=tree.create('','Group');
@@ -176,6 +215,17 @@ test('Sounds lists original recordings by species and breed and links a saved pe
  assert.equal(choice.children[1].textContent,'Base Game / Catz / Alley Cat');
  choice.value=id;choice.fire('change');await localFilesIdle(view);
  assert.equal(snapshot.petSounds.pets[key],id);
+ panel.close();
+});
+
+test('a folder import identifies the rejected member in File Manager',async()=>{
+ const {panel,view}=await fixture();
+ view.folder('sounds').click();
+ const file=new File(['bad'],'voice.wav');
+ Object.defineProperty(file,'webkitRelativePath',{value:'Custom/voice.wav'});
+ view.upload([file]);await localFilesIdle(view);
+ assert.equal(view.results()[0].name,'Custom/voice.wav');
+ assert.match(view.results()[0].text,/Custom\/voice\.wav/);
  panel.close();
 });
 

@@ -17,30 +17,32 @@ export function createNativePetCasePosition(world) {
  const integer=v=>{if(!Number.isInteger(v))fail('signed DWORD');return v|0;};
  const low=v=>{if(typeof v!=='boolean'&&!Number.isInteger(v))fail('native low byte');return (Number(v)&255)!==0;};
  let framePoints;
- const frame=(actor,slot)=>(framePoints??=createNativeFramePointVirtuals(world,false)).invoke(actor,state(actor).field0,slot);
+ const points=()=>framePoints??=createNativeFramePointVirtuals(world,false);
+ const rectOf=actor=>points().readRect(actor,state(actor).field0);
+ const centerOf=actor=>points().invoke(actor,state(actor).field0,0x34);
  function test(actor,target,flag){
   const table=state(actor).field0;
   if(!known(table))return call('invokeUnknownNativePetCasePositionVirtual',actor,table,0x354,target,flag);
   if(target===null||target===0)return false;
   const refs=nativePetStartupWorldReferencesFor(world);
   if(!refs.shelfHere())return false;
-  const rect=frame(target,0x28),left=integer(rect.left),top=integer(rect.top),right=integer(rect.right),bottom=integer(rect.bottom);
+  const rect=rectOf(target),left=integer(rect.left),top=integer(rect.top),right=integer(rect.right),bottom=integer(rect.bottom);
   const height=(bottom-top)|0;
   let ref=null,owned=false,bounds;
   try{
    ref=refs.caseReference();owned=true;
-   const source=frame(ref.fieldc,0x28);owned=false; // EH state reset before the DWORD copies.
+   const source=rectOf(ref.fieldc);owned=false; // EH state reset before the DWORD copies.
    bounds={left:integer(source.left),top:integer(source.top),right:integer(source.right),bottom:integer(source.bottom)};
   }catch(error){if(owned&&Number.isInteger(error?.nativeCode))createNativeReferenceLink(world).destroy(ref,0);throw error;}
   const next=ref.field4;if(next!==ref){next.field8=ref.field8;ref.field8.field4=ref.field4;}
   const horizontal=(left>=bounds.left&&left<=bounds.right)||(right>=bounds.left&&right<=bounds.right);
-  frame(target,0x34);
+  centerOf(target);
   const vertical=bottom>((bounds.top-Math.trunc(height/2))|0)&&bottom<bounds.bottom;
   const inside=horizontal&&vertical;
   if(low(flag))return inside;
   if(inside)return true;
   const center=Math.trunc(((bounds.bottom+bounds.top)|0)/2);
-  return integer(frame(target,0x34).y)>center;
+  return integer(centerOf(target).y)>center;
  }
  return {test};
 }

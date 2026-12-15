@@ -42,6 +42,23 @@ test('normal case retirement preserves dead temporary storage while unlinking ne
  assert.equal(saved.field4,f.head);assert.equal(saved.field8,f.head);assert.equal(saved.field0.address,0x5b1524);
 });
 
+test('nested point lookups keep each world and live target separate',()=>{
+ const a=special(),b=special(),api=createNativePetRelativePoint(a.world);
+ b.world.global66aacc=pet(-20,-40);
+ a.world.getShell=()=>{
+  assert.deepEqual(createNativePetRelativePoint(b.world).getPettingRelativePoint(b.actor,b.target),{x:-20,y:-40});
+  assert.deepEqual(createNativePetRelativePoint(a.world).getPettingRelativePoint(a.actor,null),{x:10,y:20});
+  return {field274:0};
+ };
+ assert.deepEqual(api.getPettingRelativePoint(a.actor,a.target),{x:90,y:100});
+ a.world.getShell=()=>({field274:1,field30:1});
+ assert.deepEqual(createNativePetRelativePoint(a.world).getPettingRelativePoint(a.actor,a.target),{x:70,y:80});
+ for(const {head} of [a,b]){
+  assert.equal(head.field4,head);
+  assert.equal(head.field8,head);
+ }
+});
+
 test('one dispatcher follows changing actors, target bounds and null targets',()=>{
  const api=createNativePetRelativePoint({global66ab54:null}),actor=pet(),target=pet(-30,50);
  assert.deepEqual(api.getPettingRelativePoint(actor,target),{x:-30,y:50});

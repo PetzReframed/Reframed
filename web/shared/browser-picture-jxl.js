@@ -34,9 +34,9 @@ import {zlibSync,Unzlib} from '../vendor/fflate.js';
 // - A PNG photo's, BROWSER_PICTURE_PNG_FORMAT: {format, sha256, size, width, height, head, idat?, fixes?, band?,
 //   streams?}: head is its signature and IHDR chunk (8-bit RGB, or RGBA for a photo taken with the dialog's
 //   Transparent box, whose alpha is the picture's alpha channel; not interlaced), the image data is the rows each after
-//   a filter byte 0 compressed by fflate's zlibSync as the photo writer does (the vendored fflate 0.8.3; a refresh of
-//   fflate must give the same bytes, which tests/petz/browser-picture-jxl.test.mjs checks), in one IDAT chunk or in chunks
+//   a filter byte 0 compressed by fflate's zlibSync as the photo writer does, in one IDAT chunk or in chunks
 //   of the sizes idat lists, then IEND. A PNG whose image data is not that stream is not packed (reason 'stream').
+//   A refresh of fflate must give the same bytes, which tests/petz/browser-picture-jxl.test.mjs checks.
 // - A GIF photo's, BROWSER_PICTURE_GIF_FORMAT: {format, sha256, size, width, height, head, defaults?, indices?, fixes?,
 //   band?, streams?}: head is every byte before its image data (the GIF89a header, the colour table, the image
 //   descriptor and the LZW minimum code size), the image data the photo writer's LZW stream of the pixels' entries

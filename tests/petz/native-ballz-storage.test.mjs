@@ -74,6 +74,36 @@ test("copied pointer bytes resolve before constructor writes and released aliase
   assert.throws(() => raw.field184, /has not been freed/);
 });
 
+test("Ballz model and frame pointers follow raw copies and replaced readers without masking embedded links", () => {
+  const f = fixture(), memory = f.memory, allocate = f.world.allocateNativePetConstruction;
+  const ballz = prepareNativeBallzStorage(memory, allocate(0xb220)), frame = nativeBallzFrameStorage(allocate(0x550));
+  const model = {}, other = {};
+  ballz.field184 = model;
+  ballz.fieldc = other;
+  frame.field544 = model;
+  assert.equal(ballz.field184, model);
+  assert.equal(frame.field544, model);
+  ballz.copyWithin(0x184, 0xc, 0x10);
+  frame.set(ballz.subarray(0xc, 0x10), 0x544);
+  assert.equal(ballz.field184, other);
+  assert.equal(frame.field544, other);
+  const read = memory.readPointer, calls = [];
+  memory.readPointer = function (raw, offset) {
+    assert.equal(this, memory);
+    calls.push([raw === ballz ? "model" : raw === frame ? "frame" : "other", offset]);
+    return read(raw, offset);
+  };
+  assert.equal(ballz.fieldc, other);
+  assert.equal(ballz.field184, other);
+  assert.equal(frame.field544, other);
+  const link = ballz.field168;
+  assert.deepEqual(calls, [["model", 0xc], ["model", 0x184], ["frame", 0x544]]);
+  memory.readPointer = read;
+  memory.writePointer(ballz, 0x168, model);
+  assert.equal(ballz.field168, link);
+  assert.equal(link.field0, model);
+});
+
 test("released frame and Cartesian records cannot expose cached fields or mutate reused bytes", () => {
   const f = fixture(), frame = nativeBallzFrameStorage(f.world.allocateNativePetConstruction(0x550));
   const cartesian = nativeBallzCartesianStorage(f.world.allocateNativePetConstruction(20));

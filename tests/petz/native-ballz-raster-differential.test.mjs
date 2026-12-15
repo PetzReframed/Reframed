@@ -191,6 +191,21 @@ test('authored flat indexed texture groups load each uniform palette colour once
   assert.equal(reads.length,skip?8:9,'one lookup per visible solid quartet and four for the mixed quartet');
  }
 });
+test('the first packed texture word can be all ones or all zeros after transparent groups',()=>{
+ const palette=Uint8Array.from({length:1024},(_,i)=>(i*37+113)&255);
+ for(const index of [255,0])for(const skip of [false,true])for(const prefix of [0,8]){
+  const texture=new Uint8Array(prefix+21).fill(index);
+  texture.fill(253,0,prefix);
+  const pixels=new Uint8Array(texture.length*3+6).fill(79),expected=pixels.slice();
+  for(let i=0;i<texture.length;i++){
+   if(skip&&texture[i]===253)continue;
+   const at=texture[i]*4;
+   expected.set(palette.subarray(at,at+3),1+i*3);
+  }
+  assert.equal(tryCopyPackedNativeTextureSpan(pixels,palette,1,texture,0,texture.length,false,0,skip),true);
+  assert.deepEqual(pixels,expected);
+ }
+});
 test('authored alternating texture pairs resolve two palette entries per new opaque quartet',()=>{
  const palette=Uint8Array.from({length:1024},(_,i)=>(i*53+(i>>2)*17)&255);
  const texture=Uint8Array.from([3,19,3,19, 3,19,3,19, 253,4,253,4, 1,2,3,4, 17,17,17,17, 255]);

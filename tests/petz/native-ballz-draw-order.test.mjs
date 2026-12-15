@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync,readFileSync} from 'node:fs';
+import {createNativeBallFrameStorage} from '../../web/petz/native-ball-frame-construction.js';
 import {createNativeBallzDrawOrder} from '../../web/petz/native-ballz-draw-order.js';
 import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
@@ -143,6 +144,30 @@ function sides(z,shared=false){
 }
 const result=(f,run)=>{let error=null;try{run();}catch(e){error=`${e.constructor.name}: ${e.message}`;}
  return {error,order:[...f.ballz.field9a20],shade:[...f.ballz.fielda220],previous:[...f.ballz.fieldaa20],stack:[...f.stack]};};
+test('presentation frames sort live point depths and fall back after a pointer override',()=>{
+ const z=[1,2,3,4,5,6,7,8],fast=fixture(z),checked=fixture(z);
+ const points=fast.frame.field544,heap=nativeRuntimeMemoryFor(points);
+ const bytes=heap.registerStaticStorage(new Uint8Array(0x550));
+ fast.frame=createNativeBallFrameStorage(bytes);
+ heap.bindView(fast.frame,bytes);
+ fast.frame.field12c=100;
+ fast.frame.field544=points;
+ for(const f of [fast,checked])Object.assign(f.ballz.field184,{field878:1,field894:2});
+ for(const tolerance of [0,4]){
+  const a=countedSort(fast,tolerance),b=countedSort(checked,tolerance);
+  assert.equal(a.actual.error,null);
+  assert.deepEqual(a.actual,b.actual);
+  assert.ok(a.reads<b.reads);
+  for(const f of [fast,checked]){
+   const p=f.frame.field544;
+   new DataView(p.buffer,p.byteOffset,p.byteLength).setInt16(4,100,true);
+  }
+ }
+ let reads=0;
+ Object.defineProperty(fast.frame,'field544',{get(){reads++;return points;}});
+ fast.api.sort(fast.ballz,fast.frame,0);
+ assert.ok(reads>=z.length,'live accessor read for midpoint and every comparison');
+});
 function countedSort(f,tolerance){
  const points=f.frame.field544,read=DataView.prototype.getInt16;
  let reads=0,actual;

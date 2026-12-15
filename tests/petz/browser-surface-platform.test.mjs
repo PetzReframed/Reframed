@@ -19,6 +19,45 @@ function setup(options,makePlatform=createBrowserSurfacePlatform,allocateBytes=n
  return {memory,api,alloc,info,d,output,surface,ctx,dib};
 }
 
+test('repeated clipped bitmap and display rows stay live across moves and copy hooks',()=>{
+ for(const sign of [-1,1]){
+  const u8=new Uint8Array(65536),clamped=new Uint8ClampedArray(u8.buffer);
+  const wasm={ready:true,reserve:()=>({u8,clamped}),bgrToRgba(from,to,n){
+   for(let i=0;i<n;i++,from+=3,to+=4)u8.set([u8[from+2],u8[from+1],u8[from],255],to);
+  }};
+  const f=setup({wasm}),h=f.api.hostServices,window={};
+  f.ctx.canvas={width:80,height:64};f.api.bindWindow(window,f.ctx);
+  const source=f.api.createMemoryContext(),target=f.api.createMemoryContext(),display=h.getDC(window);
+  const src=f.dib(81,sign*64),dst=f.dib(80,-64);
+  h.selectObject(source,src);h.selectObject(target,dst);
+  const input=f.api.bitmapPixels(src),out=f.api.bitmapPixels(dst),stride=f.api.describeBitmap(src).stride;
+  const copy=left=>{
+   input[0]++;
+   for(let i=1;i<input.length;i++)input[i]=(i*31+input[0])&255;
+   assert.equal(h.bitBlt(target,-1,0,18,43,source,left,3,0xcc0020),true);
+   assert.equal(h.bitBlt(display,-1,0,18,43,source,left,3,0xcc0020),true);
+   const image=f.ctx.frames.at(-1).image;
+   for(let y=0;y<43;y++){
+    const from=(sign<0?y+3:60-y)*stride+(left+1)*3;
+    for(let x=0;x<17;x++){
+     const i=from+x*3,p=(y*80+x)*3,q=(y*17+x)*4;
+     for(let c=0;c<3;c++){
+      assert.equal(out[p+c],input[i+c]);
+      assert.equal(image.data[q+c],input[i+2-c]);
+     }
+     assert.equal(image.data[q+3],255);
+    }
+   }
+  };
+  for(const left of [2,2,2,11,11,11])copy(left);
+  let reads=0;
+  input.subarray=function(...args){reads++;return Uint8Array.prototype.subarray.apply(this,args);};
+  copy(11);
+  // With an override the bitmap takes one view per row and the display uploads the entire band.
+  assert.equal(reads,43+1);
+ }
+});
+
 test('game display JavaScript SRCCOPY reads packed BGR inside each clipped row',()=>{
  for(const sign of [-1,1]){
   const f=setup({wasm:null}),h=f.api.hostServices,window={},width=9,height=4;

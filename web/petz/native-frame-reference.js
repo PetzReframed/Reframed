@@ -1,5 +1,5 @@
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
-import { tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
+import { nativeHeapRecordDwordRuns, tryCopyNativeHeapRecordDwords, tryEqualNativeHeapRecordDwords } from './native-actor-storage.js';
 import { createNativeReferenceLink,nativeReferenceRow, NATIVE_REFERENCE_LINK_VTABLE } from "./native-reference-link.js";
 import { createNativeRetainedVector, nativeBallStateCapacity } from './native-retained-vector.js';
 
@@ -153,13 +153,29 @@ export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
   return true;
 }
 
+// BallState starts with 57 scalar words. Use the same checked range as the
+// frame comparison. The list at +e4 and every store after it remain live.
+export function zeroNativeBallStateWords(memory, stateOffset) {
+  const names = stateKeys(stateOffset);
+  let first = 0;
+  if (stateOffset === 0x3084 || stateOffset === 0x31b8) {
+    const run = nativeHeapRecordDwordRuns(memory, stateOffset, memory, stateOffset, 57);
+    if (run) {
+      const [view, start] = run;
+      for (let offset = start; offset < start + 0xe4; offset += 4) view.setInt32(offset, 0, true);
+      first = 57;
+    }
+  }
+  for (let i = first; i < names.length; i++) memory[names[i]] = 0;
+}
+
 // Clear preserves the live list and allocation, not a numeric pointer token.
 // Even a null retained pointer faults only after the zero stores and restore.
 export function clearNativeBallStateRaw(memory, stateOffset, world) {
   object(memory, "state memory"); offset(stateOffset);
   world = frameWorld(memory, world);
   const retained = memory[key(stateOffset + 0xe4)];
-  for (let i = 0; i < 0x134; i += 4) memory[key(stateOffset + i)] = 0;
+  zeroNativeBallStateWords(memory, stateOffset);
   memory[key(stateOffset + 0xe4)] = retained;
   object(retained, "reference list");
   const count = integer(retained.field4, "field4"), storage = retained.field0;

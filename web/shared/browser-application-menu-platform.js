@@ -263,17 +263,28 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
      opener=item;item.setAttribute('aria-expanded','true');
      side=doc.createElement('div');presentBrowserMenuPanel(side);side.setAttribute('aria-label',i18n.t(caption));
      Object.assign(side.style,{position:'absolute',width:sideWidth+'px',boxSizing:'border-box',maxHeight:parent.style.maxHeight,zIndex:'11'});
-     for(const mode of choices){
-      const option=button({displayText:i18n.t('menu.scene.effect.'+mode),id,flags:0},{key:keys[1],allowed:true});
-      sceneMark(option,row.selected===mode,'menuitemradio');
-      option.addEventListener('click',()=>{if(!allowed())return;close();anchor.focus();current()?.select(mode);});
-      side.appendChild(option);
+     const manualKey='menu.options.cheat_options.room_weather';
+     function addChoices(group,manual){
+      for(const mode of group.choices){
+       const label=i18n.t((manual?'cheats.weather.':'menu.scene.effect.')+mode);
+       const option=button({displayText:label,id,flags:0},{key:keys[1],allowed:(!manual||policy.allowed(manualKey))&&!group.disabled?.(mode)});
+       sceneMark(option,group.selected===mode,'menuitemradio');
+       option.addEventListener('click',()=>{
+        if(option.disabled||!allowed()||(manual&&!policy.allowed(manualKey)))return;
+        const live=current(),target=manual?live?.manual:live;
+        close();anchor.focus();
+        if(target?.choices.includes(mode)&&!target.disabled?.(mode))target.select(mode);
+       });
+       side.appendChild(option);
+      }
      }
+     addChoices(row,false);
+     if(row.manual&&!policy.hidden(manualKey)){separator(side);addChoices(row.manual,true);}
      side.addEventListener('keydown',event=>{
       if(event.key==='ArrowLeft'||event.key==='Escape'){event.preventDefault();hideSide();item.focus();}
       if(event.key==='ArrowUp'||event.key==='ArrowDown'){
        event.preventDefault();
-       const buttons=Array.from(side.children),step=event.key==='ArrowUp'?-1:1;
+       const buttons=Array.from(side.children).filter(b=>b.type==='button'&&!b.disabled),step=event.key==='ArrowUp'?-1:1;
        buttons[(buttons.indexOf(event.target)+buttons.length+step)%buttons.length].focus();
       }
      });

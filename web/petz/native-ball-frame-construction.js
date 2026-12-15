@@ -76,11 +76,20 @@ const call = (world, name, ...args) => {
   return result;
 };
 
+// A presentation frame holds its Cartesian storage as a direct property.
+// Only inspect frames created here so a foreign receiver never sees a
+// speculative descriptor lookup before the checked depth comparisons.
+const frames = new WeakSet();
+export function nativeBallFramePoints(frame) {
+  return frames.has(frame) ? Object.getOwnPropertyDescriptor(frame, 'field544')?.value : undefined;
+}
+
 export function createNativeBallFrameStorage(bytes) {
   if (!(bytes instanceof Uint8Array) || bytes.length < 0x550 || bytes.byteOffset % 4) {
     fail("aligned explicit frame bytes covering [0,550)");
   }
   const frame = createNativeCartesianPoseFrame(bytes);
+  frames.add(frame);
   frame.field144 = new Int16Array(bytes.buffer, bytes.byteOffset + 0x144, 512);
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   for (const offset of [0x548, 0x54c]) {

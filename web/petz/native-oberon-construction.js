@@ -1,5 +1,5 @@
 import { createNativeReferenceLink } from './native-reference-link.js';
-import { nativeRuntimeMemoryFor, nativeRuntimeByteDataView } from '../shared/native-runtime-memory.js';
+import { nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeRuntimePointerGetter } from '../shared/native-runtime-memory.js';
 
 // Static initializer4cc7f0, constructor4cc820, destructor4cc9b0, and reached
 // vector/ref helpers. The caller supplies the actual0x64-byte static backing;
@@ -32,7 +32,7 @@ const roots = new WeakMap(), arrays = new WeakMap();
 function referenceStorage(memory, backing, target = {}) {
   Object.defineProperty(target, 'backing', { value: backing });
   for (const offset of [0, 4, 8, 12]) Object.defineProperty(target, key(offset), {
-    enumerable: true, get: () => memory.readPointer(backing, offset),
+    enumerable: true, get: nativeRuntimePointerGetter(memory, backing, offset),
     set: value => memory.writePointer(backing, offset, value),
   });
   memory.bindView(target, memory.owner(backing));
@@ -66,7 +66,7 @@ export function createNativeOberonStorage(memory, allocation) {
     enumerable: true, value: referenceStorage(memory, backing.subarray(offset, offset + 16)),
   });
   for (const offset of [0, 0x34, 0x40, 0x4c, 0x58]) Object.defineProperty(manager, key(offset), {
-    enumerable: true, get: () => memory.readPointer(backing, offset),
+    enumerable: true, get: nativeRuntimePointerGetter(memory, backing, offset),
     set: value => memory.writePointer(backing, offset, value),
   });
   // When memory is the heap that owns backing, nativeRuntimeByteDataView(backing)

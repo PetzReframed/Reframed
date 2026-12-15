@@ -296,6 +296,39 @@ test("actual raw Oberon owns utility registry and scene references through admis
   for (const a of actors) assert.ok(f.live.has(f.heap.owner(a)), "manager does not delete registered actor owners");
 });
 
+test("ordinal snapshots keep nested order across vector growth and honor custom pointer arrays", () => {
+  const f = fixture(true), host = f.scene(false, 0, true);
+  f.world.notifyNativeSceneMembership = () => {};
+  const top = Array.from({length: 24}, () => f.actor());
+  const children = Array.from({length: 20}, () => f.actor());
+  for (const actor of top) f.api.add(host, actor, -1);
+  const parent = top[18], nested = parent.execution.field3430;
+  nested.flag8 = 1;
+  for (const actor of children) f.api.add(nested, actor, -1);
+  parent.execution.flag1c8 = 1;
+  f.manager.field4.fieldc = host;
+  const expected = [...top.slice(0,18), ...children, ...top.slice(19)];
+  const before = f.heap.diagnostics().heapAllocations;
+  function check() {
+    for (const actor of [...top, ...children]) actor.execution.field3b94 = -1;
+    f.api.collectOrdinals(f.manager);
+    assert.equal(parent.execution.field3b94, -1);
+    expected.forEach((actor, i) => assert.equal(actor.execution.field3b94, i));
+    assert.equal(f.heap.diagnostics().heapAllocations, before);
+  }
+  check();
+  const words = f.heap.pointerWords, seen = [];
+  f.heap.pointerWords = raw => new Proxy(words(raw), {
+    set(target, key, value) {
+      if (value === expected.at(-1)) seen.push(Number(key));
+      return Reflect.set(target, key, value);
+    },
+  });
+  try { check(); } finally { f.heap.pointerWords = words; }
+  const last = expected.length - 1;
+  assert.deepEqual(seen, [last, last]);
+});
+
 test("ordering descends through active child Hosts even when the parent is screened out", () => {
   const f = fixture(), host = f.scene(), a = f.actor(), b = f.actor(), c = f.actor();
   f.api.add(host, a, -1); f.api.add(host, c, -1);

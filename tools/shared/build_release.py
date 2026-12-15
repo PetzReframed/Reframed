@@ -104,7 +104,7 @@ def accessor_table(names: list[tuple[str, int, bool]]) -> str:
                    'if(pointerMember(s.pointers,absolute))return readPointerSlot(s,absolute);'
                    'return kind===UNSIGNED?s.data.getUint32(absolute,true):s.data.getInt32(absolute,true);')
             put = (head + 'if(kind===BYTE)s.data.setUint8(absolute,value);else if(kind===WORD)s.data.setInt16(absolute,value,true);'
-                   'else if(value===null||typeof value==="object"||pointerMember(s.pointers,absolute)){s.pointers.add(absolute);s.memory.writePointer(s.backing,absolute,value);}'
+                   'else if(value===null||typeof value==="object"||pointerMember(s.pointers,absolute))writePointerSlot(s,absolute,value);'
                    'else s.data.setInt32(absolute,value,true);')
         rows.append(f'["{name}",{{relative:{relative},flag:{f},get(){{{get}}},set(value){{{put}}}}}]')
     return ("// Release build: one accessor literal per canonical field name (tools/shared/build_release.py).\n"
@@ -160,7 +160,7 @@ const fieldAccessor = (property, relative) => ({ configurable: true, enumerable:
     const absolute = s.offset + relative;
     if (kind === BYTE) s.data.setUint8(absolute, value);
     else if (kind === WORD) s.data.setInt16(absolute, value, true);
-    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) { s.pointers.add(absolute); s.memory.writePointer(s.backing, absolute, value); }
+    else if (value === null || typeof value === "object" || pointerMember(s.pointers, absolute)) writePointerSlot(s, absolute, value);
     else s.data.setInt32(absolute, value, true);
   },
 });

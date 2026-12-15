@@ -10,6 +10,48 @@ import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memor
 import * as NEW from '../../web/petz/native-actor-storage.js';
 import * as OLD from './native-actor-storage-eleventh-reference.js';
 
+test('scalar batches respect late pointer checks and slot changes on an interior record', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const raw = heap.hostServices.allocateNativePetConstruction(128);
+  const views = NEW.createNativeHeapRecordViews(heap, raw), record = views.record(64, 16);
+  const store = () => NEW.tryWriteNativeHeapRecordScalars(record, ['field0', 'fieldc'], [37, 41]);
+  const slots = views.pointers;
+  slots.add(4); slots.add(76);
+  assert.equal(store(), false);
+  slots.delete(76);
+  const seen = [];
+  slots.has = function (offset) { assert.equal(this, slots); seen.push(offset); return offset === 76; };
+  assert.equal(store(), false);
+  assert.deepEqual(seen, [64, 76]);
+  assert.equal(raw[64], 0);
+  delete slots.has;
+  assert.equal(store(), true);
+  assert.equal(record.fieldc, 41);
+});
+
+test('repeated Fudger stores preserve padding and recheck overrides, pointers and lifetime', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n).fill(0xcd) });
+  const raw = heap.hostServices.allocateNativePetConstruction(0x3c6c);
+  const actor = NEW.createNativeActorStorage(heap, raw);
+  const [first, second, shadowed, promoted, freed] = Object.values(actor.fudgers);
+  const store = NEW.createNativeFudgerInitializer([[0, 123], [4, 0x103], [8, -7], [0x34, 1], [0xb4, 12345]]);
+  assert.equal(store(first), true);
+  assert.equal(store(second), true);
+  assert.deepEqual(raw.slice(0x298, 0x350), raw.slice(0x1e0, 0x298));
+  assert.deepEqual([...raw.slice(0x29c, 0x2a0)], [3, 0xcd, 0xcd, 0xcd]);
+  assert.equal(second.field8, -7);
+  assert.equal(second.fieldb4, 12345);
+  Object.defineProperty(shadowed, 'fieldb4', { get: () => assert.fail('unexpected read') });
+  const pointer = promoted.field8 = {};
+  const before = raw.slice();
+  assert.equal(store(shadowed), false);
+  assert.equal(store(promoted), false);
+  assert.equal(promoted.field8, pointer);
+  assert.deepEqual(raw, before);
+  heap.hostServices.freeNativePetConstruction(raw);
+  assert.throws(() => store(freed), /freed/);
+});
+
 function rng(seed) { return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const hash = bytes => { let h = 2166136261; for (let i = 0; i < bytes.length; i++) h = Math.imul(h ^ bytes[i], 16777619); return h >>> 0; };
 function run(S, seed) {

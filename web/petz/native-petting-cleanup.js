@@ -274,15 +274,6 @@ export function clearNativePettingFuzz(actor) {
   }
 }
 
-// PlanToken assignment copies these DWORDs on either side of the three flag bytes.
-// The two vector components at +98/+94 and +a8/+a4 are copied in this order.
-const planPrefixFields = ["field28","field2c","field30","field34","field38","field3c","field40","field44",
-  "field48","field4c","field50","field54","field58","field5c","field60","field64","field68"];
-const planFlagFields = ["flag6c","flag6d","flag6e"];
-const planTailFields = ["field70","field74","field78","field7c","field80","field84","field88","field8c",
-  "field90","field98","field94","field9c","fielda0","fielda8","fielda4","fieldac","fieldb0","fieldb4",
-  "fieldb8","fieldbc","fielde0"];
-
 export function createNativePettingCleanup(actor, world) {
   const fail = name => { throw new Error(`Native petting cleanup requires ${name}.`); };
   const object = (value, name) => {
@@ -345,20 +336,59 @@ export function createNativePettingCleanup(actor, world) {
   const read = (record, field) => signed(record[field], field);
   const ref = (token, field) => object(token[field], field);
   const assign = (token, field, value) => links.assign(ref(token, field), value);
-  const copy = (destination, source, fields) => {
-    for (const field of fields) destination[field] = word(source[field], field);
-  };
 
   function clearPettingFuzz() {
     if (world?.clearPettingFuzz !== undefined) { call("clearPettingFuzz"); return; }
     clearNativePettingFuzz(actor);
   }
 
+  // Each named access has a stable field offset. A computed key here dispatches
+  // through dozens of different record accessors on every goal shift.
+  // PlanToken assignment copies these DWORDs on either side of the three flag bytes.
+  // The two vector components at +98/+94 and +a8/+a4 are copied in this order.
   function copyPlan(destination, source) {
     interaction.copy(destination, source);
-    copy(destination, source, planPrefixFields);
-    for (const field of planFlagFields) destination[field] = byte(source[field], field);
-    copy(destination, source, planTailFields);
+    destination.field28 = word(source.field28, "field28");
+    destination.field2c = word(source.field2c, "field2c");
+    destination.field30 = word(source.field30, "field30");
+    destination.field34 = word(source.field34, "field34");
+    destination.field38 = word(source.field38, "field38");
+    destination.field3c = word(source.field3c, "field3c");
+    destination.field40 = word(source.field40, "field40");
+    destination.field44 = word(source.field44, "field44");
+    destination.field48 = word(source.field48, "field48");
+    destination.field4c = word(source.field4c, "field4c");
+    destination.field50 = word(source.field50, "field50");
+    destination.field54 = word(source.field54, "field54");
+    destination.field58 = word(source.field58, "field58");
+    destination.field5c = word(source.field5c, "field5c");
+    destination.field60 = word(source.field60, "field60");
+    destination.field64 = word(source.field64, "field64");
+    destination.field68 = word(source.field68, "field68");
+    destination.flag6c = byte(source.flag6c, "flag6c");
+    destination.flag6d = byte(source.flag6d, "flag6d");
+    destination.flag6e = byte(source.flag6e, "flag6e");
+    destination.field70 = word(source.field70, "field70");
+    destination.field74 = word(source.field74, "field74");
+    destination.field78 = word(source.field78, "field78");
+    destination.field7c = word(source.field7c, "field7c");
+    destination.field80 = word(source.field80, "field80");
+    destination.field84 = word(source.field84, "field84");
+    destination.field88 = word(source.field88, "field88");
+    destination.field8c = word(source.field8c, "field8c");
+    destination.field90 = word(source.field90, "field90");
+    destination.field98 = word(source.field98, "field98");
+    destination.field94 = word(source.field94, "field94");
+    destination.field9c = word(source.field9c, "field9c");
+    destination.fielda0 = word(source.fielda0, "fielda0");
+    destination.fielda8 = word(source.fielda8, "fielda8");
+    destination.fielda4 = word(source.fielda4, "fielda4");
+    destination.fieldac = word(source.fieldac, "fieldac");
+    destination.fieldb0 = word(source.fieldb0, "fieldb0");
+    destination.fieldb4 = word(source.fieldb4, "fieldb4");
+    destination.fieldb8 = word(source.fieldb8, "fieldb8");
+    destination.fieldbc = word(source.fieldbc, "fieldbc");
+    destination.fielde0 = word(source.fielde0, "fielde0");
     assign(destination, "fielde4", ref(source, "fielde4").fieldc);
   }
 
@@ -369,7 +399,12 @@ export function createNativePettingCleanup(actor, world) {
 
   function copyGoalToken(destination, source) {
     interaction.copy(destination, source);
-    copy(destination, source, ["field28", "field2c", "field30", "field34", "field38", "field3c"]);
+    destination.field28 = word(source.field28, "field28");
+    destination.field2c = word(source.field2c, "field2c");
+    destination.field30 = word(source.field30, "field30");
+    destination.field34 = word(source.field34, "field34");
+    destination.field38 = word(source.field38, "field38");
+    destination.field3c = word(source.field3c, "field3c");
     copyPlan(plan(destination), plan(source));
     destination.field134 = word(source.field134, "field134");
     destination.flag138 = byte(source.flag138, "flag138");

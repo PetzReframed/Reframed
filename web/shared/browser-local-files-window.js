@@ -201,7 +201,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   }):null;
   if(tree)toolbar.append(createButton,moveButton);
   const folderButtons=folderActions.map(action=>{
-   const control=button(action.label,()=>action.open(control,{add,run,alive,node}),()=>p.folder===action.folder&&(!action.allowed||action.allowed()));
+   const control=button(action.label,()=>action.open(control,{add,run,alive,node,entry:chosen()}),()=>available()&&p.folder===action.folder&&(!action.allowed||action.allowed(chosen())));
    toolbar.append(control);return control;
   });
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
@@ -450,7 +450,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
      };
      if(set){
       try{await hooks.addDirectory(set,members,conflicts);}
-      catch(reason){refusedLine(set,reason);}
+      catch(reason){refusedLine(reason?.member?set+'/'+reason.member:set,reason);}
       index+=members.length;
       continue;
      }

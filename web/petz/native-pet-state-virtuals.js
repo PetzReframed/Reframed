@@ -10,7 +10,7 @@ import { isNativeBreedVtable, getNativeBreedVtableEvidence } from './native-bree
 import { NATIVE_UTILITY_SPRITE_VTABLES } from './native-pet-utility-sprites.js';
 import { createNativeFudgerSetup } from './native-fudger-setup.js';
 import { createNativeFudgerControls } from './native-fudger-controls.js';
-import { createNativePettingContact } from './native-petting-contact.js';
+import { nativePettingModelBall } from './native-petting-contact.js';
 import { createNativePetEmotions } from './native-pet-emotions.js';
 import { createNativeFrameUpdate } from './native-frame-update.js';
 import { createNativeAlpoDrawPoint } from './native-alpo-draw-point.js';
@@ -54,7 +54,7 @@ export function createNativePetStateVirtuals(world) {
       }
       case 0x3a0: return createNativeScriptSpriteAttachment(world).invoke(owner,table,slot,...args);
       case 0x100: return s.field32fc; //420d10
-      case 0xe8: return createNativePettingContact(owner, world).getModelBall(args[0]);
+      case 0xe8: return nativePettingModelBall(owner, world, args[0]);
       case 0x2e8: return createNativePetEmotions(owner, world).getEmotionLevel(owner, args[0]);
       case 0x3b4: { //4b72c0: four Reset calls, then distinct ordered AimTarget stores
         const setup = createNativeFudgerSetup(owner, world), controls = createNativeFudgerControls(owner, world);

@@ -8,7 +8,7 @@ Find the tests for a Petz 5 feature, what they exercised and where their coverag
 | --- | --- |
 | [Adoption and pet file checks](adoption-and-pet-files.md) | Adoption, pet storage and autosave, legacy and foreign pet files, breed files, rehoming, neglect protection and the Lost and Found board. |
 | [Breeding and family checks](breeding-and-family.md) | Mating, pregnancy, birth, the Nursery, offspring appearance and family storage. |
-| [Cheat Options checks](cheats.md) | The Cheat Options window and each cheat: neglect, weather and lighting, hosts and room items. |
+| [Cheat Options checks](cheats.md) | Cheat Options, hosts, room items and the Scene weather and lighting controls. |
 | [Earlier-game toy checks](earlier-game-toys.md) | Acceptance checks of the toys restored from earlier games, including the Christmas family. |
 | [Goal, plan and state checks](goals-plans-and-states.md) | Component and page checks of individual goals, plans and pet states. |
 | [Interface control checks](interface-controls.md) | Popup Escape, Case name search, the closet wheel, the trackbar wheel, Select Skinz, window sizes and keyboard shortcuts. |

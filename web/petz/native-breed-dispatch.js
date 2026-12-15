@@ -121,6 +121,9 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
   // Building the frame update virtuals reads and changes nothing; each call
   // reads world itself, so one instance serves every call.
   const frameUpdates = createNativeFrameUpdateVirtuals(world);
+  // Gaze callers can retain a live rectangle. Share the dispatcher but
+  // give each request its own view of the captured execution record.
+  const gazePoints = createNativeFramePointVirtuals(world, false);
   // Goal and plan invocations keep their actor and token in each call's own
   // frame. The shared dispatcher retains only this adapter's live world.
   let goalDispatcher;
@@ -175,7 +178,7 @@ export async function createNativeBreedStartupDispatch(moduleOwner, moduleBytes,
         get right() { return actor.execution.field148; }, set right(value) { actor.execution.field148 = signed(value); },
         get bottom() { return actor.execution.field14c; }, set bottom(value) { actor.execution.field14c = signed(value); } };
     }),
-    getGazeDrawRect: sharedBody(actor => createNativeFramePointVirtuals(world).invoke(actor, actor.execution.field0, 0x28)),
+    getGazeDrawRect: sharedBody(actor => gazePoints.invoke(actor, actor.execution.field0, 0x28)),
     saveStackPlaybackReference: sharedBody((actor, flag) => createNativeFrameReference(actor, world).advanceToNextBallState((Number(flag) & 255) !== 0)),
     stepStackCommands: sharedBody((actor, context) => stepNativeStackCommands(actor, world, context)),
     stepSecondaryStackCommands: sharedBody((actor, context) => createNativeSecondaryPlayback(actor, world).stepCommands(context)),

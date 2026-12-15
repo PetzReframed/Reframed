@@ -21,8 +21,8 @@ import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
-import {nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
-import {nativeHeapRecordHasDirectFields,isNativeBaseActor} from './native-actor-storage.js';
+import {nativeActorCollector,nativeRuntimeMemoryFor,nativeRuntimePointerSlots,nativeByteDataView,tryClearNativePointerTail,tryCopyNativeActorTail} from '../shared/native-runtime-memory.js';
+import {nativeHeapRecordHasDirectFields,isNativeBaseActor,isNativeDirectCandidate} from './native-actor-storage.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {isNativeKitchenCabinetTable} from './native-kitchen-cabinet.js';
 
@@ -37,7 +37,8 @@ export const NATIVE_CHARACTER_SCENE_PREDICATE=Object.freeze({address:0x5b1538});
 // classification read. Actor table and unavailable-byte loads remain live.
 const actorTableClasses=new WeakMap();
 const PET_TABLES=new Set([0x5b7e28,0x5b88c0,0x5b92d8]),UTILITY_TABLES=new Set([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8]);
-const BATCH_SIZE=16;
+// Filling an empty result needs only the copy. Reserve also clears slots.
+const BATCH_SIZE=16,RESULT_BATCH_SIZE=9;
 const VECTOR_COUNT_FIELDS=Object.freeze(['field4','field8']),VECTOR_STORAGE=Object.freeze(['field0']);
 const SCENE_FIELDS=Object.freeze(['field110','field114']),FILTER_FIELDS=Object.freeze(['field0','fieldc']);
 // The four predicate tables 5a76e0 itself answers (pet, kind, character, basket).
@@ -46,8 +47,8 @@ export function createNativeSceneCandidateQuery(world){
  // Port bookkeeping (speed pass): foreign counts the calls this query makes
  // into other code (world services, the basket class query, a skip that is
  // not the parked or collisionless test, a caller getter of a scene that is
- // not a direct heap record) and its own appends. While it is unchanged only heap record, slot,
- // table and dormancy-state reads have run, so a walk reuses what it last
+ // not a direct heap record) and observable appends. While it is unchanged only heap record, slot,
+ // table and dormancy-state reads and private result writes have run. A walk reuses what it last
  // read of the scene's +110/+114 and the filter's +0/+c (and world's
  // dormancy): each original reload would return those same values.
  let foreign=0;
@@ -58,7 +59,7 @@ export function createNativeSceneCandidateQuery(world){
  // validates the live owner, alignment and exact view bounds on every access.
  // An in-range slot of a live base allocation reads through its pointer slots.
  const at=(raw,index)=>{const slots=nativeRuntimePointerSlots(raw);if(slots&&Number.isInteger(index)&&index>=0&&index<slots.count)return slots.read(index*4);const heap=nativeRuntimeMemoryFor(raw);return heap?heap.readPointer(raw,index*4):raw[index];};
- const put=(raw,index,value)=>{const slots=nativeRuntimePointerSlots(raw);if(slots&&Number.isInteger(index)&&index>=0&&index<slots.count){slots.memory.writePointer(raw,index*4,value);return;}const heap=nativeRuntimeMemoryFor(raw);if(heap)heap.writePointer(raw,index*4,value);else raw[index]=value;};
+ const put=(raw,index,value)=>{const slots=nativeRuntimePointerSlots(raw);if(slots&&Number.isInteger(index)&&index>=0&&index<slots.count){slots.write(index*4,value);return;}const heap=nativeRuntimeMemoryFor(raw);if(heap)heap.writePointer(raw,index*4,value);else raw[index]=value;};
  function allocate(size){const raw=call('allocateNativePetConstruction',Math.max(size>>>0,1));if(!nil(raw)){nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;}
   const s=call('getRawMemoryErrorState');s.parameter=String(size|0);s.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native scene candidate allocation failed.'),{nativeCode:s.code,parameter:s.parameter});}
  function reserve(vector,capacity){
@@ -144,7 +145,7 @@ export function createNativeSceneCandidateQuery(world){
  //A walk of a direct heap-record scene reads +114 at each loop test and +110
  //(with its pointer slots) at each child read as the original does, but
  //only the first read after foreign changes goes through the accessors.
- function walk(scene,vector,filter,flags,skip){
+ function walk(scene,vector,filter,flags,skip,privateResult=false){
   if(flags&16){flags^=16;vector.field4=0;}
   const before=signed(vector.field4),sceneCount=signed(scene.field114);
   if(sceneCount===0)return 0;
@@ -165,6 +166,7 @@ export function createNativeSceneCandidateQuery(world){
   // state and the particle's bytes, like predicate's particle test.
   const dormancy=typeof skip==="function"?world.nativeWeatherDormancy:undefined,parkedSkip=dormancy!==undefined&&dormancy!==null&&(skip===dormancy.parked||skip===dormancy.collisionless);
   const direct=nativeHeapRecordHasDirectFields(scene,SCENE_FIELDS);
+  let collect,collectMark=-1;
   let count=0,countMark=-1,source=null,slots=null,sourceMark=-1;
   for(let i=single<0?0:single;;i++){
    if(countMark!==foreign){count=signed(scene.field114);if(direct)countMark=foreign;else foreign++;}
@@ -174,7 +176,22 @@ export function createNativeSceneCandidateQuery(world){
    if(typeof skip==="function"&&single<0&&!retainNull){if(!parkedSkip)foreign++;if(skip(child))continue;}
    const found=predicate(filter,child,true);
    if(retainNull)append(vector,found);
-   else if(!nil(found)){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}append(vector,source,i);}
+   else if(!nil(found)){
+    // Only the private compact result has no visible intermediate count or
+    // cleared slot. A callback invalidates the vector and scene checks.
+    if(privateResult&&direct&&!recursive&&read===foreign&&filterMark===foreign&&filterFor===filter&&
+       vector.field4>0&&vector.field4<count&&i<count&&vector.field8>=count){
+     if(collectMark!==foreign){
+      collect=nativeActorCollector(vector.field0,source,count,scene,filter,isNativeDirectCandidate);
+      collectMark=foreign;
+     }
+     if(collect&&collect(i,vector.field4,child)){
+      vector.field4++;filterMode=null;filterDormancy=UNREAD;continue;
+     }
+    }
+    if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}
+    append(vector,source,i);
+   }
    if(recursive){let current=child;if(!direct||read!==foreign){if(sourceMark!==foreign){source=scene.field110;slots=nativeRuntimePointerSlots(source);if(direct)sourceMark=foreign;else foreign++;}current=slots!==null&&i<slots.count?slots.read(i*4):at(source,i);}
     const nested=current.execution.field3430;if(nested.flag8)walk(nested,vector,filter,flags,skip);}
    if(single>=0)break;
@@ -186,10 +203,10 @@ export function createNativeSceneCandidateQuery(world){
   if(flags&16){flags^=16;output.field4=0;}const before=signed(output.field4);
   let result;
   try{
-   enumerate(scene,temporary,filter,flags,skip);
+   foreign++;callback=UNREAD;walk(scene,temporary,filter,flags,skip,true);
    if(temporary.field4!==0){const capacity=Math.max((output.field4*2)|0,(output.field4+temporary.field4)|0);if(capacity>output.field8)reserve(output,capacity);
     let first=0;
-    if(temporary.field4>=BATCH_SIZE&&before===0){
+    if(temporary.field4>=RESULT_BATCH_SIZE&&before===0){
      append(output,at(temporary.field0,0));first=1;
      // A direct, empty result has no observers between these appends.
      if(nativeHeapRecordHasDirectFields(output,VECTOR_COUNT_FIELDS,true)&&nativeHeapRecordHasDirectFields(output,VECTOR_STORAGE)&&

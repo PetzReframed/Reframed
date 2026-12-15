@@ -20,7 +20,8 @@ const between = (s, from, to) => { const a = s.indexOf(from), b = s.indexOf(to, 
 function rasterOf(url) {
   const s = readFileSync(new URL(url, import.meta.url), 'utf8');
   const body = between(s, 'function checked(prefix', 'const DRAWING=') + between(s, 'const intact=', 'const fits=') + between(s, 'const recordSpan=', '\n')
-    + '\nconst CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];\n' + between(s, "const SCAN=checked('Native line scanlines'", "// The coordinator's attached resource") + '\nreturn raster;';
+    + (s.includes('const FRAME=') ? between(s, 'const FRAME=', '\n') : '')
+    + '\nconst CX=[0,8,0x10,0x18],CY=[4,0xc,0x14,0x1c];\n' + between(s, "const SCAN=checked('Native line scanlines'", 'const resourceAt=').replace(/^export function /gm, 'function ') + '\nreturn raster;';
   return new Function('nativeRuntimeSpan', 'nativeRuntimeMemoryFor', 'nativeRuntimeByteDataView', 'nativeByteDataView', 'nativePlainHeapRecord', 'spanInt', 'spanPointer', 'createNativeLineScanlines', body)(
     nativeRuntimeSpan, nativeRuntimeMemoryFor, nativeRuntimeByteDataView, nativeByteDataView, nativePlainHeapRecord, spanInt, spanPointer, createNativeLineScanlines);
 }

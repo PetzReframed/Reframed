@@ -73,7 +73,7 @@ export function createBrowserFrameProducer({canvasFor,snapshot,sendPoses,sendPos
      if(expired)for(const pet of expired)poseWorker.post({k:'forget',pet});
      return true;
     },
-    capture:(actor,ballz,destination)=>source?.capture(actor,ballz,destination)??null,
+    capture:(actor,ballz,destination,state)=>source?.capture(actor,ballz,destination,state)??null,
     recordLocks:()=>source?.recordLocks()??(()=>{}),
     drawn(actor,previous,current,reusableCoordinates,privateActor){
      const activeSource=source;if(!activeSource)return;

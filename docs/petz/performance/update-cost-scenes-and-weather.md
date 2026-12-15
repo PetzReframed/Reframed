@@ -373,6 +373,28 @@ results, failures, callback and getter logs and every allocation's bytes match. 
 former modules swapped in): identical per-update frame hashes, RNG draws and live-actor state in the Snow Scene and
 Back Yard with Fast weather on and in the Back Yard with it off.
 
+### Snapshot copies during scene changes
+
+Adding or removing actors such as footprints can trigger a complete
+renumbering of the scene. [Scene membership](../../../web/petz/native-scene-membership.js)
+uses the same validated pointer copy as the candidate query for lists of
+at least 16 entries. It applies when growing the vector and when copying
+the completed snapshot into the empty result. The first slot uses ordinary
+operations. Unknown or temporary pointers and custom accessors keep the
+individual operations. Traversal still visits nested hosts of unavailable
+parents. The [ordering checks](../../../tests/petz/native-scene-membership.test.mjs)
+also check that the temporary allocations are freed.
+
+Run `node tests/petz/benchmark-native-scene-ordinals.mjs <baseline-commit>`
+with and without `--reverse` to compare both starting orders.
+A comparison with a nested host containing 16 actors used eight timed
+rounds per order. Total thread CPU time for 80 actors over 2,800 walks
+fell from 765 to 579 ms and from 579 to 453 ms in the opposite order.
+At 38 and 140 actors the reductions ranged from 18% to 31%. With plain
+objects instead of heap actors, the fallback took 454 versus 406 ms in
+one order and 437 versus 438 ms in the other. These measurements cover
+collecting ordinals alone.
+
 ### Predicate lookups, scene order and the ordinal walk
 
 Scene ordering accounted for about 1.6 ms per update in the scene-walk profile. The direct native
@@ -444,8 +466,9 @@ browser sessions above (GoalManager is bursty).
 ### Collecting pets in crowded rooms
 
 Social awareness collects an ordered list of pets before checking their positions.
-For lists of at least 16 entries, the [scene query](../../../web/petz/native-scene-candidate-query.js)
-can batch the pointer copies when growing the list or filling an empty result.
+The [scene query](../../../web/petz/native-scene-candidate-query.js) can batch
+pointer copies into an empty result from nine entries. Growing the list also needs
+a clearing pass and keeps its threshold of 16.
 The first slot follows the normal path. The heap checks the remaining slots for
 live base pointers or nulls before copying any of them. Replaced readers, temporary
 references and unsupported layouts keep the individual operations. The predicate
@@ -458,6 +481,20 @@ alternating rounds fell from 185 to 142 microseconds per lookup at 50 pets and
 from 312 to 250 at 80. Small lists showed variable timings. This measures list
 collection and release only. It leaves out behavior selection, drawing and the rest
 of the frame, so it cannot establish a room's sustained tick rate.
+
+Add `--thread-cpu` to `--collect` on a Node version with `process.threadCpuUsage`
+to measure eight longer alternating rounds around the two thresholds. In one
+run the mean CPU time per lookup fell from 47.0 to 43.2 microseconds at 12 pets
+and from 56.8 to 48.6 at 15. Unchanged controls varied by up to 8% in that run.
+The 12, 14 and 15 pet cases also improved in a separate run.
+
+A further comparison lowered the result threshold from 12 to nine. Nine,
+ten and eleven pets each used less thread CPU in both starting orders.
+Across four ten-pet comparisons of eight rounds with 4,091 lookups per
+round, total thread CPU time fell from 6,312 to 5,517 ms. The reduction
+ranged from 7% to 20% per comparison. The [order checks](../../../tests/petz/native-scene-candidate-query.test.mjs)
+cover both sides of the new threshold, retained gaps and appending to
+a populated result.
 
 A social scan can read the same slot again after another pet reacts. The
 [heap](../../../web/shared/native-runtime-memory.js) checks the current

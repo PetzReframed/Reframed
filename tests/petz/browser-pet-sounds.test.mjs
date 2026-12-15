@@ -6,6 +6,7 @@ import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-fil
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey} from '../../web/petz/browser-local-files-store.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
+import {createNativeSoundStartup} from '../../web/petz/native-sound-startup.js';
 import {createNativeSoundList} from '../../web/petz/native-sound-list.js';
 import {createNativeSoundNames} from '../../web/petz/native-sound-names.js';
 import {importGroups} from '../../web/shared/browser-file-import.js';
@@ -64,15 +65,16 @@ test('a legacy pet pack stages textures, loads its named list and uses the origi
  }
  assert.equal(state.field1c,2);
  const names=createNativeSoundNames(actor,world);
+ assert.deepEqual(sounds.resolve(actor,'',1).bytes,clips[0].bytes,'the named folder can arrive after the pet');
  assert.equal(sounds.resolve(actor,names.getSoundName(0).value,0),null);
  const call=names.getSoundName(1).value;
  assert.deepEqual(sounds.resolve(actor,call,1).bytes,clips[0].bytes);
  state.field4b64.field1414.field3240=null;
  assert.equal(sounds.resolve(actor,call,1),null);
  const bad=new File([body.replace('custom\\','..\\')],list.name);
- await assert.rejects(prepareBrowserPetSoundFolder(set.set,[bad,recording('call.wav')]),{code:'wave-damaged'});
+ await assert.rejects(prepareBrowserPetSoundFolder(set.set,[bad,recording('call.wav')]),{code:'sound-list',member:list.name});
  pack.bytes[12]=0;
- assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'wave-damaged'});
+ assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'sound-list'});
 });
 
 test('an older WAV-only folder restores a pet voice from the matching stock sound list',async()=>{
@@ -117,6 +119,57 @@ test('sound folders decode mono game ADPCM and still store canonical PCM',async(
  }
 });
 
+test('sound folders accept larger PCM clips and report the specific refused file or list',async()=>{
+ const {wav}=await import('./local-files-fixture.mjs');
+ const bytes=wav({seconds:8,rate:44100,channels:2,bits:16,extra:true});
+ const file=new File([bytes],'call (1).wav');
+ const root='Sounds root path=ptzfiles\\dog';
+ const list=new File(['\uFEFF'+root+' \r\nvoice\\call (1).wav \r\n\0'],'voicesnd.txt');
+ const pack=await prepareBrowserPetSoundFolder('voice',[file,list]);
+ const clips=readBrowserPetSoundFolder(pack.bytes);
+ assert.equal(clips[0].bytes.length,44+8*44100*4);
+ assert.deepEqual(clips.list.rows,['voice\\call (1).wav']);
+ assert.deepEqual(clips.list.body,new Uint8Array(await list.arrayBuffer()));
+ const load=bad=>prepareBrowserPetSoundFolder('voice',[file,bad]);
+ await assert.rejects(load(new File([root+'\n..\\other.wav\n'],'voicesnd.txt')),{code:'sound-list',member:'voicesnd.txt'});
+ await assert.rejects(load(new File(['bad'],'other.wav')),{code:'wave-damaged',member:'other.wav'});
+ await assert.rejects(load({name:'long.wav',size:BROWSER_PET_SOUND_LIMITS.clipBytes+1}),{code:'sound-size',member:'long.wav'});
+});
+
+test('a sound library can load more than sixteen packs while each pack stays within the file limit',async()=>{
+ const {LOCAL_FILE_LIMITS}=await import('../../web/shared/browser-local-files-core.js');
+ assert.equal(BROWSER_PET_SOUND_LIMITS.packBytes,LOCAL_FILE_LIMITS.fileBytes);
+ assert.equal(BROWSER_PET_SOUND_LIMITS.totalBytes,128*1024*1024);
+ assert.equal(BROWSER_PET_SOUND_LIMITS.files,128);
+ const {actor}=await fixture(),key=browserHexActorKey(actor);
+ const folders=Array.from({length:17},(_,i)=>({id:'voice'+i,clips:[clip('call.wav',i)]}));
+ const sounds=createBrowserPetSounds({folders,pets:{[key]:folders.at(-1).id}});
+ assert.equal(sounds.resolve(actor,'call.wav').bytes[44],16);
+});
+
+test('a sixteen MiB recording survives backup validation and reaches the native mixer intact',async()=>{
+ const {wav}=await import('./local-files-fixture.mjs');
+ const limit=16*1024*1024,rate=44100;
+ const data=wav({seconds:(limit-44)/(rate*4),rate,channels:2,bits:16});
+ const pack=await prepareBrowserPetSoundFolder('voice',[new File([data],'call.wav')]);
+ const id=createHash('sha256').update(pack.bytes).digest('hex');
+ const [entry]=await browserLocalFileBackupEntries([{path:browserLocalFileBackupPath('sounds',pack.name),size:pack.bytes.length,id,ctime:1,mtime:2}],async()=>({bytes:pack.bytes}));
+ const clips=readBrowserPetSoundFolder(new Uint8Array(await entry.blob.arrayBuffer()));
+ clips[0].sha256=createHash('sha256').update(clips[0].bytes).digest('hex');
+ const {actor,heap}=await fixture(),key=browserHexActorKey(actor);
+ const sounds=createBrowserPetSounds({folders:[{id:pack.name,clips}],pets:{[key]:pack.name}});
+ let samples;
+ const world={...heap.hostServices,nativePetSounds:sounds,getSoundShlGlobals:()=>({flag2b:0,flag2e:1}),
+  getSoundName:()=>({value:'call.wav'}),getNativeSoundPlaybackFxScratch:(_actor,n)=>new Uint8Array(n),getNativeSoundWaveStackBytes:n=>new Uint8Array(n),
+  playCachedSound:()=>[0,0,0,0,0],isSoundHandleValid:()=>false,
+  playNativeWaveMixer42f840(_mixer,out,wave){samples=heap.bytes(wave.field118).slice();return out;}
+ };
+ createNativeSoundPlayback(actor,world).play(Array(5),0,{field8:90,fieldc:0,field10:0,flag14:0},7);
+ assert.equal(samples.length,limit-44);
+ assert.equal(Buffer.compare(samples,data.subarray(44)),0);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
+
 test('packed WAV folders are checked at import and again on restore, including names and sample headers',async()=>{
  const pack=await prepareBrowserPetSoundFolder('Voices',[recording('call.WAV'),recording('purr.wav',2)]);
  assert.equal(pack.name,'Voices.pzsound');
@@ -143,6 +196,33 @@ async function fixture(){
  const sounds=createBrowserPetSounds({folders,pets:{[browserHexActorKey(actor)]:'personal'},breeds:{'catz/custom.cat':'breed'}});
  return {heap,actor,guid,sounds,folders};
 }
+test('a live Base Game voice restores playback after the external pet list failed to load',async()=>{
+ const {actor,heap}=await fixture(),key=browserHexActorKey(actor);
+ const container='Dogz/Chihuahua.dog',voice=clip('voice.wav',42);
+ const stock=browserOriginalPetSounds([{container,listName:'CHSND',list:'Sounds root path=ptzfiles\\dog\r\nch\\voice.wav\r\n',
+  clips:[{name:voice.name,sha256:voice.sha256,size:voice.bytes.length,read:()=>voice.bytes.slice()}]}]).banks;
+ const sounds=createBrowserPetSounds({stock}),played=[],globals={field662060:0};
+ Object.assign(actor.execution,{field4:null,field2c:new Uint8Array(260),field20:0,field24:0,field28:0});
+ const world={...heap.hostServices,nativePetSounds:sounds,getShlGlobals:()=>({flag2b:0,flag2e:1,field544:{}}),
+  getNativeSoundStartupGlobals:()=>({flag668d79:1}),getNativeSoundMixerGlobals:()=>globals,initializeNativeSoundMixer:()=>1,
+  updateInitGasGuage(){},loadNativeSoundListMemory:()=>6,deleteNativeSoundMixer:(_,mixer)=>heap.hostServices.freeNativePetConstruction(mixer),
+  getSoundName:()=>assert.fail('no external list'),getNativeSoundPlaybackFxScratch:(_actor,n)=>new Uint8Array(n),getNativeSoundWaveStackBytes:n=>new Uint8Array(n),
+  playCachedSound:()=>[0,0,0,0,0],isSoundHandleValid:()=>false,
+  playNativeWaveMixer42f840(_mixer,out,wave){played.push(heap.bytes(wave.field118)[0]);return out;}
+ };
+ assert.equal(createNativeSoundStartup(actor,world).load('\\ptzfiles\\dog\\custom\\customsnd.txt'),false);
+ assert.equal(actor.execution.flag18,0);
+ const api=createNativeSoundPlayback(actor,world);
+ const play=()=>api.play(Array(5),0,{field8:90,fieldc:0,field10:0,flag14:0},7);
+ play();assert.deepEqual(played,[]);
+ sounds.assign({pets:{[key]:'game:'+container},breeds:{}});
+ play();play();assert.deepEqual(played,[42,42]);
+ sounds.assign({pets:{},breeds:{}});play();assert.deepEqual(played,[42,42]);
+ sounds.assign({pets:{},breeds:{[actor.execution.field0.module.container]:'game:'+container}});
+ play();assert.deepEqual(played,[42,42,42]);assert.equal(globals.field662060,2);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
+
 test('an assigned action list maps a breed request to the imported WAV and falls back on missing rows',async()=>{
  const {actor,heap,folders}=await fixture();
  const list=new File(['Sounds root path=ptzfiles\\cat\r\ncustom\\missing.wav\r\ncustom\\voice.WAV\r\n'],'customsnd.txt');

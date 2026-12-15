@@ -1,3 +1,4 @@
+import { createCachedRawFrameStorage } from "/petz/native-raw-frame-storage.js";
 import { createNativeDynamicBallSizes } from "/petz/native-dynamic-ball-sizes.js";
 
 export default async function runNativeDynamicBallSizesTests(test, equal) {
@@ -71,6 +72,28 @@ export default async function runNativeDynamicBallSizesTests(test, equal) {
     const f = fixture(); delete f.raw.sizeChanges; delete f.node.field188;
     delete f.node.field9218; f.state = null; run(f);
     equal(f.radii, [10, 20, 30, 40, 777]);
+  });
+  await test("dynamic sizes: packed rows use the frame's own count and read the delta after the diameter", () => {
+    const f = fixture(), bytes = new Uint8Array(40).subarray(6);
+    const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    f.raw = createCachedRawFrameStorage(bytes, 1);
+    f.raw.sizeChangeCount = 2;
+    data.setInt16(26, 1, true);
+    data.setInt16(32, 10, true);
+    Object.defineProperty(f.node.field188, 1, { get() {
+      data.setInt16(28, -6, true);
+      return 40;
+    } });
+    run(f);
+    equal(f.radii, [15, 17, 30, 40, 777]);
+  });
+  await test("dynamic sizes: short packed trailers apply complete rows before the missing row fails", () => {
+    const f = fixture();
+    f.raw = createCachedRawFrameStorage(new Uint8Array(40).subarray(0, 30), 1);
+    f.raw.sizeChangeCount = 2;
+    f.raw.sizeChanges[0] = { ball: 1, delta: 10 };
+    throws(() => run(f), "sizeChanges[1]");
+    equal(f.radii, [10, 25, 30, 40, 777]);
   });
   await test("dynamic sizes: records overwrite, duplicate targets last-win, tail ignored", () => {
     const f = fixture();

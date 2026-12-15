@@ -3,7 +3,7 @@
 [Documentation](../../README.md) | [Testing](README.md)
 
 What is verified about the Cheat Options window and each cheat: the pet limit and litter size, needs and growth,
-pregnancy and sex, neglect, weather and lighting, hosts and room items. The window is described in
+pregnancy and sex, neglect, hosts and room items. This page also covers Scene weather and lighting. The window is described in
 [Options windows](../interface/options-windows.md).
 
 Node tests named `*-original.test.mjs` run on the imported assets with pets the fixture builds. Browser checks run
@@ -321,27 +321,24 @@ pet is in the roster again are covered by reading the code only. No Node test dr
 fixture (`tests/petz/native-built-pet-fixture.js`) can make the pets such a test
 needs.
 
-## Room weather and lighting cheats
+## Room weather and lighting
 
 ```powershell
 python -m tests.petz.check_browser_room_cheats --runtime main|worker --out <new folder>
 ```
 
-Both runtimes pass ten checks in empty isolated profiles using the public
-Rooms tab and immediate dropdown changes. Back Yard rain, snow and Clear
-change native maker flags and the actual backdrop; screenshots show outdoor
-particles. Natural restores the native scheduler and need not produce clear
-weather. Family Room snow retains indoor particle suppression and changes the
-window/backdrop. Independent Back Yard night/rain and Family Room day/snow
-choices survive travel and a native Close followed by a fresh page in the same
-profile. General Options’ global lighting mode remains unchanged throughout.
-Default lighting and Natural weather can be restored from the same controls.
+The browser check starts with the Petz 5 room set on both launches. It reads
+the native lighting controller, which restored rooms can omit when switching
+between day and night artwork. It opens Cheat Options > Rooms to check that the old selectors
+are absent. It then uses Scene > Weather Effects and Scene > Day-Night Effects
+in an empty profile. It checks Back Yard rain, snow and Clear against the native
+makers and backdrop. Natural Weather restores the scheduler and can leave
+existing particles falling. Family Room snow should appear outside the window.
 
-Each runtime completes two strict native Closes with zero retained owners.
-Captured production hashes remain unchanged. The outdoor
-return/reloaded screenshots show settled night lighting; an immediate night
-screenshot can capture the normal scene fade. This covers Back Yard and Family
-Room, not every room resource or every automatic weather schedule.
+The check revisits both rooms after travel and after reopening the game. Back Yard
+should retain night and rain, Family Room should retain day and snow, and the
+global lighting setting should stay unchanged. Finally it selects Use Global and
+Natural Weather. Run each runtime separately to verify the menu in the browser.
 
 The weather service/controller suite passes fourteen tests covering supported
 makers, real start/stop flags, indoor suppression, independent persisted room

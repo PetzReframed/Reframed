@@ -10,7 +10,6 @@ import {GAME_BACKUP_LIST,GAME_BACKUP_FORMATS,backupExactKeys,backupDigest,openGa
 import {createBrowserPlayerTransferPanel} from '../../web/shared/browser-player-transfer-panel.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {BrowserRefusal,browserRefusalText} from '../../web/shared/browser-refusal.js';
-import {Zip,ZipPassThrough} from '../../web/vendor/fflate.js';
 
 const encode=value=>new TextEncoder().encode(JSON.stringify(value));
 function archive(manifest,members={}){
@@ -46,13 +45,19 @@ test('opening a backup reuses ZIP metadata already read with the end record',asy
 });
 
 test('a streamed ZIP descriptor is read at its offset within the cached tail',async()=>{
- const parts=[];
- const writer=new Zip((error,chunk)=>{if(error)throw error;parts.push(chunk);});
- const member=new ZipPassThrough(GAME_BACKUP_LIST);
- writer.add(member);
- member.push(encode({format:'mine'}),true);
- writer.end();
- const opened=await openBackupArchive(new Blob(parts),GAME_BACKUP_LIST,/^backup\.json$/);
+ // Move the CRC and sizes to a signed data descriptor. The streaming writer in
+ // fflate 0.8.4 sets bit 3 only in the local header, which is an invalid fixture.
+ const zip=Buffer.from(await archive({format:'mine'}).arrayBuffer());
+ const directory=zip.readUInt32LE(zip.length-6),descriptor=Buffer.alloc(16);
+ descriptor.writeUInt32LE(0x08074b50);
+ zip.copy(descriptor,4,14,26);
+ zip.fill(0,14,26);
+ zip[6]|=8;
+ zip.writeUInt32LE(directory+descriptor.length,zip.length-6);
+ const open=()=>openBackupArchive(new Blob([zip.subarray(0,directory),descriptor,zip.subarray(directory)]),GAME_BACKUP_LIST,/^backup\.json$/);
+ await assert.rejects(open(),/local\/central ZIP header mismatch/);
+ zip[directory+8]|=8;
+ const opened=await open();
  assert.deepEqual(opened.manifest,{format:'mine'});
  assert.equal(opened.members.size,0);
 });

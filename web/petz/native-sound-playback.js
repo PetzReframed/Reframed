@@ -2,6 +2,7 @@ import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeSoundWavePlayback} from './native-sound-wave-playback.js';
 import {createNativeMemoryLoading} from './native-memory-loading.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
+import {createNativeSoundStartup} from './native-sound-startup.js';
 import {createNativeSoundCache} from './native-sound-cache.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import { createNativeSoundNames, NativeSoundNameError } from "./native-sound-names.js";
@@ -111,7 +112,12 @@ export function createNativeSoundPlayback(actor, world) {
     const handle = [0, 0, 0, 0, 0];
     let fxStack=null;const heap=nativeRuntimeMemoryFor(actor);
     const finish = () => { copy(resultArray, handle); if(fxStack){heap.releaseStackStorage(fxStack);fxStack=null;}return resultArray; };
-    if (!byte(state.flag18, "flag18")) return finish();
+    // A missing LNZ list leaves no mixer or file memory. Assigned lists
+    // already map the event number to a recording, even for a live change.
+    const enabled = byte(state.flag18, "flag18");
+    const noList = !enabled || (heap && !state.field20 && !state.field24);
+    const direct = noList && heap ? world.nativePetSounds?.resolve(actor, "", soundId) : null;
+    if (noList && !direct) return finish();
     let skipFinalGate = false;
     if (shl() !== null && readByte(shl(), "flag2b")) {
       if (ssv() !== null && !readByte(ssv(), "flag8")) return finish();
@@ -134,15 +140,16 @@ export function createNativeSoundPlayback(actor, world) {
     const pigBunny = nativePigBunnySoundRow(nativePigBunnyBreed(world, actor), soundId);
     if (pigBunny) soundId = pigBunny.row;
     try {
-      const name = record(call("getSoundName", unsigned(soundId, "soundId")), "sound name buffer");
+      if (!enabled && !createNativeSoundStartup(actor, world).load(null)) return finish();
+      const name = direct?.name ?? record(call("getSoundName", unsigned(soundId, "soundId")), "sound name buffer");
       // A bunny row with its own rabbit recording keeps the row's path, with that file stem.
-      if (pigBunny?.file) name.value = name.value.slice(0, name.value.lastIndexOf("\\") + 1) + pigBunny.file + ".wav";
+      if (!direct && pigBunny?.file) name.value = name.value.slice(0, name.value.lastIndexOf("\\") + 1) + pigBunny.file + ".wav";
       const sourceFX = record(fx, "FX pointer");
       // The diagnostic is RET, but its pitch/volume arguments are still read.
       signed(sourceFX.fieldc, "FX.fieldc");
       signed(sourceFX.field8, "FX.field8");
       const mixer = pointer(state.field28, "field28 mixer");
-      if (mixer === null || pointer(state.field24, "field24 memory") === null) {
+      if (mixer === null || (!direct && pointer(state.field24, "field24 memory") === null)) {
         throw new NativeSoundPlaybackError("null-pointers", { soundId, name, line: 0xeb });
       }
       let convertedFX = {};
@@ -161,7 +168,7 @@ export function createNativeSoundPlayback(actor, world) {
         convertedFX.flagc = loop;
       };
       convert();
-      const clip = world.nativePetSounds?.resolve(actor, name.value, requestedRow);
+      const clip = direct ?? world.nativePetSounds?.resolve(actor, name.value, requestedRow);
       copy(handle, call("playCachedSound", mixer, clip?.name ?? name, convertedFX, owner));
       if (byte(call("isSoundHandleValid", handle), "sound handle validity")) return finish();
       if (clip) {

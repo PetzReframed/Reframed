@@ -69,6 +69,12 @@ export async function runNativeRawFrameCacheTests(test, equal) {
     equal(f.calls, warmCalls);
     equal(f.generation.lastBdtFileNotFoundBase, "old-base");
   });
+  await test("raw cache: validate a foreign points getter before unlocking the header", () => {
+    const f = fixture();
+    Object.defineProperty(f.pointer, "points", { get() { f.calls.push(["points"]); return null; } });
+    throws(() => run(f), "requires raw frame points");
+    equal(f.calls, [...warmCalls.slice(0, -1), ["points"]]);
+  });
   await test("raw cache: cold allocation, load ABI, validation and modify order", () => {
     const f = fixture(true);
     equal(run(f) === f.pointer, true);

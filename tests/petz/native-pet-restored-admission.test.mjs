@@ -30,3 +30,17 @@ test('pet placement can select either wing and samples the current room edge hor
   assert.equal(f.api.floor(area,table,point),horizon);
  }
 });
+
+test('floor reads follow changed shell limits and signed horizon values on every sample',()=>{
+ const {heap,api,shell,alloc,put}=fixture(),map=alloc(32),rows=alloc(260);
+ put(map,0x14,10);heap.writePointer(map,0x18,rows);
+ const area={field0:NATIVE_DOWNLOAD_AREA_TABLES.root,fieldc28:map};
+ const sample=()=>api.floor(area,area.field0,{field0:42,field4:0});
+ put(rows,16,130);assert.equal(sample(),130);
+ put(rows,16,-20);assert.equal(sample(),-20);
+ put(shell,0x2ac,50);put(rows,20,222);assert.equal(sample(),222);
+ const read=heap.bytes,requests=[];
+ heap.bytes=(value,...args)=>{if(value===shell)requests.push(args);return read(value,...args);};
+ try{assert.equal(sample(),222);}finally{heap.bytes=read;}
+ assert.deepEqual(requests,[[0x2ac,4],[0x2ac,4],[0x2b4,4],[0x2b4,4]]);
+});

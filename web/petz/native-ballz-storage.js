@@ -1,5 +1,5 @@
 import { createNativeHeapRecordViews, nativeActorRetainedView } from "./native-actor-storage.js";
-import { createNativeWordArray, nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
+import { createNativeWordArray, nativeRuntimeMemoryFor, nativeRuntimeAttachments, nativeRuntimeSpan, nativeRuntimePointerGetter } from "../shared/native-runtime-memory.js";
 import { createNativeBallFrameStorage } from "./native-ball-frame-construction.js";
 import { registerNativeCartesianFrameStorage } from "./native-cartesian-pose-cache.js";
 import { createNativeCartesianRecordStorage } from "./native-cartesian-buffers.js";
@@ -18,13 +18,18 @@ function lifetimeCheck(memory, allocation) {
   const life = span.life, access = span.access;
   return () => { if (memory.bytes !== own) memory.bytes(allocation); else if (life.freed) access(); };
 }
-function decorate(raw, view, names) {
+function decorate(raw, view, names, pointers = null) {
   const memory = nativeRuntimeMemoryFor(raw), getters = new Map(), live = lifetimeCheck(memory, raw);
   Object.defineProperty(raw, "backing", { value: view.backing ?? raw, configurable: true });
   for (const name of names) {
+    // A declared pointer in the Ballz record stays a pointer. Embedded
+    // records such as +168 have their own property over the same offset.
+    const offset = pointers && parseInt(name.slice(5), 16);
+    const read = pointers && pointers.has(offset) && !Object.hasOwn(view, name)
+      ? nativeRuntimePointerGetter(memory, raw, offset) : null;
     Object.defineProperty(raw, name, {
       configurable: true, enumerable: true,
-      get() { live(); return view[name]; },
+      get: read ? () => { live(); return read(); } : () => { live(); return view[name]; },
       set(value) { live(); view[name] = value; },
     });
     getters.set(name, Object.getOwnPropertyDescriptor(raw, name).get);
@@ -71,7 +76,8 @@ export function prepareNativeBallzStorage(memory, allocation) {
     return row;
   }));
   member(0x7b38, Array.from({ length: 445 }, (_, index) => ints(0x7b38 + index * 12, 3)));
-  decorate(allocation, node, names); prepared.add(allocation); return allocation;
+  decorate(allocation, node, names, backing === allocation && nativeRuntimeSpan(allocation)?.memory === memory ? pointers : null);
+  prepared.add(allocation); return allocation;
 }
 
 // Numeric vector cells must not pass through pointer-token resolution.
@@ -114,7 +120,7 @@ export function nativeBallzFrameStorage(allocation) {
   if (!memory || prepared.has(allocation)) return allocation;
   const bytes = memory.bytes(allocation), frame = createNativeBallFrameStorage(bytes);
   Object.defineProperty(frame, "field544", { enumerable: true,
-    get: () => memory.readPointer(allocation, 0x544),
+    get: nativeRuntimePointerGetter(memory, allocation, 0x544),
     set: value => memory.writePointer(allocation, 0x544, value) });
   decorate(allocation, frame, Object.keys(frame));
   registerNativeCartesianFrameStorage(allocation, nativeRuntimeSpan(allocation));

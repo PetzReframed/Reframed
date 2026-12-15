@@ -72,9 +72,10 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
   const dispatch = await createNativeBreedStartupDispatch(moduleOwner, moduleBytes, world);
   const initialization = await createNativeBreedInitialization(moduleOwner, moduleBytes, world);
   const evidence = NATIVE_BREED_CONSTRUCTION_EVIDENCE.find(row => row.name === dispatch.evidence.name);
-  // Only the shell-independent traversal functions live with this factory.
-  // Each Host invocation owns its generator, actor and automatic storage.
+  // Each invocation owns its generator and automatic storage. Input and
+  // history close over one actor in this world and read live state on every call.
   let hostTraversal;
+  const petPhases = new WeakMap();
   let tables = identities.get(moduleOwner);
   if (!tables) {
     const table = rva => Object.freeze({ module: moduleOwner, rva });
@@ -172,7 +173,11 @@ export async function createNativeBreedConstruction(moduleOwner, moduleBytes, me
       // updateScenePhase is shell-independent; no extra shell getter is called.
       const base = hostTraversal ??= createNativeWorldUpdate(null, world);
       if (slot === 8) return yield* createNativePetUpdate(actor, world, base.updateScenePhaseTask).runUpdateTask();
-      const phases = createNativePetUpdatePhases(actor, world, base.updateScenePhase);
+      let phases = petPhases.get(actor);
+      if (!phases) {
+        phases = createNativePetUpdatePhases(actor, world, base.updateScenePhase);
+        petPhases.set(actor, phases);
+      }
       return slot === 0 ? phases.runInputPhase() : phases.runHistoryPhase();
     },
     initializeNativeBreedNormal: initialization.initNormal,

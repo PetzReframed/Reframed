@@ -4,7 +4,7 @@ import {isNativeSceneAreaTable} from './native-scene-area-tables.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
 import {createNativeScriptSpriteScreensaver} from './native-script-sprite-screensaver.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeInt32,nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetAreaExit} from './native-pet-area-exit.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -20,7 +20,7 @@ import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 export function createNativePetRestoredAdmission(world){
  const fail=n=>{throw Error(`Native pet restored admission requires ${n}.`);},call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address??t),shell=()=>call('getShell');
- function scalar(value,offset){const h=nativeRuntimeMemoryFor(value);if(h){const b=h.bytes(value,offset,4);return new DataView(b.buffer,b.byteOffset,4).getInt32(0,true);}const direct=value['field'+offset.toString(16)];if(typeof direct==='number')return direct|0;const r=value.field2ac,name={684:'left',688:'top',692:'right',696:'bottom'}[offset];if(name&&r)return r[name]|0;fail('live DWORD');}
+ function scalar(value,offset){const word=nativeRuntimeInt32(value,offset);if(word!==undefined)return word;const direct=value['field'+offset.toString(16)];if(typeof direct==='number')return direct|0;const r=value.field2ac,name={684:'left',688:'top',692:'right',696:'bottom'}[offset];if(name&&r)return r[name]|0;fail('live DWORD');}
  const divide=(a,b)=>{a|=0;b|=0;if(b===0||(a===-2147483648&&b===-1))throw Object.assign(Error('Native IDIV failure'),{nativeCode:0xc0000094});return Math.trunc(a/b)|0;};
  const remainder=(a,b)=>(a-Math.imul(divide(a,b),b))|0;
  function sample(fn){if(typeof fn!=='function')fail('nextRandom');const n=fn.call(world);if(!Number.isInteger(n)||n<0||n>32767)fail('CRT random sample');return n>>2;}

@@ -212,9 +212,9 @@ export function createNativeAlpoIdAllocation(actor, world) {
       const slots = backingSlots;
       if (slots) {
         const out = fastSlot(slots, count - 1);
-        slots.memory.writePointer(backing, out, 0);
+        slots.write(out, 0);
         // Without a reserve nothing ran since sourceSlots, so fastSlots(sourceValue) is sourceSlots.
-        if (sourceSlots && !reserved) slots.memory.writePointer(backing, out, sourceSlots.read(index * 4));
+        if (sourceSlots && !reserved) slots.write(out, sourceSlots.read(index * 4));
         else slots.memory.writePointer(backing, out, loadSource(sourceValue, sourceSlots, sourceMemory, source, index));
         continue;
       }
