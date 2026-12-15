@@ -15,6 +15,7 @@ def run(browser,origin,runtime,out):
  def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  try:
   page,errors,poll,tick=start(context,origin,runtime)
+  assert page.evaluate('()=>entryModule.applicationSession.snapshot().roomSet')=='classic'
   initial=native(page,OBS);global_mode=initial['globalMode'];assert initial['cheats']['pets']==[],initial
   def observe():
    value=native(page,OBS);assert value['globalMode']==global_mode,value;assert value['cheats']['pets']==[],value;return value
@@ -52,6 +53,7 @@ def run(browser,origin,runtime,out):
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('outdoor-return',value)
   result['close1']=close_game(page,poll);page.close()
   page,errors,poll,tick=start(context,origin,runtime)
+  assert page.evaluate('()=>entryModule.applicationSession.snapshot().roomSet')=='classic'
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('reloaded-outdoor',value)
   go('Family Room');value=wait_for(lambda v:v['night']==0 and v['snow']==1 and v['backdrop']==2);record('reloaded-indoor',value)
   set_mode('time','default');set_mode('weather','natural');record('restored-defaults',observe())
@@ -66,7 +68,9 @@ def run(browser,origin,runtime,out):
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',type=Path,default=ROOT/'local/room-cheat-acceptance');args=p.parse_args();out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
  files=list((ROOT/'web').rglob('*.js'))+[ROOT/'web/content/ui-en.json'];pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
+ # OBS checks the Petz 5 lighting controller at +690. Restored rooms
+ # can select a night backdrop without allocating that controller.
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'roomSet':'classic'})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()

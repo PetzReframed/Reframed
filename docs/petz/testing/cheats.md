@@ -327,7 +327,9 @@ needs.
 python -m tests.petz.check_browser_room_cheats --runtime main|worker --out <new folder>
 ```
 
-The browser check opens Cheat Options > Rooms to check that the old selectors
+The browser check starts with the Petz 5 room set on both launches. It reads
+the native lighting controller, which restored rooms can omit when switching
+between day and night artwork. It opens Cheat Options > Rooms to check that the old selectors
 are absent. It then uses Scene > Weather Effects and Scene > Day-Night Effects
 in an empty profile. It checks Back Yard rain, snow and Clear against the native
 makers and backdrop. Natural Weather restores the scheduler and can leave
