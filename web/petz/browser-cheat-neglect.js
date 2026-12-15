@@ -113,7 +113,7 @@ export function createBrowserCheatNeglect(world,{live,drive}){
   const scene=sceneIds();if(scene.has(idAt(index))){const taken=new Set([...Array.from({length:count()},(_,i)=>idAt(i)),...scene]);let free=3000;while(taken.has(free))free++;if(free>3999)throw new BrowserCheatRefusal('cheats.refusal.noFreeId');descriptor(index).field0=free;}
   const t={info:infoAt(index),id:idAt(index),name:latin(descriptor(index).field2)};reset(t.info);
   if(!await save(t))throw new BrowserCheatRefusal('cheats.refusal.restoreNotSaved',{name:t.name});
-  return browserCheatSaid('message','cheats.result.restored',{name:t.name});
+  return {name:t.name,...browserCheatSaid('message','cheats.result.restored',{name:t.name})};
  }
  async function apply(action,petId){
   if(typeof drive!=='function')throw new BrowserCheatRefusal('cheats.refusal.neglectNoStorage');

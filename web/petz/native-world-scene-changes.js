@@ -18,7 +18,7 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
-import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
+import {isNativeFamilyRoomModuleToyRoot,nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
 import {isNativePictureFrameTable} from './native-family-room-picture-frame.js';
 import {nativeFamilyRoomBackgroundKind} from './native-family-room-background.js';
 import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE, NATIVE_REFERENCE_LINK_BASE_VTABLE } from './native-reference-link.js';
@@ -57,9 +57,10 @@ export function createNativeWorldSceneChanges(world) {
   const links=createNativeReferenceLink(world);
   function invoke(actor,slot,...args) {
     const s=state(actor),table=s.field0;
-    // The outdoor registry includes up to 320 rain and snow particles. Their
-    // canonical +68 reads the live deletion byte on every registry pass.
-    if(slot===0x68&&nativeWeatherParticleKind(table))return integer(s.flag1c8)&255;
+    // The registry scans every loaded toy and weather particle each tick.
+    // These canonical tables answer +68 from the live deletion byte.
+    if(slot===0x68&&(nativeWeatherParticleKind(table)||isNativeFamilyRoomModuleToyRoot(table)))
+      return integer(s.flag1c8)&255;
     const pet=isNativeBreedVtable(table)||table?.address===0x5b7e28;
     const known=nativeEditorOutlineKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||pet||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeAdoptionBackgroundKind(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||([0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table));
     if(isNativeFootprintTable(table)&&slot===0)return createNativeFootprint(world).destroy(actor,...args);

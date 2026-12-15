@@ -11,7 +11,19 @@ import {nativeGoalVetoed} from './native-behavior-options.js';
 export const NATIVE_GOAL_REQUEST_ROW_TABLE=Object.freeze({address:0x5bf1b4});
 // These31 actual descriptor slots all contain53ccf0 (xor eax,eax;ret24).
 const zeroFilters=new Set([0x5be448,0x5be434,0x5be3bc,0x5be3a8,0x5be380,0x5be2e0,0x5be268,0x5be254,0x5be240,0x5be1dc,0x5be45c,0x5be484,0x5be4ac,0x5be524,0x5be574,0x5be588,0x5be5c4,0x5be5d8,0x5be650,0x5be68c,0x5be6f0,0x5be718,0x5be72c,0x5be768,0x5be7b8,0x5be7cc,0x5be8bc,0x5be90c,0x5be934,0x5be948,0x5be9d4]);
-function reference(views,offset){for(const n of[0,4,8,12])views.pointers.add(offset+n);const projected=views.record(offset,16),heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));if(canonical!==projected)for(const n of[0,4,8,12])Object.defineProperty(canonical,`field${n.toString(16)}`,{configurable:true,get:()=>projected[`field${n.toString(16)}`],set:v=>{projected[`field${n.toString(16)}`]=v;}});return canonical;}
+function reference(views,offset){
+ for(let n=0;n<16;n+=4)views.pointers.add(offset+n);
+ const projected=views.record(offset,16),heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));
+ // A prior view can already own this token. Forward each named link to
+ // the new projection without rebuilding its field name on every access.
+ if(canonical!==projected){
+  Object.defineProperty(canonical,'field0',{configurable:true,get:()=>projected.field0,set:v=>{projected.field0=v;}});
+  Object.defineProperty(canonical,'field4',{configurable:true,get:()=>projected.field4,set:v=>{projected.field4=v;}});
+  Object.defineProperty(canonical,'field8',{configurable:true,get:()=>projected.field8,set:v=>{projected.field8=v;}});
+  Object.defineProperty(canonical,'fieldc',{configurable:true,get:()=>projected.fieldc,set:v=>{projected.fieldc=v;}});
+ }
+ return canonical;
+}
 export function nativeGoalRequestRow(storage,index=0){const heap=nativeRuntimeMemoryFor(storage);if(!heap)throw Error('Native goal request row requires shared storage.');const owner=heap.owner(storage),views=createNativeHeapRecordViews(heap,owner),at=heap.bytes(storage).byteOffset-owner.byteOffset+Math.imul(index,0x3c);views.pointers.add(at);const row=views.record(at,0x3c);views.embed(row,'field8',reference(views,at+8));views.embed(row,'field18',reference(views,at+0x18));return row;}
 //51c450 enumeration,51ce60 growth,51cfc0 zero/default construction and51ad30
 //assignment. Original registry count is captured once; lookup bounds and data

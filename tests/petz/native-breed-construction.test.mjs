@@ -37,6 +37,42 @@ async function countedBreedConstruction(){
   const wrapper='\nexport let constructed=0;function createNativeWorldUpdate(...args){constructed++;return realWorldUpdate(...args);}';
   return import('data:text/javascript;base64,'+Buffer.from(observed+wrapper).toString('base64'));
 }
+test('breed input and history keep live callbacks and separate actors on nested updates',original,async()=>{
+  const {world,factory}=await fixture('Pig.dog',n=>new Uint8Array(n));
+  const first=factory.construct(),second=factory.construct();
+  const dispatch=(actor,slot)=>world.dispatchWorldSpriteUpdate(actor,actor.execution.field3430,slot);
+  world.allocatePetUpdateRectHistory=(_,size)=>world.allocateNativePetConstruction(size);
+  world.freePetUpdateRectHistory=(_,raw)=>world.freeNativePetConstruction(raw);
+  world.getScriptCallbackGlobals=()=>({field2f8:-1,field2fc:-1});
+  world.getPetUpdateHolder=()=>second;
+  for(const actor of [first,second]){
+    const state=actor.execution;
+    state.field3430.flag8=0;
+    state.field3ed8.fieldc=null;
+    state.field3ba0=null;
+    state.field3ba4=state.field3ba8=0;
+    dispatch(actor,0);
+  }
+  const hits=[];
+  world.getPetUpdateHolder=actor=>{
+    hits.push(actor);
+    if(actor===first)dispatch(second,0);
+    return second;
+  };
+  dispatch(first,0);
+  assert.equal(hits.length,2);
+  assert.equal(hits[0],first);
+  assert.equal(hits[1],second);
+  const left=actor=>new DataView(actor.execution.field3ba0.buffer,actor.execution.field3ba0.byteOffset).getInt32(0,true);
+  first.execution.field140=7;
+  second.execution.field140=11;
+  dispatch(first,4);
+  dispatch(second,4);
+  first.execution.field140=21;
+  dispatch(first,4);
+  assert.deepEqual([left(first),left(second)],[21,11]);
+  assert.deepEqual([first.execution.field3ba4,second.execution.field3ba4],[2,1]);
+});
 test('Pig Host phase eight constructs one world traversal controller and keeps its frame across suspension',original,async()=>{
   const counted=await countedBreedConstruction();
   const f=await fixture('Pig.dog',undefined,{},counted.createNativeBreedConstruction);

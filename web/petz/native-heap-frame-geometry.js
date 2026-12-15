@@ -195,7 +195,7 @@ export function createNativeHeapFrameGeometry(world) {
       }
       stage(actor, createNativeFramePose).apply(node, narrowed, frame, raw, count, words);
       stage(actor, createNativeInitialFrameSizing).apply(node, narrowed, frame, count, words);
-      stage(actor, createNativeDynamicBallSizes).apply(node, narrowed, raw, frame.field144);
+      stage(actor, createNativeDynamicBallSizes).apply(node, narrowed, raw, frame.field144, words);
     },
     computeCartesianPoseBounds: (actor, node, state, frame, count) =>
       stage(actor, createNativeFrameBounds).apply(node, state, frame, count),

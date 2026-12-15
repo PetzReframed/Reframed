@@ -492,6 +492,27 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
   if(display.hwnd===null)for(const [hwnd,dc] of windows){const at=screenWindow(hwnd),other=contexts.get(dc)?.display;if(at&&other&&other!==display)paste(other.context,at.x|0,at.y|0);}
   return{width,height,bitsPerPixel:24,stride:width*3,topDown:true,palette:null,readback:pixels};
  }
+ // Repeated dirty rectangles such as the Case read the same rows each
+ // tick. Keep views of the live bytes only after a rectangle repeats.
+ // Four height bands per source let a tall copy survive smaller blits.
+ const rowCopies=new WeakMap();
+ function repeatedRows(source,out,first,pitch,width,count){
+  if(count<32||count>512)return null;
+  let bands=rowCopies.get(source);
+  if(!bands)rowCopies.set(source,bands=new Array(4));
+  const index=Math.min(3,count>>>6),r=bands[index];
+  if(!r){bands[index]={first,pitch,width,count,views:null};return null;}
+  if(r.first!==first||r.pitch!==pitch||r.width!==width||r.count!==count){
+   r.first=first;r.pitch=pitch;r.width=width;r.count=count;r.views=null;return null;
+  }
+  if(!independentDibCopy(source,out))return null;
+  if(!r.views){
+   const views=new Array(count);
+   for(let i=0,at=first;i<count;i++,at+=pitch)views[i]=source.subarray(at,at+width);
+   r.views=views;
+  }
+  return r.views;
+ }
  function stretchBlt(destinationDC,x,y,width,height,sourceDC,sourceX,sourceY,sourceWidth,sourceHeight,operation,clipSource=false){
   const o=contexts.get(destinationDC)?.origin;if(o){x-=o.x;y-=o.y;}
   if(operation!==0xcc0020)unsupported('raster operations other than SRCCOPY');
@@ -607,8 +628,9 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
      }else{
       const {u8,clamped}=wasm.reserve(size);
       if(pack){
+       const views=repeatedRows(sourcePixels,u8,first,source.topDown?source.stride:-source.stride,rowLength,endY-startY);
        for(let row=startY,input=0;row<endY;row++,input+=rowLength){
-        const from=rowAt(row);u8.set(sourcePixels.subarray(from,from+rowLength),input);
+        const from=rowAt(row);u8.set(views?views[row-startY]:sourcePixels.subarray(from,from+rowLength),input);
        }
        wasm.bgrToRgba(0,at,width*(endY-startY));
       }else{
@@ -660,9 +682,10 @@ export function createBrowserSurfacePlatform(memory,{maxPixelBytes=256*1024*1024
       return true;
      }
     }
+    const views=repeatedRows(sourcePixels,destinationPixels,rowAt(startY),source.topDown?source.stride:-source.stride,rowLength,endY-startY);
     for(let row=startY;row<endY;row++){
      const dy=y+row,offset=(destination.topDown?dy:destination.height-1-dy)*destination.stride+(x+startX)*channels,input=rowAt(row);
-     destinationPixels.set(sourcePixels.subarray(input,input+rowLength),offset);
+     destinationPixels.set(views?views[row-startY]:sourcePixels.subarray(input,input+rowLength),offset);
     }
    }
    return true;

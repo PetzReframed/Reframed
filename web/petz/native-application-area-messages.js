@@ -6,6 +6,7 @@ import {NATIVE_DOWNLOAD_AREA_TABLES,isNativeAdoptionAreaTable} from './native-do
 import {isNativeFamilyRoomAreaTable} from './native-family-room-construction.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {refreshDesktopStage} from './native-desktop-area.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeAreaActivation} from './native-area-activation.js';
 import {isNativePlaypenAreaTable} from './native-playpen-area-tables.js';
@@ -29,8 +30,7 @@ export function createNativeApplicationAreaMessages(world){
    // Ordinary application activation still handles keyboard capture, cursor state and background audio.
    if(message===0x1c&&!wParam&&!world.desktopSceneAvailable){world.global66a138=1;call('showWindow',shell().field540,7);byte(area,0xaf8,1);world.global66a138=0;}
    else if(message===0x46&&byte(area,0xaf8)){byte(area,0xaf8,0);createNativeApplicationUpdate(world).acquireDisplay();if(world.desktopSceneAvailable){
-     const stage=world.global668e30,bytes=nativeRuntimeMemoryFor(stage).bytes(stage);
-     bytes[0x10]=1;bytes[0x11]=1;
+     refreshDesktopStage(world.global668e30);
     }else{const mode=call('invokeNativeAreaWindowMessageVirtual',area,table,0x54);call('nativeAreaWindowMessage48df00',world.global668e30,mode);}createNativeApplicationUpdate(world).releaseDisplay();}
    return 0;
   }

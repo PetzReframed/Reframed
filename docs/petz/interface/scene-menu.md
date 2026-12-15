@@ -124,12 +124,17 @@ New rooms follow those choices. To change only the current room, open **Scene** 
 choose a setting from a side menu. A tick marks the selected choice. Choose
 **Use Global** to follow the current and future settings in General Options again.
 
-- **Weather Effects** offers **Enabled** and **Disabled**. Enabling lets the room
-  schedule its normal weather. Disabling stops new precipitation and sandstorms.
-  Any forced weather set in Cheat Options stays saved until weather is enabled again.
-- **Day-Night Effects** offers **Compressed Time**, **Real Time**, **Always Night**
-  and **Off (Always Day)**. This is the same choice as **Time of day** in Cheat
-  Options. Existing room lighting choices are preserved.
+- **Weather Effects** has two groups. The first sets whether weather runs in this
+  room with **Use Global**, **Enabled** or **Disabled**. The second sets the weather
+  type. Choose **Natural Weather** for the normal schedule or **Clear** to prevent
+  storms. **Rain**, **Snow** and **Sandstorm** appear only in rooms that support them.
+  Disabling effects stops new precipitation and sandstorms but remembers the type.
+  You can still choose **Natural Weather** to clear a saved override.
+- **Day-Night Effects** offers **Use Global**, **Compressed Time**, **Real Time**,
+  **Always Night** and **Off (Always Day)**.
+
+Existing weather and lighting choices carry over from Cheat Options. They stay
+with the room when you travel or reopen the game.
 
 ## Disable Waves
 

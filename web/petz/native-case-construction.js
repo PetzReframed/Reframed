@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeActorStorage,createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeActorStorage,createNativeCaseLinkHead,createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoConstruction} from './native-alpo-construction.js';
 import {createNativeAlpoDestruction} from './native-alpo-destruction.js';
 import {createNativeUpdateInterfaceConstruction} from './native-update-interface-construction.js';
@@ -17,9 +17,9 @@ export function createNativeCaseConstruction(world){
   const heap=nativeRuntimeMemoryFor(raw);if(!heap||heap.bytes(raw).length!==0x43bc)throw Error('Native Case construction requires exact shared 0x43bc allocation.');
   const actor=createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,v=createNativeHeapRecordViews(heap,raw),bytes=heap.bytes(raw),data=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
   for(const o of [0x3c60,0x3c64,0x3c68])v.pointers.delete(o);
-  for(const o of [0x3c24,0x3dc4,0x3dc8,0x3dd4,0x3e0c,0x3e18,0x3e24,0x439c,0x43b0,0x43b4,0x43b8])v.pointers.add(o);
+  for(const o of [0x3c24,0x3dc4,0x3dc8,0x3dd4,0x3e0c,0x3e18,0x3e24,0x439c])v.pointers.add(o);
   for(const o of [0x3d98,0x3da8])for(let d=0;d<16;d+=4)v.pointers.add(o+d);
-  const tail=v.record(0x3c60,0x750),head=v.record(0x43b0,12);
+  const tail=v.record(0x3c60,0x750),head=createNativeCaseLinkHead(v);
   for(let o=0x3c60;o<0x43b0;o+=4){const key=`field${(o-0x3c60).toString(16)}`;Object.defineProperty(s,`field${o.toString(16)}`,{configurable:true,get:()=>tail[key],set:x=>{tail[key]=x;}});}
   for(let o=0x3c60;o<0x43b0;o++)Object.defineProperty(s,`flag${o.toString(16)}`,{configurable:true,get:()=>bytes[o],set:x=>{bytes[o]=x;}});
   const refs=[v.record(0x3d98,16),v.record(0x3da8,16)];

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews,createNativeActorStorage,tryCopyNativeHeapRecordDwords} from '../../web/petz/native-actor-storage.js';
-import {copyNativeBallStateRaw,clearNativeBallStateRaw,createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
+import {createNativeHeapRecordViews,createNativeActorStorage,nativeHeapRecordDwordRuns,tryCopyNativeHeapRecordDwords} from '../../web/petz/native-actor-storage.js';
+import {zeroNativeBallStateWords,copyNativeBallStateRaw,clearNativeBallStateRaw,createNativeFrameReference} from '../../web/petz/native-frame-reference.js';
 import {createNativeScriptSpriteConstruction} from '../../web/petz/native-script-sprite-construction.js';
 import {createNativeScriptAttachmentCore} from '../../web/petz/native-script-attachment-core.js';
 import {constructNativeSpriteReference,createNativeReferenceLink} from '../../web/petz/native-reference-link.js';
@@ -22,6 +22,52 @@ for(const trigger of ['flag2d48','field3168']){
   assert.equal(s.field3168,retained);
  });
 }
+test('a repeated BallState range check still inspects a different offset or actor',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const make=()=>createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(16)).record(0,16);
+ const a=make(),b=make();
+ assert.ok(nativeHeapRecordDwordRuns(a,0,a,0,2));
+ Object.defineProperty(a,'fieldc',{get(){throw Error('unexpected read');}});
+ Object.defineProperty(b,'field4',{get(){throw Error('unexpected read');}});
+ assert.equal(nativeHeapRecordDwordRuns(a,8,a,0,2),null);
+ assert.equal(nativeHeapRecordDwordRuns(b,0,a,0,2),null);
+ assert.equal(nativeHeapRecordDwordRuns(a,8,a,8,2),null);
+ assert.ok(nativeHeapRecordDwordRuns(a,0,a,0,2));
+});
+test('a frame reset runs each setter in order before restoring a null retained list and failing',()=>{
+ const writes=[],state=new Proxy({field3168:null},{set(target,key,value){
+  writes.push([key,value]);
+  return Reflect.set(target,key,value);
+ }});
+ assert.throws(()=>clearNativeBallStateRaw(state,0x3084,{}),/reference list/);
+ const expected=Array.from({length:77},(_,i)=>['field'+(0x3084+i*4).toString(16),0]);
+ assert.deepEqual(writes,[...expected,['field3168',null]]);
+});
+test('BallState resets keep live list and trailing setters in order for both actor slots',()=>{
+ const {source,heap}=actors(),s=source.execution,raw=heap.bytes(source);
+ for(const base of [0x3084,0x31b8]){
+  const name=offset=>'field'+(base+offset).toString(16);
+  const seen=[],prefix=raw.subarray(base,base+0xe4);
+  prefix.fill(0x75);
+  Object.defineProperty(s,name(0xe4),{set(value){
+   assert.equal(value,0);
+   assert.equal(prefix.some(Boolean),false);
+   seen.push('list');
+   Object.defineProperty(s,name(0xe8),{set(next){assert.equal(next,0);seen.push('tail');}});
+  }});
+  zeroNativeBallStateWords(s,base);
+  assert.deepEqual(seen,['list','tail']);
+  assert.equal(raw.subarray(base+0xec,base+0x134).some(Boolean),false);
+ }
+});
+test('a throwing BallState setter leaves the following words untouched',()=>{
+ const {source,heap}=actors(),s=source.execution,raw=heap.bytes(source);
+ raw.fill(0x75,0x3084,0x31b8);
+ Object.defineProperty(s,'field3104',{set(){throw Error('reset interrupted');}});
+ assert.throws(()=>zeroNativeBallStateWords(s,0x3084),/reset interrupted/);
+ assert.equal(raw.subarray(0x3084,0x3104).some(Boolean),false);
+ assert.equal(raw.subarray(0x3104,0x31b8).every(byte=>byte===0x75),true);
+});
 function fixture(count){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=heap.hostServices.allocateNativePetConstruction;
  const row=()=>{const raw=allocate(Math.max(1,count*16)),views=createNativeHeapRecordViews(heap,raw);for(const n of [0,4,8,12])views.pointers.add(n);return {raw,ref:count?constructNativeSpriteReference(views.record(0,16)):null};};

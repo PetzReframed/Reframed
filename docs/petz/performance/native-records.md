@@ -60,6 +60,13 @@ The runtime memory side:
 - `resolvePointer` returns held references first, and the pointer-word path for base allocations uses the
   allocation's DataView. Pointer-token maps are created only when an allocation is first tokenized. The
   pointer-array cache is keyed by number.
+- Indexed pointer arrays over fixed aligned views keep the allocation and slot
+  displacement. Every read checks the live length and lifetime, reads the
+  current token and resolves it again. This includes the four Cartesian pose
+  slots. The [slot benchmark](../../../tests/petz/benchmark-native-pointer-slots.mjs)
+  with `--array` measured a median 25.31 ms before and 18.29 ms after for
+  65,536 reads. The [slot tests](../../../tests/petz/native-pointer-slots.test.mjs)
+  cover writes through aliases, release and transfer of the backing buffer.
 - A temporary reference stored through a fixed base or an aligned byte view uses the allocation-relative
   offset already computed for the write. A nested write during token creation cannot change that saved offset.
   Mutable projections and holders freed by a getter still go through the live byte check. The

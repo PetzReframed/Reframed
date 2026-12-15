@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeBallzDwords } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // XBallzData::GetRawFramePtr, 451f80..452572 (1522 bytes), read-only x86.
@@ -231,7 +232,9 @@ export function createNativeRawFrameCache(actor, world) {
     const offset = integer(item(header.fieldc66, localFrame, "fieldc66"),
       "DWORD frame offset", 0, 0xffffffff);
     const pointer = object(call("getRawFramePointer", groupHeader, offset), "raw frame pointer");
-    if (!Array.isArray(pointer.points)) fail("requires raw frame points");
+    // Internally branded, frozen frames guarantee the points array. Don't
+    // build it for a packed read. Host-supplied pointers still need checking.
+    if (!nativeRawFrameStorageData(pointer) && !Array.isArray(pointer.points)) fail("requires raw frame points");
     call("unlockRawFrameMemory", unlockKey);
     return pointer;
   }

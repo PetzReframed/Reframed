@@ -1,4 +1,5 @@
 import { createNativeRawFrameOffsets } from "/petz/native-raw-frame-offsets.js";
+import { createCachedRawFrameStorage } from "/petz/native-raw-frame-storage.js";
 import { createNativeFrameGeometry } from "/petz/native-frame-geometry.js";
 
 export default async function(test, equal, assert) {
@@ -62,6 +63,25 @@ export default async function(test, equal, assert) {
       ["data"], ["root", -2], ["node", 1]]);
     equal(f.from.points[0], [100, -200, 300]);
     equal(f.to.points[0], [11, 22, -33]);
+  });
+
+  await test("raw offsets: packed coordinates stay live across alignment and respect frame bounds", () => {
+    const f = fixture();
+    const bytes = new Uint8Array(76);
+    const from = createCachedRawFrameStorage(bytes.subarray(1, 37), 2);
+    const to = createCachedRawFrameStorage(bytes.subarray(39, 75), 2);
+    f.frames.set(-2, from);
+    f.frames.set(1, to);
+    from.points[1] = [-32768, 0, 32767];
+    f.world.getRawOffsetAlignment = () => {
+      const data = new DataView(bytes.buffer, 39);
+      data.setInt16(24, 32767, true);
+      data.setInt16(26, -32768, true);
+      data.setInt16(28, -32768, true);
+      return 0;
+    };
+    equal(run(f, -2, 1, 1), { x: -65535, y: 32768, z: 65535 });
+    throws(() => run(f, -2, 1, 2), "requires raw ball 2");
   });
 
   await test("raw offsets: same frame is acquired and released twice, not short-circuited", () => {

@@ -14,7 +14,7 @@ on:
       workload:
         description: Room workload (fixed replays and main-20-abba compare two releases)
         type: choice
-        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba]
+        options: [family, back-yard-rain, restored-yard, fixed-replay, restored-yard-8, restored-yard-12, main-20-abba, worker-20-abba]
         default: family
   push:
     branches: [verify/petz-room-performance]
@@ -66,11 +66,11 @@ jobs:
           modules=${modules:-source}
           workload=${workload:-family}
           [[ "$modules" == source || "$modules" == release ]]
-          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba ]]
+          [[ "$workload" == family || "$workload" == back-yard-rain || "$workload" == restored-yard || "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]
           replay=false
           if [[ "$workload" == fixed-replay || "$workload" == restored-yard-8 || "$workload" == restored-yard-12 ]]; then replay=true; fi
           echo "replay=$replay" >> "$GITHUB_OUTPUT"
-          if [[ "$replay" == true || "$workload" == main-20-abba ]]; then
+          if [[ "$replay" == true || "$workload" == main-20-abba || "$workload" == worker-20-abba ]]; then
             [[ -n "$baseline" ]] || { echo 'The selected workload requires a baseline commit SHA.' >&2; exit 1; }
             modules=release
           fi
@@ -198,9 +198,15 @@ jobs:
           room="$WORKLOAD"
           lanes=(--runtime worker,main --measure 2,4,8 --fps 20 40 60 --motion-census)
           max_pets=8
+          timing=(--profile-main --updates 120 --seconds 60)
           if [[ "$WORKLOAD" == restored-yard ]]; then
             max_pets=12
             lanes=(--runtime worker,main --measure 4,8,12 --fps 20 40 60 --motion-census --allocation-profile worker)
+          elif [[ "$WORKLOAD" == worker-20-abba ]]; then
+            max_pets=10
+            lanes=(--repeat-worker-20 --runtime worker --measure 2,10 --fps 20)
+            timing=(--updates 600 --seconds 150)
+            room=family
           elif [[ "$WORKLOAD" == main-20-abba ]]; then
             lanes=(--repeat-main-20 --runtime main --measure 8 --fps 20)
             room=family
@@ -218,11 +224,11 @@ jobs:
             curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 \
               --max-time 5 http://127.0.0.1:8181/content/ui-en.json -o /dev/null
             pair_args+=(--baseline-origin http://127.0.0.1:8181)
-            if [[ "$WORKLOAD" != main-20-abba ]]; then pair_args+=(--profile-worker); fi
+            if [[ "$WORKLOAD" != main-20-abba && "$WORKLOAD" != worker-20-abba ]]; then pair_args+=(--profile-worker); fi
           fi
           python -u -m tests.petz.check_browser_many_pets --channel chromium \
-            "${lanes[@]}" --profile-main \
-            --settle 40 --updates 120 --seconds 60 --out "$RUNNER_TEMP/petz-room-rates" \
+            "${lanes[@]}" "${timing[@]}" \
+            --settle 40 --out "$RUNNER_TEMP/petz-room-rates" \
             --workload "$room" "${module_args[@]}" "${pair_args[@]}"
           if [[ -n "${server_pid:-}" ]]; then
             printf 'before %s\nafter %s\n' "$(git -C baseline-game rev-parse HEAD)" "$(git rev-parse HEAD)" \
@@ -242,6 +248,17 @@ jobs:
               print(f"Room: {room['room']}. Weather: {room['weather']}. Time: {room['time']}. "
                     f"Served modules: {report['served']['before']['modules']} / {report['served']['after']['modules']}.\n", file=summary)
               print((folder / 'revisions.txt').read_text().replace('\n', '  \n'), file=summary)
+              if 'workerRepeats' in report:
+                  print('| Run | Pets | TPS | Tick median / p95 ms | Over 50 ms | FPS | Presented / published / skipped | Native / browser private MiB | CPU % before / after |', file=summary)
+                  print('|---|---:|---:|---:|---:|---:|---:|---:|---:|', file=summary)
+                  for label, rows in report['workerRepeats'].items():
+                      for r in rows:
+                          d = r['delivery']
+                          print(f"| {label} | {r['pets']} | {r['tps']} | {r['updateMedian']} / {r['updateP95']} | "
+                                f"{r['overBudgetUpdates']} / {r['updates']} | {r['fps']} | "
+                                f"{d['presented']} / {d['published']} / {d['skipped']} | "
+                                f"{r['nativeHeapMB']} / {r['edgePrivateMB']} | {r['machineLoad'][0]} / {r['machineLoad'][1]} |", file=summary)
+                  raise SystemExit(0)
               if 'repeats' in report:
                   runs = report['repeats']
                   print('| Lane | Updates | Actors at end | FPS | Update p50 (ms) | Update p95 (ms) | Visible p95 (ms) |', file=summary)

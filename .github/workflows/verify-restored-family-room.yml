@@ -13,6 +13,9 @@ on:
       - 'web/petz/native-wide-kitchen-door.js'
       - 'tests/petz/native-kitchen-cabinet-door-draw.test.mjs'
       - 'web/petz/*wide-room*.js'
+      - 'web/petz/native-scene-options.js'
+      - 'web/shared/browser-application-menu-platform.js'
+      - 'tests/petz/check_browser_room_cheats.py'
       - 'web/petz/native-wide-weather.js'
       - 'web/petz/native-weather-*.js'
       - 'web/petz/*restored-room*.js'
@@ -155,6 +158,8 @@ jobs:
           python -m playwright install --with-deps --only-shell chromium
       - name: Load the module worker over HTTP
         run: python -m tests.petz.check_browser_native_worker_import
+      - name: Verify Scene weather and lighting in the worker runtime
+        run: timeout --kill-after=10s 4m python -u -m tests.petz.check_browser_room_cheats --out "$RUNNER_TEMP/scene-effects"
       - name: Switch room sets live and visit restored rooms in the worker runtime
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         env:

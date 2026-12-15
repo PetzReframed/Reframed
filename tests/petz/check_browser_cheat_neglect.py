@@ -171,8 +171,23 @@ def run(browser, origin, runtime):
         result['deleted'] = {'slots': where['slots'], 'files': files(page), 'message': deleted}
         page.screenshot(path=str(OUT / f'desktop-{runtime}-left-returned.png'))
 
-        # Restore the returned cat: back in the Case with its neglect reset, then out of the Case.
-        press('Restore'); settled()
+        # Both entry points move the file and restore the pet to the Case.
+        if runtime == 'worker':
+            close_panel()
+            page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
+            page.get_by_role('menuitem', name='File Manager...', exact=True).click()
+            local.locator('[data-local-files-folder=returned]').click()
+            saved = local.locator(f'[data-local-files-row="{first}.pet"]')
+            saved.click()
+            local.get_by_role('button', name='Move to Petz', exact=True).click()
+            saved.wait_for(state='detached', timeout=60000)
+            local.locator('[data-local-files-folder=petz]').click()
+            saved.wait_for(state='visible')
+            local.get_by_role('button', name='Close window', exact=True).last.click()
+            local.wait_for(state='detached')
+            open_panel()
+        else:
+            press('Restore'); settled()
         back = native(page, PET, first)
         assert native(page, ROSTER) == [first] and files(page) == [f'C:\\Petz\\Adopted Petz\\{first}.pet'], files(page)
         assert back['neglect'] == 0 and all(abs(c - back['now']) <= 5 for c in back['care']) and back['stamp'] == [0] * 16 and back['limit'] == first_state['limit'], (back, first_state)

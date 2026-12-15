@@ -15,16 +15,18 @@ import {nativeAnsiDisplay,nativeAnsiText} from './native-ansi-text.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativeCasePetPopup} from './native-case-pet-popup.js';
+import {BrowserCheatRefusal} from './browser-cheat-options.js';
 import {browserCheatRemovable} from './browser-cheat-neglect.js';
 import {listLocalFilesFolder} from './browser-local-files-runtime.js';
 import {localFileOffKey,localFilesOff} from './browser-local-files-types.js';
 import {localPetKind,identifyLocalPetFile} from './browser-local-pet-files.js';
 import {browserHexPetKey} from './browser-hex-pets.js';
+const RETURNED='C:\\Petz\\Returned Petz';
 const FOLDER='C:\\Petz\\Adopted Petz';
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
 export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persistence}){
  if(!filesystem||typeof filesystem.fileBytes!=='function'||typeof cheatPets?.remove!=='function'||typeof cheatPets?.owned!=='function')throw TypeError('Local Files pets require the game filesystem and the pet removal.');
- const files=()=>listLocalFilesFolder(filesystem,FOLDER).filter(row=>/\.pet$/i.test(row.name));
+ const files=(folder=FOLDER)=>listLocalFilesFolder(filesystem,folder).filter(row=>/\.pet$/i.test(row.name));
  function roster(){
   const count=world.global66aa04|0,source=world.global66aa00,out=new Map();if(!count||source===null||source===undefined||source===0)return out;
   const rows=Array.isArray(source)?source:nativeLoadInfoRows(source),infos=world.global66aa10,places=new Map(cheatPets.owned().map(p=>[p.id,p.out])),popup=createNativeCasePetPopup(world);
@@ -38,7 +40,7 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
   }
   return out;
  }
- function list(){
+ function list({returned=false}={}){
   const host=filesystem.hostServices;
   const stream=typeof host?.fopen==='function'&&typeof host.fread==='function'&&typeof host.fclose==='function';
   let scratch;
@@ -53,21 +55,43 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
     return host.fread(scratch,1,scratch.length,file)===scratch.length?scratch:null;
    }finally{host.fclose(file);}
   }
-  const pets=roster();
-  return files().map(file=>{
+  const folder=returned?RETURNED:FOLDER,pets=returned?null:roster();
+  return files(folder).map(file=>{
    const filename=nativeAnsiDisplay(file.name);
-   const head=header(FOLDER+'\\'+file.name),guid=head?.subarray(0x320,0x330),view=head?new DataView(head.buffer,head.byteOffset,head.byteLength):null;
-   const pet=head?pets.get(filename.toLowerCase())?.find(p=>p.guid.every((b,i)=>b===guid[i])):null;
+   const head=header(folder+'\\'+file.name),guid=head?.subarray(0x320,0x330),view=head?new DataView(head.buffer,head.byteOffset,head.byteLength):null;
+   const pet=head&&pets?pets.get(filename.toLowerCase())?.find(p=>p.guid.every((b,i)=>b===guid[i])):null;
    if(pet)return{file:filename,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind,place:pet.out===false?'case':'out',id:pet.id,leave:pet.leave,hexPetKey:browserHexPetKey(pet.guid)};
-   return{file:filename,size:file.size,name:head?text(head.subarray(2,0x102)):filename.replace(/\.pet$/i,''),breed:head?text(head.subarray(0x102,0x202)):'',kind:head?localPetKind(text(head.subarray(0x202,0x306)),view.getInt32(0x310,true)):'cat',place:null,id:null,leave:false,...(world.nativeContentSwitch?.petOff?.(file.name)?{disabled:true,hexPetKey:browserHexPetKey(guid)}:{})};
+   return{file:filename,size:file.size,name:head?text(head.subarray(2,0x102)):filename.replace(/\.pet$/i,''),breed:head?text(head.subarray(0x102,0x202)):'',kind:head?localPetKind(text(head.subarray(0x202,0x306)),view.getInt32(0x310,true)):'cat',place:null,id:null,leave:false,...(!returned&&world.nativeContentSwitch?.petOff?.(file.name)?{disabled:true,hexPetKey:browserHexPetKey(guid)}:{})};
   }).sort((a,b)=>a.name.localeCompare(b.name,'en',{sensitivity:'base'})||(a.file<b.file?-1:1));
  }
- const find=name=>typeof name==='string'?files().find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
- function read({file}={}){const found=find(file);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(FOLDER+'\\'+found.name);return bytes?{ok:true,name:nativeAnsiDisplay(found.name),bytes}:{ok:false,code:'missing'};}
+ const find=(name,folder)=>typeof name==='string'?files(folder).find(row=>nativeAnsiDisplay(row.name).toLowerCase()===name.toLowerCase())??null:null;
+ function read({file,returned=false}={}){const folder=returned?RETURNED:FOLDER,found=find(file,folder);if(!found)return{ok:false,code:'missing'};const bytes=filesystem.fileBytes(folder+'\\'+found.name);return bytes?{ok:true,name:nativeAnsiDisplay(found.name),bytes}:{ok:false,code:'missing'};}
  const CODES={window:'pet-window',newborn:'pet-newborn',mother:'pet-mother',missing:'busy','put-away':'pet-put-away',failed:'pet-delete-failed'};
- async function remove({file}={}){
+ async function remove({file,returned=false}={}){
+  // Returned copies can share a name and GUID with a live pet. Never use roster removal here.
+  if(returned){
+   const found=find(file,RETURNED);if(!found)return{ok:false,code:'missing'};
+   const deleted=await persistence.save(persistence.hostServices.deleteNativePetFileTask(RETURNED+'\\'+found.name));
+   return deleted?{ok:true,name:nativeAnsiDisplay(found.name)}:{ok:false,code:'pet-delete-failed'};
+  }
   const row=find(file)?list().find(p=>p.file.toLowerCase()===file.toLowerCase()):null;if(!row)return{ok:false,code:'missing'};if(row.id===null)return{ok:false,code:'pet-not-loaded'};
   const made=await cheatPets.remove(row.id);return made?.ok===true?{ok:true,name:nativeAnsiDisplay(made.name),file:row.file}:{ok:false,code:CODES[made?.code]??'pet-delete-failed'};
+ }
+ async function restore({file}={}){
+  const found=find(file,RETURNED);if(!found)return{ok:false,code:'missing'};
+  const bytes=filesystem.fileBytes(RETURNED+'\\'+found.name);
+  if(!bytes||bytes.length<0x330)return{ok:false,code:'pet-store'};
+  const key=browserHexPetKey(bytes.subarray(0x320,0x330));
+  // The roster omits disabled files. Check those identities before moving anything.
+  if(key&&list().some(row=>row.hexPetKey===key))return{ok:false,code:'pet-adopted'};
+  try{
+   const restored=await cheatPets.apply({action:'restore-pet',petId:'returned:'+found.name});
+   const name=nativeAnsiDisplay(restored.name);
+   return{ok:true,name,file:name+'.pet'};
+  }catch(error){
+   if(!(error instanceof BrowserCheatRefusal))throw error;
+   return{ok:false,reason:error.said.message};
+  }
  }
  async function switchPets(off){
   const owner=world.nativeContentSwitch,next=localFilesOff(off),rows=list();
@@ -102,5 +126,5 @@ export function createBrowserLocalFilesPets({world,filesystem,cheatPets,persiste
   await cheatPets.rescan();
   return{ok:true,ready:list().some(row=>row.file.toLowerCase()===name.toLowerCase()&&row.id!==null)};
  }
- return Object.freeze({list,read,remove,switchPets,import5});
+ return Object.freeze({list,read,remove,restore,switchPets,import5});
 }

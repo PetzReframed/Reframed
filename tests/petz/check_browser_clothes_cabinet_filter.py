@@ -30,7 +30,7 @@ Now), travels with it to the Salon through the Case's Go To, and there:
   row with that file), clicked off again and put back on the shelves;
 - Escape empties the field and the list, gives the keys back to the game and restores the exact
   earlier view; the clear button empties the field alone; the strip stays;
-- at night (Cheat Options > Rooms > Time of day) the strip has the night backdrop's colours, again
+- at night (Scene > Day-Night Effects) the strip has the night backdrop's colours, again
   equal to the canvas, and other than by day; back to day they return;
 - in a narrower window (the game picture scaled) the strip is scaled with it, still hanging from
   the cabinet's top edge at the cabinet's width;
@@ -57,7 +57,7 @@ from tests.petz.native_application_context import native, application_worker
 from tests.petz.check_browser_native_salon_towel import activated_start
 from tests.petz.check_browser_native_photo_formats import adopt
 from tests.petz.built_pets import names as test_pet_names
-from tests.petz.check_browser_native_options import menu
+from tests.petz.check_browser_native_options import scene_effect
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_dressing import WORN, HELD, PAGE
 
@@ -102,7 +102,6 @@ CANVAS = """([x0,x1,y])=>{const root=document.querySelector('[data-closet-filter
  return Array.from({length:x1-x0},(_,i)=>[d[i*4],d[i*4+1],d[i*4+2]]);}"""
 # The keyboard is the game's: the focused element is the game window's and none of the strip's controls.
 GAME_FOCUSED = "()=>document.activeElement?.closest?.('[data-native-window-class]')!==null&&!document.activeElement.closest('[data-closet-filter]')"
-BUSY = "()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'"
 # The room's day and night state (Area +690 +14, a pending fade +9c4) and the brightness level the strip has.
 NIGHT = "R=>{const{world:w,heap:h}=R.owners,a=w.global66a820;return{night:a.field690?h.bytes(a.field690,0x14,1)[0]:null,backdrop:a.field6a4,pending:a.field9c4,level:w.nativeClothesClosetFilter.level()};}"
 # Every pet in the room (Adopt Now may bring a second one): its rectangle in page pixels and its worn flat garments
@@ -278,10 +277,9 @@ class Game:
         return {'frame': frame, 'rail': rail, 'inset': inset, 'line': line, 'text': (u['edit'] or u['select'])['color']}
 
     def time_of_day(self, mode):
-        """Cheat Options > Rooms > Time of day, then the end of the room's fade; the brightness levels the strip had."""
-        page = self.page; menu(page, '^Cheat Options'); panel = page.locator('[data-browser-options="cheat"]'); panel.wait_for(state='visible'); self.poll(BUSY)
-        panel.get_by_role('tab', name='Rooms', exact=True).click(); panel.get_by_label('Time Of Day', exact=True).select_option(mode); self.poll(BUSY)
-        assert panel.locator('[role=alert]').inner_text() == ''; panel.get_by_role('button', name='Close window', exact=True).click(); panel.wait_for(state='detached'); page.mouse.move(5, 5)
+        page = self.page
+        scene_effect(page, 'time', mode)
+        page.mouse.move(5, 5)
         until, levels = time.monotonic() + 120, set()
         while True:
             last = native(page, NIGHT); levels.add(last['level'])

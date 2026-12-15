@@ -4,9 +4,9 @@ import { createNativeRawFrameModification } from './native-raw-frame-modificatio
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from './native-raw-memory.js';
 import { createNativeMemoryLoading } from './native-memory-loading.js';
 import { createNativeMemoryDestruction } from './native-memory-destruction.js';
-import { createNativeHeapRecordViews } from './native-actor-storage.js';
+import { createNativeHeapRecordViews, createNativeRawFrameLink } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from '../shared/native-runtime-memory.js';
-import { createNativeRawFrameStorage } from './native-raw-frame-storage.js';
+import { createCachedRawFrameStorage, createNativeRawFrameStorage } from './native-raw-frame-storage.js';
 
 export const NATIVE_RAW_FRAME_GROUP_VTABLE = 0x5a94b4;
 const LINK_TABLE = 0x5a94c4;
@@ -33,8 +33,7 @@ export function createNativeRawFrameGroups(world) {
     const heap = nativeRuntimeMemoryFor(group);
     if (!heap) fail('shared heap group');
     const views = createNativeHeapRecordViews(heap, group);
-    for (const offset of [0x24,0x28,0x2c]) views.pointers.add(offset);
-    const row = views.record(0x20,16);
+    const row = createNativeRawFrameLink(views);
     links.set(group,row);
     return row;
   }
@@ -149,6 +148,9 @@ export function nativeRawFrameGroupHeader(backing) {
 // counts are read-only, so this preserves every reachable row while keeping the
 // fixed-capacity sizeChanges array linear in the frame rather than the group.
 export function nativeRawFrameGroupPointer(header,offset,ballCount,end) {
+  return groupPointer(header,offset,ballCount,end,createNativeRawFrameStorage);
+}
+function groupPointer(header,offset,ballCount,end,storage) {
   if(end===undefined){
     const length=header.backing.length,trailer=offset+14+ballCount*10;end=length;
     if(Number.isInteger(trailer)&&offset>=0&&trailer+2<=length){
@@ -158,7 +160,7 @@ export function nativeRawFrameGroupPointer(header,offset,ballCount,end) {
   }
   if(!Number.isInteger(offset)||!Number.isInteger(end)||offset<0||end>header.backing.length||offset>=end)
     fail('bounded BDT frame pointer');
-  return createNativeRawFrameStorage(header.backing.subarray(offset,end),ballCount);
+  return storage(header.backing.subarray(offset,end),ballCount);
 }
 export function nativeRawFrameDirectoryHeader(backing) {
   backing=bytes(backing);
@@ -245,7 +247,7 @@ export function createNativeRawFrameHost(world) {
       let cached=mine?HostHeader.frames(groupHeader):frames.get(groupHeader);
       if(!cached){cached=new Map();if(mine)HostHeader.setFrames(groupHeader,cached);else frames.set(groupHeader,cached);}
       const key=`${offset}:${node.field150}`;
-      if(!cached.has(key))cached.set(key,nativeRawFrameGroupPointer(groupHeader,offset,node.field150));
+      if(!cached.has(key))cached.set(key,groupPointer(groupHeader,offset,node.field150,undefined,createCachedRawFrameStorage));
       return cached.get(key);
     },
     modifyRawBallzData(actor,node,group){return stage(actor,createNativeRawFrameModification).modify(node,group);},

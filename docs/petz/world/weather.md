@@ -19,8 +19,8 @@ The Kitchen, the other restored rooms and all five travel scenes have no precipi
 ## Wild West sandstorms
 
 Wild West has a horizontal dust storm in both room sets, in Classic and Widescreen.
-General Options > Weather Effects controls whether it can run. Cheats > Room >
-Weather offers Sandstorm alongside the room's other supported weather. The choice
+Scene > Weather Effects follows General Options by default and offers Sandstorm
+alongside the room's other supported weather. The choice
 is saved for Wild West, and Clear suppresses natural storms. Rain and snow makers
 are stopped while a storm is active.
 

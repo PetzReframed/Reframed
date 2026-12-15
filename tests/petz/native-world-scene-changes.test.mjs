@@ -88,6 +88,19 @@ test('a weather deletion mark can replace the table before pet and destructor di
  }
 });
 
+test('a toy can change tables while the registry reads its deletion mark',()=>{
+ const f=fixture(),a=actor(1,0),replacement={};
+ const module=NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(row=>!NATIVE_PICTURE_FRAME_MODULES[row.container]&&row.container!=='Toyz/Surprise.toy');
+ a.execution.field0=familyToyRoots(module)[0];
+ Object.defineProperty(a.execution,'flag1c8',{get(){a.execution.field0=replacement;return 1;}});
+ const calls=[];
+ f.world.invokeNativeWorldSceneChangeVirtual=(target,table,slot)=>{
+  assert.equal(target,a);assert.equal(table,replacement);calls.push(slot);return 0;
+ };
+ f.manager.field4c=[a];f.manager.field50=1;f.run();
+ assert.deepEqual(calls,[0x10,0]);
+});
+
 test('Family Room and Case owners use native screening and preserve captured deleting dispatch',()=>{
  const family={container:'Area/Family Room.env',sha256:NATIVE_FAMILY_ROOM_MODULE_SHA256},tables=[NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,...['background','foreground','weather','fire'].map(kind=>nativeFamilyRoomBackgroundTables(family,kind).root),...NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.flatMap(module=>NATIVE_PICTURE_FRAME_MODULES[module.container]?[nativePictureFrameTables(module).root]:familyToyRoots(module))];
  for(const table of tables){

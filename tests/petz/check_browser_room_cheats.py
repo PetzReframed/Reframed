@@ -1,10 +1,10 @@
-"""Public per-room weather/lighting cheats in an empty isolated profile."""
-import argparse, hashlib, json, threading, time, traceback
+"""Scene weather and lighting choices in an empty isolated profile."""
+import argparse, hashlib, json, sys, threading, time, traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import handler_for, PetzHTTPServer
-from tests.petz.check_browser_native_options import start, menu
+from tests.petz.check_browser_native_options import start, menu, scene_effect
 from tests.petz.check_browser_native_goto import AREA, travel
 from tests.petz.check_browser_native_family_mode_upgrade import close_game
 from tests.petz.native_application_context import native
@@ -15,6 +15,7 @@ def run(browser,origin,runtime,out):
  def save(): (out/'evidence.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
  try:
   page,errors,poll,tick=start(context,origin,runtime)
+  assert page.evaluate('()=>entryModule.applicationSession.snapshot().roomSet')=='classic'
   initial=native(page,OBS);global_mode=initial['globalMode'];assert initial['cheats']['pets']==[],initial
   def observe():
    value=native(page,OBS);assert value['globalMode']==global_mode,value;assert value['cheats']['pets']==[],value;return value
@@ -28,13 +29,14 @@ def run(browser,origin,runtime,out):
    raise AssertionError({'timedOut':value})
   def panel():
    menu(page,'^Cheat Options');p=page.locator('[data-browser-options="cheat"]');p.wait_for(state='visible');poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'");p.get_by_role('tab',name='Rooms',exact=True).click();return p
+  p=panel()
+  for label in ('Weather','Time Of Day'):
+   assert p.get_by_label(label,exact=True).count()==0
+  p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
   def set_mode(kind,mode):
-   p=panel();p.get_by_label('Weather' if kind=='weather' else 'Time Of Day',exact=True).select_option(mode)
-   poll("()=>document.querySelector('[data-browser-options=cheat] [role=dialog]')?.getAttribute('aria-busy')==='false'")
-   assert p.locator('[role=alert]').inner_text()==''
-   value=observe();assert value['cheats']['room'][kind]['mode']==mode,value
-   page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'-panel.png')))
-   p.get_by_role('button',name='Close window',exact=True).click();p.wait_for(state='detached')
+   scene_effect(page,kind,mode)
+   value=wait_for(lambda v:v['cheats']['room'][kind]['mode']==mode)
+   page.screenshot(path=str(out/(value['cheats']['room']['id']+'-'+kind+'-'+mode+'.png')))
   def go(label):
    current=native(page,AREA)
    if current!=label:travel(page,poll,tick,'global66aacc' if current=='Adoption Center' else 'global66ab54',0x3c90 if current=='Adoption Center' else 0x3ca4,label)
@@ -51,6 +53,7 @@ def run(browser,origin,runtime,out):
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('outdoor-return',value)
   result['close1']=close_game(page,poll);page.close()
   page,errors,poll,tick=start(context,origin,runtime)
+  assert page.evaluate('()=>entryModule.applicationSession.snapshot().roomSet')=='classic'
   go('Back Yard');value=wait_for(lambda v:v['night']==1 and v['rain']==1 and v['backdrop']==3);record('reloaded-outdoor',value)
   go('Family Room');value=wait_for(lambda v:v['night']==0 and v['snow']==1 and v['backdrop']==2);record('reloaded-indoor',value)
   set_mode('time','default');set_mode('weather','natural');record('restored-defaults',observe())
@@ -65,13 +68,15 @@ def run(browser,origin,runtime,out):
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--runtime',choices=['main','worker'],default='worker');p.add_argument('--out',type=Path,default=ROOT/'local/room-cheat-acceptance');args=p.parse_args();out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
  files=list((ROOT/'web').rglob('*.js'))+[ROOT/'web/content/ui-en.json'];pins={str(f.relative_to(ROOT)):hashlib.sha256(f.read_bytes()).hexdigest() for f in files};(out/'pins.json').write_text(json.dumps(pins,indent=2),encoding='utf-8')
- base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True})
+ # OBS checks the Petz 5 lighting controller at +690. Restored rooms
+ # can select a night backdrop without allocating that controller.
+ base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':True,'roomSet':'classic'})
  class Handler(base):
   def log_message(self,*args):pass
  server=PetzHTTPServer(('127.0.0.1',0),Handler);threading.Thread(target=server.serve_forever,daemon=True).start()
  try:
   with sync_playwright() as pw:
-   browser=pw.chromium.launch(channel='msedge',headless=True)
+   browser=pw.chromium.launch(channel='msedge' if sys.platform=='win32' else None,headless=True)
    try:run(browser,f'http://127.0.0.1:{server.server_port}',args.runtime,out)
    finally:browser.close()
  finally:

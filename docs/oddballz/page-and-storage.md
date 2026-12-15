@@ -282,11 +282,15 @@ the icon is redrawn. The large files put it in the frame of Petz Reframed's site
 family: the frame's function in `tools/petz/make_site_icons.py`, drawn 44 pixels wide where Petz's is 40 around its
 28-pixel paw (the same ring, one clear pixel, then the icon's 32 pixels in their own places), four times as large in
 `icon-192.png` and eleven times in `icon-512.png`, without smoothing. At 32 pixels the frame has no room around the
-icon at its own size, so `icon-32.png` holds the icon's pixels alone and the `.ico` that PNG. The desktop installers
-take `icon-512.png` and `favicon.ico` (`desktop/oddballz.conf.json`); `desktop/icons/oddballz.icns`, the macOS icon,
-is a file of its own that the tool does not write. They are committed web files, as Petz 5's site icons in `web/icons/` are (written by
+icon at its own size, so `icon-32.png` holds the icon's pixels alone and the `.ico` that PNG. These are committed web files, as Petz 5's site icons in `web/icons/` are (written by
 `tools/petz/make_site_icons.py`), because a browser needs PNG or ICO for a page icon and the asset tree is not in the
 image. The asset tree itself keeps icons as `.ico` files, not as JPEG XL.
+
+**Desktop icons.** Run `python -m tools.oddballz.make_desktop_icons` to rebuild the
+[desktop bundle icons](../../desktop/oddballz.conf.json) from the original symbol.
+The [packaging tool](../../tools/oddballz/make_desktop_icons.py) fits it into the
+28-pixel slot used by the Petz paw. Windows gets five sizes in one ICO.
+Linux and macOS share the same 512-pixel image in PNG and ICNS format.
 
 **Release build and image.** The chooser and the Oddballz page are plain files of `web/`, served by the route table
 of `server/shared/server.py` (`CHOOSER_STATIC`) from the folder the image already holds whole; they are not part of the
@@ -1672,6 +1676,7 @@ Coordinator verification passed for the completed loose-egg tap, sampled touch-d
 
 ## Bugs
 
+- [Desktop icons used a different frame from Petz](bugs/port/desktop-icon-frame.md)
 - [Fitted phone views need space above the funnel](bugs/port/fitted-phone-view-funnel-clearance.md)
 - [How To Order was missing from Help when enabled](bugs/port/how-to-order-missing-from-help.md)
 - [General Options kept its portrait size after the viewport shrank](bugs/port/general-options-kept-portrait-size.md)

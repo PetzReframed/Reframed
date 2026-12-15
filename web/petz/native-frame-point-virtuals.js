@@ -43,6 +43,15 @@ function supportsFramePoint(table, slot) {
       || isNativePictureFrameTable(table) || isNativeEnchantedBoxTable(table) || nativeNurseryPropKind(table)
       || nativeKitchenPropKind(table) || isNativeKitchenCabinetTable(table) || isNativeLairTable(table)));
 }
+// Read-only consumers can share accessors. Capture the execution record now,
+// but read each edge only when requested, even across a nested virtual call.
+class FrameBounds {
+  constructor(record) { this.record = record; }
+  get left() { return this.record.field140; }
+  get top() { return this.record.field144; }
+  get right() { return this.record.field148; }
+  get bottom() { return this.record.field14c; }
+}
 export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
   const fail = name => { throw new Error(`Native frame point virtuals require ${name}.`); };
   const state = actor => { if (!actor?.execution) fail('live actor.execution'); return actor.execution; };
@@ -71,6 +80,10 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
     const result=world.invokeUnknownNativeFramePointVirtual(actor,table,slot,...args);
     if (result?.then) fail('synchronous owner virtual');
     return result;
+  }
+  function readRect(actor, table) {
+    if (!supportsFramePoint(table, 0x28)) return unknown(actor, table, 0x28, []);
+    return new FrameBounds(state(actor));
   }
   function copyRect(actor, table, out) {
     if (!supportsFramePoint(table, 0x28)) {
@@ -138,6 +151,6 @@ export function createNativeFramePointVirtuals(world, cacheRectangles = true) {
     frameUpdatePointC4:(actor,point,side)=>invoke(actor,state(actor).field0,0xc4,point,side),
     frameUpdatePointC8:(actor,point)=>invoke(actor,state(actor).field0,0xc8,point),
   });
-  return Object.freeze({invoke,copyRect,hostServices,...hostServices});
+  return Object.freeze({invoke,readRect,copyRect,hostServices,...hostServices});
 }
 

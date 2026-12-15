@@ -97,6 +97,15 @@ def scene(page, item):
     page.get_by_role('menuitemcheckbox', name=item, exact=True).click()
 
 
+def scene_effect(page, kind, mode):
+    caption = {'weather': 'Weather Effects', 'time': 'Day-Night Effects'}[kind]
+    label = {'natural': 'Natural Weather', 'default': 'Use Global', 'night': 'Always Night',
+             'day': 'Off (Always Day)'}.get(mode, mode.title())
+    page.get_by_role('menubar').get_by_role('menuitem', name='Scene', exact=True).click()
+    page.get_by_role('menuitem', name=caption, exact=True).click()
+    page.get_by_role('menuitemradio', name=label, exact=True).click()
+
+
 def unlock_supported_toys(panel, **click):
     """Cheat Options' "Unlock supported toys" on an open panel. The panel opens on its Pets tab and the button is on
     the Toys tab, so that tab is chosen first and must be the selected one; `click` goes to the button's click."""

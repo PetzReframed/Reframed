@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {prepareNativePetzInfoStorage} from '../../web/petz/native-petz-info-storage.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserBallzPoseSource} from '../../web/petz/browser-ballz-pose-source.js';
 
@@ -19,6 +20,78 @@ function fixture({resolvePointer}={}){
  }
  return {memory,surface,h,world,source,actor,ballz,destination,current,bitmap,capture,owner:()=>owner};
 }
+
+test('a loose colour table is copied on every pose and can become a live heap view',()=>{
+ const f=fixture(),bytes=new Uint8Array(256);
+ f.world.global663388=bytes;
+ const first=f.capture(),id=first.globals.global663388.node;
+ const at=first.layout.findIndex((v,i)=>i%4===0&&v===id);
+ assert.ok(at>=0);
+ const start=first.layout[at+1];
+ assert.deepEqual(first.globals.global663388,{node:id});
+ f.source.sent(first);
+ bytes[255]=17;
+ const next=f.capture();
+ assert.equal(next.layout,first.layout);
+ assert.equal(new Uint8Array(first.buffer)[start+255],0);
+ assert.equal(new Uint8Array(next.buffer)[start+255],17);
+ f.memory.registerStaticStorage(bytes);
+ assert.deepEqual(f.capture().globals.global663388,{node:id,offset:0,length:256});
+ const owner=f.memory.owner;
+ let calls=0;
+ f.memory.owner=value=>{
+  if(value===bytes){calls++;throw new Error('unavailable');}
+  return owner(value);
+ };
+ assert.deepEqual(f.capture().globals.global663388,{node:id});
+ assert.equal(calls,1);
+});
+
+test('an aggregate LnZ transfers the active drawing model and expands for a separately requested view',()=>{
+ const f=fixture(),info=prepareNativePetzInfoStorage(f.memory,f.h.allocateNativePetConstruction(0x5bc88));
+ const model=info.field1414;
+ f.ballz.field184=model;f.memory.writePointer(f.ballz,0x184,model);
+ info[0x1414+0x1e273]=41;
+ const part=f.capture(),name=part.learned.named.find(item=>item.decoration==='lnz');
+ assert.deepEqual([name.offset,name.length],[0x1414,0x1e274]);
+ const at=part.layout.findIndex((id,i)=>i%4===0&&id===name.node);
+ assert.deepEqual([...part.layout.slice(at+2,at+4)],[name.offset,name.length]);
+ assert.equal(new Uint8Array(part.buffer)[part.layout[at+1]+name.length-1],41);
+ f.source.sent(part);
+ info[0x1414+0x1e273]=73;
+ const updated=f.capture();
+ assert.equal(updated.layout,part.layout);
+ assert.equal(new Uint8Array(updated.buffer)[updated.layout[at+1]+name.length-1],73);
+ assert.equal(new Uint8Array(part.buffer)[part.layout[at+1]+name.length-1],41);
+ f.source.sent(updated);
+ const token=f.memory.token(model.field1e274);
+ f.source.answer(part.pet,{tokens:[token]});
+ info[0x1f688]=89;
+ const next=f.capture();
+ assert.equal(next.layout[at+3],2*0x1e274);
+ assert.equal(new Uint8Array(next.buffer)[next.layout[at+1]+name.length],89);
+});
+
+test('empty paint arrays keep distinct tokens without per-pose copies',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const model=alloc(0x8e4+60),rows=[alloc(0),alloc(0),alloc(144)];
+ f.ballz.field184=model;f.memory.writePointer(f.ballz,0x184,model);
+ rows.forEach((row,i)=>f.memory.writePointer(model,0x8e4+20*i,row));
+ rows[2][0]=47;
+ const part=f.capture(),names=rows.map(row=>part.learned.named.find(item=>item.token===f.memory.token(row)));
+ assert.equal(new Set(names.map(item=>item.node)).size,3);
+ for(const {node} of names.slice(0,2)){
+  assert.deepEqual(part.learned.added.find(item=>item.id===node),{id:node,kind:'heap',length:0});
+  assert.equal(part.layout.some((id,i)=>i%4===0&&id===node),false);
+ }
+ const at=part.layout.findIndex((id,i)=>i%4===0&&id===names[2].node);
+ assert.ok(at>=0);
+ f.source.sent(part);rows[2][0]=82;
+ const next=f.capture();
+ assert.equal(next.layout,part.layout);
+ assert.equal(new Uint8Array(part.buffer)[part.layout[at+1]],47);
+ assert.equal(new Uint8Array(next.buffer)[part.layout[at+1]],82);
+});
 
 test('returned pose buffers preserve first-fit order without allocating splice results', {concurrency:false},()=>{
  const f=fixture(),first=f.capture(),size=first.buffer.byteLength,expected=new Uint8Array(first.buffer).slice();
@@ -87,6 +160,73 @@ test('one bitmap pixel lookup serves a batch of newly discovered heap pointers',
  const next=f.capture();assert.equal(next.bitmap.bits,bitmap);
 });
 
+test('a growing line fuzz vector names its replacement before the next draw',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const vectors=alloc(96),old=alloc(208),next=alloc(416);
+ f.world.global6634a0=vectors;
+ f.memory.writePointer(vectors,72,old);
+ const first=f.capture();
+ f.source.sent(first);f.source.verified(first.pet,first.sequence);
+ f.memory.writePointer(vectors,72,next);
+ f.h.freeNativePetConstruction(old);
+ next[415]=73;
+ const second=f.capture();
+ next[415]=19;
+ const ref=second.learned.named.find(item=>item.token===f.memory.token(next));
+ assert.ok(ref,'capture must include the new line offsets');
+ assert.equal(second.verify,true);
+ const at=second.layout.findIndex((id,i)=>i%4===0&&id===ref.node);
+ assert.notEqual(at,-1);
+ assert.equal(new Uint8Array(second.buffer)[second.layout[at+1]+415],73);
+ f.source.sent(second);
+ const repeated=f.capture();
+ assert.equal(repeated.layout,second.layout);
+ assert.equal(repeated.learned.named.length,0);
+ assert.equal(new Uint8Array(repeated.buffer)[second.layout[at+1]+415],19);
+});
+
+test('first pose freezes paint rows, paint textures, line tables and retained resources before drawing',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const model=alloc(0x3100),row=alloc(0x90),textures=alloc(8),texture=alloc(0x144),state=alloc(0x134),resources=alloc(28);
+ const offsets=alloc(24),corners=alloc(36),line=alloc(32),polygon=alloc(208);
+ f.ballz.field184=model;f.memory.writePointer(f.ballz,0x184,model);
+ f.memory.writePointer(model,0x8e4+20,row);f.memory.writePointer(model,0x8cc,textures);
+ f.memory.writePointer(textures,4,texture);f.memory.writePointer(state,0xe4,resources);
+ f.world.global663328=offsets;f.world.global6634a0=corners;
+ f.memory.writePointer(offsets,12,line);f.memory.writePointer(corners,24,polygon);
+ const inputs=[row,texture,resources,line,polygon];
+ for(const bytes of inputs)bytes[1]=17;
+ const part=f.source.capture(f.actor,f.ballz,f.destination,state);
+ for(const bytes of inputs)bytes[1]=51;
+ f.source.settle(part);
+ for(const bytes of inputs){
+  const ref=part.learned.named.find(item=>f.memory.resolvePointer(item.token)===bytes);
+  assert.ok(ref,'missing input of length '+bytes.length);
+  const at=part.layout.findIndex((id,i)=>i%4===0&&id===ref.node);
+  assert.notEqual(at,-1);
+  assert.equal(new Uint8Array(part.buffer)[part.layout[at+1]+1],17);
+ }
+});
+
+test('paint angle pointers keep their original tokens in a captured subrange',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const model=alloc(0x3100),raw=alloc(0x90*4);
+ const rows=f.memory.bytes(raw,0x90,0x90*2);
+ f.ballz.field184=model;f.memory.writePointer(f.ballz,0x184,model);
+ f.memory.writePointer(model,0x8e4,rows);
+ new DataView(model.buffer,model.byteOffset).setInt32(0x8e8,3,true);
+ const tokens=[];
+ for(let i=0;i<4;i++){
+  const angle=f.memory.bytes(raw,i*0x90+0x3c,8);
+  f.memory.writePointer(raw,i*0x90+0x7c,angle);tokens.push(f.memory.token(angle));
+ }
+ const {learned}=f.source.capture(f.actor,f.ballz,f.destination);
+ const angles=learned.named.filter(item=>tokens.includes(item.token));
+ assert.deepEqual(angles.map(({token,offset,length})=>[token,offset,length]),[
+  [tokens[1],0x90+0x3c,8],[tokens[2],0x120+0x3c,8],
+ ]);
+});
+
 test('initial pose prefetch shares a successful bitmap lookup and retries a transient lookup failure',()=>{
  const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n),table=alloc(8),first=alloc(4),second=alloc(4);
  f.memory.writePointer(f.ballz,0x10dc,table);f.memory.writePointer(table,0,first);f.memory.writePointer(table,4,second);
@@ -106,6 +246,55 @@ test('pending live global-lock handles still resolve and retain exact non-bitmap
  f.source.settle(part);assert.equal(p.pending.get(handle),undefined);assert.equal(p.waiting.has(token),false);
  const named=part.learned.named.find(item=>item.token===token&&item.block!==undefined);assert.ok(named);const block=part.learned.added.find(item=>item.id===named.block);
  assert.equal(block.kind,'block');assert.deepEqual(block.bytes,bytes);assert.notEqual(block.bytes,bytes,'the worker still gets its owned byte copy');assert.equal(p.byNode.get(block.id).raw,bytes);
+});
+
+test('a nested texture lock can read its current pixel pointer on the first pose',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const array=alloc(4),texture=alloc(0x138),data=alloc(0x184),variant=alloc(0x20);
+ data.field154=0;
+ f.memory.writePointer(f.ballz,0x10dc,array);
+ f.memory.writePointer(array,0,texture);
+ f.memory.writePointer(texture,0x134,data);
+ f.memory.writePointer(data,0x154,variant);
+ const restore=f.source.recordLocks(),locks=[];
+ try{
+  for(const [raw,start,size] of [[data,0x134,65537],[variant,0,16]]){
+   const handle=f.h.globalAlloc(2,size),pixels=f.world.globalLock(handle);
+   locks.push({handle,pixels});
+   f.memory.writePointer(raw,start+0x18,handle);
+   f.memory.writePointer(raw,start+4,pixels);
+   raw[start+0xc]=1;
+  }
+ }finally{restore();}
+ try{
+  const part=f.capture();
+  for(const {handle,pixels} of locks){
+   const name=value=>part.learned.named.find(item=>item.token===f.memory.token(value));
+   const block=name(handle).block;
+   assert.ok(block);
+   assert.equal(name(pixels)?.node,block);
+   assert.equal(part.learned.added.filter(item=>item.id===block).length,1);
+  }
+ }finally{for(const {handle} of locks)f.h.globalUnlock(handle);}
+});
+
+test('a texture handle without a heap record keeps its pending token until the first lock',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const array=alloc(4),texture=alloc(0x138),data=alloc(0x184),handle=f.h.globalAlloc(2,8);
+ data.field154=0;
+ f.memory.writePointer(f.ballz,0x10dc,array);
+ f.memory.writePointer(array,0,texture);
+ f.memory.writePointer(texture,0x134,data);
+ f.memory.writePointer(data,0x14c,handle);
+ const token=f.memory.token(handle),part=f.capture();
+ assert.equal(f.owner().pending.get(handle),token);
+ assert.ok(!part.learned.named.some(entry=>entry.token===token));
+ const restore=f.source.recordLocks();
+ try{f.world.globalLock(handle).fill(37);}finally{restore();f.h.globalUnlock(handle);}
+ f.source.settle(part);
+ const names=part.learned.named.filter(entry=>entry.token===token);
+ assert.equal(names.length,1);
+ assert.deepEqual(part.learned.added.find(item=>item.id===names[0].block).bytes,new Uint8Array(8).fill(37));
 });
 
 test('numeric and null resolved tokens never enter the pending weak-key lookup', {concurrency:false},()=>{

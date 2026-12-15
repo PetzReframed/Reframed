@@ -537,10 +537,16 @@ actor. The changes made to footsteps and footprints themselves are in
   to 0.21–0.26 ms with the scan changes of [goal requests](#goal-requests), then 0.22–0.28 to 0.07–0.09 ms with
   this change.
 
-Left: first-touch raw-frame creation is most of alignment's cost; building a first-touch frame's accessor arrays
-costs 66–160 µs a frame. Lazy getters would remove most of it but change those properties from data to accessor
-descriptors. Raw frame storage creation as a whole is 0.18% of update time, so its row arrays were left as data
-properties.
+First-touch alignment now uses [cached frame tables](memory.md#cached-frame-tables).
+For six groups of 40 generated frames in Node, median cold alignment time across six measured
+rounds fell from 26.36 to 1.69 ms for cats and 25.23 to 1.03 ms for dogs. Warm times were
+0.32 to 0.22 ms and 0.26 to 0.14 ms respectively. Headings and sampled coordinates matched.
+
+[Raw offsets](../../../web/petz/native-raw-frame-offsets.js) read the selected signed coordinates
+directly after the alignment callback. In two alternating comparisons, 1,200 first-use offsets
+took a median 46.5 and 38.2 ms through the row tables, compared with 2.9 and 2.8 ms through the
+packed bytes. For 9,600 warm lookups the medians were 38.8 and 28.5 ms versus 17.0 and 17.4 ms.
+All three coordinates agreed for every lookup. These are isolated timings, not game tick rates.
 
 ## Ballz lines, the raster and display copies
 

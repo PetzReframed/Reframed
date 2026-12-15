@@ -45,6 +45,26 @@ Python environment, the asset tree and the sibling editor repository beside it, 
   its web root through `Path.resolve()`, so a junctioned server folder serves the junction target's `web`; give each
   served tree its own copy.
 
+## Repeating a ten-pet Family Room comparison
+
+Select `worker-20-abba` in [Measure Petz room performance](../../../.github/workflows/petz-room-performance.yml)
+and supply the full commit SHA of a baseline in the candidate's history. Both revisions use release
+modules and 20 presentation FPS. The [browser check](../../../tests/petz/check_browser_many_pets.py)
+creates a ten-pet household once, then restores the same files and settings in fresh browser contexts.
+It runs the baseline, candidate, candidate and baseline in that order. Each run measures two pets
+before bringing the other eight out. Different runs can choose different actions.
+
+Each count settles for 40 updates. Sampling ends at the first poll after 600 updates or after
+150 seconds. Check the actual update count in the report. Each row gives TPS, median and p95
+update times, updates over 50 ms, frame delivery, native heap, browser memory and machine load.
+On Linux, browser memory sums private resident pages reported for the browser processes. CPU
+load is sampled over a quarter second at each endpoint. Missing resource readings are unavailable,
+not zero. The Windows private byte counter and Linux resident pages measure different things.
+
+A completed comparison checks matching inputs, admission order and measured lanes. It does
+not enforce a throughput threshold. Use both ten-pet runs to assess sustained performance and
+both two-pet runs to check for regressions.
+
 ## Measuring on the real page
 
 These measurements use scratch Playwright scripts that are not tracked.

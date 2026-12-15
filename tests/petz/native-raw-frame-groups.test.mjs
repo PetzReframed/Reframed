@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeRawFrameCache} from '../../web/petz/native-raw-frame-cache.js';
+import {nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
 import {createNativeRawFrameHost,createNativeRawFrameGroups,nativeRawFrameDirectoryHeader,nativeRawFrameGroupHeader,nativeRawFrameGroupPointer,NATIVE_RAW_FRAME_GROUP_VTABLE} from '../../web/petz/native-raw-frame-groups.js';
 
 function fixture(){
@@ -119,6 +121,24 @@ test('actual raw cache acquires original bytes through packed BHD then balances 
 });
 
 
+test('raw group links retain the numeric table, live pointer slots and allocation lifetime',()=>{
+  const {heap,api,node,manager}=fixture(),group=api.allocate(node),row=api.link(group);
+  const read=heap.readPointer,write=heap.writePointer,reads=[],writes=[];
+  heap.readPointer=(bytes,offset)=>{reads.push(offset);return read(bytes,offset);};
+  heap.writePointer=(bytes,offset,value)=>{writes.push(offset);write(bytes,offset,value);};
+  assert.equal(row.field0,0x5a94c4);
+  row.field4=row;row.field8=row;row.fieldc=manager;
+  assert.equal(row.field4,row);assert.equal(row.field8,row);assert.equal(row.fieldc,manager);
+  assert.deepEqual(writes,[0x24,0x28,0x2c]);
+  assert.deepEqual(reads,writes);
+  write(group,0x2c,null);
+  assert.equal(row.fieldc,null);
+  row.fieldc=manager;
+  api.destroy(group);
+  assert.throws(()=>row.field4,/freed/);
+  assert.throws(()=>{row.field8=row;},/freed/);
+});
+
 test('native touch inserts at head and evicts only older unlocked group storage',()=>{
   const f=fixture(),manager=f.world.allocateNativePetConstruction(0x3c),data=new DataView(manager.buffer);
   for(const [key,offset] of [['field34',0x34],['field38',0x38]])Object.defineProperty(manager,key,{
@@ -157,6 +177,59 @@ test('generic lifecycle selects original base/group tables and unknown virtuals 
   assert.equal(f.world.destroyRawMemory(unknown,1),77);
   assert.deepEqual(calls,[[unknown,0x1234,4,8,2],[unknown,0x1234,8],[unknown,0x1234,0,1]]);
   assert.equal(host.actorHostServices.freeRawMemory,undefined);
+});
+test('cached group frames defer their tables and keep live aliases over the packed bytes',()=>{
+ const f=fixture(),balls=17,host=createNativeRawFrameHost(f.world).hostServices;
+ f.node.field150=balls;
+ const group=f.api.allocate(f.node),actor={},size=16+10*balls+4;
+ f.api.allocateMemory(group,84+size,2);
+ const header=host.lockRawFrameMemory(actor,group,false,false);
+ header.backing.fill(0,84);
+ header.backing[84+14+10*balls]=1;
+ const directory={field496:[group],fieldc66:[84]};
+ const cache=createNativeRawFrameCache(actor,{
+  getRawFrameNode:()=>({field158:0,field154:1,field138:[0],field164:'header',fieldc:{field180:null}}),
+  lockRawFrameMemory:(_,key)=>key==='header'?directory:header,
+  getRawFramePointer:host.getRawFramePointer,
+  unlockRawFrameMemory:(_,key)=>assert.equal(key,'header'),
+ });
+ const originalArray=Array;
+ let tables=0;
+ try{
+  globalThis.Array=new Proxy(originalArray,{construct(target,args,newTarget){
+   if(args.length===1&&args[0]===balls)tables++;
+   return Reflect.construct(target,args,newTarget);
+  }});
+  const frame=cache.acquire('root',0),packed=nativeRawFrameStorageData(frame);
+  assert.ok(Object.isFrozen(frame));
+  assert.equal(frame.bytes.length,size);
+  assert.equal(packed.ballCount,balls);
+  packed.data.setInt16(14,-17,true);
+  packed.data.setInt8(21,-6);
+  assert.equal(tables,0);
+  const points=frame.points;
+  assert.equal(tables,1);
+  const first=points[0];
+  assert.equal(first[0],-17);
+  assert.equal(tables,2);
+  assert.equal(host.getRawFramePointer(actor,header,84),frame);
+  assert.equal(frame.points,points);
+  frame.points[0]=[101,102,103];
+  assert.equal(points[0],first);
+  assert.equal(packed.data.getInt16(16,true),102);
+  assert.equal(frame.rotations[0][1],-6);
+  frame.rotations[0]=[128,0,1];
+  assert.equal(packed.data.getInt8(20),-128);
+  frame.trailingBytes[0]=259;
+  assert.equal(header.backing[84+23],3);
+  frame.sizeChanges[0]={ball:4,delta:-11};
+  assert.equal(packed.data.getInt16(size-2,true),-11);
+  assert.equal(tables,5);
+ }finally{
+  globalThis.Array=originalArray;
+  f.api.unlock(group);
+  f.api.destroy(group);
+ }
 });
 test('group frame pointers stop at their own size-change trailer instead of the group end',()=>{
  const backing=new Uint8Array(4096),data=new DataView(backing.buffer),header=nativeRawFrameGroupHeader(backing);

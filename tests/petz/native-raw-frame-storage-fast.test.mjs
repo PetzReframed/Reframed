@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
+import {createCachedRawFrameStorage,createNativeRawFrameStorage,nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
 import {createNativeRawFrameStorage as referenceStorage,nativeRawFrameStorageData as referenceData} from './native-raw-frame-storage-reference.js';
 
 // Raw frame storage with shared element accessors (state in private fields)
@@ -59,6 +59,16 @@ test('seeded frame operations match the former per-element closures',()=>{
  // Invalid values, replacement shapes, frozen arrays and missing rows all fail somewhere.
  for(const message of ['TypeError: Native raw frame field requir','TypeError: Native raw frame replacement ','TypeError: Cannot add property','TypeError: Cannot set properties of unde'])
   assert.ok([...seen].some(s=>s.startsWith(message)),`cases reach ${message}`);
+});
+
+test('cached frames defer the three tables but preserve all row operations and aliases',()=>{
+ for(let seed=1;seed<=80;seed++){
+  const expected=runCase(seed,createNativeRawFrameStorage,nativeRawFrameStorageData);
+  for(const descriptor of expected[0][1].own){
+   if(['points','rotations','trailingBytes'].includes(descriptor[0]))descriptor[1]='accessor true false function undefined';
+  }
+  assert.deepEqual(runCase(seed,createCachedRawFrameStorage,nativeRawFrameStorageData),expected,`seed ${seed}`);
+ }
 });
 
 test('element accessors are shared and frames carry their data privately',()=>{

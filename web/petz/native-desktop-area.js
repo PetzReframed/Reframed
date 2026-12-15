@@ -8,6 +8,13 @@ import {createNativeApplicationSceneWindow} from './native-application-scene-win
 import {createNativeWorldBackdrop} from './native-world-backdrop.js';
 import {createNativeWorldRendererSurfaces,resizeFullscreenStage} from './native-world-renderer-surfaces.js';
 
+// In place of copying the Windows desktop, redraw the keyed backdrop and
+// publish the whole stage on the next frame.
+export function refreshDesktopStage(stage){
+ const bytes=nativeRuntimeMemoryFor(stage).bytes(stage);
+ bytes[0x10]=1;bytes[0x11]=1;
+}
+
 // The display turns this BGR color into transparent pixels on the desktop.
 // Actors and the Carrying Case are still drawn by the native Area and stage.
 function desktopBackdrop(world) {

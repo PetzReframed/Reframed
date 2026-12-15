@@ -142,3 +142,12 @@ test('breed +3b8 runs each captured module override, not the base EyesNormal',{s
     assert.equal(draws,row.aims?0:4,row.name);assert.equal(tail,row.name==='Alley Cat.cat'?1:0,row.name);
   }
 });
+
+test('the model point virtual keeps a live mapping and checks its result',()=>{
+ const actor={execution:{field0:table}},world={getAdjValue:()=>0};
+ const api=createNativePetStateVirtuals(world),point=()=>api.invoke(actor,table,0xe8,7);
+ assert.equal(point(),23);
+ world.getAdjValue=()=>1;assert.equal(point(),37);
+ world.getModelBall=()=>12;assert.equal(point(),12);
+ world.getModelBall=()=>Promise.resolve(12);assert.throws(point,/synchronous getModelBall/);
+});

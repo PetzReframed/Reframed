@@ -43,21 +43,17 @@ test('category tabs support keyboard navigation without resetting the selected p
  assert.deepEqual(tabs.map(n=>n.tabIndex),[0,-1,-1]);f.api.dispose();
 });
 
-test('room dropdowns apply immediately without a pet and preserve the selected category',async()=>{
- const f=fixture([]);let room={id:'backYard',name:'Back Yard',weather:{supported:true,enabled:true,mode:'natural',active:'clear',choices:[{value:'natural'},{value:'rain'}]},time:{supported:true,mode:'default',choices:[{value:'default'},{value:'night'}]}};
- f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{},room});f.cheats.apply=async request=>{f.calls.push(request);room[request.action==='set-room-weather'?'weather':'time'].mode=request.mode;return f.cheats.snapshot();};
- await f.api.open('cheat');const tab=f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms');tab.fire('click');f.choose('Weather','rain');await settle();f.choose('Time Of Day','night');await settle();
- assert.deepEqual(f.calls,[{action:'set-room-weather',roomId:'backYard',mode:'rain'},{action:'set-room-time',roomId:'backYard',mode:'night'}]);assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(f.input('Pet').value,'');assert.equal(f.input('Weather').value,'rain');
- room.weather.enabled=false;await f.button('Refresh').fire('click');await settle();assert.equal(f.input('Weather').children.find(n=>n.value==='rain').disabled,true);f.choose('Weather','rain');await settle();assert.equal(f.calls.length,2);f.choose('Weather','natural');await settle();assert.equal(f.calls.at(-1).mode,'natural');f.api.dispose();
+test('Rooms leaves weather and time to Scene even after refreshing a supported room',async()=>{
+ const f=fixture([]),room={id:'backYard',name:'Back Yard',weather:{supported:true,enabled:true,mode:'rain'},time:{supported:true,mode:'night'}};
+ f.cheats.snapshot=async()=>({ready:true,pets:[],inventory:{},room});
+ await f.api.open('cheat');const tab=f.container.querySelectorAll('button').find(n=>n.dataset.cheatTab==='rooms');tab.fire('click');
+ await f.button('Refresh').fire('click');await settle();
+ assert.equal(tab.getAttribute('aria-selected'),'true');assert.equal(f.input('Weather'),undefined);assert.equal(f.input('Time Of Day'),undefined);
+ assert.deepEqual(f.calls,[]);f.api.dispose();
 });
 
-test('unsupported, hidden and disabled room controls cannot send a cheat',async()=>{
- for(const policy of [{hidden:[key('room_weather')]},{disabled:[key('room_weather')]},{}]){
-  const f=fixture([],policy);await f.api.open('cheat');if(policy.hidden)assert.equal(f.input('Weather'),undefined);else{assert.equal(f.input('Weather').disabled,true);f.choose('Weather','rain');}assert.deepEqual(f.calls,[]);f.api.dispose();
- }
-});
 test('Cheat Options separates pet, toy and room groups; pet values fill from the selected pet',async()=>{
- const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Room Access','Weather','Time Of Day','Hosts','Room Items']);
+ const f=fixture([row('a',maleCat.name,false),row('b',femaleCat.name,true)]);await f.api.open('cheat');assert.deepEqual(f.legends(),['Pet','Cannot Be Undone','Pets That Left','Pregnancy','Toy Case','Room Access','Hosts','Room Items']);
  for(const label of ['Set Need','Set Trait','Spay / Neuter','Award Certificate','Set Results','Speed Up Pregnancy'])assert.equal(f.button(label).disabled,true,label);
  // The pair cheats left the window for Tools > Breed (browser-breed-panel.js).
  for(const label of ['Love','Make pregnant'])assert.equal(f.button(label),undefined,label);assert.equal(f.input('Partner'),undefined);assert.equal(f.input('Litter size'),undefined);
@@ -190,7 +186,7 @@ test('translated Cheat status formats preserve service messages and escaped-look
 });
 
 // What the game says (browser-cheat-options.js) is shown from its record in the window's words: a result in the
-// summary line, a reason there, in the Toy Case and beside the room's lighting and weather, and a refusal in the error
+// summary line, a reason there and in the Toy Case, and a refusal in the error
 // line, whether it arrives as the refusal itself (the main runtime) or as an error with the record (the worker).
 test('what the game says is in the window\'s words: results, reasons and refusals by their records, English for what the catalog leaves out, names as given',async()=>{
  const name=maleCat.name+' <b>{value}</b>',kept=key=>browserCheatSaid('message','cheats.result.keep',{result:{key,values:{name}}});
@@ -211,7 +207,7 @@ test('what the game says is in the window\'s words: results, reasons and refusal
    throw Error('native <b>{name}</b>');};
   await f.api.open('cheat');assert.equal(line(f,'status'),words.start);
   state=ready;f.button('Refresh').fire('click');await settle();
-  assert.ok(texts(f).includes('The native toy Case is not ready.'),'a reason the injected catalog leaves out is English');assert.ok(texts(f).includes(words.lighting));assert.ok(texts(f).includes('This room has no supported weather effects.'));
+  assert.ok(texts(f).includes('The native toy Case is not ready.'),'a reason the injected catalog leaves out is English');assert.ok(!texts(f).includes(words.lighting));assert.ok(!texts(f).includes('This room has no supported weather effects.'));
   f.choose('Pet','a');f.button('Heal Pet').fire('click');await settle();assert.equal(line(f,'status'),words.healed);assert.ok(texts(f).includes(name),'the name in the pet list');
   f.button('Satisfy Needs').fire('click');await settle();assert.equal(line(f,'alert'),words.notOut);
   f.button('Reset Neglect').fire('click');await settle();assert.equal(line(f,'alert'),'Choose a pet you have, out in the game or in the Case.','the record, not the written message');

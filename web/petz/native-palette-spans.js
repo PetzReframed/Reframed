@@ -119,11 +119,13 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
     !privateBytes(pixels)||!privateBytes(palette)||!privateBytes(texture)||source+count>texture.length)return false;
  const input=nativeByteDataView(texture),colors=nativeByteDataView(palette),out=nativeByteDataView(pixels);
  const end=source+count,limit=selective?10:256;
- let previous=-1,firstWord,secondWord,thirdWord;
+ // Keep packed words in signed 32-bit arithmetic. Every bit pattern,
+ // including -1 (four indices of 255), is a valid first group.
+ let previous=0,firstWord=0,secondWord=0,thirdWord=0,haveGroup=false;
  let runAt=at,pending=false,canRepeat;
  for(;source+4<=end;source+=4,at+=12){
-  const indices=input.getUint32(source,true);
-  if(indices===previous){
+  const indices=input.getUint32(source,true)|0;
+  if(haveGroup&&indices===previous){
    if(at-runAt>=24){
     if(canRepeat===undefined){
      const buffer=pixels.buffer;
@@ -137,7 +139,7 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
    let ia=indices&255,ib=(indices>>>8)&255,ic=(indices>>>16)&255,id=indices>>>24;
    if(skipTransparent&&(ia===253||ib===253||ic===253||id===253)){
     runAt=at+12;
-    if(indices===0xfdfdfdfd)continue;
+    if(indices===(0xfdfdfdfd|0))continue;
     for(let lane=0;lane<4;lane++){
      const index=(indices>>>(lane*8))&255;
      if(index===253)continue;
@@ -152,18 +154,18 @@ export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,
     if(ic<limit)ic=(ic+shift)&255;
     if(id<limit)id=(id+shift)&255;
    }
-   const a=colors.getUint32(ia*4,true);
+   const a=colors.getUint32(ia*4,true)|0;
    let b=a,c=a,d=a;
    // Identical low and high pairs need at most two palette entries.
    // Both occurrences of each index undergo the same recolour rule.
    if((indices&65535)===(indices>>>16)){
-    if(ib!==ia)b=d=colors.getUint32(ib*4,true);
+    if(ib!==ia)b=d=colors.getUint32(ib*4,true)|0;
    }else{
-    b=colors.getUint32(ib*4,true);c=colors.getUint32(ic*4,true);d=colors.getUint32(id*4,true);
+    b=colors.getUint32(ib*4,true)|0;c=colors.getUint32(ic*4,true)|0;d=colors.getUint32(id*4,true)|0;
    }
    // Four BGR triples span three words. Drop each palette entry's fourth byte.
    // A repeated opaque group can reuse these words within this disjoint span.
-   previous=indices;firstWord=(a&0xffffff)|(b<<24);
+   haveGroup=true;previous=indices;firstWord=(a&0xffffff)|(b<<24);
    secondWord=((b>>>8)&65535)|(c<<16);thirdWord=((c>>>16)&255)|(d<<8);
   }
   out.setUint32(at,firstWord,true);out.setUint32(at+4,secondWord,true);out.setUint32(at+8,thirdWord,true);

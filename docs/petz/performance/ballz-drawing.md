@@ -597,6 +597,37 @@ the whole bitmap with a snapshot for both move directions, both DIB orientations
 24-bit pixels. Padded and partial rows still copy individually. Gameplay frequency and elapsed-time
 savings for this case have not been measured.
 
+#### Reusing clipped bitmap rows
+
+The [surface adapter](../../../web/petz/browser-surface-platform.js)
+keeps source row views when the same clipped region repeats on a fixed
+private bitmap. Views read current bytes. They never cache the colours of
+a previous frame. Each source can retain one rectangle in each of four
+height bands, with no caching below 32 or above 512 rows. Both ordinary
+bitmap copies and narrow uploads to WebAssembly use these views.
+The [surface tests](../../../tests/petz/browser-surface-platform.test.mjs)
+exercise changing bytes, both row directions, moving the source, clipping
+and replacing the source's subarray method after reuse.
+
+A Family Room sample counted 44,544 row views for 96 pairs of bitmap
+copies and display uploads covering the 307 by 232 Case. A separate
+comparison alternated 600-copy batches against the previous adapter,
+checking all destination bytes. The mixed batch added a moving 204 by
+140 rectangle and two smaller copies each iteration. The table shows
+the median batch time in both starting orders.
+
+| Batch | Previous ms | With reused views ms | Previous KiB allocated | With reused views KiB allocated |
+| --- | ---: | ---: | ---: | ---: |
+| Fixed | 16.64 / 17.07 | 10.74 / 11.62 | 14523 / 14476 | 312 / 292 |
+| Moving | 16.57 / 16.24 | 16.51 / 16.17 | 14466 / 14415 | 14475 / 14414 |
+| Mixed | 29.26 / 29.09 | 22.85 / 22.04 | 29265 / 29372 | 11111 / 11182 |
+
+In separate browser allocation samples with experimental drawing workers,
+the estimated allocation in subarray calls beneath StretchBlt was
+6,273 KiB over 48 updates before reuse and 4,865 KiB over 49 updates
+afterwards. These are sampled V8 heap bytes. They exclude bitmap storage
+and cannot establish a whole-game timing improvement.
+
 **Changes kept.**
 
 - **Texture sprite runs** (`web/petz/native-texture-sprite-pixels-kernel.js`, 43a970). The checked run decoder reads
