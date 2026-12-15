@@ -1125,8 +1125,8 @@ export function createBabyState(doc, random, shown) {
   // InitBabySprite clears (0x55ec98, 0x583df3), so the baby keeps it from room to room.
   // `cryTouch` is byte 0x536c, which a touch of a crying baby sets, and `action` field 0x5420, the action the state
   // plays, which the page starts at -1.
-  return {ticks: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false, cryTouch: false,
-          action: -1};
+  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false,
+          cryTouch: false, action: -1};
 }
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
@@ -1700,7 +1700,36 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x - sx, ay - y - sy));
     return {hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
   }
-  const fullness = () => Number(doc.getElementById("baby-care")?.dataset.fullness ?? 50);
+  // A standalone room may lack the Kitchen's fullness line or the Nursery's energy line. The storage panel
+  // carries the missing values so that every room starts from the same baby (babyz/storage.md).
+  const stored = doc.getElementById("babyz-storage")?.dataset;
+  const careLine = doc.getElementById("baby-care"), energyLine = doc.getElementById("baby-energy");
+  const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
+  const fullness = () => Number(food?.fullness ?? 50);
+  const energy = () => Number(rest?.energy ?? 50);
+  const brain3 = () => Number(rest?.brain3 ?? 50);
+  function setCare(changes) {
+    if (changes.energy !== undefined && rest) {
+      rest.energy = String(changes.energy);
+      if (energyLine) energyLine.textContent = `Energy: ${changes.energy}`;
+    }
+    if (changes.fullness !== undefined && food) {
+      food.fullness = String(changes.fullness);
+      if (careLine) careLine.textContent = `Fullness: ${changes.fullness}`;
+    }
+    onFeeding?.("care-fields", changes);
+  }
+  function driftCare() {
+    // XBrain::Update (VA 0x49339d-0x49340b). Both type 2 brains start with deadline 0, centre 0 and rate 30.
+    // Check the monotonic clock on the baby's updates. A late update still takes just one step.
+    const units = Math.floor((clock.performance?.now() ?? 0) / 17);
+    if (units <= baby.careDeadline) return;
+    baby.careDeadline = units + 30 * 60;
+    const changes = {};
+    if (rest && energy() > 0) changes.energy = energy() - 1;
+    if (food && fullness() > 0) changes.fullness = fullness() - 1;
+    if (Object.keys(changes).length) setCare(changes);
+  }
   // The spoon (babyz/feeding.md#spoon-and-hand-feeding). Its element keeps its balls and draw rectangle relative to
   // its translation, and data-food while it carries a portion.
   const toyTranslation = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
@@ -2308,19 +2337,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const ledges = [...(doc.getElementById("crib-sit-0") ? ledgeList(scene.dataset?.cribLedges, 15) : []),
                   ...(tableActions ? ledgeList(scene.dataset?.changingTable, 3) : [])];
   const now = () => Math.floor(clock.Date.now() / 1000);
-  // The energy line below the room keeps brain value 0, the energy, and brain value 3 (babyz/feeding.md).
-  const energyLine = () => doc.getElementById("baby-energy");
-  const energy = () => Number(energyLine()?.dataset.energy ?? 50);
-  const brain3 = () => Number(energyLine()?.dataset.brain3 ?? 50);
-  function setEnergy(value) {
-    // XBrain::SetVal through the energy line, and to the storage in a babyz-care-fields event.
-    const line = energyLine();
-    if (line) {
-      line.dataset.energy = String(value);
-      line.textContent = `Energy: ${value}`;
-    }
-    onFeeding?.("care-fields", {energy: value});
-  }
+  const setEnergy = value => setCare({energy: value});
   // While BabyStateDroppedOntoTableCouch and BabyStateInCrib tie the baby to the Nursery's crib, Host::FixZFixes draws
   // it just before the crib sprite, under the crib's front and every layer after it (VA 0x5c3656-0x5c372b,
   // 0x5c85b5-0x5c8770, 0x5e6f52). The page moves the baby's layer before the crib's front for that time.
@@ -3793,6 +3810,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (Number(doc.getElementById("held-audio")?.dataset.diaperStatus) === 1) setDiaper(1);
   }
   function biorhythms() {
+    driftCare();
     // HandleBiorhythms (slot +0x694, 0x55a218), which RunUpdate calls before UpdateGoals (0x58814c, 0x5881a7). Each
     // update counts the poop countdown down to 0 (0x55a4d2-0x55a514). Its block runs when the count at field 0x46e4 is
     // below 1, which it then sets to 140, and otherwise the count drops by 1 (0x55a524-0x55a5a8). The block's test of
@@ -4102,6 +4120,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         }
       }
       function showHeld(sequence, index) {
+        // The first pickup frame is shown in the press itself. Only the following frames run on updates.
+        if (heldTimer !== null) driftCare();
         const moving = sampleHand();
         // Each update first frees the baby to talk at a held sleep level of 60 or below and takes that freedom from one
         // above it (0x53a711-0x53a729). The landing keeps it. The page plays no voice in the hand

@@ -22,7 +22,7 @@ The game reaches the brain vector at PetzInfo offset `0x9b8`, 44 bytes per `XBra
 | 3 to 7 | `0xdf4–0xe04` | unnamed | The high chair and bottle tests below read values 3 and 4, the medicine dropper raises value 4, and a long hungry absence can set value 5. |
 | 8 | `0xe08` | age | `LoadBabyBiorhythms` sets it from `PetzInfo::GetJuvenileAge` (`0x58c3bb–0x58c3e8`), and `HandleBiorhythms` adds 6 every 1,209,600 updates (`0x55a2ae–0x55a2d9`). |
 
-**Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). `XBrain::Update` moves a type 2 value one step toward its centre each time `timeGetTime() / 17` passes its deadline, then sets the next deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms, so energy and fullness each lose one point about every 30.6 seconds while those updates run.
+**Drift.** `HandleBiorhythms` calls every brain's `Update` (`0x55a288`). `LoadBabyBiorhythms` makes energy and fullness centring brains, type 2 with centre 0 and centring rate 30 (`0x58bfab–0x58c0f6`), and fatness type 1 (`0x58c108`). The constructor clears the deadline at offset `0x24` (`0x492f25`). Once the integer quotient `timeGetTime() / 17` exceeds that deadline, `XBrain::Update` moves the value one step toward its centre and reads the clock again to set a new deadline 60 times the rate later (`0x49339d–0x49340b`). With rate 30 that is 1,800 units of 17 ms. The first update past zero takes a point from each positive value, then each loses one point about every 30.6 seconds.
 
 **Loading.** `LoadBabyBiorhythms` divides the seconds since the saved time by 60.0 (`0x58c40b–0x58c41c`). After more than 180 minutes away, or with the shell's byte `0x2b` set, it sets energy to 100 (`0x58c42c–0x58c4ca`). When the shell field at `0x594` is zero it does so on every load (`0x58c43e`). In the same pass the shell byte `0x2b` also sets fullness to 50, and value 4 becomes 0 (`0x58c4dd–0x58c57d`). A baby whose fullness is below 10 after such an absence sets a flag at a 25 percent chance (`0x58c6b1–0x58c6f3`). When value 5 is 0, a 1 percent chance or that flag sets it to 1 (`0x58c781–0x58c7f5`). When value 5 is already positive, the pass sets fullness to 50 (`0x58c81c–0x58c909`). Value 5's effect on the baby was not traced.
 
@@ -209,7 +209,11 @@ In the page, [entry playback](../../web/babyz/entry-playback.mjs) follows the ru
 
 [The bottle](../../web/babyz/milk-bottle.mjs) is taken by a press inside its draw rectangle with a free hand, and the hand then holds its ball 0 at the pointer. It dispatches `babyz-milk-bottle-pickup` and `babyz-milk-bottle-drop` for its foley. [The meals](../../web/babyz/meals.mjs) keep the fullness, fatness and time of the last meal on the page's care output, `#baby-care`, which shows the fullness. Each `babyz-meal` applies `BabyJustAteSomething` with the bottle's flavor, the page's random word and `Date.now()` in seconds. It then dispatches a `babyz-care-fields` event whose detail holds the new `fullness`, `fatness` and `lastMealTime`, for the page's storage to keep in the baby's save ([Babyz browser storage](storage.md#saving-what-a-meal-changes)). Without a save the meals start from fullness 50, fatness 50 and meal time 0: the value `XBrain::XBrain` gives a brain value (`0x492f1b`) and the meal time `InitNewBabySprite` stores. The page plays the diaper cue, the scuffle, `suckle1.wav` to `suckle5.wav` and the bottle's own recordings as described under [Sounds](#sounds).
 
-These deviations follow from what the page has:
+[Entry playback](../../web/babyz/entry-playback.mjs) checks the deadline during the baby's regular updates before the goals run, and on timed frames in the hand. The house shares one deadline across rooms. It uses one `performance.now()` reading per update for both values. A delayed update takes only one step and schedules the next from that reading, even when both values already stand at zero. A meal or sleep changes the values without resetting the deadline. The page sends one `babyz-care-fields` event for the values that fell. A reload reads the saved values and starts a new deadline at zero.
+
+The [Kitchen tests](../../tests/babyz/kitchen-feeding.test.mjs) cover the first step, exact deadline, long delays, zero values and a change of room. The [crib tests](../../tests/babyz/nursery-crib.test.mjs) cover the timing in the hand. The [authored Kitchen browser check](README.md#authored-browser-checks) also checks a reload and the downloaded save after a bottle meal.
+
+The page has these limits.
 
 - The page has one baby and the Kitchen's one chair, so the occupied test always passes. It takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
 - The frames keep the entry turn: the turn toward the chair's sit angle and state 12's move by the hand on its first update are not modelled. The bottle keeps its resting orientation at the hand, and the turn toward the mouth and the bottle's fields `0x4564` and `0x4568` are not modelled.
@@ -219,7 +223,7 @@ These deviations follow from what the page has:
 - The eyes are drawn but not shown. The want of a hungry baby at the end of the suckle state is not kept, as nothing that reads it plays on the pages, and its cry plays only where the pose view holds the baby's voice. The tears of a cry in the chair are not drawn, as the pose view prepares them only for the floor's frames.
 - The Milk Bottle's flavor 5 and medicine −1 are the reference installation's saved values. A released bottle is set down at once with its bottom on the floor below, and the drop plays whatever the bottle's speed: the toss, the fall, the rebound and the surface contact sound are not modelled. The page draws the bottle above the baby, and a cancelled hold puts the bottle back where it was taken.
 - Distances are computed in double precision, where the original truncates a single-precision length.
-- The browser applies the elapsed-time energy rule on load. Type 2 drift during play and the other [load rules](#care-fields-in-the-save) remain open.
+- The browser applies the elapsed-time energy rule on load. The other [load rules](#care-fields-in-the-save) remain open.
 
 ### The spoon in the browser
 
@@ -285,11 +289,10 @@ These deviations follow from what the page has:
 
 The playable feeding of issue #35 needs, in this order:
 
-1. Type 2 drift for energy and fullness during play. The [browser save](storage.md#saving-what-a-meal-changes) carries the elapsed-time energy restoration across reloads.
-2. State 25's later chair actions, action 449 for a baby that holds a toy, the tray, and the turn toward the chair's sit angle. The bottle loop itself is described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
-3. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
-4. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
-5. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
+1. State 25's later chair actions, action 449 for a baby that holds a toy, the tray, and the turn toward the chair's sit angle. The bottle loop itself is described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
+2. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
+3. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
+4. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
 
 ## Bugs
 

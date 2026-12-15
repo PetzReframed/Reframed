@@ -368,6 +368,7 @@ def authored_kitchen_server():
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored Kitchen feeding fixture</title>
+{import_map(ROOM_MODULES)}
 <style>
   body {{ margin: 0 }}
   .scene {{ position: relative; width: 320px; touch-action: none }}
@@ -408,6 +409,7 @@ def authored_kitchen_server():
 </div>
 <output id="baby-touch"></output>
 <output id="baby-care" data-fullness="50" data-fatness="50" data-last-meal-time="0"></output>
+{storage_panel("Kitchen", authored_kept_save())}
 <svg id="baby-pose" width="0" height="0"><g data-frame="0"></g></svg>
 <svg width="0" height="0" aria-hidden="true"><defs>{layered}</defs></svg>
 <label>Frame <input id="pose-frame" type="range" min="0" max="0" value="0"></label>
@@ -434,10 +436,10 @@ def authored_kitchen_server():
 
 
 def check_kitchen(browser, url):
-    """Seat the baby in the high chair, feed it from the bottle, take the bottle away and lift the baby out."""
+    """Seat the baby, feed it from the bottle, lift it out and download the played baby after a reload."""
     from playwright.sync_api import expect
 
-    context = browser.new_context(viewport={"width": 360, "height": 360})
+    context = browser.new_context(viewport={"width": 360, "height": 360}, accept_downloads=True)
     try:
         page = context.new_page()
         errors = []
@@ -458,7 +460,7 @@ def check_kitchen(browser, url):
           // Word 0 feeds fatness at the Milk Bottle's chance and keeps action 62.
           Math.random = () => 0;
         }""")
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 47")
         # The baby's draw point (150, 60) lies within the seat's region, so the release seats it.
         page.mouse.move(60, 110)
         page.mouse.down()
@@ -469,6 +471,9 @@ def check_kitchen(browser, url):
         expect(pose).to_have_attribute("transform", "translate(150 60)")
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-drop-1")
+        # The first update passes the initial deadline. Energy was restored to 100 on load.
+        expect(care).to_have_text("Fullness: 46")
+        expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "99")
         # The update that finds action 435 finished starts action 433 with ball 70 on the seat.
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-sit-0")
@@ -490,10 +495,10 @@ def check_kitchen(browser, url):
         # The first completed action is a meal, which the page shows and hands to the storage.
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#suckle-a-0")
-        expect(care).to_have_text("Fullness: 54")
+        expect(care).to_have_text("Fullness: 50")
         meal_time = int((start + timedelta(minutes=1)).timestamp())
         kept = [detail for kind, detail in page.evaluate("window.feeding") if kind == "babyz-care-fields"]
-        assert kept == [{"fullness": 54, "fatness": 51, "lastMealTime": meal_time}], kept
+        assert kept == [{"energy": 99, "fullness": 46}, {"fullness": 50, "fatness": 51, "lastMealTime": meal_time}], kept
         # Taken away, the bottle ends the suckle state: the rest of action 62, the transition, then action 433.
         page.mouse.move(300, 150)
         page.clock.run_for(30)
@@ -506,10 +511,10 @@ def check_kitchen(browser, url):
         page.mouse.up()
         expect(bottle).not_to_have_attribute("data-held", "true")
         kinds = [kind for kind, _ in page.evaluate("window.feeding")]
-        assert kinds == ["babyz-resume-after-held", "babyz-milk-bottle-pickup", "babyz-suckle-start",
+        assert kinds == ["babyz-care-fields", "babyz-resume-after-held", "babyz-milk-bottle-pickup", "babyz-suckle-start",
                          "babyz-script-sound", "babyz-meal", "babyz-care-fields", "babyz-suckle-end",
                          "babyz-script-sound", "babyz-milk-bottle-drop"], kinds
-        assert page.evaluate("window.feeding")[0][1] == {"goal": "highchair"}
+        assert page.evaluate("window.feeding")[1][1] == {"goal": "highchair"}
         # Lifted out with action 442 and released on the floor away from the chair, the baby lands.
         page.mouse.move(150, 95)
         page.mouse.down()
@@ -517,6 +522,25 @@ def check_kitchen(browser, url):
         page.mouse.move(40, 95)
         page.mouse.up()
         expect(pose).to_have_attribute("href", "#landing-0")
+        original = authored_kept_save()
+        key = "babyz:baby:" + sha256(original).hexdigest()
+        record = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
+        assert record["room"] == "Kitchen"
+        page.reload()
+        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_attribute("data-fatness", "51")
+        expect(care).to_have_attribute("data-last-meal-time", str(meal_time))
+        with page.expect_download() as pending:
+            page.get_by_role("button", name="Download .baby").click()
+        download = pending.value
+        assert download.suggested_filename == f"Babyz-{saved_baby_identity(original)[0]}.baby"
+        played = download.path().read_bytes()
+        assert played == b64decode(record["save"])
+        assert saved_baby_identity(played) == saved_baby_identity(original)
+        assert saved_body_parts(played)[1] == saved_body_parts(original)[1]
+        fields = read_care_fields(played)
+        assert fields.brains == (99, 50, 51, 3, 4, 5, 6, 7, 12), fields
+        assert fields.last_meal_time == fields.saved_time == meal_time, fields
         assert not errors, errors
     finally:
         context.close()
@@ -684,7 +708,7 @@ def check_treat(browser, url):
         def heard(kind):
             return [detail for each, detail in page.evaluate("window.feeding") if each == kind]
 
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 47")
         # Released with its draw point in the seat's region, the baby is seated as in check_kitchen.
         page.mouse.move(60, 110)
         page.mouse.down()
@@ -712,7 +736,7 @@ def check_treat(browser, url):
         # The last chew swallows the Food Blob, which took the cracker's flavor.
         assert updates(40, lambda: heard("babyz-meal")), "no meal followed the bite"
         assert heard("babyz-meal") == [{"flavor": -1}], page.evaluate("window.feeding")
-        expect(care).to_have_text("Fullness: 54")
+        expect(care).to_have_text("Fullness: 50")
         page.mouse.up()
         assert not errors, errors
     finally:

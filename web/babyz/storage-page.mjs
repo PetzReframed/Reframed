@@ -8,6 +8,7 @@
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
+// - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
@@ -61,6 +62,7 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let room = section.dataset.room;
   const status = doc.getElementById("babyz-storage-status");
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
+  const downloadBaby = doc.getElementById("babyz-download-baby");
   const chooser = doc.getElementById("babyz-restore-file");
   const block = doc.getElementById("babyz-saved-baby");
   let storage = null;
@@ -92,8 +94,9 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
   let hasCare = false;
   function saveBaby(changes, savedTime = now()) {
     const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
-    if (kept) keepBaby(storage, baby.id, {room, save});
+    // Keep a downloadable copy even if the browser has run out of storage.
     baby.save = save;
+    if (kept) keepBaby(storage, baby.id, {room, save});
   }
   const keptLine = () => readBabySaveParts(baby.save).name + " is kept in this browser, in the " + room + ".";
   if (block) {
@@ -130,22 +133,19 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
   }
-  // The Kitchen's care line (meals.mjs) and the Nursery's energy line (entry-playback.mjs) start from the baby this
-  // browser keeps rather than the save the page was prepared with, so that the next meal or sleep adds to what the last
-  // one left.
+  // The Kitchen shows fullness and the Nursery shows energy. In a standalone room without either line, carry
+  // its values on the storage panel for the same updates in entry-playback.mjs.
   const care = doc.getElementById("baby-care"), rest = doc.getElementById("baby-energy");
-  if ((care || rest) && kept && baby) {
+  if (baby) {
     try {
       const fields = readCareFields(baby.save);
       if (care) {
         Object.assign(care.dataset, {fullness: String(fields.fullness), fatness: String(fields.fatness),
           lastMealTime: String(fields.lastMealTime)});
         care.textContent = "Fullness: " + fields.fullness;
-      }
-      if (rest) {
-        Object.assign(rest.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
-        rest.textContent = "Energy: " + fields.energy;
-      }
+      } else section.dataset.fullness = String(fields.fullness);
+      Object.assign(rest?.dataset ?? section.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
+      if (rest) rest.textContent = "Energy: " + fields.energy;
     } catch {
       // A kept save whose fields cannot be read leaves the lines as the page was prepared.
     }
@@ -171,9 +171,23 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     }
   });
   const show = text => { status.textContent = text; };
-  const busy = value => { backUp.disabled = restore.disabled = value || !storage; };
+  const busy = value => {
+    backUp.disabled = restore.disabled = value || !storage;
+    if (downloadBaby) downloadBaby.disabled = value || !baby;
+  };
   show([notice, said].filter(Boolean).join(" "));
   busy(false);
+  downloadBaby?.addEventListener("click", () => {
+    try {
+      const {name} = readBabySaveParts(baby.save);
+      // A saved name can include path separators and up to 255 Windows-1252 bytes.
+      const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
+      download(new File([baby.save], filename, {type: "application/octet-stream"}));
+      show("Started downloading " + filename + ".");
+    } catch (error) {
+      show(error.message);
+    }
+  });
   if (photos) {
     bindBabyzPhotoLibrary(doc, {storage, indexedDB, say: show, load: loadShared});
     // The Baby Book of the page's baby is kept under the baby's name.

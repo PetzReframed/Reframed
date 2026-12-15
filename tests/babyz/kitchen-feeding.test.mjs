@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBabyPicking, chairNearby, descentPositions, drawPoint, fullChance, nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
+import { bindBabyPicking, chairNearby, createBabyState, descentPositions, drawPoint, fullChance,
+         nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
 import { babyJustAteSomething, bindMeals } from "../../web/babyz/meals.mjs";
 import { holdTranslation, restingTranslation } from "../../web/babyz/milk-bottle.mjs";
 
@@ -74,7 +75,7 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness} = {}) {
+function kitchenBaby({words = [], fullness, stored, state} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -92,6 +93,7 @@ function kitchenBaby({words = [], fullness} = {}) {
   const bottle = {dataset: {nippleBall: "4,-6", holdBall: "0,0", flavor: "5", medicine: "-1"}};
   nodes["milk-bottle"] = bottle;
   if (fullness !== undefined) nodes["baby-care"] = {dataset: {fullness: String(fullness)}};
+  if (stored) nodes["babyz-storage"] = {dataset: stored};
   const screen = (left, top) => () => ({inverse: () => ({left, top})});
   const room = {
     href: "#entry-reference-0", transform: "translate(60 90)", dataset: {floorCell: "320", roomFloors: "100"},
@@ -107,21 +109,24 @@ function kitchenBaby({words = [], fullness} = {}) {
     return {left: x, top: y};
   }});
   const timers = [];
+  let elapsed = 0;
   const clock = {
+    performance: {now: () => elapsed},
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, bottle, timers, words, events: [], cues: 0};
+  const baby = {room, scene, bottle, nodes, timers, words, events: [], cues: 0};
   bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => { baby.cues++; }, () => {},
-                  goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]));
+                  goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]), state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
   baby.release = (x, y) => handlers.pointerup(event(x, y));
   baby.carry = (x, y) => { baby.press(60, 90); handlers.pointermove(event(x, y)); baby.release(x, y); };
-  baby.tick = () => {
+  baby.tick = (time = elapsed) => {
+    elapsed = time;
     assert.equal(timers.length, 1);
     timers.shift()();
     return room.href.slice(1);
@@ -137,6 +142,53 @@ function kitchenBaby({words = [], fullness} = {}) {
   };
   return baby;
 }
+
+test("energy and fullness drift together only after the deadline, once even after a long delay", () => {
+  const baby = kitchenBaby({words: [0], fullness: 3, stored: {energy: "2"}});
+  const changes = () => baby.events.filter(([type]) => type === "care-fields").map(([, detail]) => detail);
+  baby.carry(150, 60);
+  baby.tick(16);
+  assert.deepEqual(changes(), []);
+  baby.tick(17);
+  assert.deepEqual(changes(), [{energy: 1, fullness: 2}]);
+  assert.equal(baby.nodes["baby-care"].textContent, "Fullness: 2");
+  assert.equal(baby.nodes["babyz-storage"].dataset.energy, "1");
+  // The first deadline is unit 1 + 1800. Even its last millisecond is too early.
+  baby.tick(1802 * 17 - 1);
+  assert.equal(changes().length, 1);
+  baby.tick(1802 * 17);
+  assert.deepEqual(changes().at(-1), {energy: 0, fullness: 1});
+  // A meal changes what the next update reads. A delayed update starts a fresh interval.
+  baby.nodes["baby-care"].dataset.fullness = "5";
+  baby.tick(9000 * 17);
+  assert.deepEqual(changes().at(-1), {fullness: 4});
+  baby.tick(10800 * 17);
+  assert.equal(changes().length, 3);
+  baby.tick(10801 * 17);
+  assert.deepEqual(changes().at(-1), {fullness: 3});
+  baby.nodes["baby-care"].dataset.fullness = "0";
+  baby.tick(13000 * 17);
+  assert.equal(changes().length, 4);
+  baby.nodes["baby-care"].dataset.fullness = "4";
+  baby.tick(13001 * 17);
+  assert.equal(changes().length, 4);
+});
+
+test("the baby's deadline follows it to another place in the house", () => {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const stored = {energy: "36", fullness: "50"};
+  const first = kitchenBaby({state, stored});
+  first.carry(150, 60);
+  first.tick(34);
+  assert.deepEqual(first.events, [["care-fields", {energy: 35, fullness: 49}]]);
+  const next = kitchenBaby({state, stored});
+  next.carry(150, 60);
+  next.tick(51);
+  assert.deepEqual(next.events, []);
+  next.tick(1803 * 17);
+  assert.deepEqual(next.events, [["care-fields", {energy: 34, fullness: 48}]]);
+  assert.deepEqual(stored, {energy: "34", fullness: "48"});
+});
 
 test("a baby released near the high chair glides onto the seat during action 435, then sits", () => {
   const baby = kitchenBaby({words: [0]});

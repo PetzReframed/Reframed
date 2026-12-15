@@ -134,7 +134,7 @@ const TABLE_CRY_SCRIPTS = {
 // `table` the room is the Clothes Closet, whose scene names the changing table and no crib, every frame draws ball 70
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
 // the cry on the table, without the baby's voice.
-function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false} = {}) {
+function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, performance} = {}) {
   const handlers = {}, listeners = {}, children = [];
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -189,6 +189,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => draws(words)() / 32768},
     Date: {now: () => time},
+    performance,
   };
   const events = [];
   const doc = {getElementById: id => nodes[id] ?? null};
@@ -277,6 +278,18 @@ test("a baby let go elsewhere is not put to bed, and one outside its crib does n
 // counts and its failed yawn chance, the 66 percent chance of lying on the back, then action 574's count and its
 // failed stir chance.
 const TO_SLEEP = [9, 0, 0, 0, 0, 200, 0, 0, 80];
+
+test("the hand updates energy on held frames without charging an extra step for the press", () => {
+  let elapsed = 34;
+  const baby = nursery({words: [160, 160], energy: 80, performance: {now: () => elapsed}});
+  baby.press(500, 300);
+  assert.deepEqual(baby.kinds("care-fields"), []);
+  baby.tick();
+  assert.equal(baby.line.textContent, "Energy: 79");
+  elapsed += 31_000;
+  baby.tick();
+  assert.deepEqual(baby.kinds("care-fields"), [{energy: 79}, {energy: 78}]);
+});
 
 test("a tired baby in its crib lies down and sleeps, gains energy and wakes above 95", () => {
   const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 80, 0], energy: 20}));

@@ -46,9 +46,15 @@ On the house page a `babyz-room-enter` event on the document, with `detail` `{ro
 
 A `babyz-care-fields` event on the document, with `detail` holding any of `energy`, `fullness`, `fatness` and `lastMealTime`, keeps the page's baby with those care fields. This is how the feeding loop of [Feeding](feeding.md) can save what a meal changes. [`care-fields.mjs`](../../web/babyz/care-fields.mjs) is the browser's copy of the [care-field tool](feeding.md#reading-and-changing-the-care-fields): it reads energy, fullness, fatness, age, all nine brain values, the time of the last meal and the time of the last save at the offsets of [Care fields in the save](feeding.md#care-fields-in-the-save), checks the save as the reader does, and writes a copy whose body checksum at `0x31e` and header checksum at `0x31c` follow the changed bytes. Energy, fullness and fatness take whole numbers from 0 to 100, as `XBrain::SetVal` keeps them, and the meal time takes whole seconds from 0 to 2,147,483,647. The tool and the browser write all four. The feeding loop sends what a meal changes, and the crib and the hand send the energy that [sleep changes](sleep.md#what-sleep-changes). A value outside those bounds, an unknown field or a save that ends before its brain values is refused in the status line, and the kept save stays as it was.
 
-On load the page puts the kept save's fields on the Kitchen's care line, `#baby-care`, and on the Nursery's energy line, `#baby-energy`, which also keeps brain value 3, so the next meal or sleep adds to what the last one left.
+On load the page puts the save's fields on the Kitchen's care line, `#baby-care`, and on the Nursery's energy line, `#baby-energy`, which also keeps brain value 3. Standalone rooms without those lines keep the corresponding values on `#babyz-storage`. The [care timer](feeding.md#the-feeding-loop-in-the-browser) can then update energy and fullness in any room.
 
 The browser writes the time of the last save in whole Unix seconds when it first keeps a baby with care fields, saves a care change or records a room change. On load it compares the current time with the timestamp in the kept or supplied save. More than 180 minutes restores energy to 100 and saves the rested baby. Exactly 180 minutes leaves its energy alone. The timestamp measures time since the last write, so time spent on an open page without a save also counts. These rules reproduce the elapsed-time energy branch of `LoadBabyBiorhythms` and the timestamp of `BabySprite::SavePetzInfo`. The original's shell flags and other brain changes on load are described under [care fields in the save](feeding.md#care-fields-in-the-save).
+
+## Download the current baby
+
+On a page prepared with `--saved-baby`, **Download .baby** gives you a copy of the baby you are playing with. It includes the latest care changes, even if the browser cannot store them. The file keeps the original name in the header, the portraits and all bytes outside the edited fields and checksums. The download name starts with `Babyz-` and uses up to 80 characters of the saved name, replacing characters Windows refuses in filenames. Downloading leaves the saved time and browser data alone.
+
+Use **Back Up** to keep room settings, the diaper status, photos and books with the baby. To rename a separate local file, use [the renaming form](poses-and-saves.md#open-the-nursery-with-a-saved-babys-identity).
 
 ## Back Up
 
@@ -114,7 +120,7 @@ The map adds the graph's sources, about half a megabyte with the English catalog
 ## Not established
 
 - Opening a kept, changed or backed-up save in the original game. [Feeding](feeding.md#not-established) lists the same limit for the care-field tool.
-- Type 2 drift during play and the other brain changes on load.
+- The other brain changes on load beyond elapsed-time energy restoration.
 - Two tabs of one page each keep their own copy of the baby, and the later change of a care field wins. Restore does not stop another open tab from writing afterwards.
 - No browser check opens a page from disk: its import map of `data:` modules is checked by the Python test alone, and the browser check runs the hosted files in Chromium. Firefox and Safari were not checked. The pages with an installation-backed baby and the production container were not run with these modules.
 - How close a real household comes to the browser's storage allowance was not measured.

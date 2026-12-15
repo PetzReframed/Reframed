@@ -103,7 +103,10 @@ function roomPage(room, save, id) {
     "babyz-restore": on({disabled: true}),
     "babyz-restore-file": on({files: [], value: "", clicks: 0, click() { this.clicks++; }}),
   };
-  if (save) nodes["babyz-saved-baby"] = {textContent: JSON.stringify({id, save: encodeBabySave(save)})};
+  if (save) {
+    nodes["babyz-saved-baby"] = {textContent: JSON.stringify({id, save: encodeBabySave(save)})};
+    nodes["babyz-download-baby"] = on({disabled: true});
+  }
   const doc = {getElementById: name => nodes[name] ?? null,
     addEventListener: (type, handler) => { listeners[type] = handler; }};
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
@@ -155,6 +158,41 @@ test("a reload puts the kept baby's care fields on the Kitchen's care line", asy
   bound(page, storage);
   assert.deepEqual({...page.nodes["baby-care"].dataset}, {fullness: "72", fatness: "55", lastMealTime: "1200000100"});
   assert.equal(page.nodes["baby-care"].textContent, "Fullness: 72");
+  assert.equal(page.nodes["babyz-storage"].dataset.energy, "99");
+});
+
+test("a room without visible care lines reads both saved values and downloads the played baby after reload", async () => {
+  const save = authoredBaby({portraits: 2}), id = await sha256(save);
+  const storage = memoryStorage(), downloads = [];
+  const open = () => bound(roomPage("Playroom", save, id), storage, {download: file => downloads.push(file)});
+  const page = open();
+  assert.deepEqual(page.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "47", energy: "99", brain3: "3"});
+  page.feed({energy: 98, fullness: 46});
+  page.feed({fullness: 50, fatness: 51, lastMealTime: 1_000_000_000});
+  const reload = open();
+  assert.deepEqual(reload.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "50", energy: "98", brain3: "3"});
+  const before = [...storage.values];
+  assert.equal(reload.nodes["babyz-download-baby"].disabled, false);
+  reload.nodes["babyz-download-baby"].click();
+  const [file] = downloads;
+  assert.equal(file.name, `Babyz-${readBabySave(save)}.baby`);
+  assert.equal(file.type, "application/octet-stream");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  assert.deepEqual(bytes, readKeptBaby(storage, id).save);
+  assert.deepEqual(bytes, editCareFields(save, {energy: 98, fullness: 50, fatness: 51, lastMealTime: 1_000_000_000}));
+  assert.deepEqual([...storage.values], before);
+});
+
+test("a failed browser write still leaves the latest care fields available for download", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage(), downloads = [];
+  const page = bound(roomPage("Kitchen", save, id), storage, {download: file => downloads.push(file)});
+  storage.setItem = () => { throw new Error("Storage is full"); };
+  page.feed({fullness: 51});
+  assert.match(page.status(), /Storage is full/);
+  page.nodes["babyz-download-baby"].click();
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), editCareFields(save, {fullness: 51}));
+  assert.deepEqual(readKeptBaby(storage, id).save, save);
 });
 
 // The poop's dirty diaper (entry-playback.mjs, babyz/autonomous-play.md#poop-on-the-pages) is kept for the baby, and
@@ -226,10 +264,16 @@ test("a kept baby that cannot be read, or another baby, is left as it is", async
 
 test("without storage the page keeps nothing and offers no Back Up or Restore", async () => {
   const save = authoredBaby(), id = await sha256(save);
-  const page = bound(roomPage("Nursery", save, id), null, {getStorage: () => { throw new Error("denied"); }});
+  const downloads = [];
+  const page = bound(roomPage("Nursery", save, id), null, {getStorage: () => { throw new Error("denied"); },
+    download: file => downloads.push(file)});
   assert.equal(page.status(), "This browser keeps nothing for this page: its storage is not available.");
   assert.equal(page.nodes["babyz-back-up"].disabled, true);
   assert.equal(page.nodes["babyz-restore"].disabled, true);
+  assert.equal(page.nodes["babyz-download-baby"].disabled, false);
+  page.feed({energy: 98});
+  page.nodes["babyz-download-baby"].click();
+  assert.deepEqual(new Uint8Array(await downloads[0].arrayBuffer()), editCareFields(save, {energy: 98}));
 });
 
 test("Back Up downloads the backup, and Restore loads the page again with what it held", async () => {

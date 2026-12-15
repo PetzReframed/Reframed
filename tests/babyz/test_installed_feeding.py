@@ -93,13 +93,16 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x492f8a, "cmp", "dword ptr [ebp + 8], 0"), (0x492f90, "mov", "dword ptr [ebp + 8], 0"),
                    (0x492f97, "cmp", "dword ptr [ebp + 8], 0x64"), (0x492f9d, "mov", "dword ptr [ebp + 8], 0x64")])
         self.same([(0x493106, "add", "ecx, dword ptr [ebp + 8]"), (0x493112, "call", "dword ptr [eax + 0x10]")])
-        # HandleBiorhythms updates every brain. Type 2 moves one step toward the centre each time
-        # timeGetTime() / 17 passes rate * 60.
-        self.same([(0x55a288, "call", "dword ptr [edx + 8]"), (0x4931e1, "cmp", "dword ptr [ebp - 0x34], 2"),
+        # The constructor clears the deadline. Type 2 steps once only when timeGetTime() / 17 passes it,
+        # then schedules the next step from a fresh reading of the clock.
+        self.same([(0x492f25, "mov", "dword ptr [eax + 0x24], 0"), (0x55a288, "call", "dword ptr [edx + 8]"),
+                   (0x4931e1, "cmp", "dword ptr [ebp - 0x34], 2"),
                    (0x49339d, "call", "dword ptr [0x6c8710]"),
-                   (0x4933a5, "mov", "ecx, 0x11"), (0x4933bd, "cmp", "edx, dword ptr [ecx + 0x14]"),
-                   (0x4933c8, "add", "ecx, 1"), (0x4933e5, "sub", "ecx, 1"), (0x493400, "mov", "ecx, dword ptr [edx + 0x18]"),
-                   (0x493403, "imul", "ecx, ecx, 0x3c")])
+                   (0x4933a5, "mov", "ecx, 0x11"), (0x4933af, "cmp", "dword ptr [edx + 0x24], eax"),
+                   (0x4933b2, "jae", "0x49340e"), (0x4933bd, "cmp", "edx, dword ptr [ecx + 0x14]"),
+                   (0x4933c8, "add", "ecx, 1"), (0x4933e5, "sub", "ecx, 1"),
+                   (0x4933ee, "call", "dword ptr [0x6c8710]"), (0x493400, "mov", "ecx, dword ptr [edx + 0x18]"),
+                   (0x493403, "imul", "ecx, ecx, 0x3c"), (0x49340b, "mov", "dword ptr [edx + 0x24], eax")])
         # LoadBabyBiorhythms: energy and fullness are type 2 with centre 0 and rate 30.
         self.same([(0x58bfab, "push", "0"), (0x58bfad, "push", "2"), (0x58c00b, "call", "dword ptr [edx + 0x28]"),
                    (0x58c01d, "push", "0x1e"), (0x58c043, "call", "dword ptr [eax + 0x2c]"),
