@@ -27,9 +27,23 @@ const nil = value => value === null || value === 0;
 const low = value => (Number(value) & 255) !== 0;
 const key = offset => `field${offset.toString(16)}`;
 const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
+const liveFrameRect = Symbol('read live frame rectangle');
 const copyFrameRect = Symbol('copy live frame rectangle');
 const overlaps = (a, b) => a.field0 < b.field8 && a.field4 < b.fieldc && a.field8 > b.field0 && a.fieldc > b.field4;
 const inside = (p, r) => p.field0 >= r.field0 && p.field0 < r.field8 && p.field4 >= r.field4 && p.field4 < r.fieldc;
+
+// Point and rectangle queries use only the world's dispatch functions. Receiver,
+// target, execution fields and temporary Case links stay local to each call.
+const pointDispatch = new WeakMap();
+export function nativePetSocialDispatchFor(world) {
+ if (world == null || (typeof world !== 'object' && typeof world !== 'function')) return createNativePetSocialAwareness(world).invoke;
+ let invoke = pointDispatch.get(world);
+ if (!invoke) {
+  invoke = createNativePetSocialAwareness(world).invoke;
+  pointDispatch.set(world, invoke);
+ }
+ return invoke;
+}
 
 export function createNativePetSocialAwareness(world) {
   let stateVirtuals, framePoints, caseReferences, caseOpen, links, predicates, viewsCache;
@@ -133,7 +147,11 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x384 && world.invokeNativePetSocialVirtual === undefined) return createNativePetSocialObjects(world).query(actor,...args);
       if (slot === 0x328) return relativeRectangle(actor, ...args);
       // +370 AmIOverlappingWithSprite1 4b5fd0: the own +28 RECT strictly overlaps the target's +328 RECT, both read after +328.
-      if (slot === 0x370) { const own = invoke(actor, captured, 0x28), other = relativeRectangle(actor, {}, args[0]); return Number((other.field0 | 0) < (own.field8 | 0) && (other.field4 | 0) < (own.fieldc | 0) && (other.field8 | 0) > (own.field0 | 0) && (other.fieldc | 0) > (own.field4 | 0)); }
+      if (slot === 0x370) {
+        const own = invoke(actor, captured, 0x28, liveFrameRect), other = relativeRectangle(actor, {}, args[0]);
+        return Number((other.field0 | 0) < (own.right | 0) && (other.field4 | 0) < (own.bottom | 0) &&
+          (other.field8 | 0) > (own.left | 0) && (other.fieldc | 0) > (own.top | 0));
+      }
       if (slot === 0x18c) return s[key(0x3ac4 + args[0] * 4)];
       if (slot === 0x608) return timestamp(actor, args[0]);
       if (slot === 0x60c) return timestamp(actor, args[0], args[1], true);
@@ -145,6 +163,9 @@ export function createNativePetSocialAwareness(world) {
       if (slot === 0x28 && args[0] === copyFrameRect) return points.copyRect(actor, captured, args[1]);
       const result = slot === 0x28 ? points.readRect(actor, captured) : points.invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
+      // The overlap check can use live edges directly. Other callers
+      // still receive the view with DWORD field names.
+      if (args[0] === liveFrameRect) return result;
       const rect = {};
       for (const [field, name] of [['field0', 'left'], ['field4', 'top'], ['field8', 'right'], ['fieldc', 'bottom']])
         Object.defineProperty(rect, field, { get: () => result[name] });

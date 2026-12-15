@@ -80,11 +80,12 @@ function directRowBytes(bytes) {
 }
 // The caller has checked each complete range and excluded overlap. Preserve
 // individual stores for shared memory or externally described views.
-export function copyShortNativeTextureBytes(destination, source, to, from, count) {
+export function copyShortNativeTextureBytes(destination, source, to, from, count, views) {
   let i = 0;
   if (count >= 12 && Number.isInteger(to) && Number.isInteger(from) && Number.isInteger(count) &&
-      directRowBytes(source) && directRowBytes(destination) && !source.buffer.resizable && !destination.buffer.resizable) {
-    const input = nativeByteDataView(source), output = nativeByteDataView(destination);
+      (views?.input || (directRowBytes(source) && directRowBytes(destination) && !source.buffer.resizable && !destination.buffer.resizable))) {
+    const input = views?.input ?? nativeByteDataView(source), output = views?.output ?? nativeByteDataView(destination);
+    if (views && !views.input) { views.input = input; views.output = output; }
     for (; i + 4 <= count; i += 4) output.setUint32(to + i, input.getUint32(from + i, true), true);
   }
   for (; i < count; i++) destination[to + i] = source[from + i];
