@@ -4,6 +4,7 @@ import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
 import { bindBabyPicking, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
+import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
 import { DIP_UPDATES, bindSpoon, dipResult, holdTranslation, inside } from "../../web/babyz/spoon.mjs";
 
 test("the rules of the spoon: its dip, the food levels, the offered spoon and the full chance", () => {
@@ -90,7 +91,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined) {
+function kitchen(localStorage = undefined, tray = false) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -142,6 +143,14 @@ function kitchen(localStorage = undefined) {
   // The floor lies at y 250 under every column.
   const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {roomFloors: "250,250,250", floorCell: "200"}});
   const scene = new FakeNode("div", {attributes: {class: "scene"}, children: [shut, opened, closet, fridge, pose, room, model]});
+  if (tray) {
+    // The three places are (160, 140), (200, 145) and (235, 150).
+    scene.dataset.chairTray = "100,100,290,160";
+    const bottle = new FakeNode("g", {id: "milk-bottle", dataset: {holdBall: "0,0"},
+                                    attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode()]});
+    bottle.ownerSVGElement = room;
+    room.append(bottle);
+  }
   const doc = new FakeNode("document", {children: [scene]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
   const timers = [];
@@ -156,6 +165,7 @@ function kitchen(localStorage = undefined) {
   doc.addEventListener("babyz-closet-refill", () => refills++);
   bindKitchenCloset(doc, clock);
   bindKitchenFridge(doc, clock);
+  if (tray) bindMilkBottle(doc);
   bindSpoon(doc, clock);
   bindClosetDrops(doc);
   const pointer = (type, [clientX, clientY], target) =>
@@ -513,6 +523,81 @@ function seatedBaby({words = [], fullness} = {}) {
   assert.equal(room.transform, "translate(150 95)");
   return baby;
 }
+
+function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
+  node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
+                      bubbles: true});
+}
+
+test("a gentle release takes the nearest tray place, with rounded ties going to the middle", () => {
+  const k = kitchen(undefined, true);
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  // Draw point (180, 142) is slightly closer to the left. Both distances round to 20.
+  trayPointer(hit, "pointerdown", [180, 137]);
+  trayPointer(hit, "pointerup", [180, 137]);
+  assert.equal(bottle.dataset.chairSlot, "1");
+  assert.equal(bottle.getAttribute("transform"), "translate(200 125)");
+  // A busy nearest place sends a jar to the floor even with two other places available.
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  assert.equal(k.jar.dataset.chairSlot, undefined);
+  assert.equal(k.jar.getAttribute("transform"), "translate(190 221)");
+  k.pressJar([160, 140]);
+  k.releaseJar([160, 140]);
+  assert.equal(k.jar.dataset.chairSlot, "0");
+  assert.equal(k.jar.getAttribute("transform"), "translate(150 110)");
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([235, 145]);
+  trayPointer(k.spoonHit, "pointerup", [235, 145], 30);
+  assert.equal(k.spoon.dataset.chairSlot, "2");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(235 130)");
+  // Cancelling a hold restores the slot. A completed release elsewhere frees it.
+  trayPointer(k.spoonHit, "pointerdown", [235, 130]);
+  k.move([350, 100]);
+  k.cancel();
+  assert.equal(k.spoon.dataset.chairSlot, "2");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(235 130)");
+  trayPointer(k.spoonHit, "pointerdown", [235, 130]);
+  k.release([350, 100]);
+  assert.equal(k.spoon.dataset.chairSlot, undefined);
+  k.pressJar([235, 150]);
+  k.releaseJar([235, 150]);
+  assert.equal(k.jar.dataset.chairSlot, "2");
+});
+
+test("the tray tests the bottle's draw point against half-open bounds below 30 pixels per update", () => {
+  const k = kitchen(undefined, true);
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  for (const [x, y, speed, slot] of [[100, 95, 29, "0"], [100, 95, 30, undefined], [99, 95, 0, undefined],
+                                      [290, 95, 0, undefined], [289, 154, 0, "2"], [289, 155, 0, undefined]]) {
+    trayPointer(hit, "pointerdown", [x - speed, y]);
+    trayPointer(hit, "pointerup", [x, y], 30);
+    assert.equal(bottle.dataset.chairSlot, slot);
+  }
+});
+
+test("a food copied from the closet keeps its tray place on reload and leaves it for the floor", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  let k = kitchen(storage, true);
+  k.press([520, 110]);
+  k.press([425, 80]);
+  const id = "peas-food-jar-closet-1";
+  let food = k.doc.getElementById(id);
+  trayPointer(food, "pointermove", [235, 150]);
+  trayPointer(food, "pointerup", [235, 150], 30);
+  assert.equal(food.getAttribute("transform"), "translate(225 120)");
+  k = kitchen(storage, true);
+  food = k.doc.getElementById(id);
+  assert.equal(food.dataset.chairSlot, "2");
+  assert.equal(food.getAttribute("transform"), "translate(225 120)");
+  trayPointer(food, "pointerdown", [235, 135]);
+  trayPointer(food, "pointermove", [310, 100]);
+  trayPointer(food, "pointerup", [310, 100]);
+  assert.equal(food.dataset.chairSlot, undefined);
+  assert.equal(food.getAttribute("transform"), "translate(300 221)");
+});
 
 test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed as one meal", () => {
   // State 25's draw, then the chew count (word 0 gives 4), the eyes, the repeats of action 433 (word 4 gives 2) and

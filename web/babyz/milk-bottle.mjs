@@ -30,6 +30,7 @@ export function bindMilkBottle(doc) {
   const cell = Number(surface?.floorCell);
   let pointer = null;
   let previous = null;
+  let handTick, lastHand, prior;
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
@@ -49,6 +50,11 @@ export function bindMilkBottle(doc) {
     if (event.pointerId !== pointer) return;
     const at = hand(event);
     if (!at) return;
+    // Like the Spoon, keep the last hand position of the previous 30 ms tick for RunClicks' drop test.
+    const tick = Math.floor(event.timeStamp / 30);
+    if (tick !== handTick) prior = lastHand ?? at;
+    handTick = tick;
+    lastHand = at;
     toy.dataset.hand = at.join(",");
     place(holdTranslation(at, holdBall));
   }
@@ -70,9 +76,16 @@ export function bindMilkBottle(doc) {
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;
     const [x, y] = translation();
-    const clipped = [Math.max(-rect[0], Math.min(width - rect[2], x)),
-                     Math.max(-rect[1], Math.min(height - rect[3], y))];
-    place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
+    delete toy.dataset.chairSlot;
+    if (scene.dataset.chairTray && prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30) {
+      const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
+      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true, detail: {toy, point, rect}}));
+    }
+    if (toy.dataset.chairSlot === undefined) {
+      const clipped = [Math.max(-rect[0], Math.min(width - rect[2], x)),
+                       Math.max(-rect[1], Math.min(height - rect[3], y))];
+      place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
+    }
     toy.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
   }
   hit.addEventListener("pointerdown", event => {
@@ -82,6 +95,8 @@ export function bindMilkBottle(doc) {
     hit.setPointerCapture(event.pointerId);
     pointer = event.pointerId;
     previous = translation();
+    handTick = -1;
+    lastHand = prior = null;
     scene.dataset.heldToy = toy.id;
     toy.dataset.held = "true";
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));

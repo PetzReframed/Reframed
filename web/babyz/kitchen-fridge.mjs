@@ -3,9 +3,9 @@
 // a filled slot of the open refrigerator puts that food in the hand (SpriteCabinet::check_run_clicks_on_rect,
 // Babyz.exe VA 0x65c7ca), which holds it at its hold magic. A gentle release over an empty slot of the open
 // refrigerator puts it back (AlpoSprite::RunClicks, SpriteContainer::GetDropTest, SpriteCabinet::MoveAlpoInside), and
-// any other release sets it down on the floor below. The food closet's slots give the hand a new food, and a gentle
-// release over the open food closet puts a food away (kitchen-closet.mjs). A reload puts each food back in its slot or
-// on the floor where the hand left it (restoreFoods). The preparer gives the door's regions, the slots, each food's
+// a gentle release over the high chair can set it on the tray. The food closet's slots give the hand a new food, and a
+// gentle release over the open food closet puts a food away (kitchen-closet.mjs). A reload puts each food back in its
+// slot, on the tray or on the floor (restoreFoods). The preparer gives the door's regions, the slots, each food's
 // frame and offset in every slot and a model of each food the refrigerator does not hold
 // (tools/babyz/kitchen_fridge.py).
 export function inside([left, top, right, bottom], [x, y]) {
@@ -45,6 +45,36 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
   const scene = fridge.closest(".scene");
+  // Sprite_HighChair_X1::FixRects gives the first chair's three points relative to the tray's left and bottom
+  // (VA 0x62e0a8-0x62e132). The Milk Bottle, Spoon and food containers all set GetBaskable's byte 0x3dcc.
+  const tray = scene.dataset.chairTray?.split(",").map(Number);
+  const places = tray && [[60, -20], [100, -15], [135, -10]].map(([x, y]) => [tray[0] + x, tray[3] + y]);
+  function trayFree(slot) {
+    return places && Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
+  }
+  function onTray(toy, point) {
+    // GetDropTest takes the draw point. MoveAlpoInside rounds each distance and chooses the middle on a tie,
+    // then the right before the left. An occupied nearest place refuses the toy (VA 0x62cefa, 0x62d004).
+    if (!tray || !inside(tray, point)) return false;
+    const [left, middle, right] = places.map(([x, y]) => Math.round(Math.hypot(point[0] - x, point[1] - y)));
+    const slot = middle <= Math.min(left, right) ? 1 : left < right ? 0 : 2;
+    if (!trayFree(slot)) return false;
+    toy.dataset.chairSlot = String(slot);
+    return true;
+  }
+  function positionOnTray(toy, [left, top, right, bottom]) {
+    // PositionToysOnTray sets the draw point half the current frame's height above its place (VA 0x62c59f).
+    const [x, y] = places[toy.dataset.chairSlot];
+    const dx = x - left - Math.trunc((right - left) / 2);
+    const dy = y - top - 2 * Math.trunc((bottom - top) / 2);
+    toy.setAttribute("transform", `translate(${dx} ${dy})`);
+  }
+  if (tray) scene.addEventListener("babyz-chair-drop", event => {
+    const {toy, point, rect} = event.detail;
+    if (!onTray(toy, point)) return;
+    positionOnTray(toy, rect);
+    event.preventDefault();
+  });
   const [container] = rects(fridge.dataset.container), [opening] = rects(fridge.dataset.opening);
   const closing = rects(fridge.dataset.closing), slots = rects(fridge.dataset.slots);
   const contents = slots.map(() => null);
@@ -102,6 +132,10 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       if (frame) shown(frame, false);
       shown(next, true);
       frame = next;
+      if (toy.dataset.chairSlot !== undefined && !toy.dataset.held) {
+        const [x, y, w, h] = ["x", "y", "width", "height"].map(key => Number(frame.getAttribute(key)));
+        positionOnTray(toy, [x, y, x + w, y + h]);
+      }
     }
     function play(frames, then) {
       // One frame each update, then the next group.
@@ -201,6 +235,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         return;
       }
       const point = roomPoint(pointerEvent) ?? hand;
+      delete toy.dataset.chairSlot;
       const slow = gentle(point, sample(pointerEvent, point));
       // A gentle release asks the open cabinet's drop test, which takes the food's draw point inside the cabinet's
       // rectangle (SpriteContainer::GetDropTest, VA 0x665809). MoveAlpoInside then takes the first slot under the
@@ -225,7 +260,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
         event("babyz-fridge-food-drop");
         return;
       }
-      place(settle([x, y]));
+      if (!slow || !onTray(toy, drawPoint)) place(settle([x, y]));
       // The base drop handler plays the drop below 30 (0x641230-0x64124f), then Dropped0 and Resting0 show
       // (ToySprite::RunClicksDropped, VA 0x679dc1).
       if (slow) event("babyz-fridge-food-drop");
@@ -272,10 +307,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       previous = null;
       grab(pointerEvent, point, "closet");
     }, entry() {
-      // What the Kitchen keeps of the food: its slot, or its resting rectangle on the floor. A food put away is gone.
+      // The Kitchen keeps the shelf or tray place, or the resting rectangle on the floor. A food put away is gone.
       if (toy.dataset.putAway !== undefined) return null;
       if (contents.includes(stored)) return {id: toy.id, slot: contents.indexOf(stored)};
       if (toy.getAttribute("display") === "none") return null;
+      if (toy.dataset.chairSlot !== undefined) return {id: toy.id, tray: Number(toy.dataset.chairSlot)};
       const [x, y] = translation();
       return {id: toy.id, rect: [x + rest[0], y + rest[1], x + rest[2], y + rest[3]]};
     }, restore(entry) {
@@ -288,6 +324,11 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       if (Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length && !contents[slot]) {
         delete toy.dataset.putAway;
         store(slot);
+      } else if (trayFree(entry?.tray)) {
+        delete toy.dataset.putAway;
+        toy.dataset.chairSlot = String(entry.tray);
+        shown(toy, true);
+        show(resting());
       } else if (Array.isArray(rect) && rect.length === 4 && rect.every(Number.isSafeInteger) &&
                  rect[2] - rect[0] === rest[2] - rest[0] && rect[3] - rect[1] === rest[3] - rest[1] &&
                  rect[0] >= 0 && rect[1] >= 0 && rect[2] <= width && rect[3] <= height) {
@@ -310,6 +351,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const toy = template.cloneNode(true), copied = view.cloneNode(false);
     toy.id = id ?? `${kind}-closet-${number}`;
     delete toy.dataset.foodModel;
+    delete toy.dataset.chairSlot;
     copied.append(toy);
     view.after(copied);
     const stored = scene.querySelector(`[data-food="${template.id}"]`).cloneNode(true);

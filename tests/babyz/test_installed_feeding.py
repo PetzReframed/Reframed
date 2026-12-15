@@ -415,6 +415,32 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual(self.read(0x59450a + 42 - 2, 2), b"\x07\x07")
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
 
+    def test_high_chair_drop_uses_the_nearest_of_three_places_for_baskable_toys(self):
+        # Sprite_Spoon, Sprite_Milk and Sprite_Food_Container set the flag GetBaskable reads.
+        self.same([(0x63c6c6, "mov", "byte ptr [edx + 0x3dcc], 1"), (0x69ff46, "mov", "byte ptr [edx + 0x3dcc], 1"),
+                   (0x69d951, "mov", "byte ptr [eax + 0x3dcc], 1"), (0x40e58a, "mov", "al, byte ptr [eax + 0x3dcc]")])
+        self.assertEqual([self.slot(HIGH_CHAIR_VTABLE, offset) for offset in (0x260, 0x264, 0x408)],
+                         [0x62cefa, 0x67e920, 0x62c59f])
+        # GetDropTest asks for the draw point, the half-open rectangle, GetBaskable and the chair's slot +0x264.
+        self.same([(0x62cf0f, "call", "dword ptr [edx + 0x40]"), (0x62cf2a, "jl", "0x62cf5e"),
+                   (0x62cf37, "jge", "0x62cf5e"), (0x62cf45, "jl", "0x62cf5e"), (0x62cf53, "jge", "0x62cf5e"),
+                   (0x62cfc8, "call", "dword ptr [edx + 0x1c0]"), (0x62cfdf, "call", "dword ptr [edx + 0x264]"),
+                   (0x67e927, "mov", "al, 1"), (0x62cfee, "mov", "eax, 2")])
+        # FixRects for the first chair. Each point is relative to the tray's left and bottom.
+        self.same([(0x62e057, "sub", "ecx, 0x1e"), (0x62e072, "add", "ecx, 0x14"), (0x62e08d, "add", "ecx, 0x3c"),
+                   (0x62e0a8, "add", "ecx, 0x3c"), (0x62e0c3, "sub", "ecx, 0x14"), (0x62e0de, "add", "ecx, 0x64"),
+                   (0x62e0f9, "sub", "ecx, 0xf"), (0x62e114, "add", "ecx, 0x87"), (0x62e132, "sub", "ecx, 0xa")])
+        # MoveAlpoInside rounds the three distances and compares left against right, then the winner against middle.
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8))[0], 0.5)
+        self.same([(0x492cd7, "fcomp", "qword ptr [0x6cae98]"), (0x62d181, "call", "0x492cb0"),
+                   (0x62d221, "call", "0x492cb0"), (0x62d2e8, "call", "0x492cb0"),
+                   (0x62d325, "jge", "0x62d337"), (0x62d32f, "setge", "dl"), (0x62d33f, "setl", "cl"),
+                   (0x62d356, "mov", "eax, dword ptr [edx + 0x9e4]"), (0x62d46e, "mov", "ecx, dword ptr [eax + 0x9f4]"),
+                   (0x62d588, "mov", "ecx, dword ptr [eax + 0xa04]")])
+        # PositionToysOnTray sets the draw point half a frame height above the slot.
+        self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
+                   (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
+
     def test_state_25_cue_six_plays_the_chair_tray_recordings(self):
         self.same([(0x5c628f, "call", "dword ptr [eax + 0x578]"), (0x5c62a3, "push", "6"),
                    (0x5c62a8, "call", "0x4d4774"), (0x5c62c0, "call", "dword ptr [edx + 0x354]")])

@@ -29,7 +29,8 @@ CHAIR_SOUNDS = {"tray": range(7, 13)}
 # time that InitNewBabySprite stores.
 FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
-                "it there to feed it. Lift the baby out to put it back on the floor.")
+                "it there to feed it. Release the bottle slowly over the tray to set it down. Lift the baby out "
+                "to put it back on the floor.")
 SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon or a jar or bowl of food out of "
                       "it. Release a food slowly over the open closet to put it away. Dip the Spoon into a food set "
                       "down on the floor, then hold it at the seated baby's mouth until the baby bites.")
@@ -46,14 +47,6 @@ def draw_point(rect: tuple[int, int, int, int]) -> tuple[int, int]:
     # XSprite::GetDrawPoint halves the rectangle's sums toward zero (VA 0x42c6f7-0x42c718).
     left, top, right, bottom = rect
     return int((left + right) / 2), int((top + bottom) / 2)
-
-
-def chair_seat(layers: list[dict]) -> tuple[int, int] | None:
-    chair = next((layer for layer in layers if layer["name"] == "High Chair"), None)
-    if chair is None:
-        return None
-    x, y = draw_point(chair["rect"])
-    return x, y - SEAT_RISE
 
 
 def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int] | None) -> str:
@@ -108,9 +101,14 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
             f'pointer-events="all" cursor="grab"/>{shapes}</g></svg>')
 
 
-def scene_attribute(seat: tuple[int, int] | None, pose_view: str) -> str:
-    """The scene's seat, when the pose view holds the chair's frames."""
-    return f' data-chair-sit="{seat[0]},{seat[1]}"' if seat and 'id="chair-drop-0"' in pose_view else ""
+def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> str:
+    """Seat and tray drop region of the first, unreversed high chair (FixRects, VA 0x62e057-0x62e08d)."""
+    if not chair or 'id="chair-drop-0"' not in pose_view:
+        return ""
+    x, y = draw_point(chair)
+    left, top, right, _ = chair
+    return (f' data-chair-sit="{x},{y - SEAT_RISE}"'
+            f' data-chair-tray="{left - 30},{top + 20},{right},{top + 80}"')
 
 
 

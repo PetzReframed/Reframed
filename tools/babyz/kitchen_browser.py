@@ -11,7 +11,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
-from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output, chair_seat,
+from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
                                          draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
 from tools.babyz.kitchen_fridge import CABINET, food_models, fridge_scripts, fridge_view, layers_image
 from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, draw_layers, first_fill_points,
@@ -61,11 +61,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     toys = [layer for layer in after if layer["name"] not in MAGNET_FILMSTRIPS]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
     bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
-    seat = chair_seat(layers) if bottle else None
+    chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                saved_appearance=saved_appearance, chair=seat is not None, crib=crib, reach=crib,
+                                saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True)
-    feeding = scene_attribute(seat, pose_view)
+    feeding = scene_attribute(chair, pose_view)
     # The spoon feeding needs the chair, the bite and layered actions in the pose view, the Spoon and the food closet
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
     # it after them keeps the room's look (babyz/kitchen.md#the-food-closet).

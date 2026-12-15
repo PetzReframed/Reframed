@@ -151,6 +151,7 @@ export function bindSpoon(doc, clock = globalThis) {
       return;
     }
     const [x, y] = translationOf(spoon);
+    delete spoon.dataset.chairSlot;
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914), and the draw point halves the sums of
     // the drawn rectangle's edges toward zero (XSprite::GetDrawPoint, VA 0x42c6f7-0x42c718).
@@ -158,11 +159,16 @@ export function bindSpoon(doc, clock = globalThis) {
     const detail = {kind: "spoon", point: [Math.trunc((2 * x + rect[0] + rect[2]) / 2),
                                            Math.trunc((2 * y + rect[1] + rect[3]) / 2)], scene};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
-    if (prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30 &&
-        scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
+    const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
+    if (slow && scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
     if (ask.defaultPrevented) {
       spoon.setAttribute("display", "none");
       return;
+    }
+    if (slow && scene.dataset.chairTray) {
+      const drop = new CustomEvent("babyz-chair-drop", {cancelable: true, detail: {toy: spoon, point: detail.point, rect}});
+      scene.dispatchEvent(drop);
+      if (drop.defaultPrevented) return;
     }
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;

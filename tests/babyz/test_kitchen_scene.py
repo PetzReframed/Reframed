@@ -242,7 +242,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn("High Chair", names)
         self.assertNotIn("Milk Bottle", names)
         # The chair's RestingA lies at (573, 401)-(593, 441), so its draw point is (583, 421) and the seat 50 above it.
-        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
+        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
+                      'data-chair-tray="543,421,593,481">', html)
         # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]
