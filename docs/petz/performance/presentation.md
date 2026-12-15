@@ -1270,3 +1270,7 @@ When a full-width motion capture overlaps an earlier paint, the stock WASM compo
 A stock WASM motion mask with exactly one changed pixel updates one depth word directly. In a 64 by 20 clip, this removes a 64-word row copy and its temporary typed-array view. The bottom-up bitmap fixture checks the published ownership map against the changed pixel location.
 
 The coordinator ran all five focused depth regressions successfully. These checks cover depth ownership in the compositor. They do not measure end-to-end gameplay frame time.
+
+## Bugs
+
+- [An already locked texture could leave a pose without its pixels](bugs/port/locked-texture-first-pose.md)

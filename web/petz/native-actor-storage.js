@@ -163,6 +163,58 @@ function writePointerSlot(s, absolute, value) {
   if (base && write === base.writePointer) base.writeSlot(absolute, value);
   else Reflect.apply(write, s.memory, [s.backing, absolute, value]);
 }
+// The Case ring head has three fixed pointer slots. Temporary event links
+// have a fourth for the target. Callbacks can replace values and heap hooks.
+class NativeLinkHead extends NativeHeapRecord {}
+class NativeLinkRecord extends NativeLinkHead {}
+NativeLinkHead.prototype.constructor = NativeLinkRecord.prototype.constructor = Object;
+for (const offset of [0, 4, 8, 12]) Object.defineProperty(offset === 12 ? NativeLinkRecord.prototype : NativeLinkHead.prototype, key(offset), {
+  configurable: true,
+  get() {
+    const s = stateOf(this);
+    if (s.life.freed) s.access();
+    return readPointerSlot(s, s.offset + offset);
+  },
+  set(value) {
+    const s = stateOf(this);
+    if (s.life.freed) s.access();
+    const absolute = s.offset + offset, write = s.memory.writePointer;
+    if (write === s.base.writePointer) s.base.writeSlot(absolute, value);
+    else Reflect.apply(write, s.memory, [s.backing, absolute, value]);
+  },
+});
+// The raw frame group starts with a numeric table address. Only the
+// two ring links and the manager at +c are fixed pointer slots.
+class RawFrameLink extends NativeHeapRecord {}
+RawFrameLink.prototype.constructor = Object;
+for (const name of ['field4', 'field8', 'fieldc']) {
+  const from = name === 'fieldc' ? NativeLinkRecord.prototype : NativeLinkHead.prototype;
+  Object.defineProperty(RawFrameLink.prototype, name, Object.getOwnPropertyDescriptor(from, name));
+}
+const rawFrameLinkTypes = {};
+export function createNativeRawFrameLink(views) {
+  for (const offset of [0x24, 0x28, 0x2c]) views.pointers.add(offset);
+  return views.record(0x20, 16, rawFrameLinkTypes);
+}
+const caseHeadTypes = {};
+export function createNativeCaseLinkHead(views) {
+  for (const offset of [0x43b0, 0x43b4, 0x43b8]) views.pointers.add(offset);
+  return views.record(0x43b0, 12, caseHeadTypes);
+}
+export function createNativeEventLinks(memory, raw, pointers) {
+  const base = NativeRuntimeView.base(memory, raw);
+  if (!base || !base.fixed || memory.bindView !== base.bindView || raw.length !== 104 || raw.byteOffset % 4 !== 0) return null;
+  const layout = layoutFor(16, noFieldOffsets, noFieldOffsets, noFieldOffsets);
+  return offset => {
+    if (offset < 8 || offset > 88 || (offset - 8) % 16) fail("event link offset");
+    for (let i = 0; i < 16; i += 4) pointers.add(offset + i);
+    const info = { layout, kinds: layout.kinds, length: 16, offset, access: base.access, life: base.life,
+      data: base.data, backing: raw, memory, pointers, pureAccess: true, base, slotLimit: 104 };
+    const ref = createRecord(info, raw.subarray(offset, offset + 16), NativeLinkRecord);
+    base.attach(ref);
+    return ref;
+  };
+}
 function read(s, relative, kind) {
   const absolute = s.offset + relative;
   if (kind === BYTE) return s.data.getUint8(absolute);
@@ -360,7 +412,9 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
     const existing = additional?.get(offset);
     if (existing !== undefined) return existing;
     const layout = options === FUDGER_TYPES ? fudgerLayout : layoutFor(length, bytes, words, unsigned);
-    const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), fudgerAliases ? FudgerAliasRecord : NativeHeapRecord);
+    const type = options === caseHeadTypes && slotLimit >= 0 ? NativeLinkHead :
+      options === rawFrameLinkTypes && slotLimit >= 0 ? RawFrameLink : fudgerAliases ? FudgerAliasRecord : NativeHeapRecord;
+    const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), type);
     if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
     else (additional ??= new Map()).set(offset, value);
     if (heapBase && (heapBase === initialBase || memory.bindView === heapBase.bindView)) heapBase.attach(value); else memory.bindView(value, interiorOwners.get(allocation) ?? allocation);
@@ -490,6 +544,30 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
   return true;
 }
 
+// Only the canonical Fudger layout can prove the motionless Aim case
+// without invoking a getter. Every field Aim would touch must already
+// use its scalar projection, including the fields it writes back.
+const aimFields = [0, 0x10, 0x14, 0x18, 0x20, 0x28, 0x2c, 0x38, 0x3c, 0x58, 0x5c, 0x6c];
+const aimNames = aimFields.map(key);
+export function nativeFudgerAtTarget(value, input) {
+  const s = recordState(value);
+  if (s?.layout !== fudgerLayout || !s.base?.fixed || s.life.freed || prototypeOf(value) !== recordPrototype ||
+      !(dataViewBuffer.call(s.data) instanceof ArrayBuffer) || prototypeOf(s.pointers) !== NativePointerSlots.prototype ||
+      ownProperty(s.pointers, "has") || Set.prototype.has !== originalSetHas) return false;
+  // A positive zero speed stays positive zero under finite nonnegative
+  // damping. The high word excludes negative zero, infinities and NaNs.
+  const d = s.data, at = s.offset;
+  if (typedLength.call(s.backing) < at + 0xb8) return false;
+  if (d.getInt32(at + 0x10, true) !== input || d.getInt32(at + 0x28, true) !== 0 ||
+      d.getInt32(at + 0x2c, true) !== 0 || !(d.getFloat64(at + 0x38, true) >= 0) ||
+      d.getUint32(at + 0x5c, true) >= 0x7ff00000) return false;
+  for (let i = 0; i < aimFields.length; i++) {
+    const name = aimNames[i];
+    if (ownProperty(value, name) || !definedNames.has(name) || intrinsicPointerMember(s.pointers, s.offset + aimFields[i])) return false;
+  }
+  return true;
+}
+
 // Each ScriptSprite initializes 59 Fudgers with the same ordered stores.
 // Only the names, widths and values are constant. Aliases, promoted pointers
 // and allocation lifetime must still be checked for each record.
@@ -505,8 +583,10 @@ export function createNativeFudgerInitializer(fields) {
       if (written && !ready && s.layout === fudgerLayout) ready = names.every(name => definedNames.has(name));
       return written;
     }
+    // Once ready, every name resolves on the field links before the fallback.
+    // An own override or a promoted pointer still needs the ordinary stores.
     for (let i = 0; i < names.length; i++) {
-      if (ownProperty(value, names[i]) || names[i] in fallbackTarget || pointerMember(s.pointers, s.offset + offsets[i])) return false;
+      if (ownProperty(value, names[i]) || pointerMember(s.pointers, s.offset + offsets[i])) return false;
     }
     s.access();
     const data = s.data, start = s.offset, kinds = s.kinds;
@@ -530,6 +610,24 @@ export function createNativeFudgerInitializer(fields) {
 const copyRanges=new Map();
 const fieldNamed=keys=>{for(let i=0;i<keys.length;i++){const k=keys[i];if(typeof k==='string'&&(k.startsWith('field')||k.startsWith('flag')))return true;}return false;};
 function copyRange(start,count){const id=`${start}:${count}`;let range=copyRanges.get(id);if(!range){const names=Array.from({length:count},(_,i)=>key(start+i*4));let fudger=false;for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;range={names,fudger};if(copyRanges.size<32)copyRanges.set(id,range);}return range;}
+// A BallState reset asks for the same record and range twice. No callback
+// runs between the two eligibility checks, so a single scan covers both.
+function plainDwordRange(info,value,start,count,size,inherited){
+  for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return false;}
+  // The direct-name test for each name, with the prototype read once and
+  // the range's Fudger alias test: value is a direct record, an ordinary
+  // object, so no user code runs between these reads.
+  const {names,fudger}=copyRange(start,count),prototype=prototypeOf(value);
+  if(prototype!==recordPrototype&&(prototype!==fudgerAliasPrototype||fudger))return false;
+  for(let i=0;i<count;i++){
+    const relative=start+i*4,name=names[i];
+    // Pointer membership through the set's bitmap, which its own add,
+    // delete and clear keep equal to the intrinsic has (as before, a has
+    // defined on the set's class is not consulted).
+    if(ownProperty(value,name)||(inherited&&name in fallbackTarget)||intrinsicPointerMember(info.pointers,info.offset+relative))return false;
+  }
+  return true;
+}
 function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const d=recordState(destination),s=recordState(source);
   if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return null;
@@ -544,31 +642,15 @@ function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const inherited=prototypeOf(fallbackTarget)!==Object.prototype||fieldNamed(Reflect.ownKeys(fallbackTarget))||fieldNamed(Reflect.ownKeys(Object.prototype));
   const size=count*4;
   if(!Number.isSafeInteger(size)||destinationOffset+size>d.layout.length||sourceOffset+size>s.layout.length)return null;
-  for(const [info,value,start]of[[s,source,sourceOffset],[d,destination,destinationOffset]]){
-    for(let i=0;i<info.layout.narrow.length;i++){const relative=info.layout.narrow[i];if(relative>=start&&relative<start+size)return null;}
-    // The direct-name test for each name, with the prototype read once and
-    // the range's Fudger alias test: value is a direct record, an ordinary
-    // object, so no user code runs between these reads.
-    const {names,fudger}=copyRange(start,count),prototype=prototypeOf(value);
-    if(prototype!==recordPrototype&&(prototype!==fudgerAliasPrototype||fudger))return null;
-    for(let i=0;i<count;i++){
-      const relative=start+i*4,name=names[i];
-      // Pointer membership through the set's bitmap, which its own add,
-      // delete and clear keep equal to the intrinsic has (as before, a has
-      // defined on the set's class is not consulted).
-      if(ownProperty(value,name)||(inherited&&name in fallbackTarget)||intrinsicPointerMember(info.pointers,info.offset+relative))return null;
-    }
-  }
+  if(!plainDwordRange(s,source,sourceOffset,count,size,inherited))return null;
+  if((source!==destination||sourceOffset!==destinationOffset)&&!plainDwordRange(d,destination,destinationOffset,count,size,inherited))return null;
   const from=s.offset+sourceOffset,to=d.offset+destinationOffset;
   try{
     const sourceAddress=dataViewOffset.call(s.data)+from,destinationAddress=dataViewOffset.call(d.data)+to;
     if(dataViewBuffer.call(s.data)===dataViewBuffer.call(d.data)&&sourceAddress!==destinationAddress&&sourceAddress<destinationAddress+size&&destinationAddress<sourceAddress+size)return null;
     // Base allocations have stable storage; mutable alias-backed records are
     // excluded. Access closures still enforce heap/automatic-frame lifetime.
-    for(const info of[s,d]){
-      const live=info.access();
-      if(live!==info.backing)return null;
-    }
+    if(s.access()!==s.backing||d.access()!==d.backing)return null;
   }catch{return null;}
   return [s.data,from,d.data,to,size];
 }
@@ -691,6 +773,15 @@ export function nativeActorRecordViews(memory, actor) {
 // Only a base actor can retain its token without consulting a backing view.
 export function isNativeBaseActor(allocation, actor) {
   return allocation === actor || (views.get(allocation) === actor && !Reflect.has(actor, 'backing'));
+}
+// Only a base actor with ordinary class and availability fields can
+// continue a compact scene scan without restarting its field checks.
+export function isNativeDirectCandidate(raw, actor) {
+  if (views.get(raw) !== actor || Reflect.has(actor, "backing")) return false;
+  const s = Object.getOwnPropertyDescriptor(actor, "execution")?.value;
+  if (!recordState(s) || ownProperty(s, "field0") || ownProperty(s, "flag1c8")) return false;
+  const proto = prototypeOf(s);
+  return proto === recordPrototype || proto === fudgerAliasPrototype;
 }
 // The interior actor projected over part of allocation, or null.
 export function nativeInteriorActor(allocation) {

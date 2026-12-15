@@ -1,3 +1,4 @@
+import { nativeBallFramePoints } from './native-ball-frame-construction.js';
 import { allocateNativeAutomaticBytes, nativeByteDataView, nativeRuntimeMemoryFor, nativeRuntimeSpan } from '../shared/native-runtime-memory.js';
 import { nativeBallzAccessorsIntact } from './native-ballz-storage.js';
 // Original EXE 458310..458719: 450669bf1760d56ee0e6bdf802195215c1e391f627b9e56d20a6438dd528637a.
@@ -19,7 +20,7 @@ function depth(storage, index) {
   return integer(storage?.points?.[index]?.[2]);
 }
 // Validated sources for the exchange and shading loops, which call nothing
-// and write only the given Int32Array members. Every frame.field544 read there
+// and write only the given Int32Array members. A native frame.field544 read there
 // is the decorated BallFrameEx accessor over the same pointer word, and every
 // depth() the same DWORD-free Int16 read of the same Cartesian bytes; neither
 // changes while the loops write elsewhere. Validation only reads; any failure
@@ -29,11 +30,21 @@ const overlaps = (array, bytes, start, end) => array.buffer === bytes.buffer
 const int32Array = value => ArrayBuffer.isView(value) && Object.getPrototypeOf(value) === Int32Array.prototype;
 const DEPTH_FIELD = ['field544'];
 function independentDepthWrite(array, frame, points) {
-  return int32Array(array) && !overlaps(array, frame, 0x544, 0x548) && !overlaps(array, points, 0, points.length);
+  return int32Array(array) && (!frame || !overlaps(array, frame, 0x544, 0x548)) && !overlaps(array, points, 0, points.length);
 }
 function depthSource(frame, firstWrite, secondWrite) {
   try {
-    if (!nativeBallzAccessorsIntact(frame, DEPTH_FIELD)) return null;
+    // Presentation frames hold the points directly. No pointer word
+    // can alias the writes, but the point bytes must still be disjoint.
+    if (!nativeBallzAccessorsIntact(frame, DEPTH_FIELD)) {
+      const points = nativeBallFramePoints(frame);
+      if (!ArrayBuffer.isView(points)) return null;
+      const span = nativeRuntimeSpan(points);
+      if (!span || span.bytes !== points || !span.direct() ||
+          !independentDepthWrite(firstWrite, null, points) ||
+          (secondWrite !== undefined && !independentDepthWrite(secondWrite, null, points))) return null;
+      return span.data;
+    }
     const frameSpan = nativeRuntimeSpan(frame);
     if (!frameSpan || frameSpan.bytes !== frame || !frameSpan.direct()) return null;
     const points = frameSpan.memory.readPointer(frame, 0x544), span = nativeRuntimeSpan(points);

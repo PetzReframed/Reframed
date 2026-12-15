@@ -287,6 +287,25 @@ export function tryWriteNativeRuntimePointerWord(memory, pointerWords, storage, 
   record.internal.writePointer(storage, index * 4, value);
   return true;
 }
+// A fixed pointer field in a byte allocation or one of its slices. The
+// displacement stays constant while the allocation is live and attached.
+// Keep the original receiver and offset for a replaced reader or rebound slice.
+export function nativeRuntimePointerGetter(memory, storage, offset) {
+  const record = ArrayBuffer.isView(storage) && storage instanceof Uint8Array && locate(storage);
+  if (!record || record.memory !== memory || !record.fixed || record.freed ||
+      !Number.isInteger(offset) || offset < 0 || (offset & 3) || (typedOffset.call(storage) & 3) ||
+      offset + 4 > typedLength.call(storage) || typedBuffer.call(storage) !== typedBuffer.call(record.raw) ||
+      !containsView(record.raw, storage)) return () => memory.readPointer(storage, offset);
+  const at = typedOffset.call(storage) - typedOffset.call(record.raw) + offset;
+  const { internal } = record;
+  return () => {
+    const read = memory.readPointer;
+    if (read === internal.readPointer && !record.freed && typedLength.call(storage) &&
+        (storage === record.raw || (registered.get(storage) ?? record) === record))
+      return internal.resolvePointer(baseDataView(record).getUint32(at, true));
+    return Reflect.apply(read, memory, [storage, offset]);
+  };
+}
 // Pointer slots of a live, DWORD-aligned base allocation of a heap whose byte
 // and pointer methods are its own: count is pointerWordCount(storage), and
 // read(offset) and write(offset, value) use the same pointer operations as the heap.
@@ -314,8 +333,8 @@ function createPointerSlots(record) {
     return { memory, get count() { return Math.floor(typedLength.call(raw) / 4); }, read, write };
   }
   const count = Math.floor(typedLength.call(raw) / 4);
-  // Also retain the original reader so a batch can detect replaced slot access.
-  if (count) record.nonemptySlots = read;
+  // Retain both operations so a batch can detect replaced slot access.
+  if (count) { record.nonemptySlots = read; record.fixedWrite = write; }
   return { memory, count, read, write };
 }
 const pointerDataPrototype = DataView.prototype;
@@ -327,18 +346,24 @@ const ownValue = (object, key) => Object.getOwnPropertyDescriptor(object, key)?.
 
 // Slot zero has been written normally. Its cached view and slot descriptor
 // now describe the writes that follow. No user code may run during the batch.
-function directPointerVector(storage, count) {
+function directPointerVector(storage, count, checked) {
   const record = registered.get(storage);
   if (!record || record.freed || record.kind !== 'heap' || record.raw !== storage || record.temporarySlots ||
       !Number.isInteger(count) || count < 2 || count * 4 > typedLength.call(storage)) return false;
   const {memory, internal, slots, dataView} = record;
   const slotCount = slots && ownValue(slots, 'count');
-  if (!Number.isInteger(slotCount) || slotCount < count || !dataView || ownValue(slots, 'memory') !== memory ||
+  if (!Number.isInteger(slotCount) || slotCount < count || !dataView || ownValue(slots, 'memory') !== memory) return false;
+  // A pair of vectors must use the same heap. No callbacks run between
+  // the checks, so the heap and prototype methods need only one lookup.
+  if (checked) {
+    if (checked.memory !== memory) return false;
+  } else if (
       ownValue(memory, 'writePointer') !== internal.writePointer || ownValue(memory, 'readPointer') !== internal.readPointer ||
-      ownValue(memory, 'bytes') !== internal.bytes || ownValue(memory, 'pointerWords') !== internal.pointerWords) return false;
-  if (Object.getPrototypeOf(dataView) !== pointerDataPrototype || Object.hasOwn(dataView, 'getUint32') ||
-      Object.hasOwn(dataView, 'setUint32') || ownValue(pointerDataPrototype, 'getUint32') !== readUint32 ||
+      ownValue(memory, 'bytes') !== internal.bytes || ownValue(memory, 'pointerWords') !== internal.pointerWords ||
+      ownValue(pointerDataPrototype, 'getUint32') !== readUint32 ||
       ownValue(pointerDataPrototype, 'setUint32') !== writeUint32) return false;
+  if (Object.getPrototypeOf(dataView) !== pointerDataPrototype || Object.hasOwn(dataView, 'getUint32') ||
+      Object.hasOwn(dataView, 'setUint32')) return false;
   const buffer = typedBuffer.call(storage), offset = typedOffset.call(storage);
   if (Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype || offset % 4 || dataBuffer.call(dataView) !== buffer ||
       dataOffset.call(dataView) !== offset || dataLength.call(dataView) < count * 4) return false;
@@ -356,8 +381,8 @@ export function tryClearNativePointerTail(storage, count) {
 // word before writing any of them. An unknown, dead or temporary pointer
 // requires the normal loop, including its side effects and partial writes.
 export function tryCopyNativeActorTail(destination, source, count, vector, isBaseActor) {
-  const from = directPointerVector(source, count), to = directPointerVector(destination, count);
-  if (!from || !to || from.memory !== to.memory || from === to ||
+  const from = directPointerVector(source, count), to = from && directPointerVector(destination, count, from);
+  if (!to || from === to ||
       !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots) return false;
   const control = registered.get(vector) ?? NativeRuntimeView.owner(vector);
   if (control === to || control === from) return false;
@@ -371,6 +396,23 @@ export function tryCopyNativeActorTail(destination, source, count, vector, isBas
   for (let i = 1; i < count; i++)
     to.dataView.setUint32(i * 4, from.dataView.getUint32(i * 4, true), true);
   return true;
+}
+// A flat scan can copy borrowed actor tokens into its private scratch
+// vector after its first ordinary append. The caller discards this copier
+// after any callback. The filter and scene must be outside the destination.
+export function nativeActorCollector(destination, source, count, scene, filter, directActor) {
+  const from = directPointerVector(source, count), to = from && directPointerVector(destination, count, from);
+  if (!to || from === to || !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots ||
+      !to.nonemptySlots || ownValue(to.slots, 'write') !== to.fixedWrite) return null;
+  const list = NativeRuntimeView.owner(scene), rule = NativeRuntimeView.owner(filter);
+  if (list === to || rule === to || list?.memory !== from.memory || rule?.memory !== from.memory) return null;
+  return (i, j, child) => {
+    const token = from.dataView.getUint32(i * 4, true), record = registered.get(child);
+    if (!record || record.freed || record === to || record.memory !== from.memory ||
+        record.token0 !== token || !directActor(record.raw, child)) return false;
+    to.dataView.setUint32(j * 4, token, true);
+    return true;
+  };
 }
 // A fixed-length byte view has one equivalent DataView. Callers still obtain
 // the bytes through their checked access first, so freed storage still fails.

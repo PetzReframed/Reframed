@@ -45,7 +45,7 @@ export function createNativePetCaseZSort(world) {
   const rectangle = value => ({ field0: i32(value.field0), field4: i32(value.field4), field8: i32(value.field8), fieldc: i32(value.fieldc) });
   function invoke(actor, table, slot, ...args) {
     if(table===NATIVE_CASE_TABLES.root&&world.invokeNativePetCaseVirtual===undefined){
-      if(slot===0x28)return rectFields(points().invoke(actor,table,slot));
+      if(slot===0x28)return rectFields(points().readRect(actor,table));
       if(slot===0x34){const point=points().invoke(actor,table,slot);args[0].field0=point.x;args[0].field4=point.y;return args[0];}
       if(slot===0x38)return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
       if(slot===0x1ac)return createNativeCaseGeometry(world).update(actor,...args);
@@ -83,7 +83,7 @@ export function createNativePetCaseZSort(world) {
         const value = points().invoke(actor, table, slot);
         Object.assign(args[0], { field0: value.x, field4: value.y }); return args[0];
       }
-      if (slot === 0x28) return rectFields(points().invoke(actor, table, slot));
+      if (slot === 0x28) return rectFields(points().readRect(actor, table));
     }
     return call('invokeNativePetCaseVirtual', actor, table, slot, ...args);
   }

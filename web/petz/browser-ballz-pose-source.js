@@ -74,13 +74,14 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
   let value;try{value=heap.resolvePointer(token);}catch{return refuse();}
   if(typeof value==='number'){if(!soft){p.tokens.add(token);p.named.push({token,number:true});}return null;}
   if(value===null||(typeof value!=='object'&&typeof value!=='function'))return refuse();
-  let owner=null;try{owner=heap.owner(value);}catch{}
+  // Tables and movable texture handles normally have no allocation of their own.
+  let owner=null;try{owner=nativeRuntimeOptionalOwner(heap,value);}catch{}
   if(owner){
    // The synchronous scan borrows the destination's pixel owner only for
    // this batch. A failed lookup is retried on the next live pointer.
    const bits=batch?(batch.bits??=bitsOf(destination)):bitsOf(destination);
    if(owner===bits){const bytes=heap.bytes(value);p.tokens.add(token);p.named.push({token,node:nodeFor(p,owner,'bits').id,offset:bytes.byteOffset-owner.byteOffset,length:bytes.length});return null;}
-   if(soft&&owner.length>SMALL&&value!==p.lnz)return null;
+   if(soft&&owner.length>SMALL&&value!==p.lnz&&p.nodes.get(owner)?.kind!=='block')return null;
    const place=locate(p,value,null);if(!place)return refuse();
    // What the drawing code reads through a value's own accessors is rebuilt by the replica: an XMemory, the pet's
    // LnZ (the Ballz's +184), and any other record as a plain record of its range.
@@ -113,9 +114,16 @@ export function createBrowserBallzPoseSource({world,heap,surface}){
  }
  // A texture's data (+134), the data's own XMemory handle (+14c) and its ten variants' XMemory (+154) with theirs (+18).
  function textureData(p,data,destination,batch){
-  followAt(p,data,destination,0x14c,batch);
+  textureMemory(p,data,destination,0x134,batch);
   const variants=follow(p,data,destination,0x154,0x17c,batch);
-  if(variants)for(const memory of variants)followAt(p,memory,destination,0x18,batch);
+  if(variants)for(const memory of variants)textureMemory(p,memory,destination,0,batch);
+ }
+ // A nested XMemory lock reads +4 without asking globalLock for the
+ // pixels again. Name the handle first so both references share one block.
+ function textureMemory(p,raw,destination,start,batch){
+  followAt(p,raw,destination,start+0x18,batch);
+  const i=start+0xc;
+  if((raw[i]|raw[i+1]<<8|raw[i+2]<<16|raw[i+3]<<24)>0)followAt(p,raw,destination,start+4,batch);
  }
  // What every pet's draw reads, named when the pet is first captured so its replica is whole after a few
  // questions: the LnZ (+184), the texture array (+10dc) with every texture, the destination's tables, the globals.

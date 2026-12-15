@@ -23,6 +23,7 @@ import {createNativeApplicationCommandLine} from './native-application-command-l
 import {createNativeApplicationHiddenWindow} from './native-application-hidden-window.js';
 import {createNativeShellStartup} from './native-shell-startup.js';
 import {createNativePaletteState} from './native-palette-state.js';
+import {refreshDesktopStage} from './native-desktop-area.js';
 import {createNativeApplicationUpdate} from './native-application-update.js';
 import {createNativeWorldControllerConstruction} from './native-world-controller-construction.js';
 // Entire402570..402b5e outer. Controller construction is deliberately late:
@@ -81,7 +82,14 @@ export function createNativeApplicationInitialization(world){
    if(use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay())){loadPetzString(0x20b8,at(0x274,512),512);call('messageBoxA',shell().field544,at(0x274,512),null,48);return false;}
    use(0x4f1e90,()=>createNativeApplicationGraphicsInitialization(world).initialize());temporary=allocate(4);constructing=true;const controller=nil(temporary)?null:use(0x4f1fe0,p=>createNativeWorldControllerConstruction(world).construct(p),temporary);constructing=false;app.field1c=controller;use(0x4f21e0,p=>createNativeApplicationWorldInitialization(world).initialize(p),controller);
    use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());use(0x41bbe0,()=>createNativeDirectoryWatchers(world,heap).initialize());if(!nil(shell().field2cc))use(0x52e520,(owner,name)=>createNativeDeviceControl(world).initialize(owner,name),shell().field2cc,0);use(0x47aca0,()=>createNativeShellProgress(world).finish(),shell());if(!screensaver().field10)use(0x416980,()=>createNativeApplicationSplashDialog(world).destroy());
-   if(shell().field274===3){invoke(0x4b2190,0);use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay());invoke(0x48df00,global('global668e30'),3);use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());}
+   if(shell().field274===3){
+    // Desktop entry already opened the transparent overlay. The original
+    // enumerated other windows and slept 200 ms before copying the screen.
+    if(world.nativeApplicationInitialize4b2190!==undefined)invoke(0x4b2190,0);
+    use(0x43e220,()=>createNativeApplicationUpdate(world).acquireDisplay());
+    try{use(0x48df00,refreshDesktopStage,global('global668e30'),3);}
+    finally{use(0x43e3a0,()=>createNativeApplicationUpdate(world).releaseDisplay());}
+   }
    const show=world.showWindow;if(typeof show!=='function')fail('showWindow');const showWindow=(h,n)=>{const r=show.call(world,h,n);if(r?.then)fail('synchronous showWindow');return r;};world.global66a138=1;
    if(mode!==1){let displayOptions=Boolean(shell().flag1d)||world.nativeIntroAlways===true; //port addition (PETZ_INTRO_ALWAYS, testing aid): the Intro pages at every start; First Time Run itself is untouched
    if(!displayOptions){const s=shell(),species=shell().field278;displayOptions=species!==s.field27c;}if(world.nativeIntroSkipped===true)displayOptions=false; /*port addition (General Options > Skip the intro, the player's choice): no Intro pages at the start, whatever First Time Run, PETZ_INTRO_ALWAYS and the species say; the start goes on as a later start does*/if(displayOptions){showWindow(shell().field544,6);app.flag44=1;const present=shell();const nonzero=nil(present)||shell().field30!==0;

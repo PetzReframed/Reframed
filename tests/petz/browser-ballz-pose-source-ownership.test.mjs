@@ -248,6 +248,55 @@ test('pending live global-lock handles still resolve and retain exact non-bitmap
  assert.equal(block.kind,'block');assert.deepEqual(block.bytes,bytes);assert.notEqual(block.bytes,bytes,'the worker still gets its owned byte copy');assert.equal(p.byNode.get(block.id).raw,bytes);
 });
 
+test('a nested texture lock can read its current pixel pointer on the first pose',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const array=alloc(4),texture=alloc(0x138),data=alloc(0x184),variant=alloc(0x20);
+ data.field154=0;
+ f.memory.writePointer(f.ballz,0x10dc,array);
+ f.memory.writePointer(array,0,texture);
+ f.memory.writePointer(texture,0x134,data);
+ f.memory.writePointer(data,0x154,variant);
+ const restore=f.source.recordLocks(),locks=[];
+ try{
+  for(const [raw,start,size] of [[data,0x134,65537],[variant,0,16]]){
+   const handle=f.h.globalAlloc(2,size),pixels=f.world.globalLock(handle);
+   locks.push({handle,pixels});
+   f.memory.writePointer(raw,start+0x18,handle);
+   f.memory.writePointer(raw,start+4,pixels);
+   raw[start+0xc]=1;
+  }
+ }finally{restore();}
+ try{
+  const part=f.capture();
+  for(const {handle,pixels} of locks){
+   const name=value=>part.learned.named.find(item=>item.token===f.memory.token(value));
+   const block=name(handle).block;
+   assert.ok(block);
+   assert.equal(name(pixels)?.node,block);
+   assert.equal(part.learned.added.filter(item=>item.id===block).length,1);
+  }
+ }finally{for(const {handle} of locks)f.h.globalUnlock(handle);}
+});
+
+test('a texture handle without a heap record keeps its pending token until the first lock',()=>{
+ const f=fixture(),alloc=n=>f.h.allocateNativePetConstruction(n);
+ const array=alloc(4),texture=alloc(0x138),data=alloc(0x184),handle=f.h.globalAlloc(2,8);
+ data.field154=0;
+ f.memory.writePointer(f.ballz,0x10dc,array);
+ f.memory.writePointer(array,0,texture);
+ f.memory.writePointer(texture,0x134,data);
+ f.memory.writePointer(data,0x14c,handle);
+ const token=f.memory.token(handle),part=f.capture();
+ assert.equal(f.owner().pending.get(handle),token);
+ assert.ok(!part.learned.named.some(entry=>entry.token===token));
+ const restore=f.source.recordLocks();
+ try{f.world.globalLock(handle).fill(37);}finally{restore();f.h.globalUnlock(handle);}
+ f.source.settle(part);
+ const names=part.learned.named.filter(entry=>entry.token===token);
+ assert.equal(names.length,1);
+ assert.deepEqual(part.learned.added.find(item=>item.id===names[0].block).bytes,new Uint8Array(8).fill(37));
+});
+
 test('numeric and null resolved tokens never enter the pending weak-key lookup', {concurrency:false},()=>{
  const numberToken=0x12345678,nullToken=0x12345679,f=fixture({resolvePointer:(token,memory)=>token===numberToken?42:token===nullToken?null:memory.resolvePointer(token)}),part=f.capture();
  const answers=f.source.answer(part.pet,{tokens:[numberToken,nullToken]});

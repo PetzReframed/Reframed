@@ -2,6 +2,25 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeGoalManagerCandidates,nativeGoalRequestRow,NATIVE_GOAL_REQUEST_ROW_TABLE} from '../../web/petz/native-goal-manager-candidates.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 function fixture(weights=[3,5]){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),alloc=n=>heap.hostServices.allocateNativePetConstruction(n),views=createNativeHeapRecordViews(heap,alloc(0x24));for(const n of[0,4,0x10])views.pointers.add(n);const manager=views.record(0,0x24),owner={execution:{field0:{address:0x5b7e28},field3d44:{personality:true}}},head={field0:{address:0x5a76ac}};head.field4=head;head.field8=head;const target={field130:{field4:0},head};Object.assign(manager,{field0:{address:0x5bf1ec},field4:alloc(1),field8:0,fieldc:0,field10:owner});const events=[],descriptors=weights.map((weight,i)=>({field0:{address:100+i},field20:i+10,field1c:`goal${i}`,weight}));const world={...heap.hostServices,global66acf8:null,global66b0c0:descriptors,global66b0c4:descriptors.length,getNativeGoalManagerCandidatesStackBytes:n=>new Uint8Array(n).fill(165),resolveReferenceLinkHead:value=>value.head,invokeNativeGoalCandidateDescriptorVirtual(d,t,slot,actor,mode,priority,out,first,second,a,b,c){assert.equal(slot,12);assert.equal(t,d.field0);assert.equal(actor,owner);assert.equal(first.fieldc,target);assert.equal(second.fieldc,null);events.push(['filter',d.field20,mode,priority]);out.value=priority+1;a.value=101;b.value=102;c.value=103;return d.weight;},evaluateNativePersonalityGoalWillingness52fcd0(p,token){assert.equal(p,owner.execution.field3d44);assert.deepEqual([token.field28,token.field2c,token.field30],[101,102,103]);assert.equal(token.field8.fieldc,target);assert.equal(token.field40.field4,-1);events.push(['willing',token.field4,token.field38]);return 100;}};return{heap,world,manager,target,owner,head,descriptors,events,api:createNativeGoalManagerCandidates(world)};}
+test('repeated request views keep both references on the same four live pointer slots',()=>{
+ const f=fixture([3]);
+ f.api.enumerate(f.manager,1,7,f.target,f.owner);
+ const raw=f.manager.field4,first=nativeGoalRequestRow(raw),again=nativeGoalRequestRow(raw);
+ const data=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+ for(const [at,link,other] of [[8,first.field8,again.field8],[24,first.field18,again.field18]]){
+  assert.equal(link,other);
+  for(const [offset,key] of [[0,'field0'],[4,'field4'],[8,'field8'],[12,'fieldc']]){
+   const saved=link[key],replacement={};
+   other[key]=replacement;
+   assert.equal(f.heap.resolvePointer(data.getUint32(at+offset,true)),replacement);
+   link[key]=saved;
+   assert.equal(other[key],saved);
+  }
+ }
+ assert.equal(ring(f.head),1);
+ f.api.destroyRow(again);
+ assert.equal(ring(f.head),0);
+});
 function ring(head){let n=0;for(let r=head.field4;r!==head;r=r.field4){assert.equal(r.field4.field8,r);assert.ok(++n<30);}return n;}
 test('candidate filters build real GoalTokens and owned growing0x3c rows with exact priority and willingness weight',()=>{const f=fixture();f.api.enumerate(f.manager,1,7,f.target,f.owner);assert.equal(f.manager.field8,2);assert.equal(f.manager.fieldc,2);assert.deepEqual(f.events,[['filter',10,1,7],['willing',10,8],['filter',11,1,7],['willing',11,8]]);for(let i=0;i<2;i++){const r=nativeGoalRequestRow(f.manager.field4,i);assert.equal(r.field0,NATIVE_GOAL_REQUEST_ROW_TABLE);assert.equal(r.field4,10+i);assert.equal(r.field34,[6,10][i]);assert.equal(r.field38,8);assert.equal(r.field8.fieldc,f.target);assert.equal(r.field18.fieldc,null);}assert.equal(ring(f.head),2);assert.equal(f.heap.stackDiagnostics().frames,0);for(let i=0;i<2;i++)f.api.destroyRow(nativeGoalRequestRow(f.manager.field4,i));assert.equal(ring(f.head),0);});
 test('original loop count stays captured while each descriptor lookup uses live count and storage',()=>{const f=fixture([0,0,0]);let count=0;f.world.invokeNativeGoalCandidateDescriptorVirtual=(d)=>{count++;assert.equal(d,f.descriptors[0]);f.world.global66b0c4=0;return 0;};f.api.enumerate(f.manager,1,7,f.target,null);assert.equal(count,1);assert.equal(f.manager.field8,0);assert.equal(ring(f.head),0);});

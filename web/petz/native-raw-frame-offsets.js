@@ -1,4 +1,5 @@
 import { normalizePetzAngle } from "./motion.js";
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeAngleTrig } from "../shared/texture-orientation.js";
 
 // XBallz::GetRawOffset 4552b0..45551e (622 bytes), original Petz 5.exe SHA256
@@ -59,6 +60,12 @@ export function createNativeRawFrameOffsets(actor, world) {
     return result;
   };
   const point = (raw, ball) => {
+    const packed = nativeRawFrameStorageData(raw);
+    if (packed && ball < packed.ballCount) {
+      const offset = 14 + ball * 10;
+      return [packed.data.getInt16(offset, true), packed.data.getInt16(offset + 2, true),
+        packed.data.getInt16(offset + 4, true)];
+    }
     const value = raw.points?.[ball];
     if (!value || value.length < 3) fail(`requires raw ball ${ball}`);
     return [integer(value[0], "raw x", -32768, 32767),

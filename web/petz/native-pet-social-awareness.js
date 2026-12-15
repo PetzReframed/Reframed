@@ -143,7 +143,7 @@ export function createNativePetSocialAwareness(world) {
     if (slot === 0x28 || slot === 0x34) {
       const points = framePoints ??= createNativeFramePointVirtuals(world, false);
       if (slot === 0x28 && args[0] === copyFrameRect) return points.copyRect(actor, captured, args[1]);
-      const result = points.invoke(actor, captured, slot);
+      const result = slot === 0x28 ? points.readRect(actor, captured) : points.invoke(actor, captured, slot);
       if (slot === 0x34) { args[0].field0 = result.x; args[0].field4 = result.y; return args[0]; }
       const rect = {};
       for (const [field, name] of [['field0', 'left'], ['field4', 'top'], ['field8', 'right'], ['fieldc', 'bottom']])

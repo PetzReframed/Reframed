@@ -3,6 +3,22 @@
     {
       "type": "add",
       "message": "Choose weather and time of day from the Scene menu. Weather Effects now lists the weather types available in each room. Your saved choices carry over from Cheat Options."
+    },
+    {
+      "type": "add",
+      "message": "Use Move to Petz in File Manager to bring a returned pet back to the Case. You can also download or delete old copies. Deleted copies stay out of future backups."
+    },
+    {
+      "type": "fix",
+      "message": "Choosing a sound folder with an action list can restore a silent pet’s voice even when its original list is missing."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager accepts pet recordings up to 16 MB each, 32 MB per sound folder and 128 MB in total and names the recording or sound list that stopped a folder import."
+    },
+    {
+      "type": "fix",
+      "message": "Petz can start again when Desktop was the last room open."
     }
   ]
 }

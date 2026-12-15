@@ -2,7 +2,7 @@ import {
   createNativeReferenceLink, NATIVE_REFERENCE_LINK_VTABLE, NATIVE_SCRIPT_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE,
 } from "./native-reference-link.js";
-import { createNativeFrameReference } from "./native-frame-reference.js";
+import { createNativeFrameReference, zeroNativeBallStateWords } from "./native-frame-reference.js";
 import { createNativeGazeTargets } from "./native-gaze-targets.js";
 import { createNativeSpriteConstruction } from "./native-sprite-construction.js";
 import { nativeActorRetainedView, nativeActorHasFudgerAlias, nativeActorHasFudgerAliases,
@@ -161,7 +161,7 @@ export function createNativeScriptSpriteConstruction(actor, world) {
       link.fieldc = null;
       link.field0 = NATIVE_REFERENCE_LINK_VTABLE;
     }
-    for (let i = 0; i < 0x134; i += 4) s[key(offset + i)] = 0;
+    zeroNativeBallStateWords(s, offset);
     s[key(offset + 0xe4)] = retained;
     record(retained, "nonnull BallState retained record");
     const count = retained.field4, storage = retained.field0;

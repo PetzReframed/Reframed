@@ -236,6 +236,47 @@ test('a pet\'s animal is its breed file\'s folder, or the pig and the bunny the 
 
 // The game's side: the files of Adopted Petz, matched to the roster by name and saved GUID.
 const ADOPTED='C:\\Petz\\Adopted Petz';
+test('Move to Petz uses the saved return filename and refuses an already adopted identity',async()=>{
+ const returned='C:\\Petz\\Returned Petz',file=FIRST+'2.pet',bytes=buildPet({name:FIRST,guid:1});
+ const files=[{path:returned+'\\'+file,bytes}],calls=[];
+ const pets=()=>createBrowserLocalFilesPets({world:{nativeContentSwitch:{petOff:()=>true}},
+  filesystem:createBrowserRuntimeFilesystem({files,directories:['C:\\Petz',ADOPTED,returned],currentDirectory:'C:\\Petz'}),
+  cheatPets:{remove:()=>assert.fail(),owned:()=>[],apply:async request=>{
+   calls.push(request);return {name:FIRST};
+  }}});
+ assert.equal((await pets().restore({file:'..\\'+file})).code,'missing');
+ assert.deepEqual(await pets().restore({file}),{ok:true,name:FIRST,file:FIRST+'.pet'});
+ files.push({path:ADOPTED+'\\'+SECOND+'.pet',bytes:buildPet({name:SECOND,guid:1})});
+ assert.equal((await pets().restore({file})).code,'pet-adopted');
+ assert.deepEqual(calls,[{action:'restore-pet',petId:'returned:'+file}]);
+});
+
+test('Returned Petz deletes only the selected saved copy, even with an identical adopted pet',async()=>{
+ const {createBrowserNativePetPersistence}=await import('../../web/petz/browser-native-pet-persistence.js');
+ const returned='C:\\Petz\\Returned Petz',file=FIRST+'.pet',bytes=buildPet({name:FIRST,guid:1});
+ const saves=[ADOPTED,returned].map(folder=>({directory:folder.split('\\').at(-1),name:file,path:folder+'\\'+file,id:'same',bytes,stat:{ctime:10,mtime:20}}));
+ const filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz',ADOPTED,returned],currentDirectory:'C:\\Petz'});
+ const store={loadFiles:async()=>saves,remove:async({path,expectedId})=>{
+  assert.equal(path,returned+'\\'+file);assert.equal(expectedId,'same');
+  saves.splice(1,1);return true;
+ }};
+ const persistence=await createBrowserNativePetPersistence({store,filesystem});
+ const pets=createBrowserLocalFilesPets({world:{},filesystem,persistence,cheatPets:{remove:()=>assert.fail(),owned:()=>[]}});
+ const {exportBrowserPlayerBackup}=await import('../../web/petz/browser-player-backup.js');
+ const empty={loadFiles:async()=>[]};
+ const backup=()=>exportBrowserPlayerBackup({pets:store,playscenes:empty,photos:empty});
+ assert.equal((await backup()).pets,2);
+ const request={file,returned:true};
+ assert.deepEqual(pets.list(request).map(p=>p.file),[file]);
+ assert.deepEqual(pets.read(request).bytes,bytes);
+ assert.equal((await pets.remove({...request,file:'..\\Adopted Petz\\'+file})).code,'missing');
+ assert.equal((await pets.remove(request)).ok,true);
+ assert.deepEqual(pets.list(request),[]);
+ assert.equal(pets.read(request).code,'missing');
+ assert.deepEqual(pets.read({file}).bytes,bytes);
+ assert.equal((await backup()).pets,1);
+ assert.deepEqual((await store.loadFiles()).map(row=>row.path),[ADOPTED+'\\'+file]);
+});
 test('Local Files lists only each mounted pet header and downloads the complete independent file',()=>{
  const entries=[SECOND,FIRST].map((name,i)=>{
   const bytes=new Uint8Array(0x330+1024*(i+1));

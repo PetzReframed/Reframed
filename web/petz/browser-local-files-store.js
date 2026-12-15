@@ -111,7 +111,7 @@ export async function browserLocalFileBackupEntries(list,read,limits=localFileLi
   const found=await read(member);if(!found)throw new BrowserRefusal('restore.check.members');
   // Check the size, CRC-32 and content ID of a stored member. Breeds and palettes need whole bytes for the parser;
   // other stored files can be checked a piece at a time. Members supplied as bytes already passed the ZIP CRC check.
-  if(folder.id==='sounds'&&(found.bytes?.length??found.blob.size)>BROWSER_PET_SOUND_LIMITS.totalBytes)throw new BrowserRefusal('restore.check.localFiles.size');
+  if(folder.id==='sounds'&&(found.bytes?.length??found.blob.size)>BROWSER_PET_SOUND_LIMITS.packBytes)throw new BrowserRefusal('restore.check.localFiles.size');
   let bytes=found.bytes??null;if(!bytes&&(folder.prepared||folder.id==='sounds'))bytes=new Uint8Array(await found.blob.arrayBuffer());
   const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw new BrowserRefusal('restore.check.localFiles.size');
   if(bytes){

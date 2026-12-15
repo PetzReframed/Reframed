@@ -35,6 +35,60 @@ test('static constructor owns exactly four malloc(0) vectors, initializes refere
   assert.deepEqual(f.events.filter(event => event[0] === 'free').map(event => event[1]), pointers);
   assert.equal(f.heap.diagnostics().heapAllocations, 0);
 });
+test('manager fields reload live words and keep the original slice for a replaced reader', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(new ArrayBuffer(size + 8), 4, size) });
+  const raw = heap.hostServices.allocateNativePetConstruction(0x64);
+  const manager = createNativeOberonStorage(heap, raw), world = {};
+  bindNativeOberonGlobals(world, manager);
+  const scene = {}, registry = {};
+  world.global66a820 = scene;
+  world.global66a85c = registry;
+  assert.equal(world.global66a820, scene);
+  assert.equal(world.global66a85c, registry);
+  const read = heap.readPointer, calls = [];
+  heap.readPointer = function (view, offset) {
+    assert.equal(this, heap);
+    calls.push([view, offset]);
+    return read(view, offset);
+  };
+  assert.equal(world.global66a820, scene);
+  assert.equal(world.global66a85c, registry);
+  assert.equal(calls[0][0], manager.field4.backing);
+  assert.equal(calls[1][0], raw);
+  assert.deepEqual(calls.map(call => call[1]), [12, 0x4c]);
+  heap.readPointer = read;
+  raw.copyWithin(0x10, 0x4c, 0x50);
+  assert.equal(world.global66a820, registry);
+  heap.hostServices.freeNativePetConstruction(raw);
+  assert.throws(() => world.global66a820, /not been freed/);
+  assert.throws(() => world.global66a85c, /not been freed/);
+});
+
+test('resizable scene and registry fields keep live bounds after shrink and regrowth', () => {
+  const buffer = new ArrayBuffer(0x64, { maxByteLength: 0x80 });
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(buffer, 0, size) });
+  const manager = createNativeOberonStorage(heap, heap.hostServices.allocateNativePetConstruction(0x64));
+  manager.field4.fieldc = {};
+  manager.field4c = {};
+  buffer.resize(0);
+  assert.throws(() => manager.field4c, /in-bounds/);
+  assert.throws(() => manager.field4.fieldc, /in-bounds/);
+  buffer.resize(0x64);
+  assert.equal(manager.field4c, null);
+  assert.equal(manager.field4.fieldc, null);
+});
+
+test('scene references keep heap failures after a transferred buffer or slice rebind', () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  const allocate = heap.hostServices.allocateNativePetConstruction;
+  const raw = allocate(0x64), manager = createNativeOberonStorage(heap, raw);
+  heap.bindView(manager.field14.backing, allocate(16));
+  assert.throws(() => manager.field14.fieldc, /within owned allocation/);
+  structuredClone(raw.buffer, { transfer: [raw.buffer] });
+  assert.throws(() => manager.field4c, /in-bounds/);
+  assert.throws(() => manager.field4.fieldc, /in-bounds/);
+});
+
 test('global66a820 and registry aliases share canonical bytes and never create a duplicate scene', () => {
   const f = fixture(); f.ops.construct(f.manager);
   const scene = {}; f.world.global66a820 = scene;

@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeBallzAccessorsIntact } from "./native-ballz-storage.js";
 import { nativeHeapRecordHasDirectFields } from "./native-actor-storage.js";
 import { nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
@@ -91,13 +92,20 @@ export function createNativeDynamicBallSizes(actor, world) {
     const state = () => object(ballState, "ballState");
 
     if (count > 0) {
-      const rows = rawFrame.sizeChanges;
+      // The trailer follows the stored frame's balls, even if the active
+      // model has more. Short trailers keep the checked partial-write path.
+      const packed = nativeRawFrameStorageData(rawFrame);
+      const start = packed ? 16 + 10 * packed.ballCount : 0;
+      const data = packed && start + count * 4 <= packed.data.byteLength ? packed.data : null;
+      const rows = data ? null : rawFrame.sizeChanges;
       for (let index = 0; index < count; index++) {
-        const row = object(item(rows, index, "sizeChanges"), "size change row");
-        const ball = i16(row.ball, "size change ball");
+        const at = start + 4 * index;
+        const row = data ? null : object(item(rows, index, "sizeChanges"), "size change row");
+        const ball = data ? data.getInt16(at, true) : i16(row.ball, "size change ball");
         const offset = integer(item(node.field9218, ball, "field9218"), "size offset");
         const diameter = integer(item(node.field188, ball, "field188"), "diameter");
-        const sum = ((offset + diameter) + i16(row.delta, "size change delta")) | 0;
+        const delta = data ? data.getInt16(at + 2, true) : i16(row.delta, "size change delta");
+        const sum = ((offset + diameter) + delta) | 0;
         let radius = Math.imul(sum, integer(state().field3c, "field3c")) >> 9;
         const drawSmall = integer(params(node).field323c, "field323c");
         if (drawSmall !== 0 && radius <= 0 && sum > 0) radius = 1;

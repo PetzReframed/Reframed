@@ -1,13 +1,28 @@
 import {createNativePetTargetRemoval} from './native-pet-target-removal.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,createNativeEventLinks} from './native-actor-storage.js';
 import {createNativeReferenceLink,constructNativeSpriteReference} from './native-reference-link.js';
 import {castNativeStartupArea} from './native-pet-startup-world-references.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 export const NATIVE_PET_EVENT_TABLE=Object.freeze({address:0x5be0c4});
+// Six distinct links on a new stack frame. Stored event rows can already
+// have aliases, so they still use the ordinary record projections.
+function eventRefs(heap,raw){
+ const views=createNativeHeapRecordViews(heap,raw),project=createNativeEventLinks(heap,raw,views.pointers);
+ if(!project)return [nativePetEventRow(raw),reference(views,40),reference(views,56),reference(views,72),reference(views,88)];
+ const link=offset=>canonicalReference(project(offset));
+ views.pointers.add(0);
+ const event=views.record(0,40);
+ views.embed(event,'field8',link(8));
+ views.embed(event,'field18',link(24));
+ return [event,link(40),link(56),link(72),link(88)];
+}
 function reference(views,offset){
  for(let n=0;n<16;n+=4)views.pointers.add(offset+n);
- const projected=views.record(offset,16),heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));
+ return canonicalReference(views.record(offset,16));
+}
+function canonicalReference(projected){
+ const heap=nativeRuntimeMemoryFor(projected),canonical=heap.resolvePointer(heap.token(projected));
  if(canonical!==projected)for(let n=0;n<16;n+=4){
   const key=`field${n.toString(16)}`;
   Object.defineProperty(canonical,key,{configurable:true,get:()=>projected[key],set:v=>{projected[key]=v;}});
@@ -31,7 +46,7 @@ export function createNativePetEventInsertion(world){
   if(index<vector.field4)return;if(first>=0){copy(nativePetEventRow(vector.field0,first),event);return;}
   const needed=(vector.field4+1)|0;if(needed>vector.field8)reserve(vector,Math.max(1,(vector.field8*2)|0,needed));const count=(vector.field4+1)|0,storage=vector.field0;vector.field4=count;const row=nativePetEventRow(storage,count-1);nativeRuntimeMemoryFor(storage).bytes(storage,(count-1)*40,40).fill(0);construct(row);copy(row,event);
  }
- function insert(actor,id,first,second){const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native pet event requires shared actor.');const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));if(nil(first))first=empty();if(nil(second))second=empty();const raw=heap.registerStackStorage(new Uint8Array(104)),views=createNativeHeapRecordViews(heap,raw),event=nativePetEventRow(raw),outerFirst=reference(views,40),outerSecond=reference(views,56),innerFirst=reference(views,72),innerSecond=reference(views,88),active=[];let ready=false;
+ function insert(actor,id,first,second){const heap=nativeRuntimeMemoryFor(actor);if(!heap)throw Error('Native pet event requires shared actor.');const empty=()=>('global66acf8'in world?world.global66acf8:call('getNativeNullSprite'));if(nil(first))first=empty();if(nil(second))second=empty();const raw=heap.registerStackStorage(new Uint8Array(104)),[event,outerFirst,outerSecond,innerFirst,innerSecond]=eventRefs(heap,raw),active=[];let ready=false;
   const make=(r,target)=>{constructNativeSpriteReference(r);active.push(r);links.assign(r,target);};
   const retire=r=>{
    inlineRetire(r);

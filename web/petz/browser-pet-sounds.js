@@ -1,4 +1,4 @@
-import {LocalFileError,checkLocalWaveHead,cleanLocalWave,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
+import {LOCAL_FILE_LIMITS,LocalFileError,checkLocalWaveHead,cleanLocalWave,localFileNameWith,localWaveFile} from '../shared/browser-local-files-core.js';
 import {createBrowserAcmPlatform} from './browser-acm-platform.js';
 import {browserHexActorKey,browserHexPetState} from './browser-hex-pets.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
@@ -7,7 +7,7 @@ import {nativePigBunnySoundRow} from './native-pig-bunny-sounds.js';
 
 // The mixer retains up to 80 decoded buffers. Bound each recording as well as the
 // collection already in memory when the game's synchronous sound requests begin.
-export const BROWSER_PET_SOUND_LIMITS=Object.freeze({clipBytes:256*1024,totalBytes:16*1024*1024,clips:1024,files:16});
+export const BROWSER_PET_SOUND_LIMITS=Object.freeze({clipBytes:16*1024*1024,packBytes:LOCAL_FILE_LIMITS.fileBytes,totalBytes:128*1024*1024,clips:1024,files:128});
 const limits=BROWSER_PET_SOUND_LIMITS;
 function clipName(name,seen){
  const file=localFileNameWith(name,'.wav');
@@ -44,10 +44,11 @@ function decodeRecording(format,data){
 // identify the set and list file, followed by the native action list.
 const magic=0x31535a50,listed=0x32535a50,listLimit=128*1024;
 function soundList(data){
- const [folder,name,header,...rows]=new TextDecoder().decode(data).replace(/\r\n/g,'\n').replace(/\n+$/,'').split('\n');
- const root=header?.match(/^Sounds root path=(ptzfiles\\(?:cat|dog))$/i)?.[1];
- if(!root||!/^[\w +\-]{1,80}$/.test(folder)||!name||!/^[\w +\-]{0,80}snd\.txt$/i.test(name)||
-    !rows.length||rows.length>limits.clips||rows.some(row=>row.length>180||!/^(?:[\w +\-]+\\)*[\w +.\-]+\.wav$/i.test(row)))throw new LocalFileError('wave-damaged');
+ const [folder,name,header,...rows]=new TextDecoder().decode(data).replace(/\r\n?/g,'\n').trimEnd().replace(/\0$/,'').trimEnd().split('\n').map(line=>line.trimEnd());
+ const root=header?.match(/^\uFEFF?Sounds root path\s*=\s*(ptzfiles\\(?:cat|dog))$/i)?.[1];
+ const part=value=>/^[\w +()'.\-]+$/.test(value)&&!/[. ]$/.test(value);
+ if(!root||folder.length>80||!part(folder)||!name||name.length>87||!part(name)||!/snd\.txt$/i.test(name)||
+    !rows.length||rows.length>limits.clips||rows.some(row=>row.length>180||!/\.wav$/i.test(row)||!row.split('\\').every(part)))throw new LocalFileError('sound-list');
  const body=data.subarray(data.indexOf(10,data.indexOf(10)+1)+1);
  return {name,body,rows,path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
 }
@@ -58,27 +59,34 @@ export async function prepareBrowserPetSoundFolder(name,files){
  const folder=name.slice(0,-8);
  let size=8,list;
  for(const file of files){
-  if(/snd\.txt$/i.test(file.name)){
-   if(list||file.size>listLimit)throw new LocalFileError('wave-damaged');
-   const prefix=new TextEncoder().encode(folder+'\n'+file.name+'\n');
-   const body=new Uint8Array(await file.arrayBuffer());
-   if(prefix.length+body.length>listLimit)throw new LocalFileError('wave-damaged');
-   list=new Uint8Array(prefix.length+body.length);list.set(prefix);list.set(body,prefix.length);
-   soundList(list);
-   size+=4+list.length;
-   if(size>limits.totalBytes)throw new LocalFileError('folder-quota',limits.totalBytes/1048576);
-   continue;
+  try{
+   if(/snd\.txt$/i.test(file.name)){
+    if(list||file.size>listLimit)throw new LocalFileError('sound-list');
+    const prefix=new TextEncoder().encode(folder+'\n'+file.name+'\n');
+    const body=new Uint8Array(await file.arrayBuffer());
+    if(prefix.length+body.length>listLimit)throw new LocalFileError('sound-list');
+    list=new Uint8Array(prefix.length+body.length);list.set(prefix);list.set(body,prefix.length);
+    soundList(list);
+    size+=4+list.length;
+    if(size>limits.packBytes)throw new LocalFileError('too-large',String(limits.packBytes/1048576));
+    continue;
+   }
+   if(clips.length>=limits.clips)throw new LocalFileError('folder-count',limits.clips);
+   const name=clipName(file.name,seen);
+   if(file.size>limits.clipBytes)throw new LocalFileError('sound-size',name);
+   const input=new Uint8Array(await file.arrayBuffer());
+   if(input.length>limits.clipBytes)throw new LocalFileError('sound-size',name);
+   if(!localWaveFile(input))throw new LocalFileError('wave-damaged',name);
+   const {bytes}=cleanLocalWave(input,decodeRecording);
+   if(bytes.length>limits.clipBytes)throw new LocalFileError('sound-size',name);
+   size+=5+name.length+bytes.length;
+   if(size>limits.packBytes)throw new LocalFileError('too-large',String(limits.packBytes/1048576));
+   clips.push({name,bytes});
+  }catch(error){
+   if(!(error instanceof LocalFileError))error=new LocalFileError('unreadable');
+   error.member=file.name;
+   throw error;
   }
-  if(clips.length>=limits.clips)throw new LocalFileError('folder-count',limits.clips);
-  const name=clipName(file.name,seen);
-  if(file.size>limits.clipBytes)throw new LocalFileError('sound-size',name);
-  const input=new Uint8Array(await file.arrayBuffer());
-  if(input.length>limits.clipBytes)throw new LocalFileError('sound-size',name);
-  if(!localWaveFile(input))throw new LocalFileError('wave-damaged',name);
-  const {bytes}=cleanLocalWave(input,decodeRecording);
-  size+=5+name.length+bytes.length;
-  if(size>limits.totalBytes)throw new LocalFileError('folder-quota',limits.totalBytes/1048576);
-  clips.push({name,bytes});
  }
  if(!clips.length)throw new LocalFileError('empty');
  const bytes=new Uint8Array(size),view=new DataView(bytes.buffer);
@@ -94,7 +102,7 @@ export async function prepareBrowserPetSoundFolder(name,files){
 }
 export function readBrowserPetSoundFolder(bytes){
  const invalid=()=>{throw new LocalFileError('wave-damaged');};
- if(!(bytes instanceof Uint8Array)||bytes.length<8||bytes.length>limits.totalBytes)invalid();
+ if(!(bytes instanceof Uint8Array)||bytes.length<8||bytes.length>limits.packBytes)invalid();
  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length),count=view.getUint32(4,true);
  const version=view.getUint32(0,true);
  if((version!==magic&&version!==listed)||!count||count>limits.clips)invalid();
@@ -198,7 +206,7 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
    // filename. Resolve list rows once and leave missing clips to fallback.
    const events=clips.list.rows.map(path=>bank.get(path.slice(path.lastIndexOf('\\')+1).toLowerCase()));
    banks.set(id,{get:(file,row)=>row===undefined?bank.get(file):events[row]});
-   lists.set(clips.list.path,{bank,bytes:clips.list.bytes});
+   lists.set(clips.list.path,{bank,events,bytes:clips.list.bytes});
   }else if(bank.size){
    banks.set(id,bank);
    // Older imports kept the WAVs but lost the action list. Without it
@@ -236,7 +244,7 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
   const pack=lists.size?lookup(state.field4b64?.field1414?.field3240):null;
   if(!key&&!breed&&!pack)return null;
   const filename=path.split('\0',1)[0],file=filename.slice(filename.lastIndexOf('\\')+1).toLowerCase();
-  return (key&&banks.get(pets[key])?.get(file,row))??byBreed.get(breed?.toLowerCase())?.get(file,row)??pack?.bank.get(file)??null;
+  return (key&&banks.get(pets[key])?.get(file,row))??byBreed.get(breed?.toLowerCase())?.get(file,row)??(file?pack?.bank.get(file):pack?.events?.[row])??null;
  }
  return {resolve,assign,list:lists.size?name=>lookup(name)?.bytes:undefined};
 }

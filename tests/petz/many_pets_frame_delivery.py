@@ -69,7 +69,10 @@ def update_budget(durations, publication):
                     p95Ms=round(times[int(len(times) * .95)], 1),
                     over50Ms=sum(ms > 50 for ms in times))
 
-    return dict(publication=summary(publication), outsidePublication=summary(outside))
+    index = max(range(len(durations)), key=durations.__getitem__)
+    slowest = dict(index=index, totalMs=round(durations[index], 1), publicationMs=round(publication[index], 1),
+                   outsidePublicationMs=round(outside[index], 1))
+    return dict(publication=summary(publication), outsidePublication=summary(outside), slowest=slowest)
 
 
 def frame_delivery(before, after):

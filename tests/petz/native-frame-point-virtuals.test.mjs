@@ -16,6 +16,27 @@ function fixture(){
  const actor=make({address:0x5b7e28}),target=make(NATIVE_UTILITY_SPRITE_VTABLES.root),world={};
  return {heap,actor,target,world,api:createNativeFramePointVirtuals(world)};
 }
+test('read-only bounds capture the member and keep its live edge order across nested calls',()=>{
+ const f=fixture(),reads=[];
+ const table=f.actor.execution.field0,inner={field140:9};
+ const actor={execution:{
+  get field140(){reads.push('left');actor.execution=inner;return f.api.readRect(actor,table).left;},
+  get field144(){reads.push('top');return this.field148+1;},
+  field148:12,field14c:17
+ }};
+ const outer=actor.execution,rect=f.api.readRect(actor,table);
+ assert.deepEqual(reads,[]);
+ assert.equal(rect.left,9);
+ outer.field148=15;
+ assert.deepEqual([rect.top,rect.right,rect.bottom],[16,15,17]);
+ assert.deepEqual(reads,['left','top']);
+ const unknown={},custom={left:6};
+ f.world.invokeUnknownNativeFramePointVirtual=(receiver,captured,slot)=>{
+  assert.equal(receiver,actor);assert.equal(captured,unknown);assert.equal(slot,0x28);
+  return custom;
+ };
+ assert.equal(f.api.readRect(actor,unknown),custom);
+});
 test('hold point reads target live rectangle and uses wrapped signed midpoint, including negative odd sums',()=>{
  const f=fixture(),s=f.target.execution;
  Object.assign(s,{field140:-6,field148:1,field144:-4,field14c:1});

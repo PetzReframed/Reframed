@@ -36,7 +36,7 @@ from deploy.check_browser import request_start
 from tests.petz.many_pets_frame_delivery import OBSERVE_PAINTS, frame_delivery, paired_frame_delivery, visible_frame_pacing, update_budget
 from tests.petz.room_performance_server import room_server, runtime_evidence
 from tests.petz.native_manual_save import save_petz
-import argparse, json, os, subprocess, tempfile, threading, time
+import argparse, json, os, subprocess, sys, tempfile, threading, time
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 from server.shared.runtime_config import load_runtime_config
@@ -103,8 +103,19 @@ def runtime_config(cap, default=2):
         return load_runtime_config(path, {})
 
 
+def linux_cpu_ticks():
+    # Guest time is already included in user and nice. Count iowait as idle.
+    ticks = list(map(int, Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
+    return sum(ticks), ticks[3] + ticks[4]
+
+
 def machine_load():
     try:
+        if sys.platform == 'linux':
+            total, idle = linux_cpu_ticks()
+            time.sleep(0.25)
+            end, idle_end = linux_cpu_ticks()
+            return round(100 * (1 - (idle_end - idle) / (end - total)), 1) if end > total else None
         out = subprocess.run(['powershell', '-NoProfile', '-Command', '(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average'], capture_output=True, text=True, timeout=60)
         return float(out.stdout.strip())
     except Exception:
@@ -117,6 +128,13 @@ def edge_private_mb(browser):
         cdp = browser.new_browser_cdp_session()
         ids = [p['id'] for p in cdp.send('SystemInfo.getProcessInfo')['processInfo']]
         cdp.detach()
+        if sys.platform == 'linux':
+            # Private resident pages only. Do not count shared renderer pages twice.
+            kib = 0
+            for pid in set(ids):
+                lines = Path(f'/proc/{int(pid)}/smaps_rollup').read_text().splitlines()
+                kib += sum(int(line.split()[1]) for line in lines if line.startswith(('Private_Clean:', 'Private_Dirty:')))
+            return round(kib / 1024) if kib else None
         out = subprocess.run(['powershell', '-NoProfile', '-Command', f'(Get-Process -Id {",".join(map(str, ids))} -ErrorAction SilentlyContinue | Measure-Object -Property PrivateMemorySize64 -Sum).Sum'], capture_output=True, text=True, timeout=60)
         return round(float(out.stdout.strip()) / 1048576)
     except Exception:
@@ -710,6 +728,7 @@ def main():
     parser.add_argument('--allocation-profile', choices=('main','worker'), help='sample V8 allocations after this runtime’s largest, highest-FPS room measurement')
     parser.add_argument('--motion-census', action='store_true', help='sample motion bytes separately after the largest high-rate room lane')
     parser.add_argument('--baseline-origin', help='compare a second loopback game server using one newly adopted household')
+    parser.add_argument('--repeat-worker-20', action='store_true', help='compare two and ten pets on the worker in A1/B1/B2/A2 order')
     parser.add_argument('--repeat-main-20', action='store_true', help='measure eight pets at 20 FPS in release main in A1/B1/B2/A2 order, profiling B2 and A2 after timing')
     parser.add_argument('--release', action='store_true', help='serve and verify the release-transformed game modules')
     parser.add_argument('--workload', choices=['family', 'back-yard-rain', 'restored-yard'], default='family', help='room measurement workload')
@@ -733,6 +752,10 @@ def main():
         url = urlsplit(a.baseline_origin)
         if not counts or not a.out or url.scheme != 'http' or url.hostname != '127.0.0.1' or not url.port or url.username or url.password or url.path or url.query or url.fragment:
             parser.error('--baseline-origin requires --measure, --out and an http://127.0.0.1:PORT origin')
+    if a.repeat_worker_20 and not (a.baseline_origin and a.workload == 'family' and runtimes == ['worker']
+                                   and counts == [2, 10] and (a.fps or [20]) == [20] and not a.profile_worker and not a.allocation_profile):
+        parser.error('--repeat-worker-20 requires a baseline and unprofiled worker runs with 2,10 pets at 20 FPS in Family Room')
+    repeat = a.repeat_main_20 or a.repeat_worker_20
     if a.repeat_main_20 and not (a.baseline_origin and a.release and a.workload == 'family' and runtimes == ['main']
                                  and counts == [8] and (a.fps or [20]) == [20] and not a.profile_worker):
         parser.error('--repeat-main-20 requires --baseline-origin, --release, --measure 8, --runtime main and 20 FPS in Family Room')
@@ -763,7 +786,7 @@ def main():
                     if a.baseline_origin:
                         shared, results = {}, {}
                         lanes = [('before', a.baseline_origin), ('after', origin)]
-                        if a.repeat_main_20:
+                        if repeat:
                             lanes = [('A1', a.baseline_origin), ('B1', origin), ('B2', origin), ('A2', a.baseline_origin)]
                         frozen = None
                         for label, server_origin in lanes:
@@ -775,15 +798,18 @@ def main():
                                                 'allocation_profile': a.allocation_profile if label in ('A2','B2') else None}
                             results[label] = measure(browser, server_origin, *args, directory, **lane_options,
                                                      shared=json.loads(frozen) if frozen is not None else shared)
-                            if a.repeat_main_20 and frozen is None:
+                            if repeat and frozen is None:
                                 frozen = json.dumps(shared)
-                        if a.repeat_main_20:
+                        if repeat:
                             result = paired_frame_delivery(results['A1'], results['B1'])
                             for label in ('B2', 'A2'):
                                 paired_frame_delivery(results['A1'], results[label])
                                 if results[label]['served'] != results[label[0] + '1']['served']:
                                     raise ValueError(f'{label} served different modules from the first measurement.')
-                            result['repeats'] = {label: run['rows'][0] for label, run in results.items()}
+                            if a.repeat_worker_20:
+                                result['workerRepeats'] = {label: run['rows'] for label, run in results.items()}
+                            else:
+                                result['repeats'] = {label: run['rows'][0] for label, run in results.items()}
                         else:
                             result = paired_frame_delivery(results['before'], results['after'])
                     else:

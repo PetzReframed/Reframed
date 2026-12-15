@@ -11,6 +11,9 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
         # The slowest frame and the slowest non-frame work are on different ticks.
         budget = update_budget([90, 70, 50], [60, 10, 0])
         self.assertEqual(budget['publication'], dict(medianMs=10, p95Ms=60, over50Ms=1))
+        self.assertEqual(budget['slowest'], dict(index=0, totalMs=90, publicationMs=60, outsidePublicationMs=30))
+        split = update_budget([48, 60, 50], [45, 21, 0])
+        self.assertEqual(split['slowest'], dict(index=1, totalMs=60, publicationMs=21, outsidePublicationMs=39))
         self.assertEqual(budget['outsidePublication'], dict(medianMs=50, p95Ms=60, over50Ms=1))
         with self.assertRaises(ValueError):
             update_budget([90], [])
@@ -50,6 +53,58 @@ class ManyPetsFrameDeliveryTests(unittest.TestCase):
             with patch('tests.petz.room_performance_server.urlopen', side_effect=[BytesIO(data), BytesIO(served_fixture)]):
                 with self.assertRaises(ValueError):
                     runtime_evidence('http://127.0.0.1', release)
+
+    def test_worker_comparison_restores_the_same_household_and_keeps_both_counts(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from tests.petz import check_browser_many_pets as runner
+
+        baseline = 'http://127.0.0.1:8181'
+        origins = []
+
+        def measure(browser, origin, runtimes, counts, settle, updates, seconds, log, directory, *, shared, **options):
+            self.assertFalse(options['profile_worker'] or options['profile_main'])
+            if not origins:
+                shared.update(household=[{'id': i} for i in range(10)])
+            origins.append(origin)
+            ids = [p['id'] for p in shared.pop('household')] if len(origins) > 1 else list(range(10))
+            self.assertEqual(ids, list(range(10)))
+            return dict(status='passed', counts=counts, runtimes=runtimes, presentationFps=options['rates'],
+                        settle=settle, updates=updates, seconds=seconds, householdIds=ids, petsByCount={str(n): ids[:n] for n in counts},
+                        roomOptions={'room': options['workload']}, served={'modules': 'release', 'origin': origin},
+                        rows=[dict(runtime='worker', presentationFps=20, pets=n, fps=19, tps=19, updateP95=52, intervalP95=54)
+                              for n in counts])
+
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'runs'
+            args = ['check', '--measure', '2,10', '--fps', '20', '--repeat-worker-20', '--release',
+                    '--baseline-origin', baseline, '--out', str(out)]
+            with (patch('sys.argv', args), patch.object(runner, 'room_server') as server,
+                  patch.object(runner, 'sync_playwright'), patch.object(runner, 'runtime_config'),
+                  patch.object(runner, 'measure', measure), patch('builtins.print')):
+                server.return_value.server_port = 8182
+                runner.main()
+            report = json.loads((out / 'result.json').read_text())
+        candidate = 'http://127.0.0.1:8182'
+        self.assertEqual(origins, [baseline, candidate, candidate, baseline])
+        self.assertEqual(list(report['workerRepeats']), ['A1', 'B1', 'B2', 'A2'])
+        for rows in report['workerRepeats'].values():
+            self.assertEqual([row['pets'] for row in rows], [2, 10])
+
+    def test_linux_samples_exclude_guest_ticks_and_shared_browser_pages(self):
+        from tests.petz import check_browser_many_pets as runner
+
+        browser = Mock()
+        cdp = browser.new_browser_cdp_session.return_value
+        cdp.send.return_value = {'processInfo': [{'id': 1}, {'id': 2}, {'id': 1}]}
+        samples = ['cpu  100 0 50 250 0 0 0 0 0 0', 'cpu  120 0 60 310 10 0 0 0 5 0',
+                   'Private_Clean: 1024 kB\nShared_Clean: 4096 kB', 'Private_Dirty: 2048 kB']
+        with (patch.object(runner.sys, 'platform', 'linux'), patch.object(runner.time, 'sleep'),
+              patch.object(runner.Path, 'read_text', side_effect=samples)):
+            self.assertEqual(runner.machine_load(), 30)
+            self.assertEqual(runner.edge_private_mb(browser), 3)
+        cdp.detach.assert_called_once()
 
     def test_paired_lanes_match_pet_bytes_and_settings_independently_of_output_order(self):
         run = dict(status='passed', counts=[2], runtimes=['main'], presentationFps=[20, 60],

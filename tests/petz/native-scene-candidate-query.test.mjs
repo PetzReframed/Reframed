@@ -56,6 +56,58 @@ test('crowded pet scans preserve order, empty slots and appended results across 
  check([...pets.map((p,i)=>i===17?null:p),...pets]);
 });
 
+function compactScene(){
+ const {world,heap,output,ops}=fixture(),alloc=world.allocateNativePetConstruction;
+ function record(size,pointer){
+  const views=createNativeHeapRecordViews(heap,alloc(size));
+  views.pointers.add(pointer);
+  return views.record(0,size);
+ }
+ const scene=record(0x118,0x110),filter=record(16,0);
+ filter.field0=NATIVE_PET_SCENE_PREDICATE;filter.fieldc=0;
+ const table={address:0x5b7e28};
+ const actors=Array.from({length:12},()=>{
+  const actor=createNativeActorStorage(heap,alloc(0x4be4),'pet');
+  actor.execution.field0=table;actor.execution.flag1c8=0;
+  return actor;
+ });
+ scene.field114=actors.length;scene.field110=alloc(4*actors.length);
+ actors.forEach((a,i)=>heap.writePointer(scene.field110,4*i,a));
+ function query(expected){
+  assert.equal(ops.query(scene,output,filter),expected.length);
+  expected.forEach((a,i)=>assert.ok(heap.readPointer(output.field0,4*i)===a));
+ }
+ return {world,heap,scene,filter,actors,query,alloc};
+}
+test('compact searches reload the scene, filter and destination writer after a class callback',()=>{
+ const {world,heap,scene,filter,actors,query,alloc}=compactScene();
+ const next=alloc(48),writes=[];
+ for(let i=3;i<6;i++)heap.writePointer(next,i*4,actors[i+3]);
+ actors[3].execution.field0={address:123};
+ for(const index of [7,8])actors[index].execution.field0={address:0x5b5510};
+ let temporary;
+ world.allocateNativePetConstruction=n=>{
+  const bytes=alloc(n);
+  if(n===48)temporary=bytes;
+  return bytes;
+ };
+ world.invokeNativeSceneCandidateActorVirtual=(a,table,slot)=>{
+  if(slot===0x68)return 0;
+  assert.equal(slot,0x10);
+  const slots=nativeRuntimePointerSlots(temporary),write=slots.write;
+  slots.write=(offset,value)=>{writes.push(offset);write(offset,value);};
+  scene.field110=next;scene.field114=6;filter.fieldc=2;
+  return 1;
+ };
+ query([actors[0],actors[1],actors[2],actors[6],actors[7],actors[8]]);
+ assert.deepEqual(writes,[12,12,16,16,20,20]);
+});
+test('a replaced availability getter can end a compact search on the current actor',()=>{
+ const {actors,scene,query}=compactScene();
+ Object.defineProperty(actors[4].execution,'flag1c8',{get(){scene.field114=5;return 0;}});
+ query(actors.slice(0,5));
+});
+
 test('borrowed actor copies check the entire tail before writing and respect slot overrides',()=>{
  const {heap,world}=fixture(),alloc=world.allocateNativePetConstruction;
  const from=alloc(64),to=alloc(64),slots=nativeRuntimePointerSlots(from);
@@ -66,6 +118,14 @@ test('borrowed actor copies check the entire tail before writing and respect slo
  assert.equal(copy(),true);assert.equal(heap.readPointer(to,0),null);
  assert.equal(heap.readPointer(to,60)===pet,true);
  heap.writePointer(to,4,null);
+ // Both vectors still need their own valid storage even with shared heap checks.
+ const other=fixture(),foreign=other.world.allocateNativePetConstruction(64);
+ nativeRuntimePointerSlots(foreign);other.heap.writePointer(foreign,0,null);
+ assert.equal(tryCopyNativeActorTail(foreign,from,16,{},isNativeBaseActor),false);
+ const target=nativeRuntimePointerSlots(to),descriptor=Object.getOwnPropertyDescriptor(target,'memory');
+ Object.defineProperty(target,'memory',{get(){throw Error('must not read slot accessor');}});
+ assert.equal(copy(),false);Object.defineProperty(target,'memory',descriptor);
+ assert.equal(heap.readPointer(to,4),null);
  const read=slots.read;slots.read=()=>null;
  assert.equal(copy(),false);slots.read=read;
  heap.writePointer(from,60,0x1234567);

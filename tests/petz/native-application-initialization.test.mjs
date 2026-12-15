@@ -25,9 +25,9 @@ test('rejected async first-run modal preserves prefix and retires only native-er
 test('Application default Intro continuation retains both frames across pages and unwinds a nested native failure',async()=>{
  for(const reject of[false,true]){
   const f=setup();initializeNativeApplicationRegistrationGlobals(f.world,f.heap);initializeNativeApplicationIntroGlobals(f.world,f.heap);f.shell.flag1d=1;f.shell.field30=1;f.options.field5c={intro:true};let firstAnswer,secondAnswer,secondReject,ready;const secondPage=new Promise(r=>{ready=r;}),pages=[];
-  Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadCursorA:()=>({}),setCursor:()=>null,findResourceA:(_m,id)=>id===2007?{}:null,loadStringA:(_m,id,b)=>{const s=id===1000?'(c) 2002 Ubi Soft Entertainment, Inc.':id===1004?'2000':id===1007?'2006 2007':'';b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));return s.length;},dialogBoxParamA:(_m,id)=>{pages.push(id);if(pages.length===1)return new Promise(r=>{firstAnswer=r;});ready();return new Promise((r,e)=>{secondAnswer=r;secondReject=e;});}});
+  Object.assign(f.world,createNativeApplicationSplashCrt().hostServices,{getNativeApplicationIntroStackBytes:n=>new Uint8Array(n),loadCursorA:()=>({}),setCursor:()=>null,findResourceA:(_m,id)=>id===2000?{}:null,loadStringA:(_m,id,b)=>{const s=id===1000?'(c) 2002 Ubi Soft Entertainment, Inc.':id===1004?'2000':id===1007?'2006 2007 2000':'';b.set(Uint8Array.from(s+'\0',c=>c.charCodeAt(0)));return s.length;},dialogBoxParamA:(_m,id)=>{pages.push(id);if(pages.length===1)return new Promise(r=>{firstAnswer=r;});ready();return new Promise((r,e)=>{secondAnswer=r;secondReject=e;});}});
   const pending=f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1);assert.deepEqual(pages,[2006]);assert.equal(f.heap.stackDiagnostics().frames,2);assert.equal(f.app.flag44,1);assert.equal(f.shell.field550,1);
-  firstAnswer(10001);await secondPage;assert.deepEqual(pages,[2006,2007]);assert.equal(f.heap.stackDiagnostics().frames,2);assert.equal(f.events.some(e=>e[0]===0x40c6e0),false);
+  firstAnswer(10001);await secondPage;assert.deepEqual(pages,[2006,2000]);assert.equal(f.heap.stackDiagnostics().frames,2);assert.equal(f.events.some(e=>e[0]===0x40c6e0),false);
   if(reject){const error=Object.assign(Error('second page'),{nativeCode:9});secondReject(error);await assert.rejects(pending,e=>e===error);assert.equal(f.app.flag44,1);assert.equal(f.app.fieldc,1);assert.equal(f.shell.field550,1);}else{secondAnswer(10002);assert.equal(await pending,true);assert.equal(f.app.flag44,0);assert.equal(f.app.fieldc,2);assert.equal(f.shell.field550,0);}
   assert.equal(f.heap.stackDiagnostics().frames,0);
  }
@@ -122,4 +122,31 @@ test('Control and Shift held at start-up start the game without the registry que
  f.world.nativeApplicationInitialize477aa0=()=>assert.fail('ZapKeys');assert.equal(f.world.messageBoxA,undefined);
  assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),true);assert.deepEqual(strings,[0x1591,0x1592]);
  assert.equal(f.app.fieldc,2);assert.equal(f.world.global66a7c4,5);assert.equal(f.heap.stackDiagnostics().frames,0);
+});
+
+test('restoring Desktop refreshes the transparent stage before application readiness',async()=>{
+ const f=setup(),stage=f.heap.registerStaticStorage(new Uint8Array(0x20)),display=[];
+ f.world.desktopSceneAvailable=true;
+ f.world.global668e30=stage;
+ f.world.nativeApplicationInitialize4f21e0=()=>{f.shell.field274=3;f.world.global66aa04=1;};
+ f.world.nativeApplicationInitialize43e220=()=>{display.push('acquire');return false;};
+ f.world.nativeApplicationInitialize43e3a0=()=>display.push(['release',stage[0x10],stage[0x11]]);
+ assert.equal(await f.api.initializeAsync(f.app,f.module,null,Uint8Array.of(0),1),true);
+ assert.deepEqual(display,['acquire',['release',0,0],'acquire',['release',1,1]]);
+ assert.equal(f.app.fieldc,2);
+ assert.equal(f.shell.flag2c,1);
+ assert.equal(f.events.some(e=>e[0]===0x4ceb10),false);
+ assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});
+});
+
+test('Desktop startup preserves explicit window and stage operations in display order',()=>{
+ const f=setup(),stage={},events=[];
+ f.world.global668e30=stage;
+ f.world.nativeApplicationInitialize4f21e0=()=>{f.shell.field274=3;events.length=0;};
+ f.world.nativeApplicationInitialize4b2190=flag=>events.push(['windows',flag]);
+ f.world.nativeApplicationInitialize43e220=()=>{events.push('acquire');return false;};
+ f.world.nativeApplicationInitialize48df00=(target,mode)=>events.push(['refresh',target,mode]);
+ f.world.nativeApplicationInitialize43e3a0=()=>events.push('release');
+ assert.equal(f.api.initialize(f.app,f.module,null,Uint8Array.of(0),1),true);
+ assert.deepEqual(events,['release',['windows',0],'acquire',['refresh',stage,3],'release']);
 });

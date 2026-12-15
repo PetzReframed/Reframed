@@ -128,21 +128,35 @@ The live JS heap after full collections grows quickly at first and then more slo
   from 188 MB to 225 MB, by smaller steps as it went (9, 8, 6, 4, 6, 4 MB per 1,200 updates), while the native
   heap stayed level (about 20,000 allocations). The growth had not levelled off by the end of the run.
 
-**Where the growth goes.** Heap snapshot diffs put 74 to 90% of it in the raw-frame facades that
-`getRawFramePointer` (`native-raw-frame-groups.js`) caches per group for pointer identity, one
-`createNativeRawFrameStorage` view per group frame first visited; a sampling heap profile of 5,000 updates of the
-two-pet run puts most of what stayed alive there too. Each facade costs about 9 KB in Edge, because every row
-element is an own accessor. The cache is limited by the frames a pet can show (the cat BHD has 493 animations and
-16,040 frames, so the ceiling is about 150 MB per pet against about 11 MB of native frame data), and it is freed
-with the pet: one cat leaving released 61 MB. This is warm-up of a bounded cache, not a leak.
+**Where the growth went.** Before the group cache deferred table creation, heap snapshot diffs
+attributed 74 to 90% of the growth to raw-frame views. A sampling profile of 5,000 updates of the
+two-pet run also put most of the retained heap there. Each view cost about 9 KB in Edge. The cat
+BHD has 493 animations and 16,040 frames, so the old ceiling was about 150 MB of views per pet
+for about 11 MB of native frame data. The views are freed with the pet. One cat leaving released
+61 MB during measurement.
 
 **Pointer tokens are never reused.** A session uses about 240 per update with two cats. At 20 Hz the 2³¹ synthetic
 range would run out after about 124 hours of continuous play; the released-token bitset grows by about 2 MB per
 hour. What the numbering means for exact changes is in
 [pointer token numbering](native-records.md#pointer-token-numbering).
 
-**Not changed.** Building facade rows on first read cut early heap growth in Node from 58 to 47 MB over 1,000
-updates, but it changes the reflection that the raw-frame storage differential test pins.
+### Cached frame tables
+
+The [group cache](../../../web/petz/native-raw-frame-groups.js) retains one view per visited frame
+for pointer identity. Packed geometry and alignment need only the bytes. A cached view now builds
+its points, rotations and trailing byte tables independently on first access. Each table keeps its
+identity and reads and writes the original bytes. The standalone
+[storage constructor](../../../web/petz/native-raw-frame-storage.js) still exposes all three as
+own data properties. [Group tests](../../../tests/petz/native-raw-frame-groups.test.mjs) check
+allocation and identity. [Seeded comparisons](../../../tests/petz/native-raw-frame-storage-fast.test.mjs)
+cover aliasing, overlapping buffers, reflection and failures.
+
+A Node comparison retained 1,600 frames with 67 balls and three size-change rows each. Each frame
+had two packed coordinate reads and a header read. Every sixteenth also accessed all three tables.
+Across two runs with opposite starting orders, four measured batches each, retained heap after
+collection fell from about 18,300 to 4,370 bytes per frame. Thread CPU for each batch fell from
+125–157 to 15–16 ms. These numbers describe this access pattern only. A consumer that reads every
+table still pays for them. The long-session browser figures above predate this change.
 
 ## Bugs
 

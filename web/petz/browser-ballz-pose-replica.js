@@ -81,6 +81,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
  const world={
   getNativeBallzDrawOrderStackBytes:allocateNativeAutomaticBytes,
   getNativeBallzLineDrawingStackBytes:allocateNativeAutomaticBytes,
+  getNativeBallzPenStackBytes:allocateNativeAutomaticBytes,
   getNativeSurfaceLineStackBytes:allocateNativeAutomaticBytes,
   getNativeFilledCircleStackBytes:allocateNativeAutomaticBytes,
   getNativeThinCircleStackBytes:allocateNativeAutomaticBytes,

@@ -1,3 +1,4 @@
+import { nativeFudgerAtTarget } from "./native-actor-storage.js";
 import { normalizePetzAngle, stepNativeFudger } from "./motion.js";
 
 // Original Petz 5.exe SHA256: 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -125,6 +126,12 @@ function aim(s, input) {
     return;
   }
   const kind = signed(s.field0, "field0");
+  // With zero speed and nonnegative acceleration the target is captured
+  // immediately. InternalUpdate applies the same final bounds in order.
+  if (nativeFudgerAtTarget(s, input)) {
+    s.field20 = angular(kind) ? normalizePetzAngle(input) : input;
+    return;
+  }
   let difference = 0;
   if (kind === 1) {
     // initializeNativeFudgerAlignment's one-step increment for mode 1, without
