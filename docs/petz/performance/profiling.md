@@ -2743,6 +2743,42 @@ flat renderer's split between a draw's stores and its pixels, and the same for e
 changes what the player sees, so it is a design decision and not an invisible saving. The project shows the
 picture of every update, also when updates run late, so it was not built.
 
+## Container lookups and drawing costs
+
+The [container selector](../../../web/petz/native-pet-container-selection.js)
+overrides the child availability check. It now inherits the other services
+from the world. Copying them evaluated unrelated properties for every
+chase candidate, even in a scene with no containers.
+A [selection test](../../../tests/petz/native-pet-container-selection.test.mjs)
+puts an observable getter on such a property.
+
+Three alternating pairs of 800 empty queries with 150 extra services
+took 49–56 ms with a copy and 31–42 ms with inheritance. With 600 extra
+services they took 139–150 and 29–33 ms. The service counts are synthetic.
+These timings isolate lookup overhead.
+
+Before that change, the same generated Family Room household produced
+the following results at 20 presentation FPS after 40 settling updates.
+The two-worker experiment ran outside the shipped game.
+
+| Drawing | Pets | TPS | Median / p95 ms | Over 50 ms | Presented / published | Native heap / Edge private MB | CPU load % before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 2 | 20.06 | 27.3 / 49.2 | 7 / 160 | 160 / 160 | 60.5 / 1644 | 70 / 49 |
+| Ordinary | 10 | 9.14 | 96.6 / 174.9 | 161 / 161 | 159 / 160 | 74.8 / 1874 | 50 / 44 |
+| Two workers | 10 | 14.72 | 59.1 / 90.1 | 101 / 116 | 115 / 115 | 73.7 / 2066 | 78 / 88 |
+
+The experiment installed 1,060 of 1,150 draws in the first 115 measured
+updates. The game drew 37 requiring random numbers, 34 late results and
+19 other ineligible draws itself. Median time per update was 2.54 ms to
+prepare and submit work, 1.94 ms to validate and prepare accepted results
+and 0.65 ms to install them. The median of the combined times was 5.20 ms.
+Worker draw times summed to a median of 48.64 ms per update and overlap
+the simulation. Elapsed time from the start of each completed job's input
+preparation to completion minus its worker time had a median of 0.58 ms
+and a 95th percentile of 5.60 ms across completed draws. This includes
+queueing and input preparation. The game never waits for late jobs.
+The difference in machine load and sample length limits comparisons.
+
 ## Where a busy update's time goes
 
 Worker profiles of the production page with ten pets in the Family Room and with four pets in forced Back Yard rain
