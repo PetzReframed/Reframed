@@ -415,6 +415,20 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual(self.read(0x59450a + 42 - 2, 2), b"\x07\x07")
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
 
+    def test_state_25_cue_six_plays_the_chair_tray_recordings(self):
+        self.same([(0x5c628f, "call", "dword ptr [eax + 0x578]"), (0x5c62a3, "push", "6"),
+                   (0x5c62a8, "call", "0x4d4774"), (0x5c62c0, "call", "dword ptr [edx + 0x354]")])
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x354), 0x62c28b)
+        self.same([(0x62c297, "mov", "dword ptr [eax + 0x4558], 0"), (0x62c38a, "push", "5"),
+                   (0x62c394, "call", "dword ptr [edx + 0x384]")])
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x384), 0x62c1bb)
+        self.same([(0x62c1d6, "cmp", "dword ptr [ebp - 0x44], 5"), (0x62c1da, "je", "0x62c244"),
+                   (0x62c24c, "call", RAND), (0x62c252, "sar", "eax, 2"), (0x62c256, "mov", "ecx, 6"),
+                   (0x62c25b, "idiv", "ecx"), (0x62c25d, "add", "edx, 7")])
+        chair = PeFile(Path(GAME_DIR) / "Resource/Toyz/High Chair.toy")
+        listing = next(r for r in chair.resources if (r.kind, r.name) == ("TXT", "SOUNDS_HIGHCHAIR_X1"))
+        self.assertEqual(sound_paths(chair, listing)[1][7:13], [f"highchairtray0{n}.wav" for n in range(1, 7)])
+
     def test_the_later_chair_scripts_and_their_vocal_actions(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
         table = command_table(self.exe.data)

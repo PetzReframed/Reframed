@@ -177,6 +177,8 @@ The meal's sounds come from the baby's actions and vocalizations and from the bo
 | 467, the transition from 16 to 42 | 16 to 42 | 6235–6243 | the cue-24 diaper sound before 6235 |
 | 442, out of the chair | 42 to 6 | 2390 down to 2365 | the held scuffle before 2390 |
 
+When state 25 reads cue 6 it calls the chair's `SetUsed` (`0x5c62a3–0x5c62c0`). The chair resets its tray counter and requests foley type 5 (`0x62c297`, `0x62c38a–0x62c394`), even with an empty tray. Its `PlayFoleySound` chooses slot `7 + (rand() >> 2) % 6` of `SOUNDS_HIGHCHAIR_X1`, the recordings `highchairtray01.wav` through `highchairtray06.wav` (`0x62c1d6`, `0x62c244–0x62c26d`). The page sends `babyz-chair-tray` on this cue and plays one recording. If the bottle or spoon has already taken over, the rest of 438 plays without the tray sound.
+
 The transition table keeps 466 and 467 for those pairs of states. In the CU sound list, slots 2395 to 2399 name `shared\suckle1.wav` to `suckle5.wav`, which `Babyz2Snd.dll` holds, and `HandleSoundVerb` makes a fresh draw among a command's slots, as for the scuffle ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The diaper cue and the scuffle sound as when the baby is picked up and lands.
 
 The Milk Bottle module's `PlayFoleySound` (slot `+0x384`, module RVA `0x1270–0x1317`, jump table `0x1330`) plays a slot of its list `SOUNDS_MILK_X1`. A pickup, type 0, plays slot `rand % 3`, `ty_milkbottle02` to `04`. A drop or a contact, types 1 and 4, first plays the surface contact sound and then slot `3 + rand % 3`, `ty_milkbottle01`, `05` or `06`. Type 5, which the suckle state requests when it ends, plays slot 6, `popout`. Other types go to the shared foley. The shared grab and drop handlers request types 0 and 1, as for the Nursery's toys ([Nursery resources, furnishings and toys](nursery.md)).
@@ -235,7 +237,7 @@ The page has these limits.
 
 - The page has one baby and the Kitchen's one chair, so the occupied test always passes. It takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
 - The frames keep the entry turn: the turn toward the chair's sit angle and state 12's move by the hand on its first update are not modelled. The bottle keeps its resting orientation at the hand, and the turn toward the mouth and the bottle's fields `0x4564` and `0x4568` are not modelled.
-- The page makes the draws for the chair's looks and emotions without aiming the head or storing an emotion. It tracks the last chair cry while the baby stays in the chair, including across feeding. The tray response to cue 6 and the state's separate vocal requests are left out.
+- The page makes the draws for the chair's looks and emotions without aiming the head or storing an emotion. It tracks the last chair cry while the baby stays in the chair, including across feeding. The tray stays still when it sounds. The state's separate vocal requests are left out.
 - The page takes a fresh baby's development stage 0, so the baby fumbles an offered toy, and trait 0 as 50, so the full chance above fullness 95 is 20 percent. Medicine bottles, the tray and plan steps 40, 44, 48 and 49 are not modelled. Steps 48 and 49 reach for an offered toy and may cry for it ([the crying stage](autonomous-play.md#the-crying-stage)).
 - A plan acts on a state's status in the same update.
 - The eyes are drawn but not shown. The want of a hungry baby at the end of the suckle state is not kept, as nothing that reads it plays on the pages, and its cry plays only where the pose view holds the baby's voice. The tears of a cry in the chair are not drawn, as the pose view prepares them only for the floor's frames.
@@ -307,7 +309,7 @@ These deviations follow from what the page has:
 
 The playable feeding of issue #35 needs, in this order:
 
-1. The tray and its response to cue 6, actions 449, 451 and 457 for a baby holding a toy, and the turn toward the chair's sit angle. The empty-handed choices and the bottle loop are described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
+1. Tray placement and movement, actions 449, 451 and 457 for a baby holding a toy, and the turn toward the chair's sit angle. The empty-handed choices and the bottle loop are described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
 2. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
 3. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
 4. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).

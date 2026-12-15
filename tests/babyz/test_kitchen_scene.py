@@ -18,7 +18,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
 from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
-from tools.babyz.kitchen_feeding import care_output, spoon_view
+from tools.babyz.kitchen_feeding import care_output, feeding_scripts, spoon_view
 from tools.babyz.kitchen_fridge import away_place, door_regions, slot_rects
 from tools.babyz.kitchen_preview import MAGNET_FILMSTRIPS, draw_layers, first_fill_points, kitchen_layers, larger_layout
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -203,6 +203,19 @@ class KitchenSceneTests(unittest.TestCase):
         # Without the chair's frames the page has no seat, care fields or bottle to carry.
         self.assertNotIn("data-chair-sit", html)
         self.assertNotIn('id="baby-care"', html)
+
+    def test_chair_tray_lists_only_the_six_type_five_recordings(self):
+        self.write_toys()
+        path = self.toys / "High Chair.toy"
+        rows = ["Sounds root path=.", *(f"c{slot}.wav" for slot in range(13))]
+        path.write_bytes(resource_pe({
+            ("TXT", "SOUNDS_HIGHCHAIR_X1"): "\r\n".join(rows).encode(),
+            **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 9])) for slot in range(7, 13)}})[0])
+        html = feeding_scripts(self.root, PeFile(path).resources[0].language)
+        sounds = json.loads(re.search(r'<script type="application/json" id="chair-audio">(.*?)</script>', html)[1])
+        self.assertEqual(sounds["tray"], list(range(6)))
+        self.assertEqual(len(sounds["clips"]), 6)
+        self.assertIn('document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));', html)
 
     def test_page_hands_the_bottle_and_the_seat_to_the_feeding_modules(self):
         self.write_toys()

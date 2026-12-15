@@ -2200,6 +2200,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pop() && chairScripts) {
       completedInChair();
       pop();
+    } else if (seat.cues & (1 << 6)) {
+      // State 25 calls the chair's SetUsed on cue 6 (0x5c62a3-0x5c62c0). After a feeding handoff the rest
+      // of this action still plays, but its new state no longer taps the tray.
+      onFeeding?.("chair-tray");
     }
     align();
   }

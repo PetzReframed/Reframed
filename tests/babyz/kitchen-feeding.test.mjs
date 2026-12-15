@@ -106,6 +106,7 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) 
       nodes[prefix + 0] = pose("43,43");
       nodes[prefix + 0].dataset.cueMask = String(1 << 24);
       nodes[prefix + 1] = pose();
+      nodes[prefix + 1].dataset.cueMask = String(1 << 6);
     }
     for (const id of [112, 113]) {
       nodes["layered-" + id] = {dataset: {frames: "2", voice: ""}, children: [
@@ -267,6 +268,7 @@ test("an empty chair tray allows all three actions, their transitions, cues and 
     assert.equal(baby.room.transform, "translate(150 95)");
   }
   assert.equal(baby.cues, 3);
+  assert.deepEqual(baby.events.slice(1), [["chair-tray", undefined]]);
   baby.press(150, 95);
   assert.equal(baby.room.href, "#chair-lift-0");
   assert.deepEqual(baby.words, []);
@@ -283,7 +285,8 @@ test("a bottle during or just after 438 keeps its remaining frames and returns t
     assert.equal(baby.tick(), "chair-43-42-0");
     assert.equal(baby.tick(), "suckle-start-0");
     assert.equal(baby.tick(), "suckle-a-0");
-    assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined]]);
+    // The second frame taps the tray only if state 25 still plays it.
+    assert.deepEqual(baby.events.slice(1).map(([type]) => type), last ? ["chair-tray", "suckle-start"] : ["suckle-start"]);
     assert.deepEqual(baby.words, []);
   }
 });

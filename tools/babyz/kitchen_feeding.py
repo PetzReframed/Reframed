@@ -23,6 +23,8 @@ BOTTLE_FLAVOR, BOTTLE_MEDICINE = 5, -1
 # (types 1 and 4) and 6 for type 5, which the suckle state requests when it ends (module RVA 0x1270-0x1317, jump
 # table 0x1330).
 BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 7)}
+# The high chair's SetUsed plays foley type 5, slot 7 + (rand() >> 2) % 6 (VA 0x62c38a, 0x62c244-0x62c26d).
+CHAIR_SOUNDS = {"tray": range(7, 13)}
 # Without a save the page starts from the 50 that XBrain::XBrain gives a brain value (VA 0x492f1b) and the zero meal
 # time that InitNewBabySprite stores.
 FRESH_CARE = (50, 50, 0)
@@ -124,16 +126,21 @@ def care_output(save: bytes | None = None) -> str:
 
 
 def feeding_scripts(game_dir: Path, language: str) -> str:
-    """The bottle's sounds, the listeners that play them, and the bottle, spoon and meal modules. They follow the page's
+    """The chair and bottle sounds, their listeners and the bottle, spoon and meal modules. They follow the page's
     script, whose playFoley they use. The feeding's script sounds play through the pose view's listener
     (pose_preview.py SCRIPT_SOUND_LISTENER)."""
     milk = PeFile(game_dir / "Resource/Toyz/Milk Bottle.toy")
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
+    chair = PeFile(game_dir / "Resource/Toyz/High Chair.toy")
+    tray = sound_bank(chair, chair, language, "SOUNDS_HIGHCHAIR_X1", CHAIR_SOUNDS)
     modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
                       for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
+<script type="application/json" id="chair-audio">{json.dumps(tray)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);
+const chairSounds = JSON.parse(document.getElementById("chair-audio").textContent);
+document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));
