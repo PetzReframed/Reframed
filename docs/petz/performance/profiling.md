@@ -442,7 +442,6 @@ Each of these is exact to remove and too small to show in a whole update; the si
   already allocates only two closures. In the browser profiles named in
   [what a request update costs](update-cost-longest-updates.md#what-a-request-update-costs), `createNative…` self
   time inside enumeration is 3% in the 50-pet session and five single samples in a one-pet session.
-- `51c910` projects every request row twice (a record-view set and three records each) to read one DWORD.
 - `nativeGoalRequestRow` builds a record-view set, three records and two embedded properties on every call.
 - The link head service builds its field name (`field` plus a hexadecimal offset) for every link.
 - `52fe20` makes a byte view and two DataViews for every remembered row.
@@ -2828,6 +2827,41 @@ the ends of the measurement window can differ by one frame.
 Median time outside frame publication was 40.7 and 42.7 ms with ten
 pets. Machine load varied too much to resolve the small search cost
 in the end-to-end measurements.
+
+#### Choosing a weighted goal
+
+[Goal selection](../../../web/petz/native-goal-manager-selection.js)
+at 51c910 reads the signed weight at +34 in each complete 60-byte
+request. With a fixed allocation and the original view binder, neither
+scan needs to build a row and two links just to read the weight. The
+selected row still gets all three records. [Selection checks](../../../tests/petz/native-goal-manager-selection.test.mjs)
+cover a short last row, a custom binder, and changes to the allocation
+or its contents during the single random draw.
+
+In two runs with opposite starting orders, 12 alternating batches of
+180 choices after four warm-up batches gave the following medians.
+Both implementations produced the same draw and insertion sequence
+and left no stack frames.
+
+| Requests | Before / after ms | Reversed order, before / after ms |
+| ---: | ---: | ---: |
+| 2 | 11.66 / 10.76 | 22.30 / 19.26 |
+| 8 | 17.02 / 10.26 | 22.19 / 16.42 |
+| 25 | 33.13 / 11.85 | 32.16 / 11.85 |
+
+Two browser runs used the same generated Family Room household,
+165 settling updates and at least 420 timed updates at 20 presentation
+FPS. Machine load varied and the browser timings cannot isolate the
+weight scan. Neither run sustained 20 TPS with ten pets. The job peaks
+were 2,143 and 2,149 MiB, with at least 7,739 and 7,598 MiB free on
+the machine. There were no recorded presentation skips.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % start / end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 2 | 19.81 | 23.0 / 46.6 | 17 / 420 | 19.77 | 419 / 420 | 61.6 / 1373 | 30 / 64 |
+| First | 10 | 12.18 | 74.7 / 120.0 | 420 / 421 | 12.12 | 419 / 420 | 76.0 / 1894 | 66 / 61 |
+| Second | 2 | 19.90 | 21.7 / 42.8 | 8 / 425 | 19.85 | 423 / 424 | 60.9 / 1371 | 57 / 36 |
+| Second | 10 | 15.75 | 54.6 / 90.5 | 285 / 421 | 15.72 | 419 / 420 | 75.4 / 1890 | 49 / 41 |
 
 #### Sorting presentation frames
 

@@ -1,5 +1,5 @@
 import {runNativeSynchronousTask,resolveNativeTaskResultTask} from './native-runtime-continuation.js';
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,NativeRuntimeView} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativePetGoalNotification} from './native-pet-goal-notification.js';
 import {createNativeGoalTokens,createNativeInteractionTokens} from './native-petting-cleanup.js';
@@ -17,14 +17,24 @@ export function createNativeGoalManagerSelection(world){
   const input=call('getNativeGoalManagerSelectionStackBytes',0x144);if(!(input instanceof Uint8Array)||input.length!==0x144)fail('actual324-byte scratch');
   const raw=heap.registerStackStorage(input),views=createNativeHeapRecordViews(heap,raw),cleanup=createNativePetGoalNotification(world),links=createNativeReferenceLink(world);
   let first=null,second=null,constructed=false,token;
-  const rowAt=(storage,index)=>{const records=createNativeHeapRecordViews(heap,storage),offset=Math.imul(index,0x3c);for(const at of [0,8,12,16,20,24,28,32,36])records.pointers.add(offset+at);const row=records.record(offset,0x3c);records.embed(row,'field8',records.record(offset+8,16));records.embed(row,'field18',records.record(offset+0x18,16));return row;};
+  const rowAt=(storage,index,base)=>{const records=createNativeHeapRecordViews(heap,storage,base),offset=Math.imul(index,0x3c);for(const at of [0,8,12,16,20,24,28,32,36])records.pointers.add(offset+at);const row=records.record(offset,0x3c);records.embed(row,'field8',records.record(offset+8,16));records.embed(row,'field18',records.record(offset+0x18,16));return row;};
+  // Both scans read only the signed weight. A fixed heap row has no
+  // observable bindings here. Recheck storage on each read because the
+  // random draw can replace the vector or change its weights.
+  function weightAt(storage,index){
+   const base=NativeRuntimeView.base(heap,storage),offset=Math.imul(index,0x3c);
+   if(base?.fixed&&offset>=0&&offset+0x3c<=base.data.byteLength&&
+      Object.getOwnPropertyDescriptor(heap,'bindView')?.value===base.bindView)
+    return base.data.getInt32(offset+0x34,true);
+   return rowAt(storage,index,base).field34;
+  }
   const finish=()=>heap.releaseStackStorage(raw);
   try{
    const count=manager.field8|0;if(count<=0){finish();return;}
-   const storage=manager.field4;let total=0;for(let i=0;i<count;i++)total=(total+rowAt(storage,i).field34)|0;
+   const storage=manager.field4;let total=0;for(let i=0;i<count;i++)total=(total+weightAt(storage,i))|0;
    if(total<=0){finish();return;}
    let draw=(randomSample(()=>call('nextRandom'))>>2)%((total+1)|0),index=-1;
-   for(let i=0;i<count&&index===-1;i++){const weight=rowAt(manager.field4,i).field34;if(draw<=weight&&weight!==0)index=i;else draw=(draw-weight)|0;}
+   for(let i=0;i<count&&index===-1;i++){const weight=weightAt(manager.field4,i);if(draw<=weight&&weight!==0)index=i;else draw=(draw-weight)|0;}
    const row=rowAt(manager.field4,index);token=cleanup.projectGoal(views,4);token.field4=row.field4;
    first=constructNativeSpriteReference(token.field8);links.assign(first,row.field8.fieldc);
    second=constructNativeSpriteReference(token.field18);links.assign(second,row.field18.fieldc);
