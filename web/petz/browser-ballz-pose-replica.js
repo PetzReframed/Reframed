@@ -16,7 +16,7 @@
 // wrote. browser-frame-motion.js composes the same picture from that mask as from the changed-pixel mask of
 // browser-ballz-pose-frames.js: a written pixel that mask leaves out has the colour already showing there.
 import {allocateNativeAutomaticBytes,createNativeRuntimeMemory,nativeByteDataView} from '../shared/native-runtime-memory.js';
-import {createNativeBallzDrawing} from './native-ballz-drawing.js';
+import {createNativeBallzDrawing} from './native-ballz-drawing-core.js';
 import {prepareNativeBallzStorage} from './native-ballz-storage.js';
 import {createNativeLnzStorage} from './native-lnz-storage.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -25,7 +25,7 @@ import {nativeMemoryStorage} from './native-memory-storage.js';
 import {NATIVE_TEXTURE_VTABLE,createNativeTextureDataStorage} from './native-texture-images.js';
 import {NATIVE_RAW_MEMORY_VTABLE} from './native-raw-memory.js';
 import {NativeRandom} from './goal-selection.js';
-import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseLerp,interpolateBallzPose} from './browser-ballz-pose-frames.js';
+import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseLerp,interpolateBallzPose} from './browser-ballz-pose-interpolation.js';
 
 const {FRAME_BYTES,STATE_BYTES,POINT_BYTES,MAX_BALLS,MARGIN}=BALLZ_POSE_SIZES;
 export class BallzPoseMissing extends Error{constructor(kind,key){super(`Pose replica has no ${kind} ${typeof key==='number'?key.toString(16):key}.`);this.kind=kind;this.key=key;}}

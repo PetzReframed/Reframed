@@ -1,8 +1,8 @@
 import { createNativeRawMemory, NATIVE_RAW_MEMORY_VTABLE } from "./native-raw-memory.js";
-import { createNativeTextureBitmap } from "./native-texture-bitmap.js";
+import { createNativeTextureBitmapBase } from "./native-texture-bitmap-base.js";
 
 // Complete source4919a0, including its typed handler after the normal return.
-// Bitmap codecs/drawing remain explicit in native-texture-bitmap.js.
+// Bitmap codecs/drawing remain explicit in native-texture-bitmap-base.js.
 // The tiling bounds are inclusive. Offset arithmetic and final bitmap deletion
 // are outside the initial ErrorType catch; no universal cleanup/finally.
 const fail = name => { throw new Error(`Native texture loading requires ${name}.`); };
@@ -26,7 +26,7 @@ function divide(numerator, denominator) {
 }
 
 export function createNativeTextureLoading(world) {
-  const memory = createNativeRawMemory(world), bitmaps = createNativeTextureBitmap(world);
+  const memory = createNativeRawMemory(world), bitmaps = createNativeTextureBitmapBase(world);
   const call = (name, ...args) => {
     if (typeof world?.[name] !== "function") fail(name);
     const result = world[name].call(world, ...args);

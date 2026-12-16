@@ -3023,6 +3023,22 @@ through completion minus worker time was 0.47 ms at the median and
 8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
 50 ms. The parallel path remains experimental.
 
+A further comparison used the smaller [pose worker imports](presentation.md)
+without substituting game services. It checked 806 of 880 pet draws,
+including the first result accepted for each pet. All 806 matched. The
+game handled 30 potential whisker jitter draws, 24 late jobs and 20 draws
+during startup. The job reported a peak of 2,592 MiB, above its 2,560 MiB
+limit. This comparison is not a throughput test.
+
+In an earlier timing experiment, checking allocation lifetimes and checking
+the portion of each locked texture used in drawing brought the median for
+capture, checks and installation together to 5.35 ms. The game handled
+potential whisker jitter itself so the worker could skip jobs that needed
+random draws. Ten pets reached 15.63 TPS with 56.9 ms median and 89.7 ms
+p95 updates. Of 114 updates, 97 exceeded 50 ms. The page presented all
+113 frames published in the measurement window. The timing experiment
+used a reduced import graph and does not establish a gain in the release.
+
 ## Footprint and BallState trials
 
 Deferring the blend array for built-in footprints cut thread time for 576

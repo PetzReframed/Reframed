@@ -58,7 +58,7 @@ def main():
  out=args.out/args.runtime;out.mkdir(parents=True,exist_ok=True)
  built=build_pets(out/'pets',*PIGS)
  names=[pet['name'] for pet in built];paths=[pet['file'] for pet in built]
- sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
+ sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-drawing-core.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  before=pin(paths+sources);result={'runtime':args.runtime,'pinsBefore':before};session=None
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True})
