@@ -2137,15 +2137,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.state = "seated";
     seat.counter = 0;
     seat.wantsOut = false;
+    seat.trayLook = false;
     push("chair-sit-");
     seat.wait = rand2(30, 500, random);
   }
+  function trayToys() {
+    // During a drag the old slot is kept for cancellation. The toy in the hand no longer occupies it.
+    return scene.dataset.chairTray ? Array.from(scene.querySelectorAll("[data-chair-slot]"))
+      .filter(toy => !toy.dataset.held).sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot)) : [];
+  }
   function completedInChair() {
-    // With an empty tray and no target, a 50 percent look is at the user 70 percent of the time. A random point
-    // takes two draws (VA 0x5c6f24-0x5c6fa8, 0x4db9f2). As for the idle goal, the page keeps the draws only.
-    if (percentChance(50) && !percentChance(70)) {
-      random();
-      random();
+    // Each occupied place gets a 10 percent chance in order. If none wins, a previous tray target raises the
+    // chance of looking elsewhere from 50 to 90 percent (VA 0x5c6b86-0x5c6f62). A random point takes two draws
+    // (0x4db9f2). The page keeps the draws and the flag without aiming the head.
+    if (trayToys().some(() => percentChance(10))) seat.trayLook = true;
+    else if (percentChance(seat.trayLook ? 90 : 50)) {
+      seat.trayLook = false;
+      if (!percentChance(70)) {
+        random();
+        random();
+      }
     }
     // State 25 chooses an empty-handed action before testing its wait or the time since the last cry. Once the
     // baby wants out, it can replace the choice with metascript 631 (VA 0x5c7254-0x5c73e5).
@@ -2203,6 +2214,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (seat.cues & (1 << 6)) {
       // State 25 calls the chair's SetUsed on cue 6 (0x5c62a3-0x5c62c0). After a feeding handoff the rest
       // of this action still plays, but its new state no longer taps the tray.
+      // SetUsed tests each toy independently before playing the tray sound (0x62c28b-0x62c394).
+      for (const toy of trayToys()) if (percentChance(75)) toy.dispatchEvent(new Event("babyz-chair-tap"));
       onFeeding?.("chair-tray");
     }
     align();

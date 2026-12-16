@@ -266,6 +266,12 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       if (slow) event("babyz-fridge-food-drop");
       play(group("dropped"), () => show(resting()));
     }
+    toy.addEventListener("babyz-chair-tap", () => {
+      // Sprite_Food_Container::SetUsed plays the current level's drop and rest when its filmstrip is free.
+      // It always requests the drop sound (VA 0x69dfe9-0x69e12b).
+      if (timer === null) play(group("dropped"), () => show(resting()));
+      event("babyz-fridge-food-drop");
+    });
     toy.addEventListener("babyz-food-dip", dip => {
       // A portion taken with the spoon pushes the Eating group of the level below, then the new level's Resting group
       // (on_new_food_level, VA 0x69de46). The spoon module raises the taken count.

@@ -63,6 +63,9 @@ export function bindMilkBottle(doc) {
     const column = value => Math.max(0, Math.min(floors.length - 1, Math.floor(value / cell)));
     return Math.max(...floors.slice(column(x + rect[0]), column(x + rect[2]) + 1));
   }
+  // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
+  const dropSound = () => toy.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
+  toy.addEventListener("babyz-chair-tap", dropSound);
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     pointer = null;
@@ -86,7 +89,7 @@ export function bindMilkBottle(doc) {
                        Math.max(-rect[1], Math.min(height - rect[3], y))];
       place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
     }
-    toy.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
+    dropSound();
   }
   hit.addEventListener("pointerdown", event => {
     // One hand: the bottle cannot be taken while the baby or another toy is held.

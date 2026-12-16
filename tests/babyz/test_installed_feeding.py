@@ -441,6 +441,27 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
                    (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
 
+    def test_state_25_looks_at_tray_objects_and_checks_each_one_on_a_tap(self):
+        # The baby's reach for a tray toy needs at least development stage 4 in skill 3.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x624), 0x44a03c)
+        self.same([(0x5c5aa9, "push", "3"), (0x5c5ab3, "call", "dword ptr [edx + 0x624]"),
+                   (0x5c5ab9, "cmp", "eax, 4"), (0x5c5abc, "jl", "0x5c60c6")])
+        # The three places get a look at 10 percent each. A previous target raises the later draw by 40.
+        self.same([(0x5c6b86, "mov", "ecx, dword ptr [eax + 0x4534]"), (0x5c6bb2, "cmp", "edx, 0xa"),
+                   (0x5c6c9c, "mov", "ecx, dword ptr [eax + 0x4544]"), (0x5c6cc8, "cmp", "edx, 0xa"),
+                   (0x5c6db2, "mov", "ecx, dword ptr [eax + 0x4554]"), (0x5c6dde, "cmp", "edx, 0xa"),
+                   (0x5c6f27, "mov", "ecx, dword ptr [eax + 0x7658]"), (0x5c6f3d, "and", "esi, 0x28")])
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x394), 0x4113d0)
+        self.same([(0x4113d7, "call", RAND), (0x4113dd, "sar", "eax, 2"), (0x4113e1, "mov", "ecx, 0x64"),
+                   (0x4113ea, "cmp", "edx, dword ptr [ebp + 8]"), (0x4113ed, "setl", "al"),
+                   (0x62c2b3, "push", "0x4b"), (0x62c2e8, "call", "dword ptr [edx + 0x354]"),
+                   (0x62c300, "push", "0x4b"), (0x62c335, "call", "dword ptr [edx + 0x354]"),
+                   (0x62c34d, "push", "0x4b"), (0x62c382, "call", "dword ptr [edx + 0x354]")])
+        # AlpoSprite and Sprite_Food_Container ask for foley 1. The latter also looks up two level groups.
+        self.same([(0x6431c5, "push", "1"), (0x6431cf, "call", "dword ptr [edx + 0x384]"),
+                   (0x69e052, "call", "0x69dd31"), (0x69e0c3, "call", "0x69dd31"),
+                   (0x69e11b, "push", "1"), (0x69e12b, "call", "dword ptr [edx + 0x384]")])
+
     def test_state_25_cue_six_plays_the_chair_tray_recordings(self):
         self.same([(0x5c628f, "call", "dword ptr [eax + 0x578]"), (0x5c62a3, "push", "6"),
                    (0x5c62a8, "call", "0x4d4774"), (0x5c62c0, "call", "dword ptr [edx + 0x354]")])

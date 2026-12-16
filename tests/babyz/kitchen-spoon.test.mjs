@@ -537,6 +537,10 @@ test("a gentle release takes the nearest tray place, with rounded ties going to 
   trayPointer(hit, "pointerup", [180, 137]);
   assert.equal(bottle.dataset.chairSlot, "1");
   assert.equal(bottle.getAttribute("transform"), "translate(200 125)");
+  let drops = 0;
+  bottle.addEventListener("babyz-milk-bottle-drop", () => drops++);
+  bottle.dispatchEvent(new Event("babyz-chair-tap"));
+  assert.equal(drops, 1);
   // A busy nearest place sends a jar to the floor even with two other places available.
   k.pressJar([200, 145]);
   k.releaseJar([200, 145]);
@@ -591,6 +595,17 @@ test("a food copied from the closet keeps its tray place on reload and leaves it
   k = kitchen(storage, true);
   food = k.doc.getElementById(id);
   assert.equal(food.dataset.chairSlot, "2");
+  assert.equal(food.getAttribute("transform"), "translate(225 120)");
+  const frame = () => food.children.find(child => child.dataset.foodFrame && child.getAttribute("display") === null);
+  let drops = 0;
+  food.addEventListener("babyz-fridge-food-drop", () => drops++);
+  food.dispatchEvent(new Event("babyz-chair-tap"));
+  assert.equal(frame().dataset.foodFrame, "dropped");
+  food.dispatchEvent(new Event("babyz-chair-tap"));
+  assert.equal(drops, 2);
+  assert.equal(k.timers.length, 1);
+  k.tick();
+  assert.equal(frame().dataset.foodFrame, "resting");
   assert.equal(food.getAttribute("transform"), "translate(225 120)");
   trayPointer(food, "pointerdown", [235, 135]);
   trayPointer(food, "pointermove", [310, 100]);

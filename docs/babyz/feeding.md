@@ -53,9 +53,9 @@ State 25 starts with action 433, or 449 while `GetWhatThisSpriteIsHolding` finds
 
 ### The next action with empty hands
 
-With all three tray places empty and no previous look target, state 25 takes a 50 percent chance of looking somewhere. If it looks, it looks at the user at a 70 percent chance. Otherwise it draws two coordinates for a random point (`0x5c6b75–0x5c70b7`, `0x4db9f2`).
+At the end of an action, state 25 checks the [tray places](kitchen.md#high-chairs) from left to right. Each occupied place has a 10 percent chance of becoming the look target, stopping at the first success. If none wins, the baby looks elsewhere at a 50 percent chance, raised to 90 percent when a tray object was the previous target. Of these looks, 70 percent are at the user. The others draw two coordinates for a random point (`0x5c6b75–0x5c70b7`, `0x4db9f2`). The page takes the draws in slot order even when the hand put the toys down in a different order. A toy back in the hand is skipped.
 
-At the end of an action the baby first chooses a movement, then decides whether to cry.
+The baby then chooses a movement and decides whether to cry.
 
 1. With empty hands it chooses 438 at a 30 percent chance, rising to 50 percent if it already wants out. If that draw fails it chooses 433 at a 90 percent chance or 436 otherwise (`0x5c7254–0x5c72e2`).
 2. The baby wants out when its count exceeds the wait drawn on entry times 14, or when its last cry was less than 30 seconds ago. The flag lasts until the next entry into state 25 (`0x5c7315–0x5c7361`).
@@ -176,6 +176,8 @@ The meal's sounds come from the baby's actions and vocalizations and from the bo
 | 651, suckling | 16 | 6253–6268 | none |
 | 467, the transition from 16 to 42 | 16 to 42 | 6235–6243 | the cue-24 diaper sound before 6235 |
 | 442, out of the chair | 42 to 6 | 2390 down to 2365 | the held scuffle before 2390 |
+
+On a tray tap, the chair calls each occupied object's `SetUsed` at an independent 75 percent chance before it makes its own sound (`0x62c2b3–0x62c394`). A bottle gets its drop sound (`AlpoSprite::SetUsed`, `0x6431c5`). A food container gets its drop sound and, when its previous animation has finished, the current level's `Dropped` and `Resting` groups (`Sprite_Food_Container::SetUsed`, `0x69dfe9–0x69e12b`). The page sends `babyz-chair-tap` to the selected objects and plays those reactions. A tap takes no food.
 
 When state 25 reads cue 6 it calls the chair's `SetUsed` (`0x5c62a3–0x5c62c0`). The chair resets its tray counter and requests foley type 5 (`0x62c297`, `0x62c38a–0x62c394`), even with an empty tray. Its `PlayFoleySound` chooses slot `7 + (rand() >> 2) % 6` of `SOUNDS_HIGHCHAIR_X1`, the recordings `highchairtray01.wav` through `highchairtray06.wav` (`0x62c1d6`, `0x62c244–0x62c26d`). The page sends `babyz-chair-tray` on this cue and plays one recording. If the bottle or spoon has already taken over, the rest of 438 plays without the tray sound.
 

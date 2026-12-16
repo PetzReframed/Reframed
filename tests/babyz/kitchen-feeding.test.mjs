@@ -274,6 +274,31 @@ test("an empty chair tray allows all three actions, their transitions, cues and 
   assert.deepEqual(baby.words, []);
 });
 
+test("the seated baby looks at occupied places and taps each toy in tray order, skipping the hand", () => {
+  const baby = seated([
+    10, 9, 30, 89, 75,             // middle wins the look, then 433
+    10, 10, 10, 89, 70, 0, 0,      // miss all three, look away from the tray to a random point
+    29, 75, 1,                      // 438
+    74, 75,                         // tap left, miss right while the hand holds the middle toy
+    10, 10, 50, 30, 89, 75,        // miss both, ordinary 50 percent look again, then 433
+  ].map(draw => draw * 4), true);
+  const toys = [0, 1, 2].map(slot => {
+    const toy = new EventTarget();
+    toy.dataset = {chairSlot: String(slot)};
+    toy.addEventListener("babyz-chair-tap", () => baby.events.push(["tap", slot]));
+    return toy;
+  });
+  baby.scene.dataset.chairTray = "0,0,190,60";
+  baby.scene.querySelectorAll = selector => selector === "[data-chair-slot]" ? [toys[2], toys[0], toys[1]] : [];
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-42-43-0", "chair-438-1-0"]) assert.equal(baby.tick(), id);
+  toys[1].dataset.held = "true";
+  assert.equal(baby.tick(), "chair-438-1-1");
+  assert.deepEqual(baby.events.slice(1), [["tap", 0], ["chair-tray", undefined]]);
+  assert.equal(baby.tick(), "chair-43-42-0");
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.words, []);
+});
+
 test("a bottle during or just after 438 keeps its remaining frames and returns through states 42 and 16", () => {
   for (const last of [false, true]) {
     const baby = seated([200, 0, 300, 0], true);
