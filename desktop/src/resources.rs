@@ -14,7 +14,8 @@ const PETZ:&[(&str,&str,&str)]=&[
  ("petz","Adopted Petz","pet"),("returned","Returned Petz","pet"),("runaway","RunAway Petz","pet"),
  ("invalid","Invalid Petz II Petz","pet"),("missing-breedz","Petz Missing Breedz","pet"),("area","Area","env"),
  ("skinz","Skinz","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
- ("palettes","palettes","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),("clothes","Clothes","clo"),("toyz","Toyz","toy")];
+ ("palettes","palettes","bmp"),("textures","Textures","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),
+ ("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
  ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp")];
 const MAX_FILE:u64=64*1024*1024;
@@ -484,6 +485,21 @@ mod tests{
   assert_eq!(counters,json!({"imported":1,"duplicates":0,"kept":1,"total":2}));
   assert_eq!(fs::read(d.path.join("Kept.pet")).unwrap(),b"saved");assert_eq!(fs::read(d.path.join("NEW.pet")).unwrap(),b"a");
   assert!(s.root.read(JOURNAL).is_err());
+ }
+ #[tokio::test]
+ async fn native_resources_restore_rehome_textures_separately_from_palettes(){
+  let temp=tempfile::tempdir().unwrap();let s=make(temp.path());
+  let spec=serde_json::to_vec(&json!([
+   {"folder":"textures","name":"Coat.bmp","size":1,"id":hex(b"t")},
+   {"folder":"palettes","name":"Coat.bmp","size":1,"id":hex(b"p")},
+   {"folder":"sounds","name":"Voice.pzsound","size":1,"id":hex(b"s")}
+  ])).unwrap();
+  let mut bytes=(spec.len() as u32).to_be_bytes().to_vec();bytes.extend(spec);bytes.extend_from_slice(b"tps");
+  let request=req(Method::POST).header(header::IF_NONE_MATCH,"*").body(Body::from(bytes)).unwrap();
+  run(s.clone(),Route::Restore,request).await.unwrap();
+  assert_eq!(fs::read(s.root.path.join("Textures/Coat.bmp")).unwrap(),b"t");
+  assert_eq!(fs::read(s.root.path.join("palettes/Coat.bmp")).unwrap(),b"p");
+  assert_eq!(fs::read(s.root.path.join("Sounds/Voice.pzsound")).unwrap(),b"s");
  }
  #[tokio::test]
  async fn native_resources_move_a_renamed_pet_and_preserve_an_occupied_target(){

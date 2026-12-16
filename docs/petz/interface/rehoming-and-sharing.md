@@ -361,10 +361,11 @@ room, so flowers grown in the Back Yard can stand anywhere.
   Enter on it; Escape, Cancel and the close box change nothing. The press or
   touch that opened the list cannot choose a room or send, even when it ends
   over the list. The game keeps running behind the list.
-- **The rooms.** The list is made from what Go To lists at that moment: its
-  home scenes, a line, its travel scenes (with the Fantasy Castle and the
-  Haunted Mansion among them, as the Go To popup shows them), a line, and the
-  custom playscenes saved in the Editor. The room the player is in is left out.
+- **The rooms.** The list follows **Go To** for the selected room set.
+  Home rooms come first, then travel rooms, then playscenes saved in the
+  Editor. Petz 4 leaves out the Salon, Asian Temple, Fantasy Castle and
+  Haunted Mansion. Switching back to Petz 5 restores those destinations
+  as they become available. The current room is left out.
   The Adoption Center, the Editor and the Nursery are not offered. Any scene
   Go To gains appears by itself: a playscene saved in the Editor, or another
   scene module a deployment ships. The list reads the scenes themselves, not
@@ -626,6 +627,7 @@ The coordinator verified four focused fixtures for browser rendering, player-bac
 
 ## Bugs
 
+- [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md)
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.

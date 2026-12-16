@@ -133,6 +133,7 @@ tests/petz/native-plan-sharpen-claws.test.mjs
 tests/petz/browser-picture-backup.test.mjs
 tests/petz/browser-intro-pages.test.mjs
 tests/petz/browser-ballz-pose-link.test.mjs
+tests/petz/browser-ballz-pose-worker-imports.test.mjs
 tests/petz/browser-ballz-pose-drawer.test.mjs
 tests/petz/browser-frame-presenter-poses.test.mjs
 tests/petz/native-runtime-memory-replica-options.test.mjs
@@ -388,6 +389,7 @@ tests/petz/native-pointer-slots.test.mjs
 tests/petz/native-published-resource-sharing.test.mjs
 tests/petz/native-raw-frame-composition-heap.test.mjs
 tests/petz/native-raw-frame-groups.test.mjs
+tests/petz/native-leg-extension-records.test.mjs
 tests/petz/native-region-add.test.mjs
 tests/petz/native-relationship-identity-rows.test.mjs
 tests/petz/native-renderer-table-lifetime.test.mjs

@@ -198,8 +198,8 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   function virtualTask(name, implementation, ...args) {
     const taskName = name + "Task";
     if (world[taskName] !== undefined) return resolveNativeTaskResultTask(call(taskName, ...args));
-    if (world[name] !== undefined) return resolveNativeTaskResultTask(call(name, ...args));
-    return implementation(...args);
+    return world[name] === undefined
+      ? implementation(...args) : resolveNativeTaskResultTask(call(name, ...args));
   }
 
   function* runAlpoUpdateTask() {
