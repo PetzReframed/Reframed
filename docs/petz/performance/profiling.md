@@ -2863,6 +2863,40 @@ the machine. There were no recorded presentation skips.
 | Second | 2 | 19.90 | 21.7 / 42.8 | 8 / 425 | 19.85 | 423 / 424 | 60.9 / 1371 | 57 / 36 |
 | Second | 10 | 15.75 | 54.6 / 90.5 | 285 / 421 | 15.72 | 419 / 420 | 75.4 / 1890 | 49 / 41 |
 
+#### The published Case reference
+
+Each shelf query creates and retires two temporary references. In a
+room with a Case, the ring also contains the [static reference](../../../web/petz/native-case-startup.js)
+at 66ab48. Its four fields remain pointers throughout its lifetime.
+The four global accessors can use those fields directly and share the
+same fixed pointer accessors as the other reference links. A
+[regression check](../../../tests/petz/native-case-startup.test.mjs)
+writes through the globals and through the underlying words.
+
+With a constructed and published Case, each batch made 2,400 shelf
+queries and checked both ring links at the head and the static reference.
+Over 16 alternating batches after five warm-ups, the median fell from
+7.75 to 7.08 ms, then from 7.84 to 7.11 ms with reversed starting
+order. An empty ring with a plain global bypasses these accesses.
+
+#### Deadlines for the last draw
+
+A timing probe recorded the end of each worker draw before publishing
+its sequence and the time the game checked it. In the last 246 updates
+of one ten-pet run, 89 final submissions with paired timestamps finished
+late. Median queue delay for those misses was 4.73 ms. The worker spent
+another 4.42 ms at the median rendering the pet. The median shortfall
+was 1.89 ms. Only four of the 89 misses were within 0.1 ms. No update
+waited for a result.
+
+A separate CPU profile sampled one of the two helpers. Of 8,660
+non-idle samples with intervals up to 2.5 ms, 6,110 included the
+[Ballz kernel](../../../web/petz/native-ballz-draw-kernel.js) loop.
+The [replica](../../../web/petz/browser-ballz-pose-replica.js)
+also spent 962 samples clearing the captured rectangle and checking
+the destination for escaped drawing. These are worker samples. They
+overlap the game's update and cannot be added to its wall time.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
