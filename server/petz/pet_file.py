@@ -71,6 +71,7 @@ LNZ_WRITTEN = bytes(c if 0x20 <= c < 0x7f or c in (9, 10, 13) else 0x20 if c in 
 # of it has (the pig and the bunny are taken with either).
 FOLDERS = {row['folder']: (row['extension'][1:], None if 'breed' in row else ENGINE_TYPES[row['engine']])
            for row in SPECIES}
+_FOLDERS_BY_KEY = {name.lower(): kind for name, kind in FOLDERS.items()}
 
 
 class PetFileError(ValueError):
@@ -300,10 +301,13 @@ def _header(data):
     if len(name) > 64 or FILE_NAME & set(name) or name != name.strip(b' .'):
         raise PetFileError('The pet name cannot be a file name')
     _printable(breed, 'Breed name')
-    folder, _, file = path.decode('latin-1').removeprefix('\\Resource\\').partition('\\')
+    # Local Files accepts Windows case differences between a module and its breed string.
+    if FILE_NAME & set(breed) or breed != breed.strip(b' ') or breed.endswith(b'.'):
+        raise PetFileError('Unexpected breed path')
+    folder, _, file = path.decode('latin-1').lower().removeprefix('\\resource\\').partition('\\')
     stem, _, extension = file.rpartition('.')
-    kind = FOLDERS.get(folder)
-    if (not path.startswith(b'\\Resource\\') or kind is None or kind[0] != extension or stem.encode('latin-1') != breed
+    kind = _FOLDERS_BY_KEY.get(folder)
+    if (not path.lower().startswith(b'\\resource\\') or kind is None or kind[0] != extension or stem != breed.decode('latin-1').lower()
             or kind[1] not in (None, species)):
         raise PetFileError('Unexpected breed path')
     return name, breed, species, payload

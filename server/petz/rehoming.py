@@ -24,6 +24,8 @@ other way (or whose page is gone) is listed again. Waiting pets have no expiry.
 Layout under the private directory (never under a served root):
   available/<id>.<withdraw hash>.<last claim hash>.pet
   claimed/<id>.<withdraw hash>.<claim hash>.<expiry>.<hard cap>.pet
+  files/<id>/manifest.json and 0.bin, 1.bin, ... for pets with companion files
+Only the pet moves. Its rename publishes the complete set and its removal retires it.
 """
 from collections import deque
 from contextlib import contextmanager
@@ -37,10 +39,12 @@ import os
 from pathlib import Path
 import re
 import secrets
+import stat
+import struct
 import threading
 import time
 
-from server.petz.name_filter import load_name_filter
+from server.petz.name_filter import MAX_FILE_STEM, load_name_filter
 from server.petz.pet_file import HEADER, PetFileError, read_pet, sanitize, shared_texts
 from server.shared.runtime_config import ENV_PATH, exact_origins, load_environment_values
 
@@ -58,6 +62,12 @@ NAME_WORK = 16384
 # every RENEW_SECONDS) and never longer than the visit limit plus CLAIM_MARGIN,
 # which covers a game paused or held in a dialog during the visit.
 PORTRAIT_MASK_BYTES = 108 * 80 // 8
+MAX_FILES = 64
+MAX_FILE_BYTES = 32 * 1024 * 1024
+MAX_MANIFEST_BYTES = 65536
+FILE_TYPES = {'catz': ('.cat', 4 * 1024 * 1024), 'dogz': ('.dog', 4 * 1024 * 1024),
+              'textures': ('.bmp', 54 + 1024 * 1024 * 3), 'palettes': ('.bmp', 8 * 1024 * 1024),
+              'sounds': ('.pzsound', MAX_FILE_BYTES)}
 CLAIM_SECONDS = 120
 RENEW_SECONDS = 30
 CLAIM_MARGIN = 1800
@@ -87,8 +97,15 @@ class RehomingConfig:
     allowed_origins: tuple[str, ...] = ()
 
     @property
-    def max_request_bytes(self):
+    def max_plain_request_bytes(self):
         return 4 * ((self.max_pet_bytes + 2) // 3) + 1440 + 256
+
+    @property
+    def max_request_bytes(self):
+        # The HTTP handler bounds the body before it can read the optional files.
+        # Each file can have two padding bytes. The pet keeps its own smaller cap.
+        size = min(MAX_FILE_BYTES, self.max_total_bytes) + 2 * MAX_FILES
+        return self.max_plain_request_bytes + 4 * ((size + 2) // 3) + MAX_MANIFEST_BYTES
 
 
 def load_rehoming_config(path=ENV_PATH, environ=None):
@@ -143,11 +160,120 @@ def _hash(token):
     return hashlib.sha256(token.encode()).hexdigest()[:32]
 
 
+def _file_signature(folder, data):
+    """Check the envelope only. The game's Local Files readers check resources before installation."""
+    if folder in ('catz', 'dogz'):
+        if len(data) < 512 or not data.startswith(b'MZ'):
+            return False
+        pe = struct.unpack_from('<I', data, 60)[0]
+        return (64 <= pe <= len(data) - 120 and data[pe:pe+6] == b'PE\0\0\x4c\x01'
+                and data[pe+24:pe+26] == b'\x0b\x01')
+    if folder == 'sounds':
+        return (len(data) >= 8 and data[:4] in (b'PZS1', b'PZS2')
+                and 1 <= struct.unpack_from('<I', data, 4)[0] <= 1024)
+    if len(data) < 54 or not data.startswith(b'BM'):
+        return False
+    start, header, width, height, planes, bits, compression = struct.unpack_from('<IIiiHHI', data, 10)
+    colors = struct.unpack_from('<I', data, 46)[0]
+    if header != 40 or planes != 1 or compression:
+        return False
+    if folder == 'palettes':
+        return bits == 8 and colors in (0, 256) and 1078 <= start <= len(data)
+    return (1 <= width <= 1024 and 1 <= height <= 1024 and bits in (8, 24)
+            and (not colors or (bits == 8 and colors == 256)) and start == (1078 if bits == 8 else 54)
+            and len(data) == start + ((width * bits + 31) // 32) * 4 * height)
+
+
+def blocked_file_names(files, names):
+    """The public filenames whose stems fail this deployment's word rules."""
+    if names is not None:
+        for row in files:
+            if names.blocked(row['name'].rpartition('.')[0], file_stem=True):
+                yield row['name']
+
+
+def _check_file_names(files, header, breeds):
+    """No uploaded name is ever a server path. The receiver will use each one as a single Local Files name."""
+    breed = header[0x102:0x202].split(b'\0', 1)[0].decode('latin-1').lower()
+    path = header[0x202:0x306].split(b'\0', 1)[0].decode('latin-1').lower()
+    seen = set()
+    for row in files:
+        folder, name = row['folder'], row['name']
+        base, _, ending = name.rpartition('.')
+        identity = (folder, name.lower())
+        if (not base or '.' + ending != FILE_TYPES[folder][0] or len(base) > MAX_FILE_STEM
+                or base.startswith('.')
+                or base != base.strip() or base.endswith('.') or base.lower().startswith('mod_')
+                or re.search(r'[\\/:*?"<>|\x00-\x1f\x7f-\x9f\u0100-\U0010ffff]', base)
+                or base.partition('.')[0].upper() in ('CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$')
+                or re.fullmatch(r'(COM|LPT)[1-9¹²³]', base.partition('.')[0].upper())
+                or identity in seen):
+            raise RehomingRejected(422, 'invalid')
+        if folder in ('catz', 'dogz', 'palettes') and (not base.isascii() or len(base) > 96):
+            raise RehomingRejected(422, 'invalid')
+        if folder in ('catz', 'dogz') and (path != f'\\resource\\{folder}\\{name.lower()}' or breed in ('pig', 'bunny')):
+            raise RehomingRejected(422, 'invalid')
+        if folder in ('sounds', 'palettes') and any(kind == folder for kind, _ in seen):
+            raise RehomingRejected(422, 'invalid')
+        seen.add(identity)
+    if breed not in breeds and not any(kind in ('catz', 'dogz') for kind, _ in seen):
+        raise RehomingRejected(422, 'invalid')
+
+
+def read_companion_manifest(folder):
+    """Read only bounded metadata, also used by the offline name check."""
+    manifest = folder / 'manifest.json'
+    info = manifest.lstat()
+    if folder.is_symlink() or not stat.S_ISREG(info.st_mode) or info.st_size > MAX_MANIFEST_BYTES:
+        raise ValueError('Invalid companion manifest')
+    rows = json.loads(manifest.read_bytes())
+    if not isinstance(rows, list) or not 1 <= len(rows) <= MAX_FILES:
+        raise ValueError('Invalid companion count')
+    remaining = MAX_FILE_BYTES
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {'folder', 'name', 'bytes', 'sha256'}
+                or not isinstance(row['folder'], str) or row['folder'] not in FILE_TYPES
+                or not isinstance(row['name'], str) or len(row['name']) > 108
+                or not isinstance(row['sha256'], str) or len(row['sha256']) != 64
+                or type(row['bytes']) is not int or not 0 < row['bytes'] <= min(remaining, FILE_TYPES[row['folder']][1])):
+            raise ValueError('Invalid companion entry')
+        remaining -= row['bytes']
+    return rows
+
+
+def _decode_files(rows, limit):
+    if not isinstance(rows, list) or len(rows) > MAX_FILES:
+        raise RehomingRejected(400, 'Invalid companion files')
+    files = []
+    for row in rows:
+        if (not isinstance(row, dict) or set(row) != {'folder', 'name', 'data'}
+                or not all(isinstance(value, str) for value in row.values()) or row['folder'] not in FILE_TYPES
+                or len(row['name']) > 108):
+            raise RehomingRejected(400, 'Invalid companion file')
+        folder = row['folder']
+        cap = min(limit, FILE_TYPES[folder][1])
+        if len(row['data']) > 4 * ((cap + 2) // 3):
+            raise RehomingRejected(413, 'too-large')
+        try:
+            data = base64.b64decode(row['data'], validate=True)
+        except (ValueError, binascii.Error) as error:
+            raise RehomingRejected(400, 'Invalid companion file') from error
+        if len(data) > cap:
+            raise RehomingRejected(413, 'too-large')
+        if not _file_signature(folder, data):
+            raise RehomingRejected(422, 'invalid')
+        limit -= len(data)
+        files.append(({'folder': folder, 'name': row['name'], 'bytes': len(data),
+                       'sha256': hashlib.sha256(data).hexdigest()}, data))
+    return files
+
+
 class RehomingStore:
     MAX_CLIENTS = 4096
 
     def __init__(self, config, *, served_roots=(), breeds=frozenset(), clock=time.time):
         self.config, self.clock, self.breeds = config, clock, frozenset(breeds)
+        self._breed_names = {name.lower() for name in self.breeds}
         self.directory = config.directory.resolve()
         if config.enabled:
             if any(self.directory.is_relative_to(Path(root).resolve()) for root in served_roots):
@@ -160,6 +286,7 @@ class RehomingStore:
         # The name check; a missing or malformed word file stops the start. Verdicts of stored pets, by id.
         self.names = load_name_filter(config.blocked_words, config.allowed_words) if config.enabled and config.name_filter else None
         self._verdicts = {}
+        self._checked_files = {}
 
     # Per-client daily allowances: in memory, per process, like crash reports.
     def _allowance(self, kind, address, take):
@@ -288,6 +415,55 @@ class RehomingStore:
                 LOG.warning('Rehoming: stored pet %s is hidden by the name check', pet_id)
         return verdict
 
+    def _files(self, pet_id, header, *, claim=False):
+        """Check the private manifest and each numbered file before offering a package.
+
+        Reuse name checks only with the same breed path and manifest. Claims always
+        check the exact bytes being returned. A partial directory is never a plain pet.
+        """
+        folder = self.directory / 'files' / pet_id
+        if not folder.exists():
+            _check_file_names([], header, self._breed_names)
+            return []
+        try:
+            rows = read_companion_manifest(folder)
+            source = (header[0x102:0x306], rows)
+            prior, hidden, previous = self._checked_files.get(pet_id, (None, False, ()))
+            if source != prior:
+                _check_file_names(rows, header, self._breed_names)
+                hidden = any(blocked_file_names(rows, self.names))
+                previous = ()
+                if pet_id not in self._checked_files and len(self._checked_files) >= self.config.max_pets:
+                    self._checked_files.clear()
+                self._checked_files[pet_id] = (source, hidden, previous)
+                if hidden:
+                    LOG.warning('Rehoming: stored pet %s is hidden by the name check', pet_id)
+            if hidden:
+                raise RehomingRejected(409 if claim else 404, 'adopted')
+            files, checked = [], []
+            for index, row in enumerate(rows):
+                path = folder / f'{index}.bin'
+                info = path.lstat()
+                if not stat.S_ISREG(info.st_mode) or info.st_size != row['bytes']:
+                    raise ValueError
+                stamp = (info.st_ino, info.st_mtime_ns, info.st_ctime_ns)
+                if claim or index >= len(previous) or stamp != previous[index]:
+                    data = path.read_bytes()
+                    if hashlib.sha256(data).hexdigest() != row['sha256'] or not _file_signature(row['folder'], data):
+                        raise ValueError
+                checked.append(stamp)
+                item = {'folder': row['folder'], 'name': row['name']}
+                if claim:
+                    item['data'] = data
+                else:
+                    item['bytes'] = info.st_size
+                    item['sha256'] = row['sha256']
+                files.append(item)
+            self._checked_files[pet_id] = (source, hidden, checked)
+            return files
+        except (OSError, ValueError, RecursionError) as error:
+            raise RehomingRejected(422, 'invalid') from error
+
     def list(self):
         if not self.config.enabled:
             raise RehomingRejected(404, 'Rehoming is disabled')
@@ -299,20 +475,32 @@ class RehomingStore:
                 if self._hidden(match[1], entry.path):
                     continue
                 header = self._header(entry.path)
+                try:
+                    files = self._files(match[1], header)
+                except RehomingRejected:
+                    continue
                 text = lambda start: header[start:header.index(b'\0', start)].decode('latin-1')
                 pets.append({'id': match[1], 'name': text(2), 'breed': text(0x102),
-                             'species': 'dog' if header[0x310] == 1 else 'cat'})
+                             'species': 'dog' if header[0x310] == 1 else 'cat', **({'files': True} if files else {})})
             return pets
 
     def _portrait_path(self, pet_id):
         return self.directory / 'portraits' / f'{pet_id}.mask'
 
-    def _remove_portrait(self, pet_id):
-        # The pet rename/unlink commits the listing transition. A mask can be reclaimed on the next upload.
+    def _remove_extras(self, pet_id):
+        # The pet rename/unlink commits the listing transition. An interrupted cleanup
+        # can be completed under the same lock on the next upload.
+        self._checked_files.pop(pet_id, None)
         try:
             self._portrait_path(pet_id).unlink(missing_ok=True)
+            folder = self.directory / 'files' / pet_id
+            if folder.is_dir() and not folder.is_symlink():
+                for path in folder.iterdir():
+                    if path.name == 'manifest.json' or re.fullmatch(r'[0-9]{1,2}\.bin', path.name):
+                        path.unlink()
+                folder.rmdir()
         except OSError:
-            LOG.warning('Rehoming: could not remove a portrait mask')
+            LOG.warning('Rehoming: could not remove companion files')
 
     def _portrait_field(self, pet_id):
         try:
@@ -339,15 +527,24 @@ class RehomingStore:
             since = int(entry.stat(follow_symlinks=False).st_mtime)
             with open(entry.path, 'rb') as stream:
                 data = stream.read(self.config.max_pet_bytes + 1)
+            files = self._files(pet_id, data)
         try:
-            pet = read_pet(data, self.breeds)
+            pet = read_pet(data)
         except PetFileError as error:
             raise RehomingRejected(422, 'invalid') from error
-        return {**portrait, 'id': pet_id, 'name': pet['name'], 'breed': pet['breed'], 'species': pet['species'], 'since': since,
+        return {**portrait, **({'files': files} if files else {}), 'id': pet_id, 'name': pet['name'], 'breed': pet['breed'], 'species': pet['species'], 'since': since,
                 'facts': pet['facts'], 'picture': base64.b64encode(data[pet['picture']:]).decode('ascii')}
 
+    def check_upload_body(self, data):
+        # Only base64 strings can be large. Bound the number of JSON containers
+        # and elements before the decoder can allocate millions of tiny objects.
+        if len(data) > self.config.max_plain_request_bytes:
+            if b'"files"' not in data or sum(data.count(c) for c in b'{[,') > MAX_MANIFEST_BYTES:
+                raise RehomingRejected(413, 'too-large')
+
     def upload(self, payload):
-        if not isinstance(payload, dict) or set(payload) not in ({'pet'}, {'pet', 'portraitMask'}) or not isinstance(payload['pet'], str):
+        if (not isinstance(payload, dict) or set(payload) - {'pet', 'portraitMask', 'files'}
+                or not isinstance(payload.get('pet'), str)):
             raise RehomingRejected(400, 'Expected a pet file')
         mask = b''
         if 'portraitMask' in payload:
@@ -370,17 +567,24 @@ class RehomingStore:
             raise RehomingRejected(413, 'too-large')
         try:
             # Read as sanitize() reads it: what it repairs in the stored copy is not a reason to refuse the offer.
-            pet = read_pet(data, self.breeds, [])
+            pet = read_pet(data, repairs=[])
             # The pet's own name is shown to strangers: refused when it fails the name check (the name is not logged).
             blocked = self._name_check() if self.names is not None else None
             if blocked is not None and any(map(blocked, shared_texts(data, pet)[:2])):
                 LOG.info('Rehoming: an upload was refused by the name check')
                 raise RehomingRejected(422, 'name-blocked')
-            clean = sanitize(data, self.breeds, blocked)
+            files = _decode_files(payload.get('files', []), min(MAX_FILE_BYTES, self.config.max_total_bytes))
+            rows = [row for row, _ in files]
+            _check_file_names(rows, data, self._breed_names)
+            if any(blocked_file_names(rows, self.names)):
+                raise RehomingRejected(422, 'name-blocked')
+            clean = sanitize(data, blocked=blocked)
         except PetFileError as error:
             raise RehomingRejected(422, 'invalid') from error
         if len(clean) > self.config.max_pet_bytes:
             raise RehomingRejected(413, 'too-large')
+        manifest = json.dumps(rows, separators=(',', ':')).encode('ascii') if files else b''
+        added = len(clean) + len(mask) + len(manifest) + sum(len(raw) for _, raw in files)
         withdraw, pet_id = secrets.token_hex(16), secrets.token_hex(12)
         with self._locked():
             self._expire()
@@ -390,10 +594,20 @@ class RehomingStore:
                 with os.scandir(self.directory / name) as entries:
                     pending += [entry.stat(follow_symlinks=False).st_size for entry in entries if entry.name.startswith('.pending-')]
             total = sum(entry.stat(follow_symlinks=False).st_size for _, entry in stored) + sum(pending)
+            # Companion files remain under the same id during claims, expiry and release.
+            listed_ids = {match[1] for match, _ in stored}
+            packages = self.directory / 'files'
+            if packages.exists():
+                for folder in packages.iterdir():
+                    if not ID.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
+                        raise RehomingRejected(503, 'Rehomed pet storage is unavailable')
+                    if folder.name not in listed_ids:
+                        self._remove_extras(folder.name)
+                    if folder.exists():
+                        total += sum(path.lstat().st_size for path in folder.iterdir())
             # Reclaim masks left by a process interrupted before publishing or after deleting its pet.
             portraits = self.directory / 'portraits'
             if portraits.exists():
-                listed_ids = {match[1] for match, _ in stored}
                 with os.scandir(portraits) as entries:
                     for entry in entries:
                         match = re.fullmatch(r'([0-9a-f]{24})\.mask', entry.name)
@@ -402,7 +616,7 @@ class RehomingStore:
                                 total += entry.stat(follow_symlinks=False).st_size
                             else:
                                 os.unlink(entry.path)
-            if len(stored) + len(pending) + 1 > self.config.max_pets or total + len(clean) + len(mask) > self.config.max_total_bytes:
+            if len(stored) + len(pending) + 1 > self.config.max_pets or total + added > self.config.max_total_bytes:
                 raise RehomingRejected(507, 'full')
             # The same pet (its saved GUID) offered twice, for example from a restored backup.
             if any(self._header(entry.path)[0x320:HEADER] == clean[0x320:HEADER] for _, entry in stored):
@@ -417,14 +631,23 @@ class RehomingStore:
                     portraits.mkdir(mode=0o700, exist_ok=True)
                     with self._portrait_path(pet_id).open('xb') as stream:
                         stream.write(mask)
+                if files:
+                    packages.mkdir(mode=0o700, exist_ok=True)
+                    folder = packages / pet_id
+                    folder.mkdir(mode=0o700)
+                    for index, (_, raw) in enumerate(files):
+                        with (folder / f'{index}.bin').open('xb') as stream:
+                            stream.write(raw)
+                    with (folder / 'manifest.json').open('xb') as stream:
+                        stream.write(manifest)
                 os.rename(staging, target)
             except BaseException:
                 staging.unlink(missing_ok=True)
-                self._remove_portrait(pet_id)
+                self._remove_extras(pet_id)
                 raise
         return {'id': pet_id, 'withdraw': withdraw, 'name': pet['name'], 'breed': pet['breed']}
 
-    def claim(self, pet_id, address):
+    def claim(self, pet_id, address, *, files=False):
         """Start a visit: the pet leaves the list for this claim."""
         if not ID.fullmatch(pet_id):
             raise RehomingRejected(404, 'adopted')
@@ -436,12 +659,21 @@ class RehomingStore:
             match, entry = self._find('available', AVAILABLE, pet_id)
             if match is None or self._hidden(pet_id, entry.path):
                 raise RehomingRejected(409, 'adopted')
+            # A client unaware of companion files must not take a pet whose
+            # breed or appearance it cannot install. Check before the rename.
+            data = Path(entry.path).read_bytes()
+            if files != (self.directory / 'files' / pet_id).exists():
+                raise RehomingRejected(409, 'files-changed')
+            package = self._files(pet_id, data, claim=True)
+            portrait = self._portrait_field(pet_id)
             cap = now + self.config.visit_seconds + CLAIM_MARGIN
             target = self.directory / 'claimed' / f'{pet_id}.{match[2]}.{_hash(token)}.{min(now + CLAIM_SECONDS, cap)}.{cap}.pet'
             # One rename takes the pet; a second claim no longer finds it.
             os.rename(entry.path, target)
-            data = target.read_bytes()
-            portrait = self._portrait_field(pet_id)
+        # Claim bytes were checked under the lock. Encoding a large package can
+        # run while other players browse or claim a different pet.
+        for item in package:
+            item['data'] = base64.b64encode(item['data']).decode('ascii')
         # Handed over as this version stores pets, also a pet stored by an earlier one: no owner name or comments,
         # "unknown" adopters, no relative's name the name check refuses. A file that cannot be read goes as it is;
         # the adopting browser refuses it.
@@ -450,7 +682,7 @@ class RehomingStore:
         except PetFileError:
             pass
         self._allowance('visit', address, True)
-        return {**portrait, 'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
+        return {**portrait, **({'files': package} if package else {}), 'claim': token, 'renew': RENEW_SECONDS, 'visitSeconds': self.config.visit_seconds,
                 'pet': base64.b64encode(data).decode('ascii')}
 
     def _token(self, payload, key):
@@ -482,7 +714,7 @@ class RehomingStore:
         with self._locked():
             match, entry = self._held(pet_id, claim)
             os.unlink(entry.path)
-            self._remove_portrait(pet_id)
+            self._remove_extras(pet_id)
         self._allowance('adoption', address, True)
         return {'adopted': True}
 
@@ -504,5 +736,5 @@ class RehomingStore:
             if match is None or not secrets.compare_digest(match[2], withdraw):
                 raise RehomingRejected(409, 'adopted')
             os.unlink(entry.path)
-            self._remove_portrait(pet_id)
+            self._remove_extras(pet_id)
         return {'withdrawn': True}

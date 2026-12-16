@@ -9,8 +9,12 @@ import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platf
 // Exercise the real public capture/render lifecycle, replacing only the native
 // drawing body. No original assets or complete pet are needed for row copies.
 const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
+// Both modules must see the fixture's Uint8Array constructor.
+const interpolation=readFileSync(new URL('../../web/petz/browser-ballz-pose-interpolation.js',import.meta.url),'utf8').replace(/^export /gm,'');
 const factory=new Function('createNativeBallzDrawing','createNativeBallFrameStorage','NativeRandom','Uint8Array','observeRollback',
- source.replace(/^import .*;\r?$/gm,'').replace(/^export /gm,'')
+ source.replace(/^import \{([^}]+)\} from '\.\/browser-ballz-pose-interpolation\.js';/m,
+  (_,names)=>`const {${names}}=(()=>{${interpolation}\nreturn {${names}};})();`)
+ .replace(/^import .*;\r?$/gm,'').replace(/^export \{.*;\r?$/gm,'').replace(/^export /gm,'')
  .replace('write(m,outer,pixelsSaved);','observeRollback?.(ballzSaved,pixelsSaved,textures,surfaceSaved);write(m,outer,pixelsSaved);')+'\nreturn createBrowserBallzPoseFrames;');
 const bounds=([left,top,right,bottom])=>({field0:left,field4:top,field8:right,fieldc:bottom});
 

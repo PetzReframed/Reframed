@@ -7,12 +7,14 @@
 //   node --max-old-space-size=MB tools/petz/pet_picture/child.mjs JOB
 //
 // JOB (JSON): {pet: the pet's file, out: the folder to write, bundle: {url, cacheDir} or {dir}, cacheDir: the folder of
-// the cached rankings, size, bytes, fileBytes, maxSide (set.mjs SET), seed (the fur's)}.
+// the cached rankings, optional filesDir for companion files, size, bytes, fileBytes, maxSide (set.mjs SET), seed (the fur's)}.
 import { readFile, writeFile, rename, stat, mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createPreviewModels } from '../../../web/petz/editor/preview-model.js';
+import { CustomBreedError } from '../../../web/petz/custom-breed-file.js';
+import { pictureAttachments, withLooseTextures } from './attachments.mjs';
 import { openBundleBreeds, folderSource, httpSource } from './bundle.mjs';
 import { petAppearance, previewSource, speciesResource, rankClips } from './render.mjs';
 import { installSoftwareCanvas } from './canvas.mjs';
@@ -43,16 +45,21 @@ async function drawPet(job) {
   if ((await stat(job.pet)).size > MAX_PET_BYTES) failure('pet-unreadable');
   bytes = new Uint8Array(await readFile(job.pet));
  } catch (error) { if (error instanceof Failure) throw error; failure('pet-gone'); }
- let appearance;
- try { appearance = petAppearance(bytes); } catch { failure('pet-unreadable'); }
+ let appearance, files;
+ try {
+  appearance = petAppearance(bytes);
+  files = await pictureAttachments(job.filesDir, appearance);
+ } catch { failure('pet-unreadable'); }
  let bundle;
  try {
   bundle = await openBundleBreeds(job.bundle.url ? httpSource({ url: job.bundle.url, cacheDir: job.bundle.cacheDir }) : folderSource(job.bundle.dir));
  } catch (error) { failure(error?.code === 'bundle-format' ? 'bundle-format' : 'bundle-unavailable'); }
- const breed = await bundle.breedFor(appearance).catch(() => failure('bundle-unavailable'));
+ const breed = await bundle.breedFor(appearance, files.breed)
+  .catch(error => failure(error instanceof CustomBreedError ? 'pet-unreadable' : 'bundle-unavailable'));
  if (!breed) failure('breed-missing');
  installSoftwareCanvas();
- const models = createPreviewModels(previewSource(bundle.reader), { missingTextures: 'undrawn' });
+ const source = withLooseTextures(previewSource(bundle.reader), files.textures);
+ const models = createPreviewModels(source, { missingTextures: 'undrawn', paletteOverride: files.palette });
  let set;
  try {
   const ranking = await cachedRanking(job.cacheDir, bundle.manifest.id, appearance.species, speciesResource(bundle.reader, breed));

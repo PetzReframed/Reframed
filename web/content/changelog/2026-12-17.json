@@ -1,0 +1,12 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "Send the Vase to Another Room now lists destinations for the selected Petz 4 or Petz 5 room set."
+    },
+    {
+      "type": "fix",
+      "message": "The desktop game now keeps custom textures in their own folder, including textures installed with a pet from Rehome."
+    }
+  ]
+}

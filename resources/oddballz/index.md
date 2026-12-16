@@ -84,13 +84,21 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `eggs/SNOWBO/espinfo.inf` | `espinfo.inf` in `Snowbo.esp` | 119 |
 | `playpens/AGAR.jxl` | `art/playpenz/AGAR.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/AREA_51.jxl` | `art/playpenz/AREA_51.BMP` in `ODDBALLZ.Z` | 17462 |
+| `playpens/BIOLAB.jxl` | `BIOLAB.BMP` in the re-release | 47734 |
+| `playpens/BULLSEYE.jxl` | `BULLSEYE.BMP` in the re-release | 1017144 |
 | `playpens/CLOUDS.jxl` | `art/playpenz/CLOUDS.BMP` in `ODDBALLZ.Z` | 17462 |
+| `playpens/DARKRAIN.jxl` | `DARKRAIN.BMP` in the re-release | 47736 |
+| `playpens/DOTS.jxl` | `DOTS.BMP` in the re-release | 480568 |
 | `playpens/EMERALD.jxl` | `art/playpenz/EMERALD.BMP` in `ODDBALLZ.Z` | 3014 |
+| `playpens/FLOWER.jxl` | `FLOWER.BMP` in the re-release | 21816 |
 | `playpens/GRN_SAND.jxl` | `art/playpenz/GRN_SAND.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/GRY_SAND.jxl` | `art/playpenz/GRY_SAND.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/JADE.jxl` | `art/playpenz/JADE.BMP` in `ODDBALLZ.Z` | 17462 |
+| `playpens/LAVALAMP.jxl` | `LAVALAMP.BMP` in the re-release | 84024 |
 | `playpens/LAVENDER.jxl` | `art/playpenz/LAVENDER.BMP` in `ODDBALLZ.Z` | 17462 |
+| `playpens/LIGHTS.jxl` | `LIGHTS.BMP` in the re-release | 47734 |
 | `playpens/LILAC.jxl` | `art/playpenz/LILAC.BMP` in `ODDBALLZ.Z` | 5174 |
+| `playpens/NIGHTSKY.jxl` | `NIGHTSKY.BMP` in the re-release | 785462 |
 | `playpens/NON_SKID.jxl` | `art/playpenz/NON_SKID.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/ODD_MOON.jxl` | `art/playpenz/ODD_MOON.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/ODDBALL1.jxl` | `art/playpenz/ODDBALL1.BMP` in `ODDBALLZ.Z` | 5172 |
@@ -104,6 +112,7 @@ Each is a cabinet (`.esp`). Its files are imported and rebuilt byte for byte; th
 | `playpens/PLANET_Z.jxl` | `art/playpenz/PLANET_Z.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/RUBY.jxl` | `art/playpenz/RUBY.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/SAND.jxl` | `art/playpenz/SAND.BMP` in `ODDBALLZ.Z` | 5174 |
+| `playpens/SQUARES.jxl` | `SQUARES.BMP` in the re-release | 21814 |
 | `playpens/XENA.jxl` | `art/playpenz/XENA.BMP` in `ODDBALLZ.Z` | 17462 |
 | `playpens/YELLOW.jxl` | `art/playpenz/YELLOW.BMP` in `ODDBALLZ.Z` | 17462 |
 | `textures/ANT4.jxl` | `art/textures/ANT4.BMP` in `ODDBALLZ.Z` | 9270 |

@@ -119,7 +119,7 @@ export async function drawSet({ models, reader, breed, appearance, ranking, size
  if (png.length > fileBytes) throw limits(`The still takes more than ${fileBytes} bytes.`);
  const encoded = [];
  for (const item of taken) {
-  const gif = encodeAnimatedGif({ width, height, frames: reframe(item.drawn, box).map(enlarge) });
+  const gif = encodeAnimatedGif({ width: box.width, height: box.height, frames: reframe(item.drawn, box), scale: factor });
   if (gif.length > fileBytes) rejected.push({ clip: item.row.clip, reason: 'file-bytes', bytes: gif.length });
   else encoded.push({ ...item, gif });
  }

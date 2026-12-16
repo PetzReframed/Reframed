@@ -73,6 +73,31 @@ async function sha256(bytes) {
 // first verified decoded copy of each is kept: while the array still equals
 // it and the same digest is expected, it is neither decoded nor hashed again.
 const verifiedTransported = new WeakMap();
+// File Manager needs the original packets again when a breed is replaced.
+// After an owned startup, keep only the verified snapshot. A later packet
+// read receives a private array, never the registry's backing storage.
+function breedReader(snapshot) {
+  return () => {
+    const copy = new Uint8Array(snapshot.bytes);
+    verifiedTransported.set(copy, snapshot);
+    return copy;
+  };
+}
+export function compactOwnedBreedPackets(packets) {
+  const checked = new WeakSet();
+  for (const packet of packets) for (const module of packet.modules) for (const row of module.resources) {
+    const field = Object.getOwnPropertyDescriptor(row, "encoded");
+    if (!field?.configurable) continue;
+    const snapshot = verifiedTransported.get(field.value);
+    if (!snapshot || snapshot.sha256 !== row.sha256) continue;
+    if (!checked.has(field.value)) {
+      if (!sameBytes(snapshot.bytes, field.value)) continue;
+      checked.add(field.value);
+    }
+    Object.defineProperty(row, "encoded", { get: snapshot.read ??= breedReader(snapshot) });
+  }
+}
+
 function sameBytes(a, b) {
   if (a.length !== b.length) return false;
   let i = 0;
@@ -590,6 +615,10 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
   const canonicalModules = registerNativeResourceModules(moduleRegistry, modules.map(module => ({module,
     resources:jobs.filter(job => job.module === module).map(job => ({metadata:job.metadata,bytes:resourceRecords.get(job.metadata).bytes})),
   })), {onRollback});
+  // The provider closures keep this scope alive. Drop the temporary jobs
+  // and their input arrays once the registry has its verified records.
+  jobs.length = 0;
+  resourceRecords.clear();
   modules.splice(0, modules.length, ...canonicalModules);
   const library = Object.freeze({ breedId });
   const borrowedLibrary = createBorrowedNativeResourceLibrary(modules), libraries = new Set();

@@ -24,6 +24,19 @@ test('native predicate exception retires all nested scratch allocations while pr
 
 test('default canonical actor screening uses captured table and live scalar storage, rejecting unknown tables',()=>{const f=fixture(),a=f.actor();delete f.world.invokeNativePetCandidateActorVirtual;const captured={address:0x5b7e28};a.execution.field0={address:777};a.execution.flag1c8=1;a.execution.field3acc=28;assert.equal(f.api.actorVirtual(a,captured,0x68),1);assert.equal(f.api.actorVirtual(a,captured,0x18c,2),28);assert.throws(()=>f.api.actorVirtual(a,a.execution.field0,0x18c,2),/invokeUnknownNativePetCandidateActorVirtual/);});
 
+test('compound toy filter reads each live adjective through its actor virtual',()=>{
+ const world={},api=createNativePetSocialObjects(world),table=NATIVE_MOUSE_SPRITE_TABLES.root;
+ const actor={execution:{get field3ac4(){this.field3acc=33;return 6;},field3acc:16,field3ae4:99,field3ac8:7}};
+ const read=index=>api.actorVirtual(actor,table,0x18c,index);
+ assert.equal(read(2),16);
+ assert.equal(read(0),6);
+ assert.equal(read(2),33);
+ assert.equal(read(8),99);
+ assert.equal(read(1),7);
+ assert.equal(read({valueOf(){return 2;}}),33);
+ world.invokeNativePetCandidateActorVirtual=(_actor,_table,_slot,index)=>index+100;
+ assert.equal(read(8),108);
+});
 test('actual Mouse and Banner adjective lookup retains owned scalar storage and live unavailable byte',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices,global647d28:new Uint8Array(576)},api=createNativePetSocialObjects(world);
  for(const [constructor,size,table]of [[createNativeMouseSpriteConstruction,0x3dd4,NATIVE_MOUSE_SPRITE_TABLES.root],[createNativeBannerSpriteConstruction,0x3ec4,NATIVE_BANNER_SPRITE_TABLES.root]]){

@@ -1,3 +1,36 @@
+// The BHD offset table starts two bytes off a DWORD boundary. Read from
+// the locked bytes until someone requests the public, writable array.
+const packedDirectories = new WeakMap();
+export function installNativeRawFrameOffsets(header, data, makeCells) {
+  const count = Math.floor((data.byteLength - 0xc66) / 4);
+  let offsets;
+  const read = () => {
+    packedDirectories.delete(header);
+    return offsets ??= makeCells(0xc66, count, 4);
+  };
+  Object.defineProperty(header, "fieldc66", {
+    configurable: true, enumerable: true, get: read,
+    set(value) {
+      Object.defineProperty(this, "fieldc66", { configurable: true, enumerable: true, writable: true, value });
+      packedDirectories.delete(this);
+    },
+  });
+  packedDirectories.set(header, { data, count, read });
+}
+
+// Capture the table at the original lookup point. A modification may replace
+// the header's array while the current loop still reads the previous one.
+export function nativeRawFrameOffsetReader(header, item) {
+  const packed = packedDirectories.get(header);
+  if (packed && Object.getOwnPropertyDescriptor(header, "fieldc66")?.get === packed.read) {
+    return index => Number.isInteger(index) && index >= 0 && index < packed.count
+      ? packed.data.getUint32(0xc66 + index * 4, true)
+      : item(packed.read(), index, "fieldc66");
+  }
+  const offsets = header.fieldc66;
+  return index => item(offsets, index, "fieldc66");
+}
+
 // Layout: raw-frame-data.js and server/petz/assets.py animation_frames; trailer:
 // raw-frame-size-data.js and animation_size_changes: i16 count, then i16/i16
 // ball/delta pairs at 14 + 10*ballCount. The 954-byte allocation is not a layout.

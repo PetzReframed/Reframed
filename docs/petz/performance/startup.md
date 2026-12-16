@@ -238,6 +238,16 @@ them.
   later publication requires a fresh payload. The loader check covers shared rows, failure and retry, and the
   separate bytes returned by public resource reads. The 80 stock resource rows total 3,487,774 bytes; the actual
   reduction depends on which rows are unique in a prepared bundle.
+- **Stock breed resources.** File Manager needs the original packets when replacing a breed or restoring one.
+  Once an owned start has registered its resources, the loader releases completed validation jobs and replaces
+  each unchanged transported row with a reader over its verified copy. Reading the packet again makes fresh
+  bytes. This keeps mutations of an old array or a returned array away from the shared resources. Text rows,
+  unverified replacements and borrowed packets keep their original representation.
+  A direct check rebuilt all 32 original packets and verified the digests of 19,595 rows. With the same ten-pet
+  household in an isolated Family Room, the game worker's backing storage after collection fell from 477.7 to
+  439.3 MiB while its used heap went from 251.1 to 252.3 MiB. The two-pet control went from 460.8 to 422.6 MiB
+  of backing storage. Both measurements disabled the browser HTTP cache during start-up and used on-demand
+  rooms. These are retained memory comparisons after admission, not estimates of tick speed.
 - **Splash rows.** The splash loader takes ownership of unique, exact-length prepared rows at payload retirement.
   Shared rows still get independent copies, including any bytes exposed by native resource locks. The three
   original splash bitmaps total 1,449,486 bytes; a seven-row fixture containing an alias needs one defensive copy

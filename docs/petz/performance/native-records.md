@@ -74,6 +74,28 @@ The runtime memory side:
   nested writes and a freed holder. In alternating runs of the [Case workload](../../../tests/petz/benchmark-native-case-world-references.mjs)
   with a heap link head and a shared service, the median for 4,000 shelf checks went from 10.59 to 9.09 ms
   and for 4,000 reference cycles from 7.03 to 6.20 ms. These are isolated Node timings.
+- The two temporary pointer slots normally held by a link head stay inline. A third simultaneous
+  slot moves all three holds into the general table. The byte offset still belongs to the whole
+  allocation, so overlapping views release the same slot. A raw overwrite cannot release another
+  slot's temporary. With 24,000 tokens already issued, alternating batches of 19,000 shelf checks
+  took 60.95 versus 57.85 ms and 56.31 versus 48.49 ms in reverse order (medians). Event insertion
+  timings moved in opposite directions. These checks do not establish a whole-game speedup.
+- The heap remembers the highest explicit address it has assigned. Above that address,
+  the next synthetic token needs no search for a live or released reference. Scratch
+  storage rewinds the counter only across unoccupied slots and clears their release bits.
+  [Pointer tests](../../../tests/petz/native-runtime-memory.test.mjs) cover an address
+  reserved beyond the current counter, a freed address and a later reservation in the
+  drawing worker's range.
+  With 24,000 existing tokens, 16 alternating batches of 19,000 shelf checks took
+  48.92 versus 44.29 ms at the median and 54.09 versus 44.35 ms in reverse order.
+  For 1,000 pet event insertions the medians were 36.50 versus 32.01 ms and 33.04
+  versus 33.46 ms. Both implementations issued the same next token after every batch.
+  In the Family Room, all 1,267 accepted helper draws matched the ordinary path,
+  including the first accepted result for each of ten pets. Two separate runs with
+  the same household at 20 presentation FPS reached 11.15 and 13.32 ticks per second.
+  Before this change they reached 12.96 and 9.92. Machine load varied substantially.
+  The shelf checks improved in isolation, but the room measurements cannot establish
+  a throughput gain.
 
 **Verification**, on copies of the same tree with only these files reverted:
 
@@ -162,8 +184,15 @@ layer itself and in a few heap-byte callers:
 
 - A direct-mapped cache (16,384 slots, by the token key's low bits) stands in front of `references`. A slot holds a
   key and its value only while `references` holds that entry: every delete (release, dropped temporaries) clears a
-  slot holding its key, and a miss reads the Map and fills the slot. It is a fixed 192 KB per heap and never holds
-  a value the Map does not. `resolvePointer(0)` returns null before the lookup (no reference has the key of 0).
+  slot holding its key, and a miss reads the reference table and fills the slot. It is a fixed 192 KB per heap and never holds
+  a value the table does not.
+- The reference table keeps 64 recent entries in direct slots. A new token that needs an occupied slot moves
+  the previous entry to the integer hash table. This lets a temporary link be inserted and released without
+  probing the larger table. Reads and releases look in the slot first, then in the hash table. The same rule
+  applies to explicit addresses, aliases and tokens reissued after a scratch rollback.
+- A replay starting with 64,181 live keys compared 170,000 reference operations from a ten-pet room. All
+  reads matched. In 48 alternating pairs the median time fell from 6.56 to 3.24 ms for the whole trace.
+  Reversing the starting order gave 7.27 and 3.52 ms. This measures the table alone across many updates. `resolvePointer(0)` returns null before the lookup (no reference has the key of 0).
 - A paged array in place of the Map was not used. The token lookup is about a sixth of the getter's time and a
   paged array would be faster, but in a 300-update run 9,600 of 100,000 issued tokens were still held, spread over
   23 of 25 pages of 4,096 (160 of 391 pages of 256), so its memory would grow with the session.
@@ -356,3 +385,7 @@ two interleaved rounds; ms per update of sampled CPU):
 
 Busy time is within the load noise of a whole update (2–5 ms between rounds). The layer's self time fell by 1.2 ms
 an update, 3.1 ms while it rains. Update rates were 19–20 a second in both trees.
+
+## Bugs
+
+- [Scene list growth bypassed a replacement pointer writer](bugs/port/scene-vector-writer.md)

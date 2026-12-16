@@ -32,8 +32,15 @@ import {readFileSync} from 'node:fs';
 const web=new URL('../../web/petz/',import.meta.url).href,reference=new URL('./native-ballz-draw-kernel-typed-push-reference.js',import.meta.url).href;
 const moduleUrl=src=>'data:text/javascript;base64,'+Buffer.from(src).toString('base64');
 const localSource=name=>readFileSync(new URL(name,web),'utf8').replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${new URL(file,web).href}'`);
-const {createNativeBallzDrawing:createReferenceBallzDrawing}=await import('data:text/javascript;base64,'+Buffer.from(readFileSync(new URL('../../web/petz/native-ballz-drawing.js',import.meta.url),'utf8')
- .replace(/from '(\.\.?\/[^']+)'/g,(_,file)=>`from '${file==='./native-ballz-draw-kernel.js'?reference:new URL(file,web).href}'`)).toString('base64'));
+function drawingWithKernel(url){
+ const core=localSource('native-ballz-drawing-core.js'),entry=localSource('native-ballz-drawing.js');
+ const observed=core.replace(web+'native-ballz-draw-kernel.js',url);
+ assert.notEqual(observed,core);
+ const drawing=entry.replace(web+'native-ballz-drawing-core.js',moduleUrl(observed));
+ assert.notEqual(drawing,entry);
+ return import(moduleUrl(drawing));
+}
+const {createNativeBallzDrawing:createReferenceBallzDrawing}=await drawingWithKernel(reference);
 function generator(seed){return ()=>{seed=(seed+0x6d2b79f5)|0;let t=Math.imul(seed^(seed>>>15),1|seed);t=(t+Math.imul(t^(t>>>7),61|t))^t;return ((t^(t>>>14))>>>0)/4294967296;};}
 const int=(random,low,high)=>low+Math.floor(random()*(high-low+1));
 const W=96,H=80,BALLS=12,LINES=8;
@@ -237,7 +244,7 @@ for(const fallback of [false,true])test(fallback?
   }`);
  const {textureDispatch}=await import(url);
  textureDispatch.length=0;
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ const observed=await drawingWithKernel(url);
  function draw(mode){
   const f=fixture(mode);scene(f,()=>0.6);
   f.ballz.field150=1;f.ballz.field10c0=0;f.ballz.field9a20[0]=0;
@@ -316,7 +323,7 @@ test('a textured head pen skips identity rotations and preserves the first inval
  source+='\nexport const calls=[0,0,0];\n'+names.map((name,i)=>
   'function '+name+'(...args){calls['+i+']++;return rotation'+i+'(...args);}').join('\n');
  const url=moduleUrl(source),{calls}=await import(url);
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ const observed=await drawingWithKernel(url);
  for(const [offset,head,actor,counts] of [[0,0,0,[0,0,0]],[5,-8,12,[3,3,3]],[0,129,-129,[0,1,0]],[0,0,-129,[0,0,1]]]){
   const draw=mode=>{
    const f=fixture(mode);scene(f,()=>0.6);
@@ -349,7 +356,7 @@ test('successive textured balls reuse clean ordinary pen scratch and retain cust
  const source=localSource('native-ballz-draw-kernel.js').replace(
   'const stackBuffer=raw.buffer;', 'frames.push({raw,initial:raw.slice()});const stackBuffer=raw.buffer;');
  const url=moduleUrl(source+'\nexport const frames=[];'),{frames}=await import(url);
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',url)));
+ const observed=await drawingWithKernel(url);
  function draw(mode,custom){
   const f=fixture(mode);scene(f,()=>0.6);
   f.ballz.field150=4;f.ballz.field10c0=0;
@@ -378,7 +385,7 @@ test('rotating a textured Ballz pen reuses private current orientation coefficie
  // renderer reads the same scratch through DataView. Count their real reads.
  const kernelUrl=moduleUrl(localSource('native-ballz-draw-kernel.js')+'\nexport {FrameBytes};');
  const {FrameBytes}=await import(kernelUrl);
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
+ const observed=await drawingWithKernel(kernelUrl);
  for(const shared of [false,true]){
   function draw(mode){
    const f=fixture(mode);scene(f,()=>0.6);
@@ -622,7 +629,7 @@ test('Golden Retriever nostril highlights reuse one nested circle renderer for b
    return {draw(surface,pen){colors.push(pen.field4);return renderer.draw(surface,pen);}};
   }`);
  const kernelUrl=moduleUrl(localSource('native-ballz-draw-kernel.js').replace(web+'native-highlight-circle.js',highlightUrl));
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
+ const observed=await drawingWithKernel(kernelUrl);
  const {visits}=await import(highlightUrl);visits.length=0;
  function draw(mode,replace=false){
   const f=fixture(mode);scene(f,()=>0.6);
@@ -673,7 +680,7 @@ test('base circles reuse clean private frames by material and preserve checked d
   .replace('const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;',
    'const O=frameSpan(K,raw,false,released),S=recordSpan(K,surface,0xac),scratch=raw;entries.push({raw,initial:raw.slice(),span:O});'));
  const {entries}=await import(kernelUrl);
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
+ const observed=await drawingWithKernel(kernelUrl);
  function draw(mode,custom){
   const f=fixture(mode);scene(f,()=>0.6);
   const materials=[-1,0,2,-1,0,2,-1,0,2,-1,0,2];
@@ -772,7 +779,7 @@ test('stock Pig equal-width finger line reuses its rounded endpoint offsets and 
   .replace('function raster(K,Q,base','function raster(...args){scanning=true;try{return observedRaster(...args);}finally{scanning=false;}}\nfunction observedRaster(K,Q,base')
   .replace('getInt32(o){this.at(o,4);','getInt32(o){if(scanning&&this.n===0x94&&o>=0x34&&o<=0x50)rasterCornerReads.push(o);this.at(o,4);'));
  const {cornerWrites,zeroBounds,rasterCornerReads,initialPolygonBytes,initialPenBytes,lineAccessors}=await import(kernelUrl);
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
+ const observed=await drawingWithKernel(kernelUrl);
  function draw(mode,taper,custom=false,clipped=false,lineCount=1,escapePolygon=false,exposePen=false,roundFault=false){
   const f=fixture(mode);scene(f,()=>0.6);
   const {ballz,model,points,world}=f;ballz.field150=2;ballz.field10c0=0;
@@ -918,7 +925,7 @@ for(const shared of [false,true])test('a projected paint row moves to the parent
   .replace('const clippedSpan=width=>{','const clippedSpan=width=>{const result=rowSpan(width);clipResults.push(typeof result);return result;};const rowSpan=width=>{')
   .replaceAll('derived(R,0x4c,64)','(paintPens.push(R),derived(R,0x4c,64))').replace(
   /(function paintDraw\([^)]*\)\{)/,'$1 paintCallbacks.push(Array.from(arguments).filter(value=>typeof value==="function"));'));
- const observed=await import(moduleUrl(localSource('native-ballz-drawing.js').replace(web+'native-ballz-draw-kernel.js',kernelUrl)));
+ const observed=await drawingWithKernel(kernelUrl);
  const {paintCallbacks,paintPens,clipResults}=await import(kernelUrl);paintCallbacks.length=0;paintPens.length=0;clipResults.length=0;
  const results=['kernel','reference'].map(mode=>{
   const f=fixture(mode);scene(f,()=>0.6);

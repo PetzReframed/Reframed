@@ -191,6 +191,12 @@ test('an animated GIF keeps every frame: each drawn colour in one table beside t
  }
  // Few colours: a table of four entries and two-bit codes; one pixel; a frame of nothing but transparency.
  const small=[Uint8ClampedArray.from([9,9,9,255,0,0,0,0,200,10,10,255,9,9,9,255,9,9,9,255,0,0,0,0])];
+ for(const scale of [2,3,4]){
+  const frames=[small[0],new Uint8ClampedArray(24),small[0].slice().reverse()];
+  const enlarged=frames.map(data=>enlargeRgba(data,3,2,scale));
+  assert.deepEqual(encodeAnimatedGif({width:3,height:2,frames,scale}),
+   encodeAnimatedGif({width:3*scale,height:2*scale,frames:enlarged}),'scaling indexed pixels keeps the exact GIF');
+ }
  const tiny=decodeGif(encodeAnimatedGif({width:3,height:2,frames:small,delay:7,loop:2}));
  assert.equal(tiny.table.length,12);assert.deepEqual([tiny.loop,tiny.frames[0].control.delay],[2,7]);assert.deepEqual(rgbaOf(tiny,tiny.frames[0]),kept(small[0]));
  const one=decodeGif(encodeAnimatedGif({width:1,height:1,frames:[Uint8ClampedArray.from([1,2,3,255]),new Uint8ClampedArray(4)]}));
@@ -198,6 +204,17 @@ test('an animated GIF keeps every frame: each drawn colour in one table beside t
  const many=new Uint8ClampedArray(16*16*4);for(let i=0;i<256;i++)many.set([i,0,0,255],i*4);
  assert.throws(()=>encodeAnimatedGif({width:16,height:16,frames:[many]}),error=>error.code==='colours');
  assert.throws(()=>encodeAnimatedGif({width:2,height:2,frames:[new Uint8ClampedArray(4)]}),/RGBA frames of its size/);
+});
+
+test('a shared palette changes drawing colours without changing the decoded coat indices',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const normal=await loadClip({models,breed,appearance:APPEARANCE,clip:0});
+ const palette=normal.base.palette.slice().reverse();
+ const swapped=await loadClip({breed,appearance:APPEARANCE,clip:0,
+  models:createPreviewModels(previewSource(reader),{paletteOverride:palette})});
+ assert.notDeepEqual(normal.base.palette,palette);
+ assert.deepEqual(swapped.base.palette,palette);
+ assert.deepEqual(swapped.textureSources,normal.textureSources);
 });
 
 test('a pet of a breed written here is drawn by the editor\'s preview on a transparent background, in palette colours, the same pixels for the same fur seed',async()=>{
@@ -245,6 +262,22 @@ test('a breed whose packet holds no master definition is drawn from its own [Eye
  const blind={...APPEARANCE,adult:APPEARANCE.adult.replace('[Eyes]\r\n40 41\r\n42 43\r\n','')};
  assert.notEqual(blind.adult,APPEARANCE.adult);
  await assert.rejects(loadClip({models,breed,appearance:blind,clip:0}),/two \[Eyes\] rows/);
+});
+
+test('an inherited outline colour of -1 draws the native edge on base and added balls',async()=>{
+ const {reader,models}=testcat(),breed=breedRow(reader,APPEARANCE);
+ const adult=APPEARANCE.adult.replace(row(15,-1,0,3,-1,0,-1,0),row(15,-1,0,3,0,0,-1,0))
+  .replace(row(3,0,-10,5,20,-1,-1,0,0,-1,8,0,0,-1,-1),row(3,0,-10,5,20,-1,-1,0,0,-2,8,0,0,-1,-1));
+ const appearance={...APPEARANCE,adult},loaded=await loadClip({models,breed,appearance,clip:0});
+ const renderer=clipRenderer(loaded,appearance);
+ try{
+  const drawn=drawFrames(renderer,[0,1]);
+  assert.ok(binaryAlpha(drawn.frames)&&drawn.coverage.every(share=>share>=.9));
+  const {balls,attachments,palette}=loaded.base;
+  assert.equal(balls[0].outlineColor,palette[0]);
+  assert.equal(attachments.balls[0].outlineColor,palette[0]);
+  assert.equal(balls[1].outlineColor,null,'no outline stays without an edge');
+ }finally{renderer.dispose();}
 });
 
 test('the headless draw leaves a texture the breed lacks undrawn, as the game draws a ball whose texture did not load; the editor\'s preview still refuses it',async()=>{

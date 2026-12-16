@@ -64,6 +64,15 @@ test('File Restore checks family breed references from the incoming pet before c
 test('a pet in the game layout reads exactly to its end',()=>{
  assert.deepEqual({...readRehomingPet(buildPet(),{breeds:BREEDS})},{name:FIRST,breed:'Calico',species:'cat'});
 });
+test('Rehome checks Windows breed path spelling and the identity used for shared settings',()=>{
+ const pet=buildPet({path:'\\resource\\CATZ\\cALICO.CAT'});
+ assert.equal(readRehomingPet(pet,{breeds:new Set(['calico'])}).breed,'Calico');
+ pet[0x320]=1;
+ const header=pet.subarray(0,0x330),view=new DataView(pet.buffer,pet.byteOffset);
+ view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum(header),true);
+ assert.throws(()=>readRehomingPet(pet,{requireIdentity:true}),/identity mismatch/);
+});
+
 test('malformed and hostile files are refused before the game sees them',()=>{
  const pet=buildPet(),flip=(at)=>{const b=pet.slice();b[at]^=1;return b;};
  const cases={empty:zeros(0),png:cat(enc('\x89PNG\r\n\x1a\n'),zeros(3000)),garbage:pet.map((_,i)=>(i*7919)&255),headerChecksum:flip(0x31c),payloadChecksum:flip(0x400),
@@ -140,7 +149,7 @@ test('deployment keys: no button when both uses are hidden, an inert one when ne
  assert.deepEqual(press({disabled:['adoption.looking_for_home'],hidden:['adoption.rehome']},true),[]);
 });
 // The page's chooser over a stand-in document (elements keep their style, attributes, children and listeners).
-function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,playerSetting=null}={}){
+function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,playerSetting=null,attachments=null,handlers={},post=null}={}){
  const doc={activeElement:null,adoptedStyleSheets:[],defaultView:{CSSStyleSheet:class{replaceSync(){}}}};
  doc.createElement=tag=>({tag,ownerDocument:doc,style:{},dataset:{},attributes:{},children:[],listeners:new Map(),disabled:false,tabIndex:0,textContent:'',className:'',parentElement:null,classList:{add(){}},
   setAttribute(k,v){this.attributes[k]=v;},getAttribute(k){return this.attributes[k];},append(...items){for(const item of items)this.appendChild(item);},appendChild(c){c.parentElement=this;this.children.push(c);return c;},replaceChildren(...items){this.children=[];this.append(...items);},
@@ -149,11 +158,68 @@ function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,player
   focus(){doc.activeElement=this;},querySelectorAll(){return[];},querySelector(){return null;}});
  doc.root=doc.createElement('main');const calls=[],fetched=[];
  const runtime={snapshot:async()=>{calls.push('snapshot');return{available:true,pets,breeds:['Calico'],room:true};},describe:async pet=>{calls.push('describe');return pet.facts?{rows:[['Breed:',pet.breed]]}:null;}};
- const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,uiConfiguration,playerSetting,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async path=>{fetched.push(path);if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
+ Object.assign(runtime,handlers);
+ const api=createBrowserRehoming({container:doc.root,runtime:()=>runtime,attachments,uiConfiguration,playerSetting,i18n:{t:(key,values)=>values?key+JSON.stringify(values):key},fetch:async (path,options)=>{fetched.push(path);if(options?.body&&post)return{ok:true,json:async()=>post(path,JSON.parse(options.body))};if(path.endsWith('/preview')){const answer=preview(path);return{ok:answer.status===undefined,status:answer.status??200,json:async()=>answer};}return{ok:true,json:async()=>({pets:listed})};},setInterval:()=>0,clearInterval(){},setTimeout:(run,ms)=>{if(timers)timers.push({run,ms});else run();}});
  const all=node=>node.children.flatMap(c=>[c,...all(c)]),overlay=()=>doc.root.children.at(-1),kind=()=>overlay()?.dataset.rehoming??null,buttons=()=>all(overlay()).filter(n=>n.tag==='button'&&n.className.includes('nd-push'));
  return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
 }
 const SHARING={rehoming:{enabled:true,visitSeconds:60}};
+test('a custom breed is reviewed before claiming, checked before installation and live before the visit',async()=>{
+ const pet={id:'a'.repeat(24),name:FIRST,breed:'Custom',species:'cat',files:true};
+ const file={folder:'catz',name:'Custom.cat',bytes:3,sha256:'0'.repeat(64)},files=[file];
+ const claim={pet:Buffer.from(buildPet({breed:pet.breed})).toString('base64'),claim:'claimed',files:[{...file,data:'AQID'}]};
+ const requests=[],actions=[];
+ let breeds=['Calico'];
+ const pageFor=()=>page(SHARING,{listed:[pet],preview:()=>({files}),attachments:{
+  prepare:async(bytes,received)=>{
+   assert.equal(readRehomingPet(bytes).name,FIRST);
+   assert.deepEqual(received,[{...file,bytes:Uint8Array.of(1,2,3)}]);
+   actions.push('validate');
+   return async()=>{actions.push('install');breeds=[...breeds,pet.breed];};
+  }
+ },handlers:{
+  snapshot:async()=>({available:true,pets:[],breeds,room:true}),
+  visit:async data=>{assert.equal(data,claim.pet);actions.push('visit');return{out:true,name:pet.name};}
+ },post:(path,body)=>{requests.push([path.split('/').at(-1),body]);return claim;}});
+ const review=async()=>{
+  const f=pageFor();await f.api.open('adopt');
+  f.all().find(n=>n.attributes.role==='option').fire('click');
+  f.buttons().find(b=>b.textContent==='rehome.review').fire('click');await f.settle();
+  assert.equal(f.kind(),'review-files');
+  assert.ok(f.all().some(n=>n.textContent.includes(file.name)));
+  return f;
+ };
+ const cancel=await review();
+ cancel.buttons().find(b=>b.textContent==='rehome.cancel').fire('click');await cancel.settle();
+ assert.deepEqual(requests,[]);assert.deepEqual(actions,[]);
+ const changed=await review();
+ claim.files[0].data='AQI=';
+ changed.buttons().find(b=>b.textContent==='rehome.install').fire('click');await changed.settle();
+ assert.deepEqual(requests.splice(0),[['claim',{files:true}],['release',{claim:'claimed'}]]);
+ assert.deepEqual(actions,[]);
+ claim.files[0].data='AQID';
+ const accepted=await review();
+ accepted.buttons().find(b=>b.textContent==='rehome.install').fire('click');await accepted.settle();
+ assert.deepEqual(requests,[['claim',{files:true}]]);
+ assert.deepEqual(actions,['validate','install','visit']);assert.ok(accepted.api.visiting());
+});
+
+test('an offer shows each attached file before it sends the pet',async()=>{
+ const model=buildPet(),pet={name:FIRST,breed:'Calico',id:'pet',reason:null};
+ const file={folder:'textures',name:'Coat.bmp',bytes:Uint8Array.of(1,2,3)};
+ const requests=[];
+ const f=page(SHARING,{pets:[pet],attachments:{collect:async()=>[file]},
+  handlers:{file:async()=>({data:Buffer.from(model).toString('base64')}),surrender:async()=>true},
+  post:(path,body)=>{requests.push(body);return{};}});
+ await f.api.open('rehome');
+ f.all().find(n=>n.attributes.role==='option').fire('click');
+ f.all().find(n=>n.dataset.rehomingShare).checked=true;
+ f.buttons().find(b=>b.textContent==='rehome.next').fire('click');await f.settle();
+ assert.ok(f.all().some(n=>n.textContent.includes(file.name)));assert.deepEqual(requests,[]);
+ f.buttons().find(b=>b.textContent.startsWith('rehome.yes')).fire('click');await f.settle();
+ assert.deepEqual(requests[0].files,[{folder:file.folder,name:file.name,data:'AQID'}]);
+});
+
 test('the chooser asks what the player wants: two choices and Cancel, the first one focused, each opening its own dialog',async()=>{
  const f=page(SHARING);await f.api.open('choose');assert.equal(f.kind(),'choose');assert.equal(f.overlay().children[0].attributes['aria-label'],'rehome.chooseTitle');assert.deepEqual(f.texts(),['rehome.chooseIntro','']);
  assert.deepEqual(f.buttons().map(b=>[b.textContent,b.dataset.rehomingChoice??null,b.disabled]),[['rehome.chooseReturn','rehome',false],['rehome.chooseAdopt','adopt',false],['rehome.cancel',null,false]]);

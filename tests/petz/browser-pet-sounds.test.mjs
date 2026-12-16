@@ -74,7 +74,77 @@ test('a legacy pet pack stages textures, loads its named list and uses the origi
  const bad=new File([body.replace('custom\\','..\\')],list.name);
  await assert.rejects(prepareBrowserPetSoundFolder(set.set,[bad,recording('call.wav')]),{code:'sound-list',member:list.name});
  pack.bytes[12]=0;
- assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'sound-list'});
+ assert.throws(()=>readBrowserPetSoundFolder(pack.bytes),{code:'sound-list-name'});
+});
+
+test('mixed separators in a breed list resolve the same action after import and reload',async()=>{
+ const text='Sounds root path=ptzfiles/dog/\r\n'+'sharedsnd\\all/other.wav\r\n'.repeat(560)+'app/sounds\\bark [2]!.WAV\r\n';
+ const list=new File([text],'appsnd.txt');
+ assert.ok(list.size>13*1024&&list.size<15*1024);
+ const files=[list,recording('bark [2]!.wav',7)];
+ const pack=await prepareBrowserPetSoundFolder('app',files);
+ const clips=readBrowserPetSoundFolder(pack.bytes);
+ assert.deepEqual(clips.list.body,new Uint8Array(await list.arrayBuffer()));
+ assert.equal(clips.list.rows.length,561);
+ assert.equal(clips.list.rows[560],'app\\sounds\\bark [2]!.WAV');
+ assert.equal(clips.list.path,'\\ptzfiles\\dog\\app\\appsnd.txt');
+ clips[0].sha256=createHash('sha256').update(clips[0].bytes).digest('hex');
+ const sounds=createBrowserPetSounds({folders:[{id:pack.name,clips}]});
+ const ref='\\PTZFILES/dog\\app/appsnd.txt';
+ const state={field0:{address:0x5b7e28},field4:0,field2c:new Uint8Array(260),field4b64:{field1414:{field3240:ref}}};
+ const actor={execution:state},world={nativePetSounds:sounds,allocateNativePetConstruction:()=>({}),getShlGlobals:()=>({flag18:false}),
+  updateInitGasGuage:()=>{},globalAlloc:(_,length)=>new Uint8Array(length),globalLock:h=>h,globalUnlock:()=>0,getSoundNameBuffer:()=>({value:''})};
+ createNativeSoundList(actor,world).load(ref);
+ assert.equal(state.field1c,561);
+ const names=createNativeSoundNames(actor,world);
+ assert.equal(sounds.resolve(actor,names.getSoundName(559).value,559),null);
+ const path=names.getSoundName(560).value;
+ assert.equal(path,'\\ptzfiles\\dog\\app\\sounds\\bark [2]!.WAV');
+ assert.equal(sounds.resolve(actor,path,560).bytes[44],7);
+});
+
+test('Resource voices match their species in a full pack or a standalone Sounds upload',async()=>{
+ for(const [species,kind] of [['Dogz','dog'],['Catz','cat']]){
+  const path=['Pack','Resource',species,'app'];
+  const list=new File(['Sounds root path=resource\\'+species+'\\app\r\ntoy00.WAV\r\nsounds\\xtra01.WAV\r\nsharedsnd\\all\\NONE.WAV\r\n'],'appsnd.txt');
+  for(const standalone of [false,true]){
+   const parent=standalone?['app']:path;
+   const rows=[{path:parent,file:list},{path:parent,file:recording('toy00.wav',3)},
+    {path:[...parent,'sounds'],file:recording('xtra01.wav',6)}];
+   preparePetFolders(rows);
+   const groups=[...importGroups(rows,standalone)];
+   assert.equal(groups.length,1);
+   const pack=await prepareBrowserPetSoundFolder(groups[0].set,groups[0].files);
+   const clips=readBrowserPetSoundFolder(pack.bytes);
+   for(const c of clips)c.sha256=createHash('sha256').update(c.bytes).digest('hex');
+   const sounds=createBrowserPetSounds({folders:[{id:pack.name,clips}]});
+   const ref='\\Resource\\'+species+'\\app\\appsnd.txt';
+   assert.ok(sounds.list(ref));
+   assert.equal(sounds.list(ref),sounds.list('\\ptzfiles\\'+kind+'\\app\\appsnd.txt'));
+   assert.equal(sounds.list(ref.replace(species,species==='Dogz'?'Catz':'Dogz')),undefined);
+   const actor={execution:{field0:{address:0x5b7e28},field4b64:{field1414:{field3240:ref}}}};
+   assert.equal(sounds.resolve(actor,'',0).bytes[44],3);
+   assert.equal(sounds.resolve(actor,'',1).bytes[44],6);
+   assert.equal(sounds.resolve(actor,'',2),null);
+  }
+ }
+});
+
+test('sound lists accept longer text and report size, duplicate, header and unsafe line errors separately',async()=>{
+ const list=text=>new File([text],'voicesnd.txt');
+ const load=(...lists)=>prepareBrowserPetSoundFolder('voice',[recording('call.wav'),...lists]);
+ const header='Sounds root path=ptzfiles\\cat\n';
+ const bare=await load(list('Sounds root path=Resource/Catz\ncall.wav\n'));
+ assert.equal(readBrowserPetSoundFolder(bare.bytes).list.path,'\\ptzfiles\\cat\\voice\\voicesnd.txt');
+ const long=list(header+('sub/'.repeat(34)+'call.wav\n').repeat(1024));
+ assert.ok(long.size>128*1024);
+ assert.equal(readBrowserPetSoundFolder((await load(long)).bytes).list.rows.length,1024);
+ await assert.rejects(load(long,long),{code:'sound-list-duplicate',member:long.name});
+ await assert.rejects(load({name:long.name,size:512*1024+1}),{code:'sound-list-size'});
+ await assert.rejects(load(list('Sounds root path=C:/outside\ncall.wav')),{code:'sound-list-root'});
+ for(const bad of ['../bad.wav','voice/..\\bad.wav','/bad.wav','C:/bad.wav','\\\\host\\bad.wav','bad.mp3','','call.wav\0bad.wav']){
+  await assert.rejects(load(list(header+'call.wav\n'+bad+'\ncall.wav')),{code:'sound-list',detail:'3',member:long.name});
+ }
 });
 
 test('an older WAV-only folder restores a pet voice from the matching stock sound list',async()=>{

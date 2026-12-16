@@ -396,6 +396,27 @@ objects instead of heap actors, the fallback took 454 versus 406 ms in
 one order and 437 versus 438 ms in the other. These measurements cover
 collecting ordinals alone.
 
+### Browser scene snapshots
+
+When a sprite changes rooms, the game walks the current scene and numbers
+its available actors in depth-first order. This includes temporary sprites
+such as footprints. In the browser the two private pointer vectors can be
+replaced by a single list of borrowed actors. The scene already holds their
+pointers. The list is complete before any ordinal is written, including
+children of unavailable actors. The initial allocation and subsequent read
+of the current scene keep their original order.
+
+The [heap](../../../web/shared/native-runtime-memory.js) checks for its own
+zero-filled allocator, ordinary pointer services and unmodified allocation
+and release functions. Custom allocators, custom availability checks and
+instrumented heaps retain the vector path. Fast weather keeps its existing
+handling of parked particles.
+
+In the ordinal benchmark above, eight measured rounds of 350 walks with
+80 heap actors took 375 versus 188 ms of thread CPU time and 374 versus
+173 ms with the starting order reversed. At 10, 38 and 140 actors, the
+list used less CPU in both orders as well. These are isolated walk costs.
+
 ### Predicate lookups, scene order and the ordinal walk
 
 Scene ordering accounted for about 1.6 ms per update in the scene-walk profile. The direct native

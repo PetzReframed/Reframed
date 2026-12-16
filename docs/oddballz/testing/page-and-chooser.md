@@ -82,14 +82,14 @@ The files have grown with the game since; the later cases are described with the
   setting and refuses an invalid one, that every file under `web/games/` and
   `web/oddballz/` has its route, and that no `web/chooser.*` is left.
 - **`tests.oddballz.test_oddballz_bundle`** writes the bundle from the tree into a
-  temporary folder: 61 items, each named by its content, and nothing else in
+  temporary folder, with each item named by its content and nothing else in
   the folder; every picture a package of a JPEG XL codestream and the recipe of
   the original file's size and SHA-256, never a bitmap (for `PLAY` and `SHLF`
   the stream is the tree's own file); the frame tables and the original FLM
   records of `PLAY` and `SHLF`; the palette's text
   byte for byte; the disk's seven eggs with their TAG places under `eggs`, and
-  the six downloadable eggs (Jester among them) apart under `downloads`; the
-  24 backgrounds; the creature's files (its LNZ and the default one at their
+  the six additional eggs in the served bundle; the
+  33 backgrounds; the creature's files (its LNZ and the default one at their
   padded length, the animation header and its script library as they are, the
   340 animations in one item whose parts are the tree's records, 102 of them
   from the base library, and its texture); a second run rewrites no
@@ -152,7 +152,7 @@ The files have grown with the game since; the later cases are described with the
   listing's quoted bytes read a second way, the static colours at both ends,
   the transparent indices (225 for "253", 172 for "250"); every filmstrip
   rebuilt, from JPEG XL alone, to the FLM bytes the tree records, and the
-  shelf's 32,624 pixels of index 225 and none of 253; the Logo tile and all 24
+  shelf's 32,624 pixels of index 225 and none of 253; the Logo tile and all 33
   bitmap backgrounds against a second writing of the loader's rule; the stage of
   a first start against a second composition, pixel for pixel, with the
   SHA-256 of its pixels and of the canvas's bytes, at 640 by 480, at 1280 by

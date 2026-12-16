@@ -328,6 +328,15 @@ What the update builds again on every call and could keep is listed in
 
 ## The glue between the recovered bodies
 
+[Pet updates](../../../web/petz/native-pet-update.js) delegate directly to
+the built-in generators. An overridden task or synchronous handler still
+goes through the continuation resolver on each call. In a dispatch-only
+comparison, 3,500 repetitions of the eleven call sites with empty handlers
+took a median of 15.5 ms before and 5.5 ms after. Reversing the starting
+order gave 24.5 and 8.6 ms. Real handlers do considerably more work.
+The [update tests](../../../tests/petz/native-pet-update.test.mjs) cover
+suspension, resumption, failure and the order of events.
+
 The glue every pet update goes through: the stack command core (`native-stack-playback.js`, the PopScript command
 loop entered at `48272f` and left at `484a86`), the breed dispatch's host services (`native-breed-dispatch.js`),
 the shared world routing (`native-shared-world-routing.js`), CaseZSort `51d9d0` and its foot selector
@@ -462,6 +471,24 @@ What the group costs, in the Node scene bench where the cat walks in the Back Ya
   the build 1.4 ms, of which ScriptSprite construction (`47bb50`) is 0.77 and the actor storage projection 0.31,
   with AlpoSprite construction's own code about 0.1.
 
+### Short filmstrip queues
+
+A footprint can disappear after using only a few words of its 256-word queue.
+[Named playback](../../../web/petz/native-filmstrip-playback.js) reads and writes
+those words through the same signed DWORD accessors as the public Array.
+[Stack storage](../../../web/petz/native-stack-storage.js) binds the view on
+first use and installs its indexed properties only when the Array is exposed.
+A custom binder still sees the complete Array immediately. Playback reloads
+the backing pointer on each operation, including after a queue replacement.
+
+A focused comparison timed 225 stack lifetimes per round, with ten rounds
+in each order. Median time for a single frame fell from 46–49 to 18–19 ms.
+For eight frames it fell from 50 to 23–26 ms. Reading the public Array on
+every three-frame sequence cost 45–47 ms against 43–44 ms before. These
+measurements cover construction, selection, playback and destruction.
+They do not measure an entire game update. The [queue tests](../../../tests/petz/native-filmstrip-stack.test.mjs)
+check the first public read, replacement, disposal and custom binding.
+
 ### Initializing footprint movement records
 
 Each ScriptSprite initializes 59 Fudgers. The
@@ -482,6 +509,20 @@ footprint constructions per path after warmup, the corresponding totals
 were 1,065 versus 919 ms and 1,013 versus 893 ms. The last actor in
 each paired batch had identical bytes. These measurements exclude
 filmstrip loading, admission, drawing and destruction.
+
+Once the constructor has installed its field accessors, an unmodified actor
+can initialize all 59 records in one copy. The template takes each row's
+two untouched words and the high bytes of its four byte fields from the
+live allocation. A replaced row, setter, execution alias, or pointer slot
+requires the ordered loop. The [footprint tests](../../../tests/petz/native-footprint.test.mjs)
+check different padding in each row and the writes visible to a late
+getter or setter.
+
+For batches of 20 complete footprints the median times on cleared memory
+fell from 21.92 to 15.21 ms and from 20.75 to 14.53 ms with the order
+reversed. On prefilled allocations they fell from 20.54 to 19.22 ms and
+from 19.60 to 18.40 ms. Each comparison used 16 measured pairs and
+checked every actor byte. This measures construction alone.
 
 ### GetUniqueID slots
 
@@ -641,6 +682,25 @@ about as much as the decode does. The worker's page calls per play are in
 [worker sound](update-cost-longest-updates.md#worker-sound).
 
 ## Smaller savings in the pet update
+
+### First lookup of a neutral transition
+
+[Action transitions](../../../web/petz/native-action-transitions.js) read a
+single signed cell from the current graph allocation. Building the stack
+word view for a first lookup defined an accessor for every edge, even on
+a direct transition. The lookup now reuses the live allocation's DataView
+while the pointer, lifetime, alignment, range and heap methods allow it.
+The checked word path still handles other storage and replaced byte readers.
+The [action checks](../../../tests/petz/native-script-action-storage.test.mjs)
+exercise pointer replacement, writes between reads and released storage.
+
+A focused comparison built ten 128 by 128 matrices and read the direct
+edge from 0 to 1. In both orders the median for ten first transitions
+fell from 75–77 ms to under 0.1 ms. Repeating the ten transitions 8,192
+times on existing matrices took 47–49 ms compared with 69–71 ms.
+These figures isolate graph lookup. With ten pets the Family Room still
+exceeded the 50 ms tick budget in every measured update.
+
 
 Single savings in what a pet update builds, each with the count its regression measures. They are allocation and
 construction counts; the frame rate of a live pig family with them has not been measured.

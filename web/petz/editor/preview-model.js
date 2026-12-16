@@ -404,11 +404,15 @@ function breedGeometry(sections, sizes, frames, colors) {
     if (resolved >= colors.length) fail("model.lnzColor");
     return colors[resolved];
   };
+  // Mixed looks can inherit colour -1 from an unoutlined parent but keep a drawn edge.
+  // nativeColorTableByte maps -1 to palette entry 0, without the definition alias for colour 0.
+  const outlineColor = (value, mode) =>
+    value === -1 && mode !== -1 && mode !== -3 ? colors[0] : color(value, true);
   const base = rows(sections, "ballz info").map(line => rowValues("Ballz Info", line, 8));
   if (base.length !== sizes.length) fail("model.ballzCount");
   const balls = base.map((row, ball) => ({
     radius: Math.max(0, (sizes[ball] + row[5]) / 2),
-    color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])), outlineColor: color(row[1], true),
+    color: color(row[0]), colorIndex: nativeDefinitionColor(Math.trunc(row[0])), outlineColor: outlineColor(row[1], row[4]),
     fuzz: row[3], outline: row[4], texture: row[7], visible: true, omitted: false, parent: null,
   }));
   for (const line of rows(sections, "add ball")) {
@@ -420,7 +424,7 @@ function breedGeometry(sections, sizes, frames, colors) {
     balls.push({
       radius: Math.max(0, diameter / 2), sizeValue: row[10],
       color: color(row[4]), colorIndex: nativeDefinitionColor(Math.trunc(row[4])),
-      outlineColor: color(row[5], true), fuzz: row[7],
+      outlineColor: outlineColor(row[5], row[9]), fuzz: row[7],
       outline: row[9], texture: row.length >= 14 ? row[13] : -1,
       visible: row[12] === 0, omitted: false, parent, offset: row.slice(1, 4),
       addGroup: row[12], sizeReference: reference,
@@ -697,7 +701,7 @@ export function previewTextureSources(requests, definitions, bitmaps, palette) {
 // text. missingTextures: "refuse" (the editor's: a texture none of the breed's modules holds is the model.textureMissing
 // refusal) or "undrawn" (port tool, tools/petz/pet_picture: as the game draws a ball whose texture did not load, without
 // it, in its colour, native-lnz-textures.js reportNativeLnzTextureLoadFailure); the load names those it left out.
-export function createPreviewModels(source, { missingTextures = "refuse" } = {}) {
+export function createPreviewModels(source, { missingTextures = "refuse", paletteOverride = null } = {}) {
   if (typeof source !== "function") throw new TypeError("The editor's preview requires the game's resources.");
   if (missingTextures !== "refuse" && missingTextures !== "undrawn") {
     throw new TypeError("The editor's preview requires a missing-texture mode.");
@@ -727,7 +731,8 @@ export function createPreviewModels(source, { missingTextures = "refuse" } = {})
       if (!(answer.module instanceof Uint8Array)) fail("model.noModule");
       palettes.set(breed.id, breedPalette(answer.module, file));
     }
-    const palette = palettes.get(breed.id);
+    // Palette swaps affect drawing. Texture decoding still uses the breed's original colour indices.
+    const originalPalette = palettes.get(breed.id), palette = paletteOverride ?? originalPalette;
     // The skeleton, animations and master definition are the species library's (the second module).
     const library = (type, name) => found.get(`${type}:${name}`)?.[1] ?? fail("model.noResource", { type, name });
     const directoryBytes = library("BHD", kind), directory = decodeRawFrameDirectory(directoryBytes);
@@ -750,7 +755,7 @@ export function createPreviewModels(source, { missingTextures = "refuse" } = {})
       attachments: { ...assembled.attachments, balls: assembled.attachments.balls.map(bare),
         paintballs: assembled.attachments.paintballs.map(bare) } } : assembled;
     const requests = previewTextureRequests(compact, textures.length);
-    const textureSources = previewTextureSources(requests, textures, bitmaps, palette);
+    const textureSources = previewTextureSources(requests, textures, bitmaps, originalPalette);
     const groups = new Map([[animation, group]]);
     const resources = createNativeLiveRawResources({ actor: compact, rootKey: `${species}-individual-original`, species,
       directoryBytes, groups });

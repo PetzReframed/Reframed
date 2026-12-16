@@ -235,6 +235,17 @@ test('a folder import identifies the rejected member in File Manager',async()=>{
  panel.close();
 });
 
+test('a rejected sound row identifies the list and the failing line',async()=>{
+ const {panel,view}=await fixture();
+ view.folder('sounds').click();
+ const file=new File(['Sounds root path=resource\\dogz\\app\ncall.wav\n../other.wav\n'],'appsnd.txt');
+ Object.defineProperty(file,'webkitRelativePath',{value:'app/appsnd.txt'});
+ view.upload([file]);await localFilesIdle(view);
+ assert.equal(view.results()[0].name,'app/appsnd.txt');
+ assert.match(view.results()[0].text,/line 3/i);
+ panel.close();
+});
+
 test('a sound folder stays under the pointer on the first click and opens its WAVs on the second',async()=>{
  const {add,doc}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
  const played=[],closed=[];

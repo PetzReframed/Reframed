@@ -40,10 +40,17 @@ function depthSource(frame, firstWrite, secondWrite) {
       const points = nativeBallFramePoints(frame);
       if (!ArrayBuffer.isView(points)) return null;
       const span = nativeRuntimeSpan(points);
-      if (!span || span.bytes !== points || !span.direct() ||
-          !independentDepthWrite(firstWrite, null, points) ||
+      if (!span || !span.direct()) return null;
+      // A gameplay replica exposes just the captured points of its larger
+      // scratch allocation. Keep that exact view for both bounds and depth
+      // reads. The allocation-wide DataView could admit a missing point.
+      if (span.bytes !== points && (Object.getPrototypeOf(points) !== Uint8Array.prototype ||
+          Object.hasOwn(points, 'length') || Object.hasOwn(points, 'buffer') ||
+          Object.hasOwn(points, 'byteOffset') || Object.hasOwn(points, 'byteLength') ||
+          !(points.buffer instanceof ArrayBuffer) || points.buffer.resizable)) return null;
+      if (!independentDepthWrite(firstWrite, null, points) ||
           (secondWrite !== undefined && !independentDepthWrite(secondWrite, null, points))) return null;
-      return span.data;
+      return span.bytes === points ? span.data : nativeByteDataView(points);
     }
     const frameSpan = nativeRuntimeSpan(frame);
     if (!frameSpan || frameSpan.bytes !== frame || !frameSpan.direct()) return null;

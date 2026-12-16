@@ -293,6 +293,47 @@ after the same partial writes.
 The later changes to the pose cache's hit and miss paths are in
 [poses, physics, scripts and sound](update-cost-pets-and-dispatch.md).
 
+### Cached tilt and tongue coordinates
+
+The [tilt calculation](../../../web/petz/native-frame-pose.js) reads the
+three signed rotation bytes of one reference ball. The
+[tongue correction](../../../web/petz/native-raw-frame-composition.js)
+reads pivot and endpoint coordinates and copies the pivot in groups of
+four, four and two bytes. The order matters when the base aliases scratch.
+Both paths use the live data view of a packed frame and keep ordinary row
+access for other frames and invalid indices.
+
+On a cached 67-ball walking frame, the first tilt read avoided two
+67-element arrays. The tongue correction avoided nine across its inputs.
+The [regression tests](../../../tests/petz/native-pose-raw-paths.test.mjs)
+cover signed reads, repeated changes, overlapping scratch and the bytes
+written before an invalid index fails.
+
+A paired comparison checked frame bytes, pose state and callback sequences
+for 32 tilt, 20 tongue and four ordinary cases. With fresh input frames,
+median tilt time fell from 35–41 to 6–7 microseconds and tongue correction
+from 190–223 to 26–38 microseconds, including both fixture construction
+orders. With reused frames, tongue correction took 39–48 versus 18–25
+microseconds. Ordinary differences favoured whichever fixture was created
+first, including when both used the same code.
+
+Two isolated Family Room runs used the same generated household with
+20 presentation FPS, 110 settling updates and 240 requested updates.
+The [drawing measurements](ballz-drawing.md#full-bitmap-and-texture-scans)
+describe the same asset loading and process limits. The job peaks were
+2,082 and 2,185 MiB. No skipped presentation was reported.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.00 | 19.5 / 32.6 | 3 / 243 | 243 / 243 | 20.00 | 60.2 / 1,349 | 16 / 11 |
+| 10 | 17.25 | 52.6 / 83.1 | 152 / 242 | 240 / 241 | 17.17 | 75.4 / 1,831 | 36 / 47 |
+| 2 | 19.97 | 20.3 / 34.0 | 3 / 241 | 242 / 241 | 20.05 | 61.0 / 1,374 | 26 / 46 |
+| 10 | 11.24 | 81.5 / 119.7 | 242 / 242 | 240 / 241 | 11.20 | 75.7 / 1,859 | 58 / 59 |
+
+The median outside publication with ten pets varied from 38.5 to 59.6 ms.
+The measured savings in individual pose operations are too small to
+explain that variation. Neither run sustained 20 TPS.
+
 ## Ballz draw order
 
 `native-ballz-draw-order.js` (458310). The adjacent-exchange loop and the shading loop validate once: the

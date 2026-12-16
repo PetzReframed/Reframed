@@ -39,6 +39,7 @@ import {translateNativeShellLabel} from './native-shell-labels.js';
 import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {menuControlKey} from '../shared/ui-availability.js';
+import {omitRestoredMenuRow} from './native-restored-area-tables.js';
 
 export const NATIVE_VASE_SEND_CONTROL='vase.send';
 // The Go To popup's presentation override (browser-native-popup-platform.js).
@@ -105,7 +106,9 @@ export function createNativeVaseSend(world,{policy=null,random=Math.random,reque
   const add=(name,group,area)=>{if(nil(area)||area===current||seen.has(area))return;const shown=label(name),key=menuControlKey(group==='custom'?'goto.custom_scenes':'goto',shown);if(policy&&!policy.allowed(key))return;seen.add(area);rows.push({name,label:shown,group,key});};
   const source=world.global66a578;
   for(let i=0;i<world.global66a57c;i++){
-   const row=Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i],name=text(row.field102),canonical=ansi(name);translate(canonical);
+   const row=Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i],name=text(row.field102);
+   if(world.restoredRoomSet&&omitRestoredMenuRow(name))continue;
+   const canonical=ansi(name);translate(canonical);
    const area=findArea(name);if(nil(area)||row.field314&0x20||text(canonical).toLowerCase()==='nursery')continue;
    if((hidden(area)&255)!==0&&name!=='Family Room')continue;
    add(name,row.field314&0x40?'travel':'home',area);

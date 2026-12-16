@@ -518,7 +518,7 @@ open game pages after changing these settings.
 | `PETZ_REHOMING_ENABLED` | `false` | Store offered pets and list them for adoption. |
 | `PETZ_REHOMING_DIR` | `local/rehoming` | Private directory for waiting pets; relative paths resolve against the code checkout. Docker Compose sets `/data/rehoming` on the private data volume. |
 | `PETZ_REHOMING_MAX_PETS` | `300` | Most pets stored at once, including pets out for a visit. Set 1–300. Older settings from 301 to 10000 use the ceiling of 300. |
-| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage for pet files and portrait masks (80 MiB by default). Allowed range 1048576–1073741824. |
+| `PETZ_REHOMING_MAX_TOTAL_BYTES` | `83886080` | Combined storage for pet files, portrait masks, custom files and their manifests (80 MiB by default). Allowed range 1048576–1073741824. |
 | `PETZ_REHOMING_MAX_PET_BYTES` | `262144` | Largest pet file (256 KiB); allowed range 65536–1048576. Game-made pets are about 60 KiB. |
 | `PETZ_REHOMING_UPLOADS_PER_IP_DAY` | `3` | Offers per client address in 24 hours; allowed range 1–100. Every admitted attempt counts, valid or not. |
 | `PETZ_REHOMING_ADOPTIONS_PER_IP_DAY` | `5` | Adoptions per client address in 24 hours; allowed range 1–100. Counted when the server accepts an adoption; an address with none left cannot start a visit either. |
@@ -549,11 +549,22 @@ player shares the proxy's allowance. Two requests are processed at a time; other
 HTTP 503. POST requests must come from the game page (same `Origin` and `Host`,
 `Sec-Fetch-Site` same-origin when sent).
 
+**Custom files with shared pets.** A pet can include up to 64 File Manager
+resources totaling 32 MiB. A reverse proxy needs a request body limit of at
+least 45 MiB on the offer route to accept the largest base64 transfer.
+`PETZ_REHOMING_MAX_PET_BYTES` still limits the pet itself. The server stores
+the files by number under `files/<id>/` with sizes and SHA-256 digests in
+`manifest.json`. Withdrawal or adoption removes the package. Releasing a
+visitor keeps it with the listing. The server checks names, sizes, file
+signatures and the breed path. The recipient runs File Manager's format checks
+before installation. Shared files are untrusted player content. The server
+does not remove metadata from their contents.
+
 **Checking a pet.** An offered pet arrives as base64 in a JSON body. The server decodes
 it within the size limit and reads the whole file with `server/petz/pet_file.py`, in the
 order the game's own reader uses: the current Petz 5 format (`0x0acb0003`) and both
-checksums; the pet name (1–64 printable characters that can be a file name), a breed
-from `web/content/pet-names/en` and its `\Resource\<folder>\<breed>.<ext>` path; every
+checksums; the pet name (1–64 printable characters that can be a file name), a known breed
+or one supplied with its matching breed file, and its `\Resource\<folder>\<breed>.<ext>` path; every
 fixed count the game writes (saved colours, genome, attitudes) exactly, every variable
 count and string bounded (4096 rows, 255-byte names, 64 KiB per LnZ text of printable
 characters), the section markers, a family tree at most 64 generations and 1024 entries,
@@ -582,7 +593,7 @@ stored file itself is not rewritten. The adopting game, for its part, empties th
 text of whatever file it is handed before the pet comes out, so the naming dialog's
 "Your Name" is always the adopting player's own
 ([Game interface](../petz/interface/rehoming-and-sharing.md#rehoming-a-pet)). Adopt Now
-then records the new owner and adopter as for any adoption. The listing exposes only an id, the pet's name, its breed and cat or dog. The
+then records the new owner and adopter as for any adoption. The listing gives an id, the pet's name, breed, species and whether files are attached. The
 preview of one listed pet (`GET /api/rehoming/pets/<id>/preview`, shown beside the
 list) adds what the strict reader finds about the pet itself in the stored file: its
 age value, gender, whether it is spayed or neutered, pregnant, purebred, born or
@@ -591,7 +602,7 @@ adopted and on what date; the time the file was stored; and the file's picture b
 only for a pet waiting in `available/` (404 for a pet out on a visit, an unknown id,
 or with rehoming off; 400 with a query string), reads one file of at most
 `PETZ_REHOMING_MAX_PET_BYTES`, carries no owner, comment, path or token, and, like
-the listing, is not counted against the daily allowances. Text a
+the listing, is not counted against the daily allowances. For a pet with extra files it also returns their names, categories, sizes and SHA-256 digests. A claim for that pet must include `{"files":true}`. Text a
 player typed that still reaches another player: **the pet's name** (in the list, the
 Case, the Petz Profile and the Family Tree) and **the names and breed texts of its
 relatives** in the Family Tree (typed by whoever named them; a pregnant pet's file also

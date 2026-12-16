@@ -138,6 +138,49 @@ test('temporary holds follow the allocation slot through overlapping byte views 
   assert.equal(memory.readPointer(raw, 20), 99);
 });
 
+test('link holds survive replacement, slot reuse and promotion to a larger vector', () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const raw = heap.hostServices.allocateNativePetConstruction(24);
+  const view = heap.bytes(raw, 4, 20), words = new DataView(raw.buffer);
+  const link = () => ({field4: null, field8: null, fieldc: null});
+  const a = link(), b = link(), c = link();
+  const store = (i, ref) => {
+    heap.writePointer(view, i * 4, ref);
+    return words.getUint32(4 + i * 4, true);
+  };
+  const first = store(0, a);
+  assert.equal(store(1, a), first);
+  const second = store(0, b);
+  store(1, null);
+  assert.throws(() => heap.resolvePointer(first), /temporary reference/);
+  const reused = store(2, a);
+  assert.notEqual(reused, first);
+  const third = store(3, c);
+  assert.equal(store(4, b), second);
+  heap.writePointer(raw, 4, null);
+  assert.equal(heap.resolvePointer(second), b);
+  assert.equal(heap.resolvePointer(reused), a);
+  assert.equal(heap.resolvePointer(third), c);
+  heap.hostServices.freeNativePetConstruction(raw);
+  for (const id of [second, reused, third]) assert.throws(() => heap.resolvePointer(id), /temporary reference/);
+});
+
+test('a raw overwrite never drops a different temporary on the next tracked store', () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const raw = heap.hostServices.allocateNativePetConstruction(8), words = new DataView(raw.buffer);
+  const a = {field4: null, field8: null, fieldc: null}, b = {...a};
+  heap.writePointer(raw, 0, a);
+  heap.writePointer(raw, 4, b);
+  const first = words.getUint32(0, true), second = words.getUint32(4, true);
+  words.setUint32(0, second, true);
+  heap.writePointer(raw, 0, null);
+  assert.equal(heap.resolvePointer(first), a);
+  assert.equal(heap.resolvePointer(second), b);
+  heap.writePointer(raw, 4, null);
+  assert.throws(() => heap.resolvePointer(second), /temporary reference/);
+  heap.hostServices.freeNativePetConstruction(raw);
+});
+
 test('creating a temporary still checks a holder freed during token creation', () => {
   const memory = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
   const raw = memory.hostServices.allocateNativePetConstruction(8);

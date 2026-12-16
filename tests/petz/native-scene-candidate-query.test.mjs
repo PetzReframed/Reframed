@@ -5,6 +5,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory,nativeRuntimePointerSlots,tryCopyNativeActorTail} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage,createNativeHeapRecordViews,isNativeBaseActor} from '../../web/petz/native-actor-storage.js';
 import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE} from '../../web/petz/native-scene-candidate-query.js';
+import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
@@ -168,6 +169,20 @@ test('mutable and accessor-backed foreign tables retain all classification reads
  let traps=0;a.execution.field0=new Proxy(Object.freeze({address:0x5b7e28}),{get(target,key,receiver){if(key==='address')traps++;return Reflect.get(target,key,receiver);}});
  assert.equal(f.ops.invokeActor(a,0x10),1);const firstTraps=traps;assert.equal(f.ops.invokeActor(a,0x10),1);assert.equal(traps,firstTraps*2);
 });
+test('the cursor class stays separate from live availability and mutable tables at its address',()=>{
+ const {ops}=fixture(),a=actor(),table=NATIVE_CURSOR_TABLES.root;
+ a.execution.field0=table;
+ assert.equal(ops.invokeActor(a,0x10),0);
+ a.execution.flag1c8=1;
+ assert.equal(ops.invokeActor(a,0x68),1);
+ a.execution.flag1c8=0;
+ assert.equal(ops.invokeActor(a,0x68),0);
+ a.execution.field0={...table};
+ assert.equal(ops.invokeActor(a,0x10),0);
+ a.execution.field0.address=0x5b7e28;
+ assert.equal(ops.invokeActor(a,0x10),1);
+});
+
 test('registered external toy tables retain live classification while module toys are cached',async()=>{
  const {registerNativeExeFamilyRoomToy}=await import('../../web/petz/native-family-room-toy-construction.js');
  const f=fixture(),a=actor(false);

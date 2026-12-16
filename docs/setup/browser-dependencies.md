@@ -124,12 +124,12 @@ this program writes
 the official Windows release (`flac-1.5.0-win`, its SHA-256 checked against xiph.org when it was installed; the value
 is not recorded here).
 
-[AssemblyScript](https://www.npmjs.com/package/assemblyscript/v/0.28.20)
-0.28.20 (Apache-2.0) is a development dependency, pinned in `package.json`
-with its registry integrity in `package-lock.json`. `npm run build:wasm`
+[AssemblyScript](https://www.npmjs.com/package/assemblyscript/v/0.28.21)
+0.28.21 (Apache-2.0) is a development dependency. The exact version and
+registry integrity are in `package-lock.json`. `npm run build:wasm`
 compiles `wasm/native-wasm-kernels.ts` into the two committed modules
-`web/petz/native-wasm-kernels.wasm` (with SIMD, 819 bytes) and
-`web/petz/native-wasm-kernels-scalar.wasm` (without SIMD, 440 bytes); a rebuild
+`web/petz/native-wasm-kernels.wasm` (with SIMD, 1,159 bytes) and
+`web/petz/native-wasm-kernels-scalar.wasm` (without SIMD, 583 bytes); a rebuild
 gives the same bytes. These modules need no build step and no Node to serve or
 play the game: the server serves the committed modules as `application/wasm`. See
 [WebAssembly pixel kernels](../petz/performance/wasm-kernels.md#the-kernels).

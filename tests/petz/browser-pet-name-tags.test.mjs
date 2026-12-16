@@ -118,7 +118,7 @@ test('with the option off the game has no name tag owner, and the Ballz draw cal
  f.tags.use({on:true});assert.equal(typeof f.world.nativePetNameTags.head,'function');
  f.tags.use({on:false});assert.equal('nativePetNameTags' in f.world,false);assert.deepEqual(f.records,[],'nothing was shown, so nothing is hidden');
  // The one place the game reaches it: the Ballz draw, read-only, beside the pose capture; the display write tells it of a frame.
- const drawing=readFileSync(new URL('../../web/petz/native-ballz-drawing.js',import.meta.url),'utf8');
+ const drawing=['native-ballz-drawing.js','native-ballz-drawing-core.js'].map(name=>readFileSync(new URL('../../web/petz/'+name,import.meta.url),'utf8')).join('\n');
  assert.equal(drawing.match(/nativePetNameTags/g).length,1);assert.ok(drawing.includes('world.nativePetNameTags?.head(actor,ballz,frame,bounds,destination);'));
  const game=readFileSync(new URL('../../web/petz/browser-native-application.js',import.meta.url),'utf8');
  assert.ok(game.includes('onDisplayWrite:(canvas,blit)=>{world.nativePetNameTags?.display(canvas,blit)'));

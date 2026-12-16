@@ -4,11 +4,9 @@
 // (no SIMD) from this file; both .wasm files are committed, so serving the game
 // needs no build step.
 //
-// The module's memory is scratch only: the caller copies its input in at
-// offsets from scratchBase(), runs a kernel and copies the output out. Native
-// heap storage never lives here (every native allocation is its own
-// ArrayBuffer and pointer DWORDs are tokens), so kernels take resolved byte
-// offsets. Each kernel writes the same bytes as the JS loop it replaces.
+// Kernels take byte offsets in private memory. Display and comparison
+// callers copy data into scratch. A drawing worker can instead register a
+// fixed view of its own instance as the destination for speculative draws.
 
 // First scratch byte, 16-aligned, after anything the compiler placed in memory.
 export function scratchBase(): usize {
@@ -76,4 +74,47 @@ export function motionMask(current: usize, previous: usize, mask: usize, owner: 
     current += 3; previous += 3; mask += 1; owner += 2; n--;
   }
   return any;
+}
+
+// A private drawing surface should contain only its unused palette colour
+// after clearing the captured rectangle. Even one escaped channel rejects it.
+export function sameByte(src: usize, n: usize, value: u8): bool {
+  if (ASC_FEATURE_SIMD) {
+    const expected = i8x16.splat(value);
+    while (n >= 64) {
+      const a = v128.xor(v128.load(src), expected);
+      const b = v128.xor(v128.load(src + 16), expected);
+      const c = v128.xor(v128.load(src + 32), expected);
+      const d = v128.xor(v128.load(src + 48), expected);
+      if (v128.any_true(v128.or(v128.or(a, b), v128.or(c, d)))) return false;
+      src += 64;
+      n -= 64;
+    }
+  }
+  while (n > 0) {
+    if (load<u8>(src++) != value) return false;
+    n--;
+  }
+  return true;
+}
+
+// Both ranges include any partial final word of a texture or lookup table.
+export function equalBytes(src: usize, other: usize, n: usize): bool {
+  if (ASC_FEATURE_SIMD) {
+    while (n >= 64) {
+      const a = v128.xor(v128.load(src), v128.load(other));
+      const b = v128.xor(v128.load(src + 16), v128.load(other + 16));
+      const c = v128.xor(v128.load(src + 32), v128.load(other + 32));
+      const d = v128.xor(v128.load(src + 48), v128.load(other + 48));
+      if (v128.any_true(v128.or(v128.or(a, b), v128.or(c, d)))) return false;
+      src += 64;
+      other += 64;
+      n -= 64;
+    }
+  }
+  while (n > 0) {
+    if (load<u8>(src++) != load<u8>(other++)) return false;
+    n--;
+  }
+  return true;
 }

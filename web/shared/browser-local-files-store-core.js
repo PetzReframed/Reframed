@@ -179,13 +179,16 @@ export async function openLocalFilesStoreCore({name,indexedDB,limits,keeper,kind
  // bytes as a Blob (a slice of the backup file), which the browser copies into the store without this page reading it;
  // a picture, a song and a container are read and packed first (a song or a container that does not pack smaller is
  // copied).
- async function restoreFiles(entries){
+ async function restoreFiles(entries,{exclusive=false}={}){
   const packed=new Map();
   for(;;){
    const missing=[];
    const result=await transaction('readwrite',(files,data,done,observe)=>observe(files.getAll(),rows=>{
     const have=new Map();
     for(const row of rows)have.set(row.key,record(row));
+    // A confirmed installation must still have every new name available
+    // in the transaction that publishes the files, including after packing.
+    if(exclusive)for(const entry of entries)if(have.has(entry.key))reject('exists',entry.name);
     const adding=entries.filter(entry=>!have.has(entry.key));
     for(const entry of adding)if((pictured(entry.folder)||sounded(entry.folder)||shaped(entry.folder))&&!packed.has(entry.key))missing.push(entry);
     // A codec operation yields to other tabs. Publish nothing until every

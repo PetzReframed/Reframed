@@ -84,10 +84,10 @@ class TreeTests(unittest.TestCase):
             if row is not None:
                 data = (TREE_ROOT / path).read_bytes()
                 self.assertEqual((len(data), digest(data)), (row["size"], row["sha256"]), path)
-        self.assertEqual(len(found), 2830)
+        self.assertEqual(len(found), 2839)
         # Old picture formats exist only at import and export: the tree keeps none.
         self.assertEqual(sorted(name for name in found if name.lower().endswith((".bmp", ".dib", ".png", ".gif"))), [])
-        self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 134)
+        self.assertEqual(sum(1 for name in found if name.endswith(".jxl")), 143)
         self.assertLess(max((TREE_ROOT / name).stat().st_size for name in found), 1 << 20)  # far below any Git host's limit
 
     def test_the_disk_is_accounted_for(self):
@@ -103,8 +103,12 @@ class TreeTests(unittest.TestCase):
         loose = len(index["disk"]) - sum(len(row["volumes"]) for row in index["archives"])
         self.assertEqual((packed, loose), (89, 8))
         cabinets = sum(row["files"] for row in index["downloads"])
-        self.assertEqual(len(index["modules"]) + len(index["files"]) + len(index["notImported"]), packed + loose + cabinets)
-        self.assertEqual((len(index["modules"]), len(index["files"]), len(index["notImported"])), (34, 60, 21))
+        extras = {row["source"]["rerelease"] for row in index["files"] if "rerelease" in row["source"]}
+        self.assertEqual(extras, {"BIOLAB.BMP", "BULLSEYE.BMP", "DARKRAIN.BMP", "DOTS.BMP", "FLOWER.BMP",
+                                  "LAVALAMP.BMP", "LIGHTS.BMP", "NIGHTSKY.BMP", "SQUARES.BMP"})
+        self.assertEqual(len(index["modules"]) + len(index["files"]) + len(index["notImported"]),
+                         packed + loose + cabinets + len(extras))
+        self.assertEqual((len(index["modules"]), len(index["files"]), len(index["notImported"])), (34, 69, 21))
         self.assertEqual(Counter(row["rebuild"] for row in index["modules"]), {"module": 32, "resources": 2})
         self.assertEqual([row["install"] for row in index["modules"] if row["rebuild"] == "resources"], ["ODDBALLZ.WAD", "ODDBALLZ.EXE"])
         self.assertEqual(Counter(row["reason"].split(":")[0].split(" (")[0] for row in index["notImported"]),
@@ -172,7 +176,7 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(sorted(tree.split("/")[1] for tree in self.docs if tree.endswith("/odd")), sorted(EGGS | DOWNLOADS))
         self.assertEqual(sorted(tree.split("/")[1] for tree in self.docs if tree.endswith("/odx")), sorted(EGGS | DOWNLOADS))
         self.assertEqual(Counter(row["tree"].split("/")[0] for row in self.index["files"]),
-                         {"playpens": 24, "textures": 24, "songs": 4, "help": 1, "text": 1, "eggs": 6})
+                         {"playpens": 33, "textures": 24, "songs": 4, "help": 1, "text": 1, "eggs": 6})
         self.assertEqual(len({row["name"] for _, row in self.of_type("BMP")}), 27)  # 44 resources under 27 names
         loose = {Path(row["tree"]).stem: row["sha256"] for row in self.index["files"] if row["tree"].startswith("textures/")}
         resources = {(row["name"], row["sha256"]) for _, row in self.of_type("BMP")}
@@ -352,7 +356,7 @@ class TreeTests(unittest.TestCase):
         self.assertEqual(report["problems"], [])
         compared = report["compared"]
         self.assertEqual((compared["modules"], compared["files"], compared["programs"], compared["resources"], compared["pictures"],
-                          compared["bytes"]), (34, 60, 2, 2767, 134, 43041593))
+                          compared["bytes"]), (34, 69, 2, 2767, 143, 45595625))
         if disk:
             self.assertEqual((compared["disk"], compared["notImported"]), (76, 21))
         if cabinets:
