@@ -360,7 +360,7 @@ def authored_kitchen_server():
                                   toy_frames(still_groups, 294, 294, 12,
                                              image_source(png_image(12, 12, bytes(144), ["#e8c070"]))),
                                   hidden=True, kind="cracker")
-    scripts = "".join(f'<script type="module">{(root / "web/babyz" / name).read_text(encoding="utf-8")}</script>'
+    scripts = "".join(inline_module(root / "web/babyz" / name)
                       for name in ("entry-playback.mjs", "milk-bottle.mjs", "meals.mjs", "kitchen-fridge.mjs",
                                    "intercom.mjs"))
     # The jar's away frames stand on the bottom of each slot's row, frame 1 in the first row and 2 in the second.

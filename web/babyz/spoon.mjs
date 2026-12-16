@@ -1,4 +1,4 @@
-import {drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
 import {pictureMarkup} from "./live-models.mjs";
 
 // The Kitchen's Spoon (babyz/feeding.md#the-spoon-in-the-browser). The hand holds it at ball 2 (Sprite_Spoon::GetHoldPoint,
@@ -40,21 +40,9 @@ export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, pre
     return bitten && !food && index >= 5 ? {...ball, shown: false} : ball;
   });
   const frame = {...model, balls, yaw, rotationYZ};
-  // AlignToPoints resets the Z scale offset and measures the projected grip-to-mouth distance twice.
-  // The hand alone permits shrinkage (0x67b236, 0x67ca40-0x67cd19). Coincident targets keep the last offset.
+  // Coincident targets keep the last offset.
   if (!bitten && !distance) frame.pointTransform = previousTransform;
-  if (!bitten && distance) {
-    const base = model.scales.points;
-    let scale = base;
-    for (let pass = 0; pass < 2; pass++) {
-      const {points} = projectBallModel(frame);
-      const length = Math.round(Math.hypot(points[4][0] - points[2][0], points[4][1] - points[2][1]));
-      if (!length) break;
-      scale = Math.min(base, Math.trunc(scale * distance / length));
-      if (scale === base && !pass) break;
-      frame.pointTransform = {scaleOffsets: [0, 0, scale - base], auxiliaryRotation: {yaw: 0, pitch: 0, roll: 0, tilt: 0}};
-    }
-  }
+  if (!bitten && distance) alignToyDepth(frame, 4, 2, distance, false);
   const {points, bounds} = projectBallModel(frame);
   const point = index => points[index].slice(0, 2).join(",");
   return {markup: pictureMarkup(drawBallModel(frame)), pointTransform: frame.pointTransform,

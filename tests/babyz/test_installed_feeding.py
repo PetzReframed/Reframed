@@ -778,6 +778,22 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x67b1a2, "call", "0x4857c4"), (0x67b1b6, "lea", "edx, [ecx + eax + 0x614]"),
                    (0x67b1d0, "call", "dword ptr [edx + 0x414]"), (0x67aff8, "mov", "dword ptr [eax + 0x4564], 0")])
 
+    def test_the_milk_bottle_aims_the_auxiliary_turns_and_sets_the_angle_from_the_hand(self):
+        # The constructor's PreTilt, PreRotation and PreRoll. The default alignment stores the angle
+        # directly at +0x48, with the auxiliary turns on fudgers 48, 49 and 50.
+        self.same([(0x69ffa9, "mov", "dword ptr [edx + 0x453c], 0xc"),
+                   (0x69ffb6, "mov", "dword ptr [eax + 0x4548], 0"),
+                   (0x69ffc3, "mov", "dword ptr [ecx + 0x4554], 0x40"),
+                   (0x67b21b, "call", "dword ptr [edx + 0x3f8]"), (0x67b2ea, "call", "dword ptr [eax + 0x414]"),
+                   (0x67b2fe, "call", "dword ptr [edx + 0x400]"), (0x67ca28, "call", "dword ptr [edx + 0x418]"),
+                   (0x67d16e, "mov", "ecx, 0x30"), (0x67d183, "call", "0x4ae505"),
+                   (0x67d18c, "mov", "ecx, 0x31"), (0x67d1a1, "call", "0x4ae505"),
+                   (0x67d1aa, "mov", "ecx, 0x32"), (0x67d1bf, "call", "0x4ae505"),
+                   (0x67d1d2, "mov", "edx, dword ptr [ebp + 8]"), (0x67d1d5, "mov", "dword ptr [ecx + 0x48], edx"),
+                   (0x4e5f07, "mov", "dword ptr [eax + 0xc8], ecx"), (0x4e5fad, "mov", "dword ptr [ecx + 0xd0], edx"),
+                   (0x4e6054, "mov", "dword ptr [edx + 0xcc], eax"),
+                   (0x4885ce, "call", "0x486c26"), (0x48860d, "call", "0x486c26")])
+
     def test_the_milk_bottle_module_passes_the_suckle_test_and_plays_its_own_foley(self):
         milk = PeFile(Path(GAME_DIR) / "Resource/Toyz/Milk Bottle.toy")
 
@@ -799,7 +815,10 @@ class InstalledFeedingTests(unittest.TestCase):
         host_update = struct.unpack("<I", code(0x100025b8 + 8, 4))[0]
         for thunk, address, name in ((host_update, 0x1000206c, b"?RunUpdate@Sprite_Milk"),
                                      (slot(0x3f0), 0x100020c8, b"?RunUpdateTugging@ToySprite3D"),
+                                     (slot(0x3f8), 0x100020c0, b"?FindClosetSpriteToAimAt@ToySprite3D"),
+                                     (slot(0x400), 0x100020b8, b"?PutToyInHand@ToySprite3D"),
                                      (slot(0x414), 0x100020a4, b"?AlignToPoints@ToySprite3D"),
+                                     (slot(0x418), 0x100020a0, b"?CustomAlignToPointsOrientation@ToySprite3D"),
                                      (slot(0x41c), 0x1000209c, b"?GetSnapToUBall@ToySprite3D"),
                                      (slot(0x254), 0x10002258, b"?RunClicksDropped@ToySprite3D")):
             self.assertEqual(first(thunk), ("jmp", f"dword ptr [{address:#x}]"))

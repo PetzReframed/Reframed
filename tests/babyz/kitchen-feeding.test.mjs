@@ -371,6 +371,32 @@ test("after the chair wait, 631 can replace a choice with a vocal and repeated s
   assert.deepEqual(baby.words, []);
 });
 
+test("the held Milk Bottle turns from the mouth to the hand while its auxiliary angles approach 64 and 12", () => {
+  const baby = seated();
+  baby.nodes["bottle-live"] = {};
+  const turns = () => baby.events.filter(([type]) => type === "bottle-turn").map(([, detail]) => detail);
+  baby.hold([200, 85]);
+  baby.tick();
+  baby.hold([150, 125]);
+  baby.tick();
+  assert.deepEqual(turns(), [
+    {roll: 64, preRoll: 0, preTilt: 0, distance: 50},
+    {roll: 0, preRoll: 3, preTilt: 3, distance: 40},
+  ]);
+  // The hand is on the mouth. The first point stays on the mouth as state 46 begins, keeping the last angle.
+  baby.hold([150, 85]);
+  baby.tick();
+  assert.deepEqual(baby.events.slice(-3), [["suckle-start", undefined], ["suckle-mouth", [150, 85]],
+    ["bottle-turn", {roll: 0, preRoll: 9, preTilt: 9, distance: 0}]]);
+  baby.hold([130, 85]);
+  baby.tick();
+  assert.equal(turns().at(-1).roll, -64);
+  assert.equal(turns().at(-1).preTilt, 11);
+  baby.tick();
+  assert.equal(turns().at(-1).preTilt, 12);
+  assert.deepEqual(baby.words, []);
+});
+
 test("the bottle held at the seated baby's mouth starts the suckle actions and feeds every other action", () => {
   // The eyes and the next action at the first completed action, then the same at the second.
   const baby = seated([0, 0, 0, 384]);

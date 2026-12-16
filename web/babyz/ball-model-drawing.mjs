@@ -20,6 +20,25 @@ const PARKED = 0x5000;
 const FUZZ_SEED = 1;
 const short = value => (value << 16) >> 16;
 
+// ToySprite3D::AlignToPoints measures the projected separation of two balls twice, adjusting the Z scale
+// after each pass (0x67ca40-0x67cd19). The hand alone allows only shrinkage. During suckling the bottle
+// can also stretch (0x67b146-0x67b14a, 0x67b236).
+export function alignToyDepth(frame, first, second, distance, stretch) {
+  const base = frame.scales.points;
+  let scale = base;
+  for (let pass = 0; pass < 2; pass++) {
+    const {points} = projectBallModel(frame);
+    const [x, y] = points[first];
+    const length = Math.round(Math.hypot(x - points[second][0], y - points[second][1]));
+    if (!length) break;
+    scale = Math.trunc(scale * distance / length);
+    if (!stretch) scale = Math.min(base, scale);
+    if (scale === base && !pass) break;
+    frame.pointTransform ??= {auxiliaryRotation: {yaw: 0, pitch: 0, roll: 0, tilt: 0}};
+    frame.pointTransform.scaleOffsets = [0, 0, scale - base];
+  }
+}
+
 export function projectActorPoint(model, position, actor) {
   return transformNativeActorPoint(position, model.scales.points, model.pointTransform, actor).map(short);
 }

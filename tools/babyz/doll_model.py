@@ -49,7 +49,7 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
 
 
 def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict:
-    """The resting model shared by the Nursery's dolls and the Kitchen's held Spoon."""
+    """The resting model shared by the Nursery's dolls and the Kitchen's Spoon and Milk Bottle."""
     model, _, roll = RESTING_3D_TOYS[toy]
     loaded, entries, textures = {}, {}, []
 

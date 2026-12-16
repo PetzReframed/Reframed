@@ -7,7 +7,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.care_fields import read_care_fields
 from tools.babyz.doll_model import toy_model
-from tools.babyz.milk_materials import toy_materials
+from tools.babyz.milk_materials import milk_materials, toy_materials
 # The Kitchen page reads the pose view's script sounds through this module.
 from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -55,7 +55,13 @@ def draw_point(rect: tuple[int, int, int, int]) -> tuple[int, int]:
     return int((left + right) / 2), int((top + bottom) / 2)
 
 
-def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int] | None) -> str:
+def live_toy(name: str, model: dict) -> str:
+    data = json.dumps(model, separators=(",", ":")).replace("'", "\\u0027").replace("<", "\\u003c")
+    return f'<g id="{name}-live" data-model=\'{data}\' display="none"></g>'
+
+
+def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int] | None,
+                *, live: bool = False) -> str:
     """The Milk Bottle the hand carries: the whole bottle and the bottle without ball 3, at its first-fill point."""
     whole = resting_3d_toy(game_dir, colors, "Milk Bottle", point, width, height) if point else None
     if whole is None:
@@ -66,13 +72,17 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
     left, top, right, bottom = whole["rect"]
     ox, oy = whole["origin"]
     hold, nipple = whole["points"][BOTTLE_HOLD_BALL], whole["points"][BOTTLE_NIPPLE_BALL]
+    drawing = ""
+    if live:
+        module = PeFile(game_dir / "Resource/BabyzRez.dll")
+        drawing = live_toy("bottle", toy_model(module, colors, "Milk Bottle", milk_materials(module, colors)))
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="milk-bottle" role="img" '
             f'aria-label="Milk Bottle" data-hold-ball="{hold[0]},{hold[1]}" data-nipple-ball="{nipple[0]},{nipple[1]}" '
             f'data-flavor="{BOTTLE_FLAVOR}" data-medicine="{BOTTLE_MEDICINE}" transform="translate({ox} {oy})">'
             # AlpoSprite::RunClicks takes a grab inside the draw rectangle (VA 0x64029f).
             f'<rect x="{left - ox}" y="{top - oy}" width="{right - left}" height="{bottom - top}" fill="none" '
             f'pointer-events="all" cursor="grab"/><g data-bottle-pose="whole">{whole["shapes"]}</g>'
-            f'<g data-bottle-pose="suckled" display="none">{suckled["shapes"]}</g></g></svg>')
+            f'<g data-bottle-pose="suckled" display="none">{suckled["shapes"]}</g>{drawing}</g></svg>')
 
 
 def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
@@ -101,8 +111,7 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
         module = PeFile(game_dir / "Resource/BabyzRez.dll")
         report = toy_materials(module, colors, "SPOON", "Spoon", 0, groups=(0, 1))
         model = {**toy_model(module, colors, "Spoon", report), "foods": foods}
-        data = json.dumps(model, separators=(",", ":")).replace("'", "\\u0027").replace("<", "\\u003c")
-        shapes += f'<g id="spoon-live" data-model=\'{data}\' display="none"></g>'
+        shapes += live_toy("spoon", model)
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img" aria-label="Spoon" '
             f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
             f'data-mouth-ball="{balls["mouth"][0]},{balls["mouth"][1]}" '

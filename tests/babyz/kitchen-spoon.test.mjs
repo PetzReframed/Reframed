@@ -96,7 +96,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false) {
+function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false, bottleModel = null) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -173,6 +173,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
         new FakeNode("g", {dataset: {bottlePose: "whole"}}),
         new FakeNode("g", {dataset: {bottlePose: "suckled"}, attributes: {display: "none"}})]});
     bottle.ownerSVGElement = room;
+    if (bottleModel) bottle.append(new FakeNode("g", {id: "bottle-live", dataset: {model: JSON.stringify(bottleModel)}}));
     room.append(bottle);
   }
   const doc = new FakeNode("document", {children: [scene]});
@@ -749,6 +750,49 @@ function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
   node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
                       bubbles: true});
 }
+
+test("a turned Milk Bottle draws at the projected grip, hides the nipple at the mouth and rests on release", () => {
+  const model = spoonModel();
+  model.frame = [[-4, 0, 0], [-8, 0, 0], [0, 0, 0], [12, 0, 16]].map(point => [...point, 0, 0, 0]);
+  model.balls.length = 4;
+  model.balls[3].fill = 160;
+  const k = kitchen(undefined, true, null, false, model);
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  const turn = (roll, preTilt = 0, distance = 20) => k.doc.dispatchEvent(
+    new CustomEvent("babyz-bottle-turn", {detail: {roll, preRoll: 64, preTilt, distance}}));
+  trayPointer(hit, "pointerdown", [200, 130]);
+  const live = k.doc.getElementById("bottle-live");
+  turn(64);
+  assert.equal(bottle.dataset.holdBall, "4,0");
+  assert.equal(bottle.dataset.nippleBall, "-12,0");
+  assert.equal(bottle.getAttribute("transform"), "translate(196 130)");
+  assert.match(live.innerHTML, /#a0a0a0/);
+  turn(-64);
+  assert.equal(bottle.getAttribute("transform"), "translate(204 130)");
+  // Turn Z fully into X. The hand alone permits only shrinkage, measured between balls 3 and 1.
+  turn(64, 64, 8);
+  assert.equal(bottle.dataset.nippleBall, "8,0");
+  turn(64, 64, 0);
+  assert.equal(bottle.dataset.nippleBall, "8,0");
+  turn(64, 64, 32);
+  assert.equal(bottle.dataset.nippleBall, "16,0");
+  k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-suckle-mouth", {detail: [168, 130]}));
+  turn(64, 64, 32);
+  assert.equal(bottle.dataset.nippleBall, "32,0");
+  assert.equal(bottle.getAttribute("transform"), "translate(136 130)");
+  assert.doesNotMatch(live.innerHTML, /#a0a0a0/);
+  k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+  assert.match(live.innerHTML, /#a0a0a0/);
+  assert.equal(bottle.getAttribute("transform"), "translate(200 130)");
+  turn(64);
+  trayPointer(hit, "pointerup", [200, 130]);
+  assert.equal(bottle.dataset.chairSlot, "1");
+  assert.equal(bottle.dataset.holdBall, "0,0");
+  assert.equal(bottle.dataset.nippleBall, "4,-6");
+  assert.equal(k.doc.getElementById("bottle-live"), null);
+  assert.equal(bottle.querySelector('[data-bottle-pose="whole"]').getAttribute("display"), null);
+});
 
 test("ball 3 of a suckled Milk Bottle follows the mouth until ball 0 rejoins the hand or the bottle drops", () => {
   const k = kitchen(undefined, true);

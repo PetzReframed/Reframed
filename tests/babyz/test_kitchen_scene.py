@@ -18,7 +18,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
 from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
-from tools.babyz.kitchen_feeding import care_output, feeding_scripts, spoon_view
+from tools.babyz.kitchen_feeding import bottle_view, care_output, feeding_scripts, spoon_view
 from tools.babyz.kitchen_fridge import away_place, door_regions, slot_rects
 from tools.babyz.kitchen_preview import MAGNET_FILMSTRIPS, draw_layers, first_fill_points, kitchen_layers, larger_layout
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -232,6 +232,15 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(sounds, {"pickup": [0, 1, 2], "drop": [3, 4, 5], "food": [6, 7]})
         self.assertIn('document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));', html)
 
+    def test_the_live_bottle_keeps_its_grip_alignment_and_nipple_points(self):
+        self.write_toys()
+        view = bottle_view(self.root, COLORS, 400, 410, (364, 383), live=True)
+        model = json.loads(re.search(r"""<g id="bottle-live" data-model='([^']+)' display="none">""", view)[1])
+        self.assertEqual(model["roll"], 64)
+        self.assertEqual([model["frame"][i][:3] for i in (0, 1, 3)], [[0, 0, 0], [-10, 0, 0], [4, 0, -2]])
+        self.assertTrue(model["balls"][3]["shown"])
+        self.assertEqual(view.count('id="bottle-live"'), 1)
+
     def test_page_hands_the_bottle_and_the_seat_to_the_feeding_modules(self):
         self.write_toys()
         rows = ["Sounds root path=.", *(f"s{slot}.wav" for slot in range(7))]
@@ -278,6 +287,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<output id="baby-care" aria-live="polite" data-fullness="50" data-fatness="50" '
                       'data-last-meal-time="0"></output>', html)
         self.assertIn("bindMilkBottle(document)", html)
+        self.assertNotIn('id="bottle-live"', html)
+        self.assertNotIn('from "./ball-model-drawing.mjs"', html)
         self.assertIn("bindMeals(document)", html)
         sounds = json.loads(re.search(r'<script type="application/json" id="bottle-audio">(.*?)</script>', html)[1])
         self.assertEqual({key: sounds[key] for key in ("pickup", "drop", "popout")},

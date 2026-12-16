@@ -76,18 +76,19 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     magnets = [layer for layer in after if layer["name"] in MAGNET_FILMSTRIPS]
     toys = [layer for layer in after if layer["name"] not in MAGNET_FILMSTRIPS]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
-    bottle = bottle_view(game_dir, colors, width, height, dict(first_fill_points(larger)).get("Milk Bottle"))
-    chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle else None
+    bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
+    chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle_point else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True)
-    feeding = scene_attribute(chair, pose_view)
+    live = 'id="baby-live"' in pose_view
+    bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
+    feeding = scene_attribute(chair, pose_view) if bottle else ""
     # The spoon feeding needs the chair, the bite and layered actions in the pose view, the Spoon and the food closet
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
     # it after them keeps the room's look (babyz/kitchen.md#the-food-closet).
     closet_layer = next((layer for layer in layers[:index] if layer["name"] == CLOSET), None)
-    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), fridge["colors"],
-                        live='id="baby-live"' in pose_view)
+    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), fridge["colors"], live=live)
              if feeding and closet_layer and 'id="layered-bite"' in pose_view else "")
     closet = closet_view(game_dir, room, colors, width, height, closet_layer) if spoon else ""
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).

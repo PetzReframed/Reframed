@@ -1712,6 +1712,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (seat.state === "suckle") onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
     const held = doc.getElementById(scene.dataset.heldToy ?? "");
+    if (held?.dataset.hand && held.dataset.nippleBall && doc.getElementById("bottle-live")) turnBottle(held);
+    else seat.bottleAim = null;
     if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);
     else seat.spoonAim = null;
   }
@@ -1810,6 +1812,33 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return {toy: length(spoonBall(spoon, "mouthBall")),
             hand: held ? length(spoon.dataset.hand.split(",").map(Number)) : Infinity, held};
   }
+  function handAim(toy, [x, y]) {
+    // AlignToPoints measures from the vertical (0x67c9cb-0x67ca28). Coincident targets keep the angle.
+    const [hx, hy] = toy.dataset.hand.split(",").map(Number);
+    const dx = hx - x, dy = hy - y;
+    const angle = Math.atan2(dx, dy) * 256 / (2 * Math.PI);
+    return {angle: angle < 0 ? -Math.round(-angle) : Math.round(angle),
+            distance: Math.min(1000, Math.round(Math.hypot(dx, dy)))};
+  }
+  function turnBottle(bottle) {
+    // ToySprite3D::CustomAlignToPointsOrientation sets the XY angle directly. The two other turns aim
+    // at the Milk Bottle's PreRoll and PreTilt, 64 and 12 (0x67d188-0x67d1d5, 0x69ffa9-0x69ffc3).
+    if (seat.bottleAim?.toy !== bottle) {
+      seat.bottleAim = {toy: bottle, roll: 64, preRoll: 0, preTilt: 0,
+                        turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                        tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    }
+    const aim = seat.bottleAim;
+    aim.preRoll = aimFudger(aim.turn, aim.preRoll);
+    aim.preTilt = aimFudger(aim.tilt, aim.preTilt);
+    const {angle, distance} = handAim(bottle, ballPoint("suckleBall"));
+    if (distance) aim.roll = angle;
+    if (distance || seat.state === "suckle") {
+      aim.turn.target = 64;
+      aim.tilt.target = 12;
+    }
+    onFeeding?.("bottle-turn", {roll: aim.roll, preRoll: aim.preRoll, preTilt: aim.preTilt, distance});
+  }
   function turnSpoon(spoon) {
     // RunUpdateTugging (0x67b037) aims at the mouth throughout a bite. Otherwise FindClosetSpriteToAimAt
     // (0x63dbfb) compares the truncated distance from ball 4 to the mouth with rounded distances between the
@@ -1833,17 +1862,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                   tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
     aim.yaw = aimFudger(aim.turn, aim.yaw);
     aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
-    const [hx, hy] = spoon.dataset.hand.split(",").map(Number);
-    const dx = hx - target[0], dy = hy - target[1];
-    if (dx || dy) {
-      // AlignToPoints measures from the vertical. CustomAlignToPointsOrientation adds a quarter turn, negates
-      // the folded angle and aims the YZ rotation at a fifth of it (0x67c9cb-0x67ca28, 0x63d7f3-0x63d868).
-      const angle = Math.atan2(dx, dy) * 256 / (2 * Math.PI);
-      const rounded = angle < 0 ? -Math.round(-angle) : Math.round(angle);
-      aim.turn.target = -normalizeTurn(rounded + 64);
+    const {angle, distance} = handAim(spoon, target);
+    if (distance) {
+      // The Spoon adds a quarter turn, negates the folded angle and aims the YZ rotation at a fifth
+      // of it (0x63d7f3-0x63d868).
+      aim.turn.target = -normalizeTurn(angle + 64);
       aim.tilt.target = Math.trunc(aim.turn.target / 5);
     }
-    const distance = Math.min(1000, Math.round(Math.hypot(dx, dy)));
     onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ, distance});
   }
   function feederDistance(feeder) {

@@ -1,3 +1,6 @@
+import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+import {pictureMarkup} from "./live-models.mjs";
+
 // The Kitchen's Milk Bottle carried by the hand (babyz/feeding.md). The hand holds it at its hold point, ball 0
 // (Sprite_Milk::GetHoldPoint, Babyz.exe VA 0x6a0001), as AlpoSprite::RunUpdateGrabbed moves a held sprite's hold
 // point to the hand (0x6412c4-0x64130f). While held, data-hand gives the hand in room pixels for the baby's suckle
@@ -11,6 +14,20 @@ export function restingTranslation(translation, rect, floor) {
   // physics leaves a toy that reaches the horizon (0x6475ca-0x647653). The fall itself is not drawn.
   const bottom = translation[1] + rect[3];
   return bottom > floor ? translation : [translation[0], floor + 1 - rect[3]];
+}
+
+function bottleFrame(model, {roll, preRoll, preTilt, distance}, inMouth, previous) {
+  // Sprite_Milk sets the alignment balls to 3 and 1 (0x69ff85-0x69ff92). Ball 3 still has a point while
+  // hidden, and the hand holds ball 0. GetCartesianCoordinates turns the auxiliary axes first (0x4885ce).
+  const balls = inMouth ? model.balls.map((ball, i) => i === 3 ? {...ball, shown: false} : ball) : model.balls;
+  const frame = {...model, balls, roll, pointTransform: {
+    scaleOffsets: !distance && previous ? previous.offsets : [0, 0, 0],
+    auxiliaryRotation: {yaw: 0, pitch: preRoll, roll: preTilt, tilt: 0},
+  }};
+  if (distance) alignToyDepth(frame, 3, 1, distance, inMouth);
+  const {points, bounds} = projectBallModel(frame);
+  return {markup: pictureMarkup(drawBallModel(frame)), offsets: frame.pointTransform.scaleOffsets,
+          hold: points[0].slice(0, 2), nipple: points[3].slice(0, 2), rect: bounds};
 }
 
 export function bindMilkBottle(doc) {
@@ -27,6 +44,11 @@ export function bindMilkBottle(doc) {
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   const floors = surface?.roomFloors?.split(",").map(Number);
   const cell = Number(surface?.floorCell);
+  // Only the hand needs a live drawing. Keep one outside the model copied for the closet and refrigerator.
+  const live = doc.getElementById("bottle-live");
+  const drawing = live && JSON.parse(live.dataset.model);
+  live?.remove();
+  let frame = null, mouth = null;
   // Every bottle has the same geometry. The page has one hand and one baby.
   let pointer = null, toy = null, inMouth = false;
   let previous = null, from = null;
@@ -57,7 +79,7 @@ export function bindMilkBottle(doc) {
     lastHand = at;
     toy.dataset.hand = at.join(",");
     // The hand's distance still ends state 46, even when ball 3 moves with the baby.
-    if (!inMouth) place(holdTranslation(at, holdBall));
+    if (!inMouth) place(holdTranslation(at, frame?.hold ?? holdBall));
   }
   function floorUnder([x]) {
     // The highest horizon from the left through the right column of the rectangle, as for the Nursery's toys.
@@ -74,7 +96,18 @@ export function bindMilkBottle(doc) {
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     pointer = null;
-    if (inMouth) suckled(false);
+    // RunClicks asks the shelf, closet and tray about the turned drawing before the bottle rests.
+    const [x, y] = translation();
+    const [left, top, right, bottom] = frame?.rect ?? rect;
+    const point = [Math.trunc((2 * x + left + right) / 2), Math.trunc((2 * y + top + bottom) / 2)];
+    live?.remove();
+    if (frame) {
+      toy.dataset.holdBall = holdBall.join(",");
+      toy.dataset.nippleBall = nippleBall.join(",");
+      frame = null;
+    }
+    suckled(false);
+    mouth = null;
     inMouth = false;
     delete scene.dataset.heldToy;
     delete toy.dataset.held;
@@ -86,10 +119,8 @@ export function bindMilkBottle(doc) {
     }
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;
-    const [x, y] = translation();
     delete toy.dataset.chairSlot;
     const slow = prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30;
-    const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
     if (slow || from !== null) {
       // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
       const shelf = new CustomEvent("babyz-fridge-bottle-drop", {cancelable: true,
@@ -122,6 +153,10 @@ export function bindMilkBottle(doc) {
   }
   function grab(bottle, event, fresh, slot = null) {
     toy = bottle;
+    if (live) {
+      live.setAttribute("display", "none");
+      toy.append(live);
+    }
     toy.querySelector("rect").setPointerCapture(event.pointerId);
     pointer = event.pointerId;
     previous = fresh ? null : translation();
@@ -191,10 +226,25 @@ export function bindMilkBottle(doc) {
   function suckled(hidden) {
     const shown = hidden ? "suckled" : "whole";
     for (const pose of toy.querySelectorAll("[data-bottle-pose]")) {
-      if (pose.dataset.bottlePose === shown) pose.removeAttribute("display");
+      if (!frame && pose.dataset.bottlePose === shown) pose.removeAttribute("display");
       else pose.setAttribute("display", "none");
     }
   }
+  function turn(detail) {
+    if (pointer === null || !drawing) return;
+    const key = [detail.roll, detail.preRoll, detail.preTilt, detail.distance, inMouth].join(",");
+    if (frame?.key === key) return;
+    frame = bottleFrame(drawing, detail, inMouth, frame);
+    frame.key = key;
+    frame.aim = detail;
+    live.innerHTML = frame.markup;
+    live.removeAttribute("display");
+    suckled(inMouth);
+    toy.dataset.holdBall = frame.hold.join(",");
+    toy.dataset.nippleBall = frame.nipple.join(",");
+    place(mouth ? holdTranslation(mouth, frame.nipple) : holdTranslation(lastHand, frame.hold));
+  }
+  doc.addEventListener("babyz-bottle-turn", event => turn(event.detail));
   doc.addEventListener("babyz-suckle-start", () => {
     // State 46 sets the holder at 0x4564 (0x58ada5). The bottle's byte 0x4534 selects AlignToPoints,
     // whose first ball, 3, follows the baby's snap ball (0x69ff85-0x69ff9f, 0x67b1d0).
@@ -203,13 +253,19 @@ export function bindMilkBottle(doc) {
     suckled(true);
   });
   doc.addEventListener("babyz-suckle-mouth", event => {
-    if (inMouth) place(holdTranslation(event.detail, nippleBall));
+    if (!inMouth) return;
+    mouth = event.detail;
+    place(holdTranslation(mouth, frame?.nipple ?? nippleBall));
   });
   doc.addEventListener("babyz-suckle-end", () => {
     if (!inMouth) return;
-    place(holdTranslation(lastHand, holdBall));
+    mouth = null;
     inMouth = false;
-    suckled(false);
+    if (frame) turn(frame.aim);
+    else {
+      place(holdTranslation(lastHand, holdBall));
+      suckled(false);
+    }
   });
 }
 
