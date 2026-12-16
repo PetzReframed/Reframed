@@ -412,6 +412,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   });
   // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
   if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
+  scene.addEventListener("babyz-spoon-placed", saveFoods);
   function copy(template, id = null) {
     // A food of the template's kind with an id of its own, drawn after it, and its stored frames on the shelves.
     const kind = template.dataset.foodKind, view = template.closest("svg");
@@ -437,17 +438,21 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // put in the closet is deleted (babyz/kitchen.md#saved-records). The page keeps them under one name, written
   // whenever the hand lets a food go: the foods by id, a copy from the closet among them.
   const FOODS_KEY = "babyz:Kitchen:foods";
+  function roomPlace(toy) {
+    if (toy.dataset.chairSlot !== undefined) return {tray: Number(toy.dataset.chairSlot)};
+    return {at: /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number)};
+  }
   function saveFoods() {
     try {
       const entries = Array.from(foods.values(), food => food.entry()).filter(Boolean);
       if (bottle) {
-        const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), toy => {
-          if (toy.dataset.chairSlot !== undefined) return {tray: Number(toy.dataset.chairSlot)};
-          return {at: /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number)};
-        });
+        const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), roomPlace);
         const slots = contents.flatMap((item, slot) => item?.dataset.stored === "milk-bottle" ? [slot] : []);
         entries.push({id: "milk-bottle", slots, room});
       }
+      const spoons = Array.from(scene.querySelectorAll("[data-mouth-ball]"))
+        .filter(toy => toy.getAttribute("display") !== "none");
+      if (spoons.length) entries.push({id: "spoon", room: spoons.map(roomPlace)});
       clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(entries));
     } catch {
       // Storage quotas and file-origin restrictions do not affect the current visit.
@@ -481,6 +486,8 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       if (Array.isArray(milk.room)) scene.dispatchEvent(new CustomEvent("babyz-bottles-restore", {detail: milk.room}));
     }
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
+    const spoons = entries.get("spoon")?.room;
+    if (Array.isArray(spoons)) scene.dispatchEvent(new CustomEvent("babyz-spoons-restore", {detail: spoons}));
   }
   restoreFoods();
   doc.addEventListener("babyz-closet-take", event => {

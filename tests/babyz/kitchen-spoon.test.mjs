@@ -190,8 +190,8 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   doc.addEventListener("babyz-closet-refill", () => refills++);
   bindKitchenCloset(doc, clock);
   if (tray) bindMilkBottle(doc);
-  bindKitchenFridge(doc, clock);
   bindSpoon(doc, clock);
+  bindKitchenFridge(doc, clock);
   bindClosetDrops(doc);
   const pointer = (type, [clientX, clientY], target) =>
     ({type, clientX, clientY, target, timeStamp: 0, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
@@ -376,6 +376,70 @@ test("each Spoon keeps its own serving and tray place while the hand shares one 
   k.cancel();
   assert.equal(k.spoon.dataset.chairSlot, "0");
   assert.equal(second.dataset.chairSlot, "1");
+});
+
+test("a reload restores each Spoon on its tray place or the floor, empty and ready to dip", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  let k = kitchen(storage, true, spoonModel(), true);
+  const room = () => k.scene.querySelectorAll("[data-mouth-ball]").filter(toy => toy.getAttribute("display") === null);
+  // Taking the jar from its shelf frees that slot and records its new place on the floor.
+  k.press([5, 5]);
+  k.press([50, 40]);
+  trayPointer(k.jarHit, "pointermove", [110, 185]);
+  trayPointer(k.jarHit, "pointerup", [110, 185], 30);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.move([105, 225]);
+  k.tick();
+  k.move([160, 135]);
+  trayPointer(k.spoonHit, "pointerup", [160, 135], 30);
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.press([425, 40]);
+  const second = k.doc.getElementById(k.scene.dataset.heldToy);
+  trayPointer(second.querySelector("rect"), "pointerup", [350, 110]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")).find(entry => entry.id === "spoon"),
+                   {id: "spoon", room: [{tray: 0}, {at: [350, 231]}]});
+  k = kitchen(storage, true, spoonModel(), true);
+  assert.equal(k.jar.getAttribute("transform"), "translate(100 221)");
+  assert.equal(k.jarFrame(), "resting");
+  assert.deepEqual(room().map(node => node.getAttribute("transform")), ["translate(160 120)", "translate(350 231)"]);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  assert.equal(k.spoon.dataset.food, "");
+  assert.equal(k.pose(), "empty");
+  assert.equal(k.timers.length, 0);
+  trayPointer(k.spoonHit, "pointerdown", [160, 120]);
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  assert.equal(k.jar.dataset.taken, "1");
+  k.cancel();
+  // A cancelled pickup leaves the saved tray place intact. Putting the other Spoon away removes only it.
+  k.press([520, 110]);
+  const hit = room()[1].querySelector("rect");
+  trayPointer(hit, "pointerdown", [350, 231]);
+  trayPointer(hit, "pointermove", [430, 45]);
+  trayPointer(hit, "pointerup", [430, 45], 30);
+  k = kitchen(storage, true, spoonModel(), true);
+  assert.deepEqual(room(), [k.spoon]);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  assert.equal(k.spoon.dataset.food, "");
+  k.press([520, 110]);
+  k.press([425, 40]);
+  assert.equal(room().length, 2);
+  assert.notEqual(k.scene.dataset.heldToy, k.spoon.id);
+});
+
+test("a reload skips invalid Spoon locations and tray places already claimed by a bottle", () => {
+  const kept = [{id: "milk-bottle", slots: [0], room: [{tray: 1}]},
+                {id: "spoon", room: [null, {tray: 1}, {tray: -1}, {at: [0, 0]}, {at: [25, 281]},
+                                     {at: [10.1, 10]}, {tray: 2}, {tray: 2}, {at: [5, 280]}]}];
+  const k = kitchen({getItem: () => JSON.stringify(kept)}, true, null, true);
+  assert.equal(k.doc.getElementById("milk-bottle").dataset.chairSlot, "1");
+  const spoons = k.scene.querySelectorAll("[data-mouth-ball]");
+  assert.deepEqual(spoons.map(node => node.getAttribute("transform")), ["translate(235 130)", "translate(5 280)"]);
+  assert.equal(spoons[0].dataset.chairSlot, "2");
 });
 
 test("the spoon dips into the food on the floor, takes its portions and loses a full spoonful", () => {

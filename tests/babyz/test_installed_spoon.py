@@ -212,6 +212,22 @@ class InstalledSpoonTests(unittest.TestCase):
                 self.assertEqual((store[:6].hex(), struct.unpack_from("<I", store, 6)[0]),
                                  ("c783a43d0000", FOOD_COLORS[toy]))
 
+    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
+        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
+        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
+                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
+        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
+        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
+        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
+        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
+        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
+        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
+        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
+        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
+        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
+
     def test_spoon_module_and_model(self):
         spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
         for rva, expected in SPOON_CODE:
