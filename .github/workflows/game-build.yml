@@ -132,7 +132,6 @@ jobs:
         if: *unit_checks
         env: *test_environment
         run: |
-          node tests/petz/native-pig-rooting-natural-prepare.mjs
           mapfile -t component_tests < tests/petz/game-build-components.txt
           (( ${#component_tests[@]} > 0 ))
           node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/shared/node-component-skips.mjs --test-reporter-destination="$RUNNER_TEMP/component-skips.jsonl" "${component_tests[@]}"

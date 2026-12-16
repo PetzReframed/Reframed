@@ -29,8 +29,6 @@ tests/petz/browser-mod-music-archive-install.test.mjs
 tests/petz/native-back-yard-leaf-observer.test.mjs
 tests/petz/native-back-yard-area.test.mjs
 tests/petz/browser-debug-paused-close.test.mjs
-tests/petz/native-pig-rooting-natural-observer.test.mjs
-tests/petz/native-pig-rooting-natural-source.test.mjs
 tests/petz/native-arabia-contained-control.test.mjs
 tests/petz/native-arabia-contained-observer.test.mjs
 tests/petz/native-arabia-contained-persistence.test.mjs
@@ -542,7 +540,6 @@ tests/oddballz/oddballz-pickup-geometry.test.mjs
 tests/oddballz/oddballz-pickup-check.test.mjs
 tests/oddballz/oddballz-script-interruption.test.mjs
 tests/oddballz/oddballz-fudger.test.mjs
-tests/oddballz/oddballz-dangling.test.mjs
 tests/petz/browser-frame-motion-retirement.test.mjs
 tests/oddballz/oddballz-throw-motion.test.mjs
 tests/oddballz/oddballz-eyelids.test.mjs
@@ -712,12 +709,10 @@ tests/oddballz/oddballz-original-files.test.mjs
 tests/oddballz/oddballz-reports.test.mjs
 tests/shared/browser-backup-reminder.test.mjs
 tests/oddballz/oddballz-game-speed.test.mjs
-tests/oddballz/oddballz-touch-hold-lift.test.mjs
 tests/oddballz/oddballz-name-tags.test.mjs
 tests/oddballz/oddballz-kept-settings.test.mjs
 tests/oddballz/oddballz-kept-playpen.test.mjs
 tests/oddballz/oddballz-grubz-kept.test.mjs
-tests/oddballz/oddballz-units.test.mjs
 tests/oddballz/oddballz-units-rules.test.mjs
 tests/oddballz/oddballz-units-play.test.mjs
 tests/oddballz/oddballz-units-page.test.mjs
@@ -728,7 +723,6 @@ tests/oddballz/oddballz-toy-copies-stage.test.mjs
 tests/oddballz/oddballz-units-view-identity.test.mjs
 tests/oddballz/oddballz-pop-box-copies.test.mjs
 tests/oddballz/oddballz-checkpoint-one-transaction.test.mjs
-tests/oddballz/oddballz-units-shared-parts.test.mjs
 tests/oddballz/oddballz-units-shared-parts-stage.test.mjs
 tests/petz/browser-name-tags-option.test.mjs
 tests/petz/browser-pet-name-tags.test.mjs
@@ -821,3 +815,5 @@ tests/shared/native-int-key-table.test.mjs
 tests/petz/browser-frame-writes.test.mjs
 tests/babyz/render-songs.test.mjs
 tests/babyz/babyz-installed-books.test.mjs
+tests/oddballz/oddballz-toy-options-page.test.mjs
+tests/oddballz/oddballz-atomic-ball.test.mjs

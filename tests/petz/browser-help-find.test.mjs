@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {join} from 'node:path';
 import {helpFindWords,buildHelpWordList,helpWordListCurrent,findHelpTopics} from '../../web/shared/browser-help-find.js';
 const para=(...runs)=>({align:'left',spaceAbove:0,spaceBelow:0,leftIndent:0,rightIndent:0,firstIndent:0,tabs:[],runs});
 const text=t=>({t:'text',text:t,font:0});
@@ -45,7 +46,14 @@ test('Find: all words and topics with nothing typed; words beginning with the ty
 
 // The converted original help (build/resources/petz/help/petz5-help.json from the installation's Petz5.hlp), when imported.
 test('Find over the converted Petz5.hlp: every titled topic is listed, and a word finds the topics whose text has it',async t=>{
- let help;try{help=JSON.parse(await readFile(new URL('../../build/resources/petz/help/petz5-help.json',import.meta.url),'utf8'));}catch{t.skip('help not imported');return;}
+ const directory=process.env.PETZ_ASSETS_DIR;
+ const file=directory?join(directory,'help','petz5-help.json'):new URL('../../build/resources/petz/help/petz5-help.json',import.meta.url);
+ let source;
+ try{source=await readFile(file,'utf8');}catch(error){
+  if(directory||error.code!=='ENOENT')throw error;
+  t.skip('help not imported');return;
+ }
+ const help=JSON.parse(source);
  const list=buildHelpWordList(help),all=findHelpTopics(list,help,'');
  assert.equal(all.topics.length,help.topics.filter(x=>x.title).length);
  const flat=x=>[x.title,...[...x.nonScroll,...x.body].flatMap(p=>p.runs).flatMap(function f(r){return r.t==='text'?[r.text]:r.t==='link'?r.runs.flatMap(f):[];})].join(' ').toLowerCase();

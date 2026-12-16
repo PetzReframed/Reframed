@@ -66,10 +66,10 @@ jobs:
       - name: Compare browser font metrics with Windows GDI
         shell: bash
         env:
-          REQUIRED_NODE_TEST: '^(Windows font: |the packet is Windows-1252:)'
-          REQUIRED_NODE_TEST_COUNT: '5'
+          REQUIRED_NODE_TEST: '.+'
+          REQUIRED_NODE_TEST_NO_SKIPS: '1'
         run: >-
-          node --test --test-name-pattern="$REQUIRED_NODE_TEST"
+          node --test
           --test-reporter=tap --test-reporter-destination=stdout
           --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr
           tests/petz/browser-windows-font-platform.test.mjs
