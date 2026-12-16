@@ -605,6 +605,31 @@ export function nativeIntKeyTable() {
     values() { return values.filter(value => value !== undefined); },
   };
 }
+// A link head repeatedly takes and releases its two neighbours. Keep
+// those holds inline and promote larger holders to the ordinary slot table.
+// Zero cannot be a temporary pointer and marks an unused slot.
+class TemporarySlots {
+  first = -1; second = -1;
+  a = 0; b = 0; table;
+  get size() { return this.table ? this.table.size : Number(!!this.a) + Number(!!this.b); }
+  values() { return this.table ? this.table.values() : [this.a, this.b].filter(Boolean); }
+  replace(slot, token) {
+    if (!this.table) {
+      if (slot === this.first) { const old = this.a; this.a = token; return old; }
+      if (slot === this.second) { const old = this.b; this.b = token; return old; }
+      if (!token) return;
+      if (!this.a) { this.first = slot; this.a = token; return; }
+      if (!this.b) { this.second = slot; this.b = token; return; }
+      this.table = nativeIntKeyTable();
+      this.table.set(this.first, this.a);
+      this.table.set(this.second, this.b);
+    }
+    const old = this.table.get(slot);
+    if (token) this.table.set(slot, token);
+    else if (old !== undefined) this.table.delete(slot);
+    return old;
+  }
+}
 // first: the heap's first synthetic token (createNativeRuntimeMemory's firstToken).
 function releasedTokenSet(next, first) {
   let bits = new Uint8Array(0);
@@ -985,9 +1010,9 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     // the allocation-relative slot. Token creation can run a getter that
     // frees the holder. In that case keep the lifetime check in bytes().
     const slot = owner && owner.fixed && !owner.freed ? at : typedOffset.call(bytes(value)) - typedOffset.call(record.raw) + offset;
-    const tracked = record.temporarySlots?.get(slot);
-    if (tracked !== undefined) { record.temporarySlots.delete(slot); if (tracked === previous) dropTemporary(previous); }
-    if (state) { state.holds++; (record.temporarySlots ??= nativeIntKeyTable()).set(slot, next); }
+    const tracked = (record.temporarySlots ??= new TemporarySlots()).replace(slot, state ? next : 0);
+    if (tracked && tracked === previous) dropTemporary(previous);
+    if (state) state.holds++;
   }
   function pointerWords(value, offset = 0, count) {
     const raw = bytes(value);

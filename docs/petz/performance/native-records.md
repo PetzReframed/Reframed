@@ -74,6 +74,12 @@ The runtime memory side:
   nested writes and a freed holder. In alternating runs of the [Case workload](../../../tests/petz/benchmark-native-case-world-references.mjs)
   with a heap link head and a shared service, the median for 4,000 shelf checks went from 10.59 to 9.09 ms
   and for 4,000 reference cycles from 7.03 to 6.20 ms. These are isolated Node timings.
+- The two temporary pointer slots normally held by a link head stay inline. A third simultaneous
+  slot moves all three holds into the general table. The byte offset still belongs to the whole
+  allocation, so overlapping views release the same slot. A raw overwrite cannot release another
+  slot's temporary. With 24,000 tokens already issued, alternating batches of 19,000 shelf checks
+  took 60.95 versus 57.85 ms and 56.31 versus 48.49 ms in reverse order (medians). Event insertion
+  timings moved in opposite directions. These checks do not establish a whole-game speedup.
 
 **Verification**, on copies of the same tree with only these files reverted:
 
