@@ -133,7 +133,13 @@ def run(browser, server, handlers, origin, runtime, out):
         code = lambda: panel.locator('[data-local-files-status]').get_attribute('data-code')
         button = lambda name: panel.get_by_role('button', name=name, exact=True)
         stored = lambda: [(f['path'], f['version']) for f in page.evaluate(STORED)]
-        folder = lambda key: (panel.locator(f'[data-local-files-folder={key}]').click(), page.wait_for_timeout(150))
+        def folder(key):
+            toggle = panel.locator('[data-file-toggle=folders]')
+            if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+                toggle.click()
+            panel.locator(f'[data-local-files-folder={key}]').click()
+            page.wait_for_timeout(150)
+
         row = lambda file: panel.locator(f'[data-local-files-row="{file}"]')
 
         def choose(file):

@@ -129,8 +129,8 @@ def load_runtime_config(path=ENV_PATH, environ=None):
             'introAlways': boolean('PETZ_INTRO_ALWAYS', 'false'), 'frameInterpolation': interpolation, 'fps': int(fps),
             # Adoptable pigs and bunnies (deliberate deviation), on by default.
             'pigsBunnies': boolean('PETZ_PIGS_BUNNIES', 'true'),
-            'preventOfflineNeglect': boolean('PETZ_PREVENT_OFFLINE_NEGLECT', 'false'),
-            'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'false'), 'maxPets': max_pets, 'maxPetsCap': cap,
+            'preventOfflineNeglect': boolean('PETZ_PREVENT_OFFLINE_NEGLECT', 'true'),
+            'preventPutAwayNeglect': boolean('PETZ_PREVENT_PUT_AWAY_NEGLECT', 'true'), 'maxPets': max_pets, 'maxPetsCap': cap,
             'catsEatFish': boolean('PETZ_CATS_EAT_FISH', 'false'),
             # Petz grow up while game is closed (port addition, deliberate deviation), off by default.
             'growWhileAway': boolean('PETZ_GROW_WHILE_AWAY', 'false'),

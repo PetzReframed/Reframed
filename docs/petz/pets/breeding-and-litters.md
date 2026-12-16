@@ -749,6 +749,8 @@ See [the Music Box in the port](../world/toys-in-the-port.md#the-music-box-in-th
 
 ## Bugs
 
+- [Phone certificates and the heart announcement could be cut off](bugs/port/phone-certificates.md)
+
 - [Manually edited odd eyes lose their pair during inheritance](bugs/original/odd-eyes-lose-their-pair-in-inheritance.md) (original game): Inheritance copies one iris colour to both eyes, so edited odd eyes are not inherited as a pair.
 - [A litter that becomes due in the room goes to an empty Nursery](bugs/original/litter-due-in-a-room-goes-to-an-empty-nursery.md) (original game): A litter that falls due while the mother is out leads to an empty Nursery.
 - [Automatic nesting and put-to-bed searches use an empty candidate list](bugs/original/nesting-and-put-to-bed-search-an-empty-list.md) (original game): The nesting and put-to-bed filters pass an empty candidate list, so automatic searches fail.

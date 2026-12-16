@@ -19,6 +19,18 @@
     {
       "type": "fix",
       "message": "Petz can start again when Desktop was the last room open."
+    },
+    {
+      "type": "add",
+      "message": "Petz are now protected from neglect by default while put away and while the game is closed. You can turn either protection off in Behavior Options. Your saved choices stay the same."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager opens with your files in view on phones. Tap Folders to switch categories or File Actions for more commands."
+    },
+    {
+      "type": "fix",
+      "message": "The Adoption Pledge, Happy Pet Certificate and Certificate of Birth fit on phone screens. The heart with both pets' names stays in view when you turn your phone."
     }
   ]
 }

@@ -32,7 +32,7 @@ switch-guarded pig/bunny path, so with the switch off nothing differs.
 
 | Original | Address | Port with the switch on |
 |---|---|---|
-| Breed files | `DownloadInfo::LoadAll` `4bbb70` scans `\Resource\Dogz\*.dog` (ELoadType 1) when Shell `+278 != 0` and `\Resource\Catz\*.cat` (0) when `+278 != 1` | Also `\Resource\Pigz\*.pig` as dogs after Dogz while the pig is on and `\Resource\Bunnyz\*.bunny` as cats after Catz while the bunny is, under the same mode tests. `Pig.dog` and `Bunny.cat` are mounted there as `Pig.pig` and `Bunny.bunny` (byte copies; the browser file system maps the payload paths) and are no longer in Dogz and Catz, so class ids `0x3fc`/`0x3fd` stay unique. The breed module platform loads the moved paths as the same verified module. Lookups go by ELoadType and class name (`GetClassLoadInfo`), so saved pets, Petz 3/4 import and the shared DOG/CAT animations and sounds are unchanged. The breed sort `4bbdc0` still puts them last, the one that is on before the one that is off. |
+| Breed files | `DownloadInfo::LoadAll` `4bbb70` scans `\Resource\Dogz\*.dog` (ELoadType 1) when Shell `+278 != 0` and `\Resource\Catz\*.cat` (0) when `+278 != 1` | Also `\Resource\Pigz\*.pig` as dogs after Dogz while the pig is on and `\Resource\Bunnyz\*.bunny` as cats after Catz while the bunny is, under the same mode tests. `Pig.dog` and `Bunny.cat` are mounted there as `Pig.pig` and `Bunny.bunny` (byte copies; the browser file system maps the payload paths) and are no longer in Dogz and Catz, so class ids `0x3fc`/`0x3fd` stay unique. The breed module platform loads the moved paths as the same verified module. Class lookups use ELoadType and class name. The Case uses a file path, so the save reader resolves either spelling to the mounted file after checking the header. The breed sort `4bbdc0` still puts them last, the one that is on before the one that is off. |
 | Pick A Pet | `4dddc0`, rows `count − (+278 == 2 ? 2 : 1)` (`4dde41..4dde5a`) | the rows of the animals that are on too, as in Petz 4: only the trailing rows of an animal that is off are left out (`nativePigsBunniesSkip`). |
 | Adopt Now | `4de7a0` sets PetzInfo `+5bbb1` (neutered) for load-info flag `0x8` breeds; Petz 4's `4d9680` does the same (the help's "arrive already neutered") | not set: they arrive able to breed. A saved neutered pig or bunny (including a Petz 4 import) stays neutered; the reverse-spay cheat can undo it. |
 | Mate goal | `GoalMate::Filter` `543020` requires the pet's IsCat or IsDog (Pet `+14`/`+18`) | a pig or bunny also qualifies. |
@@ -718,6 +718,8 @@ as `4bb2e0` leaves it), so they could not be parents even after the
 reverse-spay cheat without new appearance genes.
 
 ## Bugs
+
+- [Imported bunnies and pigs could fail to come out of the Case](bugs/port/imported-breed-path.md)
 
 - [A pig's emotion update stopped the game](bugs/port/pig-emotion-update-stopped-the-game.md) (port): The pig's emotion update had a frame of 0xf4 bytes instead of 0xf8.
 - [A due litter with the Hart still in the room stopped the game](bugs/port/hart-at-the-area-exit-stopped-the-game.md) (port): The Area exit did not treat the Hart like the other plain actors.

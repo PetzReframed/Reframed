@@ -134,10 +134,11 @@ Exact changes to the passes every sprite goes through (reference copies of the f
   made only for an enabled Host.
 - **AfterDraw region retirement** (`native-pet-drawing.js`): reused plain records (`nativePlainHeapRecord`) and one
   DataView per checked byte array.
-- **AdvanceToNextBallState** (`native-frame-reference.js`, `native-actor-storage.js`): the comparison's DWORD
-  eligibility (`nativeHeapRecordDwordRuns`) serves the copy (only the flag byte `+2d48` is written and the retained
-  pointer `+3168` read in between); eligible DWORDs are moved with one typed-array copy (`dwordRuns` excludes partly
-  overlapping ranges).
+- **AdvanceToNextBallState** in [frame reference](../../../web/petz/native-frame-reference.js) compares
+  the animation frame and counter before checking whether the remaining 55 words allow a bulk comparison.
+  The copy checks its own ranges because writing the flag at `+2d48` and reading the retained pointer at
+  `+3168` can change the fields. The [comparison tests](../../../tests/petz/native-ballstate-equal-fast.test.mjs)
+  cover early differences and a counter getter that changes the final word.
 - **World actor drawing** (`native-world-frame-actor-drawing.js`): the state, dirty and region rectangle records are
   reused plain records; bounds, which is passed on to `+74`, is still a fresh projection.
 - **Alpo input** (`native-alpo-update-phases.js`) and **the weather particle update** (`native-weather-update.js`):

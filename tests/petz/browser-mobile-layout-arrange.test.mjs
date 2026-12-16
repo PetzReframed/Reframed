@@ -27,6 +27,33 @@ function fakePage({width=844,height=390,touch=true}={}){
 }
 const layoutOf=p=>createBrowserMobileLayout({page:p.main,viewport:p.viewport,workspace:p.workspace,touchBar:p.touchBar});
 
+test('phone certificates fit without stretching and restore the native sheet and actions',()=>{
+ for(const [id,width,height]of [['164',561,444],['188',549,449],['235',494,406]]){
+  const p=fakePage({width:375,height:640}),element=()=>({style:{},offsetLeft:0,offsetTop:0,querySelector:()=>null,querySelectorAll:()=>[]});
+  const canvas={...element(),width,height},client=element(),ok={...element(),parentElement:client},cancel=element(),caption=element();
+  const overlay={...element(),offsetLeft:36,offsetTop:356};
+  client.querySelector=()=>canvas;client.querySelectorAll=()=>[overlay];
+  const dialog={...element(),dataset:{nativeDialogId:id},querySelector:q=>({
+   '[data-native-control-id="1"]':ok,'[data-native-control-id="2"]':cancel,'.nd-caption':id==='235'?caption:null
+  })[q]};
+  p.workspace.querySelectorAll=q=>q==='[data-native-dialog-id]'?[dialog]:[];
+  const layout=layoutOf(p);
+  try{
+   for(const [w,h]of [[375,640],[844,390],[320,400]]){
+    p.resize(w,h);p.fire();p.frame();
+    const cw=parseFloat(canvas.style.width),ch=parseFloat(canvas.style.height),left=parseFloat(canvas.style.left);
+    assert.ok(cw>0&&cw+left*2<=w&&Math.abs(cw/width-ch/height)<.001);
+    assert.ok(parseFloat(client.style.top)+ch+52<=parseFloat(dialog.style.height)&&parseFloat(dialog.style.height)<=h);
+    assert.ok(Math.abs(parseFloat(overlay.style.left)-left-36*cw/width)<.01);
+    assert.equal(ok.style.height,'44px');
+    if(id==='164')assert.ok(parseFloat(cancel.style.left)>parseFloat(ok.style.left)+parseFloat(ok.style.width));
+   }
+   p.resize(1200,900);p.fire();p.frame();
+   assert.ok(!canvas.style.width&&!canvas.style.height&&!ok.style.height&&!overlay.style.transform);
+  }finally{layout.dispose();}
+ }
+});
+
 function roomPhone(wide=false){
  const p=fakePage({width:390,height:844}),roomView=createBrowserPhoneView(),bounds=[],overrides=[],reports=[],attributes=new Map();
  const scale=()=>Number(/scale\(([^)]+)\)/.exec(p.workspace.style.transform)?.[1]??1);

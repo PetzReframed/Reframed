@@ -5,6 +5,12 @@ import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {PET_PALETTE_LIMITS,PetPaletteError,petPaletteName,readPetPaletteFile,createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
 import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {prepareNativeBallzStorage} from '../../web/petz/native-ballz-storage.js';
+import {createNativeLnzStorage} from '../../web/petz/native-lnz-storage.js';
+import {createNativeBallzLineDrawing} from '../../web/petz/native-ballz-line-drawing.js';
+import {createNativeActorStorage,createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeLnzClothingConstruction,nativeLnzClothingAllocationView} from '../../web/petz/native-lnz-clothing-construction.js';
 import {createNativeBallzDrawing} from '../../web/petz/native-ballz-drawing.js';
 import {makeHexedBreed,recolourBallz,paletteBitmap} from './custom-breed-fixture.mjs';
 import {gameFile,gameFilesAvailable} from './game-files.mjs';
@@ -108,6 +114,92 @@ test('Hex palette choices distinguish saved pets, breed declarations, defaults a
  assert.equal(color(custom),3);
  world.nativeHexForPet=actor=>actor===custom?{...options,petPalette:''}:options;
  assert.deepEqual([stock,custom,toy].map(color),[3,0,0]);
+});
+
+function itemDrawing(){
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
+ const game=new Uint8Array(1024).fill(1),world={...heap.hostServices,global662cd8:game};
+ const items=new Map(),files=new Map(['Blue','Gold'].map((key,i)=>[key,new Uint8Array(1024).fill(i+2)]));
+ const tables=createNativePetPalettes({world,heap,items:()=>items,palette:key=>files.get(key)});
+ const loose=path=>{
+  const raw=world.allocateNativePetConstruction(0x3ca0);
+  raw.set(new TextEncoder().encode(path),0x3896);
+  return createNativeActorStorage(heap,raw,'alpo');
+ };
+ return {tables,world,items,game,loose,heap};
+}
+
+test('loose Ballz toys and garments never read the pet clothing manager when any palette is assigned',()=>{
+ const {tables,world,items,game,loose}=itemDrawing();
+ const tug=loose('Toyz/Tug Toy.toy'),hat=loose('Clothes/Antlers.clo');
+ const model={field150:2,field10c0:1,field184:{field37d0:0}};
+ const color=actor=>tables.around(actor,()=>world.global662cd8[0],model);
+ items.set('toyz/tennis ball.toy','Blue');
+ assert.equal(color(tug),1);
+ items.set('toyz/tug toy.toy','Gold');items.set('clothes/antlers.clo','Blue');
+ assert.equal(color(tug),3);assert.equal(color(hat),2);
+ assert.equal(world.global662cd8,game);
+});
+
+test('the Addballz palette affects only extra balls and their connections on a loose item',()=>{
+ const {tables,world,items,game,loose}=itemDrawing(),tug=loose('Toyz/Tug Toy.toy');
+ const model={field150:2,field10c0:2,field184:{field37d0:2,field37d4:[0,1,0,0,0,-1,0,0,0,0,2,3,0,0,0,-1]}};
+ items.set('toyz/tug toy.toy','Blue');
+ const draw=()=>tables.around(tug,()=>{
+  const parts=tables.parts;
+  return [parts?.balls[0],parts?.balls[2],parts?.lines[0],parts?.lines[1]].map(table=>(table??world.global662cd8)[0]);
+ },model);
+ assert.deepEqual(draw(),[2,2,2,2]);
+ items.set('addballz/toyz/tug toy.toy','Gold');
+ assert.deepEqual(draw(),[2,3,2,3]);
+ items.set('addballz/toyz/tug toy.toy','');
+ assert.deepEqual(draw(),[2,1,2,1]);
+ world.nativeHexOptions={enablePaletteSwaps:false};
+ assert.deepEqual(draw(),[1,1,1,1]);
+ assert.equal(world.global662cd8,game);
+});
+
+test('a flat sweater colors inherited lines while a worn accessory uses its own Addballz choice',()=>{
+ const {tables,world,items,game,heap}=itemDrawing(),alloc=n=>world.allocateNativePetConstruction(n);
+ const api=createNativeLnzClothingConstruction(world),c=nativeLnzClothingAllocationView(alloc(0x218));
+ const model=createNativeLnzStorage(heap,alloc(0x1e274)),ballz=prepareNativeBallzStorage(heap,alloc(0xb220));
+ model.field3218=c;model.field37d0=5;
+ ballz.field150=60;ballz.field10c0=4;ballz.field184=model;ballz.fieldc=ballz;
+ const pet={execution:{field0:{module:{}},field4b64:{field462c:c}}};
+ tables.assign(pet.execution.field0.module,new Uint8Array(1024).fill(7));
+ const flat=api.appendVector(c,0,'flat'),added=api.appendVector(c,12,'added');
+ flat.fieldc8=added.fieldc8=ballz;
+ flat.field8.set(new TextEncoder().encode('Gray Sweater.clo'));
+ added.field8.set(new TextEncoder().encode('Antlers.clo'));
+ for(const index of [18,42])api.appendVector(flat,0xe0,'part').field0=index;
+ added.field10c=2;added.field110=2;added.field120=4;added.field124=1;
+ [[18,42,-1],[1,18,-2],[1,18,-1],[1,2,42],[62,63,42]].forEach(([a,b,color],i)=>model.field37d4.set([a,b,0,0,0,color],i*10));
+ items.set('clothes/gray sweater.clo','Blue');
+ items.set('clothes/antlers.clo','Blue');
+ items.set('addballz/clothes/antlers.clo','Gold');
+ // Draw the first inherited sweater line through the native pen.
+ const record=n=>createNativeHeapRecordViews(heap,alloc(n)).record(0,n);
+ const frame=record(0x550),shell=record(8),points=alloc(60*10);
+ Object.defineProperty(frame,'field544',{value:points});
+ ballz.field10dc=alloc(64*4);
+ points[42*10]=7;
+ for(const index of [18,42])heap.bytes(frame)[0x144+index*2]=3;
+ model.field37d4.set([100,100],3);
+ model.field87d4[18*10]=1;
+ world.nativePetPalettes=tables;
+ world.getShell=()=>shell;
+ world.getNativeBallzLineDrawingStackBytes=n=>new Uint8Array(n);
+ const pens=[];
+ world.drawNativeSurfaceLine4684a0=()=>pens.push(world.global662cd8[0]);
+ tables.around(pet,()=>{
+  const {balls,lines,base}=tables.parts;
+  assert.deepEqual([18,42,61,62,63].map(i=>(balls[i]??base)[0]),[2,2,7,3,3]);
+  assert.deepEqual([0,1,2,3,4].map(i=>(lines[i]??base)[0]),[2,2,7,7,3]);
+  createNativeBallzLineDrawing(world).lines(pet,ballz,{},null,frame,alloc(512),18,{field0:0,field4:0});
+  assert.deepEqual(pens,[2]);
+ },ballz);
+ assert.equal(world.global662cd8,game);
+ assert.equal(tables.parts,null);
 });
 
 test('Hex transparency keeps the underlay at palette index 253 for flat and shifted texture spans',()=>{

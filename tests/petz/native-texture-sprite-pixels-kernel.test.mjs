@@ -96,8 +96,9 @@ function finalByteScene(mode,short,checked,paletteLength=8,repeat=1,alias=false,
  const world={...memory.hostServices},alloc=n=>world.allocateNativePetConstruction(n),width=130*repeat,stride=(width+1)*3;
  const runs=[];for(let i=0;i<130;i++){
   if(mode===2){
-   runs.push(repeat&127);
-   for(let j=0;j<repeat*3;j++)runs.push((i*31+j*23)&255);
+   const count=mutation==='mixed'?[24,2,8,8,8][i%5]:repeat;
+   runs.push(count&127);
+   for(let j=0;j<count*3;j++)runs.push((i*31+j*23)&255);
   }else if(mutation==='transparent-literal'){
    runs.push(repeat&127);
    for(let j=0;j<repeat;j++)runs.push(i===0||i===1&&j<31||i===2&&j===0||j>=4&&j<8||j===9?253:(j*13+i)%253);
@@ -140,6 +141,34 @@ test('authored short BGR sprite runs copy unaligned words and exact byte tails',
   }finally{DataView.prototype.setUint32=write;}
   assert.deepEqual(fast.destination,expected);assert.deepEqual(fast.destination,checked.destination);assert.deepEqual(fast.events,checked.events);
   assert.equal(packed,130*Math.floor(repeat*3/4));
+ }
+});
+test('consecutive BGR runs reuse private views only within the same draw',()=>{
+ for(const mutation of ['mixed','shared-destination'])for(const short of [false,true]){
+  const make=checked=>finalByteScene(2,short,checked,1024,10,false,mutation);
+  const fast=make(false),checked=make(true);
+  const draw=f=>short?assert.throws(()=>f.draw(),/in-bounds/):assert.equal(f.draw(),true);
+  const own=Object.hasOwn;
+  let checks=0;
+  try{
+   Object.hasOwn=(value,key)=>{
+    if(value===fast.destination&&key==='constructor')checks++;
+    return own(value,key);
+   };
+   draw(fast);
+  }finally{Object.hasOwn=own;}
+  draw(checked);
+  assert.deepEqual(fast.destination,checked.destination);
+  assert.deepEqual(fast.events,checked.events);
+  // Each group contains one bulk copy, two pixels, then three short
+  // word copies. The first word copy checks the private destination.
+  if(mutation==='mixed')assert.equal(checks,26);
+  if(!short){
+   fast.sprite.field8[5]^=255;checked.sprite.field8[5]^=255;
+   fast.destination.fill(3);checked.destination.fill(3);
+   draw(fast);draw(checked);
+   assert.deepEqual(fast.destination,checked.destination);
+  }
  }
 });
 test('authored transparent sprite literals defer the palette and preserve embedded holes',()=>{

@@ -55,7 +55,7 @@ function fatalRuntimeFailure(error){
 
 
 const importNativeApplication=()=>import('./browser-native-application.js');
-async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=false,neglectPutAway:protectPutAway=false,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
+async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=true,neglectPutAway:protectPutAway=true,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
@@ -187,7 +187,7 @@ const commands={
  localFilesPetSounds:()=>application.localFiles.petSounds(),
  localFilesPreviewSound:(id,name)=>application.localFiles.previewSound(id,name),
  localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
- localFilesItemPalette:(folder,file,name)=>application.localFiles.itemPalette(folder,file,name),
+ localFilesItemPalette:(folder,file,name,added)=>application.localFiles.itemPalette(folder,file,name,added),
  localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),
  pictureGalleryReferences:()=>application.pictureGallery.references(),

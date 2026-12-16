@@ -54,6 +54,23 @@ function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Ui
  const world={getShell:()=>({flag2b:1}),getNativePetLocomotionStackBytes:n=>new Uint8Array(n).fill(165),invokeNativePetLocomotionStateVirtual:(owner,table,slot,...args)=>{events.push(slot);if(slot===0x318){args[0].field0=args[1]===actor?30:50;args[0].field4=args[1]===actor?40:60;}if(slot===0x4a0)return 1;return 0;}};
  return {heap,actor,s,world,events,api:createNativePetStateLocomotion(world)};
 }
+test('movement reads live bounds across calls and keeps the previous rectangle tied to its original record',()=>{
+ const {api,actor,s,world}=fixture();
+ delete world.invokeNativePetLocomotionStateVirtual;
+ world.global66ab54=null;
+ Object.assign(s,{field140:4,field144:3,field148:20,field14c:25});
+ const target={execution:{field0:s.field0,field140:8,field144:6,field148:21,field14c:18}};
+ const first=api.invoke(target,s.field0,0x28);
+ assert.equal(api.invoke(actor,s.field0,0x370,target),1);
+ target.execution.field140=9;
+ target.execution={...target.execution,field140:20};
+ assert.equal(api.invoke(actor,s.field0,0x370,target),0);
+ const copy=api.invoke(actor,s.field0,0x328,{},target);
+ assert.equal(copy.field0,20);
+ assert.equal(first.field0,9);
+ assert.equal(api.invoke(target,s.field0,0x28).field0,20);
+});
+
 test('state4 entry preserves original byte/DWORD stores and live point publication before early script return',()=>{const f=fixture();f.api.execute(f.actor,1,0);assert.deepEqual(f.events,[0x53c,0x310,0x56c,0x318,0x318,0xe8,0x26c,0x348,0x4a0]);assert.equal(f.s.field3c64,10000);assert.equal(f.s.field3c68,10000);assert.equal(f.s.flag3ea0,1);assert.deepEqual([f.s.field3d98,f.s.field3d9c,f.s.field3d90,f.s.field3d94],[10,20,30,40]);assert.equal(f.heap.stackDiagnostics().frames,0);});
 test('ordinary script continuation increments age',()=>{const f=fixture(),base=f.world.invokeNativePetLocomotionStateVirtual;f.world.invokeNativePetLocomotionStateVirtual=(a,t,s,...args)=>{if(s===0x4a0){args[0].field0=0;return 0;}return base(a,t,s,...args);};f.world.nextRandom=()=>396;f.api.execute(f.actor,1,0);assert.equal(f.s.field3e20,1);assert.equal(f.heap.stackDiagnostics().frames,0);});
 

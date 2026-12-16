@@ -991,7 +991,7 @@ Both apply at once like the goal boxes, and each line has its "?" with what the 
   of the mouse rule, applies immediately and is kept under
   `petz-port.cats-eat-fish`. See [Cats eat fish from bowls](../pets/cats-eat-fish.md).
 - **Prevent neglect while put away** and **Prevent neglect while game is
-  closed** are independent switches, both off by default. They exclude only
+  closed** are independent switches, both on by default. They exclude only
   their corresponding inactive intervals from neglect calculations. They do
   not reset existing care history or pause unrelated aging. See
   [Independent neglect protection](../pets/neglect-and-growing-up.md#independent-neglect-protection).

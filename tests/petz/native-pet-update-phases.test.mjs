@@ -578,6 +578,46 @@ test('shared history memmove preserves untouched tail and live rectangle reads a
  assert.deepEqual(Array.from({length:40},(_,i)=>data.getInt32(i*4,true)),[0,-2,3,4,...Array.from({length:28},(_,i)=>100+i),...Array.from({length:8},(_,i)=>132+i)]);
 });
 
+test('history reloads the destination after clearing the first rectangle', () => {
+  const f = fixture(), heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n).fill(7)});
+  const allocate = heap.hostServices.allocateNativePetConstruction;
+  const first = allocate(16), second = allocate(16);
+  let reads = 0;
+  Object.assign(f.state, {field3ba4: 0, field3ba8: 1});
+  Object.defineProperty(f.state, 'field3ba0', {get() { return ++reads === 1 ? first : second; }});
+  f.world.getPettingSpriteRect = () => ({left: -1, top: 2, right: 3, bottom: 4});
+  f.api.runHistoryPhase();
+  assert.equal(reads, 2);
+  assert.deepEqual([...new Int32Array(first.buffer)], [0, 0, 0, 0]);
+  assert.deepEqual([...new Int32Array(second.buffer)], [-1, 2, 3, 4]);
+});
+
+test('history rechecks heap access and lifetime between live rectangle edges', () => {
+  for (const release of [false, true]) {
+    const f = fixture(), heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n).fill(7)});
+    const raw = heap.hostServices.allocateNativePetConstruction(16), accesses = [];
+    Object.assign(f.state, {field3ba0: raw, field3ba4: 0, field3ba8: 1});
+    f.world.getPettingSpriteRect = () => ({
+      left: -1, top: 2, bottom: 4,
+      get right() {
+        if (release) heap.hostServices.freeNativePetConstruction(raw);
+        else {
+          const bytes = heap.bytes;
+          heap.bytes = (storage, offset, size) => {
+            accesses.push([offset, size]);
+            return bytes(storage, offset, size);
+          };
+        }
+        return 3;
+      },
+    });
+    if (release) assert.throws(() => f.api.runHistoryPhase(), /has not been freed/);
+    else f.api.runHistoryPhase();
+    assert.deepEqual(accesses, release ? [] : [[8, 4], [4, 4], [12, 4]]);
+    assert.deepEqual([...new Int32Array(raw.buffer)], release ? [-1, 0, 0, 0] : [-1, 2, 3, 4]);
+  }
+});
+
 test('short shared history preserves completed writes before the original diagnostic boundary',()=>{
  const f=fixture(),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(32),data=new DataView(raw.buffer);
  for(let i=0;i<8;i++)data.setInt32(i*4,i+10,true);

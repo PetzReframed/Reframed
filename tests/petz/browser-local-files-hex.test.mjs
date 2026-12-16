@@ -33,9 +33,9 @@ test('Toyz and Clothes offer separate persistent palette choices without pets in
  const owner={snapshot:async()=>({pets:[],failed:[],mounted:[],folders,hex:settings.petSnapshot([])}),
   itemPalette:(...args)=>settings.itemApply(...args)};
  const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
- async function choose(id,name,before,after){
+ async function choose(id,name,before,after,control='item-palette'){
   view.folder(id).click();view.openBase();view.row(name).click();
-  const field=view.one('[data-item-palette='+id+']');
+  const field=view.one('[data-'+control+'='+id+']');
   assert.equal(field.value,before);
   field.value=after;field.fire('change');await localFilesIdle(view);
  }
@@ -44,6 +44,12 @@ test('Toyz and Clothes offer separate persistent palette choices without pets in
  await choose('clothes','Hat.clo','','Gold');
  panel.close();available=['Gold'];settings=load();await panel.open();
  assert.deepEqual(settings.petSnapshot([]).items,{'toyz/ball.toy':'Blue','clothes/hat.clo':'Gold'});
+ await choose('toyz','Ball.toy',':same','Gold','addballz-palette');
+ await choose('clothes','Hat.clo',':same','','addballz-palette');
+ panel.close();settings=load();await panel.open();
+ assert.deepEqual(settings.petSnapshot([]).items,{'toyz/ball.toy':'Blue','clothes/hat.clo':'Gold','addballz/toyz/ball.toy':'Gold','addballz/clothes/hat.clo':''});
+ await choose('toyz','Ball.toy','Gold',':same','addballz-palette');
+ await choose('clothes','Hat.clo','',':same','addballz-palette');
  await choose('toyz','Ball.toy','Blue','');
  assert.deepEqual(load().petSnapshot([]).items,{'clothes/hat.clo':'Gold'});
  assert.throws(()=>settings.itemApply('toyz','Hat.clo','Gold'),/Invalid/);

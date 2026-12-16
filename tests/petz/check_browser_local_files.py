@@ -190,6 +190,9 @@ class Game:
         assert self.panel.count() == 0
 
     def folder(self, key, tap=False):
+        toggle = self.panel.locator('[data-file-toggle=folders]')
+        if toggle.is_visible() and toggle.get_attribute('aria-expanded') == 'false':
+            (toggle.tap if tap else toggle.click)()
         target = self.panel.locator(f'[data-local-files-folder={key}]')
         (target.tap if tap else target.click)()
         self.page.wait_for_timeout(150)
@@ -1077,6 +1080,10 @@ def run(browser, origin, runtime, out, fixtures, served):
             page.set_viewport_size({'width': size[0], 'height': size[1]})
             page.wait_for_timeout(800)
             other.open(tap=True)
+            visible = panel.locator('[data-local-files-list]').evaluate(
+                "(list) => list.closest('[role=dialog] > .nd-scroll').getBoundingClientRect().bottom - list.getBoundingClientRect().top"
+            )
+            assert visible >= 44, (name, visible)
             other.folder('songz', tap=True)
             other.row('Rainy Day.wav').tap()
             page.wait_for_timeout(600)
@@ -1102,9 +1109,11 @@ def run(browser, origin, runtime, out, fixtures, served):
             other.folder('songz', tap=True)
             other.row('Rainy Day.wav').tap()
             page.wait_for_timeout(600)
-            assert other.button('Delete').is_enabled() and other.row('Rainy Day.wav').get_attribute('aria-selected') == 'true'
+            assert other.row('Rainy Day.wav').get_attribute('aria-selected') == 'true'
             seen = page.evaluate("()=>{const l=document.querySelector('[data-browser-options=local-files] [data-local-files-list]'),r=l.querySelector('[aria-selected=true]').getBoundingClientRect(),h=l.querySelector('[data-local-files-header]').getBoundingClientRect(),b=l.getBoundingClientRect();return{top:r.top,bottom:r.bottom,from:h.bottom,to:b.bottom};}")
             assert seen['top'] >= seen['from'] - 1 and seen['bottom'] <= seen['to'] + 1, ('the chosen row is in view in its list', seen)
+            panel.locator('[data-file-toggle=actions]').tap()
+            assert other.button('Delete').is_enabled()
             other.button('Rename').tap()
             page.wait_for_timeout(500)
             field = page.evaluate("()=>{const i=document.querySelector('[data-browser-options=local-files] [data-local-files-rename] input'),b=i.getBoundingClientRect();return{height:b.height,left:b.left,right:b.right,top:b.top,bottom:b.bottom,shown:i.offsetParent!==null,focused:document.activeElement===i};}")

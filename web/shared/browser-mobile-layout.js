@@ -185,20 +185,32 @@ function namingDialog(dialog,width,height,menuRow,scale,style,scroll){
  const bw=(inner-8)/2;for(const [i,id]of [1,2].entries())style(control(id),{left:(8+i*(bw+8))+'px',top:y+'px',width:bw+'px',height:'44px',fontSize:'16px'});
  style(dialog,{height:Math.min(y+64,phonePanelHeight(height))+'px'});restoreFocusedScroll(client,scroll);return true;
 }
-// The pledge is painted by native GDI, including its hidden text controls.
-// Enlarge the existing paint surface without changing bitmap or logical rects.
-// Fixed descendants use the transformed dialog as their containing block,
-// leaving the original native buttons reachable outside the scroll viewport.
-function pledgeDialog(dialog,width,height,menuRow,scale,style,scroll){
- if(dialog.dataset.nativeDialogId!=='164')return false;
- const accept=dialog.querySelector('[data-native-control-id="1"]'),cancel=dialog.querySelector('[data-native-control-id="2"]'),client=accept?.parentElement,canvas=client?.querySelector(':scope > canvas');
- if(!accept||!cancel||!canvas)return false;
- const panelWidth=phonePanelWidth(width),panelHeight=Math.min(canvas.height*1.5+84,Math.max(120,height-2*PHONE_PANEL_MARGIN)),buttonWidth=(panelWidth-32)/2;
- style(dialog,{width:panelWidth+'px',height:panelHeight+'px',fontSize:'16px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+8)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
- style(client,{left:'6px',right:'6px',top:'6px',bottom:'64px',overflow:'auto',touchAction:'pan-x pan-y pinch-zoom',overscrollBehavior:'contain'});
- style(canvas,{left:'0',top:'0',width:canvas.width*1.5+'px',height:canvas.height*1.5+'px'});
- for(const [i,button]of [accept,cancel].entries())style(button,{position:'fixed',left:(12+i*(buttonWidth+8))+'px',top:'auto',bottom:'8px',width:buttonWidth+'px',height:'44px',fontSize:'16px',zIndex:'1'});
- client.scrollLeft=scroll?.left??0;client.scrollTop=scroll?.top??0;return true;
+// GDI paints the certificate and its text together. Fit the whole sheet above
+// a touch-sized footer. The birth form's edits and the Happy Pet frame use
+// the same origin and scale as the painting, leaving native coordinates intact.
+function certificateDialog(dialog,width,height,menuRow,scale,style){
+ const id=dialog.dataset.nativeDialogId;
+ if(!['164','188','235'].includes(id))return false;
+ const ok=dialog.querySelector('[data-native-control-id="1"]'),client=ok?.parentElement,canvas=client?.querySelector(':scope > canvas');
+ const buttons=id==='164'?[ok,dialog.querySelector('[data-native-control-id="2"]')]:[ok];
+ if(!canvas?.width||!canvas.height||buttons.some(b=>!b))return false;
+ const caption=dialog.querySelector('.nd-caption'),top=caption?52:6,footer=56;
+ const panelWidth=phonePanelWidth(width),inner=panelWidth-12;
+ const fit=Math.min(inner/canvas.width,Math.max(1,phonePanelHeight(height)-top-footer)/canvas.height);
+ const sheet=canvas.height*fit,left=(inner-canvas.width*fit)/2,panelHeight=Math.ceil(top+sheet+footer);
+ style(dialog,{width:panelWidth+'px',height:panelHeight+'px',transformOrigin:'0 0',transform:`translate(${(width-panelWidth)/2/scale-dialog.offsetLeft}px,${(menuRow+PHONE_PANEL_MARGIN)/scale+BROWSER_GAME_TOP-dialog.offsetTop}px) scale(${1/scale})`});
+ if(caption){
+  style(caption,{height:'46px',lineHeight:'46px',fontSize:'16px',paddingRight:'48px'});
+  const close=caption.querySelector('.nd-close');if(close)style(close,{width:'44px',height:'44px',backgroundPosition:'center'});
+ }
+ style(client,{left:'6px',right:'6px',top:top+'px',bottom:'0',overflow:'clip'});
+ style(canvas,{left:left+'px',top:'0',width:canvas.width*fit+'px',height:sheet+'px',maxWidth:'none',maxHeight:'none'});
+ for(const item of client.querySelectorAll('input,[data-native-control-id="1321"]')){
+  style(item,{left:(left+item.offsetLeft*fit)+'px',top:item.offsetTop*fit+'px',transformOrigin:'0 0',transform:`scale(${fit})`});
+ }
+ const buttonWidth=(inner-12-8*(buttons.length-1))/buttons.length;
+ for(const [i,button]of buttons.entries())style(button,{left:(6+i*(buttonWidth+8))+'px',top:'auto',bottom:'8px',width:buttonWidth+'px',height:'44px',fontSize:'16px',zIndex:'1'});
+ return true;
 }
 // touchBar ({element, capable()}; optional) is the page's touch bar, the viewport's next sibling. On a wide
 // page it stays in the flow below the game. In the fitted layout it is below the game, or beside it in a
@@ -507,7 +519,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
    state={desktop:true,roomMenuHidden,mobile:false,scale,width:BROWSER_GAME_AREA.width*scale,height:shownHeight*scale};return state;
   }
-  const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="164"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
+  const dialogScroll=new Map();for(const dialog of workspace.querySelectorAll('[data-native-dialog-id="128"],[data-native-dialog-id="183"],[data-native-dialog-id="160"],[data-native-dialog-id="163"],[data-native-dialog-id="2006"],[data-native-dialog-id="2007"],[data-native-dialog-id="2000"]')){const client=dialog.querySelector('[data-native-control-id="1184"],[data-native-control-id="1102"],[data-native-control-id="10002"],[data-native-control-id="1"]')?.parentElement;if(client)dialogScroll.set(dialog,{top:client.scrollTop,left:client.scrollLeft,focused:doc.activeElement});}
   // A browser panel's lists keep their place too: restore() gives their rows the desktop height for a moment, and the
   // layout read before they are restyled would clamp a scroll made at the phone height (Local Files' lists).
   const panelScroll=[...workspace.querySelectorAll('[data-browser-options] .nd-scroll,[data-browser-options] [role=listbox]')].filter(e=>e.scrollTop>0).map(e=>[e,e.scrollTop]);
@@ -597,7 +609,7 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
    if(generalOptions(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
    if(petProfile(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
    if(namingDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
-   if(pledgeDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
+   if(certificateDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style))continue;
    if(introPage(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style,dialogScroll.get(dialog)))continue;
    if(photoDialog(dialog,roomWidth,frameHeight,dialogMenuRow,fit.scale,style))continue;
    const target=browserMobileDialogFit(dialog.offsetWidth,dialog.offsetHeight,fit.width,frameHeight);

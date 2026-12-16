@@ -62,6 +62,18 @@ test('the window lists the folders and the chosen folder’s rows, and offers on
  v.one('[aria-label="dialog.closeWindow"]').click();assert.equal(g.panel.isOpen,false);assert.equal(v.overlay(),null);assert.ok(g.calls.includes('close'));
 });
 
+test('compact File Manager closes the other drawer and returns to files after a folder choice or command',async()=>{
+ const g=game({rows:ROWS()}),v=g.view;await g.panel.open();
+ const folders=v.one('[data-file-toggle=folders]'),actions=v.one('[data-file-toggle=actions]');
+ const expanded=()=>[folders,actions].map(b=>b.getAttribute('aria-expanded'));
+ assert.deepEqual(expanded(),['false','false']);
+ actions.click();assert.deepEqual(expanded(),['false','true']);
+ folders.click();assert.deepEqual(expanded(),['true','false']);
+ v.folder('other').click();assert.deepEqual(expanded(),['false','false']);
+ v.row('c.txt').click();actions.click();v.button('localFiles.action.rename').click();
+ assert.ok(v.renameBox());assert.deepEqual(expanded(),['false','false']);g.panel.close();
+});
+
 test('a game’s own control stands at the toolbar’s right end, opposite the four buttons; without one the toolbar has only them',async()=>{
  const plain=game({rows:ROWS()});await plain.panel.open();
  assert.deepEqual(plain.view.one('[data-local-files-toolbar]').children.map(node=>node.tagName),['BUTTON','BUTTON','BUTTON','BUTTON','INPUT']);assert.equal(plain.view.all('select').length,0);
@@ -297,7 +309,7 @@ test('the keys move through both lists, a row without a file says why nothing ca
  key(g.doc.activeElement,'ArrowDown');assert.equal(v.folder('other').getAttribute('aria-selected'),'true');assert.deepEqual(v.names(),['d.txt']);assert.equal(g.doc.activeElement,v.folder('other'));
  // Tab from the last control goes to the first, and back (the caption's X is not a Tab stop, as in Windows).
  const tabbable=v.all('button,input,select,textarea,[tabindex="0"]').filter(x=>!x.disabled&&!x.hidden&&x.tabIndex!==-1&&x.offsetParent!==null&&x.style.visibility!=='hidden');
- const first=v.button('localFiles.explorer.back'),last=tabbable.at(-1);assert.equal(tabbable[0],first);
+ const first=v.button('localFiles.explorer.back'),last=tabbable.at(-1);assert.ok(tabbable[0]===first,'Back is the first desktop tab stop');
  last.focus();assert.equal(key(last,'Tab').defaultPrevented,true);assert.equal(g.doc.activeElement,first);
  assert.equal(key(first,'Tab',{shiftKey:true}).defaultPrevented,true);assert.equal(g.doc.activeElement,last);
 });
