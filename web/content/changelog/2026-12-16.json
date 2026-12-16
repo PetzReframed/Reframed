@@ -11,6 +11,10 @@
     {
       "type": "add",
       "message": "In File Manager, choose a separate Addballz palette for a toy or garment, keep the original colors on its extra balls, or match the rest of the item."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager accepts custom pet sound lists from Resource folders, fixes mixed slashes during playback and includes WAVs from the sounds subfolder. Lists can be up to 512 KB. Invalid paths now show the line to check."
     }
   ]
 }

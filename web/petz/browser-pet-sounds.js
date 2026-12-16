@@ -42,15 +42,35 @@ function decodeRecording(format,data){
 // (one byte), its PCM file size (four bytes), the filename and the cleaned WAV.
 // PZS2 adds a length-prefixed list before the clips. Its first two lines
 // identify the set and list file, followed by the native action list.
-const magic=0x31535a50,listed=0x32535a50,listLimit=128*1024;
+const magic=0x31535a50,listed=0x32535a50,listLimit=512*1024,prefixLimit=80+1+87+1;
+// Hexed pets can name the same voice under Resource\Dogz or ptzfiles\dog
+// (and similarly for cats). Keep the species in the key, even for equal set names.
+function soundPath(value){
+ return value.replaceAll('/','\\').replace(/^\\?/,'\\').toLowerCase()
+  .replace(/^\\resource\\(cat|dog)z(?=\\|$)/,'\\ptzfiles\\$1');
+}
 function soundList(data){
- const [folder,name,header,...rows]=new TextDecoder().decode(data).replace(/\r\n?/g,'\n').trimEnd().replace(/\0$/,'').trimEnd().split('\n').map(line=>line.trimEnd());
- const root=header?.match(/^\uFEFF?Sounds root path\s*=\s*(ptzfiles\\(?:cat|dog))$/i)?.[1];
- const part=value=>/^[\w +()'.\-]+$/.test(value)&&!/[. ]$/.test(value);
- if(!root||folder.length>80||!part(folder)||!name||name.length>87||!part(name)||!/snd\.txt$/i.test(name)||
-    !rows.length||rows.length>limits.clips||rows.some(row=>row.length>180||!/\.wav$/i.test(row)||!row.split('\\').every(part)))throw new LocalFileError('sound-list');
- const body=data.subarray(data.indexOf(10,data.indexOf(10)+1)+1);
- return {name,body,rows,path:('\\'+root+'\\'+folder+'\\'+name).toLowerCase(),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
+ const first=data.indexOf(10),second=data.indexOf(10,first+1);
+ const part=value=>/^[\x20-\x7e]+$/.test(value)&&!/[\\/:*?"<>|]|[. ]$/.test(value);
+ if(first<1||second<=first+1||second>=prefixLimit)throw new LocalFileError('sound-list-name');
+ const decoder=new TextDecoder();
+ const folder=decoder.decode(data.subarray(0,first)),name=decoder.decode(data.subarray(first+1,second));
+ if(folder.length>80||!part(folder)||name.length>87||!part(name)||!/snd\.txt$/i.test(name))throw new LocalFileError('sound-list-name');
+ // Only canonicalize the playback copy. The preview and backup keep the source.
+ const body=data.subarray(second+1);
+ if(body.length>listLimit)throw new LocalFileError('sound-list-size');
+ const [header,...rows]=decoder.decode(body).replace(/\r\n?/g,'\n').trimEnd().replace(/\0$/,'').trimEnd().split('\n',limits.clips+2);
+ const source=header.trim().match(/^Sounds root path\s*=\s*(.+)$/i)?.[1];
+ const match=source&&soundPath(source).match(/^\\(ptzfiles\\(?:cat|dog))(?:\\([^\\]+))?\\?$/);
+ if(!match||(match[2]&&!part(match[2])))throw new LocalFileError('sound-list-root');
+ const root=match[1];
+ if(!rows.length||rows.length>limits.clips)throw new LocalFileError('sound-list-count');
+ for(let i=0;i<rows.length;i++){
+  const row=rows[i].trim().replaceAll('/','\\').replace(/^\.\\/,'');
+  if(row.length>180||!/\.wav$/i.test(row)||!row.split('\\').every(part))throw new LocalFileError('sound-list',i+2);
+  rows[i]=row;
+ }
+ return {name,body,rows,path:soundPath(root+'\\'+folder+'\\'+name),bytes:new TextEncoder().encode('Sounds root path='+root+'\n'+rows.join('\n')+'\n\0')};
 }
 export async function prepareBrowserPetSoundFolder(name,files){
  if(!name||/[\\/]/.test(name))throw new LocalFileError('name');
@@ -61,10 +81,11 @@ export async function prepareBrowserPetSoundFolder(name,files){
  for(const file of files){
   try{
    if(/snd\.txt$/i.test(file.name)){
-    if(list||file.size>listLimit)throw new LocalFileError('sound-list');
+    if(list)throw new LocalFileError('sound-list-duplicate');
+    if(file.size>listLimit)throw new LocalFileError('sound-list-size');
     const prefix=new TextEncoder().encode(folder+'\n'+file.name+'\n');
     const body=new Uint8Array(await file.arrayBuffer());
-    if(prefix.length+body.length>listLimit)throw new LocalFileError('sound-list');
+    if(body.length>listLimit)throw new LocalFileError('sound-list-size');
     list=new Uint8Array(prefix.length+body.length);list.set(prefix);list.set(body,prefix.length);
     soundList(list);
     size+=4+list.length;
@@ -111,7 +132,7 @@ export function readBrowserPetSoundFolder(bytes){
  if(version===listed){
   if(bytes.length<12)invalid();
   const size=view.getUint32(at,true);at+=4;
-  if(size>listLimit||at+size>bytes.length)invalid();
+  if(size>listLimit+prefixLimit||at+size>bytes.length)invalid();
   clips.list=soundList(bytes.subarray(at,at+size));at+=size;
  }
  for(let i=0;i<count;i++){
@@ -233,7 +254,7 @@ export function createBrowserPetSounds({folders=[],stock=[],pets={},breeds={}}={
  function lookup(name){
   if(!lists.size||!name)return;
   if(name instanceof Uint8Array)name=String.fromCharCode(...name.subarray(0,260));
-  return lists.get(String(name).split('\0',1)[0].toLowerCase());
+  return lists.get(soundPath(String(name).split('\0',1)[0]));
  }
  function resolve(actor,path,row){
   // Shared playback can come from a room object with no pet fields.
