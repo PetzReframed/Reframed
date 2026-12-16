@@ -3039,6 +3039,32 @@ p95 updates. Of 114 updates, 97 exceeded 50 ms. The page presented all
 113 frames published in the measurement window. The timing experiment
 used a reduced import graph and does not establish a gain in the release.
 
+A follow-up kept each pet's input buffer and layout on its assigned worker.
+The worker reused its byte views and wrote the result into shared storage.
+In a pixel comparison, all 486 accepted draws out of 530 matched, including
+the first result for every pet. The ordinary path handled ten cold draws,
+18 with possible whisker jitter and 16 late results.
+
+In a separate timing sample, 731 of 830 draws with paired timing records
+used worker results. Of 70 late results, 65 were for the last pet submitted.
+The workers never held up a draw waiting for a result. Times below are
+milliseconds. Worker time overlaps the game update.
+
+| Stage | Median | p95 |
+| --- | ---: | ---: |
+| Worker drawing per pet | 6.01 | 9.56 |
+| Handoff and queue per pet | 0.50 | 7.05 |
+| Frame publication per update | 16.5 | 25.7 |
+| Rest of the update | 44.2 | 77.1 |
+
+Capture and submission cost 2.55 ms per update at the median, result checks
+2.35 ms and installation 0.62 ms. The combined median was 5.47 ms. The run
+reached 13.94 TPS with a median update of 61.6 ms and p95 of 101.3 ms.
+Of 92 updates, 79 exceeded 50 ms. The game published 91 frames and
+presented 90, with no skips reported. The game still needs faster work
+outside publication and a smaller cost for late draws. The experiment
+remains outside the release.
+
 ## Footprint and BallState trials
 
 Deferring the blend array for built-in footprints cut thread time for 576

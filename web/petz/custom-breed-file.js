@@ -282,7 +282,7 @@ function startupPacket(fileName,bytes,stockPackets,{species,module,parent,own},s
   const [index,name]=pending.shift(),identity=index+':'+name;if(visited.has(identity))continue;visited.add(identity);
   let inventory;
   if(index===0){const resource=own.get('LNZ:'+name);inventory=inventories.get(resource);if(inventory.adult)adults.push(resource.name);add(0,rowOf(resource));}
-  else{const row=shared[index].get('LNZ:'+name);try{inventory=nativeLnzInventory(row.encoded instanceof Uint8Array?row.encoded:Uint8Array.from(atob(row.encoded),c=>c.charCodeAt(0)));}catch{refuse('game','shared definition');}add(index,row);}
+  else{const row=shared[index].get('LNZ:'+name);try{const bytes=row.encoded;inventory=nativeLnzInventory(bytes instanceof Uint8Array?bytes:Uint8Array.from(atob(bytes),c=>c.charCodeAt(0)));}catch{refuse('game','shared definition');}add(index,row);}
   for(const [section,target]of inventory.references){
    const owner=[0,1,2].find(candidate=>lnzAt(candidate,target));if(owner===undefined)refuse('lnz-missing',target);
    pending.push([owner,target]);if(section==='[Default Linez File]')defaults.set(identity,owner+':'+target);
