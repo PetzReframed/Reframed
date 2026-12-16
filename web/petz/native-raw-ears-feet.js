@@ -1,4 +1,4 @@
-import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone verified bodies [entry,end), including RET:
@@ -145,7 +145,7 @@ export function createNativeRawEarsFeet(actor, world) {
     const pairs = feet ? FEET_PAIRS[species] : EAR_PAIRS[species];
     for (let index = start; index < end; index++) {
       integer(effective, "signed percent");
-      const offset = integer(item(header.fieldc66, index, "fieldc66"), "unsigned frame offset", 0, 0xffffffff);
+      const offset = integer(nativeRawFrameOffsetReader(header, item)(index), "unsigned frame offset", 0, 0xffffffff);
       const frame = object(call("getRawFramePointer", locked, offset), "frame");
       for (let pair = 0; pair < pairs.length; pair++) {
         const [anchor, target] = pairs[pair];

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeRawFrameCache} from '../../web/petz/native-raw-frame-cache.js';
-import {nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
+import {nativeRawFrameOffsetReader,nativeRawFrameStorageData} from '../../web/petz/native-raw-frame-storage.js';
 import {createNativeRawFrameHost,createNativeRawFrameGroups,nativeRawFrameDirectoryHeader,nativeRawFrameGroupHeader,nativeRawFrameGroupPointer,NATIVE_RAW_FRAME_GROUP_VTABLE} from '../../web/petz/native-raw-frame-groups.js';
 
 function fixture(){
@@ -58,6 +58,55 @@ test('real XLoad copies BDT resource bytes and releases its source lease before 
   assert.equal(new DataView(locked.buffer,locked.byteOffset).getInt16(98,true),-77);
   assert.equal(data.getInt16(98,true),123,'source resource remains untouched');
   f.api.unlock(group);f.api.destroy(group);assert.equal(f.heap.diagnostics().allocatedBytes,0);
+});
+
+test('opening a packed BHD does not construct an accessor for every animation frame',()=>{
+  const f=fixture(),backing=f.heap.hostServices.allocateNativePetConstruction(0xc66+1025*4);
+  const define=Object.defineProperty;
+  let offsets=0;
+  try{
+    Object.defineProperty=(object,key,descriptor)=>{
+      if(Array.isArray(object)&&object.length===1025)offsets++;
+      return define(object,key,descriptor);
+    };
+    nativeRawFrameDirectoryHeader(backing);
+  }finally{
+    Object.defineProperty=define;
+    f.heap.hostServices.freeNativePetConstruction(backing);
+  }
+  assert.equal(offsets,0);
+});
+
+test('a captured BHD table keeps its bytes across replacements and reads new array entries',()=>{
+  const f=fixture(),backing=f.heap.hostServices.allocateNativePetConstruction(0xc66+11);
+  const bytes=new DataView(backing.buffer,backing.byteOffset,backing.byteLength);
+  const header=nativeRawFrameDirectoryHeader(backing);
+  const item=(values,index,name)=>{
+    assert.equal(name,'fieldc66');
+    if(!Number.isInteger(index)||index<0||index>=values.length)throw Error('outside table');
+    return values[index];
+  };
+  const offsetAt=nativeRawFrameOffsetReader(header,item);
+  bytes.setUint32(0xc6a,0xfedcba98,true);
+  assert.equal(offsetAt(1),0xfedcba98);
+  assert.throws(()=>offsetAt(2),/outside table/);
+  const table=header.fieldc66;
+  assert.equal(table,header.fieldc66);
+  assert.equal(table.length,2);
+  table[1]=33;
+  table.push(44);
+  header.fieldc66=new Uint32Array([55,66]);
+  assert.equal(offsetAt(1),33);
+  assert.equal(offsetAt(2),44);
+  assert.equal(nativeRawFrameOffsetReader(header,item)(1),66);
+  const second=nativeRawFrameDirectoryHeader(backing);
+  let gets=0;
+  Object.defineProperty(second,'fieldc66',{get(){gets++;return [77];}});
+  const read=nativeRawFrameOffsetReader(second,item);
+  assert.equal(read(0),77);
+  assert.equal(read(0),77);
+  assert.equal(gets,1);
+  f.heap.hostServices.freeNativePetConstruction(backing);
 });
 
 test('packed BHD cache pointers and frame offsets alias the original shared allocation',()=>{

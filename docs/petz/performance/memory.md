@@ -140,6 +140,24 @@ range would run out after about 124 hours of continuous play; the released-token
 hour. What the numbering means for exact changes is in
 [pointer token numbering](native-records.md#pointer-token-numbering).
 
+### Animation directory offsets
+
+The [packed BHD directory](../../../web/petz/native-raw-frame-groups.js) contains a
+little-endian DWORD per frame at byte offset 0xc66. The
+[offset reader](../../../web/petz/native-raw-frame-storage.js) reads the unaligned
+values from the locked bytes. Asking for the offset array still creates the
+writable aliases. Replacement arrays and other frame hosts follow the ordinary
+indexed path. Face and head modifications capture one table before the loop,
+so replacing it midway affects the next operation.
+
+For ten directories of 16,040 frames each, retained heap in Node fell from
+36.6 to 2.2 MiB. In Edge with the same generated Family Room household,
+the application worker's JavaScript heap after collection and before settling
+went from 131.2 to 126.6–127.1 MiB with two pets and from 254.1 to
+236.7–237.0 MiB with ten. These compare one original run with two runs
+using direct reads. Directory setup occurs on first lock. This comparison
+does not establish a steady tick rate improvement.
+
 ### Cached frame tables
 
 The [group cache](../../../web/petz/native-raw-frame-groups.js) retains one view per visited frame

@@ -6,7 +6,7 @@ import { createNativeMemoryLoading } from './native-memory-loading.js';
 import { createNativeMemoryDestruction } from './native-memory-destruction.js';
 import { createNativeHeapRecordViews, createNativeRawFrameLink } from './native-actor-storage.js';
 import { nativeRuntimeMemoryFor, nativeRuntimeAttachments } from '../shared/native-runtime-memory.js';
-import { createCachedRawFrameStorage, createNativeRawFrameStorage } from './native-raw-frame-storage.js';
+import { createCachedRawFrameStorage, createNativeRawFrameStorage, installNativeRawFrameOffsets } from './native-raw-frame-storage.js';
 
 export const NATIVE_RAW_FRAME_GROUP_VTABLE = 0x5a94b4;
 const LINK_TABLE = 0x5a94c4;
@@ -177,8 +177,9 @@ export function nativeRawFrameDirectoryHeader(backing) {
   const groups=new Array(500);
   for(let i=0;i<500;i++)Object.defineProperty(groups,i,{enumerable:true,
     get:()=>heap.resolvePointer(data.getUint32(0x496+i*4,true)),set:value=>data.setUint32(0x496+i*4,heap.token(value),true)});
-  return {backing,fieldae:cells(0xae,500,2),field496:groups,
-    fieldc66:cells(0xc66,Math.floor((backing.length-0xc66)/4),4)};
+  const header={backing,fieldae:cells(0xae,500,2),field496:groups};
+  installNativeRawFrameOffsets(header,data,cells);
+  return header;
 }
 
 
