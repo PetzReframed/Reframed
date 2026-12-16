@@ -187,6 +187,16 @@ class HousePageTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        # A room's text says what the player can do there. The line on how a room's own page was prepared, which
+        # names the window layout, stays on that page.
+        self.assertNotIn("window layout", html)
+        for room, hidden in (("Playroom", ""), ("Kitchen", " hidden"), ("Attic", " hidden")):
+            self.assertIn(f'<section class="house-room" data-room="{room}"{hidden}><p>Press the baby near the neck',
+                          html)
+        # The pose view, a tool that steps through the baby's frames, stays closed below the rooms.
+        self.assertIn("<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>"
+                      '<section id="pose">', html)
+        self.assertLess(html.index('data-room="Back Yard"'), html.index('<details id="baby-pose-view">'))
         # No id twice: the Nursery's resting Milk Bottle gives the Kitchen's carried one its id.
         ids = Counter(attrs["id"] for _, attrs in page.having("id"))
         self.assertEqual([name for name, count in ids.items() if count > 1], [])

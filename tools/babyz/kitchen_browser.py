@@ -136,9 +136,10 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",
                              script_sounds=script_sounds(pose_view))
-    instructions = (f"The Kitchen after its first fill in the {'larger' if larger else 'smaller'} window layout, "
-                    "with its doors shut and one high chair. "
-                    "Press the baby near the neck and drag to carry it. Release to let go." +
+    # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
+    prepared = (f"The Kitchen after its first fill in the {'larger' if larger else 'smaller'} window layout, "
+                "with its doors shut and one high chair. ")
+    instructions = ("Press the baby near the neck and drag to carry it. Release to let go." +
                     (INSTRUCTIONS if feeding else "") + FRIDGE_INSTRUCTIONS + (SPOON_INSTRUCTIONS if closet else "") +
                     (SPONGE_INSTRUCTIONS if "Sponge" in carried else "") +
                     (RAG_INSTRUCTIONS if "Rag" in carried else "") +
@@ -156,7 +157,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, below=below, data=toy_data,
                                          lines=toy_lines, scripts=scripts), pose_view, held_sounds))
         return
-    main = f"""<main><h1>Kitchen</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel("Kitchen", save)}
+    main = f"""<main><h1>Kitchen</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{prepared}{instructions}</p>{storage_panel("Kitchen", save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{below}{pose_view}</main>"""
     tail = f"""{toy_data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
 <script>

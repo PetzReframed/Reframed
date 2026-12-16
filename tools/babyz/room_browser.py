@@ -201,8 +201,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
                              script_sounds=script_sounds(pose_view))
-    instructions = (f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window "
-                    "layout. Press the baby near the neck and drag to carry it. Release to let go.")
+    # How this page prepared the room. The house page, whose rooms are the game's, leaves it out.
+    prepared = f"The {room} as its first visit leaves it, in the {'larger' if larger else 'smaller'} window layout. "
+    instructions = "Press the baby near the neck and drag to carry it. Release to let go."
     if carried:
         # The hand takes the Floor Piano only by its top and the Drum only by its lower part, and a press on the
         # piano's keys plays them and one on the drum's top beats it (babyz/toys.md#the-floor-piano,
@@ -273,7 +274,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts), pose_view, held_sounds))
         return
-    main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{instructions}</p>{storage_panel(room, save)}
+    main = f"""<main><h1>{room}</h1>{portrait_image}{f'<p>Baby: {escape(baby_name)}</p>' if baby_name else ''}<p>{prepared}{instructions}</p>{storage_panel(room, save)}
 {scene}<output id="baby-touch" aria-live="polite"></output>{pose_view}</main>"""
     tail = f"""{toy_data}<script type="application/json" id="held-audio" data-diaper-status="0">{json.dumps(held_sounds)}</script>
 <script>

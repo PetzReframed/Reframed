@@ -528,6 +528,9 @@ class InstalledTravelTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags
                     if tag == "section" and attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != FIRST_ROOM) for room, *_ in HOUSE_BUTTONS])
+        # No room repeats the line of its own page on how that page was prepared, and the pose view stays closed.
+        self.assertNotIn("window layout", html)
+        self.assertEqual(html.count('<details id="baby-pose-view"><summary>'), 1)
         controls = page.having("id", "house-controls")[0][1]
         self.assertEqual((controls["data-size"], controls["data-first-room"]), ("1024,768", FIRST_ROOM))
         layout = house_layout(BAR, HOUSE, 1024, 768)
