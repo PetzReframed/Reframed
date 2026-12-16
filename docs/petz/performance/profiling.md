@@ -1832,6 +1832,19 @@ reverse order. At the sampled call rate the difference amounts to
 roughly 0.03–0.04 ms per update. That estimate excludes the rest of
 the game and cannot establish a change in TPS.
 
+For a settled Aim channel the step now applies both output limits
+before the final store. Once the field names exist on the shared record
+prototype the check still tests every record for overrides and pointer
+slots. A bound supplied by a getter can observe the earlier writes and
+therefore uses the ordinary path. The heap tests cover a getter installed
+after warm-up, pointer promotion, reversed limits and angle wrapping.
+
+A second replay compared the final output and all 46 record words on
+the same 1,800 inputs and 120 boundary cases. They matched. Ten batches
+of 35 repetitions of the captured inputs took 608 and 517 ms of thread
+CPU time before and after the change. Reversing the order gave 577 and
+470 ms. At the sampled call rate this saves about 0.02–0.03 ms per update.
+
 #### Paired scene pointer checks
 
 The [heap](../../../web/shared/native-runtime-memory.js) checks the

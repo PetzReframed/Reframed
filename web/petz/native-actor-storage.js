@@ -549,6 +549,7 @@ export function tryWriteNativeHeapRecordScalars(value, names, values) {
 // use its scalar projection, including the fields it writes back.
 const aimFields = [0, 0x10, 0x14, 0x18, 0x20, 0x28, 0x2c, 0x38, 0x3c, 0x58, 0x5c, 0x6c];
 const aimNames = aimFields.map(key);
+let aimNamesReady = false;
 export function nativeFudgerAtTarget(value, input) {
   const s = recordState(value);
   if (s?.layout !== fudgerLayout || !s.base?.fixed || s.life.freed || prototypeOf(value) !== recordPrototype ||
@@ -561,9 +562,13 @@ export function nativeFudgerAtTarget(value, input) {
   if (d.getInt32(at + 0x10, true) !== input || d.getInt32(at + 0x28, true) !== 0 ||
       d.getInt32(at + 0x2c, true) !== 0 || !(d.getFloat64(at + 0x38, true) >= 0) ||
       d.getUint32(at + 0x5c, true) >= 0x7ff00000) return false;
+  // Field names stay installed. Overrides and pointer slots can change on each step.
+  if (!aimNamesReady) {
+    if (!aimNames.every(name => definedNames.has(name))) return false;
+    aimNamesReady = true;
+  }
   for (let i = 0; i < aimFields.length; i++) {
-    const name = aimNames[i];
-    if (ownProperty(value, name) || !definedNames.has(name) || intrinsicPointerMember(s.pointers, s.offset + aimFields[i])) return false;
+    if (ownProperty(value, aimNames[i]) || intrinsicPointerMember(s.pointers, at + aimFields[i])) return false;
   }
   return true;
 }

@@ -127,10 +127,15 @@ function aim(s, input) {
   }
   const kind = signed(s.field0, "field0");
   // With zero speed and nonnegative acceleration the target is captured
-  // immediately. InternalUpdate applies the same final bounds in order.
+  // immediately. The bounds and output are private scalar fields here,
+  // so apply InternalUpdate's final clamps in order before the store.
   if (nativeFudgerAtTarget(s, input)) {
-    s.field20 = angular(kind) ? normalizePetzAngle(input) : input;
-    return;
+    let output = angular(kind) ? normalizePetzAngle(input) : input;
+    const min = s.field14, max = s.field18;
+    if (output < min) output = min;
+    if (output > max) output = max;
+    s.field20 = output;
+    return output;
   }
   let difference = 0;
   if (kind === 1) {
@@ -278,7 +283,11 @@ function internalUpdate(actor, offset, input) {
     switch (signed(s.field8, "field8")) {
       case 0:
       case 1: s.field20 = input; break;
-      case 2: aim(s, input); break;
+      case 2: {
+        const settled = aim(s, input);
+        if (settled !== undefined) return settled;
+        break;
+      }
       case 3: s.field20 = normalize(s, (signed(s.field74, "field74") + input) | 0); break;
       case 4: align(s, input); break;
       case 5: decay(s, input); break;
