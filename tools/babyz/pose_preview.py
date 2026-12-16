@@ -648,8 +648,17 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
             ("data-pivots", list(pivot_balls), bool(pivot_balls))) if wanted}
         # The page carries each frame's records packed (tools/babyz/baby_model.py packed_form).
-        from tools.babyz.baby_model import packed_form
-        form = json.dumps({**packed_form(live_form), "origin": [cx, cy], "groups": live_groups,
+        from tools.babyz.baby_model import layer_form, packed_form
+        # The baby's layers (babyz/live-drawing.md#the-layers): the frames of the layered actions' scripts and of the
+        # mouth's and the brows' scripts, with the moves each frame adds to the frame it lies on, and the base ball
+        # that carries each added ball with a record and the mouth's point. A page whose layer frames do not convert
+        # carries none of them, and its frames are drawn without layers.
+        layered = {}
+        with suppress(AssetError):
+            layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"),
+                                 {**{str(ball.index): ball.parent for ball in attachments},
+                                  **({"mouth": suckle_ball[0]} if suckle_ball else {})})
+        form = json.dumps({**packed_form(live_form), **layered, "origin": [cx, cy], "groups": live_groups,
                            "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'

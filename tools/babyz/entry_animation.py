@@ -339,6 +339,18 @@ HAND_BITE = ("hand-bite", 344)
 # poop's groups play, and it giggles with the layered actions 21, 22, 24 and 26 (VA 0x5cd3c9-0x5cd41a).
 TICKLE_ACTIONS = {686: 69, 683: 67, 689: 70}
 TICKLE_GIGGLES = (21, 22, 24, 26)
+# The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite::SetAnimLayer keeps the script a layer
+# type asks for in one of two tokens: types 0 to 6 belong to the brows, which play on layered slot 2, and types 7 to
+# 18 to the mouth, on slot 1 (VA 0x404692, its index bytes at 0x4047e8, the slots at VA 0x5852e7 and 0x585396).
+# BabySprite::GetBabyLayerScript gives a type its intro, its loop and its outro, the same script three times for a
+# type of one script (VA 0x404801). InitBabySprite starts the mouth on type 11 and the brows on type 2
+# (VA 0x5852ce-0x5852ec, 0x58537d-0x58539b). The types here are those the pages ask for: the open mouth 18 and the
+# brows 3 for offered food (PossiblyOpenMouthForFood, VA 0x59fa3a-0x59fa68), the mouth 17 of the bite
+# (PossiblyChompDownOnFood, VA 0x5a0197) and the mouth 11 that shuts it (HandleVocalization, VA 0x434137).
+FACE_LAYERS = {
+    "mouth": {"slot": 1, "rest": 11, "types": {11: (264, 264, 264), 17: (345, 345, 345), 18: (338, 339, 340)}},
+    "brows": {"slot": 2, "rest": 2, "types": {2: (244, 245, 246), 3: (323, 324, 325)}},
+}
 
 
 def layered_action(action_id, sources):
@@ -386,6 +398,78 @@ def vocal_actions(sources, actions=VOCAL_ACTIONS):
     """Each vocal action's scripts by action ID, or nothing if one of the actions cannot be played."""
     found = {str(action_id): layered_action(action_id, sources) for action_id in actions}
     return found if all(found.values()) else {}
+
+
+def layer_poses(script, slot):
+    """The frame a script on layered slot `slot` is measured from and the frames it shows there, as (reference,
+    frames), or None for a script with a command that is not followed. ScriptSprite::PushLayeredAction puts
+    setLayeredBaseFrame2(-1, slot) before the script it pushes (VA 0x4d8afb-0x4d8b16), and PopScript gives that
+    command's slot the frame it names or, for -1, the next frame the slot's stack holds (VA 0x4e48b1-0x4e4b07). So the
+    reference is the script's first frame unless the script names another before it, and 0 for a script without a
+    frame."""
+    reference, frames = None, []
+    for op in script.instructions:
+        if op.command in ("startPos", "endPos"):
+            continue
+        if (op.command == f"soundPlay{len(op.arguments)}" and op.arguments
+                and all(type(sound) is int for sound in op.arguments)):
+            continue
+        if op.command == "setLayeredBaseFrame2":
+            if frames or len(op.arguments) != 2 or any(type(value) is not int for value in op.arguments):
+                return None
+            base, target = op.arguments
+            # The command's slot -1 is the slot whose script holds it.
+            if target not in (-1, slot) or base < -1:
+                return None
+            reference = None if base == -1 else base
+        elif op.command in ("frame", "sequence2"):
+            try:
+                frames += motion_frames(replace(script, instructions=(op,)))
+            except AssetError:
+                return None
+        else:
+            return None
+    if reference is None:
+        reference = frames[0] if frames else 0
+    return reference, tuple(frames)
+
+
+def _layer_scripts(action_id, sources, slot):
+    """Each script of an action as layer_poses gives it, or None when the action is missing or one of its scripts is
+    not followed. A child's definition replaces the master's, as for layered_action."""
+    matches = [source for _, source in sources if action_id in source.actions]
+    if not matches:
+        return None
+    source = matches[-1]
+    poses = [layer_poses(source.scripts[offset], slot) for offset in source.actions[action_id].scripts]
+    return None if not poses or None in poses else poses
+
+
+def layered_poses(sources, names):
+    """The frames each script of the layered groups `names` shows, as layer_poses gives them. A group is named as the
+    pose view names it: by LAYERED_ACTIONS and HAND_BITE, or by its action ID. Nothing when a script of one of them
+    is not followed."""
+    named = dict((*LAYERED_ACTIONS, HAND_BITE))
+    # The chews, the swallow and the voice play on slot 0. The bites play on slot 4, and their scripts hold no frame.
+    found = {name: _layer_scripts(named[name] if name in named else int(name), sources, 0) for name in names}
+    return found if all(found.values()) else {}
+
+
+def face_poses(sources):
+    """FACE_LAYERS as the pages carry it: for the mouth and the brows the type each rests on and its types' scripts,
+    and under "scripts" each script with the frames it shows (layer_poses). None when one of the actions is missing,
+    holds another number of scripts than one, shows no frame or is not followed. BabySprite::PerformAnimLayering
+    pushes a token's script through PushLayeredScript (VA 0x405005-0x405024), which asks PushLayeredAction for the
+    script that ScriptRand draws (VA 0x58bba9, 0x4d89e4-0x4d89ed), and each of these actions holds one script."""
+    scripts = {}
+    for token in FACE_LAYERS.values():
+        for script in sorted({script for triple in token["types"].values() for script in triple}):
+            poses = _layer_scripts(script, sources, token["slot"])
+            if not poses or len(poses) != 1 or not poses[0][1]:
+                return None
+            scripts[script] = poses[0]
+    return {**{name: {"rest": token["rest"], "types": token["types"]} for name, token in FACE_LAYERS.items()},
+            "scripts": scripts}
 
 
 def metascripts(sources, actions=METASCRIPTS):
@@ -1167,6 +1251,12 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                     candidate["heldCueMasks"] = [mask for _, mask, _ in held]
                     candidate["heldScuffles"] = [scuffle for _, _, scuffle in held]
                     candidate["heldSounds"] = [sounds.get(index, ()) for index in range(len(held))]
+                    # The frames of the candidate's layered actions and of the baby's animation layers, which a page
+                    # that draws the baby live carries with its frames (babyz/live-drawing.md#the-layers).
+                    candidate["layerPoses"] = layered_poses(sources, [*candidate.get("layeredActions", {}),
+                                                                      *candidate.get("chairVocal", {}),
+                                                                      *candidate.get("vocalActions", {})])
+                    candidate["facePoses"] = face_poses(sources)
             candidates.append(candidate)
     if not candidates:
         raise AssetError(f"Missing baby entry action {action_id}")

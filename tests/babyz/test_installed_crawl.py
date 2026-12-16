@@ -483,8 +483,17 @@ class InstalledCrawlTests(unittest.TestCase):
 
         house = form(entry_pose_view(self.game, colors, 0, 0, 0, crawl=True, **options))
         seated = form(entry_pose_view(self.game, colors, 0, 0, 0, **options))
-        rest = lambda data: {key: value for key, value in data.items() if key not in ("frames", "groups")}
+        layered = ("layers", "layerParents", "layerScripts")
+        rest = lambda data: {key: value for key, value in data.items() if key not in ("frames", "groups", *layered)}
         self.assertEqual(rest(house), rest(nursery))
+        # Each view carries the layers of its own layered groups (babyz/live-drawing.md#the-layers). The house's are
+        # the Nursery's with those of the high chair's and the changing table's groups, and with the mouth's point,
+        # which only a view with the high chair holds.
+        for key in layered:
+            self.assertLessEqual(nursery[key].items(), house[key].items(), key)
+        self.assertEqual(set(house["layerParents"]) - set(nursery["layerParents"]), {"mouth"})
+        self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
+                         {"bite", "chew", "swallow", "hand-bite", "113"})
         self.assertEqual(house["groups"], nursery["groups"])
         self.assertLessEqual(nursery["frames"].items(), house["frames"].items())
         chair = set(house["frames"]) - set(nursery["frames"])

@@ -211,7 +211,9 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   const observers = [];
   globalThis.MutationObserver = class {
     constructor(callback) { this.callback = callback; observers.push(this); }
-    observe(target, options) { assert.deepEqual([target, options], [place, {attributeFilter: ["href"]}]); }
+    observe(target, options) {
+      assert.deepEqual([target, options], [place, {attributeFilter: ["href", "data-layers"]}]);
+    }
   };
   try {
     bindLiveModels(doc);

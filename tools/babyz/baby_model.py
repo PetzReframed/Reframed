@@ -8,6 +8,8 @@ fields the renderer reads and the palette. It holds what the prepared picture of
 paint ball, tear or eyelid. baby_model converts the first frame of the baby's entry into the Nursery. live_frames
 converts the frames the pages draw live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
 number of base balls and each added ball's group for the depth order, and each frame's records by its number.
+layer_form converts the frames the baby's layers show to the moves they add to a frame
+(babyz/live-drawing.md#the-layers).
 
 Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable Nursery page draws live, the crawl's
 and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
@@ -211,6 +213,74 @@ def packed_form(form: dict) -> dict:
     return {**form, "recorded": recorded,
             "frames": {number: {**frame, "frame": pack_frame(frame["frame"], recorded)}
                        for number, frame in frames.items()}}
+
+
+def pack_layer(moves: list[tuple[int, int, int, int]]) -> str:
+    """A layer frame's moves as text: for each ball it moves, the ball's index as a byte and its move along X, Y and Z
+    as three signed bytes, in base64."""
+    data = bytearray()
+    for index, *move in moves:
+        if not 0 <= index < 0x100 or len(move) != 3 or not all(-0x80 <= value < 0x80 for value in move):
+            raise AssetError("A layer frame's move does not fit its packed form")
+        data += struct.pack("<B3b", index, *move)
+    return base64.b64encode(bytes(data)).decode("ascii")
+
+
+def layer_frames(module: PeFile, pairs) -> dict[str, str]:
+    """The moves of the baby's layer frames (babyz/live-drawing.md#the-layers): for each (reference, frame) of
+    `pairs`, under "<reference>:<frame>", how far the frame moves each base ball from where the reference has it,
+    packed by pack_layer. XBallz::GenerateDiffFrame adds that move, turned by the ball's own frame angles in the frame
+    the layer lies on, to each ball it is not zero for (VA 0x4864e5-0x48669e), and it reads both frames as
+    GetRawFramePtr gives them, after BabyModifyRawBallzData's moves and projections (VA 0x4823ec). A pair that moves
+    no ball is left out. A frame that changes a ball's size is not converted: GenerateDiffFrame adds the difference
+    of the two frames' size changes too (VA 0x48603f-0x4860e5), and none of the installed layer frames has one."""
+    master = lnz_sections(module.get("LNZ", "BABYMASTER"))
+    appearance = lnz_sections(module.get("LNZ", "CU"))
+    count = len(appearance.get("ballz info", []))
+    moves = move_specs(appearance if "move" in appearance else master, count)
+    projections = project_ball_specs(appearance if "project ball" in appearance else master,
+                                     count + len(appearance.get("add ball", [])))
+    frames = sorted({number for pair in pairs for number in pair})
+    positions = {}
+    for number, pose in zip(frames, frame_poses(module, frames)):
+        if count != len(pose["balls"]):
+            raise AssetError("CU base-ball count differs from a baby layer frame")
+        if pose["sizeChanges"]:
+            raise AssetError("A layer frame that changes a ball's size is not converted")
+        positions[number] = [ball["position"] for ball in moved_pose_balls(pose["balls"], moves, projections)]
+    layers = {}
+    for reference, frame in dict.fromkeys(pairs):
+        moved = []
+        for index, (before, after) in enumerate(zip(positions[reference], positions[frame])):
+            move = [to - start for to, start in zip(after, before)]
+            if any(move):
+                moved.append((index, *move))
+        if moved:
+            layers[f"{reference}:{frame}"] = pack_layer(moved)
+    return layers
+
+
+def layer_form(module: PeFile, groups: dict, face: dict | None, parents: dict) -> dict:
+    """The baby's layers as a page that draws the baby live carries them beside its frames
+    (babyz/live-drawing.md#the-layers): `layerScripts`, each script of the layered groups `groups`
+    (tools/babyz/entry_animation.py layered_poses) as "<reference>:<frame>,<frame>,...", `face`, the mouth's and the
+    brows' layer types with their scripts in the same form (face_poses), `layers`, the moves of every frame those
+    scripts show (layer_frames), and `layerParents`, `parents`: the base ball that each added ball with a record, and
+    the mouth's point, is attached to and moves with. Nothing for a page without such a script."""
+    if not groups and not face:
+        return {}
+    listed = [*(script for scripts in groups.values() for script in scripts),
+              *(face["scripts"].values() if face else ())]
+
+    def text(script):
+        return f"{script[0]}:{','.join(map(str, script[1]))}"
+
+    form = {"layers": layer_frames(module, [(reference, frame) for reference, frames in listed for frame in frames]),
+            "layerParents": parents,
+            "layerScripts": {name: [text(script) for script in scripts] for name, scripts in groups.items()}}
+    if face:
+        form["face"] = {**face, "scripts": {script: text(poses) for script, poses in face["scripts"].items()}}
+    return form
 
 
 def main() -> None:

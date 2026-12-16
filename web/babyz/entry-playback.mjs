@@ -1109,6 +1109,80 @@ function babySound(random) {
   return action;
 }
 
+// The frames a script shows on one of the baby's layers, as a page that draws the baby live carries them
+// (babyz/live-drawing.md#the-layers): "<reference>:<frame>,<frame>,...", the frame the layer is measured from and
+// then each frame in turn. A frame goes to the drawing as the pair "<reference>:<frame>", which names the moves it
+// adds, and a frame that is its own reference adds none: null.
+export function layerPairs(text) {
+  const [reference, frames] = text.split(":");
+  return frames ? frames.split(",").map(frame => frame === reference ? null : `${reference}:${frame}`) : [];
+}
+
+// The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite keeps a token for the mouth, whose
+// scripts play on layered slot 1, and one for the brows, on slot 2: the script that is asked for and the script that
+// plays (BabyLayerToken, fields +8 and +0xc). `data` is the page's #baby-face: for each of the two its layer `types`,
+// each with its intro, its loop and its outro (GetBabyLayerScript, VA 0x404801), and the type it rests on, which
+// InitBabySprite starts it with (VA 0x5852ce-0x5852ec, 0x58537d-0x58539b), and `scripts`, the frames of each script
+// (layerPairs). A token starts with the loop of its rest type asked for and playing.
+export function createFace(data) {
+  const scripts = Object.fromEntries(Object.entries(data.scripts).map(([script, text]) => [script, layerPairs(text)]));
+  const token = ({rest, types}) => {
+    const loop = types[rest][1];
+    return {types, rest, requested: loop, current: loop, script: scripts[loop], shown: -1};
+  };
+  return {scripts, mouth: token(data.mouth), brows: token(data.brows)};
+}
+
+// BabySprite::SetAnimLayer (VA 0x404692) for the layer types the page holds: the token that owns the type asks for
+// the type's loop. Types 19 to 24 set the eyelids, which the page does not draw.
+export function setAnimLayer(face, type) {
+  for (const token of face ? [face.mouth, face.brows] : []) {
+    if (token.types[type]) token.requested = token.types[type][1];
+  }
+}
+
+// Whether the token that owns a layer type asks for that type's loop.
+export function asksForLayer(face, type) {
+  return Boolean(face) && [face.mouth, face.brows].some(token => token.types[type]?.[1] === token.requested);
+}
+
+// One update of the tokens, which RunUpdate plays before the state (HandleAnimLayering, call at VA 0x5880b6).
+//
+// BabySprite::HandleFacialExpressions (VA 0x52deef) gives the tokens the layers of the baby's expression when the
+// expression changes, and leaves them alone while the mouth asks for the open mouth's loop or the bite's script
+// (InSpecialFacialExpression, VA 0x52e3b5). The routines that ask for those clear the expression it keeps, so the
+// expression's layers come back once the mouth asks for another script. The page works out no expression: from then
+// on the brows ask for their rest type again.
+//
+// BabySprite::PerformAnimLayering (VA 0x404d7f) then gives each token whose slot has no frame left its next script.
+// The script that plays is pushed again while it is the one asked for. Otherwise a loop is followed by its type's
+// outro, an outro by the intro of the type asked for, and an intro by that type's loop. A type of one script, the
+// rest mouth's and the bite's, counts as an outro (VA 0x404ebb-0x404f07). The state's pop then shows one frame of
+// each slot (ScriptSprite::PopScript, VA 0x4e4c36-0x4e4c50).
+export function stepFace(face) {
+  const {mouth, brows} = face;
+  if (![17, 18].some(type => mouth.types[type]?.[1] === mouth.requested)) brows.requested = brows.types[brows.rest][1];
+  for (const token of [mouth, brows]) {
+    if (token.shown + 1 >= token.script.length) {
+      if (token.current !== token.requested) {
+        const typeOf = script => Object.values(token.types).find(scripts => scripts.includes(script));
+        const [intro, loop, outro] = typeOf(token.current);
+        if (token.current === loop && intro !== loop) token.current = outro;
+        else token.current = typeOf(token.requested)[token.current === intro && intro !== loop ? 1 : 0];
+      }
+      token.script = face.scripts[token.current];
+      token.shown = -1;
+    }
+    token.shown++;
+  }
+}
+
+// The pairs the tokens' slots show, the mouth's and then the brows': the frame each plays, or the first frame of its
+// script before the baby's first update.
+export function faceLayers(face) {
+  return face ? [face.mouth, face.brows].map(token => token.script[Math.max(token.shown, 0)]).filter(Boolean) : [];
+}
+
 export function createBabyState(doc, random, shown) {
   // What belongs to the one baby rather than to a room: the shell's count of its updates (g_ShlGlobals + 0x67c), the
   // script each action played last with playActionStore2, which ScriptSprite keeps at 0x3b1c, and its voice. The house
@@ -1154,8 +1228,11 @@ export function createBabyState(doc, random, shown) {
   // InitBabySprite clears (0x55ec98, 0x583df3), so the baby keeps it from room to room.
   // `cryTouch` is byte 0x536c, which a touch of a crying baby sets, and `action` field 0x5420, the action the state
   // plays, which the page starts at -1.
+  //
+  // `face` keeps the baby's animation layers where the page holds them (createFace), and is null elsewhere.
+  const face = doc.getElementById("baby-face")?.dataset.face;
   return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false,
-          cryTouch: false, action: -1};
+          cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null};
 }
 
 export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue, onScuffle, onResume, onFeeding,
@@ -1203,6 +1280,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     shownTurn = turn;
     roomPose.setAttribute("data-turn", String(turn));
   }
+  // The layers the place shows the baby with (babyz/live-drawing.md#the-layers): the frame of the layered action on
+  // slot 0, then the mouth's and the brows' (faceLayers), each as the pair that names the moves it adds to the frame
+  // shown. The place carries them as its data-layers for the module that draws the live frames
+  // (web/babyz/live-models.mjs). A page that holds no layer frames never gets the attribute.
+  let shownLayers = "";
+  function showLayers() {
+    const layer = seat?.layer;
+    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face)].filter(Boolean).join(" ");
+    if (layers === shownLayers) return;
+    shownLayers = layers;
+    roomPose.dataset.layers = layers;
+  }
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
@@ -1220,6 +1309,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
     if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    // The same exit shuts a mouth still open for food (shutOpenMouth). The page drops the chews with the seat, and
+    // with them the swallow that asks for the rest mouth (chew), so a baby lifted while it chews asks for it here.
+    if (seat?.state === "handfed") shutOpenMouth();
+    if (seat?.chews > 0) setAnimLayer(baby.face, 11);
     // The exits of the high chair's states, the crib's and sleep's free the baby to talk (0x5c5753, 0x58afbe,
     // 0x59eaf6, 0x5c817e, 0x564c6d).
     if (["seated", "suckle", "handfed", "crib", "sleep"].includes(seat?.state)) goals.free.talk = true;
@@ -1234,6 +1327,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     tieToCrib(false);
     drawTears();
     drawTray();
+    showLayers();
   }
   function floorAt(x) {
     const column = Math.floor(x / Number(roomPose.dataset.floorCell));
@@ -1437,6 +1531,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // its own and hears every word.
   baby ??= createBabyState(doc, random, () => binding);
   const {voice, storedScripts} = baby;
+  // The baby shows its rest face from the start (showLayers).
+  showLayers();
   // A Kitchen without automatic speech can still play a sound requested during feeding. In the house it waits
   // in the same token as the baby's other vocalizations.
   const feedingVoice = [22, 24, 25, 109].every(action => doc.getElementById("layered-" + action));
@@ -1665,8 +1761,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function showFrame(id) {
     // Shows a frame of the script queue at the baby's turn. The module that draws the live frames
     // (web/babyz/live-models.mjs) draws it as the event is sent, with its data at that turn, and answers how far a new
-    // turn moves the model origin. Without that module the turn stays 0 (animateOnscreen) and nothing moves.
+    // turn moves the model origin. Without that module the turn stays 0 (animateOnscreen) and nothing moves. The
+    // place names the layers the frame is shown with before that (showLayers).
     showTurn();
+    showLayers();
     roomPose.setAttribute("href", "#" + id);
     const detail = {place: roomPose, shift: [0, 0]};
     doc.dispatchEvent?.(new CustomEvent("babyz-baby-frame", {detail}));
@@ -1907,9 +2005,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function pushLayered(name, count) {
     // PushLayeredScript plays an action on the baby's layer. The page shows its first frame in the update that pushes
-    // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. It draws
-    // none of the layer's frames. Each script holds its frame count and sounds. A vocal action's sounds go out
-    // as the baby's voice.
+    // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. The place
+    // names each frame for the module that draws the live frames (showLayers), and a prepared frame is shown without
+    // it. Each script holds its frame count and sounds. A vocal action's sounds go out as the baby's voice.
     //
     // While layered frames remain, PushLayeredAction (0x4d8927) appends the new script to the layer's stack through
     // PushScript (0x4d9e77), so it plays after them, and the new action and its count replace the layer's own at
@@ -1933,8 +2031,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       for (const [, slots, kind] of sounds) onFeeding?.(kind, slots);
       return;
     }
-    seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds]}
-      : {name, count, frames, shown: 0, sounds};
+    // Where the page holds the script's frames, data-poses, the layer keeps each frame's pair at its place in the
+    // stack for the drawing (layerPairs, showLayers).
+    const pairs = Array.from({length: start}, (_, at) => kept.pairs[at] ?? null)
+      .concat(layerPairs(node.dataset.poses?.split(";")[variant] ?? ""));
+    seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds], pairs}
+      : {name, count, frames, shown: 0, sounds, pairs};
     if (!kept) layerSounds();
   }
   function layerSounds() {
@@ -1957,13 +2059,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function chew() {
     // HandleVocalization (0x4340a4-0x43416f): while chews remain and no layered frame is left, a 90 percent draw
     // chews once, with action 341 while chews remain and action 342 at the last, which swallows the Food Blob as a
-    // meal through BabyJustAteSomething.
+    // meal through BabyJustAteSomething. The swallow asks for the rest mouth, layer 11 (0x434137-0x434141).
     if (!(seat.chews > 0) || layerLeft() > 0 || (random() >> 2) % 100 >= 90) return;
     if (--seat.chews > 0) {
       pushLayered("chew", 1);
       return;
     }
     pushLayered("swallow", 1);
+    setAnimLayer(baby.face, 11);
     onFeeding?.("meal", {flavor: seat.flavor});
   }
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
@@ -2362,22 +2465,32 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     push("chair-sit-");
     handFed();
   }
+  function shutOpenMouth() {
+    // The exit of state 23 asks for the rest mouth, layer 11, while the mouth's token still asks for the open mouth's
+    // loop (0x59eaa5-0x59ead8).
+    if (asksForLayer(baby.face, 18)) setAnimLayer(baby.face, 11);
+  }
   function leaveHandFed() {
     // Plan 15 goes back to step 0 after state 23 whatever its status (0x56daa5, 0x56dac7, 0x56dae9), and leaving the
     // state restores the spoon.
     if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
+    shutOpenMouth();
     goals.free.talk = true;
     enterSeated();
     seated();
   }
   function openMouth(food, near, full) {
     // PossiblyOpenMouthForFood (0x59f906) opens the mouth for a spoon with food closer than 100 while the baby does not
-    // chew, a full baby only on every 14th update at a 10 percent chance. The page draws no face layer.
+    // chew, a full baby only on every 14th update at a 10 percent chance. It asks for the open mouth's layer 18 and,
+    // for a food the baby does not hate, as every food is on the page, the brows' layer 3 (0x59fa3a-0x59fa68). Its
+    // third layer, 19, sets the eyelids, which the page does not draw.
     if (!food || seat.chews > 0 || seat.mouthOpen || near > 99) return;
     if (full && (seat.ticks % 14 || (random() >> 2) % 100 >= 10)) return;
     // The check for action 463 follows the full baby's opening draw (0x59f9b6).
     if (seat.refusing) return;
     seat.mouthOpen = true;
+    setAnimLayer(baby.face, 18);
+    setAnimLayer(baby.face, 3);
   }
   function eatingSound() {
     // DoEatingTalkingAndSound (0x59fab0) counts only updates with a shut, empty mouth. The page's baby has no
@@ -2406,6 +2519,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
     const later = actions[464] && metascript(464, (random() >> 2) % actions[464].length);
     seat.chews = 3 + (random() >> 2) % 5 + 1;
+    // The bite asks for the mouth's layer 17 before either bite's branch (0x5a0197-0x5a01a1).
+    setAnimLayer(baby.face, 17);
     if (seat.spoon) {
       onFeeding?.("spoon-bite", {toy: seat.spoon.id});
       pushLayered("bite", 1);
@@ -2431,13 +2546,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function spoonInMouth(near, hand, held) {
     // DoSpoonFoodInMouth (0x5a0b59) restores the spoon when its 15 updates run out, or at once when the hand is more
-    // than 200 from the mouth or lets the spoon go. The open mouth closes for a spoon 201 or more away. Without a spoon
-    // only the 15 updates end the bite.
+    // than 200 from the mouth or lets the spoon go. The open mouth closes for a spoon 201 or more away, with the rest
+    // mouth's layer 11 (0x5a0cbc-0x5a0cdd). Without a spoon only the 15 updates end the bite.
     if (seat.inMouth && (--seat.returnIn < 1 || (seat.spoon && (hand > 200 || !held)))) {
       seat.inMouth = false;
       if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     }
-    if (seat.mouthOpen && near >= 201) seat.mouthOpen = false;
+    if (seat.mouthOpen && near >= 201) {
+      seat.mouthOpen = false;
+      setAnimLayer(baby.face, 11);
+    }
   }
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
@@ -4086,10 +4204,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     descentTimer = null;
     // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms, UpdateGoals,
     // the state and HandleVoiceRecognition before HandleVocalization: its chew, or the baby's voice. The tears it then
-    // draws are those of the frame shown.
+    // draws are those of the frame shown. The mouth's and the brows' layers step with the baby's layer (stepFace), and
+    // the place names the layers again at the end, for a layered action that started after the state showed its frame.
     seat.ticks++;
     baby.ticks++;
     advanceLayer();
+    if (baby.face) stepFace(baby.face);
     offer();
     environment();
     // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms (calls at VA 0x588098, 0x58812e,
@@ -4121,6 +4241,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!seat) {
       drawTears();
       drawTray();
+      showLayers();
       return;
     }
     voiceRecognition();
@@ -4128,6 +4249,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     vocalization();
     drawTears();
     drawTray();
+    showLayers();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   // The tears (babyz/autonomous-play.md#crying-on-the-pages): the pose view holds, for each floor frame, an overlay of
