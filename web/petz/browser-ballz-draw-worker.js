@@ -47,6 +47,15 @@ function unchanged({live,saved,a,b}){
 
 // The replica already wrote the mask and BGR triples into the slot. Follow
 // them with one changed range per allocation, aligned to four bytes.
+// The large model and most of the Ballz allocation typically match.
+// Compare eight words per bounds check. Neither end of a packed range
+// needs to be aligned. A different block is refined below to exact bytes.
+function same32(a,i,b,j){
+ return a.getUint32(i,true)===b.getUint32(j,true)&&a.getUint32(i+4,true)===b.getUint32(j+4,true)&&
+  a.getUint32(i+8,true)===b.getUint32(j+8,true)&&a.getUint32(i+12,true)===b.getUint32(j+12,true)&&
+  a.getUint32(i+16,true)===b.getUint32(j+16,true)&&a.getUint32(i+20,true)===b.getUint32(j+20,true)&&
+  a.getUint32(i+24,true)===b.getUint32(j+24,true)&&a.getUint32(i+28,true)===b.getUint32(j+28,true);
+}
 function writeResult(words,input,scan,{area,high,last,locks,layers}){
  const {layout,original,live}=input,{width,height}=area;
  const bytes=new Uint8Array(words.buffer);
@@ -60,9 +69,11 @@ function writeResult(words,input,scan,{area,high,last,locks,layers}){
    if(layout[i+2]!==0||high*8>stop)reject();
    rows=true;stop=high*8;
   }else{
+   while(first+32<=stop&&same32(current,first,original,base+first))first+=32;
    while(first+4<=stop&&current.getUint32(first)===original.getUint32(base+first))first+=4;
    while(first<stop&&current.getUint8(first)===original.getUint8(base+first))first++;
    if(first===stop)continue;
+   while(stop-32>=first&&same32(current,stop-32,original,base+stop-32))stop-=32;
    while(stop-4>=first&&current.getUint32(stop-4)===original.getUint32(base+stop-4))stop-=4;
    while(stop>first&&current.getUint8(stop-1)===original.getUint8(base+stop-1))stop--;
   }

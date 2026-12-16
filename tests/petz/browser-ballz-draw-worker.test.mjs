@@ -37,7 +37,7 @@ function fixture(module){
   world.global665620=2;world.global663488[15]=46;world.global665620=1;
   ballz[2]=31;
   pixels.set(world.global662cd8.subarray(4,7),101*stride+9);
-  effect(world,heap,pixels,stack,destination);
+  effect(world,heap,pixels,stack,destination,ballz);
   heap.releaseStackStorage(stack);
  }}),...values,undefined)(message=>messages.push(message));
  const input=new SharedArrayBuffer(2048),buffer=new Uint8Array(input);
@@ -91,6 +91,25 @@ test('an endpoint publishes a complete scanline prefix, opaque BGR, one pen and 
  assert.equal(f.buffer[2],0);
  assert.equal(f.run(2,1,false),2);
  assert.equal(f.run(3,2,false),-3);
+});
+
+test('worker reports the exact first and last changed bytes across 32-byte blocks and tails',()=>{
+ const f=fixture(),at=48+4*97*97;
+ let seq=0;
+ for(const [first,last] of [[0,0],[31,31],[32,32],[63,64],[65,111],[112,112],[127,128],[143,143],[0,143]]){
+  f.setEffect((_world,_heap,_pixels,_stack,_destination,ballz)=>{
+   ballz[2]=0;
+   ballz[first]=57;
+   ballz[last]=91;
+  });
+  seq++;
+  assert.equal(f.run(seq,1,seq===1),seq);
+  assert.deepEqual([...f.words.slice(at/4,at/4+3)],[0,first,last-first+1]);
+  const expected=new Uint8Array(last-first+1);
+  expected[0]=57;
+  expected[last-first]=91;
+  assert.deepEqual(f.bytes.slice(at+12,at+12+expected.length),expected);
+ }
 });
 
 test('moving whiskers preserve all offset pairs, overlaps and later opaque pixels',()=>{

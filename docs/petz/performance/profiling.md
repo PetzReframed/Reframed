@@ -2958,6 +2958,46 @@ batches and 14 measured batches per implementation. Each batch checked
 event counts, reference rings, heap allocations and the native stack.
 The timings isolate candidate handling and do not cover a full update.
 
+#### Returning changed bytes from the drawing helper
+
+The [drawing worker](../../../web/petz/browser-ballz-draw-worker.js)
+compares each restored range with its shared input to locate the bytes
+that must be applied to the game. It can skip 32 matching bytes at
+either end. The first differing block still goes through word and byte
+comparisons. The scanline prefix must always be returned in full.
+[Boundary tests](../../../tests/petz/browser-ballz-draw-worker.test.mjs)
+cover changes across blocks and at the first and last bytes.
+
+In alternating batches of 470 synthetic packets, median elapsed time
+fell from 49.36 to 21.91 ms for a mostly unchanged model and from
+96.48 to 25.73 ms with a change near the start of the largest range.
+In two separate ten-pet browser traces the median / p95 time spent
+writing a worker result went from 0.140 / 0.245 to 0.075 / 0.125 ms
+over 2,383 and 2,390 paired timestamps in the final 240 updates.
+In a separate comparison, all 2,975 accepted draws matched ordinary
+drawing, including the first for each pet and 102 with whisker jitter.
+The other 126 submissions used the synchronous path.
+
+The second timing trace measured the following costs. Each row has
+its own distribution. The helpers operate concurrently with the game.
+
+| Work | Unit | Median ms | p95 ms |
+| --- | --- | ---: | ---: |
+| Capture and prepare | Update | 1.67 | 2.06 |
+| Send | Update | 0.57 | 0.74 |
+| Check live inputs and result | Update | 3.36 | 4.40 |
+| Composite | Update | 0.65 | 0.83 |
+| All four stages together | Update | 6.29 | 7.66 |
+| Handoff and queue | Job | 0.86 | 6.87 |
+| Helper execution including result | Job | 4.76 | 6.81 |
+
+Across the full timed interval the game reached 18.23 TPS and 18.17 FPS.
+The median update took 50.1 ms and p95 was 73.3 ms. Of 282 updates,
+144 exceeded 50 ms. The presenter showed 280 of 281 frames with zero
+recorded skips. Native heap was 75.2 MB, Edge private memory 2,033 MB
+and peak job memory 2,291 MiB. Machine CPU load was 48% before and
+53% after. These timings include instrumentation.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
