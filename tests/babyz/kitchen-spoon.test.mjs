@@ -78,6 +78,10 @@ class FakeNode {
     this.children.push(child);
     child.parent = this;
   }
+  remove() {
+    this.parent.children.splice(this.parent.children.indexOf(this), 1);
+    this.parent = null;
+  }
   after(node) {
     this.parent.children.splice(this.parent.children.indexOf(this) + 1, 0, node);
     node.parent = this.parent;
@@ -150,8 +154,13 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null) {
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
     for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
+    closet.dataset.slots += ";460,75,497,110";
+    closet.dataset.keeps += ",milk-bottle";
+    contents.append(new FakeNode("g", {dataset: {closetItem: "milk-bottle", slot: "3", entry: "3", takes: "milk-bottle"}}));
     const bottle = new FakeNode("g", {id: "milk-bottle", dataset: {holdBall: "0,0", nippleBall: "4,-6"},
-                                    attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode()]});
+      attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode(),
+        new FakeNode("g", {dataset: {bottlePose: "whole"}}),
+        new FakeNode("g", {dataset: {bottlePose: "suckled"}, attributes: {display: "none"}})]});
     bottle.ownerSVGElement = room;
     room.append(bottle);
   }
@@ -753,6 +762,53 @@ test("ball 3 of a suckled Milk Bottle follows the mouth until ball 0 rejoins the
   mouth([154, 82]);
   k.doc.dispatchEvent(new Event("babyz-suckle-end"));
   assert.equal(bottle.getAttribute("transform"), dropped);
+});
+
+test("a bottle from the food closet feeds independently while another bottle stays on the tray", () => {
+  const k = kitchen(undefined, true);
+  const original = k.doc.getElementById("milk-bottle"), firstHit = original.querySelector("rect");
+  const whole = toy => toy.querySelector('[data-bottle-pose="whole"]').getAttribute("display");
+  trayPointer(firstHit, "pointerdown", [160, 135]);
+  trayPointer(firstHit, "pointerup", [160, 135]);
+  assert.equal(original.dataset.chairSlot, "0");
+  k.press([520, 110]);
+  k.press([470, 95]);
+  const bottle = k.doc.getElementById(k.scene.dataset.heldToy);
+  assert.notEqual(bottle, original);
+  assert.equal(bottle.dataset.chairSlot, undefined);
+  assert.equal(bottle.getAttribute("transform"), "translate(470 95)");
+  const hit = bottle.querySelector("rect");
+  trayPointer(hit, "pointermove", [146, 91]);
+  k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-suckle-mouth", {detail: [154, 82]}));
+  assert.equal(bottle.getAttribute("transform"), "translate(150 88)");
+  assert.equal(whole(bottle), "none");
+  assert.equal(whole(original), null);
+  assert.equal(original.getAttribute("transform"), "translate(160 120)");
+  k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+  trayPointer(hit, "pointermove", [430, 45]);
+  trayPointer(hit, "pointerup", [430, 45], 30);
+  assert.equal(k.doc.getElementById(bottle.id), null);
+  assert.equal(k.scene.dataset.heldToy, undefined);
+  k.press([470, 95]);
+  assert.equal(k.scene.dataset.heldToy, undefined);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.press([470, 95]);
+  const next = k.doc.getElementById(k.scene.dataset.heldToy);
+  trayPointer(next.querySelector("rect"), "pointercancel", [470, 95]);
+  assert.equal(k.doc.getElementById(next.id), null);
+  assert.equal(original.dataset.chairSlot, "0");
+  trayPointer(firstHit, "pointerdown", [160, 120]);
+  trayPointer(firstHit, "pointermove", [430, 45]);
+  trayPointer(firstHit, "pointerup", [430, 45], 30);
+  assert.equal(k.doc.getElementById(original.id), null);
+  assert.equal(k.scene.querySelector("[data-chair-slot]"), null);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.press([470, 95]);
+  const last = k.doc.getElementById(k.scene.dataset.heldToy);
+  trayPointer(last.querySelector("rect"), "pointermove", [160, 135]);
+  trayPointer(last.querySelector("rect"), "pointerup", [160, 135], 30);
+  assert.equal(last.dataset.chairSlot, "0");
 });
 
 function trayToy(k, kind) {

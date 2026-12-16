@@ -432,14 +432,15 @@ class KitchenSceneTests(unittest.TestCase):
         # it.
         sponge = {(10, 1003): catalogue(("Sprite_Sponge_X1", 10070, 0x8003)), (6, 63): string_block("Sponge_X1"),
                   **filmstrip("SPONGE_X1_AWAY", (("AwayA", (0, 0, 4, 6), 83), ("", (1, 0, 5, 7), 84)))}
-        for toy, entries in (("Spoon", SPOON), ("Sponge", sponge),
+        bottle = {(10, 1003): catalogue(("Sprite_Milk_X1", 10043, 0x8003)), (6, 63): string_block("MILK_X1"), **MILK_AWAY}
+        for toy, entries in (("Spoon", SPOON), ("Sponge", sponge), ("Milk Bottle", bottle),
                              ("Cookie Jar", {(10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083),
                                                                    ("Sprite_Cookie_X1", 10017, 1))}),
                              ("Block", {(10, 1003): catalogue(("Sprite_Block", 10080, 0x1008001))}),
                              ("Ball", {(10, 1003): catalogue(("Sprite_Ball", 10090, 0x1001))}),
                              ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
-        self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Cookie Jar"])
+        self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Milk Bottle", "Cookie Jar"])
         room = self.room(RIGHT_CABINET)
         closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
                       if layer["name"] == "KITCHEN_CLOSET")
@@ -449,20 +450,23 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 400 300" data-open="false" '
                       'data-opening="0,20,140,120" data-closing="0,20,15,120;98,20,105,120;130,20,140,120" '
                       'data-slots="17,30,70,74;70,27,123,71;123,24,176,68;15,94,68,139;68,91,121,136;121,88,174,133" '
-                      'data-columns="3" data-limit="0" data-keeps="cookie-jar,sponge,spoon" data-drop="0,20,10,30">', view)
+                      'data-columns="3" data-limit="1" data-keeps="cookie-jar,milk-bottle,sponge,spoon" '
+                      'data-drop="0,20,10,30">', view)
         self.assertIn('<clipPath id="closet-clip"><rect x="0" y="20" width="10" height="10"/></clipPath>', view)
         self.assertTrue(view.startswith('<img data-closet-shown="shut" style='))
         self.assertIn('<img data-closet-shown="open" hidden style=', view)
         # Each toy shows AwayA plus 2, at most its last frame, standing on its slot's bottom with the middles halved
-        # toward zero: the Spoon's third frame in slot 0 and the Sponge's second in slot 1. The hand takes both.
-        # Three toys fill one row, so no position but the first brings a toy to another slot.
+        # toward zero. The Spoon, Sponge and Milk Bottle fill the first row. The Cookie Jar counts toward
+        # the scroll limit even though its missing string table leaves the second row blank.
         self.assertRegex(view, r'<g id="kitchen-closet-0-2"><image\s+x="2" y="0" width="4" height="8" href=')
         self.assertRegex(view, r'<g id="kitchen-closet-1-1"><image\s+x="1" y="0" width="4" height="7" href=')
         self.assertIn('<use data-closet-item="spoon" data-slot="0" data-entry="0" data-takes="spoon" '
                       'href="#kitchen-closet-0-2" transform="translate(39 66)"/>', view)
         self.assertIn('<use data-closet-item="sponge" data-slot="1" data-entry="1" data-takes="sponge" '
                       'href="#kitchen-closet-1-1" transform="translate(93 64)"/>', view)
-        self.assertEqual(view.count("data-closet-item="), 2)
+        self.assertIn('<use data-closet-item="milk-bottle" data-slot="2" data-entry="2" data-takes="milk-bottle" '
+                      'href="#kitchen-closet-2-2" transform="translate(145 60)"/>', view)
+        self.assertEqual(view.count("data-closet-item="), 3)
         # The authored Kitchen has no closet buttons.
         self.assertNotIn("data-closet-button=", view)
         # Without the right cabinet door, or without a Spoon to take, there is no closet to open.
@@ -583,8 +587,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
                          ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], [10, 11, 12], 13))
         self.assertEqual(spoon.call_args.args[5], {"peas-food-jar": 152})
-        self.assertIn("drag the Spoon or a jar or bowl of food out of it. Release a food slowly over the open closet "
-                      "to put it away.", html)
+        self.assertIn("drag out a Milk Bottle, the Spoon or a jar or bowl of food. Release it slowly over the open "
+                      "closet to put it away.", html)
 
 
     def test_page_gives_the_sponge_from_a_hidden_model_with_its_sounds(self):

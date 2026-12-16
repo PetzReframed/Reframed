@@ -14,22 +14,21 @@ export function restingTranslation(translation, rect, floor) {
 }
 
 export function bindMilkBottle(doc) {
-  const toy = doc.getElementById("milk-bottle");
-  if (!toy) return;
-  const svg = toy.ownerSVGElement;
-  const scene = toy.closest(".scene");
-  const hit = toy.querySelector("rect");
-  const poses = Object.fromEntries(Array.from(toy.querySelectorAll("[data-bottle-pose]"),
-                                              pose => [pose.dataset.bottlePose, pose]));
-  const holdBall = toy.dataset.holdBall.split(",").map(Number);
-  const nippleBall = toy.dataset.nippleBall.split(",").map(Number);
+  const first = doc.getElementById("milk-bottle");
+  if (!first) return;
+  const svg = first.ownerSVGElement;
+  const scene = first.closest(".scene");
+  const hit = first.querySelector("rect");
+  const holdBall = first.dataset.holdBall.split(",").map(Number);
+  const nippleBall = first.dataset.nippleBall.split(",").map(Number);
   const rect = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
   rect[2] += rect[0];
   rect[3] += rect[1];
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   const floors = surface?.roomFloors?.split(",").map(Number);
   const cell = Number(surface?.floorCell);
-  let pointer = null, inMouth = false;
+  // Every bottle has the same geometry. The page has one hand and one baby.
+  let pointer = null, toy = null, inMouth = false;
   let previous = null;
   let handTick, lastHand, prior;
   function translation() {
@@ -66,70 +65,105 @@ export function bindMilkBottle(doc) {
     return Math.max(...floors.slice(column(x + rect[0]), column(x + rect[2]) + 1));
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
-  const dropSound = () => toy.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
-  toy.addEventListener("babyz-chair-tap", dropSound);
+  const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     pointer = null;
+    if (inMouth) suckled(false);
     inMouth = false;
     delete scene.dataset.heldToy;
     delete toy.dataset.held;
     delete toy.dataset.hand;
     if (cancel) {
-      place(previous);
+      if (previous) place(previous);
+      else toy.remove();
       return;
     }
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;
     const [x, y] = translation();
     delete toy.dataset.chairSlot;
-    if (scene.dataset.chairTray && prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30) {
+    if (prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30) {
       const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
-      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true, detail: {toy, point, rect}}));
+      const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true,
+                                                       detail: {kind: "milk-bottle", point, scene}});
+      toy.dispatchEvent(ask);
+      if (ask.defaultPrevented) {
+        dropSound(toy);
+        toy.remove();
+        return;
+      }
+      if (scene.dataset.chairTray) {
+        scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true, detail: {toy, point, rect}}));
+      }
     }
     if (toy.dataset.chairSlot === undefined) {
       const clipped = [Math.max(-rect[0], Math.min(width - rect[2], x)),
                        Math.max(-rect[1], Math.min(height - rect[3], y))];
       place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
     }
-    dropSound();
+    dropSound(toy);
   }
-  hit.addEventListener("pointerdown", event => {
-    // One hand: the bottle cannot be taken while the baby or another toy is held.
-    if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
-        !event.isPrimary || event.button !== 0) return;
-    hit.setPointerCapture(event.pointerId);
+  function grab(bottle, event, fresh) {
+    toy = bottle;
+    toy.querySelector("rect").setPointerCapture(event.pointerId);
     pointer = event.pointerId;
-    previous = translation();
+    previous = fresh ? null : translation();
     handTick = -1;
     lastHand = prior = null;
     scene.dataset.heldToy = toy.id;
     toy.dataset.held = "true";
     toy.dispatchEvent(new Event("babyz-milk-bottle-pickup", {bubbles: true}));
     move(event);
+  }
+  function bind(bottle) {
+    const hit = bottle.querySelector("rect");
+    bottle.addEventListener("babyz-chair-tap", () => dropSound(bottle));
+    hit.addEventListener("pointerdown", event => {
+      if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||
+          !event.isPrimary || event.button !== 0) return;
+      grab(bottle, event, false);
+    });
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerup", event => {
+      move(event);
+      release(event, false);
+    });
+    for (const type of ["pointercancel", "lostpointercapture"]) hit.addEventListener(type, event => release(event, true));
+  }
+  bind(first);
+  // The closet makes a new bottle even when the first one is on the tray. Keep a clean model for later takes,
+  // including after the player has put every bottle away (SpriteCloset::check_run_clicks_on_rect, 0x660ec8).
+  const model = first.cloneNode(true);
+  let number = 0;
+  doc.addEventListener("babyz-closet-take", event => {
+    if (event.detail.toy !== "milk-bottle" || pointer !== null) return;
+    const copy = model.cloneNode(true);
+    copy.id = `milk-bottle-closet-${++number}`;
+    svg.append(copy);
+    bind(copy);
+    grab(copy, event.detail.pointer, true);
   });
-  hit.addEventListener("pointermove", move);
-  hit.addEventListener("pointerup", event => {
-    move(event);
-    release(event, false);
-  });
-  for (const type of ["pointercancel", "lostpointercapture"]) hit.addEventListener(type, event => release(event, true));
   function suckled(hidden) {
-    const [shown, gone] = hidden ? [poses.suckled, poses.whole] : [poses.whole, poses.suckled];
-    shown?.removeAttribute("display");
-    gone?.setAttribute("display", "none");
+    const shown = hidden ? "suckled" : "whole";
+    for (const pose of toy.querySelectorAll("[data-bottle-pose]")) {
+      if (pose.dataset.bottlePose === shown) pose.removeAttribute("display");
+      else pose.setAttribute("display", "none");
+    }
   }
   doc.addEventListener("babyz-suckle-start", () => {
     // State 46 sets the holder at 0x4564 (0x58ada5). The bottle's byte 0x4534 selects AlignToPoints,
     // whose first ball, 3, follows the baby's snap ball (0x69ff85-0x69ff9f, 0x67b1d0).
-    inMouth = pointer !== null;
+    if (pointer === null) return;
+    inMouth = true;
     suckled(true);
   });
   doc.addEventListener("babyz-suckle-mouth", event => {
     if (inMouth) place(holdTranslation(event.detail, nippleBall));
   });
   doc.addEventListener("babyz-suckle-end", () => {
-    if (inMouth) place(holdTranslation(lastHand, holdBall));
+    if (!inMouth) return;
+    place(holdTranslation(lastHand, holdBall));
     inMouth = false;
     suckled(false);
   });

@@ -37,8 +37,8 @@ FRESH_CARE = (50, 50, 0)
 INSTRUCTIONS = (" Release the baby above the high chair to seat it, then carry the Milk Bottle to its mouth and hold "
                 "it there to feed it. Release the bottle slowly over the tray to set it down. Lift the baby out "
                 "to put it back on the floor.")
-SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag the Spoon or a jar or bowl of food out of "
-                      "it. Release a food slowly over the open closet to put it away. Dip the Spoon into a food set "
+SPOON_INSTRUCTIONS = (" Open the food closet under the microwave and drag out a Milk Bottle, the Spoon or a jar or bowl "
+                      "of food. Release it slowly over the open closet to put it away. Dip the Spoon into a food set "
                       "down on the floor, then hold it at the seated baby's mouth until the baby bites.")
 # The Spoon: the hand holds ball 2 (Sprite_Spoon::GetHoldPoint, VA 0x63d727), GetToyDistFromChrzMouth
 # measures from ball 4 (Sprite_Spoon::Sprite_Spoon stores 4 at 0x4528, VA 0x63c5f8) and the dip tests ball 18

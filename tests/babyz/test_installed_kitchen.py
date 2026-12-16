@@ -363,16 +363,16 @@ class InstalledKitchenTests(unittest.TestCase):
                          [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
                           (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
         self.assertEqual(len(items), 18)
-        # The Spoon's, the Sponge's, the Rag's, the two treat boxes' and the six foods' flags hold the closet's
+        # The Spoon's, Milk Bottle's, Sponge's, Rag's, the two treat boxes' and the six foods' flags hold the closet's
         # category: a gentle release over EntireArea puts them back. The slots give them, and the foods the refrigerator
         # does not hold, the Sponge, the Rag and the Cookie Jar come as hidden models.
         self.assertIn('data-columns="3" data-limit="3" data-keeps="banana-food-jar,bowl-of-meat-with-gravy,'
-                      'carrot-food-jar,cookie-jar,cracker-box,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
+                      'carrot-food-jar,cookie-jar,cracker-box,milk-bottle,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
                       'veggies-food-bowl" data-drop="681,210,923,358">', html)
         self.assertEqual(sorted(set(re.findall(r'<use data-closet-item="[\w-]+" data-slot="\d" '
                                                 r'data-entry="\d+" data-takes="([\w-]+)"', html))),
                          ["banana-food-jar", "bowl-of-meat-with-gravy", "carrot-food-jar", "cookie-jar", "cracker-box",
-                          "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
+                          "milk-bottle", "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
         # The first fill's Cracker Box is carried at its saved rectangle, (805, 376)-(892, 438), with RestingA,
         # GrabbedA and the 15 frames of DroppedA, and a new box's size. Its four crackers come as hidden models, each
         # with RestingA, GrabbedA and the 11 frames of DroppedA and edible at 100
