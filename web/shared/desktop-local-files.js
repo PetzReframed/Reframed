@@ -88,7 +88,7 @@ export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
   await request(address(folder,old?.name??name),{method:'PUT',body:bytes,headers:{...conditions,'X-Reframed-Modified-Ms':String(stat.mtime*1000),'X-Reframed-Created-Ms':String(stat.ctime*1000)}});
   return {key,folder,name:old?.name??name,id:await localFileDigest(bytes),size:bytes.length,stat};
  }
- async function restoreFiles(entries){
+ async function restoreFiles(entries,{exclusive=false}={}){
   if(kinds.folderLimits)fitsRows(await list(),entries);
   const manifest=[],payload=[];
   for(const entry of entries){
@@ -97,7 +97,7 @@ export function createDesktopLocalFiles({kinds,limits,fetch=globalThis.fetch}){
   }
   const json=new TextEncoder().encode(JSON.stringify(manifest)),length=new Uint8Array(4);
   new DataView(length.buffer).setUint32(0,json.length);
-  return (await request(root+'/restore',{method:'POST',body:new Blob([length,json,...payload])})).json();
+  return (await request(root+'/restore',{method:'POST',headers:exclusive?{'If-None-Match':'*'}:{},body:new Blob([length,json,...payload])})).json();
  }
  return {list,read,put,limits,get path(){return resourcePath;},records:async()=>({rows:await list(),damaged:[]}),
   handles:async keys=>{const selectedKeys=new Set(keys);return selected(await list(),row=>selectedKeys.has(row.key),true);},

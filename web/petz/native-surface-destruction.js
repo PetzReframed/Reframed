@@ -2,7 +2,7 @@ import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
 import {createNativeRawMemory} from './native-raw-memory.js';
 import {createNativeMemoryDestruction} from './native-memory-destruction.js';
-import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 
 // Surface464250/464290 and GDI owner43d890. Both normal and native-exception
 // cleanup destroy the eight vectors in reverse construction order. Deleting

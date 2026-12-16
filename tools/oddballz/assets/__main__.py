@@ -28,6 +28,7 @@ def main() -> int:
     one = commands.add_parser("extract", help="the installer disk and the downloadable eggs -> resources/oddballz/")
     one.add_argument("--disk-dir", **disk)
     one.add_argument("--esp-dir", **esp)
+    one.add_argument("--playpens-dir", type=Path, help="folder with the nine extra Playpen BMPs from the re-release")
     one.add_argument("--out", type=Path, default=TREE_ROOT)
     one.add_argument("--jxl-tools", type=Path, help="the folder holding libjxl's cjxl and djxl (default: PETZ_JXL_TOOLS)")
     two = commands.add_parser("build", help="resources/oddballz/ -> the original files (build/resources/oddballz/, or --out)")
@@ -58,7 +59,7 @@ def main() -> int:
                 parser.error(f"name the disk folder with --disk-dir or {ENVIRONMENT}")
             if args.jxl_tools:
                 os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)
-            extract(args.disk_dir, args.out, esp_dir=args.esp_dir)
+            extract(args.disk_dir, args.out, esp_dir=args.esp_dir, playpens_dir=args.playpens_dir)
         elif args.command == "pictures":
             if args.jxl_tools:
                 os.environ["PETZ_JXL_TOOLS"] = str(args.jxl_tools)

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
+import {readFileSync} from 'node:fs';
+import {createNativeDrawSnapshots,nativeDrawInputsEqual,nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
@@ -10,11 +11,102 @@ const simd=await createNativeWasmKernels(),scalar=await createNativeWasmKernels(
 // The SIMD entry counts its kernel calls so the tests see that path ran.
 const calls={bgrToRgba:0,motionMask:0},counted={...simd,bgrToRgba:(...a)=>{calls.bgrToRgba++;return simd.bgrToRgba(...a);},motionMask:(...a)=>{calls.motionMask++;return simd.motionMask(...a);}};
 const paths=[['simd',counted],['scalar',scalar],['js',null]];
+test('bitmap and texture scans check each vector lane and only the exact byte ranges',()=>{
+ for(const suffix of ['','-scalar']){
+  const url=new URL('../../web/petz/native-wasm-kernels'+suffix+'.wasm',import.meta.url);
+  const k=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(url))).exports;
+  const base=k.scratchBase()+1,other=base+257,bytes=new Uint8Array(k.memory.buffer);
+  for(const n of [0,1,15,16,63,64,65,127,128,131]){
+   bytes.fill(0);
+   bytes.fill(254,base,base+n);
+   bytes.fill(254,other,other+n+1);
+   assert.equal(k.sameByte(base,n,254),1);
+   assert.equal(k.equalBytes(base,other,n),1);
+   for(let i=0;i<n;i++){
+    bytes[base+i]^=1;
+    assert.equal(k.sameByte(base,n,254),0);
+    assert.equal(k.equalBytes(base,other,n),0);
+    bytes[base+i]^=1;
+   }
+  }
+ }
+});
+
+test('packed draw checks compare every byte except the cleared scanlines and unused input capacity',async()=>{
+ await nativeWasmKernelsLoaded;
+ const sizes=[4097,11,8385],total=sizes.reduce((a,b)=>a+b);
+ const input=new SharedArrayBuffer(total+29),bytes=new Uint8Array(input);
+ const layout=new Int32Array(12),views=[];
+ let at=0;
+ for(let i=0;i<sizes.length;i++){
+  layout.set([i+1,at,0,sizes[i]],4*i);
+  const view=new Uint8Array(sizes[i]+1).subarray(1).fill(37+i);
+  views.push(view);bytes.set(view,at);at+=view.length;
+ }
+ const compare=()=>nativeDrawInputsEqual(input,views,layout,total,2);
+ bytes.fill(99,total);views[1].fill(0);
+ assert.equal(compare(),true);
+ for(const i of [0,2])for(const index of [0,16,sizes[i]-1]){
+  views[i][index]^=1;assert.equal(compare(),false);
+  views[i][index]^=1;assert.equal(compare(),true);
+ }
+ assert.equal(nativeDrawInputsEqual(input,views,layout,total,4),null);
+ assert.equal(nativeDrawInputsEqual(input,views,layout,input.byteLength+1,2),null);
+ views[2]=views[2].subarray(1);
+ assert.equal(compare(),null);
+});
+
+test('draw comparisons handle unaligned textures and leave display scratch intact',async()=>{
+ const {reserve}=await nativeWasmKernelsLoaded;
+ const display=reserve(1024).u8;
+ display.fill(23);
+ for(const n of [4096,8385,16770,65536]){
+  const raw=new Uint8Array(n+1).subarray(1);
+  for(let i=0;i<n;i++)raw[i]=i;
+  const copy=raw.slice();
+  assert.equal(nativeDrawBytesEqual(raw,copy),true);
+  raw[n-1]^=1;
+  assert.equal(nativeDrawBytesEqual(raw,copy),false);
+  raw[n-1]^=1;
+  assert.equal(nativeDrawBytesEqual(raw,copy),true);
+  assert.equal(nativeDrawBytesEqual(raw,copy.subarray(1)),false);
+ }
+ const oversized=new Uint8Array(1<<20);
+ assert.equal(nativeDrawBytesEqual(oversized,oversized),null);
+ assert.ok(display.length>=1024&&display.every(byte=>byte===23));
+});
+
 const random=seed=>()=>(seed=(Math.imul(seed,1103515245)+12345)>>>0)>>>24;
 
 test('this host loads both committed modules and the shared instance becomes the SIMD one',async()=>{
  assert.equal(simd.simd,true);assert.equal(scalar.simd,false);
  assert.equal(await nativeWasmKernelsLoaded!==null,true);assert.equal(nativeWasmKernels.ready,true);assert.equal(nativeWasmKernels.simd,true);
+});
+
+test('draw snapshots fit the retention budget and stop at the fixed scratch boundary',async()=>{
+ await nativeWasmKernelsLoaded;
+ assert.equal(createNativeDrawSnapshots(0),null);
+ const store=createNativeDrawSnapshots(8<<20);
+ assert.equal(createNativeDrawSnapshots(store.size-1),null);
+ const first=new Uint8Array(8386).subarray(1).fill(18),saved=store.save(first);
+ assert.ok(saved);
+ assert.equal(store.save(new Uint8Array(65537)),null);
+ const page=new Uint8Array(65536).fill(72);
+ let count=0,last,next;
+ while((next=store.save(page))){
+  assert.ok(++count*page.length<store.size);
+  last=next;
+ }
+ assert.ok(count>0);
+ assert.equal(last.matches(page),true);
+ assert.equal(saved.matches(first.subarray(1)),false);
+ assert.equal(saved.matches(first),true);
+ first[0]++;
+ assert.equal(saved.matches(first),false);
+ saved.copy().fill(0);
+ first[0]--;
+ assert.deepEqual(saved.copy(),first);
+ assert.equal(last.matches(page),true);
 });
 
 test('native display uploads borrow only a live exact converted range from the original WASM adapter',async()=>{

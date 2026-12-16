@@ -1,5 +1,5 @@
 import { rotateNativeAddedOffset } from "../shared/texture-orientation.js";
-import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeLnzMoveDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
 
 // Petz 5.exe SHA256 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -89,7 +89,7 @@ export function createNativeRawBallModifiers(actor, world) {
       // Move captures the fieldc receiver before loading the offset; Project
       // captures it afterwards. Move also reloads field184 at every row entry.
       let receiver = move ? owner(node) : null;
-      const offset = integer(item(header.fieldc66, frameIndex, "fieldc66"), "unsigned frame offset", 0, 0xffffffff);
+      const offset = integer(nativeRawFrameOffsetReader(header, item)(frameIndex), "unsigned frame offset", 0, 0xffffffff);
       const frame = call("getRawFramePointer", groupHeader, offset);
       if (!move) receiver = owner(node);
       let p = params(receiver);

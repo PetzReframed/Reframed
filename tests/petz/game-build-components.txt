@@ -133,6 +133,7 @@ tests/petz/native-plan-sharpen-claws.test.mjs
 tests/petz/browser-picture-backup.test.mjs
 tests/petz/browser-intro-pages.test.mjs
 tests/petz/browser-ballz-pose-link.test.mjs
+tests/petz/browser-ballz-pose-worker-imports.test.mjs
 tests/petz/browser-ballz-pose-drawer.test.mjs
 tests/petz/browser-frame-presenter-poses.test.mjs
 tests/petz/native-runtime-memory-replica-options.test.mjs
@@ -276,6 +277,7 @@ tests/petz/native-bunny-coats.test.mjs
 tests/petz/native-carpet-ground-hole-observer.test.mjs
 tests/petz/native-case-icon-cache.test.mjs
 tests/petz/native-case-skin-ownership.test.mjs
+tests/petz/native-base64.test.mjs
 tests/petz/native-cuckoo-clock-remount-observer.test.mjs
 tests/petz/native-cursor-frame.test.mjs
 tests/petz/native-cursor-move.test.mjs
@@ -388,6 +390,7 @@ tests/petz/native-pointer-slots.test.mjs
 tests/petz/native-published-resource-sharing.test.mjs
 tests/petz/native-raw-frame-composition-heap.test.mjs
 tests/petz/native-raw-frame-groups.test.mjs
+tests/petz/native-leg-extension-records.test.mjs
 tests/petz/native-region-add.test.mjs
 tests/petz/native-relationship-identity-rows.test.mjs
 tests/petz/native-renderer-table-lifetime.test.mjs
@@ -517,6 +520,9 @@ tests/petz/browser-photo-format-settings.test.mjs
 tests/petz/browser-picture-png.test.mjs
 tests/petz/browser-picture-chosen-jxl.test.mjs
 tests/petz/browser-rehoming.test.mjs
+tests/petz/browser-rehoming-files.test.mjs
+tests/petz/browser-rehoming-install.test.mjs
+tests/petz/pet-picture-attachments.test.mjs
 tests/petz/native-pet-startup-info.test.mjs
 tests/petz/native-pet-lnz-loading.test.mjs
 tests/petz/browser-shell-i18n.test.mjs
@@ -646,6 +652,11 @@ tests/petz/browser-frame-producer.test.mjs
 tests/petz/browser-frame-producer-local-plan.test.mjs
 tests/petz/browser-frame-producer-pose-terminal.test.mjs
 tests/petz/browser-ballz-pose-source-ownership.test.mjs
+tests/petz/browser-ballz-draw-source.test.mjs
+tests/petz/browser-ballz-draw-worker.test.mjs
+tests/petz/browser-ballz-draw-result.test.mjs
+tests/petz/native-runtime-memory-snapshot.test.mjs
+tests/petz/browser-ballz-draws.test.mjs
 tests/petz/browser-ballz-pose-observed.test.mjs
 tests/petz/browser-ballz-pose-underlay.test.mjs
 tests/petz/browser-touch-long-press.test.mjs
@@ -768,6 +779,7 @@ tests/petz/native-tree-host-persistence.test.mjs
 tests/petz/native-tree-host-migration.test.mjs
 tests/petz/native-case-skin-frames.test.mjs
 tests/petz/native-filmstrip-frames.test.mjs
+tests/petz/native-filmstrip-stack.test.mjs
 tests/petz/browser-worker-host-imports.test.mjs
 tests/petz/native-about-dialogs.test.mjs
 tests/petz/native-paint-brush.test.mjs

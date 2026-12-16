@@ -539,9 +539,12 @@ The library can hold 128 folders and 128 MB of packed sound data in total,
 subject to the overall File Manager storage limit.
 
 For a legacy hex pack, upload the enclosing folder or archive with its
-original layout. File Manager recognises a `ptzfiles/cat/<set>` or
-`ptzfiles/dog/<set>` directory containing a `*snd.txt` list and WAV files.
-It sends BMPs in that directory and beside the pet to **Textures**. Reload
+original layout. File Manager recognises `ptzfiles/cat/<set>`,
+`ptzfiles/dog/<set>`, `Resource/Catz/<set>` and `Resource/Dogz/<set>`.
+You can also upload the set folder directly under **Sounds**. Keep a single
+`*snd.txt` list with its WAV files. A `sounds` subfolder can contain extra
+recordings for that list. Filenames must be unique within the set.
+In a full pack, BMPs beside the list or the pet go to **Textures**. Reload
 after import. Pets that name the list in their adult or juvenile definition
 use its action order automatically.
 
@@ -563,10 +566,12 @@ and finally the normal game recording. Music Box songs remain in Songz.
 The [sound folder reader](../../web/petz/browser-pet-sounds.js) checks a
 Reframed `.pzsound` file again when it loads. The file starts with the four
 bytes PZS1 or PZS2 and a little-endian 32-bit clip count. PZS2 adds a
-little-endian 32-bit length followed by up to 128 KB of text before the clips.
-Its first two lines identify the original set and list filename. The remaining
-lines give the sound root and relative WAV names in action order. The loader
-reads the validated list in memory without writing its paths to disk.
+little-endian 32-bit length, two lines naming the set and list file, then
+the original list of up to 512 KB. The first line of that list gives the
+sound root. Each subsequent line is a relative WAV path in action order.
+The game accepts either slash direction and keeps the uploaded text intact
+for preview and backup. A bad path reports the line number. The loader reads
+the validated list in memory without writing its paths to disk.
 Each clip record starts with a
 one-byte filename length and a little-endian 32-bit WAV length, followed by
 the Latin-1 filename and WAV bytes.
@@ -941,6 +946,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)
 - [Returned Petz was missing from File Manager](bugs/port/returned-pet-files.md)
@@ -949,6 +955,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 - [Base Game sound previews could be silent](bugs/port/sound-previews.md)
 - [A pet with a WAV-only folder could be silent](bugs/port/missing-sound-list.md)
 - [An assigned folder could miss pet sounds](bugs/port/assigned-pet-sound-lists.md)
+- [File Manager rejected Resource sound lists](bugs/port/imported-sound-list-paths.md)
 - [Room sounds could stop the game with a custom sound folder active](bugs/port/custom-sounds-on-room-objects.md)
 - [A second click could miss a folder](bugs/port/file-manager-folder-navigation.md)
 - [Import From > Petz II crashes when a file cannot be opened](../petz/interface/bugs/original/import-from-petz-ii-crashes-on-a-file-it-cannot-open.md) (original game): The Petz II importer reads through a null file when a file cannot be opened.

@@ -7,6 +7,15 @@ pet, standing as in its own portrait. They are drawn by the editor's preview fro
 breed resources, in a service of their own. This page describes what is drawn and how, how the animations are chosen,
 the limits, the folder the bot reads, the service and its image, and what the pictures leave out.
 
+## Custom files
+
+For a pet with attachments the drawing process reads the server's numbered
+files and verifies their sizes and SHA-256 digests before use. A custom
+breed supplies its resources alongside the game's animation library.
+A shared palette can change the colours and a loose texture can supply a
+missing coat bitmap. The preview supports indexed 8-bit textures up to
+256 × 256 pixels. It ignores sounds.
+
 ## What is drawn
 
 The pet's two definitions (adult and juvenile), its age and its fatness come from its saved file
@@ -143,6 +152,8 @@ full), the textures left undrawn, the bundle and the time the set took.
 
 A full set that times out or runs out of memory gets one retry with one animation on a later pass.
 The failure record includes `single: true` if that attempt fails, so restarting the service does not repeat it.
+A `draw-failed` record carries `drawVersion`. The service retries older drawing failures once when the
+renderer revision advances. Unversioned drawings count as revision 1.
 Other failures wait for the pet file to change (size or modification time), or for the bundle to change after
 a format error. A pet waits without a failure while the bundle cannot be fetched, or when its
 file went while it was drawn. A pet whose file has gone from both folders keeps its folder and its `.failed` for
@@ -153,6 +164,7 @@ moves a pet between `available/` and `claimed/` by a rename, which one listing c
 
 ## Bugs
 
+- [Mixed-breed pets could lose their Rehome pictures](bugs/port/inherited-outline-stopped-rehome-pictures.md)
 - [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md)
 
 ## The service

@@ -97,6 +97,28 @@ recomputed (`sanitize` in `server/petz/pet_file.py`). The player's own file is n
 changed. What is stored always passes the strict reading, which the adopting browser and
 game repeat; a file damaged in any other way is refused as before.
 
+**Custom files for a hexed pet.** Before confirming a shared return, check the
+file list. Only offer files you have permission to redistribute. The files go
+to the selected Rehome server and other players can keep copies. File names and
+the contents of the files themselves can identify their creator. A private
+return sends nothing.
+
+Rehome looks for the pet's own custom breed, loose textures named by its two
+saved coat definitions, a palette and a sound folder. A sound folder travels
+as one `.pzsound` file with its clips and any sound list. Files come from
+File Manager. The rest of a folder stays private. A breed with its own name
+and ID can travel. A replacement for a built-in breed can't be installed this
+way. The server accepts up to 64 files totaling 32 MiB alongside the pet,
+subject to its remaining space and the limits for each file type.
+
+Choose **Review Files...** to see the names, types and sizes. **Cancel**
+returns to the list without claiming the pet. **Install and Meet** requests
+the files, checks them with File Manager and loads them before the visit.
+An identical installed file can be reused. A conflicting or disabled file
+blocks the visit. The game keeps existing choices for resident pets.
+Files stay in File Manager even if the visit ends without an adoption or the
+game cannot load a newly installed file. Other pets may use them too.
+
 **Your Name when adopting a shared pet.** Adopt Now's naming dialog offers as **Your
 Name** what it offers this player for any adoption: the name they entered last
 (the game keeps it, "Last User Name Entered"), or "unknown" until they have entered
@@ -135,8 +157,7 @@ its new name. While the message shows, the dialog is two lines taller.
 
 With rehoming enabled, **Adopt a pet looking for a home...** opens **Petz Looking for
 a Home**: a list of the pets other players gave up, "Name the Breed" (pets of a breed
-this game does not have, such as a pig while pigs are off, are not
-listed), again with the pet of the row the player is on beside it. Pick A Pet's breed
+this game does not have are hidden unless the offer includes custom files), again with the pet of the row the player is on beside it. Pick A Pet's breed
 menu is the original's, with no row for these pets. **Meet This Pet**
 claims the pet on the server, checks its file in the browser with the same rules the
 server uses, and the chosen pet comes out of the Adoption Center's door into the first
@@ -205,8 +226,8 @@ where the facts come from:
   the box; nothing is chosen and **Return Pet...** stays disabled.
 - **A listed pet** is read from the server's preview of it
   (`GET /api/rehoming/pets/<id>/preview`): the facts the server's strict reader found
-  in the stored file, the day it was listed, and the file's picture block and nothing
-  else of the file. The game checks the shape of every fact before wording it, and
+  in the stored file, the day it was listed, and the file's picture block. For shared files it also gives a list of
+  names, categories and sizes. The files arrive only after confirmation. The game checks the shape of every fact before wording it, and
   the page adds **Waiting since** with the listing date. The picture is decoded in
   the browser by the same reader as the confirmation's, which accepts exactly one
   108×80 24-bit picture of at most the size the file validator allows; anything else
@@ -340,10 +361,11 @@ room, so flowers grown in the Back Yard can stand anywhere.
   Enter on it; Escape, Cancel and the close box change nothing. The press or
   touch that opened the list cannot choose a room or send, even when it ends
   over the list. The game keeps running behind the list.
-- **The rooms.** The list is made from what Go To lists at that moment: its
-  home scenes, a line, its travel scenes (with the Fantasy Castle and the
-  Haunted Mansion among them, as the Go To popup shows them), a line, and the
-  custom playscenes saved in the Editor. The room the player is in is left out.
+- **The rooms.** The list follows **Go To** for the selected room set.
+  Home rooms come first, then travel rooms, then playscenes saved in the
+  Editor. Petz 4 leaves out the Salon, Asian Temple, Fantasy Castle and
+  Haunted Mansion. Switching back to Petz 5 restores those destinations
+  as they become available. The current room is left out.
   The Adoption Center, the Editor and the Nursery are not offered. Any scene
   Go To gains appears by itself: a playscene saved in the Editor, or another
   scene module a deployment ships. The list reads the scenes themselves, not
@@ -605,6 +627,7 @@ The coordinator verified four focused fixtures for browser rendering, player-bac
 
 ## Bugs
 
+- [The Vase offered Petz 5 rooms while playing in Petz 4 rooms](bugs/port/vase-destinations-room-set.md)
 - [A rehomed pet could arrive with a different sex](bugs/port/rehomed-pet-sex-changed.md)
 - [The Case search button and field stayed over the Adoption Center](bugs/port/case-search-controls-stayed-over-the-adoption-center.md) (port): The search controls were not closed with the Case.
 - [The Case search button trailed the dragged Case](bugs/port/case-search-button-trailed-the-dragged-case.md) (port): The search button was not placed with the Case's frame.

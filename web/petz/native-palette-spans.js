@@ -114,10 +114,13 @@ function repeatTextureGroups(pixels,start,end){
 }
 // Callers have checked a complete palette, destination bounds, and disjoint
 // input/output storage. Keep the scalar path for nonstandard byte views.
-export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift,skipTransparent=false){
+// Only the indexed sprite decoder supplies a cache, local to its draw
+// with fixed input, palette and destination and no intervening callbacks.
+export function tryCopyPackedNativeTextureSpan(pixels,palette,at,texture,source,count,selective,shift,skipTransparent=false,views){
  if(!Number.isInteger(shift)||!Number.isInteger(at)||!Number.isInteger(source)||!Number.isInteger(count)||source<0||
-    !privateBytes(pixels)||!privateBytes(palette)||!privateBytes(texture)||source+count>texture.length)return false;
- const input=nativeByteDataView(texture),colors=nativeByteDataView(palette),out=nativeByteDataView(pixels);
+    (!views?.input&&(!privateBytes(pixels)||!privateBytes(palette)||!privateBytes(texture)))||source+count>texture.length)return false;
+ const input=views?.input??nativeByteDataView(texture),colors=views?.colors??nativeByteDataView(palette),out=views?.out??nativeByteDataView(pixels);
+ if(views&&!views.input){views.input=input;views.colors=colors;views.out=out;}
  const end=source+count,limit=selective?10:256;
  // Keep packed words in signed 32-bit arithmetic. Every bit pattern,
  // including -1 (four indices of 255), is a valid first group.

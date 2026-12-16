@@ -487,6 +487,13 @@ machine); other computed-name accesses on hot paths (`native-frame-geometry.js` 
 later changes to the layer are in [native record access](native-records.md) and
 [the generic heap cost per operation](update-cost-scenes-and-weather.md#the-generic-heap-cost-per-operation).
 
+The social query now reads adjectives 0, 2 and 8 through named fields at
+`+18c`. The filter still calls the virtual for each term, including repeated
+reads of adjective 2. In twelve alternating pairs of 65,536 calls on sixteen
+actor projections, the median time per call for these terms went from 306
+to 216 ns in Node. Reversing module order gave 314 to 227 ns. Other indices
+use the computed field name. These timings cover the virtual call only.
+
 ## Snapshot copies, Fudger stores and footsteps
 
 **Ledge-jump predictions.** The worst updates that are not goal requests were ledge-jump predictions. In a traced

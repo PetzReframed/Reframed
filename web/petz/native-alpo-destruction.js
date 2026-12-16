@@ -30,8 +30,7 @@ import {isNativeFamilyRoomFireFilmTable} from './native-family-room-background.j
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {createNativeMouseObjectDeletion} from './native-mouse-object-deletion.js';
 import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
-import {createNativeSceneCandidateQuery,NATIVE_PET_SCENE_PREDICATE,NATIVE_SCENE_KIND_PREDICATE} from './native-scene-candidate-query.js';
-import {createNativeWorldFrameOutput} from './native-world-frame-output.js';
+import {createNativeSceneCandidateQuery} from './native-scene-candidate-query.js';
 import {nativeActorRetainedView} from './native-actor-storage.js';
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from './native-alpo-construction.js';
 import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE,NATIVE_GLOBAL_PET_OWNER_LINK_VTABLE,NATIVE_TEXTURE_REFERENCE_LINK_VTABLE,NATIVE_TEXTURE_CACHE_LINK_VTABLE,nativeReferenceRow} from './native-reference-link.js';
@@ -122,18 +121,14 @@ export function createNativeAlpoDestruction(world){
  }
  function notify(event,first,second,excluded){
   const allocate=()=>{const raw=call('allocateNativePetConstruction',1);if(nil(raw)){const state=call('getRawMemoryErrorState');state.parameter='0';state.code=1;call('reportRawMemoryDiagnostic',0x63ac58,0x640a98,0x16f,1);throw Object.assign(new Error('Native event temporary allocation failed.'),{nativeCode:state.code});}nativeRuntimeMemoryFor(raw).bytes(raw).fill(0);return raw;};
-  const vector={field0:allocate(),field4:0,field8:0},frames=createNativeWorldFrameOutput(world),queries=createNativeSceneCandidateQuery(world);let filter=null;
+  const vector={field0:allocate(),field4:0,field8:0},queries=createNativeSceneCandidateQuery(world);
   // The slots read pointerWords(storage)[i] as in unregister (footprint pass).
   const at=i=>{const storage=vector.field0,slots=nativeRuntimePointerSlots(storage);if(slots)return i<slots.count?slots.read(i*4):undefined;return (nativeRuntimeMemoryFor(storage)?.pointerWords(storage)??storage)[i];};
-  function collect(table){filter=frames.constructPredicate({},0);filter.field0=table;if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))throw new Error('Native Alpo destruction requires registry backing66a85c/count66a860.');
-   queries.enumerate({get field110(){return world.global66a85c;},get field114(){return world.global66a860;},flag109:0},vector,filter,0);
-   const retiring=filter;filter=null;frames.destroyPredicate(retiring);
-  }
   try{
-   if(event===11){collect(NATIVE_SCENE_KIND_PREDICATE);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined&&receiver.field0===NATIVE_MOUSE_SPRITE_TABLES.root)createNativeMouseObjectDeletion(world).notify(child,first);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
-   collect(NATIVE_PET_SCENE_PREDICATE);
+   if(event===11){queries.collectRecipients(vector,0x1c);for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined&&receiver.field0===NATIVE_MOUSE_SPRITE_TABLES.root)createNativeMouseObjectDeletion(world).notify(child,first);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x460,first);}}vector.field4=0;}
+   queries.collectRecipients(vector,0x10);
    for(let i=0;i<vector.field4;i++){const child=at(i);if(child!==excluded){const receiver=child.execution??child;if(world.invokeNativeAlpoDestructionVirtual===undefined)createNativePetEventInsertion(world).invoke(child,receiver.field0,0x790,event,first,second);else call('invokeNativeAlpoDestructionVirtual',child,receiver.field0,0x790,event,first,second);}}
-  }catch(error){if(Number.isInteger(error?.nativeCode)){if(filter!==null)frames.destroyPredicate(filter);freeField(vector,'field0');}throw error;}
+  }catch(error){if(Number.isInteger(error?.nativeCode))freeField(vector,'field0');throw error;}
   freeField(vector,'field0');
  }
  function destroyScript(actor){

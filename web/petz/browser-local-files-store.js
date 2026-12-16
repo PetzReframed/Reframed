@@ -183,12 +183,12 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  const preflightBreedRestore=entries=>protectOwnership(async check=>{
   for(const info of await incomingBreedInventory(entries))check(info);
  });
- const guardedRestore=entries=>{
-  if(!protectBreedOwners||!entries.some(entry=>breedFolder(entry.folder)))return restoreFiles(entries);
+ const guardedRestore=(entries,options)=>{
+  if(!protectBreedOwners||!entries.some(entry=>breedFolder(entry.folder)))return restoreFiles(entries,options);
   const snapshot=entries.map(entry=>breedFolder(entry.folder)?{...entry,blob:asBlob(entry.blob??entry.bytes)}:entry);
   return protectOwnership(async check=>{
    for(const info of await incomingBreedInventory(snapshot))check(info);
-   return restoreFiles(snapshot);
+   return restoreFiles(snapshot,options);
   });
  };
  // A case-only rename preserves the embedded native identity. Serialize it and

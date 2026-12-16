@@ -6,7 +6,7 @@ import { createNativeUpdateInterfaceConstruction, NATIVE_UPDATE_INTERFACE_VTABLE
 import { createNativeHostInitialization } from "../../web/petz/native-host-initialization.js";
 import { createNativePetUtilitySprites } from "../../web/petz/native-pet-utility-sprites.js";
 import { NATIVE_PET_CONSTRUCTION_VTABLES } from "../../web/petz/native-pet-construction.js";
-import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
+import { allocateNativeAutomaticBytes, createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
 import { createNativeOberonStorage, createNativeOberonConstruction, bindNativeOberonGlobals,
   nativeOberonSceneReferences, NATIVE_OBERON_REFERENCE_VTABLE } from "../../web/petz/native-oberon-construction.js";
 import { createNativeReferenceLink } from "../../web/petz/native-reference-link.js";
@@ -294,6 +294,56 @@ test("actual raw Oberon owns utility registry and scene references through admis
   assert.ok(!f.live.has(registryOwner)); assert.ok(!f.live.has(sceneOwner));
   assert.equal(manager.field4.field4, manager.field4);
   for (const a of actors) assert.ok(f.live.has(f.heap.owner(a)), "manager does not delete registered actor owners");
+});
+
+test("browser ordinal snapshots borrow actors until the whole tree has been visited", () => {
+  const heap = createNativeRuntimeMemory({allocateBytes: allocateNativeAutomaticBytes});
+  const world = {...heap.hostServices}, membership = createNativeSceneMembership(world);
+  const actor = () => ({execution: {field0: {address: 0x5bad18}, flag1c8: 0, field3430: {flag8: 0}, field3b94: -1}});
+  const host = (...children) => {
+    const field110 = world.allocateNativePetConstruction(4 * children.length);
+    children.forEach((child, i) => heap.writePointer(field110, 4 * i, child));
+    return {flag8: 1, field110, field114: children.length};
+  };
+  const first = actor(), parent = actor(), child = actor(), last = actor();
+  parent.execution.flag1c8 = 1;
+  parent.execution.field3430 = host(child);
+  const scene = host(first, null, parent, last);
+  world.global66a810 = {field4: {fieldc: scene}};
+  const live = heap.diagnostics().heapAllocations;
+  const counts = [];
+  Object.defineProperty(last.execution, "flag1c8", {get() {
+    counts.push(heap.diagnostics().heapAllocations - live);
+    assert.equal(first.execution.field3b94, -1);
+    return 0;
+  }});
+  function check() {
+    for (const a of [first, child, last]) a.execution.field3b94 = -1;
+    membership.collectOrdinals(world.global66a810);
+    assert.deepEqual([first, parent, child, last].map(a => a.execution.field3b94), [0, -1, 1, 2]);
+    assert.equal(heap.diagnostics().heapAllocations, live);
+  }
+  check();
+  // A custom pointer reader or allocator must still see both snapshot vectors.
+  const original = heap.pointerWords;
+  heap.pointerWords = (...args) => original(...args);
+  check();
+  heap.pointerWords = original;
+  world.allocateNativePetConstruction = n => heap.hostServices.allocateNativePetConstruction(n);
+  check();
+  assert.deepEqual(counts, [1, 2, 2]);
+
+  // Fast weather already uses a list even with an instrumented allocator.
+  // An idle particle counts in the order and receives its own ordinal store.
+  const parked = [];
+  world.nativeWeatherDormancy = {
+    count: 1,
+    parked: actor => actor === child,
+    ordinal(actor, index) { parked.push([actor, index]); actor.execution.field3b94 = index; },
+  };
+  check();
+  assert.deepEqual(parked, [[child, 1]]);
+  assert.deepEqual(counts, [1, 2, 2, 1]);
 });
 
 test("ordinal snapshots keep nested order across vector growth and honor custom pointer arrays", () => {

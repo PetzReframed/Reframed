@@ -55,7 +55,7 @@ The build writes to `build/resources/oddballz/`, which Git ignores. See the [Odd
 
 Each `module.json` describes one original module and groups its resources by type. The original modules pad resources to 512-byte boundaries. Extracted files contain the resource bytes, and the manifest records the padded length. For a resource library, `ne/` holds the headers and small code and data segments needed to reconstruct the library. The `program/` and `loader/` folders contain only extracted resources. The build omits both executables because the project excludes their program code.
 
-The [asset index](index.md) lists files from the disk and the downloadable egg cabinets. The [JSON index](index.json) records each file's location, size and SHA-256, or the reason extraction skipped it. It also records the size and SHA-256 of each original `.esp` cabinet. The build reconstructs the files inside each cabinet. Under `creatures`, the index records the code, name, tray and slot from each egg's TAG and whether the egg came from the disk (`retail`) or a download.
+The [asset index](index.md) lists files from the disk, the downloadable egg cabinets and the extra Playpen backgrounds from the re-release when included. The [JSON index](index.json) records each file's location, size and SHA-256, or the reason extraction skipped it. It also records the size and SHA-256 of each original `.esp` cabinet. The build reconstructs the files inside each cabinet. Under `creatures`, the index records the code, name, tray and slot from each egg's TAG and whether the egg came from the disk (`retail`) or a download.
 
 Bitmaps use lossless JPEG XL (`.jxl`). The build reads the image and its `picture` record to reconstruct the Windows bitmap byte for byte, then checks the recorded SHA-256. Module resources keep this record in `module.json`. Standalone files keep it in `index.json`.
 
@@ -103,17 +103,31 @@ def entry_row(entry, kind) -> dict:
     return row
 
 
-def indexed_files(out: Path) -> tuple[set, list]:
-    """(the files the tree's index says extract wrote, the cabinets it took downloadable eggs from); none without an
-    index."""
+RERELEASE_PLAYPENS = ("BIOLAB", "BULLSEYE", "DARKRAIN", "DOTS", "FLOWER", "LAVALAMP", "LIGHTS", "NIGHTSKY", "SQUARES")
+
+
+def rerelease_playpens(folder: Path):
+    """The extra backgrounds are loose bitmaps, separate from the installer archives."""
+    for stem in RERELEASE_PLAYPENS:
+        name = stem + ".BMP"
+        path = folder / name
+        if not path.is_file():
+            raise ExtractError(f"Missing re-release playpen background {name}")
+        yield f"playpens/{name}", {"rerelease": name}, Installed(None, f"art/playpenz/{name}", path.read_bytes())
+
+
+def indexed_files(out: Path) -> tuple[set, list, bool]:
+    """Files previously written, egg cabinets used and whether the tree includes the extra backgrounds."""
     if not (out / "index.json").is_file():
-        return set(), []
+        return set(), [], False
     index = json.loads((out / "index.json").read_text(encoding="utf-8"))
     names = {"README.md", "index.json", "index.md"}
     names |= {f"{row['tree']}/module.json" for row in index["modules"]}
     names |= {row["path"] for row in index["assets"]} | {row["tree"] for row in index["files"]}
     names |= {item["file"] for row in index["files"] for item in row.get("pictures", ())}
-    return {out / name for name in names if name.split("/", 1)[0] in TOP}, [row["name"] for row in index.get("downloads", [])]
+    return ({out / name for name in names if name.split("/", 1)[0] in TOP},
+            [row["name"] for row in index.get("downloads", [])],
+            any("rerelease" in row["source"] for row in index["files"]))
 
 
 def write_index(index: dict) -> dict:
@@ -132,6 +146,8 @@ def write_index(index: dict) -> dict:
 
     def source(row: dict) -> str:
         where = row["source"]
+        if "rerelease" in where:
+            return f"`{where['rerelease']}` in the re-release"
         packed = where.get("archive") or where.get("cabinet")
         return f"`{where['path']}` in `{packed}`" if packed else f"`{where['disk']}` on the disk"
 
@@ -221,11 +237,14 @@ def creatures(modules: list, read: list) -> list:
     return sorted(found, key=lambda row: (row["tray"], row["slot"], row["code"]))
 
 
-def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | None = None) -> dict:
+def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | None = None,
+            playpens_dir: Path | None = None) -> dict:
     pictures.encoder()  # bitmaps are stored with libjxl's tools: refused before anything is written without them
     disk, out = Disk(Path(disk_dir)), Path(out).resolve()
     downloads = None if esp_dir is None else Downloads(Path(esp_dir))
-    previous, cabinets = indexed_files(out)
+    previous, cabinets, extra_playpens = indexed_files(out)
+    if extra_playpens and playpens_dir is None:
+        raise ExtractError("Name the re-release backgrounds with --playpens-dir or this import would remove them")
     if downloads is None and cabinets:
         raise ExtractError(f"{out} holds the downloadable eggs of {', '.join(cabinets)}: name their folder with --esp-dir "
                            f"or {DOWNLOADS}, or this import would remove them")
@@ -246,6 +265,8 @@ def extract(disk_dir: Path, out: Path = TREE_ROOT, log=print, esp_dir: Path | No
                 modules.append((placed[1], placed[2], source, item))
             else:
                 plain.append((placed[1], source, item))
+    if playpens_dir is not None:
+        plain.extend(rerelease_playpens(playpens_dir))
     modules.sort(key=lambda row: order_key(row[0]))
     plain.sort(key=lambda row: order_key(row[0]))
     trees = [row[0].lower() for row in modules + plain]

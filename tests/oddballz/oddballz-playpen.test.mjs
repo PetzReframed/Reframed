@@ -729,20 +729,33 @@ test('the tree\'s bundle: the optional Logo background reproduces its original t
  for(let y=0;y<surface.height;y++)for(let x=0;x<surface.width;x++)if(surface.pixels[y*surface.width+x]!==tile.pixels[(127-y%128)*tile.stride+x%128])assert.fail(`background pixel ${x},${y}`);
  const rgba=oddballzSurfaceRgba(surface,rgb);for(let i=0;i<surface.pixels.length;i+=997){const p=surface.pixels[i];assert.deepEqual([...rgba.subarray(i*4,i*4+4)],[rgb[p*3],rgb[p*3+1],rgb[p*3+2],255]);}
  assert.equal(sha(surface.pixels),'afce671c9c6f56f0b49c033ad764a11b4e194c603fba814d7f1ff3b69c172151');
- // The 24 bitmap backgrounds, each against the rule written out again here from the original (1048:3075).
- const sizes={};
+ // The 33 bitmap backgrounds, each against the rule written out again here from the original (1048:3075).
+ const sizes={},extras={};
  for(const name of bundle.manifest.playpens){
   const bmp=await bundle.file(`playpens/${name}.bmp`),file=JSON.parse(fs.readFileSync(path.join(tree,'index.json'),'utf8')).files.find(row=>row.tree===`playpens/${name}.jxl`);
   assert.equal(sha(bmp),file.sha256,name+': the rebuilt bitmap is the original file');
   const frame=readOddballzBitmapFrame(bmp,rgb,colours),view=new DataView(bmp.buffer,bmp.byteOffset),width=view.getInt32(18,true),height=view.getInt32(22,true),data=view.getUint32(10,true);
   assert.deepEqual([frame.left,frame.top,frame.width,frame.height],[0,0,width,height],name+': nothing is cropped');assert.equal(width%4,0);
-  let kept=0,changed=0;
-  for(let i=0;i<width*height;i++){const p=bmp[data+i],b=bmp[54+p*4],g=bmp[55+p*4],r=bmp[56+p*4],same=p!==0&&p!==255&&r===rgb[p*3]&&g===rgb[p*3+1]&&b===rgb[p*3+2],want=same?p:colours.lookup[(b&0xf0)<<4|g&0xf0|(r&0xf0)>>4];if(frame.pixels[i]!==want)assert.fail(`${name} pixel ${i}`);same?kept++:changed++;if(frame.pixels[i]===172)assert.fail(`${name} has the transparent index`);}
-  sizes[name]=[width,height,changed];
+  let kept=0,changed=0,transparent=0;
+  for(let i=0;i<width*height;i++){const p=bmp[data+i],b=bmp[54+p*4],g=bmp[55+p*4],r=bmp[56+p*4],same=p!==0&&p!==255&&r===rgb[p*3]&&g===rgb[p*3+1]&&b===rgb[p*3+2],want=same?p:colours.lookup[(b&0xf0)<<4|g&0xf0|(r&0xf0)>>4];if(frame.pixels[i]!==want)assert.fail(`${name} pixel ${i}`);same?kept++:changed++;if(frame.pixels[i]===172)transparent++;}
+  assert.equal(transparent,name==='NIGHTSKY'?30:0,name);
+  if(file.source.rerelease){
+   extras[name]=[width,height,changed];
+   if(transparent){
+    // Backgrounds copy every colour, including the index keyed out of sprites.
+    const sky=createOddballzSurface(width,height);
+    drawOddballzBackground(sky,frame);
+    assert.equal(sky.pixels.filter(p=>p===172).length,transparent);
+   }
+  }else sizes[name]=[width,height,changed];
  }
+ assert.deepEqual(extras,{
+  BIOLAB:[216,216,45436],BULLSEYE:[1008,1008,997627],DARKRAIN:[216,216,46656],
+  DOTS:[800,600,480000],FLOWER:[144,144,20728],LAVALAMP:[288,288,82832],
+  LIGHTS:[216,216,19959],NIGHTSKY:[1024,766,783747],SQUARES:[144,144,19700],
+ });
  assert.deepEqual(Object.values(sizes).map(([w,h])=>w+'x'+h).sort().filter((v,i,a)=>a.indexOf(v)===i),['128x128','32x32','44x44','64x64']);
- // 19 keep every index; where a bitmap's own colour table differs from the palette its pixels are redrawn through the
- // look-up: four in part, PLAIN wholly.
+ // Of the original 24, 19 keep every index. Four are partly remapped through the lookup, and PLAIN wholly.
  assert.deepEqual(Object.entries(sizes).filter(([,[,,changed]])=>changed).map(([name,[w,h,changed]])=>`${name} ${changed}/${w*h}`),['AGAR 545/16384','ODDBALL5 41/4096','OIC 1928/16384','PLAIN 1024/1024','PLANET_Z 560/16384']);
  const chosen=await loadOddballzPlaypen(bundle,{background:'ODD_MOON'});assert.equal(chosen.background,'ODD_MOON');assert.equal((await loadOddballzPlaypen(bundle,{background:'NOPE'})).background,'PLAIN');
 });

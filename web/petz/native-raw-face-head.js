@@ -1,4 +1,4 @@
-import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // PeFile/Capstone read-only verification, whole bodies including RET:
@@ -105,10 +105,10 @@ export function createNativeRawFaceHead(actor, world) {
     }
     const locked = call("lockRawFrameMemory", item(header.field496, group, "field496"), false, false);
     if (count > 0) {
-      const offsets = header.fieldc66;
+      const offsetAt = nativeRawFrameOffsetReader(header, item);
       if (!head) factor = (-integer(amount, "amount")) | 0;
       for (let index = start; count > 0; index++, count--) {
-        const offset = integer(item(offsets, index, "fieldc66"), "unsigned frame offset", 0, 0xffffffff);
+        const offset = integer(offsetAt(index), "unsigned frame offset", 0, 0xffffffff);
         const frame = call("getRawFramePointer", locked, offset);
         if (head) {
           let ball = 0;

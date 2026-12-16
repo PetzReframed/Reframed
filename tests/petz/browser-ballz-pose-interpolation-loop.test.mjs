@@ -4,10 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-frames.js',import.meta.url),'utf8');
-const start=source.indexOf('export function interpolateBallzPose('),end=source.indexOf('\nexport function createBrowserBallzPoseFrames(',start);
-assert.ok(start>=0&&end>start);
-const current=source.slice(start,end).replace(/^export /,'');
+const source=readFileSync(new URL('../../web/petz/browser-ballz-pose-interpolation.js',import.meta.url),'utf8');
+const start=source.indexOf('export function interpolateBallzPose(');
+assert.ok(start>=0);
+const current=source.slice(start).replace(/^export /gm,'');
 const original=`function interpolateBallzPose(a,b,t,target){
  const lerp=ballzPoseLerp,{frame,frameBytes,points,state}=target;
  frameBytes.set(b.frame);state.set(b.state);points.fill(0);points.set(b.points);

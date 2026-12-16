@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/PetzReframed/Reframed/security/advisories/new
+    about: Share a security concern privately with the maintainers.
+  - name: Ask the community
+    url: https://discord.com/invite/6YS8SAqZsV
+    about: Get help playing the games, importing pets or using custom content.

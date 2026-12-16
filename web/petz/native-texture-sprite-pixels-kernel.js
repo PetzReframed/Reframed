@@ -42,7 +42,7 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
  let column=0,palette=null,runs=0,end=null,width=null,blendInput,blendOutput,transparentInput;
  const read=()=>{if(sourceOffset<0||sourceOffset>=source.length)fail(ACCESS);return source[sourceOffset++];};
  const put=value=>{if(destinationOffset<0||destinationOffset>=destination.length)fail(ACCESS);destination[destinationOffset]=value;destinationOffset=(destinationOffset+1)|0;};
- let entries=null;
+ let entries=null,indexedViews;
  const writeIndex=index=>{
   if(palette===null||palette===undefined){palette=views.palette();entries=palette instanceof Uint8Array?palette:null;end=null;width=null;}
   // A whole in-bounds pixel: the three checked stores below, without their checks.
@@ -73,10 +73,14 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
    if(skipTransparent&&index===253)destinationOffset=(destinationOffset+3)|0;
    else writeIndex(index);
   }
+  // The palette callback invalidates both width and end. Only after
+  // reloading both can later literals share the three private views.
+  // They still check their own source and destination ranges.
   const after=destinationOffset+left*3;
   if(left>=16&&entries.length>=1024&&after<=0x7fffffff&&destinationOffset>=0&&
      after<=destination.length&&source.buffer!==destination.buffer&&entries.buffer!==destination.buffer&&
-     tryCopyPackedNativeTextureSpan(destination,entries,destinationOffset,source,sourceOffset,left,false,0,skipTransparent)){
+     tryCopyPackedNativeTextureSpan(destination,entries,destinationOffset,source,sourceOffset,left,false,0,skipTransparent,
+       width===null||end===null?undefined:indexedViews??={input:null,colors:null,out:null})){
    sourceOffset+=left;destinationOffset=after;return;
   }
   for(let i=0;i<left;i++){

@@ -18,6 +18,13 @@ export function createBrowserOptionPlatform({storage,namespace}){
  // True when replacing a by b leaves JSON.stringify of the record unchanged.
  const canonical=e=>e.canonical??=JSON.stringify(e.data)===e.raw;
  function sameRow(a,b){if(a===null||typeof a!=='object'||Object.getPrototypeOf(a)!==Object.prototype)return false;const k=Object.keys(a);if(k.length!==3||k[0]!=='name'||k[1]!=='type'||k[2]!=='bytes'||a.name!==b.name||a.type!==b.type||!Array.isArray(a.bytes)||a.bytes.length!==b.bytes.length)return false;for(let i=0;i<b.bytes.length;i++)if(a.bytes[i]!==b.bytes[i])return false;return true;}
+ // Physics looks up gravity for each moving actor. Normalize a string
+ // once per query, including when the setting is absent.
+ function findValue(values,name){
+  if(typeof name!=='string')return values.find(v=>v.name===valueKey(name));
+  const key=valueKey(name);
+  return values.find(v=>v.name===key);
+ }
  function keyHandle(handle){const h=handles.get(handle);return h&&!h.closed?h:null;}
  function output(out,value){if(!out||!('field0'in out))throw Error('Browser options require native handle output cell.');out.field0=value;}
  function acquire(root,path,access,out,create,disposition){
@@ -31,7 +38,7 @@ export function createBrowserOptionPlatform({storage,namespace}){
    try{const e=entry(h.key);if(!e)return NOT_FOUND;const data=e.data,key=valueKey(name),row={name:key,type:type>>>0,bytes:Array.from(source.subarray(0,size))},index=data.values.findIndex(v=>v.name===key);if(index>=0&&sameRow(data.values[index],row)&&canonical(e)){storage.setItem(h.key,e.raw);return 0;}const values=data.values.slice();if(index<0)values.push(row);else values[index]=row;store(h.key,{...data,values});return 0;}catch(error){const code=status(error);if(code===null)throw error;return code;}
   },
   regQueryValueExA(handle,name,reserved,typeOut,destination,count){const h=keyHandle(handle);if(!h)return 6;if(!(h.access&1))return ACCESS;if(reserved!==null&&reserved!==0)return INVALID;if(!count||!Number.isInteger(count[0]))return INVALID;
-   try{const data=read(h.key),row=data?.values.find(v=>v.name===valueKey(name));if(!row)return NOT_FOUND;if(!Number.isInteger(row.type)||!Array.isArray(row.bytes)||row.bytes.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Invalid browser option value.');const capacity=count[0]>>>0;count[0]=row.bytes.length;if(typeOut&&typeOut!==0)typeOut[0]=row.type;if(destination===null||destination===0)return 0;if(!(destination instanceof Uint8Array)||capacity>destination.length)return INVALID;if(capacity<row.bytes.length)return 234;destination.set(row.bytes);return 0;}catch(error){const code=status(error);if(code===null)throw error;return code;}
+   try{const data=read(h.key),row=data&&findValue(data.values,name);if(!row)return NOT_FOUND;if(!Number.isInteger(row.type)||!Array.isArray(row.bytes)||row.bytes.some(v=>!Number.isInteger(v)||v<0||v>255))throw Error('Invalid browser option value.');const capacity=count[0]>>>0;count[0]=row.bytes.length;if(typeOut&&typeOut!==0)typeOut[0]=row.type;if(destination===null||destination===0)return 0;if(!(destination instanceof Uint8Array)||capacity>destination.length)return INVALID;if(capacity<row.bytes.length)return 234;destination.set(row.bytes);return 0;}catch(error){const code=status(error);if(code===null)throw error;return code;}
   },
   // RegDeleteValueA: case-insensitive name, KEY_SET_VALUE, NULL/default name.
   // https://learn.microsoft.com/en-us/windows/win32/api/winreg/nf-winreg-regdeletevaluea

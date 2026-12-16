@@ -54,8 +54,10 @@ function subBlocks(data, out) {
 }
 
 // frames: RGBA arrays (Uint8ClampedArray or Uint8Array) of width x height. delay in 1/100 s; loop 0 is forever.
-export function encodeAnimatedGif({ width, height, frames, delay = 5, loop = 0 }) {
- if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > GIF_LIMIT || height > GIF_LIMIT) {
+export function encodeAnimatedGif({ width, height, frames, delay = 5, loop = 0, scale = 1 }) {
+ const inputWidth = width, inputHeight = height;
+ if (!Number.isInteger(scale) || scale < 1 || !Number.isInteger(width) || !Number.isInteger(height) ||
+     width < 1 || height < 1 || width * scale > GIF_LIMIT || height * scale > GIF_LIMIT) {
   throw RangeError('A GIF is 1 to 65535 pixels a side.');
  }
  if (!Array.isArray(frames) || !frames.length || frames.some(data => !ArrayBuffer.isView(data) || data.length !== width * height * 4)) {
@@ -78,6 +80,10 @@ export function encodeAnimatedGif({ width, height, frames, delay = 5, loop = 0 }
   }
   return indices;
  });
+ // Index at native size, then reuse one enlarged frame instead of holding every enlarged RGBA copy.
+ width *= scale;
+ height *= scale;
+ const enlarged = scale > 1 ? new Uint8Array(width * height) : null;
  const bits = Math.max(1, Math.ceil(Math.log2(colours.size + 1))), minimum = Math.max(2, bits), out = new Bytes();
  out.ascii('GIF89a'); out.word(width); out.word(height); out.byte(0x80 | bits - 1 << 4 | bits - 1); out.byte(0); out.byte(0);
  const table = new Uint8Array(3 << bits);
@@ -89,7 +95,17 @@ export function encodeAnimatedGif({ width, height, frames, delay = 5, loop = 0 }
   out.byte(0x2c); out.word(0); out.word(0); out.word(width); out.word(height); out.byte(0);
   out.byte(minimum);
   const data = new Bytes();
-  lzw(indices, minimum, data);
+  if (enlarged) {
+   for (let y = 0; y < inputHeight; y++) {
+    const row = y * scale * width;
+    for (let x = 0; x < inputWidth; x++) {
+     const start = row + x * scale;
+     enlarged.fill(indices[y * inputWidth + x], start, start + scale);
+    }
+    for (let k = 1; k < scale; k++) enlarged.copyWithin(row + k * width, row, row + width);
+   }
+  }
+  lzw(enlarged ?? indices, minimum, data);
   subBlocks(data.take(), out);
  }
  out.byte(0x3b);

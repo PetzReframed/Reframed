@@ -1,6 +1,6 @@
 import { nativeScriptActionRecords } from "./native-script-action-storage.js";
 import { nativeStackWords, nativeStackWordsSpan } from "./native-stack-storage.js";
-import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, nativeRuntimeSpan } from "../shared/native-runtime-memory.js";
 
 // Original Petz 5.exe SHA-256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -40,9 +40,9 @@ export function createNativeActionTransitions(actor, world) {
   }
   const state = actor.execution;
   // An actor's heap never changes, so it is looked up once, not per cell.
-  let runtime;
+  let runtime, graphSpan;
   const graph = (name, field) => (runtime ??= nativeRuntimeMemoryFor(actor) !== null)
-    ? nativeStackWords(state[field]) : actor.stackReset?.neutralGraph?.[name];
+    ? state[field] : actor.stackReset?.neutralGraph?.[name];
   const fail = message => { throw new Error(`Native action transitions ${message}.`); };
   const integer = (value, name, low = -2147483648, high = 2147483647) => {
     if (!Number.isInteger(value) || value < low || value > high) fail(`require signed ${name}`);
@@ -54,6 +54,18 @@ export function createNativeActionTransitions(actor, world) {
     return value;
   };
   const cell = (table, index, name) => {
+    if (runtime) {
+      // One transition can touch just one edge of a large matrix. Read the
+      // live DWORD without installing an Array accessor for every edge.
+      if (table instanceof Uint8Array) {
+        if (graphSpan?.bytes !== table) graphSpan = table.buffer.resizable ? null : nativeRuntimeSpan(table);
+        if (graphSpan?.bytes === table && graphSpan.direct() && !graphSpan.life.freed &&
+            !(table.byteOffset % 4 || table.byteLength % 4) && index >= 0 && index < table.byteLength / 4) {
+          return graphSpan.data.getInt32(index * 4, true);
+        }
+      }
+      table = nativeStackWords(table);
+    }
     words(table, name);
     if (index < 0 || index >= table.length) fail(`exceed ${name} physical bounds`);
     // integer(), with the cell's name built only for its failure message. A

@@ -14,7 +14,8 @@ const PETZ:&[(&str,&str,&str)]=&[
  ("petz","Adopted Petz","pet"),("returned","Returned Petz","pet"),("runaway","RunAway Petz","pet"),
  ("invalid","Invalid Petz II Petz","pet"),("missing-breedz","Petz Missing Breedz","pet"),("area","Area","env"),
  ("skinz","Skinz","bmp"),("songz","Songz","wav"),("sounds","Sounds","pzsound"),("catz","Catz","cat"),("dogz","Dogz","dog"),
- ("palettes","palettes","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),("clothes","Clothes","clo"),("toyz","Toyz","toy")];
+ ("palettes","palettes","bmp"),("textures","Textures","bmp"),("pigz","Pigz","pig"),("bunnyz","Bunnyz","bunny"),
+ ("clothes","Clothes","clo"),("toyz","Toyz","toy")];
 const ODD:&[(&str,&str,&str)]=&[("songs","Songs","wav"),("profiles","Profiles","json|ini"),
  ("eggs","Eggz","egg|ini|json"),("colours","Palettes","bmp"),("shelf","Skinz","bmp"),("toys","Toyz","bmp")];
 const MAX_FILE:u64=64*1024*1024;
@@ -195,7 +196,7 @@ fn commit(s:&Store,journal:&Journal,operation:impl FnOnce()->Result<()>)->Result
 #[derive(Deserialize)]
 #[serde(rename_all="camelCase")]
 struct Entry{folder:String,name:String,id:String,size:u64,created_ms:Option<u64>,modified_ms:Option<u64>}
-fn restore(s:&Store,input:&mut Input)->Result<Response>{
+fn restore(s:&Store,input:&mut Input,exclusive:bool)->Result<Response>{
  let mut length=[0;4];input.read_exact(&mut length)?;let length=u32::from_be_bytes(length) as usize;
  if length>8*1024*1024{return Err(bad("Restore manifest is too large"))}
  let mut manifest=vec![0;length];input.read_exact(&mut manifest)?;
@@ -208,7 +209,10 @@ fn restore(s:&Store,input:&mut Input)->Result<Response>{
   if let Some(t)=e.created_ms{time(t)?;}
   let(stage,id,size)=body_stage(d,&mut (&mut *input).take(e.size),e.modified_ms)?;
   if size!=e.size||id!=e.id{return Err(bad("Restore file does not match manifest"))}
-  if let Some(old)=find(d,&e.name)?{if digest(&mut d.read(&old)?)?==id{duplicates+=1}else{kept+=1}}
+  if let Some(old)=find(d,&e.name)?{
+   if exclusive{return Err(conflict())}
+   if digest(&mut d.read(&old)?)?==id{duplicates+=1}else{kept+=1}
+  }
   else{added.push((e,stage))}
  }
  if input.read(&mut [0])?!=0{return Err(bad("Unexpected bytes after restore files"))}
@@ -321,7 +325,7 @@ async fn run(s:Shared,r:Route,req:Request)->Result<Response>{
   match r{
    Route::All=>listing(&s,None),
    Route::Folder(f)=>{if !s.folders.contains_key(f.as_str()){return Err(bad("Unknown resource folder"))}listing(&s,Some(&f))}
-   Route::Restore=>restore(&s,&mut input),
+   Route::Restore=>restore(&s,&mut input,parts.headers.get(header::IF_NONE_MATCH).and_then(|v|v.to_str().ok())==Some("*")),
    Route::File(f,n) if parts.method==Method::GET||parts.method==Method::HEAD=>{
     let d=target(&s,&f,&n)?;let old=find(d,&n)?.ok_or_else(||Failure(StatusCode::NOT_FOUND,"missing","Resource not found".into()))?;
     let file=d.read(&old)?;if file.metadata()?.len()>MAX_FILE{return Err(Failure(StatusCode::PAYLOAD_TOO_LARGE,"too-large",old))}
@@ -472,11 +476,30 @@ mod tests{
    req(Method::POST).body(Body::from(bytes)).unwrap()
   };
   assert!(run(s.clone(),Route::Restore,restore_req(b"x")).await.is_err());assert!(!d.path.join("NEW.pet").exists());
+  let mut exclusive=restore_req(b"b");
+  exclusive.headers_mut().insert(header::IF_NONE_MATCH,"*".parse().unwrap());
+  assert!(matches!(run(s.clone(),Route::Restore,exclusive).await,Err(Failure(StatusCode::CONFLICT,_,_))));
+  assert!(!d.path.join("NEW.pet").exists());
   let response=run(s.clone(),Route::Restore,restore_req(b"b")).await.unwrap();
   let counters:serde_json::Value=serde_json::from_slice(&response.into_body().collect().await.unwrap().to_bytes()).unwrap();
   assert_eq!(counters,json!({"imported":1,"duplicates":0,"kept":1,"total":2}));
   assert_eq!(fs::read(d.path.join("Kept.pet")).unwrap(),b"saved");assert_eq!(fs::read(d.path.join("NEW.pet")).unwrap(),b"a");
   assert!(s.root.read(JOURNAL).is_err());
+ }
+ #[tokio::test]
+ async fn native_resources_restore_rehome_textures_separately_from_palettes(){
+  let temp=tempfile::tempdir().unwrap();let s=make(temp.path());
+  let spec=serde_json::to_vec(&json!([
+   {"folder":"textures","name":"Coat.bmp","size":1,"id":hex(b"t")},
+   {"folder":"palettes","name":"Coat.bmp","size":1,"id":hex(b"p")},
+   {"folder":"sounds","name":"Voice.pzsound","size":1,"id":hex(b"s")}
+  ])).unwrap();
+  let mut bytes=(spec.len() as u32).to_be_bytes().to_vec();bytes.extend(spec);bytes.extend_from_slice(b"tps");
+  let request=req(Method::POST).header(header::IF_NONE_MATCH,"*").body(Body::from(bytes)).unwrap();
+  run(s.clone(),Route::Restore,request).await.unwrap();
+  assert_eq!(fs::read(s.root.path.join("Textures/Coat.bmp")).unwrap(),b"t");
+  assert_eq!(fs::read(s.root.path.join("palettes/Coat.bmp")).unwrap(),b"p");
+  assert_eq!(fs::read(s.root.path.join("Sounds/Voice.pzsound")).unwrap(),b"s");
  }
  #[tokio::test]
  async fn native_resources_move_a_renamed_pet_and_preserve_an_occupied_target(){

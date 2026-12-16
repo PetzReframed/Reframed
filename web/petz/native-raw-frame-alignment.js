@@ -1,4 +1,4 @@
-import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { nativeBallzDwords } from "./native-ballz-storage.js";
 import { nativeRuntimeMemoryFor } from "../shared/native-runtime-memory.js";
 // XBallzData::{Catz,Dogz}UpdateAlignmentList; original Petz 5.exe (8679424 bytes)
@@ -105,7 +105,7 @@ export function createNativeRawFrameAlignment(actor, world) {
     const first = species === "cat" ? 3 : 49, second = species === "cat" ? 36 : 54;
     const write = (index, value) => { indexed(nativeBallzDwords(node.field144), index, "field144")[index] = value; };
     for (let index = start; index < end; index++) {
-      const offset = integer(item(header.fieldc66, index, "fieldc66"), "DWORD frame offset", 0, 0xffffffff);
+      const offset = integer(nativeRawFrameOffsetReader(header, item)(index), "DWORD frame offset", 0, 0xffffffff);
       const frame = object(call("getRawFramePointer", object(locked, "group header"), offset), "raw frame");
       // x86 loads the second point before the first, separately for X then Z.
       const bx = coordinate(frame, second, 0), ax = coordinate(frame, first, 0);

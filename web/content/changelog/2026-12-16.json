@@ -11,6 +11,18 @@
     {
       "type": "add",
       "message": "In File Manager, choose a separate Addballz palette for a toy or garment, keep the original colors on its extra balls, or match the rest of the item."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager accepts custom pet sound lists from Resource folders, fixes mixed slashes during playback and includes WAVs from the sounds subfolder. Lists can be up to 512 KB. Invalid paths now show the line to check."
+    },
+    {
+      "type": "fix",
+      "message": "Some mixed-breed pets only showed a small portrait in Rehome posts. Their full pictures and animations can now appear while they wait for a home."
+    },
+    {
+      "type": "add",
+      "message": "Rehome can share a hexed pet with its custom breed, coat textures, palette and sound folder. Review the files before sharing or installing them in File Manager. Your existing files stay in place."
     }
   ]
 }

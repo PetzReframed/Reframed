@@ -15,7 +15,7 @@ import { prepareNativeBallzStorage, nativeBallzFrameStorage, nativeBallzCartesia
 import { nativeCartesianRecordData } from "../../web/petz/native-cartesian-buffers.js";
 import { createNativeLnzStorage } from "../../web/petz/native-lnz-storage.js";
 import { createNativeCartesianPoseState } from "../../web/petz/native-cartesian-pose-cache.js";
-import { createNativeRawFrameStorage, nativeRawFrameStorageData } from "../../web/petz/native-raw-frame-storage.js";
+import { createCachedRawFrameStorage, createNativeRawFrameStorage, nativeRawFrameStorageData } from "../../web/petz/native-raw-frame-storage.js";
 import { createNativeDynamicBallSizes } from "../../web/petz/native-dynamic-ball-sizes.js";
 import { createNativeInitialFrameSizing } from "../../web/petz/native-initial-frame-sizing.js";
 import { createNativeFrameBounds } from "../../web/petz/native-frame-bounds.js";
@@ -306,6 +306,65 @@ function diff(flag) {
     createNativeRawFrameComposition({}, host).generateDiffFrame("node", f.frames[0], 1, 2, flag);
   };
 }
+
+// A cached 67-ball frame builds a table and its alias vector on the first indexed row read.
+function countBallTables(run) {
+  const original = globalThis.Array;
+  let tables = 0;
+  try {
+    globalThis.Array = new Proxy(original, { construct(target, args, newTarget) {
+      if (args.length === 1 && args[0] === 67) tables++;
+      return Reflect.construct(target, args, newTarget);
+    } });
+    run();
+  } finally { globalThis.Array = original; }
+  return tables;
+}
+
+test("automatic tilt reads live signed rotations without building the cached frame's ball tables", () => {
+  const f = fixture(5, {base: 67, added: 0, state: {field50: 0, field40: 0}});
+  f.lnz.field74.fill(0);
+  f.node.field9a18 = 12;
+  f.lnz.field878 = 66;
+  const raw = f.frames[0] = createCachedRawFrameStorage(f.frames[0].bytes, 67);
+  const at = 20 + 66 * 10;
+  raw.bytes.set([0, -64, 0], at);
+  assert.equal(countBallTables(() => pose(f)), 0);
+  assert.equal(f.state.field4c, 12);
+  raw.bytes[at + 1] = 0;
+  assert.equal(countBallTables(() => pose(f)), 0);
+  assert.equal(f.state.field4c, 6);
+  assert.equal(countBallTables(() => raw.rotations[66]), 2);
+  f.lnz.field878 = 67;
+  assert.throws(() => pose(f), /rotations\[67\]/);
+});
+
+test("tongue differences read the live pivot without materializing cached input rows", () => {
+  const f = fixture(5, {base: 67, added: 0, gate: true});
+  for (const raw of f.frames) raw.bytes.fill(0);
+  f.frames[0].points[0] = [10, 20, 30];
+  f.frames[0].rotations[0] = [-7, 8, -9];
+  f.frames[0].trailingBytes[0] = 199;
+  f.frames[2].points[0] = [100, 0, 0];
+  f.frames[2].points[1] = [10, -20, 30];
+  f.frames[2].sizeChangeCount = 1;
+  f.frames[2].sizeChanges[0] = {ball: 1, delta: 1};
+  diff(false)(f); // Warm the reusable scratch frame and its aliases before counting input tables.
+  f.frames = f.frames.map(raw => createCachedRawFrameStorage(raw.bytes, 67));
+  const output = createNativeRawFrameStorage(f.scratch, 67);
+  assert.equal(countBallTables(() => diff(true)(f)), 0);
+  assert.deepEqual([...output.points[1]], [20, 0, 60]);
+  assert.deepEqual([...output.rotations[1]], [-7, 8, -9]);
+  assert.equal(output.trailingBytes[1], 199);
+  // With the base on scratch, the ordinary displacement has already moved the pivot 100 along X.
+  f.scratch.set(f.frames[0].bytes);
+  f.frames[0] = createCachedRawFrameStorage(f.scratch, 67);
+  diff(true)(f);
+  assert.deepEqual([...output.points[1]], [120, 0, 60]);
+  f.lnz.field880 = 67;
+  assert.throws(() => diff(true)(f), /points\[67\]/);
+  assert.equal(output.points[0][0], 210, "the ordinary displacement survives the invalid pivot");
+});
 
 test("packed difference-frame wraps signed coordinates independently on authored frames", () => {
   for (const flag of [false, true]) {

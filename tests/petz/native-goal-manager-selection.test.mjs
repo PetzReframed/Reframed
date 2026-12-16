@@ -21,6 +21,33 @@ test('selected request inserts into the actual constructed ten-slot manager with
 test('RNG callback replaces live request storage while original count and total stay captured',()=>{
  const f=fixture([2,3],2),replacement=f.heap.hostServices.allocateNativePetConstruction(0x78);replacement.set(f.rows);const d=new DataView(replacement.buffer,replacement.byteOffset,replacement.length);d.setInt32(0x34,1,true);d.setInt32(0x3c+0x34,4,true);const next=f.world.nextRandom;f.world.nextRandom=()=>{f.manager.field4=replacement;f.manager.field8=0;return next();};f.api.choose(f.manager,0);assert.deepEqual(f.events,['rng',['insert',51,81]]);
 });
+test('weight scans reread the same allocation after the random draw',()=>{
+ const f=fixture([3,2],1),next=f.world.nextRandom;
+ f.world.nextRandom=()=>{
+  f.data.setInt32(0x34,0,true);
+  f.data.setInt32(0x3c+0x34,5,true);
+  return next();
+ };
+ f.api.choose(f.manager,0);
+ assert.deepEqual(f.events,['rng',['insert',51,81]]);
+});
+test('a partial request with a readable weight still fails before the random draw',()=>{
+ const f=fixture([1]),short=f.heap.hostServices.allocateNativePetConstruction(0x38);
+ short.set(f.rows.subarray(0,short.length));
+ f.manager.field4=short;
+ assert.throws(()=>f.api.choose(f.manager,0),/allocated receiver backing/);
+ assert.deepEqual(f.events,[]);
+});
+test('a custom binder still observes both link projections during each weight scan',()=>{
+ const f=fixture([2]),bind=f.heap.bindView,offsets=[];
+ f.heap.bindView=(record,raw)=>{
+  if(raw===f.rows)offsets.push(record.backing.byteOffset-raw.byteOffset);
+  return bind(record,raw);
+ };
+ f.api.choose(f.manager,0);
+ assert.deepEqual(offsets,[0,8,24,0,8,24,0,8,24]);
+ assert.deepEqual(f.events,['rng',['insert',50,80]]);
+});
 test('actual temporary reference links survive insertion and retire on success or native failure only',()=>{
  for(const failure of [null,'native','host']){const f=fixture([1]),head={field0:{address:0x5a76ac}},target={field130:{field4:0}};head.field4=head;head.field8=head;f.heap.writePointer(f.rows,0x14,target);f.heap.writePointer(f.rows,0x24,target);f.world.resolveReferenceLinkHead=(value,offset)=>{assert.equal(value,target);assert.equal(offset,0x130);return head;};let captured;const error=Object.assign(Error('insert failed'),failure==='native'?{nativeCode:6}:{});f.world.invokeNativeGoalSelectionManagerVirtual=(_m,_t,_slot,token)=>{captured=token;assert.equal(token.field8.fieldc,target);assert.equal(token.field18.fieldc,target);assert.notEqual(head.field4,head);if(failure)throw error;};if(failure)assert.throws(()=>f.api.choose(f.manager,0),e=>e===error);else f.api.choose(f.manager,0);if(failure==='host'){assert.notEqual(head.field4,head);assert.equal(f.heap.stackDiagnostics().frames,1);}else{assert.equal(head.field4,head);assert.equal(head.field8,head);assert.equal(f.heap.stackDiagnostics().frames,0);assert.throws(()=>captured.field4,/freed|retired|released/);}}
 });

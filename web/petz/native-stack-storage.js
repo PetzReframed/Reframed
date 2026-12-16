@@ -1,26 +1,38 @@
-import { createNativeWordArray, nativeRuntimeMemoryFor, nativeRuntimeSpan, nativeRuntimeAttachments } from "../shared/native-runtime-memory.js";
+import { installNativeWordArray, nativeRuntimeWordBinder, nativeRuntimeMemoryFor, nativeRuntimeSpan, nativeRuntimeAttachments } from "../shared/native-runtime-memory.js";
 
 // Explicit Stack48d4d0 storage, never selected by the platform allocator.
 // Native pointers remain in +08/+30 tables and +9c; numeric Array views let
 // instruction consumers read/write the same allocated DWORD bytes.
-const stacks = new WeakSet(), wordViews = new WeakMap(), baseViews = new WeakMap(), viewBases = new WeakMap();
+const stacks = new WeakMap(), wordViews = new WeakMap(), baseViews = new WeakMap(), viewBases = new WeakMap();
 // The caches are attachments of their key (nativeRuntimeAttachments) when it
 // has them, else WeakMap entries.
 const WORDS = Symbol("stack words"), BASE = Symbol("stack words base"), SPAN = Symbol("stack words span");
 function cached(map, key, value) { const known = nativeRuntimeAttachments(value)?.[key]; return known !== undefined ? known : map.get(value); }
 function cache(map, key, value, item) { const slot = nativeRuntimeAttachments(value); if (slot) slot[key] = item; else map.set(value, item); }
 export const NATIVE_STACK_VTABLE = Object.freeze({ address: 0x5ab464 });
-export function nativeStackWords(allocation) {
+// Filmstrips may play only a few words of their 256-cell backing before
+// destruction. Bind the view at its usual time, but defer the indexed
+// properties until the first public Array access.
+const pending = new WeakMap();
+function expose(known) {
+  const { view, cells } = known;
+  installNativeWordArray(cells.heap, view, cells.read, cells.write);
+  pending.delete(view);
+  known.cells = null;
+  return view;
+}
+export function nativeStackWords(allocation) { return lookup(allocation, false); }
+function lookup(allocation, playback) {
   // The view of a live base allocation, while the heap's methods are its own:
   // the owner, freed and alignment checks below would pass and return it.
   const known = cached(baseViews, BASE, allocation);
-  if (known !== undefined && !known.base.life.freed && known.base.direct()) return known.view;
+  if (known !== undefined && !known.base.life.freed && known.base.direct()) return known.cells && !playback ? expose(known) : known.view;
   const heap = nativeRuntimeMemoryFor(allocation);
   if (!heap) return allocation;
   const bytes = heap.bytes(allocation);
   if (bytes.byteLength % 4 || bytes.byteOffset % 4) throw new Error("Native stack storage requires aligned DWORD backing.");
   const words = cached(wordViews, WORDS, allocation);
-  if (words !== undefined) return words;
+  if (words !== undefined) return known?.cells && !playback ? expose(known) : words;
   // A base allocation keeps its owner: while the heap's methods are its own,
   // heap.bytes(bytes, i * 4, 4) is the owner's freed check and those bytes.
   const span = nativeRuntimeSpan(bytes), base = span !== null && span.bytes === bytes ? span : null;
@@ -28,18 +40,45 @@ export function nativeStackWords(allocation) {
     const raw = heap.bytes(bytes, offset, 4);
     return new DataView(raw.buffer, raw.byteOffset, 4);
   }
-  const view = createNativeWordArray(heap, bytes.byteLength / 4, offset => {
+  const view = new Array(bytes.byteLength / 4);
+  const read = offset => {
     if (base?.direct()) { base.access(); return base.data.getInt32(offset, true); }
     return cell(offset).getInt32(0, true);
-  }, (offset, value) => {
+  };
+  const write = (offset, value) => {
     if (base?.direct()) { base.access(); base.data.setInt32(offset, value, true); }
     else cell(offset).setInt32(0, value, true);
-  });
+  };
+  const bind = heap.bindView;
+  let cells = null;
+  if (playback && base !== null && allocation === bytes && nativeRuntimeWordBinder(heap, bind)) {
+    pending.set(view, cells = { heap, read, write });
+  } else installNativeWordArray(heap, view, read, write);
   Object.defineProperty(view, "backing", { value: bytes });
-  heap.bindView(view, heap.owner(allocation)); cache(wordViews, WORDS, allocation, view);
-  if (base !== null && allocation === bytes) cache(baseViews, BASE, allocation, { view, base });
+  Reflect.apply(bind, heap, [view, heap.owner(allocation)]); cache(wordViews, WORDS, allocation, view);
+  if (base !== null && allocation === bytes) cache(baseViews, BASE, allocation, { view, base, cells });
   if (base !== null) cache(viewBases, SPAN, view, base);
   return view;
+}
+
+// Reload +9c on every operation. Non-native stacks retain their public
+// property getter. Published views retain their actual indexed properties.
+function playbackWords(stack, index) {
+  const heap = stacks.get(stack);
+  return heap ? lookup(heap.readPointer(stack, 0x9c), Number.isInteger(index)) : stack.words;
+}
+export function appendNativeFilmstripWord(stack, position, frame) {
+  const words = playbackWords(stack, position);
+  if (!Array.isArray(words) || position < 0 || position >= words.length) return false;
+  const cells = pending.get(words);
+  if (cells) cells.write(position * 4, frame);
+  else words[position] = frame;
+  return true;
+}
+export function readNativeFilmstripWord(stack, index) {
+  const words = playbackWords(stack, index), cells = pending.get(words);
+  if (cells && index >= 0 && index < words.length) return cells.read(index * 4);
+  return words[index];
 }
 
 // For a view built above over a base allocation, its span: while base.direct()
@@ -73,7 +112,7 @@ export function nativeStackStorage(allocation) {
     Object.defineProperty(allocation, name, { value: heap.pointerWords(allocation, offset, 10) });
   }
   Object.defineProperty(allocation, "savedPositions", { value: nativeStackWords(bytes.subarray(0x5c, 0x84)) });
-  stacks.add(allocation);
+  stacks.set(allocation, heap);
   return allocation;
 }
 

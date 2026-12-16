@@ -72,6 +72,28 @@ test('option platform cache matches the reference over seeded registry sequences
 test('option platform cache matches the reference when getItem returns new string objects',()=>{
  for(let seed=500;seed<540;seed++)run(seed,{fresh:true});
 });
+test('option queries keep the first match and see replacement storage through an open key',()=>{
+ const storage=storageStub([],null),out={field0:null};
+ const p=createBrowserOptionPlatform({storage,namespace:NS}).hostServices;
+ assert.equal(p.regCreateKeyExA(ROOT,paths[0],0,null,0,0xf003f,null,out,[0]),0);
+ const key=[...storage.map.keys()][0],dest=new Uint8Array(4);
+ const replace=values=>storage.map.set(key,JSON.stringify({version:1,values}));
+ const row=(value,name='GRAVITY')=>({name,type:4,bytes:[value,0,0,0]});
+ const read=name=>p.regQueryValueExA(out.field0,name,0,null,dest,new Uint32Array([4]));
+ replace([row(1,'OTHER'),row(2),row(3),null]);
+ assert.equal(read('Gravity'),0);
+ assert.deepEqual([...dest],[2,0,0,0]);
+ let calls=0;
+ assert.equal(read({toUpperCase(){return ++calls===2?'GRAVITY':'MISS';}}),0);
+ assert.equal(calls,2);
+ replace([row(4)]);
+ assert.equal(read('gravity'),0);
+ assert.deepEqual([...dest],[4,0,0,0]);
+ replace([]);
+ assert.equal(read('GRAVITY'),2);
+ assert.deepEqual([...dest],[4,0,0,0]);
+ assert.equal(p.regCloseKey(out.field0),0);
+});
 test('unchanged values still reach setItem with the stored text',()=>{
  const log=[],storage=storageStub(log,null),p=createBrowserOptionPlatform({storage,namespace:NS}).hostServices,out={field0:null};
  assert.equal(p.regCreateKeyExA(ROOT,paths[0],0,null,0,0xf003f,null,out,[0]),0);

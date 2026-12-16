@@ -16,7 +16,7 @@ export function nativeEncodedLength(value) {
 // `size` bytes; omit size to accept any length) or 'noncanonical' (nonzero
 // unused bits).
 export function decodeNativeBase64(text, size) {
-  if (text instanceof Uint8Array) return size !== undefined && text.length !== size ? 'size' : text.slice();
+  if (text instanceof Uint8Array) return size !== undefined && text.length !== size ? 'size' : new Uint8Array(text);
   const length = text.length;
   if (length % 4) return 'shape';
   const padding = length && text.charCodeAt(length - 1) === 61 ? (text.charCodeAt(length - 2) === 61 ? 2 : 1) : 0;

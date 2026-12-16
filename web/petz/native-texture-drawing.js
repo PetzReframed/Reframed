@@ -1,4 +1,4 @@
-import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 import {nativeRuntimeMemoryFor,nativeRuntimeByteDataView,nativeRuntimePointerWordsAreDirect} from '../shared/native-runtime-memory.js';
 import { createNativeTextureImages, copyNativeTextureRow, NATIVE_TEXTURE_VTABLE } from "./native-texture-images.js";
 import { createNativeTextureDibDrawing } from "./native-texture-dib-drawing.js";

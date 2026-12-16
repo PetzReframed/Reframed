@@ -1,59 +1,62 @@
 # Reframed
 
-Play **Petz Reframed** and **Oddballz** in your browser or on your desktop. Reframed is a fan project based on PF.Magic’s virtual pet games and their sequels.
+Reframed is a fan project that lets you play PF.Magic’s virtual pet games in your browser or on your desktop.
 
-[Play Reframed](https://reframed.petzonline.party/games) · [Download for Windows, macOS, or Linux](https://github.com/PetzReframed/Reframed/releases) · [Join us on Discord](https://discord.com/invite/6YS8SAqZsV)
+| Game | Browser | Desktop |
+| --- | --- | --- |
+| <img src="web/icons/icon-192.png" width="24" height="24" alt=""> **Petz Reframed** | [Play Petz](https://reframed.petzonline.party/petz/) | [Windows][petz-win] · [macOS][petz-mac] · [Linux (.deb)][petz-linux] |
+| <img src="web/oddballz/icons/icon-192.png" width="24" height="24" alt=""> **Oddballz Reframed** | [Play Oddballz](https://reframed.petzonline.party/oddballz/) | [Windows][odd-win] · [macOS][odd-mac] · [Linux (.deb)][odd-linux] |
 
-## The games
+<img src="web/babyz/icons/icon-192.png" width="20" height="20" alt=""> **Babyz Reframed** is still in development. [Follow work on the Nursery](docs/babyz/README.md).
 
-**Petz Reframed** brings together Petz 4 and Petz 5. It lets you adopt, raise, and breed Dogz and Catz. If you still have pets or breeds from the original game, you can bring in your `.pet`, `.dog`, and `.cat` files. Start in Petz 4 rooms or switch to Petz 5 in General Options > Gameplay, and bring out your favorite Petz 4 toys. You can offer a pet to another player through the Adoption Center.
+[Game chooser](https://reframed.petzonline.party/games/) · [All releases](https://github.com/PetzReframed/Reframed/releases) · [Discord](https://discord.com/invite/6YS8SAqZsV) · [Report a bug](https://github.com/PetzReframed/Reframed/issues)
 
-**Oddballz** starts with a crate of eggs. Hatch a creature, feed it, and try the toys on the shelf to see how it reacts. The port includes the six downloadable eggs and lets several creatures share the playpen.
+## Petz
 
-**Babyz** is in development. You can follow the work in the [Babyz documentation](docs/babyz/README.md).
+Still have a `.pet` file from the original game? Open **File → File Manager → Upload** to bring that pet back. You can add custom `.cat` and `.dog` breed files in the same window.
 
-Both games run on your device. When you play on the web, your saves stay in that browser. Use **File → Backup** in Petz to keep a copy or move your pets to another computer. See the [backup and restore guide](docs/interface/backup-and-restore.md) for what the backup includes.
+At the Adoption Center you can pick a new puppy or kitten, or [adopt a pet another player raised](docs/petz/interface/rehoming-and-sharing.md).
 
-The desktop games check for updates at startup. Choose **Update** to download the update, save your session and restart the game, or **Later** to keep playing. Your operating system may ask for permission to install. If your older copy offers **Open release**, download and install the newer version once to enable one-click updates. [Desktop releases](https://github.com/PetzReframed/Reframed/releases)
+Petz starts in the Petz 4 rooms. To switch to the Petz 5 rooms, go to **Options → General Options → Gameplay → Room Set**.
+
+## Oddballz
+
+Hatch any of the seven original Oddballz or try one of the six eggs once offered as separate downloads. You can [let several creatures share the playpen](docs/oddballz/several-creatures-out.md) and see who gets to the toys first.
+
+## Moving your saves
+
+Web saves stay in the browser profile you used to play. Before clearing site data or switching devices, choose **File → Backup → Download**. On the new device, choose **File → Restore** and select the [backup ZIP](docs/interface/backup-and-restore.md).
 
 ## Run a local copy
 
-Install Python 3.11 or newer and Node.js. From a terminal, run:
+Install Python 3.11 or newer and Node.js. The repository includes the game assets, so you can start without an original installation.
 
 ```sh
 git clone https://github.com/PetzReframed/Reframed
 cd Reframed
+python -m tools.oddballz.assets bundle --include-food
 python -m server.shared.server --port 8000
 ```
 
-The first start takes a few minutes while Petz builds its game files from the assets in the repository. Open [the local game chooser](http://127.0.0.1:8000/games/) when the server is ready.
+The Oddballz command only needs to run once. Skip it if you only want Petz. The server takes a few minutes to build the Petz files on first start. Once it’s ready, visit the [local game chooser](http://127.0.0.1:8000/games/) and leave the terminal running.
 
-To play Oddballz locally, build its bundle once from the same checkout:
+See [local setup](docs/setup/assets-and-running.md) for build details or [hosting with Docker](docs/setup/docker.md) to run a public server.
 
-```sh
-python -m tools.oddballz.assets bundle --include-food
-```
+## Contributing
 
-For a hosted game, the project provides a Docker image and a Compose file. The [deployment guide](docs/setup/docker.md) covers storage, HTTPS, and running behind your own reverse proxy.
+The [contribution guide](CONTRIBUTING.md) covers bug reports, feature requests and pull requests. See the [documentation](docs/README.md) for how the games work and the [roadmap](https://github.com/orgs/PetzReframed/projects/1) for planned changes.
 
-## Working on Reframed
+[Code of conduct](CODE_OF_CONDUCT.md) · [Report a security issue privately](SECURITY.md)
 
-The game code lives in `web/petz/` and `web/oddballz/`. They share menus, dialogs, photos, and backups through `web/shared/`. The desktop apps use Tauri and live in `desktop/`. Petz runs its simulation at 20 updates per second, and can draw at a higher frame rate.
-
-- [Roadmap](https://github.com/orgs/PetzReframed/projects/1) and [open issues](https://github.com/PetzReframed/Reframed/issues)
-- [Petz Reframed notes](docs/petz/README.md) and [Oddballz notes](docs/oddballz/README.md)
-- [Setup and game assets](docs/setup/assets-and-running.md)
-- [Tests](docs/testing/README.md) and [CI builds](docs/setup/ci.md)
-- [Documentation index](docs/README.md)
-
-Before contributing, read the [project guidelines](AGENTS.md). For a change players will notice, add a short entry to the game’s dated changelog. Run `python -m tools.shared.check_changelog` to check it.
-
-## Mods and Discord bots
-
-- [Reframed Mods](https://github.com/PetzReframed/Reframed-Mods) hosts the Petz Reframed mod catalog and resource packs.
-- [Rehome Bot](https://github.com/PetzReframed/Reframed-Rehome-Bot) posts pets looking for a home on Discord and updates each listing after adoption.
-- [Bug Tracker Bot](https://github.com/PetzReframed/Reframed-Bug-Tracker-Bot) forwards player bug reports and crash reports to a Discord channel.
+The [mod catalog](https://github.com/PetzReframed/Reframed-Mods), [Rehome bot](https://github.com/PetzReframed/Reframed-Rehome-Bot) and [bug tracker bot](https://github.com/PetzReframed/Reframed-Bug-Tracker-Bot) live in separate repositories.
 
 ## Licence
 
-Reframed’s code and its documentation in `docs/` use the [MIT licence](LICENSE). The original games, artwork, sounds, and other game content belong to their respective rights holders.
+The [MIT licence](LICENSE) covers Reframed’s code and documentation. The original games, artwork, sounds and other game content belong to their respective rights holders.
+
+[petz-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-windows-x64.exe
+[petz-mac]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-macos-universal.dmg
+[petz-linux]: https://github.com/PetzReframed/Reframed/releases/latest/download/Petz-Reframed-linux-x64.deb
+[odd-win]: https://github.com/PetzReframed/Reframed/releases/latest/download/Oddballz-Reframed-windows-x64.exe
+[odd-mac]: https://github.com/PetzReframed/Reframed/releases/latest/download/Oddballz-Reframed-macos-universal.dmg
+[odd-linux]: https://github.com/PetzReframed/Reframed/releases/latest/download/Oddballz-Reframed-linux-x64.deb

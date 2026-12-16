@@ -1,0 +1,25 @@
+name: Feature request
+description: Suggest a change to a game, tool or shared feature.
+labels: [enhancement]
+body:
+  - type: input
+    id: area
+    attributes:
+      label: Which game or tool?
+      placeholder: Petz Reframed, File Manager
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Tell us where the current behavior gets in your way.
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: How would you like it to work?
+      description: A short example helps. If this is a feature from an original game, tell us which one.
+    validations:
+      required: true

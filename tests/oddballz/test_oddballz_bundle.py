@@ -671,10 +671,10 @@ class BundleTests(unittest.TestCase):
                 self.assertEqual((row['file'], row['size']), (sha256(data).hexdigest() + '.bin', len(data)))
                 self.assertEqual(row['sha256'] + '.bin', row['file'])
         self.assertEqual({path.name for path in self.out.iterdir()}, {row['file'] for row in manifest['files'].values()} | {'manifest.json'})
-        # 1 palette, thirteen shared strips, seven eggs and six downloadable eggs as a frame table and a sheet each, 24
+        # 1 palette, thirteen shared strips, seven eggs and six downloadable eggs as a frame table and a sheet each, 33
         # backgrounds, the creature's two LNZ, animations' header, script library and animations, 13 textures, two LNZs and a
         # script library for each of the seven creatures that hatch, and the cursors.
-        self.assertEqual(len(manifest['files']), 1 + 2 * (13 + 7 + 6) + 24 + 5 + 13 + 3 * 7 + 1 + 1 + 3 + 10 + 7 + 1)  # ODDSND, funnel WAVs, LOLP/SNOW, tip strings, Brain
+        self.assertEqual(len(manifest['files']), 1 + 2 * (13 + 7 + 6) + 33 + 5 + 13 + 3 * 7 + 1 + 1 + 3 + 10 + 7 + 1)  # ODDSND, funnel WAVs, LOLP/SNOW, tip strings, Brain
 
     def test_pictures_travel_as_jpeg_xl_packages_with_the_trees_own_stream_and_never_as_bitmaps_or_frames(self):
         tables = self.index['pictures']['palettes']
@@ -759,7 +759,7 @@ class BundleTests(unittest.TestCase):
         self.assertNotIn('JE', eggs)
         files = {Path(row['tree']).stem: row for row in self.index['files'] if row.get('tree', '').startswith('playpens/')}
         self.assertEqual(self.manifest['playpens'], sorted(files))
-        self.assertEqual(len(files), 24)
+        self.assertEqual(len(files), 33)
         for stem, row in files.items():
             self.assertEqual(self.manifest['files'][f'playpens/{stem}.bmp']['picture'], {'size': row['size'], 'sha256': row['sha256']})
 

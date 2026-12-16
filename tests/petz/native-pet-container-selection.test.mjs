@@ -7,3 +7,10 @@ test('3f4 preserves borrowed vector reload after child counting and actual predi
 test('3f4 no candidates uses real empty allocation and no child callback',()=>{const f=fixture(),actor=f.make();f.world.queryNativePetContainers=(scene,v)=>{assert.equal(f.heap.bytes(v.field0).length,1);return 0;};assert.equal(f.api.select(actor),null);});
 test('3f4 skips null rows and rejects foreign captured roots',()=>{const f=fixture(),actor=f.make();f.world.queryNativePetContainers=(scene,v)=>{f.world.freeNativePetConstruction(v.field0);v.field0=f.world.allocateNativePetConstruction(4);v.field4=v.field8=1;f.heap.pointerWords(v.field0)[0]=null;return 1;};assert.equal(f.api.select(actor),null);assert.throws(()=>f.api.invoke(actor,{address:123},0x3f4),/invokeUnknownNativePetContainerVirtual/);});
 test('3f4 composes actual scene filtering and Host child count on shared actor storage',()=>{const f=fixture(),owner=f.make(),empty=f.make(),full=f.make(),child=f.make();const storage=f.world.allocateNativePetConstruction(4);f.heap.pointerWords(storage)[0]=child;full.execution.field3430.field110=storage;full.execution.field3430.field114=1;empty.execution.field3430.field114=0;f.world.global66a820={field110:[empty,full],field114:2,flag109:0};f.world.invokeNativeGoalCandidateOwnerVirtual=(a,t,s,arg)=>{if(s===0x68)return 0;assert.equal(s,0x18c);assert.equal(arg,2);return 16;};assert.equal(f.api.select(owner),full);});
+
+test('3f4 does not evaluate unrelated world services while looking for a container',()=>{
+ const {world,make}=fixture();
+ world.global66a820={field110:[],field114:0,flag109:0};
+ Object.defineProperty(world,'unused',{enumerable:true,get(){assert.fail('unused service read');}});
+ assert.equal(createNativePetContainerSelection(world).select(make()),null);
+});

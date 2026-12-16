@@ -23,7 +23,7 @@ export function createRehomeTransport({fetch,origin,desktop,select='/__desktop/r
   return new Promise((resolve,reject)=>{
    const finish=()=>{clearTimeout(timer);remote.terminate();};
    const fail=()=>{finish();reject(Error('Rehome server unavailable.'));};
-   const timer=setTimeout(fail,22000);
+   const timer=setTimeout(fail,path.endsWith('/claim')||path==='/api/rehoming/pets'&&options.body?.length>1024*1024?77000:22000);
    remote.onerror=fail;
    remote.onmessage=({data})=>{
     if(!data||data.error){fail();return;}

@@ -19,7 +19,7 @@ from server.oddballz.ne import nametable_bytes
 from tests.oddballz.oddballz_fixtures import archive, cabinet, ne_module
 from tests.oddballz.test_oddballz_formats import ACTIONS, FRAMES, SCRIPTS, bdt, bhd, library
 from tools.oddballz.assets.build import build, verify
-from tools.oddballz.assets.extract import ExtractError, extract
+from tools.oddballz.assets.extract import ExtractError, RERELEASE_PLAYPENS, extract
 from tools.oddballz.assets.tree import TreeError, place, place_download
 
 
@@ -252,6 +252,25 @@ class PipelineTests(unittest.TestCase):
         shutil.rmtree(disk)
         write_disk(disk, FILES, {name: data for name, data in LOOSE.items() if name != "README.TXT"})
         self.assertTrue(any("README.TXT" in problem for problem in verify(tree, disk)["problems"]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js encodes and decodes the pictures")
+    def test_re_release_backgrounds_are_separate_from_the_disk_and_survive_an_incomplete_import(self):
+        disk, tree, _ = self.make()
+        folder = self.root / "extras"
+        folder.mkdir()
+        for i, stem in enumerate(RERELEASE_PLAYPENS):
+            (folder / f"{stem}.BMP").write_bytes(bitmap(4, 1, bytes([i // 4, i % 4, 0, 1])))
+        index = extract(disk, tree, log=lambda *_: None, playpens_dir=folder)
+        rows = [row for row in index["files"] if "rerelease" in row["source"]]
+        self.assertEqual([row["tree"] for row in rows], [f"playpens/{stem}.jxl" for stem in RERELEASE_PLAYPENS])
+        self.assertEqual(verify(tree, disk)["problems"], [])
+        before = (tree / "index.json").read_bytes()
+        with self.assertRaisesRegex(ExtractError, "--playpens-dir"):
+            extract(disk, tree, log=lambda *_: None)
+        (folder / "DOTS.BMP").unlink()
+        with self.assertRaisesRegex(ExtractError, "DOTS.BMP"):
+            extract(disk, tree, log=lambda *_: None, playpens_dir=folder)
+        self.assertEqual((tree / "index.json").read_bytes(), before)
 
     def test_a_file_without_a_place_stops_the_import(self):
         write_disk(self.root / "disk", FILES, LOOSE | {"SURPRISE.BIN": b"?"})
