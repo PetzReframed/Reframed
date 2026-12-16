@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
+import {nativeDrawInputsEqual,nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
@@ -30,6 +30,30 @@ test('bitmap and texture scans check each vector lane and only the exact byte ra
    }
   }
  }
+});
+
+test('packed draw checks compare every byte except the cleared scanlines and unused input capacity',async()=>{
+ await nativeWasmKernelsLoaded;
+ const sizes=[4097,11,8385],total=sizes.reduce((a,b)=>a+b);
+ const input=new SharedArrayBuffer(total+29),bytes=new Uint8Array(input);
+ const layout=new Int32Array(12),views=[];
+ let at=0;
+ for(let i=0;i<sizes.length;i++){
+  layout.set([i+1,at,0,sizes[i]],4*i);
+  const view=new Uint8Array(sizes[i]+1).subarray(1).fill(37+i);
+  views.push(view);bytes.set(view,at);at+=view.length;
+ }
+ const compare=()=>nativeDrawInputsEqual(input,views,layout,total,2);
+ bytes.fill(99,total);views[1].fill(0);
+ assert.equal(compare(),true);
+ for(const i of [0,2])for(const index of [0,16,sizes[i]-1]){
+  views[i][index]^=1;assert.equal(compare(),false);
+  views[i][index]^=1;assert.equal(compare(),true);
+ }
+ assert.equal(nativeDrawInputsEqual(input,views,layout,total,4),null);
+ assert.equal(nativeDrawInputsEqual(input,views,layout,input.byteLength+1,2),null);
+ views[2]=views[2].subarray(1);
+ assert.equal(compare(),null);
 });
 
 test('draw comparisons handle unaligned textures and leave display scratch intact',async()=>{

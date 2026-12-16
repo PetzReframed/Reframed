@@ -24,6 +24,7 @@ function equal(a,b){
 function matches(job,current){
  if(job.layout!==current.layout||current.learned.added.length||current.learned.named.length)return false;
  for(const key of ['ballz','destination','shell','globals','hex','bitmap'])if(!same(job[key],current[key]))return false;
+ if(current.bytesMatch!=null)return current.bytesMatch;
  const layout=job.layout,a=new Uint8Array(job.buffer),b=new Uint8Array(current.buffer);
  const x=new Uint32Array(a.buffer,0,a.length>>>2),y=new Uint32Array(b.buffer,0,b.length>>>2);
  for(let k=0;k<layout.length;k+=4){
@@ -186,10 +187,10 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   const valid=()=>room===world.global66a820&&sameView(s.stateBytes,heap.bytes(state))&&sameView(s.targetBytes,heap.bytes(destination))&&
    surface.bitmapForSurface(destination)===s.mapping.handle&&sameView(surface.bitmapPixels(s.mapping.handle),s.mapping.pixels);
   if(!valid())return;
-  const live=source.capture(actor,z,destination,st);
+  const live=source.capture(actor,z,destination,st,undefined,j);
   if(!live){drop(s);return;}
   const match=matches(j,live);
-  source.recycle(live.buffer);
+  if(live.buffer)source.recycle(live.buffer);
   if(!match||Atomics.load(s.ctrl,0)!==tick)return;
   if(!source.stableTables(j.pet)){drop(s);return;}
   const {mapping,ctrl,slot}=s,nodes=source.nodesFor(j.pet);

@@ -38,6 +38,15 @@ function textureData({heap,alloc,ballz}){
 const named=(part,token)=>part.learned.named.find(item=>item.token===token);
 const offset=(part,node)=>part.layout.findIndex((id,i)=>i%4===0&&id===node);
 
+test('a variable loose colour table cannot retain a stale suffix in a shared draw slot',()=>{
+ const f=fixture(),buffer=new ArrayBuffer(256,{maxByteLength:512});
+ if(!buffer.resizable)return;
+ f.world.global663388=new Uint8Array(buffer).fill(74);
+ assert.equal(f.capture(new SharedArrayBuffer(1<<18)),null);
+ buffer.resize(128);
+ assert.equal(f.capture(),null);
+});
+
 test('gameplay learns complete circle tables once and packs ordinary data into the supplied input',()=>{
  const f=fixture(),{bytes,words}=tables(f),other=f.alloc(8385);
  // The size alone does not make this a circle table.

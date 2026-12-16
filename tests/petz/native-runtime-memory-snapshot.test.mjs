@@ -38,6 +38,18 @@ test('draw storage tracks current holds and refuses released and foreign allocat
  assert.equal(heap.createDrawStorageGuard().add(a),false);
 });
 
+test('gameplay snapshots decline inputs whose length can change after learning',()=>{
+ const heap=make();
+ for(const Type of [ArrayBuffer,SharedArrayBuffer]){
+  const buffer=new Type(16,{maxByteLength:32});
+  if(!buffer.resizable&&!buffer.growable)continue;
+  const raw=new Uint8Array(buffer),guard=heap.createDrawStorageGuard();
+  assert.equal(guard.add(raw,true),false);
+  heap.registerStaticStorage(raw);
+  assert.equal(guard.add(raw,false),false);
+ }
+});
+
 test('a loose draw input must remain unregistered and heap access must stay direct',()=>{
  const heap=make(),guard=heap.createDrawStorageGuard(),raw=new Uint8Array(16);
  assert.equal(guard.add(raw,true),true);

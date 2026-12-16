@@ -1129,9 +1129,15 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const bases = [], loose = [];
     return {
       add(raw, unowned) {
-        if (unowned) { loose.push(raw); return true; }
+        // Layouts retain slices and their lengths across draws. A shrinking
+        // input could leave the previous pose's tail in the shared slot.
+        if (unowned) {
+          if (!fixedBuffer(typedBuffer.call(raw))) return false;
+          loose.push(raw);
+          return true;
+        }
         const record = registered.get(raw);
-        if (!record || record.raw !== raw || record.memory !== memory || record.freed) return false;
+        if (!record || !record.fixed || record.raw !== raw || record.memory !== memory || record.freed) return false;
         bases.push(record);
         return true;
       },

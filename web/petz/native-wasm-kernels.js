@@ -55,7 +55,7 @@ export function nativeDisplayOutput(adapter,clamped,output,offset,length){
 // survive unrelated reservations and growth of the display scratch.
 export let nativeDrawModule=null;
 let comparison;
-export function nativeDrawBytesEqual(raw,copy){
+function drawComparison(){
  if(!nativeDrawModule)return null;
  if(!comparison){
   try{
@@ -63,11 +63,37 @@ export function nativeDrawBytesEqual(raw,copy){
    comparison={k,base,bytes:new Uint8Array(k.memory.buffer,base)};
   }catch{return null;}
  }
- const {k,base,bytes}=comparison,n=raw.length;
+ return comparison;
+}
+export function nativeDrawBytesEqual(raw,copy){
+ const scratch=drawComparison();
+ if(!scratch)return null;
+ const {k,base,bytes}=scratch,n=raw.length;
  if(n!==copy.length)return false;
  if(2*n>bytes.length)return null;
  bytes.set(raw);bytes.set(copy,n);
  return !!k.equalBytes(base,base+n,n);
+}
+
+// Pack the live ranges straight into the second half of the comparison.
+// The worker's scanline buffer is cleared before use. Only its neighbours
+// need to match. Never retain scratch across calls back into the game.
+export function nativeDrawInputsEqual(input,views,layout,total,scan){
+ if(!scan||total>input.byteLength)return null;
+ const scratch=drawComparison();
+ if(!scratch||2*total>scratch.bytes.length)return null;
+ const {k,base,bytes}=scratch;
+ bytes.set(new Uint8Array(input,0,total));
+ let before=-1,after=-1;
+ for(let i=0;i<views.length;i++){
+  const j=4*i,at=layout[j+1],length=layout[j+3];
+  if(views[i].byteLength!==length)return null;
+  if(layout[j]===scan){before=at;after=at+length;}
+  else bytes.set(views[i],total+at);
+ }
+ if(before<0||after>total)return null;
+ return !!k.equalBytes(base,base+total,before)&&
+        !!k.equalBytes(base+after,base+total+after,total-after);
 }
 
 async function instantiate(file){

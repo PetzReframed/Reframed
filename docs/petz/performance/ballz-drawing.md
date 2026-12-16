@@ -645,6 +645,43 @@ No presentation skips were reported. The ten-pet median outside
 publication alone was 47.5 and 50.1 ms. These runs still fell short of
 20 TPS and overlap the earlier range of whole-game throughput.
 
+### Comparing live drawing inputs
+
+When the layout is unchanged, the [gameplay capture](../../../web/petz/browser-ballz-pose-source.js)
+packs live bytes directly into the comparison scratch. It checks the
+submitted bytes on both sides of the scanline buffer. The drawing worker
+clears that buffer before use. Layout changes and hosts without SIMD keep
+the separate snapshot. Gameplay declines resizable storage because a
+shorter view could leave old bytes at the end of the shared slot.
+
+In one alternating browser run with ten pets, median capture and comparison
+per checked pet fell from 0.153 to 0.112 ms. The two paths agreed on 228
+paired comparisons, all of matching inputs. [Kernel checks](../../../tests/petz/native-wasm-kernels.test.mjs)
+cover changed bytes before and after the scanlines. Separately, all 1,216
+accepted draws matched ordinary drawing, including the first for each pet.
+
+Across 273 updates with drawing jobs, median capture, dispatch, validation
+and composition took 1.81, 0.54, 3.66 and 0.64 ms. Combined time was
+6.62 ms at the median and 9.37 ms at p95. Per job the delay to worker
+start was 1.17 / 9.38 ms and execution was 5.69 / 9.34 ms (median / p95).
+Those intervals overlap simulation. The timing and comparison probes were
+off for the following runs.
+
+The same household and process limits were used with 110 settling updates
+and 240 requested updates in each run. The process group peaked at 2,139
+and 2,105 MiB. No presentation skips were reported.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.05 | 20.6 / 32.9 | 1 / 245 | 244 / 244 | 19.97 | 60.7 / 1,418 | 18 / 43 |
+| 10 | 16.17 | 55.5 / 84.5 | 185 / 244 | 242 / 243 | 16.10 | 75.1 / 1,863 | 55 / 39 |
+| 2 | 19.92 | 20.8 / 29.6 | 3 / 242 | 242 / 242 | 20.00 | 60.4 / 1,354 | 30 / 44 |
+| 10 | 16.63 | 54.5 / 87.3 | 165 / 245 | 243 / 244 | 16.56 | 75.2 / 1,877 | 44 / 34 |
+
+Median time outside publication was 40.3 and 40.7 ms with ten pets.
+Both runs fell short of 20 TPS. The alternating measurement isolates
+the effect of the comparison change better than the whole-game figures.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only

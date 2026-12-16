@@ -8,7 +8,7 @@
 // own native draws (recordLocks) and is copied once: only texture loading writes it. The destination's bits are
 // not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
 // has asked for it): a pet drawn into another surface later has another.
-import {nativeDrawBytesEqual} from './native-wasm-kernels.js';
+import {nativeDrawBytesEqual,nativeDrawInputsEqual} from './native-wasm-kernels.js';
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
 import {nativeRuntimeHeldToken,nativeRuntimeOptionalOwner,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 
@@ -404,7 +404,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  }
  // At the observation of a pet's native draw: the replica's bytes as they are now. Returns the job's replica part,
  // or null when the pet cannot be copied.
- function capture(actor,ballz,destination,state,shared){
+ function capture(actor,ballz,destination,state,shared,submitted){
   const p=pet(actor,ballz);if(p.invalid)return null;
   p.destination=destination;p.seen=performance.now();
   try{p.lnz=ballz.field184;}catch{return null;}
@@ -437,13 +437,21 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
   if(gameplay&&total>MAX_INPUT)reject(p);
   // Only the lane that owns an idle slot supplies its shared input.
   if(gameplay&&shared!==undefined&&(typeof SharedArrayBuffer==='undefined'||!(shared instanceof SharedArrayBuffer)||shared.byteLength<total))return null;
-  const buffer=gameplay&&shared!==undefined?shared:room(total),bytes=new Uint8Array(buffer);
-  for(let i=0;i<views.length;i++)bytes.set(views[i],layout[i*4+1]);
+  // A live recheck needs only a verdict. Keep the ordinary snapshot
+  // for initial captures, layout changes and hosts without SIMD.
+  const bytesMatch=gameplay&&submitted?.layout===layout?
+   nativeDrawInputsEqual(submitted.buffer,views,layout,total,globals.global663488?.node):null;
+  let buffer;
+  if(bytesMatch===null){
+   buffer=gameplay&&shared!==undefined?shared:room(total);
+   const bytes=new Uint8Array(buffer);
+   for(let i=0;i<views.length;i++)bytes.set(views[i],layout[i*4+1]);
+  }
   // Before the count below: the copies made above are verified with this job.
   const news=learned(p,false);
   const options=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
   const hex=options&&(options.texturedIrises||options.enableTransparency)?{texturedIrises:options.texturedIrises,enableTransparency:options.enableTransparency}:undefined;
-  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,hex,buffer,layout,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
+  return {pet:p.id,sequence:++p.sequence,...roots,bitmap,globals,hex,buffer,layout,bytesMatch,learned:news,verify:p.verify||p.from>0||p.sequence%VERIFY===0};
  }
  // Gameplay callers must reject a result after any allocation, binding
  // or static table has changed, and check every reported texture lock.
