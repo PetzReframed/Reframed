@@ -156,8 +156,42 @@ export function createNativeRawFrameComposition(actor, world) {
       consumed += width;
     }
   }
+  // The special size correction needs only two balls of each cached frame.
+  // Both indices have already passed index(). Keep the row path for bad bounds.
+  function pivotCoordinate(frame, ball, axis) {
+    const raw = nativeRawFrameStorageData(frame);
+    if (raw && ball < raw.ballCount) return i16(raw.data.getInt16(14 + ball * 10 + axis * 2, true));
+    return coordinate(frame, ball, axis);
+  }
   function copyBlock(from, to, offset, bytes, targetOffset = offset) {
     writePacked(to, targetOffset, bytes, readPacked(from, offset, bytes));
+  }
+  function copyPivot(base, target, pivot, ball) {
+    const start = 14 + pivot * 10, destination = 14 + ball * 10;
+    const src = nativeRawFrameStorageData(base), dst = nativeRawFrameStorageData(target);
+    if (!src || !dst || pivot >= src.ballCount || ball >= dst.ballCount) {
+      copyBlock(base, target, start, 4, destination);
+      copyBlock(base, target, start + 4, 4, destination + 4);
+      copyBlock(base, target, start + 8, 2, destination + 8);
+      return;
+    }
+    // Source and scratch can overlap. Capture each 4, 4, 2 byte group
+    // just before writing it, preserving the signed component reads.
+    const a = src.data, b = dst.data;
+    const x = integer(a.getInt16(start, true), "packed frame component", -32768, 32767);
+    const y = integer(a.getInt16(start + 2, true), "packed frame component", -32768, 32767);
+    b.setInt16(destination, x, true);
+    b.setInt16(destination + 2, y, true);
+    const z = integer(a.getInt16(start + 4, true), "packed frame component", -32768, 32767);
+    const roll = integer(a.getInt8(start + 6, true), "packed frame component", -128, 127);
+    const heading = integer(a.getInt8(start + 7, true), "packed frame component", -128, 127);
+    b.setInt16(destination + 4, z, true);
+    b.setInt8(destination + 6, roll, true);
+    b.setInt8(destination + 7, heading, true);
+    const pitch = integer(a.getInt8(start + 8, true), "packed frame component", -128, 127);
+    const tail = integer(a.getUint8(start + 9, true), "packed frame component", 0, 255);
+    b.setInt8(destination + 8, pitch, true);
+    b.setUint8(destination + 9, tail, true);
   }
   // The base copy is one forward copy of [0, 14 + 10 * count) when both
   // frames are raw storages holding count balls in disjoint bytes.
@@ -327,12 +361,12 @@ export function createNativeRawFrameComposition(actor, world) {
       while (true) {
         const original = [];
         for (let axis = 0; axis < 3; axis++) {
-          const anchor = coordinate(baseFrame, pivot, axis);
-          original.push(coordinate(baseFrame, ball, axis) - anchor);
+          const anchor = pivotCoordinate(baseFrame, pivot, axis);
+          original.push(pivotCoordinate(baseFrame, ball, axis) - anchor);
         }
-        const fx = coordinate(from, pivot, 0), tx = coordinate(to, ball, 0);
-        const ty = coordinate(to, ball, 1), fy = coordinate(from, pivot, 1);
-        const tz = coordinate(to, ball, 2), fz = coordinate(from, pivot, 2);
+        const fx = pivotCoordinate(from, pivot, 0), tx = pivotCoordinate(to, ball, 0);
+        const ty = pivotCoordinate(to, ball, 1), fy = pivotCoordinate(from, pivot, 1);
+        const tz = pivotCoordinate(to, ball, 2), fz = pivotCoordinate(from, pivot, 2);
         let delta = [tx - fx, ty - fy, tz - fz];
         if (!flag) delta = rotate(node, pivot, delta);
         if (!baseSizes?.has(ball) || !diffSizes?.has(ball)) fail("cannot read uninitialized special size locals");
@@ -342,10 +376,7 @@ export function createNativeRawFrameComposition(actor, world) {
           delta = delta.map((value, axis) =>
             (Math.trunc(Math.imul((value - original[axis]) | 0, weight) / 100) + original[axis]) | 0);
         }
-        const target = scratch(node), start = 14 + pivot * 10, destination = 14 + ball * 10;
-        copyBlock(baseFrame, target, start, 4, destination);
-        copyBlock(baseFrame, target, start + 4, 4, destination + 4);
-        copyBlock(baseFrame, target, start + 8, 2, destination + 8);
+        copyPivot(baseFrame, scratch(node), pivot, ball);
         addPoint(scratch(node), ball, delta);
         const next = index(definition(node).field888);
         if (ball === next) break;

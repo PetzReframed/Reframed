@@ -1,3 +1,4 @@
+import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 import { NATIVE_HEAD_FLAGS } from "./native-base-ball-sizes.js";
 import { rotateNativeAddedOffset, rotateHeadPoint, nativeActorTilt, nativeAngleTrig } from "../shared/texture-orientation.js";
 import { nativeLnzAddedDefinition, nativeLnzProjectionDefinition } from "./native-lnz-added-storage.js";
@@ -324,9 +325,17 @@ export function createNativeFramePose(actor, world) {
           const reference = integer(params(node).field878, "tilt reference");
           let angles = null;
           if (reference >= 0) {
-            const row = rotation(rawFrame, reference);
-            const roll = byte(item(row, 0, "rotation")), pitch = byte(item(row, 2, "rotation")), heading = byte(item(row, 1, "rotation"));
-            angles = [roll, heading, pitch];
+            // Read 6, 8, 7 in native order without projecting every cached rotation.
+            const raw = nativeRawFrameStorageData(rawFrame);
+            if (raw && reference < raw.ballCount) {
+              const at = 20 + 10 * reference, data = raw.data;
+              const roll = byte(data.getInt8(at, true)), pitch = byte(data.getInt8(at + 2, true));
+              angles = [roll, byte(data.getInt8(at + 1, true)), pitch];
+            } else {
+              const row = rotation(rawFrame, reference);
+              const roll = byte(item(row, 0, "rotation")), pitch = byte(item(row, 2, "rotation")), heading = byte(item(row, 1, "rotation"));
+              angles = [roll, heading, pitch];
+            }
           }
           tilt = nativeActorTilt(base, yaw, angles);
         }
