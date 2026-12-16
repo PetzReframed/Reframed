@@ -198,7 +198,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
                             include_tickle=reach and (drawn_live or not live))
     candidate = entry["candidates"][variant]
-    reference_frames = []
+    reference_frames, lids = [], ""
     if room_pose:
         trig = entry_trig(entry_rotation)
         if not sections.get("default scales"):
@@ -269,6 +269,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         if "eyes" in sections:
             specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)
             eyes = {specs[side]["ball"]: specs[side]["iris"] for side in ("right", "left")}
+            # What the page draws the eyelids with, live or prepared as the frames are (web/babyz/live-models.mjs
+            # bindLiveModels, babyz/live-drawing.md#the-eyelids): the upper lid's color, [256 Eyelid Color], the color
+            # of key ball 0, the head, for the other lids, and the second ball of [Eyes].
+            head = _key_ball_references({}, sections, len(materials), (0,), "head")[0]
+            if live and interactive and not entry_rotation and head >= 0:
+                lids = (f'<g id="baby-eyes" data-upper="{specs["lidColor"]}" '
+                        f'data-skin="{colors[int(materials[head][0])]}" data-left="{specs["left"]["ball"]}"></g>')
         tears = tear_balls(sections, len(materials), colors, tear_level)
         # The added balls of group 0 that are untextured or show their texture, then the tears of `tear_level`. An
         # added ball is drawn with its own outline, fuzz and texture, and turns with the base ball it is attached to.
@@ -472,6 +479,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                                         else attached_position(moved[measure_ball[0]], measure_ball[1]),
                                         scales["points"], turn) for ball in pivot_balls))
                         hit_attribute += f' data-pivots="{pivots}"'
+                # The way the eyes look, which the eyelids follow: the rows of the two eyes' average basis that give the
+                # up and the across direction, each component truncated as XBallz::DrawEyeball truncates it
+                # (VA 0x48e3ba, babyz/live-drawing.md#the-eyelids).
+                if eyes:
+                    rows = [[entry_point(offset_position((0, 0, 0), moved[eye]["words"], unit), 256, turn)
+                             for eye in eyes] for unit in ((0, 256, 0), (256, 0, 0))]
+                    basis = " ".join(",".join(str(int((a + b) / 2)) for a, b in zip(*row)) for row in rows)
+                    hit_attribute += f' data-eye-basis="{basis}"'
             pose_id = f"entry-reference-{index}" if index < entry_count else candidate["heldIds"][index-entry_count]
             # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their
             # prefix followed by the frame's number.
@@ -606,6 +621,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if candidate.get("tableActions"):
         reference_frames.append(f"<g id=\"table-actions\" data-actions='"
                                 f"{json.dumps(candidate['tableActions'], separators=(',', ':'))}'></g>")
+    reference_frames.append(lids)
     # The set of tear overlays each TearsWellUp level from 0 to 100 in tens shows, -1 for none.
     if room_pose and tear_sets:
         reference_frames.append(f'<g id="baby-tears" data-levels="{",".join(map(str, tear_map))}"></g>')
@@ -644,7 +660,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         form = json.dumps({**packed_form(live_form), **layered, "origin": [cx, cy], "groups": live_groups,
                            "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
-        live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
+        live_data = f'<script type="application/json" id="baby-live">{form}</script>'
+    if live_form or lids:
+        # The module also draws the eyelids of a baby whose frames stay prepared.
+        live_data += module_script(LIVE_MODULE)
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")

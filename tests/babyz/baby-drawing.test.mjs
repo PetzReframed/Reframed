@@ -71,7 +71,8 @@ test("an iris is a circle within half its eye's radius, shown on the eye's pixel
   const [iris] = picture.irises;
   // Its 8-pixel offset is cut to the eye's half-width 10 over twice the offset's length, 5 pixels.
   assert.deepEqual({...iris, clip: undefined},
-                   {eye: 0, iris: 1, eyeX: 0, eyeY: 0, x: 5, y: 0, radius: 4, color: PALETTE[200], clip: undefined});
+                   {eye: 0, iris: 1, eyeX: 0, eyeY: 0, half: 10, x: 5, y: 0, radius: 4, color: PALETTE[200],
+                    clip: undefined});
   const clip = (x, y) => iris.clip[(y - picture.bounds[1]) * picture.width + x - picture.bounds[0]];
   assert.deepEqual([clip(5, 0), clip(-1, 0), clip(-6, 0), clip(9, 0)], [1, 1, 0, 0]);
   assert.equal(picture.irises.length, 1);

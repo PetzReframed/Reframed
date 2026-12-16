@@ -206,6 +206,27 @@ test("the looks draw their arguments and the random point, which the page does n
   assert.equal(runMetascript(program(SCRIPTS[12][0]), SCRIPTS, {}, draws([])), null);
 });
 
+test("a script asks for the baby's eyes with cue 23 and a cocked ear, and aims the lids with fudgers 15 to 18", () => {
+  const run = (ops, words = []) => {
+    const asked = [];
+    const eyes = {ask: expression => asked.push(expression), aim: (...aim) => asked.push(aim)};
+    assert.equal(runMetascript(program(ops), CRY_SCRIPTS, {}, draws(words), undefined, eyes), null);
+    assert.deepEqual(words, []);
+    return asked;
+  };
+  // Metascript 50 sets the closure and the slant of both lids.
+  assert.deepEqual(run(CRY_SCRIPTS[50][0]), [[16, 44], [15, 44], [18, 46], [17, 46]]);
+  // A range draws its target, 40 for word 4, and another fudger draws its own without moving a lid.
+  assert.deepEqual(run([["setFudgerTarget2", 15, ["rand2", 39, 44]], ["setFudgerTarget2", 3, ["rand2", 1, 5]],
+                        ["setFudgerTarget2", 14, 10], ["setFudgerTarget2", 19, 10]], [4, 0]), [[15, 40]]);
+  // Cue 23 asks for normal eyes, and no other cue does. The look with an ear cocked draws its five words and opens
+  // the eyes wide.
+  assert.deepEqual(run([["cueCode1", 24], ["cueCode1", 23]]), ["normal"]);
+  assert.deepEqual(run([["lookAtUser0"], ["lookAtUserEarCock0"]], [0, 0, 0, 0, 0]), ["wide"]);
+  // A page that draws no lids gives the script no eyes.
+  assert.equal(runMetascript(program([["cueCode1", 23], ...CRY_SCRIPTS[50][0]]), CRY_SCRIPTS, {}, draws([])), null);
+});
+
 // The pose view's landing, the frames of the goal drawn after it, the reach and the idle goal's groups
 // (tools/babyz/entry_animation.py REACH_GROUPS and IDLE_GROUPS): frames, and the states the group plays between.
 const GROUPS = {

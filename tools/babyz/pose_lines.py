@@ -170,10 +170,12 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
                 else:
                     ring = f' stroke="{material.edge}" stroke-width="{thickness}"'
                     ir -= thickness / 2
-            # The iris stays a circle clipped to the drawn eye, so the gaze control can move it.
+            # The iris stays a circle clipped to the drawn eye, so the gaze control can move it. The clipped group names
+            # the eye's ball and its half-width, and takes the eyelids (web/babyz/live-models.mjs bindLiveModels).
             items.append(f'<clipPath id="{clip}"><path d="{run_path(pixels)}"/></clipPath>'
-                         f'<circle data-iris="{iris}" data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" '
-                         f'r="{ir:g}" fill="{color}"{ring} clip-path="url(#{clip})"/>')
+                         f'<g data-eye="{ball} {radius}" clip-path="url(#{clip})"><circle data-iris="{iris}" '
+                         f'data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir:g}" '
+                         f'fill="{color}"{ring}/></g>')
         for face_index in reversed(faces.get(ball, [])):
             face = polygons[face_index]
             visits[face_index] += 1

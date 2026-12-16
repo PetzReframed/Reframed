@@ -12,8 +12,8 @@ HELD_SCUFFLE_BLOCK = (
     ("startBlockChance1", (50,)), ("soundPlay4", (2445, 2446, 2447, 2448)), ("endBlock0", ()),
     ("startBlockElse0", ()), ("soundPlay3", (2449, 2450, 2451)), ("endBlock0", ()),
 )
-# A chance between two layered actions, as action 571 holds after its cue 0. The page draws no layer, so with `layered`
-# it plays the frames around the block and neither layered action.
+# A chance between two layered actions, as action 571 holds after its cue 0. With `layered` the page plays the frames
+# around the block and neither layered action.
 LAYERED_CHANCE_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0", "startBlockElse0", "playLayeredAction3",
                         "endBlock0")
 
@@ -24,10 +24,9 @@ def held_motion_prefix(action_id, sources, *, start_state=None, end_state=6, var
     play, and whether the script ended there in `end_state`. With `sounds`, a soundPlay command outside the
     scuffle block is played too, and each frame also carries the sound IDs listed before it. A cue of `cues` sets its
     bit on the next frame. With `aims` the script may also hold enableFudgeAim1 and disableFudgeAim1, which switch the
-    aim of the fudgers of a type on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f) and draw nothing:
-    the page draws no fudger. With `targets` it may hold setFudgerTarget2 with fixed arguments, which aims a fudger
-    the page does not draw either, and playLayeredAction3 with fixed arguments, a layered action that the page leaves
-    out."""
+    aim of the fudgers of a type on and off (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f) and draw nothing.
+    With `targets` it may hold setFudgerTarget2 with fixed arguments, which aims a fudger that the page does not draw,
+    and playLayeredAction3 with fixed arguments, a layered action that the page leaves out."""
     matches = [(source, source.actions[action_id]) for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return [], False
@@ -819,8 +818,9 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
     between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
     command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
     runs a frame's commands in the pop that shows it. With `aims` the script may also hold lookForward0 and
-    setFudgerTarget2 with fixed arguments, which draw nothing and aim the head and the fudgers, which the page does not
-    draw. Nothing when the action does not play between the states or the script holds another command."""
+    setFudgerTarget2 with fixed arguments, which show no frame and which the page leaves out: they aim the head, and in
+    actions 691 and 692 they shut the eyelids (babyz/live-drawing.md#the-lids-on-the-pages). Nothing when the action
+    does not play between the states or the script holds another command."""
     matches = [source for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return None

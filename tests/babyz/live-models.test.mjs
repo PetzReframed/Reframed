@@ -5,9 +5,10 @@
 // tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {afterTilt, drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
-import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, runPath, turnShift,
-        unpackFrame} from "../../web/babyz/live-models.mjs";
+import {afterTilt, drawBallModel, drawEye} from "../../web/babyz/ball-model-drawing.mjs";
+import {createEyes, drawnEyes} from "../../web/babyz/eyes.mjs";
+import {babyDepthOrder, bindLiveModels, drawBabyFrame, liveFrameAttributes, pathCovers, pictureMarkup, runPath,
+        turnShift, unpackFrame} from "../../web/babyz/live-models.mjs";
 
 // A gray palette: index i is #iiiiii.
 const PALETTE = Array.from({length: 256}, (_, index) => `#${index.toString(16).padStart(2, "0").repeat(3)}`);
@@ -37,15 +38,29 @@ test("runs become path data as tools/babyz/ball_raster.py run_path writes it", (
   assert.equal(runPath([]), "");
 });
 
+test("a path covers the pixels of the runs it was made of", () => {
+  // A ring about a hole, a run apart from it on two of its rows, and an outline above and left of the origin.
+  const runs = [[-4, -3, 2], [0, 0, 5], [0, 1, 1], [4, 1, 1], [7, 1, 2], [0, 2, 5], [7, 2, 1]];
+  const covers = pathCovers(runPath(runs)), painted = [];
+  for (let y = -5; y < 5; y++) {
+    for (let x = -6; x < 10; x++) if (covers(x, y)) painted.push(`${x},${y}`);
+  }
+  assert.deepEqual(painted, runs.flatMap(([x, y, width]) =>
+    Array.from({length: width}, (_, column) => `${x + column},${y}`)));
+  assert.equal(pathCovers("")(0, 0), false);
+});
+
 test("a picture becomes a path for each color and its irises circles clipped to their eyes' pixels", () => {
   const rgba = color => color === null ? [0, 0, 0, 0] : [...color, 255];
   const picture = {
     bounds: [-1, -1, 2, 1], width: 3, height: 2,
     data: Uint8ClampedArray.from([[10, 11, 12], [10, 11, 12], null, [255, 255, 255], null, [10, 11, 12]].flatMap(rgba)),
-    irises: [{eye: 4, iris: 5, eyeX: 0, eyeY: 0, x: 1, y: 0, radius: 2, color: "#123456",
+    irises: [{eye: 4, iris: 5, eyeX: 0, eyeY: 0, half: 3, x: 1, y: 0, radius: 2, color: "#123456",
               clip: Uint8Array.from([1, 1, 0, 0, 0, 0])}]};
-  const iris = (x, y) => `<clipPath id="eyes-4"><path d="M9 19h2v1h-2z"/></clipPath><circle data-iris="5" ` +
-    `data-eye-center="10,20" cx="${x}" cy="${y}" r="2" fill="#123456" clip-path="url(#eyes-4)"/>`;
+  // The group of the eye names its ball and its half-width, and clips all it holds to the eye's shown pixels.
+  const iris = (x, y) => `<clipPath id="eyes-4"><path d="M9 19h2v1h-2z"/></clipPath><g data-eye="4 3" ` +
+    `clip-path="url(#eyes-4)"><circle data-iris="5" data-eye-center="10,20" cx="${x}" cy="${y}" r="2" ` +
+    `fill="#123456"/></g>`;
   const paths = '<path fill="#0a0b0c" d="M9 19h2v1h-2zm2 1h1v1h-1z"/><path fill="#ffffff" d="M9 20h1v1h-1z"/>';
   assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes"}), paths + iris(11, 20));
   // Looking at the user, the iris lies on its eye's center.
@@ -346,4 +361,155 @@ test("a high chair frame's drawing ends with what it draws after the tray's ball
   // At a quarter turn ball 1 comes in front of ball 0 and is drawn last, so nothing follows it.
   assert.equal(show("#chair-sit-0", 64), markup("chair-sit-0", drawBabyFrame(baby, 10, planner.depthOrder, 64, 1)));
   assert.match(elements["chair-sit-0"].innerHTML, /^(<path fill="#\w+" d="[^"]+"\/>)+<g id="chair-sit-0-over-tray"><\/g>$/);
+});
+
+// A page that draws the baby's eyelids: an entry frame and a frame the hand holds, both prepared, each with the groups
+// of its two eyes and their clip paths as the pose view writes them (tools/babyz/pose_lines.py room_primitives), and
+// #baby-eyes with the lids' colors. Each attribute and each drawing written to an eye is counted.
+function eyedPage(elements, href) {
+  const counts = {writes: 0};
+  const node = (tag, dataset, attributes) => ({
+    tag, dataset, attributes: {...attributes}, children: [],
+    get firstElementChild() { return this.children[0]; },
+    getAttribute(name) { return this.attributes[name] ?? null; },
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+      counts.writes++;
+    },
+    removeAttribute(name) { delete this.attributes[name]; },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    set innerHTML(markup) {
+      this.markup = markup;
+      counts.writes++;
+    },
+  });
+  const frame = (basis, eyes) => {
+    const groups = eyes.map(([ball, half, center, cx, cy, clip]) => {
+      const eye = node("g", {eye: `${ball} ${half}`}, {"clip-path": `url(#${ball})`});
+      eye.children.push(node("circle", {iris: String(ball + 1), eyeCenter: center},
+                             {cx, cy, r: 2.5, fill: "#000000", stroke: "#206080", "stroke-width": 1}));
+      eye.previousElementSibling = node("clipPath", {}, {});
+      eye.previousElementSibling.children.push(node("path", {}, {d: clip}));
+      return eye;
+    });
+    return {dataset: {eyeBasis: basis}, eyes: groups,
+            querySelectorAll: selector => selector === "[data-eye]" ? groups : []};
+  };
+  const place = {attributes: {href}, getAttribute(name) { return this.attributes[name] ?? null; }};
+  const listeners = {}, observers = [], timers = [];
+  Object.assign(elements, {"room-entry-pose": place});
+  const doc = {getElementById: id => elements[id] ?? null,
+               querySelectorAll: selector => selector.includes("#room-entry-pose") ? [place] : [],
+               createElementNS: (_, tag) => node(tag, {}, {}),
+               addEventListener(type, listener) { listeners[type] = listener; }};
+  const clock = {Math: {random: () => 0.5}, setTimeout(callback, delay) {
+    assert.equal(delay, 30);
+    timers.push(callback);
+  }};
+  return {
+    doc, clock, counts, frame, place, timers,
+    bind() {
+      globalThis.MutationObserver = class {
+        constructor(callback) { observers.push(callback); }
+        observe() {}
+      };
+      try {
+        bindLiveModels(doc, clock);
+      } finally {
+        delete globalThis.MutationObserver;
+      }
+    },
+    show(id) {
+      place.attributes.href = "#" + id;
+      observers[0]([{target: place}]);
+    },
+    ask(detail) { listeners["babyz-baby-eyes"]({detail}); },
+    update() {
+      assert.equal(timers.length, 1);
+      timers.shift()();
+    },
+  };
+}
+
+test("the irises and the lids of the frame shown are drawn on the eyes' pixels, and step with every update", () => {
+  const elements = {"baby-eyes": {dataset: {upper: "#d0a080", skin: "#f0c0a0", left: "7"}}};
+  const page = eyedPage(elements, "#entry-reference-0");
+  // Eye 4 lies at (10, 20) and eye 7, the second of [Eyes], at (40, 22), both 6 pixels wide to a side. The basis is
+  // that of a head that faces the player.
+  const basis = "0,-255,0 -255,0,0", rows = basis.split(" ").map(row => row.split(",").map(Number));
+  // The whole square of eye 4 shows, and of eye 7 what a hand over its right half leaves.
+  const eyes = [[4, 6, "10,20", 11, 22, "M4 14h12v12h-12z"], [7, 6, "40,22", 39, 21, "M34 16h6v12h-6z"]];
+  Object.assign(elements, {"entry-reference-0": page.frame(basis, eyes), "held-still-0": page.frame(basis, eyes),
+                           "landing-0": {dataset: {}, querySelectorAll: () => assert.fail("a frame without eyes")}});
+  page.bind();
+  // The module's own eyes, stepped with the page's: the clock's draws are 16384 of 32768.
+  const own = createEyes(() => 16384);
+  const check = (id, lids) => elements[id].eyes.forEach((eye, index) => {
+    const [ball, half, center, cx, cy, clip] = eyes[index], [x, y] = center.split(",").map(Number);
+    const {iris, lids: runs} = drawnEyes({half, left: ball === 7, up: rows[0], across: rows[1], turn: 0,
+                                          iris: [cx - x, cy - y]}, lids);
+    // The lower lid and the lid at the side take the head's color, the upper lid, between them, its own.
+    const {data} = drawEye(half, {x: iris[0], y: iris[1], radius: 3, color: "#000000", ring: 1, ringColor: "#206080"},
+      [["#f0c0a0", runs.lower], ["#d0a080", runs.upper], ["#f0c0a0", runs.side]]);
+    const [circle, drawing] = eye.children, shows = pathCovers(clip);
+    const paths = [...drawing.markup.matchAll(/<path fill="(#\w+)" d="([^"]+)"\/>/g)]
+      .map(([, fill, d]) => [fill, pathCovers(d)]);
+    // The page takes the prepared circle and its clip path away and draws the same eye on the pixels of the clip.
+    assert.equal(circle.attributes.display, "none");
+    assert.equal(eye.attributes["clip-path"], undefined);
+    for (let at = 0; at < data.length; at += 4) {
+      const column = x - half + at / 4 % 12, row = y - half + Math.trunc(at / 48);
+      const color = data[at + 3] && shows(column, row)
+        ? "#" + [...data.slice(at, at + 3)].map(part => part.toString(16).padStart(2, "0")).join("") : null;
+      assert.deepEqual(paths.filter(([, covers]) => covers(column, row)).map(([fill]) => fill), color ? [color] : []);
+    }
+  });
+  // The frame the place starts with has the lids of a new baby before the first update.
+  check("entry-reference-0", own.lids);
+  assert.deepEqual(elements["held-still-0"].eyes.map(eye => eye.children.length), [1, 1]);
+  for (let update = 0; update < 8; update++) {
+    page.update();
+    own.step();
+    check("entry-reference-0", own.lids);
+  }
+  // The expressions and the aims the playback asks for reach the eyes.
+  page.ask({expression: "closed", tired: 20, now: false});
+  own.ask("closed", 20);
+  for (let update = 0; update < 8; update++) {
+    page.update();
+    own.step();
+  }
+  assert.deepEqual([own.lids.leftClosure, own.lids.rightClosure], [100, 100]);
+  check("entry-reference-0", own.lids);
+  // Another frame takes the lids as they are when it is shown, and the frame before keeps the ones it had.
+  page.show("held-still-0");
+  check("held-still-0", own.lids);
+  page.ask({fudger: 16, target: 40});
+  own.aim(16, 40);
+  page.update();
+  own.step();
+  check("held-still-0", own.lids);
+  assert.throws(() => check("entry-reference-0", own.lids));
+  // Put there at once, the lids rest, and an update that moves none of them writes nothing.
+  page.ask({expression: "closed", tired: 0, now: true});
+  own.ask("closed", 0, true);
+  page.update();
+  own.step();
+  check("held-still-0", own.lids);
+  const {writes} = page.counts;
+  page.update();
+  assert.equal(page.counts.writes, writes);
+  // A frame that names no basis of its eyes is left alone.
+  page.show("landing-0");
+  page.update();
+});
+
+test("a page without the eyelids' colors keeps no clock and draws no lids", () => {
+  const page = eyedPage({}, "#entry-reference-0");
+  page.bind();
+  assert.deepEqual(page.timers, []);
+  assert.equal(page.counts.writes, 0);
 });

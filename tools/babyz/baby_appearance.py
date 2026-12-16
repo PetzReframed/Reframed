@@ -16,8 +16,8 @@ from tools.babyz.ball_raster import TILE, Texture, load_texture, paint_list, tex
 from tools.babyz.pose_lines import base_lines, base_polygons
 from tools.babyz.pose_tears import AttachedBall, default_attachments, tear_balls
 
-# The key balls the pages read: the default glue ball, the neck, the belly and the after-tilt's facer.
-KEY_BALLS = (1, 2, 9, 12)
+# The key balls the pages read: the head, the default glue ball, the neck, the belly and the after-tilt's facer.
+KEY_BALLS = (0, 1, 2, 9, 12)
 
 
 def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None) -> dict[str, list[str]]:
@@ -32,6 +32,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     - [Project Ball], [Omissions] and [Linez], whose balls are the base balls and the added balls of the [Add Ball]
       taken, and [Move], [Key Balls], [Eyes] and [Polygons], whose balls are base balls.
     - [Default Scales], [Draw Small Balls] and [Draw Linez Before Ballz] with their numbers.
+    - [256 Eyelid Color], the palette index of the upper eyelids.
     - [Texture List] and [Paint Ballz] as baby_textures and baby_paints read them.
 
     The texture, added-ball and paint indices of a section count in the sections taken, as the game counts them in
@@ -77,6 +78,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     fills = [{"colorIndex": int(row[0])} for row in map(numbers, sections.get("ballz info", []))
              if row and row[0].is_integer()]
     take("eyes", lambda read: eye_specs({}, read, fills, colors))
+    take("256 eyelid color", lambda read: eye_specs({}, read, fills, colors))
     take("linez", lambda read: require(all(
         -2 <= line.fill < len(colors) and -1 <= line.left < len(colors) and -1 <= line.right < len(colors)
         for line in base_lines(read, count))))

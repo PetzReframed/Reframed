@@ -1216,12 +1216,13 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 3, "green")}
         shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2,
                                                   eyes={0: 1, 2: 3}, frame=7) + "</g>")
-        self.assertEqual([node.tag for node in shapes], ["path", "clipPath", "circle"] * 2)
-        for start, expected in ((0, ("1", "7", "21", "blue")), (3, ("3", "41", "47", "green"))):
-            eye, clip, iris = shapes[start:start+3]
-            # The iris is clipped to the eye's drawn pixels.
+        self.assertEqual([node.tag for node in shapes], ["path", "clipPath", "g"] * 2)
+        for start, half, expected in ((0, "0 9", ("1", "7", "21", "blue")), (3, "2 7", ("3", "41", "47", "green"))):
+            eye, clip, group = shapes[start:start+3]
+            # The iris lies in a group that names the eye's ball and its half-width, clipped to the eye's drawn pixels.
             self.assertEqual(set(run_pixels(clip[0].get("d"))), set(raster(eye)))
-            self.assertEqual(iris.get("clip-path"), f"url(#{clip.get('id')})")
+            self.assertEqual((group.get("data-eye"), group.get("clip-path")), (half, f"url(#{clip.get('id')})"))
+            (iris,) = group
             self.assertEqual(tuple(iris.get(key) for key in ("data-iris", "cx", "cy", "fill")), expected)
         self.assertNotEqual(shapes[1].get("id"), shapes[4].get("id"))
 
@@ -1233,8 +1234,9 @@ class NurseryInventoryTests(unittest.TestCase):
             html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
                                    gaze_target=(0, 0), saved_appearance=cache)
             defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
-            return {frame.get("id"): {int(node.get("data-iris")): (node.get("clip-path"), node.get("cx"), node.get("cy"))
-                                      for node in frame.findall("circle[@data-iris]")} for frame in defs}
+            return {frame.get("id"): {int(eye[0].get("data-iris")):
+                                      (eye.get("clip-path"), eye[0].get("cx"), eye[0].get("cy"))
+                                      for eye in frame.findall("g[@data-eye]")} for frame in defs}
         poses = irises(saved)
         self.assertIn("held-reference-0", poses)
         self.assertTrue(all(pair[2][0].endswith("-1)") and pair[3][0].endswith("-0)") for pair in poses.values()))
@@ -1246,7 +1248,7 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 2, "green")}
         svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2, eyes={0: 1, 2: 3},
                                                 look_at_user=True) + "</g>")
-        irises = svg.findall("circle[@data-iris]")
+        irises = svg.findall("g/circle[@data-iris]")
         self.assertEqual([(c.get("cx"), c.get("cy"), c.get("r")) for c in irises],
                          [("9", "18", "3"), ("39", "48", "2")])
         with self.assertRaisesRegex(AssetError, "--room-pose"):
@@ -1259,7 +1261,7 @@ class NurseryInventoryTests(unittest.TestCase):
         balls = {0: (1, 4, 5, 6, "white"), 1: (0, 8, 6, 2, "blue")}
         svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 0, 0, eyes={0: 1},
                                                 gaze_offset=offset) + "</g>")
-        iris = svg.find("circle[@data-iris]")
+        iris = svg.find("g/circle[@data-iris]")
         self.assertEqual((iris.get("cx"), iris.get("cy")), ("6", "5"))
         with self.assertRaisesRegex(AssetError, "single gaze mode"):
             write_browser_preview(self.root, self.root / "preview.html", entry_index=0, room_pose=True,
@@ -1519,13 +1521,13 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(split.replace('<g id="front">', "")[:-len("</g>")], plain)
 
         def name(node):
-            return next((f"{key} {node.get('data-' + key)}" for key in ("ball", "line", "face", "iris")
+            return next((f"{key} {node.get('data-' + key)}" for key in ("ball", "line", "face", "eye")
                          if node.get("data-" + key) is not None), node.tag)
 
         *below, front = ET.fromstring("<g>" + split + "</g>")
         self.assertEqual(front.get("id"), "front")
         self.assertEqual([name(node) for node in below], ["ball 0", "ball 1", "ball 2", "line 3 4", "ball 3", "face 0"])
-        self.assertEqual([name(node) for node in front], ["line 0 3", "ball 4", "clipPath", "iris 5"])
+        self.assertEqual([name(node) for node in front], ["line 0 3", "ball 4", "clipPath", "eye 4 4"])
 
         def picture(nodes):
             return {point: color for node in nodes if node.tag != "clipPath" for point, color in raster(node).items()}
@@ -1614,7 +1616,7 @@ class NurseryInventoryTests(unittest.TestCase):
         outline = ET.fromstring(drawn[len(plain):])
         self.assertEqual((outline.tag, outline.get("data-outline"), outline.get("fill")), ("path", "", colors[244]))
         shapes = ET.fromstring("<g>" + drawn + "</g>")
-        self.assertEqual([node.tag for node in shapes][-3:], ["clipPath", "circle", "path"])
+        self.assertEqual([node.tag for node in shapes][-3:], ["clipPath", "g", "path"])
         # It holds every pixel of the shape that has none of the shape to one of its sides: the ends of the joined
         # balls' middle row and of the third ball's, and not where one of the joined balls ends inside the other.
         whole, marked = set(raster(ET.fromstring("<g>" + plain + "</g>"))), set(raster(outline))
@@ -1625,7 +1627,7 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertFalse({(21, -1), (54, -1)} & whole)
         # The iris's circle, of radius 4 about (3, 40), covers the right end of the eye's middle row, which the outline
         # takes.
-        iris = shapes.find("circle[@data-iris]")
+        iris = shapes.find("g/circle[@data-iris]")
         self.assertEqual((iris.get("cx"), iris.get("cy"), iris.get("r")), ("3", "40", "4"))
         eye = set(run_pixels(shapes.find("clipPath/path").get("d")))
         self.assertIn((4, 39), eye & marked)

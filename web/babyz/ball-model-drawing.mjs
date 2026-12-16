@@ -41,6 +41,25 @@ export function alignToyDepth(frame, first, second, distance, stretch) {
   }
 }
 
+// The iris and the lids DrawEyeball draws on an eye of half-width `half` (VA 0x48e3ba), as the RGBA pixels of the
+// square about the eye's center, with alpha 0 beside them. The iris is filled as a ball is and kept inside the eye's
+// circle: a circle of half-width `radius` at (x, y) from the center, with `ring` pixels of its edge in `ringColor`.
+// `lids` holds each lid as [color, runs], a run [x, y, width] from the center, in the order they are drawn.
+export function drawEye(half, {x, y, radius, color, ring, ringColor}, lids) {
+  const size = 2 * half, bounds = {left: x - radius, top: y - radius, right: x + radius, bottom: y + radius};
+  const data = rasterNativeClippedCircle({parent: {radius: half, fuzz: 0, outline: -1},
+    geometry: {extent: 2 * radius, bounds}, lookup: surfaceLookups().fur,
+    material: {color, outlineColor: ringColor, fuzz: 0, outline: ring ? ring + 1 : -1}})?.data ??
+    new Uint8ClampedArray(size * size * 4);
+  for (const [fill, runs] of lids) {
+    const pixel = [...rgbColor(fill), 255];
+    for (const [left, top, width] of runs) {
+      for (let column = 0; column < width; column++) data.set(pixel, ((top + half) * size + left + half + column) * 4);
+    }
+  }
+  return {width: size, height: size, data};
+}
+
 export function projectActorPoint(model, position, actor) {
   return transformNativeActorPoint(position, model.scales.points, model.pointTransform, actor).map(short);
 }
@@ -342,7 +361,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
       // (tools/babyz/pose_lines.py room_primitives).
       const {fill, outline, outlineColor} = balls[iris];
       const ring = outline >= 2 && outlineColor >= 0 ? outline - 1 : 0, whole = 2 * ring >= 2 * halves[iris] - 1;
-      shownIrises.push({eye: index, iris, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
+      shownIrises.push({eye: index, iris, half, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
                         color: palette[ring && whole ? outlineColor : fill],
                         ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
     }

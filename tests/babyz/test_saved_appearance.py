@@ -120,6 +120,8 @@ def write_saved_baby(root: Path) -> PeFile:
 def named(item: ET.Element) -> str:
     """A primitive of a prepared frame by what it draws: "ball 1", "paint 1", "line 0 1", "face 0", "iris 4",
     "outline", or its tag for an eye's clip path."""
+    if item.get("data-eye"):
+        (item,) = item
     for key in ("ball", "paint", "line", "face", "iris", "outline"):
         if item.get(f"data-{key}") is not None:
             return f"{key} {item.get(f'data-{key}')}".strip()
@@ -147,11 +149,11 @@ class SavedSectionTests(unittest.TestCase):
         own = lnz_sections(SAVED)
         self.assertEqual(baby_sections(self.module, COLORS, SAVED), {**self.stock, **own})
         self.assertNotEqual(own["ballz info"], self.stock["ballz info"])
-        # [Key Balls] is taken with them. The sections the pages do not draw from stay out: the eyelid's color, the
+        # [Key Balls] and the eyelids' color are taken with them. The sections the pages do not draw from stay out: the
         # fatness changes and the portrait's pose.
         more = SAVED + b"[Key Balls]\n0\n1\n1\n[256 Eyelid Color]\n48\n[Thin/Fat]\n0, 5, 5\n[Head Shot]\n1123, -43\n"
         self.assertEqual(baby_sections(self.module, COLORS, more),
-                         {**self.stock, **own, "key balls": ["0", "1", "1"]})
+                         {**self.stock, **own, "key balls": ["0", "1", "1"], "256 eyelid color": ["48"]})
 
     def test_a_saved_section_that_does_not_read_keeps_the_stock_one(self):
         count = len(BALLS)
@@ -176,8 +178,10 @@ class SavedSectionTests(unittest.TestCase):
             b"[Omissions]\n17\n", b"[Move]\n13, 4, 0, 0\n", b"[Project Ball]\n0, 17, 50\n",
             # One scale, a flag that is no number and a line order that is neither 0 nor 1.
             b"[Default Scales]\n128\n", b"[Draw Small Balls]\nyes\n", b"[Draw Linez Before Ballz]\n2\n",
-            # An iris and a key ball that are no ball of the baby, and a face color outside the palette.
-            b"[Eyes]\n2, 3\n4, 13\n", b"[Key Balls]\n0\n13\n", b"[Polygons]\n6, 7, 8, 9, 300, -1, -1, 0, -1\n")
+            # An iris, a key ball and a head that are no ball of the baby, and a face color and an eyelid color outside
+            # the palette.
+            b"[Eyes]\n2, 3\n4, 13\n", b"[Key Balls]\n0\n13\n", b"[Key Balls]\n13\n",
+            b"[Polygons]\n6, 7, 8, 9, 300, -1, -1, 0, -1\n", b"[256 Eyelid Color]\n256\n")
         for text in unread:
             with self.subTest(text=text):
                 self.assertEqual(baby_sections(self.module, COLORS, text), self.stock)

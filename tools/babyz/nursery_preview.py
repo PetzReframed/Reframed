@@ -176,17 +176,17 @@ def draw_shapes(indices: bytearray | list[int | None], width: int, height: int, 
     """Draw room shapes in document order with their palette indices.
 
     A run path fills its own pixels. An iris circle fills each pixel whose center lies inside it and inside the
-    pixels of its clip path."""
+    pixels of its group's clip path."""
     palette_index = {}
     for index, color in enumerate(colors):
         palette_index.setdefault(color, index)
     ox, oy = origin
     clips = {}
 
-    def draw(shape):
+    def draw(shape, clip=None):
         if shape.tag == "g":
             for child in shape:
-                draw(child)
+                draw(child, clips.get(shape.get("clip-path"), clip))
             return
         if shape.tag == "clipPath":
             clips[f"url(#{shape.get('id')})"] = set(run_pixels(shape[0].get("d")))
@@ -198,7 +198,6 @@ def draw_shapes(indices: bytearray | list[int | None], width: int, height: int, 
                     indices[(y + oy) * width + x + ox] = fill
             return
         cx, cy, r = (float(shape.get(key)) for key in ("cx", "cy", "r"))
-        clip = clips.get(shape.get("clip-path"))
         for y in range(max(0, math.floor(cy - r) + oy), min(height, math.ceil(cy + r) + oy)):
             for x in range(max(0, math.floor(cx - r) + ox), min(width, math.ceil(cx + r) + ox)):
                 inside = (x + 0.5 - ox - cx) ** 2 + (y + 0.5 - oy - cy) ** 2 <= r * r

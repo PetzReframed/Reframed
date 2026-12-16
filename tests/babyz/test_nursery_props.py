@@ -291,7 +291,7 @@ class NurseryPropTests(unittest.TestCase):
         eye = {(x, y): COLORS[5] for x in range(4) for y in range(4)}
         shapes = (svg_runs(eye, 'data-ball="0"') + svg_runs({(0, 3): COLORS[7], (1, 3): COLORS[7]}, 'data-ball="1"')
                   + f'<clipPath id="c"><path d="{run_path(eye)}"/></clipPath>'
-                  + f'<circle cx="4" cy="2" r="2" fill="{COLORS[9]}" clip-path="url(#c)"/>')
+                  + f'<g clip-path="url(#c)"><circle cx="4" cy="2" r="2" fill="{COLORS[9]}"/></g>')
         draw_shapes(indices, 8, 6, shapes, COLORS, (1, 1))
         # Runs fill their own pixels. The iris fills pixel centers inside its circle that lie in the eye's pixels.
         self.assertEqual([list(indices[row * 8:row * 8 + 8]) for row in range(6)], [

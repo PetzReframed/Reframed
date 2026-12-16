@@ -42,7 +42,8 @@ const NO = 396, YES = 0;
 // A room 1024 by 768 with its floor at y 600. Every frame has ball 81 at its origin, 24 pixels wide, the head's ball
 // 63, 20 wide, 30 pixels above it and ball 35, 8 wide, at the top of the head. Let go at (500, 590) the baby lands
 // where it is, so its draw rectangle is (483, 543) to (517, 607). `word` is the word every random draw gives, which a
-// test changes between updates. With `voice` the pose view holds the baby's voice, and `brain3` is brain value 3.
+// test changes between updates. With `voice` the pose view holds the baby's voice, and `brain3` is brain value 3. The
+// page draws the baby's eyelids, as asks() tells.
 function tickleBaby({voice = false, brain3 = "50"} = {}) {
   const handlers = {};
   const scene = {
@@ -73,7 +74,7 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
                                      holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", headBall: "0,-30",
                                      handBall: "0,20", pickupSequence: "held-reference-", ...extra}});
   const nodes = {
-    "baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify(SCRIPTS)}},
+    "baby-touch": {}, "baby-eyes": {}, "baby-scripts": {dataset: {scripts: JSON.stringify(SCRIPTS)}},
     "baby-energy": {dataset: {energy: "50", brain3}},
   };
   for (const id of ["entry-reference-0", "held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
@@ -99,8 +100,9 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => baby.word / 32768},
   };
-  const events = [];
-  const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {}};
+  const events = [], asked = [];
+  const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
+               dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
   const state = createBabyState(doc, () => baby.word, () => null);
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]), state);
@@ -135,6 +137,8 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
       return [...shown];
     },
     updates: count => Array.from({length: count}, () => baby.update()),
+    // The expressions the page asked of the eyelids since the last look.
+    asks: () => asked.splice(0),
     kinds: kind => events.filter(([type]) => type === kind).map(([, detail]) => detail),
   });
   return baby;
@@ -177,6 +181,31 @@ test("a Rag held on the baby's head starts the tickle, which plays by the region
   assert.deepEqual(baby.update(), ["crib-sit-0"]);
   assert.deepEqual(baby.kinds("resume"), ["babble", "babble"]);
   assert.deepEqual(baby.updates(2), [["crib-sit-0"], ["crib-sit-0"]]);
+});
+
+test("a tickled baby looks wide-eyed or pleased, and normal, wide-eyed or sad once its tickle may end", () => {
+  // Each state's draw: word 0 asks for normal eyes in both. State 49 looks pleased for word 4, a 1. State 30 opens its
+  // eyes wide for word 4, and looks sad for words 8 and 12.
+  for (const [word, asks] of [[0, ["reset", "normal"]], [4, ["wide", "reset", "normal"]],
+                              [8, ["sad", "reset", "normal"]], [12, ["sad", "reset", "normal"]]]) {
+    const baby = tickleBaby();
+    baby.land();
+    assert.deepEqual(baby.asks(), ["normal"]);
+    baby.hold("rag", 500, 565);
+    baby.word = 4;
+    baby.update();
+    assert.deepEqual(baby.asks(), ["pleased"]);
+    baby.word = YES;
+    baby.update();
+    assert.deepEqual(baby.asks(), ["normal"]);
+    // The hand stops, and the percent draw below 20 enters state 30. Its end resets the lids, and the goal after it
+    // asks for normal eyes.
+    baby.word = word;
+    baby.release(500, 565);
+    while (baby.kinds("resume").length < 2) baby.update();
+    baby.updates(2);
+    assert.deepEqual(baby.asks(), asks, `word ${word}`);
+  }
 });
 
 test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)", () => {

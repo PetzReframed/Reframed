@@ -123,19 +123,22 @@ def primitives(group: ET.Element):
 
 def prepared_frame(group: ET.Element) -> dict:
     """A prepared frame's drawn balls deepest first, its pixels' colors, later primitives over earlier ones, and its
-    irises, each with its half-width, its ring's color and width and the pixels of its eye that no primitive drawn
-    after it paints. An iris with a ring is a circle whose stroke is the ring, inside the iris's half-width."""
+    irises, each with its eye's half-width and its own, its ring's color and width and the pixels of its eye that no
+    primitive drawn after it paints. An iris with a ring is a circle whose stroke is the ring, inside the iris's
+    half-width."""
     pixels, clips, irises = {}, {}, []
     for item in primitives(group):
         if item.tag == "clipPath":
             clips[item.get("id")] = {f"{x},{y}" for x, y in run_pixels(item.find("path").get("d"))}
-        elif item.tag == "circle":
+        elif item.get("data-eye"):
+            # The group of an eye: the iris, clipped with whatever else the page draws there.
+            (iris,), (eye, half) = item, map(int, item.get("data-eye").split())
             clip = item.get("clip-path").removeprefix("url(#").removesuffix(")")
-            ring = int(item.get("stroke-width", 0))
-            irises.append({"eye": int(clip.rsplit("-", 1)[1]), "iris": int(item.get("data-iris")),
-                           "eyeCenter": item.get("data-eye-center"), "x": int(item.get("cx")),
-                           "y": int(item.get("cy")), "radius": float(item.get("r")) + ring / 2,
-                           "color": item.get("fill"), "ring": (item.get("stroke"), ring), "clip": set(clips[clip])})
+            ring = int(iris.get("stroke-width", 0))
+            irises.append({"eye": eye, "half": half, "iris": int(iris.get("data-iris")),
+                           "eyeCenter": iris.get("data-eye-center"), "x": int(iris.get("cx")),
+                           "y": int(iris.get("cy")), "radius": float(iris.get("r")) + ring / 2,
+                           "color": iris.get("fill"), "ring": (iris.get("stroke"), ring), "clip": set(clips[clip])})
         else:
             for path in item.iter("path"):
                 for x, y in run_pixels(path.get("d")):
@@ -157,7 +160,7 @@ def live_frame(live: dict, hits: list) -> dict:
 
     return {"hits": [[ball, bx - dx, by - dy, half] for ball, bx, by, half in live["balls"]],
             "pixels": {moved(point): color for point, color in live["pixels"].items()},
-            "irises": [{"eye": iris["eye"], "iris": iris["iris"],
+            "irises": [{"eye": iris["eye"], "half": iris["half"], "iris": iris["iris"],
                         "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}", "x": iris["x"] - dx,
                         "y": iris["y"] - dy, "radius": iris["radius"], "color": iris["color"],
                         "ring": (iris.get("ringColor"), iris.get("ring", 0)),

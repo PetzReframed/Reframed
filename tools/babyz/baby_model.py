@@ -6,11 +6,11 @@ a frame's ball records after BabyModifyRawBallzData's moves and projections and 
 fields the renderer reads and the palette. It holds what the prepared picture of the same frame draws
 (tools/babyz/pose_preview.py entry_pose_view), from the sections tools/babyz/baby_appearance.py reads for the stock
 baby or for a saved one: the textures, the paint balls and, of the added balls, those of group 0 that are untextured
-or show their texture, and no tear or eyelid. baby_model converts the first frame of the baby's entry into the
-Nursery. live_frames converts the frames the pages draw live (babyz/live-drawing.md#on-the-pages): the fields they
-share once, with the number of base balls and each added ball's group for the depth order, and each frame's records
-by its number. layer_form converts the frames the baby's layers show to the moves they add to a frame
-(babyz/live-drawing.md#the-layers).
+or show their texture, and no tear. The page draws the eyelids over the frame (web/babyz/eyes.mjs). baby_model
+converts the first frame of the baby's entry into the Nursery. live_frames converts the frames the pages draw live
+(babyz/live-drawing.md#on-the-pages): the fields they share once, with the number of base balls and each added ball's
+group for the depth order, and each frame's records by its number. layer_form converts the frames the baby's layers
+show to the moves they add to a frame (babyz/live-drawing.md#the-layers).
 
 Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable Nursery page draws live, the crawl's
 and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.

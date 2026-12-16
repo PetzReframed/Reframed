@@ -1,10 +1,10 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, File Manager, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
-from the hand, a spoonful from the Spoon, the baby's voice, a frame of the baby drawn live, the idle goal's crawl, the
-baby turned back into the room, the changing table and the diaper genie over HTTP."""
+from the hand, a spoonful from the Spoon, the baby's voice, a frame of the baby drawn live, its eyelids, the idle
+goal's crawl, the baby turned back into the room, the changing table and the diaper genie over HTTP."""
 
 import argparse
-from base64 import b64decode
+from base64 import b64decode, b64encode
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
@@ -309,6 +309,84 @@ def check_live_baby(browser, url):
                  ".map(path => path.getAttribute('fill')).sort()")
         poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
         assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
+        assert not errors, errors
+    finally:
+        page.close()
+
+
+# That baby as a head with two eyes, each 12 pixels from its center to its edge, their irises and a hand over the lower
+# right of the second eye. The pose view names the color of the upper lids, the head's color for the other lids and the
+# second ball of [Eyes] (babyz/live-drawing.md#the-lids-on-the-pages).
+EYED_BABY = {
+    **LIVE_BABY, "eyes": [{"eye": 1, "iris": 3}, {"eye": 2, "iris": 4}], "baseBallCount": 6,
+    "balls": [{**LIVE_BABY["balls"][0], "diameter": diameter, "fill": fill}
+              for diameter, fill in ((80, 40), (24, 200), (24, 200), (12, 10), (12, 10), (12, 150))],
+    "frames": {"11": {"frame": [[x, y, z, 0, 0, 0] for x, y, z in
+                                ((0, 0, 50), (-16, -4, 10), (16, -4, 10), (-16, -4, 5), (16, -4, 5), (22, 2, 0))]}}}
+LID_COLORS = ('<svg width="0" height="0"><g id="baby-eyes" data-upper="#d0a080" data-skin="#282828" data-left="2"></g>'
+              '</svg>')
+
+
+def check_eyelids(browser, url):
+    """The page draws the eyelids of a rested baby over the top of its eyes and nowhere else, not on a hand before an
+    eye either. They shut over the irises when the playback asks for it, and by themselves in a blink, after which they
+    open again. They look the same when the frames lie in a closed element, as on the house page."""
+    page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def ask(expression):
+        page.evaluate("""expression => document.dispatchEvent(new CustomEvent('babyz-baby-eyes', {
+          detail: {expression, tired: 0, now: true}}))""", expression)
+
+    def seen():
+        # What the player sees of each eye: near its top, on the iris, beside the iris, right above the eye and on the
+        # iris's lower right, where the hand covers the second eye.
+        shot = b64encode(page.locator(".scene svg").screenshot()).decode("ascii")
+        points = [(x + dx, 106 + dy) for x in (44, 76) for dx, dy in ((0, -10), (0, 0), (9, 0), (0, -14), (2, 2))]
+        colors = page.evaluate("""async ([shot, points]) => {
+          // The page's policy refuses a data image, not a bitmap made from its bytes.
+          const bytes = Uint8Array.from(atob(shot), letter => letter.charCodeAt(0));
+          const picture = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+          const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+          context.drawImage(picture, 0, 0);
+          return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data.slice(0, 3)]
+            .map(part => part.toString(16).padStart(2, '0')).join(''));
+        }""", [shot, points])
+        return colors[:5], colors[5:]
+
+    rested, shut = (["d0a080", "0a0a0a", "c8c8c8", "282828"], ["d0a080", "d0a080", "d0a080", "282828"])
+    rested, shut = (rested + ["0a0a0a"], rested + ["969696"]), (shut + ["d0a080"], shut + ["969696"])
+    try:
+        page.goto(url, wait_until="load")
+        page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
+        ask("normal")
+        poll(page, lambda: seen() == rested, message="The page did not draw the lids of a rested baby")
+        ask("closed")
+        poll(page, lambda: seen() == shut, message="The page did not shut the baby's eyes")
+        ask("normal")
+        poll(page, lambda: seen() == rested, message="The page did not open the baby's eyes")
+        # A blink is over in a few updates, too soon for a look from here, so the page itself watches for an upper lid
+        # over more than 16 of the 24 rows of its eye. The outline of a lid goes down once through each of its rows, and
+        # the upper lid of a rested baby has eight.
+        page.evaluate("""() => new MutationObserver((records, observer) => {
+          const rows = path => [...path.matchAll(/v(\\d+)/g)].reduce((sum, [, down]) => sum + Number(down), 0);
+          const lids = records.flatMap(({target}) => [...target.querySelectorAll('path[fill="#d0a080"]')]);
+          if (!lids.some(lid => rows(lid.getAttribute('d')) > 16)) return;
+          observer.disconnect();
+          window.blinked = true;
+        }).observe(document.getElementById('entry-reference-1'), {subtree: true, childList: true})""")
+        poll(page, lambda: page.evaluate("window.blinked === true"), message="The baby did not blink")
+        poll(page, lambda: seen() == rested, message="The baby's eyes stayed shut after the blink")
+        page.evaluate("""() => {
+          const view = document.createElement('details');
+          view.append(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+          view.firstChild.append(document.getElementById('entry-reference-1'));
+          document.body.append(view);
+        }""")
+        poll(page, lambda: seen() == rested, message="The eyes look different from a closed element")
+        ask("closed")
+        poll(page, lambda: seen() == shut, message="The page did not shut the eyes from a closed element")
         assert not errors, errors
     finally:
         page.close()
@@ -3625,7 +3703,7 @@ def main():
     group.add_argument("--spoon-only", action="store_true",
                        help="Seat the baby in the high chair, dip the Spoon in a jar and feed it a spoonful")
     group.add_argument("--live-baby-only", action="store_true",
-                       help="Make the group of a frame drawn live and draw the frame when the baby shows it")
+                       help="Make the group of a live frame, draw it when the baby shows it and move its eyelids")
     group.add_argument("--turn-back-only", action="store_true",
                        help="Turn a baby crawling out at the bottom edge back into the room and keep it there")
     group.add_argument("--walk-only", action="store_true",
@@ -3716,6 +3794,10 @@ def main():
                         f'</script>{module_script(LIVE_MODULE)}')
                 with authored_nursery_server(live) as served:
                     check_live_baby(browser, served)
+                live = (f'<script type="application/json" id="baby-live">{json.dumps(EYED_BABY, separators=(",", ":"))}'
+                        f'</script>{LID_COLORS}{module_script(LIVE_MODULE)}')
+                with authored_nursery_server(live) as served:
+                    check_eyelids(browser, served)
             if full or args.turn_back_only:
                 live = (f'<script type="application/json" id="baby-live">{json.dumps(TURN_BABY, separators=(",", ":"))}'
                         f'</script>{module_script(LIVE_MODULE)}')

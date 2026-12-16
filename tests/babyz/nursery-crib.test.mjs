@@ -133,7 +133,7 @@ const TABLE_CRY_SCRIPTS = {
 // its hold and grab centers there and ball 70 five pixels below it. `entry` binds the whole pose view instead. With
 // `table` the room is the Clothes Closet, whose scene names the changing table and no crib, every frame draws ball 70
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
-// the cry on the table, without the baby's voice.
+// the cry on the table, without the baby's voice. The page draws the baby's eyelids, as asks() tells.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, performance} = {}) {
   const handlers = {}, listeners = {}, children = [];
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
@@ -169,7 +169,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   const hitBalls = table ? "[[81,0,0,12],[70,0,5,6]]" : "[[81,0,0,12]]";
   const frame = extra => ({dataset: {hitBalls, grabCenter: "0,0", holdCenter: "0,0", landingBall: "0,5",
                                      frameHeight: "24", ...extra}});
-  const nodes = {"baby-touch": {}, "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
+  const nodes = {"baby-touch": {}, "baby-eyes": {},
+                 "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
   const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {})};
@@ -192,7 +193,10 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     performance,
   };
   const events = [];
-  const doc = {getElementById: id => nodes[id] ?? null};
+  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent(event) {
+    events.push([event.type.replace(/^babyz-/, ""), event.detail]);
+    return true;
+  }};
   let binding;
   if (entry) {
     const control = {addEventListener() {}};
@@ -201,7 +205,6 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     Object.assign(doc, {
       querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? poses : [],
       addEventListener: (type, handler) => { listeners[type] = handler; },
-      dispatchEvent: event => { events.push([event.type.replace(/^babyz-/, ""), event.detail]); return true; },
     });
     bindEntryPlayback(doc, clock);
   } else {
@@ -227,6 +230,14 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     },
     ticks: count => Array.from({length: count}, () => baby.tick()),
     kinds: kind => events.filter(([type]) => type === kind).map(([, detail]) => detail),
+    // What the page asked of the eyelids since the last look: an expression with the tired level, and true where the
+    // lids go there at once, or the fudger a script aims with its target.
+    asks: () => events.filter(([type]) => type === "baby-eyes").slice(baby.looked).map(([, detail]) => {
+      baby.looked++;
+      return detail.fudger ? [detail.fudger, detail.target] :
+        [detail.expression, detail.tired, ...(detail.now ? [true] : [])];
+    }),
+    looked: 0,
   };
   return baby;
 }
@@ -393,6 +404,83 @@ test("a tired baby held still falls asleep in the hand, and a rocked one at a ti
   assert.deepEqual(shown, [...Array(10).fill("held-moving-0"), "held-asleep-rise-0"]);
   assert.deepEqual(rocked.kinds("care-fields"), [{energy: 91}]);
   assert.deepEqual(rocked.words, []);
+});
+
+test("the eyes of a baby in its crib close as it falls asleep and open as it wakes", () => {
+  // With brain value 3 at 10 the tired level is four times what the energy lacks to 25, 20 at energy 20.
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 80, 0, 80, 0], energy: 20, brain3: 10}));
+  assert.deepEqual(baby.asks(), [["normal", 20]]);
+  baby.ticks(35);
+  assert.deepEqual(baby.asks(), []);
+  // Action 568 lays the baby down with its eyes open. The update that finds it finished puts the baby asleep, and
+  // the state asks for closed eyes in the next one.
+  assert.equal(baby.tick(), "crib-sleep-back-0");
+  assert.deepEqual(baby.asks(), [["closed", 20]]);
+  // Asleep it gains energy, so the tired level each update asks with falls to 12. Awake again at energy 98, the baby is
+  // as tired as brain value 3 tells.
+  baby.ticks(3);
+  assert.equal(baby.line.dataset.energy, "22");
+  assert.deepEqual(baby.asks(), [["closed", 12]]);
+  baby.line.dataset.energy = "96";
+  assert.equal(baby.ticks(6).at(-1), "crib-sit-0");
+  assert.deepEqual(baby.asks(), [["closed", 10], ["normal", 10]]);
+});
+
+test("a yawn shuts the eyes and opens them behind it", () => {
+  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0], energy: 20}));
+  baby.ticks(36);
+  baby.asks();
+  // Asleep in the hand and then on the floor, the baby keeps its eyes shut.
+  baby.press(785, 280);
+  assert.deepEqual(baby.asks(), [["normal", 50], ["closed", 50]]);
+  baby.ticks(4);
+  baby.move(300, 590);
+  baby.tick();
+  baby.release(300, 590);
+  baby.ticks(3);
+  baby.line.dataset.energy = "96";
+  baby.ticks(6);
+  assert.deepEqual(baby.asks(), [["normal", 50]]);
+  // Metascript 572 aims both lids at 100 as its yawn, action 12, starts, and asks for normal eyes behind it.
+  assert.deepEqual(baby.ticks(3), ["crib-3-24-0", "crib-sit-0", "crib-24-3-0"]);
+  assert.deepEqual(baby.asks(), [[16, 100], [15, 100]]);
+  assert.deepEqual(baby.ticks(2), ["crib-yawn-0", "crib-3-24-0"]);
+  assert.deepEqual(baby.asks(), [["normal", 50]]);
+});
+
+test("a baby that the returning player finds asleep in its crib has its eyes shut at once", () => {
+  const baby = putToBed(nursery({words: [9, 0, 0, 0, 0, 0, 200, 0, 0, 80]}));
+  baby.ticks(26);
+  baby.binding.staysBehind();
+  baby.later(660);
+  baby.tick();
+  baby.asks();
+  baby.binding.resume();
+  baby.tick();
+  assert.deepEqual(baby.asks(), [["closed", 50, true]]);
+});
+
+test("the lids of a tired baby come down in the hand with its sleep level until it shuts its eyes", () => {
+  // Below energy 25 the sleep level starts at 70. At the 40 percent chance, which word 160 fails, it rises by 10 and
+  // the eyes stay as they are. Otherwise they show the level, which is above the tired level.
+  const tired = nursery({words: [160, 0, 160, 0, 0], energy: 20});
+  tired.press(500, 300);
+  assert.deepEqual(tired.asks(), [["normal", 50]]);
+  const asked = [];
+  for (let update = 0; update < 5; update++) {
+    tired.tick();
+    asked.push(tired.asks());
+  }
+  assert.deepEqual(asked, [[["normal", 70]], [], [["normal", 80]], [], [["closed", 50]]]);
+  // A shake wakes the baby at level 0, and the action that completes in the same update puts it back at 70.
+  const shaken = putToBed(nursery({words: [...TO_SLEEP, 40, 40, 0, 160], energy: 20, brain3: 10}));
+  shaken.ticks(36);
+  shaken.press(785, 280);
+  assert.deepEqual(shaken.asks().at(-1), ["closed", 20]);
+  shaken.tick();
+  shaken.move(985, 280);
+  assert.equal(shaken.tick(), "held-shaken-0");
+  assert.deepEqual(shaken.asks(), [["normal", 20], ["normal", 70]]);
 });
 
 test("a hand that moves more than 100 pixels in an update shakes the baby, and wakes one held asleep", () => {

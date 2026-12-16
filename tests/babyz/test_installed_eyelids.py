@@ -1,0 +1,193 @@
+"""Compare the documented rules of the baby's eyelids with an installed Babyz.exe, its appearances and its frames.
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_eyelids`. Each case decodes the
+instructions at addresses named under "The eyelids" in `docs/babyz/live-drawing.md`, so a different build fails instead
+of passing silently. The last case draws the frames that the playable Nursery draws live, in Node. The installation is
+read, never written.
+"""
+import json
+import os
+from pathlib import Path
+import struct
+import subprocess
+import unittest
+
+from server.petz.assets import PeFile, lnz_sections
+from server.petz.textures import indexed_bitmap
+from tests.babyz.test_doll_drawing import NODE, ROOT
+from tools.babyz.baby_model import live_frames, packed_form
+from tools.babyz.nursery_inventory import NURSERY_MODULE
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+SET_AIM_TARGET = 0x4ae505
+# Each eye routine's slot and address, and what it aims the closures and the slants at: a closure of a number, or of
+# (base, end), base + trunc((end - base) * level / 100), and a slant, or None where the routine leaves it.
+ROUTINES = {"reset": (0x10c, 0x4dad43, 20, 0), "normal": (0x110, 0x4dbc50, (32, 60), 15),
+            "closed": (0x114, 0x4dbd2a, 100, None), "wide": (0x118, 0x4dbd6f, 20, 26),
+            "sad": (0x11c, 0x4dbdec, (44, 60), 46), "mean": (0x120, 0x4dbe92, (30, 60), -40),
+            "pleased": (0x124, 0x4dbf38, (50, 60), 20)}
+# Where the baby's states call them.
+CALLS = {"reset": (0x560f3c, 0x5ce307, 0x5ce3d0, 0x5ced7d),
+         "normal": (0x40476b, 0x40478a, 0x53a927, 0x53bc2e, 0x53bd0c, 0x564d0b, 0x588b0c, 0x58b651, 0x59eb23,
+                    0x59f60a, 0x5c845f, 0x5c84fc, 0x5cce79, 0x5cd31b, 0x5cde3e),
+         "closed": (0x404737, 0x52f0a0, 0x53c8f0, 0x564ccc, 0x58b632, 0x5a0b15, 0x5c84bd),
+         "wide": (0x404759, 0x4db9e8, 0x5cde63), "sad": (0x4046f3, 0x52f0bf, 0x56bf62, 0x5cde82),
+         "mean": (0x404715, 0x56bf3a), "pleased": (0x5cd33a,)}
+# Draws every frame of a converted form with its irises left out, and answers the eyes whose shown pixels closed lids
+# leave open, at any slant a lid can have, and the number of eyes looked at.
+COVER = """
+import {readFileSync} from "node:fs";
+const {drawBabyFrame, liveFrameAttributes} = await import(process.argv[1]);
+const {drawnEyes} = await import(process.argv[2]);
+const form = {...JSON.parse(readFileSync(0, "utf8")), origin: [0, 0]}, open = [];
+let eyes = 0;
+for (const number of Object.keys(form.frames)) {
+  for (const turn of [0, 64, -20]) {
+    const basis = liveFrameAttributes(form, number, {}, turn)["data-eye-basis"].split(" ");
+    const [up, across] = basis.map(row => row.split(",").map(Number));
+    const picture = drawBabyFrame(form, number, null, turn), [left, top] = picture.bounds;
+    for (const eye of picture.irises) {
+      eyes++;
+      for (const slant of [0, 15, 46, -40]) {
+        const lids = {leftClosure: 100, rightClosure: 100, leftSlant: slant, rightSlant: slant};
+        const {upper} = drawnEyes({half: eye.half, left: eye.eye === 35, up, across, turn, iris: [0, 0]}, lids).lids;
+        const covered = new Set(upper.flatMap(([x, y, width]) =>
+          Array.from({length: width}, (_, step) => `${x + step + eye.eyeX},${y + eye.eyeY}`)));
+        const shown = eye.clip.reduce((count, seen, at) => count + (seen &&
+          !covered.has(`${left + at % picture.width},${top + Math.floor(at / picture.width)}`) ? 1 : 0), 0);
+        if (shown) open.push([number, turn, eye.eye, slant, shown]);
+      }
+    }
+  }
+}
+console.log(JSON.stringify({eyes, open}));
+"""
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the eyelids with Babyz.exe.")
+class InstalledEyelidTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import capstone
+        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+        cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        cls.module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def same(self, rows):
+        """Each (address, mnemonic, operands) row decodes as written."""
+        found = [next(self.decoder.disasm(self.read(row[0], 15), row[0])) for row in rows]
+        self.assertEqual([(item.address, item.mnemonic, item.op_str) for item in found], rows)
+
+    def aims(self, address):
+        """The targets an eye routine gives the fudgers, by fudger type: the number it pushes, or the closure it keeps
+        in its local and how far its level takes that."""
+        code = self.decoder.disasm(self.read(address, 0x120), address)
+        targets, base, end, pushed, fudger, moved = {}, None, None, None, None, None
+        for item in code:
+            if item.mnemonic == "ret":
+                return targets
+            if item.mnemonic == "mov" and item.op_str.startswith("dword ptr [ebp - 4], 0x"):
+                base = int(item.op_str.split(", ")[1], 16)
+            elif item.mnemonic == "mov" and item.op_str.split(", ")[1].startswith("0x"):
+                moved = int(item.op_str.split(", ")[1], 16)
+            elif (item.mnemonic, item.op_str) == ("sub", "eax, dword ptr [ebp - 4]"):
+                end = moved
+            elif item.mnemonic == "imul" and item.op_str.endswith(", 0xb8"):
+                fudger = moved
+            elif item.mnemonic == "push":
+                pushed = item.op_str
+            elif item.mnemonic == "call" and item.op_str == hex(SET_AIM_TARGET):
+                targets[fudger] = (base, end) if pushed.startswith("e") else int(pushed, 0)
+        self.fail(f"{address:#x} has no end")
+
+    def test_each_expression_aims_the_lids_of_both_eyes(self):
+        for name, (slot, address, closure, slant) in ROUTINES.items():
+            with self.subTest(name):
+                self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+                # Types 15 and 16 are the closures and 17 and 18 the slants.
+                self.assertEqual(self.aims(address),
+                                 {15: closure, 16: closure} | ({} if slant is None else {17: slant, 18: slant}))
+
+    def test_the_states_call_the_expressions_through_their_slots(self):
+        for name, addresses in CALLS.items():
+            for address in addresses:
+                with self.subTest(name, address=hex(address)):
+                    self.same([(address, "call", f"dword ptr [edx + {ROUTINES[name][0]:#x}]")])
+
+    def test_an_eye_gets_its_lids_from_its_closure_its_slant_and_the_turn(self):
+        self.same([
+            # The closure of the second ball of [Eyes] and of the first, from 0 through 100, and 1 for 0.
+            (0x48e467, "mov", "eax, dword ptr [edx + 0x98]"), (0x48e478, "mov", "edx, dword ptr [ecx + 0x94]"),
+            (0x48e52c, "mov", "dword ptr [ebp - 0x144], 0x64"), (0x48e536, "mov", "dword ptr [ebp - 0x148], 0"),
+            (0x48e916, "cmp", "dword ptr [ebp - 0x44], 0"), (0x48e91c, "mov", "dword ptr [ebp - 0x44], 1"),
+            # The up and the across row, and the two limits of the eyes' inclination, counted four times.
+            (0x48e8d4, "call", "0x48e2a7"), (0x48e911, "call", "0x48e2a7"), (0x48ea34, "shl", "ecx, 2"),
+            (0x48ea52, "cmp", "dword ptr [ebp - 0xf0], 0x40"), (0x48eb02, "cmp", "dword ptr [ebp - 0xf0], 0xc0"),
+            # The slant, turned round for the first eye, and the largest that leans with the head.
+            (0x48ed24, "mov", "ecx, dword ptr [eax + 0x84]"), (0x48ed35, "mov", "eax, dword ptr [edx + 0x88]"),
+            (0x48ed3b, "neg", "eax"), (0x48ed87, "cmp", "eax, 9"), (0x48ed8a, "jg", "0x48ef77"),
+            (0x48ef34, "fild", "dword ptr [ebp - 0x2d8]"), (0x48ef3a, "fdiv", "dword ptr [0x6caf08]"),
+            (0x48ef40, "fdiv", "dword ptr [0x6caf04]"), (0x48ef55, "fadd", "dword ptr [ebp - 0x100]"),
+            # The lower lid: the color of key ball 0, its angle and half the height, at least 2.
+            (0x48f42d, "mov", "ecx, 0x80"), (0x48f43a, "mov", "dword ptr [ebp - 0x158], 0x6e"),
+            (0x48f491, "mov", "edx, 0xffffff80"), (0x48f49e, "mov", "dword ptr [ebp - 0x160], 0xffffff92"),
+            (0x48f4fb, "mov", "eax, dword ptr [edx + eax + 0xa88]"),
+            (0x48f51a, "mov", "ecx, dword ptr [edx + eax*4 + 0x1d860]"),
+            (0x48f55e, "mov", "dword ptr [ebp - 0x168], 2"), (0x48f5ae, "call", "0x4a5b8b"),
+            # The upper lid's color, [256 Eyelid Color].
+            (0x48f5bf, "mov", "edx, dword ptr [ecx + 0x42a0]"), (0x48f5ea, "call", "0x4a5b8b"),
+            # The side's: the turn of the body and of the head, its limits, its two parts and its angle.
+            (0x48f805, "mov", "eax, dword ptr [edx + 0x40]"), (0x48f811, "mov", "edx, dword ptr [ecx + 0x54]"),
+            (0x48f865, "mov", "dword ptr [ebp - 0xcc], 0x28"), (0x48f86f, "mov", "dword ptr [ebp - 0xe0], 0x78"),
+            (0x48f879, "mov", "dword ptr [ebp - 0xd8], 0x32"), (0x48f883, "mov", "dword ptr [ebp - 0xc0], 8"),
+            (0x48f97a, "mov", "eax, 0x40"), (0x48f99f, "mov", "ecx, dword ptr [ebp - 0xc8]"),
+            (0x48f9a5, "cmp", "ecx, dword ptr [ebp - 0xd8]"), (0x48f9ab, "jle", "0x48fa14"),
+            (0x48f9ea, "mov", "edx, 0x40"), (0x48fa39, "and", "edx, 0xffffff80"), (0x48fa3c, "add", "edx, 0x40"),
+            (0x48fa49, "call", "0x4a5b8b")])
+        self.assertEqual(struct.unpack("<3f", self.read(0x6caf00, 12)), (1, 5000, 128))
+
+    def test_a_blink_shuts_both_lids_and_opens_them_as_the_second_eyes_was(self):
+        self.same([
+            # Shut: the closure of the second eye is kept, both go to 100, and two or three updates are counted.
+            (0x5d87ba, "cmp", "dword ptr [eax + 0x459c], 0"), (0x5d8952, "mov", "edx, dword ptr [ecx + 0x3914]"),
+            (0x5d8958, "mov", "dword ptr [eax + 0x45a4], edx"), (0x5d8961, "mov", "dword ptr [eax + 0x3914], 0x64"),
+            (0x5d896e, "mov", "dword ptr [ecx + 0x3910], 0x64"), (0x5d897e, "sar", "eax, 2"),
+            (0x5d8981, "and", "eax, 0x80000001"), (0x5d898d, "add", "eax, 2"),
+            (0x5d8993, "mov", "dword ptr [edx + 0x459c], eax"),
+            # Opened: both as the kept one, and 30 to 129 updates are counted.
+            (0x5d87e6, "mov", "dword ptr [eax + 0x3914], edx"), (0x5d87f8, "mov", "dword ptr [eax + 0x3910], edx"),
+            (0x5d8804, "sar", "eax, 2"), (0x5d8808, "mov", "ecx, 0x64"), (0x5d880f, "add", "edx, 0x1e"),
+            (0x5d8815, "mov", "dword ptr [eax + 0x459c], edx")])
+        # The states' scripts step the fudgers, by slot 0x198 of the baby's vtable.
+        self.same([(0x4e4dfc, "call", "dword ptr [edx + 0x198]")])
+        self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x198, 4))[0], 0x4e5b6b)
+
+    def test_the_stock_appearance_colors_its_lids_and_only_the_girls_have_lashes(self):
+        master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))
+        self.assertEqual([row.split(",")[0].split()[0] for row in master["key balls"][:1]], ["63"])
+        self.assertEqual(master["eyes"][0].replace(",", " ").split()[:2], ["36", "35"])
+        self.assertEqual(lnz_sections(self.module.get("LNZ", "CU"))["256 eyelid color"][0].split()[0], "48")
+        lashes = {resource.name for resource in self.module.resources
+                  if resource.kind == "LNZ" and b"\n[Eyelash Info]" in self.module.get("LNZ", resource.name)}
+        self.assertEqual(lashes, {"AG", "AGX", "BG", "BGX", "BRG", "BRGX", "WG", "WGX"})
+
+    @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+    def test_closed_lids_cover_both_eyes_of_every_live_frame(self):
+        colors = indexed_bitmap(PeFile(Path(GAME_DIR) / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        form = packed_form(live_frames(self.module, self.exe.data, colors, crawl=True))
+        modules = [(ROOT / "web/babyz" / name).as_uri() for name in ("live-models.mjs", "eyes.mjs")]
+        done = subprocess.run([NODE, "--input-type=module", "-e", COVER, *modules], input=json.dumps(form), cwd=ROOT,
+                              capture_output=True, text=True, check=True, timeout=900)
+        answer = json.loads(done.stdout)
+        self.assertGreater(answer["eyes"], len(form["frames"]))
+        self.assertEqual(answer["open"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()

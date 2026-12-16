@@ -1,22 +1,16 @@
 import { advanceAim, normalizePetzAngle } from "./motion.js";
+import { advanceEyelidChannels, eyelidDirection, eyelidHeightRows, pushedIris, slantedEyelid, stepBlink,
+  validateEyelids } from "../shared/eyelids.js";
+import { nativeSignedRound } from "../shared/native-arithmetic.js";
 import { rotationBasis } from "../shared/texture-orientation.js";
 import { randomSample } from "./goal-selection.js";
 import { nativeCircleRows as surfaceCircleRows, NativeFuzzLookup, nativeBallSize, nativeBallMaterial, rasterNativeBall,
   rasterNativeClippedCircle, validateClippedMaterial, rgbColor } from "../shared/ball-surface.js";
 
-const round = value => (value < 0 ? -Math.floor(-value + .5) : Math.floor(value + .5)) || 0;
-const angle = (y, x) => x === 0 && y === 0 ? 0 : round(Math.atan2(y, x) * 256 / (2 * Math.PI));
+export { stepBlink };
+
 const triple = (value, low, high) => Array.isArray(value) && value.length === 3 &&
   [0, 1, 2].every(i => Number.isInteger(value[i]) && value[i] >= low && value[i] <= high);
-
-function validateState(state) {
-  if (!state || !["leftClosure", "rightClosure"].every(key => Number.isInteger(state[key]) &&
-      state[key] >= -0x80000000 && state[key] <= 0x7fffffff) ||
-      !["leftSlant", "rightSlant"].every(key => Number.isInteger(state[key]) &&
-      state[key] >= -128 && state[key] <= 128)) {
-    throw new Error("Eyelids require signed 32-bit closure values and slants from -128 through 128.");
-  }
-}
 
 const signed32 = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
 const point2 = (point, low, high) => point && ["x", "y"].every(key =>
@@ -179,7 +173,7 @@ export function retargetScriptLookAfterGlue(state, { headingDifference, bodyYaw 
 }
 
 export function eyelidExpressionTargets(state, expression) {
-  validateState(state);
+  validateEyelids(state);
   let closure, slant;
   switch (expression) {
     case "normal": closure = 20; slant = 10; break;
@@ -195,42 +189,6 @@ export function eyelidExpressionTargets(state, expression) {
     leftSlant: slant ?? state.leftSlant, rightSlant: slant ?? state.rightSlant };
 }
 
-export function stepBlink(state, context, nextRandom, playSound) {
-  const signed = value => Number.isInteger(value) && value >= -0x80000000 && value <= 0x7fffffff;
-  if (!state || !["countdown", "leftClosure", "rightClosure", "savedClosure"].every(key => signed(state[key])) ||
-      typeof state.closed !== "boolean" || typeof state.special !== "boolean" || !context ||
-      !signed(context.shellField30) || typeof context.asleep !== "boolean" ||
-      !["fullness", "fatness"].every(key => Number.isInteger(context[key]) && context[key] >= 0 && context[key] <= 100) ||
-      typeof nextRandom !== "function" || typeof playSound !== "function") {
-    throw new Error("Blink stepping requires explicit signed state, flags, shell/asleep/need context and random/sound callbacks.");
-  }
-  const next = { ...state };
-  if (next.countdown > 0) {
-    next.countdown--;
-    return { state: next, transition: null };
-  }
-  const chance = percent => (randomSample(nextRandom) >> 2) % 100 < percent;
-  if (!next.closed) {
-    next.savedClosure = next.leftClosure;
-    next.leftClosure = next.rightClosure = 100;
-    next.countdown = (randomSample(nextRandom) >> 2) % 2 + 2;
-    next.closed = true;
-    return { state: next, transition: "closed" };
-  }
-  next.leftClosure = next.rightClosure = next.savedClosure;
-  next.countdown = (randomSample(nextRandom) >> 2) % 100 + 30;
-  next.closed = false;
-  if (next.special && context.shellField30 !== 0 && !context.asleep) {
-    // Sound dispatch precedes both chance draws and may itself consume randomness.
-    playSound(10);
-    if (chance(50)) next.countdown *= 2;
-    if (chance(5)) next.special = false;
-  } else if ((context.fullness >= 98 || context.fatness >= 90) && chance(10)) {
-    playSound(4);
-  }
-  return { state: next, transition: "opened" };
-}
-
 export function blinkTrace(eyes, frames, { initialCountdown, closeSample, reopenSample }) {
   return eyeControllerTrace(eyes, frames, null, { initialCountdown, closeSample, reopenSample });
 }
@@ -241,8 +199,8 @@ export function eyelidAimTrace(initial, target, frames, blink = null) {
 }
 
 function validateAimStates(initial, target) {
-  validateState(initial);
-  validateState(target);
+  validateEyelids(initial);
+  validateEyelids(target);
   if (![initial, target].every(state => ["leftClosure", "rightClosure"].every(key => state[key] >= 0 && state[key] <= 100))) {
     throw new Error("Eyelid aiming requires initial and target closures from 0 through 100.");
   }
@@ -254,17 +212,6 @@ function validateBlinkOptions(blink) {
   }
   randomSample(() => blink.closeSample);
   randomSample(() => blink.reopenSample);
-}
-
-function advanceEyelidChannels(current, target, velocities) {
-  for (const key of Object.keys(velocities)) {
-    const rate = key.endsWith("Closure") ? 50 : 10;
-    const next = advanceAim({ value: current[key], target: target[key], velocity: velocities[key],
-      rate, acceleration: rate / 3, damping: .9, braking: 0 });
-    current[key] = next.value;
-    velocities[key] = next.velocity;
-  }
-  validateState(current);
 }
 
 // A normal RunUpdate slice, not a scheduler: callers supply attempts and base-script results.
@@ -306,7 +253,7 @@ export function petEyelidUpdateTrace(initial, target, updates, options) {
 }
 
 function eyeControllerTrace(eyes, frames, target, blink) {
-  validateState(eyes);
+  validateEyelids(eyes);
   if (!Number.isInteger(frames) || frames < 1 || frames > 256) {
     throw new Error("Eye controller preview requires 1..256 frames.");
   }
@@ -338,7 +285,7 @@ function eyeControllerTrace(eyes, frames, target, blink) {
 }
 
 export function eyelidPose(state, leftRotation, rightRotation, headRotation = null, rightHeadRotation = headRotation, actorRotation = null) {
-  validateState(state);
+  validateEyelids(state);
   if (!triple(leftRotation, -128, 127) || !triple(rightRotation, -128, 127) ||
       (headRotation !== null && !triple(headRotation, -128, 128)) ||
       (rightHeadRotation !== null && !triple(rightHeadRotation, -128, 128))) {
@@ -348,34 +295,16 @@ export function eyelidPose(state, leftRotation, rightRotation, headRotation = nu
   const right = rotationBasis(rightRotation, rightHeadRotation, actorRotation);
   // DrawEyeball averages the two eyes' rotated bases, truncating each component.
   const average = row => left[row].map((value, axis) => Math.trunc((value + right[row][axis]) / 2) || 0);
-  const up = average(1), across = average(0);
-  const inclination = 4 * angle(up[2], round(Math.hypot(up[0], up[1])));
-  const magnitude = Math.abs(inclination);
-  const upAngle = angle(up[0], up[1]);
-  const acrossAngle = angle(across[1], across[0]);
-  const baseAngle = magnitude <= 64 ? -upAngle : magnitude >= 192 ? acrossAngle
-    : Math.trunc((acrossAngle * magnitude - upAngle * (256 - magnitude)) / 256);
-  const acrossInclination = angle(across[2], round(Math.hypot(across[0], across[1])));
+  const direction = eyelidDirection(average(1), average(0));
 
   const eye = side => {
-    let closure = Math.max(0, Math.min(100, state[`${side}Closure`]));
+    const closure = Math.max(0, Math.min(100, state[`${side}Closure`]));
     if (closure === 0) return { closure: 0, angle: null };
-    const remaining = 100 - closure;
-    const slant = Math.trunc(state[`${side}Slant`] * (side === "left" ? 1 : -1) * remaining / 100);
-    let edgeAngle = baseAngle;
-    if (Math.abs(slant) <= 9) {
-      const correction = Math.trunc(((slant > 0 ? acrossInclination : -acrossInclination) + 27) * slant / 27) -
-        Math.trunc(acrossInclination / 3);
-      edgeAngle += correction;
-      if (correction > 0) {
-        // The multiplier is the original single-precision constant, promoted by x87.
-        closure = round((Math.abs(correction * 3) * remaining * remaining * Math.fround(.0000015625) + 1) * closure);
-      }
-    } else {
-      edgeAngle += slant;
-    }
-    closure += Math.trunc((100 - closure) * inclination / 256);
-    return { closure: Math.max(1, Math.min(100, closure)), angle: normalizePetzAngle(edgeAngle) || 0 };
+    // The multiplier is the original single-precision constant, promoted by x87.
+    const lid = slantedEyelid(direction, closure, state[`${side}Slant`] * (side === "left" ? 1 : -1),
+      (closed, amount) => nativeSignedRound((amount * Math.fround(.0000015625) + 1) * closed));
+    lid.closure += Math.trunc((100 - lid.closure) * direction.inclination / 256);
+    return { closure: Math.max(1, Math.min(100, lid.closure)), angle: normalizePetzAngle(lid.angle) || 0 };
   };
   return { left: eye("left"), right: eye("right") };
 }
@@ -401,38 +330,8 @@ export function eyelidExtentRows(extent, pose) {
         !Number.isInteger(pose.angle) || pose.angle < -128 || pose.angle > 128)) {
     throw new Error("Eyelid coverage requires extent 2..128 and a valid adjusted eyelid pose.");
   }
-  const size = extent - 1;
-  const circle = nativeCircleRows(size);
-  const height = Math.trunc(extent * pose.closure / 100) - 1;
-  const rotation = pose.angle === null ? 0 : normalizePetzAngle(128 - pose.angle);
-  const magnitude = Math.abs(rotation);
-  let slope = 0, intersection = 0;
-  if (height >= 1 && height < size && magnitude >= 3 && magnitude <= 125) {
-    const radians = normalizePetzAngle(rotation + 64) * Math.PI / 128;
-    slope = -Math.tan(radians);
-    const center = size / 2, distance = center - height;
-    intersection = center - Math.cos(radians) * distance + (Math.sin(radians) * distance - center) * slope;
-  }
-  const rows = new Array(size);
-  // Native DIB rows advance bottom-up; the returned rows use browser top-down Y.
-  for (let row = 0; row < size; row++) {
-    const span = circle[row];
-    let start = span.start, end = span.end;
-    if (height < 1) {
-      end = start;
-    } else if (height >= size || magnitude < 3) {
-      if (row >= height) end = start;
-    } else if (magnitude > 125) {
-      if (row < size - height) end = start;
-    } else {
-      const cutoff = round(intersection);
-      if (rotation > 0) start = Math.max(start, Math.min(end, cutoff));
-      else end = Math.min(end, Math.max(start, cutoff));
-      intersection += slope;
-    }
-    rows[size - row - 1] = { start, end };
-  }
-  return rows;
+  // A closure of 0 leaves no row, whatever the angle.
+  return eyelidHeightRows(extent, Math.trunc(extent * pose.closure / 100), pose.angle ?? 128);
 }
 
 export function irisAimTrace(initial, target, frames) {
@@ -480,16 +379,8 @@ export function irisPosition(radius, offset, pose) {
     x = Math.trunc(x * radius / distance) || 0;
     y = Math.trunc(y * radius / distance) || 0;
   }
-  if (pose.angle !== null) {
-    const radians = pose.angle * Math.PI / 128;
-    const sine = Math.sin(radians), negativeCosine = -Math.cos(radians);
-    const separation = -(Math.trunc(radius * 2 * pose.closure / 100) - radius + x * sine + y * negativeCosine);
-    if (separation < 0) {
-      x += round(separation * sine);
-      y += round(separation * negativeCosine);
-    }
-  }
-  return [x, y];
+  return pose.angle === null ? [x, y] :
+    pushedIris([x, y], radius, Math.trunc(radius * 2 * pose.closure / 100), pose.angle);
 }
 
 export function rasterNativeEye({ eye, iris, offset, pose, lidColor, lookup,

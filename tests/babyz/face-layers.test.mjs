@@ -100,7 +100,7 @@ test("an intro that ends with another type asked for goes on with that type's lo
 
 // The seated baby of kitchen-spoon.test.mjs with the spoon, on a page that carries the baby's face (#baby-face) and
 // the frames of its layered actions (data-poses). With `face` false the page carries neither. `voice` adds the baby's
-// voice and a vocal action of two scripts.
+// voice and a vocal action of two scripts. The page draws the baby's eyelids, as asks() tells.
 const GROUPS = {
   "chair-drop-": [3, "6,42", "chair-lift-"], "chair-sit-": [2, "42,42", "chair-lift-"],
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
@@ -110,7 +110,7 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
-  const nodes = {"baby-touch": {}};
+  const nodes = {"baby-touch": {}, "baby-eyes": {}};
   const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
@@ -173,7 +173,11 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
     baby.events.push([type, detail]);
     if (type === "spoon-bite") spoon.dataset.food = "";
   };
-  const doc = {getElementById: id => nodes[id], addEventListener() {}};
+  const asked = [];
+  const doc = {getElementById: id => nodes[id], addEventListener() {},
+               dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
+  // The expressions the page asked of the eyelids since the last look.
+  baby.asks = () => asked.splice(0);
   baby.state = createBabyState(doc, () => 0, () => null);
   if (voice) baby.state.voice.wait = 1000;
   bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding, baby.state);
@@ -254,6 +258,23 @@ test("the seated baby's place names the layers of each frame of a spoonful", () 
     ["chair-sit-0", REST, REST],
   ]);
   assert.deepEqual([mouth.current, brows.current], [50, 61]);
+});
+
+test("a bite closes the baby's eyes at four chances in five, and the completed action opens them", () => {
+  // The eyes' draw follows the chew count's: word 316 (79) closes them, word 320 (80) leaves them open.
+  for (const [word, asks] of [[316, ["closed", "normal"]], [320, []]]) {
+    const baby = seatedBaby({words: [0, 0, word, 4, 0, 0, 0, 0, 0]});
+    assert.deepEqual(baby.asks(), ["normal"]);
+    baby.hold([150, 85], "banana-food-jar");
+    const seen = [];
+    for (let update = 5; update <= 13; update++) {
+      const frame = baby.tick();
+      for (const asked of baby.asks()) seen.push([frame, asked]);
+    }
+    assert.deepEqual(seen.map(([, asked]) => asked), asks, `word ${word}`);
+    if (asks.length) assert.deepEqual(seen.map(([frame]) => frame), ["spoon-bite-0", "chair-sit-0"]);
+    assert.deepEqual(baby.words, []);
+  }
 });
 
 test("a page without layer frames gives the baby's place no layers", () => {

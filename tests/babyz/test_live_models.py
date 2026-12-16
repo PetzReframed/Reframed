@@ -11,7 +11,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
-from tests.babyz.test_baby_drawing import COLORS, prepared_frame, primitives, write_baby
+from tests.babyz.test_baby_drawing import COLORS, CU, prepared_frame, primitives, write_baby
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import live_frames, pack_frame, packed_form, unpack_frame
 from tools.babyz.entry_animation import entry_animation
@@ -49,7 +49,8 @@ process.stdout.write(JSON.stringify(numbers.map(number => {
 """
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
-            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots", "data-suckle-ball")
+            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots", "data-suckle-ball",
+            "data-eye-basis")
 
 
 def frames_of(html: str) -> dict[str, ET.Element]:
@@ -62,8 +63,11 @@ def live_frame_numbers(test: unittest.TestCase, prepared: str, live: str, form: 
     """The frame number of each group a live pose view leaves to the page, by the group's id, after checking its groups
     against the prepared view's: the groups the page makes are left out and listed in the live `form` with their data
     that does not depend on where the balls lie, a group the page draws gains data-live-frame and loses its shapes,
-    but for the first entry frame, which keeps them for the page's first paint, and the other groups are as prepared."""
+    but for the first entry frame, which keeps them for the page's first paint, and the other groups are as prepared.
+    The live view alone carries the colors of the eyelids."""
     prepared_groups, live_groups = frames_of(prepared), frames_of(live)
+    test.assertNotIn("baby-eyes", prepared_groups)
+    live_groups.pop("baby-eyes", None)
     made = {name: (str(number), data) for name, number, data in form["groups"]}
     test.assertEqual(list(live_groups), [name for name in prepared_groups if name not in made])
     numbers = {}
@@ -316,6 +320,40 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual([drawing["order"] for drawing in drawings],
                          carried_orders(form, [numbers[name] for name in names],
                                         [{hit[0] for hit in drawing["hits"]} for drawing in drawings]))
+
+    def test_a_live_view_names_the_eyelids_colors_and_the_way_the_eyes_of_each_frame_look(self):
+        # The authored baby names no key ball. With key ball 0, its head, and an eyelid color the live view carries what
+        # the page draws the lids with (web/babyz/live-models.mjs): the upper lid's color, the color of the head's ball
+        # and the second ball of [Eyes].
+        looks = CU + b"[Key Balls]\n1\n[256 Eyelid Color]\n70\n"
+        with TemporaryDirectory() as folder, patch("tests.babyz.test_baby_drawing.CU", looks):
+            root = Path(folder)
+            write_baby(root, frames=(0, 0))
+            options = {"room_pose": True, "interactive": True}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            turned = entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=30, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+            # Frames that do not convert stay prepared, and the page draws the lids on them all the same.
+            with patch("tools.babyz.baby_model.live_frames", side_effect=AssetError("authored")):
+                kept = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+            others = [entry_pose_view(root, COLORS, 0, 0, 0, **{**options, "live": True, **other})
+                      for other in ({"entry_rotation": 8}, {"interactive": False})]
+        colors = {"id": "baby-eyes", "data-upper": COLORS[70], "data-skin": COLORS[45], "data-left": "3"}
+        for view in (live, kept):
+            self.assertEqual(frames_of(view)["baby-eyes"].attrib, colors)
+            self.assertEqual(view.count(module_script(LIVE_MODULE)), 1)
+        self.assertNotIn('id="baby-live"', kept)
+        # Without the lids' colors and the module the view with prepared frames is the prepared one.
+        lids = ET.tostring(frames_of(kept)["baby-eyes"], encoding="unicode", short_empty_elements=False)
+        self.assertEqual(kept.replace(lids, "").replace(module_script(LIVE_MODULE), ""), prepared)
+        for view in (prepared, *others):
+            self.assertNotIn('id="baby-eyes"', view)
+            self.assertNotIn(module_script(LIVE_MODULE), view)
+        # Each frame names the up and the across row of its eyes' average basis. The eyes of this baby are not turned in
+        # its skeleton: the after-tilt of 7 tips them back, and the baby's turn of 30 takes the across row aside.
+        for name in ("entry-reference-0", "entry-reference-1"):
+            self.assertEqual(frames_of(kept)[name].get("data-eye-basis"), "0,243,80 256,0,0")
+            self.assertEqual(frames_of(turned)[name].get("data-eye-basis"), "0,248,62 190,41,-167")
 
     def test_the_rooms_read_the_groups_the_page_makes_from_the_live_frames_list(self):
         # A soundPlay command of a group the page makes reaches the page's script sounds, as one of the pose view's.
