@@ -1,21 +1,8 @@
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
-import { createNativePetSocialAwareness } from './native-pet-social-awareness.js';
+import { nativePetSocialDispatchFor } from './native-pet-social-awareness.js';
 import { nativePetStartupWorldReferencesFor } from './native-pet-startup-world-references.js';
 import { createNativeReferenceLink } from './native-reference-link.js';
-
-// These point queries use only the world's dispatch functions. Receiver,
-// target, execution fields and temporary Case links stay local to each call.
-const pointDispatch = new WeakMap();
-function dispatchFor(world) {
- if (world == null || (typeof world !== 'object' && typeof world !== 'function')) return createNativePetSocialAwareness(world).invoke;
- let invoke = pointDispatch.get(world);
- if (!invoke) {
-  invoke = createNativePetSocialAwareness(world).invoke;
-  pointDispatch.set(world, invoke);
- }
- return invoke;
-}
 
 // Pet/Cat/Dog +318:4b5130..4b525d, SHA256
 // f9654caeb304aee31cf8ea365e9918b24733ff54057f7eda144b36dee12956d4.
@@ -28,7 +15,7 @@ export function createNativePetRelativePoint(world) {
  const call=(n,...a)=>{if(typeof world[n]!=='function')fail(n);const r=world[n](...a);if(r?.then)fail(`synchronous ${n}`);return r;};
  const nil=p=>{if(p===undefined)fail('explicit pointer or null');return p===null||p===0;};
  const low=v=>(Number(v)&255)!==0;
- function virtual(a,slot,...args){return dispatchFor(world)(a,state(a).field0,slot,...args);}
+ function virtual(a,slot,...args){return nativePetSocialDispatchFor(world)(a,state(a).field0,slot,...args);}
  function relativePoint(actor,output,target){
   const table=state(actor).field0;
   if(!known(table)&&table!==NATIVE_MOUSE_SPRITE_TABLES.root)return call('invokeUnknownNativeRelativePointVirtual',actor,table,0x318,output,target);

@@ -85,16 +85,27 @@ export function runNativeTextureSpriteKernel(views,sprite,descriptors,descriptor
    else writeIndex(index);
   }
  }
+ let shortViews;
  const copy=count=>{
   const size=Math.imul(count,3),d=destinationOffset,s=sourceOffset;
   // Where both tails are in range and copyNativeTextureBytes would copy the run between disjoint bytes, the
   // same bytes are copied here without the two tails and with at most one view (it made three per literal run):
-  // a short run byte by byte, a longer one through one view of the source.
+  // a short run directly, a longer one through one view of the source.
   if(d>=0&&d<=destination.length&&s>=0&&s<=source.length&&source instanceof Uint8Array&&size<=source.length-s&&size<=destination.length-d&&
    (destination.buffer!==source.buffer||destination.byteOffset+d+size<=source.byteOffset+s||source.byteOffset+s+size<=destination.byteOffset+d)){
-   if(size<=48)copyShortNativeTextureBytes(destination,source,d,s,size);
-   else destination.set(source.subarray(s,s+size),d);
-  }else copyNativeTextureBytes(tail(destination,destinationOffset),tail(source,sourceOffset),size);
+   if(size<=48){
+    // BGR runs never call the palette. After reading the width, reuse
+    // the two private views until a potentially custom bulk copy.
+    if(size>=12&&width!==null)shortViews??={input:null,output:null};
+    copyShortNativeTextureBytes(destination,source,d,s,size,shortViews);
+   }else{
+    if(shortViews)shortViews=undefined;
+    destination.set(source.subarray(s,s+size),d);
+   }
+  }else{
+   if(shortViews)shortViews=undefined;
+   copyNativeTextureBytes(tail(destination,destinationOffset),tail(source,sourceOffset),size);
+  }
   sourceOffset=(sourceOffset+size)|0;destinationOffset=(destinationOffset+size)|0;
  };
  for(;;){

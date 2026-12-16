@@ -2214,14 +2214,30 @@ of the sampled stacks outside publication and drawing. These stacks
 include other game work. The [reset](../../../web/petz/native-frame-reference.js)
 used while constructing a footprint writes 77 words per BallState.
 Its first 57 use the same eligibility check as a frame comparison. The
-remaining stores start with the reference list and run in order, so a
-list setter can still change the next store. The
-[reset tests](../../../tests/petz/native-frame-reference-heap.test.mjs)
-check both actor offsets and the write prefix when a setter throws.
+reference list uses the ordinary setter. The last 19 words get their
+own range check after that setter, which can change a field or free the
+allocation. The [reset tests](../../../tests/petz/native-frame-reference-heap.test.mjs)
+cover both actor offsets, the limits of the cleared range, release during
+the reset and the write prefix when a setter throws.
 
 With ten actor records and 72,000 pairs of resets per path, the measured
 thread CPU time for the two states together fell from 3,577 to 1,345 ms
 and from 3,797 to 1,296 ms with the order reversed.
+
+In a later comparison of the trailing range alone, each timed batch
+reset both states 4,800 times across ten actors. The upper median of
+six batches after two warmups fell from 70.61 to 35.34 ms and from
+78.78 to 39.50 ms in reverse order for Alpo sprites. For pets the
+times fell from 70.20 to 39.23 ms and from 67.68 to 40.52 ms.
+
+The complete script sprite constructor gave identical actor bytes.
+The upper median for 80 constructions fell from 55.63 to 51.99 ms
+and from 55.49 to 51.17 ms in reverse order. A repeat with 60 sprites
+per batch fell from 41.65 to 39.14 ms and from 41.12 to 38.34 ms.
+Total thread CPU across the timed batches was mixed, from 518 to
+533 and 533 to 500 ms for the first comparison, then 750 to 686
+and 704 to 705 ms for the repeat. These timings do not measure
+the full cost of a footstep or the room update.
 
 The ordinary renderer gave these results at 20 presentation FPS with
 the same generated household and 40 settling ticks.
@@ -2488,6 +2504,47 @@ before publication. It also selects for updates where helpers had
 enough time to finish. Avoiding late results alone would still leave
 over-budget updates.
 
+Of 52 late jobs in the first 160 updates, 49 were the last dispatched.
+The first draw needed 46 of those 49. On 38 of the late final jobs
+both helpers recorded an earlier job finishing after the final
+capture began. For 37 late final jobs the trace included completion
+times for all nine earlier jobs. Among those 37, choosing the other
+helper would have gained over 1 ms of potential drawing time on four
+jobs, assuming earlier completion times stayed fixed. The median time
+from the later of capture start and worker availability to the draw
+was 4.12 ms. Taking the earlier available worker brings that estimate
+to 4.29 ms. It includes capture and message delivery. A successfully
+used final job took 4.74 ms at the median for the helper itself.
+
+Across all 161 timed updates, including the last update beyond the
+160 requested, mean time was 64.79 ms. Subtracting each update's
+publication time and its own capture and dispatch time left a mean of
+47.45 ms, median of 41.93 ms and p95 of 74.93 ms. Even that remainder
+exceeded 50 ms on 48 updates. Keeping the observed mean publication
+cost of 14.89 ms would leave 35.11 ms for everything else, including
+capture. These are elapsed times on the game thread. They include
+scheduling delays and do not predict a run without the helpers.
+
+Grouping these same 161 updates by how often the game thread had to
+draw a pet gives the following timings. Publication includes composition
+and any fallback draws. The update column includes publication.
+
+| Fallback draws per update | Updates | Publication median / p95 ms | Update median / p95 ms |
+| ---: | ---: | ---: | ---: |
+| 0 | 48 | 11.75 / 13.45 | 59.44 / 91.58 |
+| 1 | 75 | 14.77 / 17.19 | 58.12 / 89.47 |
+| 2 | 35 | 17.87 / 20.59 | 59.75 / 109.58 |
+| 3 | 3 | 21.04 / 24.21 | 72.38 / 84.60 |
+
+Of the 154 fallback draws, 54 needed random calls, 52 were late, 14 had
+changed inputs and 34 failed other checks. The groups reflect how much
+time helpers had to finish. They cannot predict the speedup from a different
+schedule. Of the 48 updates with all ten results installed, 36 still
+exceeded 50 ms. Of 1,456 installed draws, 1,455 recorded both a helper
+duration and a completion timestamp. Their median helper time was
+4.88 ms and the median gap from completion to the draw was 21.32 ms.
+The gap includes simulation and earlier draws. It is not idle time.
+
 A separate scene query trial replaced descriptor allocation with
 checks for an own property and a getter. The ten-pet query with
 twelve footprints took 266 versus 297 ms of thread CPU, then 250
@@ -2508,6 +2565,24 @@ median for 16,000 petting queries fell from 11.18 to 4.13 ms and
 11.56 to 3.58 ms. For 16,000 target queries it fell from 18.56 to
 7.44 ms and 19.32 to 7.63 ms. For 3,000 shelf queries it fell from
 6.47 to 3.52 ms and 6.66 to 3.93 ms.
+
+[Locomotion](../../../web/petz/native-pet-state-locomotion.js) and
+[Case movement](../../../web/petz/native-pet-locomotion-case.js) share
+that dispatcher for rectangle and overlap queries. The [movement test](../../../tests/petz/native-pet-state-locomotion.test.mjs)
+keeps a live view of one record while another replaces it on the actor.
+For ten constructed actors, median time in two alternating comparisons
+of 10,000 calls fell from 37.27 to 22.19 ms and 42.05 to 25.50 ms for
+a live rectangle, from 22.69 to 13.52 ms and 22.59 to 12.52 ms for a
+relative rectangle and from 51.78 to 35.74 ms and 52.97 to 36.78 ms
+for overlap. The fixture changes coordinates between calls.
+
+The overlap check also uses the live rectangle directly. It still
+captures the actor's record before resolving the target and [reads
+its edges afterward](../../../tests/petz/native-pet-social-awareness.test.mjs).
+With touching and overlapping edges, median time per 10,000 overlap
+queries fell from 28.08 to 14.81 ms and 30.43 to 15.09 ms with the
+starting order reversed. These calls directly enter social awareness
+and exclude the movement dispatcher.
 
 The [registry scan](../../../web/petz/native-world-scene-changes.js)
 recognizes a toy module's root table directly for the deletion check.
@@ -2557,6 +2632,15 @@ The [dispatcher test](../../../tests/petz/native-breed-construction.test.mjs)
 changes the holder callback between input calls and dispatches a second
 actor inside the first.
 
+The four clears and four edge writes in one history insertion can
+reuse a fixed allocation's span. Each write checks that the destination
+is still live and direct. The [history tests](../../../tests/petz/native-pet-update-phases.test.mjs)
+replace the destination and release it from inside an edge getter.
+Over 80,000 pairs of input and history calls in the ten-pet fixture,
+elapsed totals fell from 453 to 413 ms and from 483 to 426 ms with
+the starting order reversed. All 32 history words agreed. That saves
+about 0.005 to 0.007 ms per ten pets in this isolated comparison.
+
 #### Behavior candidate references
 
 A [goal request](../../../web/petz/native-goal-manager-candidates.js)
@@ -2574,6 +2658,34 @@ of 120 enumerations after warmup, total elapsed time fell from 541 to
 includes the checks of reference rings and excludes gameplay outside
 the enumeration fixture.
 
+#### Screening actors during scene searches
+
+The [scene search](../../../web/petz/native-scene-candidate-query.js)
+keeps the full class search in a separate function. Each query still
+reads the current execution record and class table. A miss uses those
+same values. A hit still tests the live availability byte, and the
+basket query still runs before a cached class answer.
+
+A Node comparison used a Case, two breed tables, twenty toys and a
+variable number of pets and footprints. List searches allocated and
+freed the result and checked pointer order on the first search in each
+batch. Count searches had no result allocation. The table shows total
+elapsed milliseconds for eight timed batches of 2,300 searches per
+implementation after warmup. The second run reversed the starting order.
+
+| Search | Pets | Footprints | Previous ms | Separate class search ms |
+| --- | ---: | ---: | ---: | ---: |
+| List | 2 | 12 | 384.9 / 386.9 | 385.0 / 373.9 |
+| List | 10 | 12 | 623.4 / 609.5 | 591.3 / 594.7 |
+| List | 10 | 52 | 815.6 / 855.3 | 779.2 / 808.4 |
+| Count | 2 | 12 | 209.6 / 209.6 | 192.3 / 193.5 |
+| Count | 10 | 12 | 268.8 / 256.1 | 245.4 / 237.6 |
+| Count | 10 | 52 | 485.9 / 479.2 | 436.9 / 443.9 |
+
+The two-pet list time was essentially unchanged in one order. These
+measurements isolate the [query operations](../../../tests/petz/native-scene-candidate-query.test.mjs)
+and cannot establish the gain per game update.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
@@ -2589,6 +2701,70 @@ reversed the order of the comparison. Elapsed time fell from 2,256 to
 Both paths matched the native image. The paired draws also produced
 identical pixels, masks and non-bitmap replica memory. These timings
 measure replica drawing alone. They do not measure live simulation TPS.
+
+The same two capture batches also ruled out moving the animation
+state reads out of the pen's local word reader. Thread CPU went from
+1,343 to 1,391 ms and from 1,396 to 1,463 ms. Grouping reads from
+the line model took 1,467 versus 1,328 ms and 1,329 versus 1,201 ms.
+Both trials matched the checked pixels, masks and replica state.
+
+Changing how the heap maps unsigned pointer numbers to signed lookup
+keys reduced median time for a batch of 60,000 temporary link operations
+from 65.47 to 63.13 ms and 64.43 to 62.67 ms. In complete draws with
+a separate replica for each implementation, flipping the high bit took
+1,641 versus 1,641 ms of thread CPU and 1,513 versus 1,502 ms. Neither
+the key change nor the two drawing trials were retained.
+
+Changing private scratch frames to DataView on first reuse took
+1,673 versus 1,530 ms of thread CPU and 1,655 versus 1,547 ms in the
+two draw replays. Reusing cached palette word views on rows as short
+as eight pixels took 1,597 versus 1,515 ms and 1,424 versus 1,547 ms.
+Both experiments matched the saved pixels, masks and checked memory.
+Neither gave a consistent speedup.
+
+Moving the texture branch out of the line routine took 1,609 versus
+1,594 ms and 1,549 versus 1,530 ms of thread CPU across two more
+320-draw replays. Narrowing the checks on scalar reads also cost more
+in both orders. Both trials preserved pixels, masks and replica memory.
+Comparing the Cartesian pose four words at a time changed elapsed time
+for 120,000 rotating cache hits from 287 to 278 ms in one order and
+289 to 296 ms in the other. None of these changes is enabled.
+
+#### Comparing the current and next animation frames
+
+In a Node comparison ten script sprites each advanced 350 times per batch.
+Each pair used the same inputs and compared the actor and target bytes after
+the batch. The table gives the upper median of six timed batches per path,
+after two warmups, in both starting orders. Each advance includes copying
+the state and handling the retained list.
+
+| Difference | Previous ms | Frame and counter first, ms |
+| --- | --- | --- |
+| Frame | 43.83 / 39.52 | 28.87 / 29.66 |
+| Counter increment | 43.26 / 41.36 | 30.10 / 29.46 |
+| Last word | 47.39 / 44.87 | 45.87 / 47.37 |
+| None | 42.53 / 46.15 | 43.56 / 44.47 |
+
+A new frame or a counter increment avoids the full comparison check.
+Equal states and late differences still require it and showed mixed
+results. These batches do not establish the mix in a running room.
+
+The [record layer](../../../web/petz/native-actor-storage.js) uses a numeric
+key for frequently checked ranges and checks the pointer set and DataView
+once when both ranges belong to the same record. It still checks the
+field names and pointer membership of both ranges. A
+[regression test](../../../tests/petz/native-frame-reference-heap.test.mjs)
+checks that a long range cannot reuse a short range's field names.
+
+With the early comparison in both versions, ten script sprites each
+advanced 750 times per batch. The upper median of eight timed batches
+after two warmups fell from 65.0 to 59.8 ms for a counter increment
+and from 64.7 to 60.8 ms in reverse order. For a changed frame the
+times were 59.7 to 58.9 and 66.1 to 58.7 ms. Total thread CPU over the
+four cases, including equal states and a last-word change, fell from
+2,531 to 2,437 ms and 2,622 to 2,456 ms. The last-word case alone
+was mixed. Each pair matched actor and target bytes. These are
+animation measurements only.
 
 #### Shifting a pet's goals
 

@@ -40,6 +40,9 @@ test('flat and added clothing use independent palettes and leave uncovered balls
  world.prepareNativeBallzPen458740=()=>{};
  world.drawNativeSurfaceCircle467500=(_,pen)=>{seen[pen.field20]=world.global662cd8[0];return 0;};
  f.run();assert.deepEqual(seen,{11:1,12:2,13:3});assert.equal(world.global662cd8,game);
+ items.set('addballz/clothes/hat.clo','');f.run();assert.deepEqual(seen,{11:1,12:2,13:0});
+ items.set('addballz/clothes/hat.clo','Blue');f.run();assert.deepEqual(seen,{11:1,12:2,13:2});
+ items.delete('addballz/clothes/hat.clo');
  items.delete('clothes/hat.clo');f.run();assert.deepEqual(seen,{11:1,12:2,13:1});
 });
 

@@ -8,8 +8,7 @@ The original neglect rules, the Petz Care Alert and running away, with the port'
 
 Options > Behavior Options, under Extra Options, has separate **Prevent neglect
 while put away** and **Prevent neglect while game is closed** switches, both
-off by default (earlier builds had them in General Options' Pets group;
-their stored keys did not change).
+on by default. Saved choices still apply.
 The first records protected time while a saved pet is absent from the current
 room; the second records the closed-game interval following a checkpoint that
 had that option enabled. An active room pet does not receive put-away credit.

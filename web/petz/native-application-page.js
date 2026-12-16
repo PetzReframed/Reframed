@@ -381,8 +381,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  // default) is off or hidden; switching it off removes a shown line at once.
  let voice=null,voicePanel=null,voiceFeedback=null;
  const pigsBunniesSetting=createBrowserPigsBunniesSetting({storage:optionStorage,fallback:uiConfiguration.pigsBunnies===true}); //Adoptable pigs and bunnies (port setting, a choice per animal: File > Local Files' Pigz and Bunnyz boxes; read at load)
- const neglectOfflineSetting=createBrowserNeglectOfflineSetting({storage:optionStorage,fallback:uiConfiguration.preventOfflineNeglect===true});
- const neglectPutAwaySetting=createBrowserNeglectPutAwaySetting({storage:optionStorage,fallback:uiConfiguration.preventPutAwayNeglect===true});
+ const neglectOfflineSetting=createBrowserNeglectOfflineSetting({storage:optionStorage,fallback:uiConfiguration.preventOfflineNeglect!==false});
+ const neglectPutAwaySetting=createBrowserNeglectPutAwaySetting({storage:optionStorage,fallback:uiConfiguration.preventPutAwayNeglect!==false});
  const catsEatMiceSetting=createBrowserCatsEatMiceSetting({storage:optionStorage}); //Cats hunt and eat mice (port setting, Behavior Options; off by default)
  const catsEatFishSetting=createBrowserCatsEatFishSetting({storage:optionStorage,fallback:uiConfiguration.catsEatFish===true});
  const growWhileAwaySetting=createBrowserGrowWhileAwaySetting({storage:optionStorage,fallback:uiConfiguration.growWhileAway===true}); //Petz grow up while game is closed (port setting, Behavior Options; off by default; read when the game starts)
@@ -487,7 +487,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   const impact=scope==='all'?t('reset.all'):t('reset.rooms');
   if(!view.confirm(t('reset.confirm',{impact})))return false;
   optionsPanels.close();
-  try{return await resetBrowserGame({scope,storage:optionStorage,desktopFetch:view.__REFRAMED_DESKTOP_RESOURCES__===true?view.fetch.bind(view):null,indexedDB:view.indexedDB,close:()=>closeGame(null,{reset:true}),reload:()=>view.location.reload()});}
+  try{return await resetBrowserGame({scope,storage:optionStorage,offlineDefault:uiConfiguration.preventOfflineNeglect!==false,desktopFetch:view.__REFRAMED_DESKTOP_RESOURCES__===true?view.fetch.bind(view):null,indexedDB:view.indexedDB,close:()=>closeGame(null,{reset:true}),reload:()=>view.location.reload()});}
   catch(reason){gameStatus.show(t('reset.failed',{message:reason.message}),'alert');throw reason;}
  }
  function syncFileControls(){

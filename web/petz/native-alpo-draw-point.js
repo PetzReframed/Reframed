@@ -186,6 +186,22 @@ export function createNativeAlpoDrawPoint(actor, world) {
     createNativeAreaWorldBoundary(world).invoke(scene, table, bounds, { left: integer(shellRect.left), right: integer(shellRect.right), top: integer(shellRect.top), bottom: integer(shellRect.bottom) });
   }
   function clip() {
+    // The heart grows over eleven frames. Keep the announcement inside the
+    // visible client on each new frame and on resize, even for a fixed sprite.
+    if (s.field0 === NATIVE_HART_TABLES.root) {
+      const room = world.getShlGlobals?.().field2ac;
+      if (room && room.right > room.left && room.bottom > room.top) {
+        const dx = Math.max(room.left - s.field140, Math.min(0, room.right - s.field148));
+        const dy = Math.max(room.top - s.field144, Math.min(0, room.bottom - s.field14c));
+        if (dx || dy) {
+          s.field140 += dx; s.field148 += dx; s.field144 += dy; s.field14c += dy;
+          // A resize can happen after playback stops refreshing the button.
+          s.field3c60 += dx; s.field3c68 += dx; s.field3c64 += dy; s.field3c6c += dy;
+          s.flag3bcc = 1; virtual(0x4c, 1);
+        }
+        return;
+      }
+    }
     const enabled = virtual(0x160);
     if (!Number.isInteger(enabled) && typeof enabled !== 'boolean') fail('virtual160 byte');
     if ((Number(enabled) & 255) === 0) return;

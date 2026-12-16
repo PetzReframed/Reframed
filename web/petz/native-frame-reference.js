@@ -144,27 +144,39 @@ function frameWorld(memory, world) {
 export function nativeBallStatesEqualRaw(left, leftOffset, right, rightOffset) {
   object(left, "left memory"); object(right, "right memory");
   offset(leftOffset); offset(rightOffset);
-  // Plain shared records: the same 57 signed words, read without accessors.
-  const equal = tryEqualNativeHeapRecordDwords(left, leftOffset, right, rightOffset, 57);
+  // A new animation frame or an incremented counter settles the comparison
+  // before we check the rest of the record. A getter may change later fields.
+  let start = 0;
+  if (leftOffset === 0x3084 && rightOffset === 0x31b8) {
+    if (integer(left.field3084, "field3084") !== integer(right.field31b8, "field31b8")) return false;
+    if (integer(left.field3088, "field3088") !== integer(right.field31bc, "field31bc")) return false;
+    start = 8;
+  }
+  const equal = tryEqualNativeHeapRecordDwords(left, leftOffset + start, right, rightOffset + start, 57 - start / 4);
   if (equal !== null) return equal;
-  for (let i = 0; i < 0xe4; i += 4) {
+  for (let i = start; i < 0xe4; i += 4) {
     if (read(left, leftOffset + i) !== read(right, rightOffset + i)) return false;
   }
   return true;
 }
 
-// BallState starts with 57 scalar words. Use the same checked range as the
-// frame comparison. The list at +e4 and every store after it remain live.
+function zeroPlainWords(memory, offset, count) {
+  const run = nativeHeapRecordDwordRuns(memory, offset, memory, offset, count);
+  if (!run) return false;
+  const [view, start] = run;
+  for (let at = start; at < start + count * 4; at += 4) view.setInt32(at, 0, true);
+  return true;
+}
+
 export function zeroNativeBallStateWords(memory, stateOffset) {
   const names = stateKeys(stateOffset);
   let first = 0;
-  if (stateOffset === 0x3084 || stateOffset === 0x31b8) {
-    const run = nativeHeapRecordDwordRuns(memory, stateOffset, memory, stateOffset, 57);
-    if (run) {
-      const [view, start] = run;
-      for (let offset = start; offset < start + 0xe4; offset += 4) view.setInt32(offset, 0, true);
-      first = 57;
-    }
+  if ((stateOffset === 0x3084 || stateOffset === 0x31b8) && zeroPlainWords(memory, stateOffset, 57)) {
+    // The retained list setter can change the following fields or free
+    // the allocation. Check the trailing words only after that store.
+    memory[names[57]] = 0;
+    if (zeroPlainWords(memory, stateOffset + 0xe8, 19)) return;
+    first = 58;
   }
   for (let i = first; i < names.length; i++) memory[names[i]] = 0;
 }

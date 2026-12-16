@@ -1959,6 +1959,8 @@
   "localFiles.hex.on": "On",
   "localFiles.hex.off": "Off",
   "localFiles.hex.palette": "Palette",
+  "localFiles.hex.addballz": "Addballz Palette",
+  "localFiles.hex.sameBallz": "Same as Ballz",
   "localFiles.hex.auto": "Inherit From Pet, Breed Or Default",
   "localFiles.folder.returned": "Returned Petz",
   "localFiles.folder.petz": "Petz",

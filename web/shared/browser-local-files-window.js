@@ -133,6 +133,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const location=()=>({folder:p.root?null:p.folder,subfolder:p.subfolder,chosen:p.chosen,expanded:p.expanded,scroll:list.scrollTop});
   function navigate(folder,subfolder='',restore=null){
    if(p.busy||p.question||p.renaming)return;
+   if(dialog.dataset.fileDrawer)setDrawer('');
    if(!restore){
     if((p.root?null:p.folder)===folder&&p.subfolder===subfolder)return;
     history.push(location());future.length=0;
@@ -205,7 +206,19 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    toolbar.append(control);return control;
   });
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
-  const tools=row(navigation,toolbar);tools.dataset.fileTools='true';toolbar.style.margin='0';toolbar.style.flex='1 1 auto';
+  // Narrow windows reuse the desktop commands and the same folder selection.
+  const disclosure=key=>{
+   const b=button(caption(key),()=>setDrawer(dialog.dataset.fileDrawer===key?'':key),available);
+   b.dataset.fileToggle=key;b.setAttribute('aria-expanded','false');return b;
+  };
+  const folderToggle=disclosure('folders'),actionToggle=disclosure('actions');
+  function setDrawer(key){
+   dialog.dataset.fileDrawer=key;
+   for(const b of [folderToggle,actionToggle])b.setAttribute('aria-expanded',String(key===b.dataset.fileToggle));
+   body.scrollTop=0;
+  }
+  navigation.dataset.fileNavigation='true';uploadButton.dataset.fileUpload='true';
+  const tools=row(folderToggle,navigation,toolbar,actionToggle);tools.dataset.fileTools='true';toolbar.style.margin='0';toolbar.style.flex='1 1 auto';
   navigation.style.margin='0';addressBar.style.margin='0 0 5px';toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',caption('actions'));
   for(const b of [uploadButton,downloadButton,renameButton,deleteButton])b.style.minWidth='0';
   // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
@@ -270,7 +283,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(p.root||e.altKey)return;
    if(e.target?.closest?.('[data-local-files-details],[data-sound-preview]'))return;
    if(p.busy||!available()||move(list,e))return;
-   if(e.key==='ArrowLeft'){e.preventDefault();folders.querySelector('[aria-selected=true]')?.focus();return;}
+   if(e.key==='ArrowLeft'){e.preventDefault();if(folderToggle.offsetWidth)setDrawer('folders');folders.querySelector('[aria-selected=true]')?.focus();return;}
    if(e.key===' '&&visibleRows.length){
     if(e.repeat){e.preventDefault();return;}
     if(multipleKey(e)||e.shiftKey){e.preventDefault();extend(cursor??p.chosen??visibleRows[0].id,e);return;}
@@ -319,6 +332,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const above=topTool?.(doc)??null;let first=top;if(above){first=row(top,above);first.dataset.localFilesTop='true';first.style.margin='0 0 6px';Object.assign(top.style,{margin:'0',flex:'1 1 200px'});above.style.marginLeft='auto';}
   // A taller window (its size grip, browser-window-resize.js) gives the two lists its room; the footer stays at the bottom.
   folders.dataset.windowGrow=list.dataset.windowGrow='true';
+  first.dataset.fileInfo='true';addressBar.dataset.filePath='true';
   body.append(first,tools,addressBar,panes,noteArea,statusArea,drop,results,usage,...(below?[below]:[]));
   dialog.append(classicOptionsFooter(doc,t,{row:footer,keep:close,hint:'localFiles.help'}));
   Object.assign(footer.style,{margin:'0',padding:'6px 10px 9px',maxHeight:'35%',overflowY:'auto',flex:'none'});
@@ -328,6 +342,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     e.preventDefault();if(e.repeat)return;
     const all=visibleRows.every(row=>picked(row.id)),at=cursor??p.chosen??visibleRows[0].id;
     anchor=at;selection(new Set(all?[]:visibleRows.map(row=>row.id)),at);render();focusList();return;
+   }
+   if(e.key==='Escape'&&dialog.dataset.fileDrawer&&folderToggle.offsetWidth&&!menu){
+    e.preventDefault();const toggle=dialog.dataset.fileDrawer==='folders'?folderToggle:actionToggle;setDrawer('');toggle.focus();return;
    }
    if(e.key==='Escape'&&group&&available()&&!p.busy){e.preventDefault();selection(new Set(),cursor);render();focusList();return;}
    if(e.ctrlKey&&e.shiftKey&&e.key?.toLowerCase()==='n'&&createButton){e.preventDefault();createButton.click();return;}
@@ -568,6 +585,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(!alive())return;
    p.stopPreview?.();
    hideMenu();
+   if(dialog.dataset.fileDrawer&&(p.renaming||p.question||p.busy))setDrawer('');
    folderButtons.forEach((control,i)=>{control.hidden=p.root||p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
@@ -678,7 +696,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     list.append(grid);
    }else if(!rows.length){const empty=node('div',t(p.loaded?'localFiles.empty':'localFiles.loading'));empty.style.padding='2px 3px';empty.style.color='#808080';list.append(empty);}
    for(const [id,n]of notes){show(n,!p.root&&id===p.folder);if(!p.root&&id===p.folder)n.dataset.localFilesNote='true';else delete n.dataset.localFilesNote;}
-   const waits=hooks.pending?.()===true;show(banner,waits);show(intro,!waits);if(reloadButton){const why=reloadWhy();reloadReason.textContent=why;reloadButton.title=why;}
+   const waits=hooks.pending?.()===true;first.dataset.filePending=String(waits);show(banner,waits);show(intro,!waits);if(reloadButton){const why=reloadWhy();reloadReason.textContent=why;reloadButton.title=why;}
    const q=p.question;question.style.display=q?'flex':'none';questionButtons.replaceChildren();
    for(let i=controls.length-1;i>=0;i--)if(!controls[i].element.isConnected&&controls[i].question)controls.splice(i,1);
    if(q){
@@ -697,7 +715,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const again=()=>{if(!alive()||drawn!==p.drawn)return;put();if(p.scrollTo&&Math.abs(list.scrollTop-listTop)>1&&Date.now()<p.scrollTo.until)view.requestAnimationFrame(again);else p.scrollTo=null;};
    put();view.requestAnimationFrame(()=>view.requestAnimationFrame(again));
    if(focusFolders)folders.querySelector('[aria-selected=true]')?.focus({preventScroll:true});else if(focusFiles)focusList();
-   const first=list.querySelector('[data-local-files-row]');if(first&&!p.chosen&&!cursor)first.tabIndex=0;
+   const firstRow=list.querySelector('[data-local-files-row]');if(firstRow&&!p.chosen&&!cursor)firstRow.tabIndex=0;
    enable();
   }
   hooks=session({p,t,i18n,doc,view,node,size,megabytes,alive,chosen,run,refuse,message,result,refusedLine,render,focusList,ask,status,progress});
@@ -711,7 +729,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   // again: on the second frame that finds it so, after the boundary's own giving back.
   if(alive()){
    if(back){p.chosen=back.chosen;p.scrollTo={list:back.list,folders:back.folders,until:Date.now()+3000};}render();
-   const aim=()=>{if(back?.chosen&&list.querySelector('[aria-selected=true],[aria-pressed=true]'))focusList();else folders.querySelector('[aria-selected=true]')?.focus();};
+   const aim=()=>{if(folderToggle.offsetWidth||back?.chosen&&list.querySelector('[aria-selected=true],[aria-pressed=true]'))focusList();else folders.querySelector('[aria-selected=true]')?.focus();};
    const answering=answered=>{if(!alive())return;const inert=dialog.closest('[inert]')!==null;if(inert||!answered)view.requestAnimationFrame(()=>answering(!inert));else if(doc.activeElement===dialog||!dialog.contains(doc.activeElement))aim();};
    aim();if(dialog.closest('[inert]'))answering(false);
   }

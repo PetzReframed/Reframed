@@ -118,7 +118,7 @@ def run(browser, origin, hidden_origin, runtime):
         for moved in (PUT_AWAY, OFFLINE, 'Cats Hunt And Eat Mice', 'Petz Grow Up While Game Is Closed'):
             assert extension.get_by_label(moved, exact=True).count() == 0, moved
         assert extension.locator('[data-options-group="pets"]').count() == 0
-        neglect_state(page, [False, False])
+        neglect_state(page, [True, True])
         control(page, 2).click()
         dialog.wait_for(state='detached', timeout=60000)
         open_general(page)
@@ -151,8 +151,11 @@ def run(browser, origin, hidden_origin, runtime):
         # The two neglect switches in Behavior Options (Extra Options, below the tabs): a tick applies at once, and the
         # title bar X keeps the change and Cancel restores the opening choices.
         panel = open_behavior(page)
-        assert not panel.get_by_label(PUT_AWAY, exact=True).is_checked() and not panel.get_by_label(OFFLINE, exact=True).is_checked()
+        assert panel.get_by_label(PUT_AWAY, exact=True).is_checked() and panel.get_by_label(OFFLINE, exact=True).is_checked()
         assert panel.get_by_role('button', name='OK', exact=True).count() == 1 and panel.get_by_role('button', name='Cancel', exact=True).count() == 1
+        panel.get_by_label(PUT_AWAY, exact=True).uncheck()
+        panel.get_by_label(OFFLINE, exact=True).uncheck()
+        neglect_state(page, [False, False])
         panel.get_by_label(PUT_AWAY, exact=True).check()
         neglect_state(page, [True, False])
         panel.get_by_label(OFFLINE, exact=True).check()

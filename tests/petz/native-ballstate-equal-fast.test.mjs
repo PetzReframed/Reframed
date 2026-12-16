@@ -52,6 +52,36 @@ test('equality kernel is used only for eligible records and reports null otherwi
  assert.equal(tryEqualNativeHeapRecordDwords(r,0,r,0x24,8),null); // overlapping runs keep the read loop
  heap.hostServices.freeNativePetConstruction(raw);assert.equal(tryEqualNativeHeapRecordDwords(r,0,r,0x20,8),null);
 });
+test('a changed frame or counter settles the comparison before the bulk range check',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const raw=heap.hostServices.allocateNativePetConstruction(0x3400);
+ const state=createNativeHeapRecordViews(heap,raw).record(0,0x3400);
+ const descriptor=Object.getOwnPropertyDescriptor;
+ let checks=0;
+ const compare=()=>{
+  checks=0;
+  try{
+   Object.getOwnPropertyDescriptor=(target,key)=>{
+    if(target===Set.prototype&&key==='has')checks++;
+    return descriptor(target,key);
+   };
+   return nativeBallStatesEqualRaw(state,0x3084,state,0x31b8);
+  }finally{Object.getOwnPropertyDescriptor=descriptor;}
+ };
+ state.field31b8=1;
+ assert.equal(compare(),false);assert.equal(checks,0);
+ state.field3084=1;state.field31bc=2;
+ assert.equal(compare(),false);assert.equal(checks,0);
+ state.field3088=2;
+ assert.equal(compare(),true);assert.ok(checks>0);
+ let reads=0;
+ Object.defineProperty(state,'field31bc',{get(){
+  reads++;
+  Object.defineProperty(state,'field3298',{get:()=>-1,configurable:true});
+  return 2;
+ }});
+ assert.equal(compare(),false);assert.equal(reads,1);
+});
 test('AdvanceToNextBallState sets the changed flag from the comparison',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),raw=heap.hostServices.allocateNativePetConstruction(0x3400),v=createNativeHeapRecordViews(heap,raw),execution=v.record(0,0x3400);
  const actor={execution},list=()=>{const l=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(0x1c)).record(0,0x1c);return l;};

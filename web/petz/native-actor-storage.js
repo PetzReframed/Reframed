@@ -609,7 +609,20 @@ export function createNativeFudgerInitializer(fields) {
 // bounded like the former name arrays.
 const copyRanges=new Map();
 const fieldNamed=keys=>{for(let i=0;i<keys.length;i++){const k=keys[i];if(typeof k==='string'&&(k.startsWith('field')||k.startsWith('flag')))return true;}return false;};
-function copyRange(start,count){const id=`${start}:${count}`;let range=copyRanges.get(id);if(!range){const names=Array.from({length:count},(_,i)=>key(start+i*4));let fudger=false;for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;range={names,fudger};if(copyRanges.size<32)copyRanges.set(id,range);}return range;}
+function copyRange(start,count){
+  // The common animation ranges fit in 20 bits of offset and eight of
+  // count. Longer ranges keep a string key so no pair shares an entry.
+  const id=start<0x100000&&count<256?start*256+count:`${start}:${count}`;
+  let range=copyRanges.get(id);
+  if(!range){
+    const names=Array.from({length:count},(_,i)=>key(start+i*4));
+    let fudger=false;
+    for(let i=0;i<count;i++)if(fudgerAliasNames.has(names[i]))fudger=true;
+    range={names,fudger};
+    if(copyRanges.size<32)copyRanges.set(id,range);
+  }
+  return range;
+}
 // A BallState reset asks for the same record and range twice. No callback
 // runs between the two eligibility checks, so a single scan covers both.
 function plainDwordRange(info,value,start,count,size,inherited){
@@ -628,12 +641,16 @@ function plainDwordRange(info,value,start,count,size,inherited){
   }
   return true;
 }
+function ordinaryDwordAccess(info){
+  return Object.getPrototypeOf(info.pointers)===NativePointerSlots.prototype&&!Object.hasOwn(info.pointers,'has')&&
+    Object.getPrototypeOf(info.data)===originalDataViewPrototype&&!Object.hasOwn(info.data,'getInt32')&&!Object.hasOwn(info.data,'setInt32');
+}
 function dwordRuns(destination,destinationOffset,source,sourceOffset,count){
   const d=recordState(destination),s=recordState(source);
   if(!d||!s||!d.pureAccess||!s.pureAccess||d.memory!==s.memory||!Number.isSafeInteger(count)||count<=0||!Number.isSafeInteger(destinationOffset)||!Number.isSafeInteger(sourceOffset)||destinationOffset<0||sourceOffset<0||destinationOffset%4||sourceOffset%4)return null;
   if(Object.getOwnPropertyDescriptor(Set.prototype,'has')?.value!==originalSetHas)return null;
   if(Object.getOwnPropertyDescriptor(originalDataViewPrototype,'getInt32')?.value!==originalDwordRead||Object.getOwnPropertyDescriptor(originalDataViewPrototype,'setInt32')?.value!==originalDwordWrite)return null;
-  for(const info of[s,d])if(Object.getPrototypeOf(info.pointers)!==NativePointerSlots.prototype||Object.hasOwn(info.pointers,'has')||Object.getPrototypeOf(info.data)!==originalDataViewPrototype||Object.hasOwn(info.data,'getInt32')||Object.hasOwn(info.data,'setInt32'))return null;
+  if(!ordinaryDwordAccess(s)||(d!==s&&!ordinaryDwordAccess(d)))return null;
   // name in fallbackTarget, for every name below: while fallbackTarget's only
   // prototype is Object.prototype (whose own prototype is always null), true
   // only for an own property of one of the two. With no own name of either

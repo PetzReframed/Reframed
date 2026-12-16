@@ -39,6 +39,23 @@ export function nativePigsBunniesFilePath(path, on) {
   const key = path.replaceAll('/', '\\').toLowerCase();
   return nativePigsBunniesValue(on)[ANIMALS[key]] === true ? NATIVE_PIGS_BUNNIES_FILES[key] : path;
 }
+// The Case loads a saved pet by its game-relative path, including the folder
+// and extension. A live adoption switch can change without remounting files.
+export function resolveSavedPigBunnyPath(world, bytes) {
+  const mounted = world.nativePigsBunniesPaths ?? world.nativePigsBunnies;
+  if (mounted === undefined) return;
+  const end = bytes.indexOf(0);
+  if (end <= 0) return;
+  const path = String.fromCharCode(...bytes.subarray(0, end)).replaceAll('/', '\\');
+  const key = ('C:\\Petz' + path).toLowerCase();
+  for (const species of PETZ_HOSTED_SPECIES) {
+    if (key !== species.originalPath.toLowerCase() && key !== species.path.toLowerCase()) continue;
+    const target = nativePigsBunniesFilePath(species.originalPath, mounted).slice(7);
+    for (let i = 0; i < target.length; i++) bytes[i] = target.charCodeAt(i);
+    bytes[target.length] = 0;
+    return;
+  }
+}
 // How many rows at the end of the sorted breed catalog Pick A Pet, Random and rehoming leave out: the special breeds
 // that are off. The catalog holds the pig while dogs are played (mode, Shell +278, not 0) and the bunny while cats are
 // (not 1); with both off this is the original's (mode===2?1:0)+1, with both on none. Of the two, the one that is on

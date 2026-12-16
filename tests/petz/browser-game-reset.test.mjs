@@ -35,11 +35,11 @@ test('cancelled or failed native close preserves settings and never reloads',asy
   assert.deepEqual([...f.values],before);
  }
 });
-test('reset rooms keeps protected care time with pets but resets the future offline policy',async()=>{
- const f=fixture(),key='petz-native.application.v1:neglect-timing',record={version:1,checkpoint:1000,offline:true,pets:{pet:{spans:[[100,500]]}}};
+for(const offlineDefault of [undefined,false])test('reset rooms keeps care time and restores offline protection to '+(offlineDefault??true),async()=>{
+ const f=fixture(),key='petz-native.application.v1:neglect-timing',record={version:1,checkpoint:1000,offline:!(offlineDefault??true),pets:{pet:{spans:[[100,500]]}}};
  f.values.set(key,JSON.stringify(record));f.storage.getItem=k=>f.values.get(k)??null;f.storage.setItem=(k,v)=>f.values.set(k,v);
- assert.equal(await resetBrowserGame({...f,close:async()=>true,reload(){}}),true);
- assert.deepEqual(JSON.parse(f.values.get(key)),{...record,offline:false});assert.equal(f.values.has('petz-port.neglect-offline'),false);assert.equal(f.values.has('petz-port.neglect-put-away'),false);
+ assert.equal(await resetBrowserGame({...f,offlineDefault,close:async()=>true,reload(){}}),true);
+ assert.deepEqual(JSON.parse(f.values.get(key)),{...record,offline:offlineDefault??true});assert.equal(f.values.has('petz-port.neglect-offline'),false);assert.equal(f.values.has('petz-port.neglect-put-away'),false);
 });
 test('only confirmed all-pets reset clears saved portrait masks',async()=>{
  for(const [scope,confirmed,expected] of [['rooms',true,0],['all',false,0],['all',true,1]]){

@@ -20,7 +20,7 @@ import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from './n
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
-import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
+import {nativePetSocialDispatchFor} from './native-pet-social-awareness.js';
 // Complete528c30..528f5b. Owns two separate case-reference lifetimes and an
 // owning16-byte reference vector; only native exceptions enter C++ cleanup.
 // Unknown child virtuals remain explicit.490880 uses the490590 fixed-point tables.
@@ -56,7 +56,7 @@ export function createNativePetLocomotionCase(world){
   if(known(table)&&slot===0x1b8)return isBefore(actor,...args);
   if(known(table)&&slot===0x384)return createNativePetSocialObjects(world).query(actor,...args);
   if(known(table)&&slot===0x350)return refs.shelfHere();
-  if(slot===0x28||known(table)&&slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x28||known(table)&&slot===0x328)return nativePetSocialDispatchFor(world)(actor,table,slot,...args);
   if(world.invokeNativePetLocomotionVirtual!==undefined)return call('invokeNativePetLocomotionVirtual',actor,table,slot,...args);
   return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
  }

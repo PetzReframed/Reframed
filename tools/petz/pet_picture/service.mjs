@@ -16,8 +16,8 @@
 // its files 0644, set explicitly rather than left to the umask.
 // <id> is the pet's ID as the store names its file, 24 lower-case hexadecimal digits (PET_ID), checked before it names
 // any path. A pet whose file has gone keeps its folder and its .failed for KEEP_SECONDS, so that the bot can show the
-// still again when it takes the buttons away, and loses them on the first pass after. A failed pet is drawn again
-// only when its file changes, or, when the bundle failed it, when the bundle changes. Nothing is written outside
+// still again when it takes the buttons away, and loses them on the first pass after. A full set that exceeds the
+// time or memory limit gets one more attempt with just one animation. Nothing is written outside
 // PICTURES_DIR and the cache folder.
 import { readdir, stat, lstat, mkdir, writeFile, rename, rm, readFile, chmod } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -95,6 +95,9 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
  log = line => console.log(JSON.stringify(line)), clock = Date.now }) {
  const source = bundle?.url ? httpSource({ url: bundle.url, cacheDir }) : folderSource(bundle.dir);
  const sets = { size, bytes, fileBytes, maxSide };
+ // A pet waiting on an unavailable bundle file goes behind the other jobs in the next pass.
+ const deferred = new Map();
+ let sequence = 0;
  // left: since when (clock) each pet with pictures has been missing from the store.
  let stopping = false, child = null, wake = null, pruned = null, left = new Map();
 
@@ -116,7 +119,7 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
  async function fail(pet, reason, manifest) {
   await rm(join(picturesDir, pet.id), { recursive: true, force: true });
   await writeAtomic(join(picturesDir, `${pet.id}.failed`), JSON.stringify({ version: 1, reason,
-   source: { size: pet.size, mtimeMs: pet.mtimeMs }, bundle: manifest?.id ?? null }) + '\n');
+   source: { size: pet.size, mtimeMs: pet.mtimeMs }, bundle: manifest?.id ?? null, ...(pet.single ? { single: true } : {}) }) + '\n');
   log({ event: 'failed', id: pet.id, reason });
  }
 
@@ -154,17 +157,39 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   }
  }
 
- // The pets to draw this pass, oldest first, at most queue: those without a complete set whose last failure was not of
- // this same file (or, failed by the bundle, of this same bundle).
+ // Discord needs the whole set. A leftover index alone cannot supply the files the bot checks.
+ async function complete(id) {
+  const folder = join(picturesDir, id);
+  const set = await readFile(join(folder, 'set.json'), 'utf8').then(JSON.parse).catch(() => null);
+  if (!contractValid(set, SET) || !await filesPresent(folder, set)) return false;
+  if (!size || set.animations.length) return true;
+  // SET_SIZE=0 leaves every candidate untried. Keep a still if the renderer actually tried the clips.
+  const report = await readFile(join(folder, 'report.json'), 'utf8').then(JSON.parse).catch(() => null);
+  const rejected = report?.rejected;
+  return !(Array.isArray(rejected) && rejected.length && rejected.every(item => item?.reason === 'cap'));
+ }
+
+ async function filesPresent(folder, set) {
+  const present = await Promise.all([set.still, ...set.animations].map(item =>
+   lstat(join(folder, item.file)).then(info => info.isFile() && info.size === item.bytes, () => false)));
+  return present.every(Boolean);
+ }
+
+ // Try the oldest new jobs first, then jobs deferred by a bundle fetch in the order they last ran.
  async function pending(pets, manifest) {
   const chosen = [];
-  for (const pet of [...pets.values()].sort((a, b) => a.mtimeMs - b.mtimeMs || (a.id < b.id ? -1 : 1))) {
+  for (const id of deferred.keys()) if (!pets.has(id)) deferred.delete(id);
+  const order = pet => deferred.get(pet.id) ?? 0;
+  for (const pet of [...pets.values()].sort((a, b) => order(a) - order(b) || a.mtimeMs - b.mtimeMs || a.id.localeCompare(b.id))) {
    if (chosen.length >= queue) break;
-   if (await stat(join(picturesDir, pet.id, 'set.json')).then(() => true, () => false)) continue;
+   if (await complete(pet.id)) continue;
    const last = await failure(pet.id);
    const changed = !last || last.source?.size !== pet.size || last.source?.mtimeMs !== pet.mtimeMs ||
     (last.reason === 'bundle-format' && manifest.id !== null && last.bundle !== manifest.id);
    if (changed) chosen.push(pet);
+   else if (size > 1 && !last.single && (last.reason === 'timeout' || last.reason === 'memory')) {
+    chosen.push({ ...pet, single: true });
+   }
   }
   return chosen;
  }
@@ -194,18 +219,19 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
  }
 
  async function draw(pet, manifest) {
+  deferred.delete(pet.id);
   if (manifest.error === 'bundle-format') return fail(pet, 'bundle-format', manifest);
   const staging = join(picturesDir, `.staging-${pet.id}`), started = clock();
   await rm(staging, { recursive: true, force: true });
   await mkdir(staging);
   await chmod(staging, FOLDER_MODE);
+  const limits = pet.single ? { ...sets, size: 1 } : sets;
   const result = await runChild({ pet: pet.path, out: staging, bundle: bundle.url ? { url: bundle.url, cacheDir } : { dir: bundle.dir },
-   cacheDir, ...sets, seed });
-  if (result.ok && contractValid(result.set, sets)) {
+   cacheDir, ...limits, seed });
+  if (result.ok && contractValid(result.set, limits)) {
    const listed = [result.set.still, ...result.set.animations];
    const files = await readdir(staging).catch(() => []);
-   const present = await Promise.all(listed.map(item => lstat(join(staging, item.file)).then(info => info.isFile() && info.size === item.bytes, () => false)));
-   if (present.every(Boolean) && files.every(name => name === 'report.json' || listed.some(item => item.file === name))) {
+   if (await filesPresent(staging, result.set) && files.every(name => name === 'report.json' || listed.some(item => item.file === name))) {
     // The child's files have the modes its umask gave them; the bot's user must read them.
     for (const name of files) await chmod(join(staging, name), FILE_MODE);
     const target = join(picturesDir, pet.id);
@@ -218,6 +244,10 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
    }
   }
   await rm(staging, { recursive: true, force: true });
+  if (result.reason === 'bundle-unavailable') {
+   deferred.set(pet.id, ++sequence);
+   log({ event: 'waiting', id: pet.id, reason: result.reason });
+  }
   if (stopping || WAITING.has(result.reason)) return;
   await fail(pet, result.ok ? 'output-invalid' : result.reason, manifest);
  }
