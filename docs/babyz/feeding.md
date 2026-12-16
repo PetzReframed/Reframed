@@ -203,7 +203,20 @@ The baby plays the eating actions on its layer. Each has several variants, of wh
 | 342, the swallow | 4672–4684 | `soundPlay1` of slot 2440, `shared\swallow01.wav`, before 4674 |
 | 344, the bite from the hand | none | `soundPlay4` of slots 2420 to 2423 |
 
-Action 343's second variant plays slots 2434 to 2436 before the chomp. Action 341 has nine variants, which play frames 4636–4647 or 4648–4658, or eight frames from 4636 to 4647, each with one of the three groups of five slots from 2400 to 2414. Action 342's second variant plays frames 4685–4697. `Babyz2Snd.dll` holds these recordings. A container's dip sound is its foley type 5, described under [portions](#spoon-and-hand-feeding). `DoEatingTalkingAndSound` requests vocalizations through `RequestBabyVocalization`, and how the requested kinds map to recordings was not traced. Neither was the Spoon's own foley: its module's `PlayFoleySound` (module RVA `0x1270`) passes a pickup to the shared `AlpoSprite::PlayFoleySound` and adds the routine at slot `+0x388` for a drop or a contact.
+Action 343's second variant plays slots 2434 to 2436 before the chomp. Action 341 has nine variants, which play frames 4636–4647 or 4648–4658, or eight frames from 4636 to 4647, each with one of the three groups of five slots from 2400 to 2414. Action 342's second variant plays frames 4685–4697. `Babyz2Snd.dll` holds these recordings. A container's dip sound is its foley type 5, described under [portions](#spoon-and-hand-feeding). `DoEatingTalkingAndSound` requests vocalizations through `RequestBabyVocalization`, and how the requested kinds map to recordings was not traced.
+
+### The Spoon's pickup and drop
+
+The Spoon's module sets flavor 13 on creation (module RVA `0x117b`). `SetFood` replaces it with the food's flavor, 0 or 2 for the Kitchen's jars and bowls. `ClearFood` restores 13 (`0x63e20b–0x63e239`). The module's `PlayFoleySound` passes a pickup or drop to `AlpoSprite::PlayFoleySound`, asking for surface contact before a drop (module RVA `0x1270–0x12c6`). The Kitchen's [ground](toys.md#the-ground-under-a-toy) is quiet.
+
+The shared routine takes adjective 7 when called with flavor −1 (`0x6437e9–0x643805`). Its table at `0x643f2a` sends 13 to `0x643bcd` and its range check sends 0 and 2 to `0x643d01`. These are the recordings it chooses from `SOUNDS_GLOBAL` in `BabyzRez.dll`, played from `BabyzSnd.dll`.
+
+| Spoon | Pickup | Slow drop or tray tap |
+| --- | --- | --- |
+| Empty | Slots 39–41, `fo_pickmetal01.wav` to `03` | Slots 23–25, `fo_dropmetal04.wav` to `06` |
+| Loaded | Slots 26–27, `dropplain.wav` or `dropplain2.wav` | Slots 26–27 |
+
+The [page's Spoon](../../web/babyz/spoon.mjs) sends `babyz-spoon-sound` with the group for its current contents. A cancelled hold and a release at 30 pixels per update or more have no slow-drop sound. The page does not simulate the later floor contact.
 
 ## Reading and changing the care fields
 
@@ -266,7 +279,7 @@ These deviations follow from what the page has:
 - The page offers the Spoon and a treat ([a treat from the hand](#a-treat-from-the-hand)), so another toy the hand holds near the seated baby ends neither state. The bottle keeps its own test of state 25.
 - The face layers are not drawn, so the open mouth does not show, and the layered actions' frames are counted but not drawn. The page shows a layered action's first frame in the update that pushes it, and runs the layer, the offer and the state before the chew in each update.
 - The page takes no food as hated and models no facing, so a full baby keeps pushing action 433, and the look at the feeder is drawn but not shown. Talking, `PossiblyVomitOrThrowFood`, the fling of a full spoon and the spoon's pickup of a Food Blob are not played.
-- The Spoon keeps its resting orientation at the hand, unturned, and is drawn above the baby. A released Spoon is set down at once with its bottom on the floor below, as the bottle is, and a cancelled hold puts it back where the hand took it. The Spoon's own pickup and drop sounds are not played.
+- The Spoon keeps its resting orientation at the hand, unturned, and is drawn above the baby. A release outside the closet and tray sets it down at once on the floor below. A cancelled hold returns it to the place it came from.
 - The Spoon counts the 28 updates between dips only while the hand holds it, where the original counts shell updates.
 - The baby chews only while it sits in the chair.
 
@@ -298,7 +311,7 @@ These deviations follow from what the page has:
 - `PossiblyVomitOrThrowFood`, `BabyStatePickFoodBlobInHighchair`, `BabyStateEatSprite`, the food fight, and the reward step of plan 14.
 - The want that `PickSomethingToWant(1)` sets for a hungry baby, and how crying for food starts and stops outside the states above.
 - The meaning of trait 0, of PetzInfo field `0x95484`, of the shell byte `0x2b` and of the shell field `0x594` in `LoadBabyBiorhythms`.
-- Which variant of an action or a layered action the baby plays, how a layered action's frames combine with the action under them, and the recordings behind the eating vocalizations and the Spoon's own foley.
+- Which variant of an action or a layered action the baby plays, how a layered action's frames combine with the action under them, and the recordings behind the eating vocalizations.
 - The adjective values of freshly created food toys. The values above are the reference installation's saved ones.
 - Whether any routine besides the steam effect reads a toy's temperature.
 - Whether the original game accepts a copy with edited care fields.
@@ -313,7 +326,7 @@ The playable feeding of issue #35 needs, in this order:
 
 1. Tray movement, other tray toys, actions 449, 451 and 457 for a baby holding a toy, and the turn toward the chair's sit angle. The empty-handed choices and the bottle loop are described under [the feeding loop in the browser](#the-feeding-loop-in-the-browser).
 2. The face layers that show the open mouth and the chews, the layered actions' frames, the baby's facing behind state 23's action 463, and the Spoon's turn toward the mouth. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
-3. The vocalization kinds mapped to recordings, and the Spoon's own foley through `AlpoSprite::PlayFoleySound`.
+3. The eating vocalization kinds mapped to recordings.
 4. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
 
 ## Bugs

@@ -580,6 +580,38 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual(sound_paths(milk, listing)[1],
                          [f"ty_milkbottle0{n}.wav" for n in (2, 3, 4, 1, 5, 6)] + ["popout.wav"])
 
+    def test_spoon_foley_uses_metal_or_the_default_food_sound(self):
+        spoon = PeFile(Path(GAME_DIR) / "Resource/Toyz/Spoon.toy")
+
+        def read(rva, length):
+            at = spoon.rva_offset(rva, length)
+            return spoon.data[at:at + length]
+
+        # New Spoon flavor 13. Pickup and drop call the imported AlpoSprite routine, with an extra surface
+        # contact on a drop. SetFood writes adjective 7 from the food and ClearFood puts back 13.
+        self.assertEqual(read(0x117b, 12), bytes.fromhex("6a0d6a078bceff903c020000"))
+        self.assertEqual(struct.unpack("<I", read(0x2600 + 0x384, 4))[0], 0x10001270)
+        self.assertEqual(read(0x129c, 6), bytes.fromhex("ff9288030000"))
+        self.assertEqual(read(0x12aa, 6), read(0x12be, 6))
+        self.assertEqual(read(0x12be, 6), bytes.fromhex("ff1528200010"))
+        name, = struct.unpack("<I", read(0x2028, 4))
+        self.assertTrue(read(name + 2, 30).startswith(b"?PlayFoleySound@AlpoSprite@@"))
+        self.same([(0x63e20b, "push", "0xd"), (0x63e20d, "push", "7"), (0x63e217, "call", "dword ptr [eax + 0x23c]"),
+                   (0x63e22f, "push", "7"), (0x63e239, "call", "dword ptr [edx + 0x23c]"),
+                   (0x6437ef, "push", "7"), (0x643817, "sub", "ecx, 8"), (0x643827, "ja", "0x643d01")])
+        self.assertEqual(self.slot(0x643f16, self.read(0x643f2a + 13 - 8, 1)[0] * 4), 0x643bcd)
+        self.assertEqual(struct.unpack("<2I", self.read(0x643f76, 8)), (0x643bf0, 0x643c27))
+        self.assertEqual([self.slot(0x643f8a, index * 4) for index in self.read(0x643fb6, 2)], [0x643d2c, 0x643d67])
+        self.same([(0x643c06, "mov", "ecx, 3"), (0x643c0d, "add", "edx, 0x27"),
+                   (0x643c3d, "mov", "ecx, 3"), (0x643c44, "add", "edx, 0x17"),
+                   (0x643d41, "and", "eax, 0x80000001"), (0x643d4d, "add", "eax, 0x1a"),
+                   (0x643d7c, "and", "eax, 0x80000001"), (0x643d88, "add", "eax, 0x1a")])
+        library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
+        names = sound_paths(library, listing)[1]
+        self.assertEqual(names[39:42], [f"fo_pickmetal0{n}.wav" for n in range(1, 4)])
+        self.assertEqual(names[23:28], [f"fo_dropmetal0{n}.wav" for n in range(4, 7)] + ["dropplain.wav", "dropplain2.wav"])
+
     def test_the_high_chair_actions_and_the_suckle_sounds_in_the_scripts(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
         script = ScpFile(module.get("SCP", "BABY"), command_table(self.exe.data))

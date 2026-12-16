@@ -265,7 +265,7 @@ These deviations follow from what the page has:
 - The page lets the hand take the Spoon, the Sponge, the Rag, the Cracker Box, the Cookie Jar and the six foods. A press on the slot of the Milk Bottle belongs to the closet but gives nothing and keeps the slot's count at 0, where the original gives that toy. The page carries one Milk Bottle. The Sponge's update scrubs only stains, which the page does not have, and the baby does not answer the Rag's scrub ([the Rag](toys.md#the-rag)).
 - The `NewLabel` frames, which no stock toy shows, and the door's sounds are not played. Which routine the door's slot `+0x384` holds was not checked.
 - The page tests the closet's slots before the door's strips, as for the refrigerator.
-- The Milk Bottle stays in the room when released over the open closet, where the original deletes it, because the page's closet does not give it out again. The Spoon puts itself away without a sound, as the page plays none of the Spoon's sounds.
+- The Milk Bottle stays in the room when released over the open closet, where the original deletes it, because the page's closet does not give it out again. A gentle release over the open closet puts the Spoon away with its [drop sound](feeding.md#the-spoons-pickup-and-drop).
 - A food the closet takes back stays hidden on the page, and the closet gives that one again before it copies another. A food the closet gave stays in the room over a reload, as described under [foods over a reload](#the-prepared-kitchen).
 - A new food takes the flavor, hold magic and portions of its kind. The other adjectives the module's `InitToyExtraCode` draws, its friction and bounce among them, are not drawn, as no fall or bounce of a food is modelled.
 - The door starts shut on every page load.

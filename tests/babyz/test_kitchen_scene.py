@@ -217,6 +217,20 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(len(sounds["clips"]), 6)
         self.assertIn('document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));', html)
 
+    def test_spoon_sounds_come_from_the_global_list_for_empty_and_loaded_spoons(self):
+        self.write_toys()
+        root = self.root / "Resource"
+        waves = root / "BabyzSnd.dll"
+        rows = ["Sounds root path=.", *(f"s{slot}.wav" for slot in range(42))]
+        (root / "BabyzRez.dll").write_bytes(resource_pe({("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        waves.write_bytes(resource_pe({("WAV", f"S{slot}"): pcm_clip(bytes([slot, 9]))
+                                       for slot in (23, 24, 25, 26, 27, 39, 40, 41)})[0])
+        html = feeding_scripts(self.root, PeFile(waves).resources[0].language, spoon=True)
+        sounds = json.loads(re.search(r'<script type="application/json" id="spoon-audio">(.*?)</script>', html)[1])
+        self.assertEqual(len(sounds.pop("clips")), 8)
+        self.assertEqual(sounds, {"pickup": [0, 1, 2], "drop": [3, 4, 5], "food": [6, 7]})
+        self.assertIn('document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));', html)
+
     def test_page_hands_the_bottle_and_the_seat_to_the_feeding_modules(self):
         self.write_toys()
         rows = ["Sounds root path=.", *(f"s{slot}.wav" for slot in range(7))]

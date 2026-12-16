@@ -257,6 +257,50 @@ test("a gentle release over the open food closet puts the spoon back, a fast one
   assert.deepEqual([k.spoon.getAttribute("display"), k.scene.dataset.heldToy], [null, "spoon"]);
 });
 
+test("an empty spoon sounds like metal, a full spoon uses the food sound, and a bite restores metal", () => {
+  const k = kitchen(undefined, true);
+  const sounds = [];
+  k.doc.addEventListener("babyz-spoon-sound", event => sounds.push(event.detail));
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.move([160, 135]);
+  trayPointer(k.spoonHit, "pointerup", [160, 135], 30);
+  k.spoon.dispatchEvent(new Event("babyz-chair-tap"));
+  trayPointer(k.spoonHit, "pointerdown", [160, 120]);
+  assert.deepEqual(sounds, ["pickup", "food", "food", "food"]);
+  k.doc.dispatchEvent(new Event("babyz-spoon-bite"));
+  k.doc.dispatchEvent(new Event("babyz-spoon-restore"));
+  k.release([160, 120]);
+  k.spoon.dispatchEvent(new Event("babyz-chair-tap"));
+  trayPointer(k.spoonHit, "pointerdown", [160, 120]);
+  k.release([350, 100]); // too fast for a drop
+  trayPointer(k.spoonHit, "pointerdown", [350, 231]);
+  k.cancel();
+  assert.deepEqual(sounds.slice(4), ["drop", "drop", "pickup", "pickup"]);
+});
+
+test("taking a fresh spoon from the closet and cancelling leaves its former tray place free", () => {
+  const k = kitchen(undefined, true);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([160, 135]);
+  trayPointer(k.spoonHit, "pointerup", [160, 135], 30);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.press([425, 40]);
+  k.cancel();
+  assert.equal(k.spoon.getAttribute("display"), "none");
+  k.pressJar([160, 140]);
+  k.releaseJar([160, 140]);
+  assert.equal(k.jar.dataset.chairSlot, "0");
+});
+
 test("the spoon dips into the food on the floor, takes its portions and loses a full spoonful", () => {
   const k = kitchen();
   // The hand sets the jar down: its resting frame stands on the floor at (100, 221)-(120, 251).

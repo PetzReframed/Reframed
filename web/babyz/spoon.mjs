@@ -118,6 +118,12 @@ export function bindSpoon(doc, clock = globalThis) {
     spoon.dataset.hand = at.join(",");
     place(holdTranslation(at, holdBall));
   }
+  // The Spoon forwards to AlpoSprite's foley. SetFood gives it the food's flavor and ClearFood restores
+  // flavor 13 (VA 0x63e20b-0x63e239). Every food the Kitchen offers takes the same default sound.
+  function sound(action) {
+    spoon.dispatchEvent(new CustomEvent("babyz-spoon-sound", {bubbles: true, detail: spoon.dataset.food ? "food" : action}));
+  }
+  spoon.addEventListener("babyz-chair-tap", () => sound("drop"));
   function grab(event, point) {
     pointer = event.pointerId;
     scene.dataset.heldToy = spoon.id;
@@ -128,6 +134,7 @@ export function bindSpoon(doc, clock = globalThis) {
     handTick = -1;
     sample(event, point);
     place(holdTranslation(point, holdBall));
+    sound("pickup");
     clock.clearTimeout(timer);
     timer = clock.setTimeout(update, 30);
   }
@@ -160,6 +167,7 @@ export function bindSpoon(doc, clock = globalThis) {
                                            Math.trunc((2 * y + rect[1] + rect[3]) / 2)], scene};
     const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true, detail});
     const slow = prior && Math.hypot(at[0] - prior[0], at[1] - prior[1]) < 30;
+    if (slow) sound("drop");
     if (slow && scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
     if (ask.defaultPrevented) {
       spoon.setAttribute("display", "none");
@@ -194,6 +202,7 @@ export function bindSpoon(doc, clock = globalThis) {
     // The closet makes a new, empty Spoon in the hand (the module's InitToyExtraCode calls ClearFood, Spoon module
     // RVA 0x1149). The page's one Spoon comes from wherever it lay.
     if (event.detail.toy !== "spoon" || pointer !== null) return;
+    delete spoon.dataset.chairSlot;
     spoon.dataset.food = "";
     bitten = false;
     pose();

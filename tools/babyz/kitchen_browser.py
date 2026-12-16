@@ -118,7 +118,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # The care line starts from the saved baby's fields when the page is prepared with one.
     scene = f'<div class="scene" data-room="Kitchen"{feeding}>{content}</div>'
     below = care_output(save) if feeding else ""
-    scripts = (f'{feeding_scripts(game_dir, language) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
+    scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, language) if closet else ""}')
     if house is not None:
         house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, below=below, data=toy_data,

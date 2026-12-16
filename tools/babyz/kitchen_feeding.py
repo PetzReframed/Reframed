@@ -25,6 +25,9 @@ BOTTLE_FLAVOR, BOTTLE_MEDICINE = 5, -1
 BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 7)}
 # The high chair's SetUsed plays foley type 5, slot 7 + (rand() >> 2) % 6 (VA 0x62c38a, 0x62c244-0x62c26d).
 CHAIR_SOUNDS = {"tray": range(7, 13)}
+# The Spoon forwards to AlpoSprite::PlayFoleySound. Empty, it has flavor 13. With any of the Kitchen foods
+# it takes the default case for flavor 0 or 2 (VA 0x643bf0, 0x643c27, 0x643d2c, 0x643d67).
+SPOON_SOUNDS = {"pickup": range(39, 42), "drop": range(23, 26), "food": range(26, 28)}
 # Without a save the page starts from the 50 that XBrain::XBrain gives a brain value (VA 0x492f1b) and the zero meal
 # time that InitNewBabySprite stores.
 FRESH_CARE = (50, 50, 0)
@@ -123,21 +126,27 @@ def care_output(save: bytes | None = None) -> str:
             f'data-last-meal-time="{meal}"></output>')
 
 
-def feeding_scripts(game_dir: Path, language: str) -> str:
-    """The chair and bottle sounds, their listeners and the bottle, spoon and meal modules. They follow the page's
+def feeding_scripts(game_dir: Path, language: str, *, spoon=False) -> str:
+    """The chair, bottle and spoon sounds and the feeding modules. They follow the page's
     script, whose playFoley they use. The feeding's script sounds play through the pose view's listener
     (pose_preview.py SCRIPT_SOUND_LISTENER)."""
     milk = PeFile(game_dir / "Resource/Toyz/Milk Bottle.toy")
     sounds = sound_bank(milk, milk, language, "SOUNDS_MILK_X1", BOTTLE_SOUNDS)
     chair = PeFile(game_dir / "Resource/Toyz/High Chair.toy")
     tray = sound_bank(chair, chair, language, "SOUNDS_HIGHCHAIR_X1", CHAIR_SOUNDS)
+    waves = game_dir / "Resource/BabyzSnd.dll"
+    spoon_sounds = (sound_bank(PeFile(game_dir / "Resource/BabyzRez.dll"), PeFile(waves), language, "SOUNDS_GLOBAL",
+                               SPOON_SOUNDS) if spoon and waves.is_file() else {})
     modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
                       for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script type="application/json" id="chair-audio">{json.dumps(tray)}</script>
+<script type="application/json" id="spoon-audio">{json.dumps(spoon_sounds)}</script>
 <script>
 const bottleSounds = JSON.parse(document.getElementById("bottle-audio").textContent);
 const chairSounds = JSON.parse(document.getElementById("chair-audio").textContent);
+const spoonSounds = JSON.parse(document.getElementById("spoon-audio").textContent);
+document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));
 document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
