@@ -3048,6 +3048,33 @@ median / p95, 96 of 421 updates over 50 ms, 420 of 420 frames presented,
 at 2,119 MiB with 4,307 MiB free at the lowest point. Even the control
 missed its target, so this run cannot isolate the change in filter cost.
 
+A second run with the same household measured 19.63 TPS and FPS with
+two pets, 41.7 / 58.6 ms, 53 of 420 updates over 50 ms, 420 of 420 frames
+presented, 60.7 MB of native heap and 1,364 MB of Edge private memory.
+CPU load was 68% before and 42% after. Ten pets ran at 13.09 TPS and
+13.06 FPS, 70.4 / 109.6 ms, 405 of 421 over 50 ms, 419 of 420 presented,
+75.5 MB of native heap and 1,878 MB of Edge private memory. CPU load was
+65% before and 60% after. Both recorded zero skips. The job peaked at
+2,211 MiB with 5,777 MiB free at the lowest point.
+
+#### Reading gravity during physics
+
+The [option reader](../../../web/petz/browser-option-platform.js) converts
+a string name to uppercase once per query. Physics reads gravity for moving
+actors. Previously a missing setting repeated the conversion for every row.
+The [live storage checks](../../../tests/petz/browser-option-platform-cache.test.mjs)
+cover duplicate names, changes through an open key and the order of calls
+for non-string names.
+
+Two alternating comparisons in opposite orders used 14 batches of 3,500
+native reads after four warm-ups. In a 52-row record the upper median for
+a missing setting fell from 35.80 to 29.54 ms and from 43.26 to 30.66 ms.
+For a match on row 42 it fell from 34.41 to 26.76 ms and from 35.48 to
+26.58 ms. A match on the first of eight rows showed no consistent change.
+The checks verified destination bytes, hit count, two storage reads per
+lookup and no outstanding handles. These timings isolate the lookup and
+do not establish a change in room throughput.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
