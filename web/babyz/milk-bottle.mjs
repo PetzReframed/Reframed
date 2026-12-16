@@ -5,15 +5,11 @@ import {pictureMarkup} from "./live-models.mjs";
 // (Sprite_Milk::GetHoldPoint, Babyz.exe VA 0x6a0001), as AlpoSprite::RunUpdateGrabbed moves a held sprite's hold
 // point to the hand (0x6412c4-0x64130f). While held, data-hand gives the hand in room pixels for the baby's suckle
 // tests. babyz-suckle-start hides ball 3 and babyz-suckle-end shows it again (0x58adf2-0x58ae1c, 0x58b20c-0x58b23c).
+// A bottle that the hand lets go in the room falls, rebounds and rolls by the default physics of the movable toys,
+// which it asks for with babyz-toy-motion (web/babyz/intercom.mjs bindToyMotion,
+// babyz/kitchen.md#the-fall-of-the-kitchens-toys).
 export function holdTranslation(hand, holdBall) {
   return [hand[0] - holdBall[0], hand[1] - holdBall[1]];
-}
-
-export function restingTranslation(translation, rect, floor) {
-  // The page sets a bottle released above the floor down with its bottom on the floor, as AlpoSprite's default
-  // physics leaves a toy that reaches the horizon (0x6475ca-0x647653). The fall itself is not drawn.
-  const bottom = translation[1] + rect[3];
-  return bottom > floor ? translation : [translation[0], floor + 1 - rect[3]];
 }
 
 function bottleFrame(model, {roll, preRoll, preTilt, distance}, inMouth, previous) {
@@ -30,7 +26,7 @@ function bottleFrame(model, {roll, preRoll, preTilt, distance}, inMouth, previou
           hold: points[0].slice(0, 2), nipple: points[3].slice(0, 2), rect: bounds};
 }
 
-export function bindMilkBottle(doc) {
+export function bindMilkBottle(doc, clock = globalThis) {
   const first = doc.getElementById("milk-bottle");
   if (!first) return;
   const svg = first.ownerSVGElement;
@@ -41,9 +37,11 @@ export function bindMilkBottle(doc) {
   const rect = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
   rect[2] += rect[0];
   rect[3] += rect[1];
-  const surface = scene.querySelector("[data-room-floors]")?.dataset;
-  const floors = surface?.roomFloors?.split(",").map(Number);
-  const cell = Number(surface?.floorCell);
+  // Each bottle's bounce and its motion, if any. A new bottle draws its bounce as 75 + (rand() >> 2) % 11 (Milk Bottle
+  // RVA 0x1221-0x1238).
+  const bodies = new WeakMap();
+  const newBody = () => ({motion: null,
+                          elasticity: 75 + (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 11});
   // Only the hand needs a live drawing. Keep one outside the model copied for the closet and refrigerator.
   const live = doc.getElementById("bottle-live");
   const drawing = live && JSON.parse(live.dataset.model);
@@ -81,17 +79,31 @@ export function bindMilkBottle(doc) {
     // The hand's distance still ends state 46, even when ball 3 moves with the baby.
     if (!inMouth) place(holdTranslation(at, frame?.hold ?? holdBall));
   }
-  function floorUnder([x]) {
-    // The highest horizon from the left through the right column of the rectangle, as for the Nursery's toys.
-    const column = value => Math.max(0, Math.min(floors.length - 1, Math.floor(value / cell)));
-    return Math.max(...floors.slice(column(x + rect[0]), column(x + rect[2]) + 1));
-  }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
   function dropped(remove) {
     dropSound(toy);
     if (remove) toy.remove();
     scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
+  }
+  // AlpoSprite::DoDefaultPhysics moves a bottle that nothing holds (Milk Bottle module, slots +0x398 to +0x3a0). The
+  // bottle shows its resting pose while it moves: the page does not draw the spin of a tossed bottle
+  // (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Each floor contact plays foley type 4, which the module's own
+  // foley answers with the recordings of a slow drop (RVA 0x1270-0x1317). The Kitchen keeps the place again when the
+  // motion ends.
+  function fall(bottle, dx, dy) {
+    const body = bodies.get(bottle), [left, top, right, bottom] = rect, {width, height} = svg.viewBox.baseVal;
+    const request = {
+      toy: bottle, scene, width, height, dx, dy, elasticity: body.elasticity,
+      bounds: () => ({left, top, right, bottom}),
+      contact: () => bottle.dispatchEvent(new Event("babyz-milk-bottle-contact", {bubbles: true})),
+      rest() {
+        body.motion = null;
+        scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
+      },
+    };
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
+    body.motion = request.stop ? request : null;
   }
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
@@ -112,15 +124,22 @@ export function bindMilkBottle(doc) {
     delete scene.dataset.heldToy;
     delete toy.dataset.held;
     delete toy.dataset.hand;
+    const body = bodies.get(toy);
     if (cancel && from === null) {
-      if (previous) place(previous);
-      else toy.remove();
+      if (previous) {
+        // The bottle is back where the hand took it, and a motion that the grab held goes on.
+        place(previous);
+        body.motion?.resume();
+      } else toy.remove();
       return;
     }
+    body.motion = null;
     // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
     const {width, height} = svg.viewBox.baseVal;
     delete toy.dataset.chairSlot;
-    const slow = prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30;
+    // RunClicks takes the hand's move since the previous update as the bottle's velocity (VA 0x640873).
+    const [dx, dy] = prior ? [lastHand[0] - prior[0], lastHand[1] - prior[1]] : [0, 0];
+    const slow = prior && Math.hypot(dx, dy) < 30;
     if (slow || from !== null) {
       // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
       const shelf = new CustomEvent("babyz-fridge-bottle-drop", {cancelable: true,
@@ -144,15 +163,21 @@ export function bindMilkBottle(doc) {
         scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true, detail: {toy, point, rect}}));
       }
     }
-    if (toy.dataset.chairSlot === undefined) {
-      const clipped = [Math.max(-rect[0], Math.min(width - rect[2], x)),
-                       Math.max(-rect[1], Math.min(height - rect[3], y))];
-      place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
+    if (toy.dataset.chairSlot !== undefined) {
+      dropped(false);
+      return;
     }
-    dropped(false);
+    place([Math.max(-rect[0], Math.min(width - rect[2], x)), Math.max(-rect[1], Math.min(height - rect[3], y))]);
+    // AlpoSprite::RunClicksDropped plays the drop for a bottle let go slower than 30 and none for a thrown one
+    // (VA 0x641230-0x64124f). The bottle then falls from where the hand let it go.
+    if (slow) dropSound(toy);
+    scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
+    fall(toy, dx, dy);
   }
   function grab(bottle, event, fresh, slot = null) {
     toy = bottle;
+    // The hand stops a bottle that moves.
+    bodies.get(toy).motion?.stop();
     if (live) {
       live.setAttribute("display", "none");
       toy.append(live);
@@ -170,6 +195,7 @@ export function bindMilkBottle(doc) {
   }
   function bind(bottle) {
     const hit = bottle.querySelector("rect");
+    bodies.set(bottle, newBody());
     bottle.addEventListener("babyz-chair-tap", () => dropSound(bottle));
     hit.addEventListener("pointerdown", event => {
       if (pointer !== null || scene.dataset.heldToy || scene.querySelector('[data-held="true"]') ||

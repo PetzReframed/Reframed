@@ -23,12 +23,6 @@ export function dipResult(full, taken, capacity) {
   return taken < capacity ? "portion" : null;
 }
 
-export function restingTranslation(translation, rect, floor) {
-  // The page sets a spoon released above the floor down with its bottom on the floor, as for the Milk Bottle.
-  const bottom = translation[1] + rect[3];
-  return bottom > floor ? translation : [translation[0], floor + 1 - rect[3]];
-}
-
 // RunUpdate dips when the shell counter is at least 28 past the last dip (VA 0x63c857-0x63c873).
 export const DIP_UPDATES = 28;
 
@@ -118,9 +112,9 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   const rect = pair("drawRect");
   const resting = live && Object.fromEntries(["holdBall", "mouthBall", "dipBall", "drawRect"]
     .map(key => [key, spoon.dataset[key]]));
-  const surface = scene.querySelector("[data-room-floors]")?.dataset;
-  const floors = surface?.roomFloors?.split(",").map(Number);
-  const cell = Number(surface?.floorCell);
+  // A new Spoon draws its bounce as 75 + (rand() >> 2) % 11 (Spoon RVA 0x122b-0x1242).
+  const elasticity = 75 + (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 11;
+  let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
   let aim = null, drawn = null, mouth = null, pointTransform;
@@ -233,6 +227,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   }
   spoon.addEventListener("babyz-chair-tap", () => sound("drop"));
   function grab(event, point) {
+    // The hand stops a Spoon that moves.
+    motion?.stop();
     if (live) spoon.append(live);
     pointer = event.pointerId;
     scene.dataset.heldToy = spoon.id;
@@ -246,10 +242,23 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     sound("pickup");
     if (timer === null) timer = clock.setTimeout(update, 30);
   }
-  function floorUnder([x]) {
-    // The highest horizon from the left through the right column of the rectangle, as for the Milk Bottle.
-    const column = value => Math.max(0, Math.min(floors.length - 1, Math.floor(value / cell)));
-    return Math.max(...floors.slice(column(x + rect[0]), column(x + rect[2]) + 1));
+  // AlpoSprite::DoDefaultPhysics moves a Spoon that nothing holds (Spoon module, slots +0x398 to +0x3a0), which the
+  // movable toys' module runs for a babyz-toy-motion event (web/babyz/intercom.mjs bindToyMotion,
+  // babyz/kitchen.md#the-fall-of-the-kitchens-toys). The Spoon shows its resting pose while it moves: the page does not
+  // draw the turns of a toss or of a rest. Each floor contact plays foley type 4, the recordings of a slow drop (Spoon
+  // RVA 0x1270-0x12c6, VA 0x643cca, 0x643e18). The Kitchen keeps the place again when the motion ends.
+  function fall(dx, dy) {
+    const [left, top, right, bottom] = rect, {width, height} = svg.viewBox.baseVal;
+    const request = {
+      toy: spoon, scene, width, height, dx, dy, elasticity, bounds: () => ({left, top, right, bottom}),
+      contact: () => sound("drop"),
+      rest() {
+        motion = null;
+        scene.dispatchEvent(new Event("babyz-spoon-placed"));
+      },
+    };
+    doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
+    motion = request.stop ? request : null;
   }
   function putAway() {
     clock.clearTimeout(timer);
@@ -280,11 +289,15 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       pose();
     }
     if (cancel) {
-      // A cancelled hold puts the spoon back where it was taken: on the floor, or into the closet.
-      if (previous) place(previous);
-      else putAway();
+      // A cancelled hold puts the spoon back where it was taken: in the room, where a motion that the grab held goes
+      // on, or into the closet.
+      if (previous) {
+        place(previous);
+        motion?.resume();
+      } else putAway();
       return;
     }
+    motion = null;
     delete spoon.dataset.chairSlot;
     // A gentle release over the open food closet puts the spoon back (closet.mjs): AlpoSprite::RunClicks takes the
     // hand's move since the previous update below 30 (VA 0x640903-0x640914).
@@ -303,11 +316,12 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
       scene.dispatchEvent(drop);
       if (drop.defaultPrevented) return;
     }
-    // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996).
+    // ClipToPlaypen keeps the rectangle inside the room (0x6428a6-0x642996). The Spoon then falls from there with the
+    // hand's move since the previous update as its velocity (RunClicks, VA 0x640873).
     const {width, height} = svg.viewBox.baseVal;
     const [rx, ry] = translationOf(spoon);
-    const clipped = [Math.max(-rect[0], Math.min(width - rect[2], rx)), Math.max(-rect[1], Math.min(height - rect[3], ry))];
-    place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
+    place([Math.max(-rect[0], Math.min(width - rect[2], rx)), Math.max(-rect[1], Math.min(height - rect[3], ry))]);
+    fall(prior ? at[0] - prior[0] : 0, prior ? at[1] - prior[1] : 0);
   }
   hit.addEventListener("pointerdown", event => {
     // One hand: the spoon cannot be taken while the baby or another toy is held.

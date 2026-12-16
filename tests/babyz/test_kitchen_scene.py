@@ -87,8 +87,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.toys.mkdir(parents=True)
         (self.root / "Resource/Area").mkdir()
 
-    def write_toys(self):
-        # A decoy frame comes first, so each toy has to pick its named frame.
+    def write_toys(self, library=None):
+        # A decoy frame comes first, so each toy has to pick its named frame. `library` adds entries to BabyzRez.dll.
         module(self.toys / "Cracker Box.toy",
                {"CRACKER_BOX_X1": (("DroppedA", (0, 0, 4, 4), 20), ("RestingA", (0, 0, 10, 6), 21))})
         module(self.toys / "Yellow Flowers Plant.toy", {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22),)})
@@ -101,7 +101,7 @@ class KitchenSceneTests(unittest.TestCase):
             "HIGHCHAIR_TRAY_X1": (("Banging", (12, 5, 28, 9), 52), *(("", (10, 3, 30, 11), 52),) * 10,
                                     ("RestingA", (12, 5, 28, 9), 53))})
         # The Milk Bottle's model comes from BabyzRez.dll. Its module only has to exist. The Pink Rag Doll's does not.
-        entries = {("LNZ", "MILK"): MILK}
+        entries = {("LNZ", "MILK"): MILK, **(library or {})}
         entries["BHD", "MILK"], entries["BDT", "MILK0"] = single_pose(
             (4, 6, 3, 2), ((0, 0, 0), (-10, 0, 0), (8, 0, -2), (4, 0, -2)))
         (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(entries)[0])
@@ -312,6 +312,9 @@ class KitchenSceneTests(unittest.TestCase):
                          {"pickup": [0, 1, 2], "drop": [3, 4, 5], "popout": [6]})
         self.assertEqual(len(sounds["clips"]), 7)
         self.assertIn('document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));', html)
+        # A floor contact of the falling bottle plays the recordings of its drop.
+        self.assertIn('document.addEventListener("babyz-milk-bottle-contact", () => playFoley(bottleSounds, "drop"));',
+                      html)
         # The feeding's script sounds play through the pose view's one listener (pose_preview.py), which this pose
         # view leaves out: the feeding adds none of its own, so the Kitchen and the house page play each sound once.
         self.assertNotIn('document.addEventListener("babyz-script-sound"', html)
@@ -349,7 +352,10 @@ class KitchenSceneTests(unittest.TestCase):
             **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(13)}})[0])
 
     def test_page_shows_the_fridge_contents_and_the_food_the_hand_takes_out(self):
-        self.write_toys()
+        rows = ["Sounds root path=.", *(f"g{slot}.wav" for slot in range(28))]
+        self.write_toys({("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", f"G{slot}"): pcm_clip(bytes([slot, 8])) for slot in (26, 27)})[0])
         self.write_jar()
         # The refrigerator's list repeats its third opening sound, as the installed list does.
         rows = ["Sounds root path=.", *(f"f{slot}.wav" for slot in (0, 1, 2, 2, 4, 5, 6, 7, 8))]
@@ -427,6 +433,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
                          ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], [10, 11, 12], 13))
         self.assertEqual(list(sounds["foods"]), ["banana-food-jar"])
+        # Every food's floor contact plays slot 26 or 27 of the global list, and this Kitchen, which carries none of the
+        # movable toys, holds their module for the fall (babyz/kitchen.md#the-fall-of-the-kitchens-toys).
+        self.assertEqual((sounds["contact"]["contact"], len(sounds["contact"]["clips"])), ([0, 1], 2))
+        self.assertIn('document.addEventListener("babyz-fridge-food-contact", () => playFoley(fridgeSounds.contact, '
+                      '"contact"));', html)
+        self.assertEqual(html.count("bindMovableToys(document)"), 1)
         self.assertIn("bindKitchenFridge(document)", html)
         self.assertIn('document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, '
                       'event.detail.open ? "open" : "close"));', html)

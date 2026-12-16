@@ -199,6 +199,264 @@ export function onWall([left, top, right, bottom], walls) {
   return covered >= (right - left) * (bottom - top);
 }
 
+// A room's floor, which the preparer writes on one element of the room's scene from the room's surface map: the horizon
+// under each column, the rows of materials and the size of a cell (babyz/nursery.md#first-entry-toy-placement).
+function roomFloor(scene) {
+  const surface = scene.querySelector("[data-room-floors]")?.dataset;
+  return {horizons: surface?.roomFloors?.split(",").map(Number), materials: surface?.roomMaterials?.split(","),
+          cell: Number(surface?.floorCell)};
+}
+
+function materialAt(materials, cell, x, y) {
+  const row = materials[Math.min(materials.length - 1, Math.max(0, Math.floor(y / cell)))];
+  return row[Math.min(row.length - 1, Math.max(0, Math.floor(x / cell)))];
+}
+
+// AlpoSprite::DoDefaultPhysics for a toy that nothing holds (VA 0x644b0c, babyz/nursery.md#first-entry-toy-placement,
+// babyz/toys.md#the-hand-and-a-toy): the flight, the rebound, the landing roll, the floor travel and the playpen
+// clipping, one update every 30 ms, from the place `origin` with the velocity (dx, dy) of the hand's last move or of a
+// push. `body` is the toy as the motion needs it:
+// - toy and scene, the toy's element and the scene of its room, and width and height, the room's size,
+// - horizons, materials and cell, the room's floor (roomFloor),
+// - elasticity, the bounce adjective, and friction(), the friction adjective in each update of the floor travel,
+// - bounds(), the rectangle of the frame the toy shows about its place, as {left, top, right, bottom},
+// - position(), its place, or nothing while it has none, drawRect(), its drawn rectangle in the room, and
+//   place([x, y]), which moves it,
+// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, and next(update), which runs
+//   `update` at the next update,
+// - stacker(), a block's rules, if any, roll(vx, vy), a ball's frames, moved(speed) and bounced(), which tell a 3D toy
+//   its speed after an update and that it met the floor. A body may leave these four out.
+// A toy that the motion does not move keeps its place: no update is to come and rest() is not called.
+export function startMotion(body, origin, dx, dy) {
+  const {toy, scene, horizons, materials, cell, width, height} = body;
+  if (!horizons?.length || !(cell > 0)) return;
+  const rebound = Math.max(0, body.elasticity) / 100;
+  const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
+  const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
+  const stacker = () => body.stacker?.();
+  function horizon(x, {left, right}) {
+    const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
+    const floor = Math.max(...horizons.slice(column(x + left), column(x + right) + 1));
+    // The ground under a block that falls from a structure lies no higher than the structure's floor line.
+    return Math.min(height - 4, (stacker()?.horizon(floor) ?? floor) + floorOffset);
+  }
+  // A toy that moves out of the hand tells the room's block structures, which a moving sprite knocks apart
+  // (Sprite_Block_X1::RunUpdate, VA 0x6168d0, web/babyz/blocks.mjs).
+  function bump(rolling) {
+    if (!scene.querySelector?.("[data-block-structure]")) return;
+    scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {toy, rect: body.drawRect(), vx, vy, rolling}}));
+  }
+  let [x, y] = origin;
+  const scale = Math.min(1, 200 / Math.hypot(dx, dy));
+  let vx = dx * scale;
+  let vy = dy * scale;
+  function startRoll(immediate) {
+    let remainderX = 0, remainderY = 0;
+    function roll() {
+      const drag = ((100 - body.friction()) | 0) / 100;
+      const rect = body.bounds();
+      const {left, top, right, bottom} = rect;
+      const kept = body.position();
+      if (kept) [x, y] = kept;
+      const floorDistance = y + top - horizon(x, rect);
+      if (floorDistance < 0 && vy < 0) vy = -vy;
+      if (floorDistance > 0 && vy < 0) {
+        let angle = Math.atan2(vy, vx);
+        if (angle > -Math.PI + 0.15 && angle < -0.15) {
+          const speed = Math.hypot(vx, vy);
+          const turn = (Math.abs(vy) / 700 + 13 / (floorDistance + 10)) * Math.sin(-angle);
+          angle += angle < -Math.PI / 2 ? -turn : turn;
+          vx = Math.cos(angle) * speed;
+          vy = Math.sin(angle) * speed;
+        }
+      }
+      remainderX += vx - Math.trunc(vx);
+      remainderY += vy - Math.trunc(vy);
+      const carryX = Math.trunc(remainderX), carryY = Math.trunc(remainderY);
+      remainderX -= carryX;
+      remainderY -= carryY;
+      const nextX = x + Math.trunc(vx) + carryX, nextY = y + Math.trunc(vy) + carryY;
+      x = Math.max(-left, Math.min(width - right, nextX));
+      y = Math.max(-top, Math.min(height - bottom, nextY));
+      body.place([x, y]);
+      if (Math.hypot(vx, vy) < 1) {
+        body.roll?.(0, 0);
+        stacker()?.landed();
+        body.rest();
+        return;
+      }
+      bump(true);
+      vx *= drag;
+      vy *= drag;
+      // A block that rolls slower than 7.5 stops on the first face it shows (Sprite_Block_X1::RunUpdate).
+      if (stacker()?.settle(Math.hypot(vx, vy))) vx = vy = 0;
+      body.moved?.(Math.hypot(vx, vy));
+      body.roll?.(vx, vy);
+      body.next(roll);
+    }
+    if (immediate) roll();
+    else body.next(roll);
+  }
+  let screenX = x, screenY = y, depth = 0, depthStep = 1, tossed = false;
+  const initialRect = body.bounds();
+  const {bottom} = initialRect;
+  const roomCenterX = Math.trunc(width / 2);
+  const initialFloor = horizon(x, initialRect);
+  if (y + bottom >= initialFloor) {
+    if (!materials) return;
+    if (dy >= 0) {
+      if (dx || dy) startRoll(false);
+      return;
+    }
+    vx *= 0.4;
+    if (Math.hypot(vx, vy) < 2) {
+      startRoll(false);
+      return;
+    }
+    depth = Math.trunc((y + bottom - initialFloor) / 2.7);
+    depthStep = -1;
+    // A toy tossed from the ground knocks no block until it lands (state 3, Sprite_Block_X1::RunUpdate).
+    tossed = true;
+    const ratio = depth * 2.7 / 450;
+    const frameCenterX = Math.trunc((initialRect.left + initialRect.right) / 2);
+    x = Math.trunc((x + frameCenterX + roomCenterX * ratio) / (1 + ratio)) - frameCenterX;
+    y -= Math.trunc(depth * 2.7);
+  }
+  let contactSound = false;
+  function screenCenter(x, y, rect) {
+    return [Math.trunc(x + (rect.left + rect.right) / 2), Math.trunc(y + (rect.top + rect.bottom) / 2)];
+  }
+  const history = Array(5).fill(screenCenter(screenX, screenY, initialRect));
+  function step() {
+    if (contactSound) body.contact();
+    const rect = body.bounds();
+    const {left, top, right, bottom} = rect;
+    // A filmstrip change can clip the displayed rectangle between physics ticks.
+    const kept = body.position();
+    if (kept) [screenX, screenY] = kept;
+    const frameCenterX = Math.trunc((left + right) / 2);
+    const floor = horizon(screenX, rect);
+    depth += depthStep;
+    if (depth < 0) {
+      depth = 0;
+      depthStep = 1;
+    }
+    contactSound = materials && y + bottom >= floor && vy >= 0;
+    // AlpoSprite::DoDefaultPhysics marks a toy that bounces, and nothing clears the mark (VA 0x647140, 0x647bf8).
+    // The page marks it when the toy meets the floor.
+    if (contactSound) body.bounced?.();
+    if (contactSound && vy < 15) {
+      x = screenX;
+      y = screenY;
+      const [cx, cy] = screenCenter(x, y, rect);
+      [vx, vy] = landingRollVelocity(cx, cy, history, Math.hypot(vx, vy));
+      body.contact();
+      startRoll(true);
+      return;
+    }
+    if (contactSound) {
+      // AlpoSprite::DoDefaultPhysics lets a block set its own velocity at a bounce (FixBounce, slot +0x2ac,
+      // VA 0x644b0c, 0x619efe).
+      if (stacker()) [vx, vy] = stacker().bounce();
+      const [cx, cy] = screenCenter(screenX, screenY, rect);
+      const material = materialAt(materials, cell, cx, cy);
+      const surfaceFactor = ["1", "2", "5"].includes(material) ? 0.5 : 1;
+      vy = (-vy * 0.97 + gravity) * rebound * surfaceFactor;
+    } else {
+      vy = vy * 0.97 + gravity;
+    }
+    if ((x + right > width + 100 && vx > 0) || (x + left < -100 && vx < 0)) vx = -vx;
+    body.moved?.(Math.hypot(vx, vy));
+    const nextX = x + Math.trunc(vx), nextY = y + Math.trunc(vy);
+    x = nextX;
+    y = nextY + bottom >= floor ? floor + 1 - bottom : nextY;
+    const shiftX = Math.trunc(depth * (x + frameCenterX - roomCenterX) / 450);
+    const projectedX = x + Math.trunc(shiftX * 2.7), projectedY = y + Math.trunc(depth * 2.7);
+    screenX = Math.max(-left, Math.min(width - right, projectedX));
+    screenY = Math.max(-top, Math.min(height - bottom, projectedY));
+    body.place([screenX, screenY]);
+    if (!tossed) bump(false);
+    if (contactSound) {
+      history.pop();
+      history.unshift(screenCenter(screenX, screenY, rect));
+    }
+    // ClipToPlaypen confines the drawn rectangle without cancelling the airborne update.
+    if (materials || nextY + bottom < floor) {
+      body.roll?.(vx, vy);
+      body.next(step);
+    } else {
+      body.roll?.(0, 0);
+      stacker()?.landed();
+      body.rest();
+      if (contactSound) body.next(() => body.contact());
+    }
+  }
+  body.next(step);
+}
+
+// The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
+// physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
+// event on the document, whose detail gives
+// - toy, which lies where the motion starts, scene, width and height, as startMotion's body does,
+// - dx and dy, the hand's last move,
+// - elasticity, and friction() for a toy that keeps one friction. The bottle and the Spoon are 3D toys, whose friction
+//   this listener sets as they move,
+// - bounds(), contact() and rest(), as the body does.
+// When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
+// which lets a held motion go on. Without them the toy stays where it is.
+export function bindToyMotion(doc, clock = globalThis) {
+  // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
+  const moving = new Set(), bouncedToys = new WeakSet();
+  doc.addEventListener("babyz-toy-motion", ({detail}) => {
+    const {toy, scene, dx, dy} = detail;
+    let timer = null, waiting = null;
+    function run() {
+      clock.clearTimeout(timer);
+      moving.delete(run);
+      const update = waiting;
+      waiting = null;
+      update();
+    }
+    function next(update) {
+      waiting = update;
+      moving.add(run);
+      timer = clock.setTimeout(run, 30);
+    }
+    const position = () => /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
+    // ToySprite3D::RunClicksDropped rests a toy let go at a speed of 30 or less and tosses a faster one (VA
+    // 0x67b00a-0x67b02c). After the physics of each update ToySprite3D::RunUpdate rests a tossed toy that has slowed to
+    // 30 and tosses a faster one that has bounced (VA 0x67ac1e-0x67ac8c). Rest sets friction 40 and Toss friction 3 (VA
+    // 0x67d3bf, 0x67d344), as for the Rattle.
+    let friction = Math.hypot(dx, dy) <= 30 ? 40 : 3;
+    const tossed = {
+      friction: () => friction,
+      bounced: () => bouncedToys.add(toy),
+      moved(speed) {
+        if (speed <= 30) friction = 40;
+        else if (bouncedToys.has(toy)) friction = 3;
+      },
+    };
+    startMotion({
+      ...tossed, ...detail, ...roomFloor(scene), position, next,
+      place: ([x, y]) => toy.setAttribute("transform", `translate(${x} ${y})`),
+      drawRect() {
+        const [x, y] = position(), {left, top, right, bottom} = detail.bounds();
+        return [x + left, y + top, x + right, y + bottom];
+      },
+    }, position(), dx, dy);
+    if (!waiting) return;
+    detail.stop = () => {
+      clock.clearTimeout(timer);
+      moving.delete(run);
+    };
+    detail.resume = () => next(waiting);
+  });
+  // A page that closes runs each motion to its end at once, so the Kitchen keeps the place where the toy comes to rest.
+  clock.addEventListener?.("pagehide", () => {
+    for (const run of [...moving]) while (moving.has(run)) run();
+  });
+}
+
 export function bindNurseryToy(toy, clock = globalThis) {
   if (!toy) return;
   const svg = toy.ownerSVGElement;
@@ -358,10 +616,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const mounted = pictureFrame || cuckoo ? frames("MountedA") : [];
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
-  const surface = scene.querySelector("[data-room-floors]")?.dataset;
-  const horizons = surface?.roomFloors?.split(",").map(Number);
-  const materials = surface?.roomMaterials?.split(",");
-  const cell = Number(surface?.floorCell);
+  const {horizons, materials, cell} = roomFloor(scene);
   // Each room keeps its own toys, the Nursery's when the toy names no other room (babyz/toys.md#saved-effects).
   const [room, entry] = toyEntry(toy);
   const storageKey = "babyz:" + room + ":toy:" + entry;
@@ -506,9 +761,6 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // ToySprite3D::Toss and Rest change the Rattle's friction while it moves (babyz/toys.md#the-rattle). The page keeps
   // the friction it rests with.
   let {friction} = physics;
-  const rebound = Math.max(0, elasticity) / 100;
-  const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
-  const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
   let previousSlot;
   const pending = new Map();
@@ -634,10 +886,6 @@ export function bindNurseryToy(toy, clock = globalThis) {
     beachClass = beachSpeedClass(pace);
     beachKept = beachQuarter(dx, dy);
   }
-  function materialAt(x, y) {
-    const row = materials[Math.min(materials.length - 1, Math.max(0, Math.floor(y / cell)))];
-    return row[Math.min(row.length - 1, Math.max(0, Math.floor(x / cell)))];
-  }
   // A ball's foley plays the contact of the ground under its draw point before its own sound for a slow drop and a
   // contact, foley types 1 and 4 (Rubber Star and Duo Ball RVA 0x1326-0x1366, Beach Ball RVA 0x16b7-0x16eb,
   // XSprite::GetDrawPoint VA 0x42c6e0). Both releases and the motion place the toy at lastFreePosition before they
@@ -648,7 +896,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function groundContact(type = 1) {
     if (!(ball || can || seedBox || machine || (seed && type === 1)) || !materials || !lastFreePosition) return;
     const [x, y] = lastFreePosition, {left, top, right, bottom} = frameBounds(current);
-    const material = materialAt(Math.trunc((2 * x + left + right) / 2), Math.trunc((2 * y + top + bottom) / 2));
+    const material = materialAt(materials, cell, Math.trunc((2 * x + left + right) / 2),
+                                Math.trunc((2 * y + top + bottom) / 2));
     const sound = surfaceContact(parseInt(material, 16));
     if (sound) toy.dispatchEvent(new Event("babyz-surface-" + sound, {bubbles: true}));
   }
@@ -689,173 +938,31 @@ export function bindNurseryToy(toy, clock = globalThis) {
       positionDirty = true;
     }
   }
+  // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
+  const motionBody = {
+    toy, scene, horizons, materials, cell, width, height, elasticity, drawRect, place,
+    friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
+    position: () => lastFreePosition, rest: savePosition, next: update => nextTick("motion", update),
+    roll: ball ? rollFrame : undefined,
+    moved(pace) {
+      speed = pace;
+    },
+    bounced() {
+      bounced = true;
+    },
+    contact() {
+      groundContact(4);
+      toy.dispatchEvent(new Event("babyz-" + kind + "-contact", {bubbles: true}));
+    },
+  };
   function startToyMotion(origin, dx, dy) {
     // The Red Toy Car's own DoPhysics runs the default physics only for a car that GetDropped calls dropped, which
     // needs a field that nothing in Babyz sets, so a car keeps the place where the hand let it go or a push found it
     // (Red Toy Car RVA 0x1610-0x16e2, babyz/bugs/original/the-red-toy-car-never-falls.md).
     // A clock that hangs is not physical and keeps its place, as the room's props do, whose flag it shares
     // (AlpoSprite's field 0x3ddf).
-    if (car || (cuckoo && !physical) || !horizons?.length || !(cell > 0)) return;
-    function horizon(x, {left, right}) {
-      const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
-      const floor = Math.max(...horizons.slice(column(x + left), column(x + right) + 1));
-      // The ground under a block that falls from a structure lies no higher than the structure's floor line.
-      return Math.min(height - 4, (stacker?.horizon(floor) ?? floor) + floorOffset);
-    }
-    // A toy that moves out of the hand tells the room's block structures, which a moving sprite knocks apart
-    // (Sprite_Block_X1::RunUpdate, VA 0x6168d0, web/babyz/blocks.mjs).
-    function bump(rolling) {
-      if (!scene.querySelector?.("[data-block-structure]")) return;
-      scene.dispatchEvent(new CustomEvent("babyz-block-bump", {detail: {toy, rect: drawRect(), vx, vy, rolling}}));
-    }
-    let [x, y] = origin;
-    const scale = Math.min(1, 200 / Math.hypot(dx, dy));
-    let vx = dx * scale;
-    let vy = dy * scale;
-    function startRoll(immediate) {
-      let remainderX = 0, remainderY = 0;
-      function roll() {
-        const drag = ((100 - friction) | 0) / 100;
-        const rect = frameBounds(current);
-        const {left, top, right, bottom} = rect;
-        if (lastFreePosition) [x, y] = lastFreePosition;
-        const floorDistance = y + top - horizon(x, rect);
-        if (floorDistance < 0 && vy < 0) vy = -vy;
-        if (floorDistance > 0 && vy < 0) {
-          let angle = Math.atan2(vy, vx);
-          if (angle > -Math.PI + 0.15 && angle < -0.15) {
-            const speed = Math.hypot(vx, vy);
-            const turn = (Math.abs(vy) / 700 + 13 / (floorDistance + 10)) * Math.sin(-angle);
-            angle += angle < -Math.PI / 2 ? -turn : turn;
-            vx = Math.cos(angle) * speed;
-            vy = Math.sin(angle) * speed;
-          }
-        }
-        remainderX += vx - Math.trunc(vx);
-        remainderY += vy - Math.trunc(vy);
-        const carryX = Math.trunc(remainderX), carryY = Math.trunc(remainderY);
-        remainderX -= carryX;
-        remainderY -= carryY;
-        const nextX = x + Math.trunc(vx) + carryX, nextY = y + Math.trunc(vy) + carryY;
-        x = Math.max(-left, Math.min(width - right, nextX));
-        y = Math.max(-top, Math.min(height - bottom, nextY));
-        place([x, y]);
-        if (Math.hypot(vx, vy) < 1) {
-          if (ball) rollFrame(0, 0);
-          stacker?.landed();
-          savePosition();
-          return;
-        }
-        bump(true);
-        vx *= drag;
-        vy *= drag;
-        // A block that rolls slower than 7.5 stops on the first face it shows (Sprite_Block_X1::RunUpdate).
-        if (stacker?.settle(Math.hypot(vx, vy))) vx = vy = 0;
-        speed = Math.hypot(vx, vy);
-        if (ball) rollFrame(vx, vy);
-        nextTick("motion", roll);
-      }
-      if (immediate) roll();
-      else nextTick("motion", roll);
-    }
-    let screenX = x, screenY = y, depth = 0, depthStep = 1, tossed = false;
-    const initialRect = frameBounds(current);
-    const {bottom} = initialRect;
-    const roomCenterX = Math.trunc(width / 2);
-    const initialFloor = horizon(x, initialRect);
-    if (y + bottom >= initialFloor) {
-      if (!materials) return;
-      if (dy >= 0) {
-        if (dx || dy) startRoll(false);
-        return;
-      }
-      vx *= 0.4;
-      if (Math.hypot(vx, vy) < 2) {
-        startRoll(false);
-        return;
-      }
-      depth = Math.trunc((y + bottom - initialFloor) / 2.7);
-      depthStep = -1;
-      // A toy tossed from the ground knocks no block until it lands (state 3, Sprite_Block_X1::RunUpdate).
-      tossed = true;
-      const ratio = depth * 2.7 / 450;
-      const frameCenterX = Math.trunc((initialRect.left + initialRect.right) / 2);
-      x = Math.trunc((x + frameCenterX + roomCenterX * ratio) / (1 + ratio)) - frameCenterX;
-      y -= Math.trunc(depth * 2.7);
-    }
-    let contactSound = false;
-    function screenCenter(x, y, rect) {
-      return [Math.trunc(x + (rect.left + rect.right) / 2), Math.trunc(y + (rect.top + rect.bottom) / 2)];
-    }
-    const history = Array(5).fill(screenCenter(screenX, screenY, initialRect));
-    function playContact() {
-      groundContact(4);
-      toy.dispatchEvent(new Event("babyz-" + kind + "-contact", {bubbles: true}));
-    }
-    function step() {
-      if (contactSound) playContact();
-      const rect = frameBounds(current);
-      const {left, top, right, bottom} = rect;
-      // A filmstrip change can clip the displayed rectangle between physics ticks.
-      if (lastFreePosition) [screenX, screenY] = lastFreePosition;
-      const frameCenterX = Math.trunc((left + right) / 2);
-      const floor = horizon(screenX, rect);
-      depth += depthStep;
-      if (depth < 0) {
-        depth = 0;
-        depthStep = 1;
-      }
-      contactSound = materials && y + bottom >= floor && vy >= 0;
-      // AlpoSprite::DoDefaultPhysics marks a toy that bounces, and nothing clears the mark (VA 0x647140, 0x647bf8).
-      // The page marks it when the toy meets the floor.
-      if (contactSound) bounced = true;
-      if (contactSound && vy < 15) {
-        x = screenX;
-        y = screenY;
-        const [cx, cy] = screenCenter(x, y, rect);
-        [vx, vy] = landingRollVelocity(cx, cy, history, Math.hypot(vx, vy));
-        playContact();
-        startRoll(true);
-        return;
-      }
-      if (contactSound) {
-        // AlpoSprite::DoDefaultPhysics lets a block set its own velocity at a bounce (FixBounce, slot +0x2ac,
-        // VA 0x644b0c, 0x619efe).
-        if (stacker) [vx, vy] = stacker.bounce();
-        const [cx, cy] = screenCenter(screenX, screenY, rect);
-        const material = materialAt(cx, cy);
-        const surfaceFactor = ["1", "2", "5"].includes(material) ? 0.5 : 1;
-        vy = (-vy * 0.97 + gravity) * rebound * surfaceFactor;
-      } else {
-        vy = vy * 0.97 + gravity;
-      }
-      if ((x + right > width + 100 && vx > 0) || (x + left < -100 && vx < 0)) vx = -vx;
-      speed = Math.hypot(vx, vy);
-      const nextX = x + Math.trunc(vx), nextY = y + Math.trunc(vy);
-      x = nextX;
-      y = nextY + bottom >= floor ? floor + 1 - bottom : nextY;
-      const shiftX = Math.trunc(depth * (x + frameCenterX - roomCenterX) / 450);
-      const projectedX = x + Math.trunc(shiftX * 2.7), projectedY = y + Math.trunc(depth * 2.7);
-      screenX = Math.max(-left, Math.min(width - right, projectedX));
-      screenY = Math.max(-top, Math.min(height - bottom, projectedY));
-      place([screenX, screenY]);
-      if (!tossed) bump(false);
-      if (contactSound) {
-        history.pop();
-        history.unshift(screenCenter(screenX, screenY, rect));
-      }
-      // ClipToPlaypen confines the drawn rectangle without cancelling the airborne update.
-      if (materials || nextY + bottom < floor) {
-        if (ball) rollFrame(vx, vy);
-        nextTick("motion", step);
-      } else {
-        if (ball) rollFrame(0, 0);
-        stacker?.landed();
-        savePosition();
-        if (contactSound) nextTick("motion", playContact);
-      }
-    }
-    nextTick("motion", step);
+    if (car || (cuckoo && !physical)) return;
+    startMotion(motionBody, origin, dx, dy);
   }
   function sampleHand(event, at) {
     // PrepareDrawFrame shifts the room's cursor history before polling its next position.
@@ -2084,7 +2191,8 @@ export function restoreMembership(doc, clock = globalThis) {
 
 export function bindMovableToys(doc, clock = globalThis) {
   // The house page holds this module once in each room that has movable toys, so each copy binds only the toys no
-  // copy has bound yet, and only the first copy restores the rooms' closet toys and takes toys from the closets.
+  // copy has bound yet, and only the first copy restores the rooms' closet toys, takes toys from the closets and moves
+  // the toys that other modules bind.
   for (const toy of doc.querySelectorAll(".movable-toy [role=button]:not([data-bound])")) {
     toy.dataset.bound = "";
     bindNurseryToy(toy, clock);
@@ -2093,6 +2201,7 @@ export function bindMovableToys(doc, clock = globalThis) {
     doc.documentElement.dataset.closetToys = "";
     restoreMembership(doc, clock);
     doc.addEventListener("babyz-closet-take", event => takeFromCloset(doc, event.detail, clock));
+    bindToyMotion(doc, clock);
   }
 }
 

@@ -24,12 +24,14 @@ BOTTLE_HOLD_BALL, BOTTLE_NIPPLE_BALL = 0, 3
 BOTTLE_FLAVOR, BOTTLE_MEDICINE = 5, -1
 # The Milk Bottle module's PlayFoleySound plays a slot of its own list: 0-2 for a pickup (type 0), 3-5 for a drop
 # (types 1 and 4) and 6 for type 5, which the suckle state requests when it ends (module RVA 0x1270-0x1317, jump
-# table 0x1330).
+# table 0x1330). Type 4 is a floor contact of the bottle's fall, which therefore plays the drop's recordings
+# (babyz/kitchen.md#the-fall-of-the-kitchens-toys).
 BOTTLE_SOUNDS = {"pickup": range(0, 3), "drop": range(3, 6), "popout": range(6, 7)}
 # The high chair's SetUsed plays foley type 5, slot 7 + (rand() >> 2) % 6 (VA 0x62c38a, 0x62c244-0x62c26d).
 CHAIR_SOUNDS = {"tray": range(7, 13)}
 # The Spoon forwards to AlpoSprite::PlayFoleySound. Empty, it has flavor 13. With any of the Kitchen foods
-# it takes the default case for flavor 0 or 2 (VA 0x643bf0, 0x643c27, 0x643d2c, 0x643d67).
+# it takes the default case for flavor 0 or 2 (VA 0x643bf0, 0x643c27, 0x643d2c, 0x643d67). A floor contact, type 4,
+# plays the drop's slots in both cases (VA 0x643cca, 0x643e18).
 SPOON_SOUNDS = {"pickup": range(39, 42), "drop": range(23, 26), "food": range(26, 28)}
 # Without a save the page starts from the 50 that XBrain::XBrain gives a brain value (VA 0x492f1b) and the zero meal
 # time that InitNewBabySprite stores.
@@ -168,5 +170,6 @@ document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, e
 document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));
 document.addEventListener("babyz-milk-bottle-pickup", () => playFoley(bottleSounds, "pickup"));
 document.addEventListener("babyz-milk-bottle-drop", () => playFoley(bottleSounds, "drop"));
+document.addEventListener("babyz-milk-bottle-contact", () => playFoley(bottleSounds, "drop"));
 document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));
 </script>{modules}"""

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindBabyPicking, chairNearby, createBabyState, descentPositions, drawPoint, fullChance,
          nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
+import { bindToyMotion } from "../../web/babyz/intercom.mjs";
 import { babyJustAteSomething, bindMeals } from "../../web/babyz/meals.mjs";
-import { holdTranslation, restingTranslation } from "../../web/babyz/milk-bottle.mjs";
+import { holdTranslation } from "../../web/babyz/milk-bottle.mjs";
 
 test("a meal adds 4 to fullness and 3 to fatness, or for flavor 5 one at a 50 percent chance", () => {
   const care = {fullness: 47, fatness: 50, lastMealTime: 0};
@@ -59,13 +60,44 @@ test("the suckle state's draws: the next action and the full chance", () => {
   assert.equal(fullChance(96, 29, () => 20), false);
 });
 
-test("the hand holds the bottle at its hold ball and a release above the floor sets it down there", () => {
+test("the hand holds the bottle at its hold ball", () => {
   assert.deepEqual(holdTranslation([100, 80], [3, -4]), [97, 84]);
-  // The rectangle spans y -10 to 20 in the bottle's own coordinates.
-  assert.deepEqual(restingTranslation([10, 50], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 70], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 71], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 120], [-5, -10, 5, 20], 90), [10, 120]);
+});
+
+// The places of a 3D toy, which names no friction of its own, on each update of its motion: from `from` with the hand's
+// last move (dx, dy), in a room 1000 wide whose floor lies at y 200. The toy reaches 10 to each side of its place.
+function moved(from, dx, dy) {
+  const timers = [], listeners = {}, path = [];
+  const doc = {addEventListener: (type, listener) => { listeners[type] = listener; }};
+  bindToyMotion(doc, {setTimeout: callback => timers.push(callback), clearTimeout() {}});
+  const toy = {transform: `translate(${from.join(" ")})`, getAttribute() { return this.transform; },
+               setAttribute(name, value) { this.transform = value; }};
+  const scene = {querySelector: selector => selector === "[data-room-floors]" ?
+    {dataset: {roomFloors: "200,200,200,200,200", floorCell: "200", roomMaterials: "00000,00000"}} : null};
+  listeners["babyz-toy-motion"]({detail: {
+    toy, scene, width: 1000, height: 300, dx, dy, elasticity: 80, contact() {}, rest() {},
+    bounds: () => ({left: -10, top: -10, right: 10, bottom: 10})}});
+  while (timers.length) {
+    timers.shift()();
+    path.push(/^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number));
+  }
+  return path;
+}
+
+test("a 3D toy slides with friction 40, or 3 while it moves faster than 30 from a throw or after a bounce", () => {
+  const columns = (...motion) => moved(...motion).map(([x]) => x);
+  // ToySprite3D::RunClicksDropped rests a toy that the hand moved by 30 or less. On the floor it loses 40 percent of
+  // its speed with each update: 30, 18, 10.8 and so on.
+  assert.deepEqual(columns([100, 191], 30, 0), [130, 148, 158, 165, 169, 171, 172, 173]);
+  // It tosses a faster one, which loses 3 percent until ToySprite3D::RunUpdate finds it at 30 or less.
+  assert.deepEqual(columns([100, 191], 40, 0), [140, 178, 216, 252, 288, 322, 356, 388, 419, 450, 479, 497, 507, 514,
+                                                518, 520, 521, 522]);
+  // A toy that the fall speeds up past 30 keeps its friction of 40 until it has bounced. This one lands before that:
+  // its slide starts with 18 and goes on with 12.
+  assert.deepEqual(columns([100, 180], 28, 5), [128, 146, 158, 164, 168, 171, 172, 173]);
+  // From ten pixels higher it bounces on the third update. Its slide starts with 21 twice, then goes on with 13.
+  assert.deepEqual(columns([100, 170], 28, 5), [128, 154, 179, 207, 235, 260, 281, 302, 315, 323, 327, 330, 332, 333,
+                                                333]);
 });
 
 const GROUPS = {

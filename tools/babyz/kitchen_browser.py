@@ -153,6 +153,12 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     below = care_output(save) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, language) if closet else ""}')
+    if not carried:
+        # The Milk Bottle, the Spoon and the foods fall by the movable toys' module, which the closet's carried toys
+        # bring with them (room_toys, babyz/kitchen.md#the-fall-of-the-kitchens-toys). A Kitchen without them holds the
+        # module alone.
+        motion = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
+        scripts += f'<script type="module">{motion.read_text(encoding="utf-8")}</script>'
     if house is not None:
         house.append(HouseRoom(RoomParts("Kitchen", (width, height), instructions, scene, below=below, data=toy_data,
                                          lines=toy_lines, scripts=scripts), pose_view, held_sounds))

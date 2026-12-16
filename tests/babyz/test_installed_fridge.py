@@ -16,7 +16,7 @@ from tools.babyz.kitchen_fridge import (CABINET, COLUMNS, DOOR, DOOR_SOUNDS, FIL
                                         FOODS, HOLD_MAGIC, ROW_FRAMES, SLOT_EDGES, away_place, bounds, door_regions,
                                         fridge_view, frames_of, slot_rects)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE, kitchen_layers
-from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_browser import filmstrip_group, room_grounds
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.room_inventory import saved_keys, sound_paths
 
@@ -243,6 +243,20 @@ FRIDGE_VTABLES = {0x1000a4a8: {0x0: 0x10002190},
                   0x1000a4e0: {0x38: "?GetDrawRect@XSprite@@UBEABU?$XTRect@HJ@@XZ",
                                0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
                                0x3d4: "?GetState@Sprite_Bi_State_Alpo@@UBEHXZ"}}
+# How each of the Kitchen's toys falls (babyz/kitchen.md#the-fall-of-the-kitchens-toys): its module's vtable, its
+# RunClicksDropped, and the instructions of InitToyExtraCode that give a new toy its friction, adjective 10, and its
+# bounce, adjective 26. The bottle and the Spoon push the friction 40. Every other value is the lowest of its range plus
+# (rand >> 2) % count: idiv ecx by the count, add edx, lowest, push edx.
+BOTTLE_BOUNCE = "8b1effd7c1f80299b90b000000f7f98bce83c24b526a1aff933c020000"
+BOTTLE_FRICTION = "6a286a0a8bceff923c020000"
+FOOD_FRICTION = "8b3bffd6c1f80299b905000000f7f98bcb83c21c526a0aff973c020000"
+FOOD_BOUNCE = "8b3bffd6c1f80299b90b000000f7f983c20f8bcb526a1aff973c020000"
+DROPPED_3D, DROPPED_FOOD = (f"?RunClicksDropped@{name}@@UAEXPBD0@Z" for name in ("ToySprite3D",
+                                                                                 "Sprite_Food_Container"))
+FALLS = {"Milk Bottle": (0x25f0, DROPPED_3D, {0x11b1: BOTTLE_FRICTION, 0x1221: BOTTLE_BOUNCE}),
+         "Spoon": (0x2600, DROPPED_3D, {0x11c9: BOTTLE_FRICTION, 0x122b: BOTTLE_BOUNCE}),
+         **{toy: (0x35c0, DROPPED_FOOD, {0x119a: FOOD_FRICTION, 0x120d: FOOD_BOUNCE} if "Bowl" in toy else
+                  {0x119b: FOOD_FRICTION, 0x120e: FOOD_BOUNCE}) for toy in FOODS}}
 # The first contents as the cabinet draws them on the shelves of the open refrigerator.
 STORED = {"Milk Bottle": (1, (98, 136, 115, 177)), "Veggies Food Bowl": (1, (217, 156, 258, 175)),
           "Banana Food Jar": (2, (162, 239, 186, 266)), "Carrot Food Jar": (2, (228, 237, 252, 264))}
@@ -368,6 +382,55 @@ class InstalledFridgeTests(unittest.TestCase):
                 frames = frames_of(module, FILMSTRIPS[toy])
                 for _, comment in FOOD_GROUPS:
                     self.assertTrue(filmstrip_group(frames, named_frame(frames, toy, comment)))
+
+    def test_the_kitchens_toys_fall_by_the_default_physics(self):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        for toy, (table, dropped, adjectives) in FALLS.items():
+            pe = pefile.PE(str(GAME / f"Resource/Toyz/{toy}.toy"))
+            base = pe.OPTIONAL_HEADER.ImageBase
+            imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT
+                       for item in entry.imports if item.name}
+
+            def imported(offset):
+                # The slot holds an import thunk, JMP [IAT entry].
+                target, = struct.unpack("<I", pe.get_data(table + offset, 4))
+                return imports[struct.unpack("<2xI", pe.get_data(target - base, 6))[0]]
+
+            with self.subTest(toy=toy):
+                self.assertEqual([imported(offset) for offset in (0x254, 0x398, 0x39c, 0x3a0)],
+                                 [dropped, "?DoPhysics@AlpoSprite@@UAEXXZ", "?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z",
+                                  "?Do2DPhysics@AlpoSprite@@UAEXXZ"])
+                self.assertEqual({rva: pe.get_data(rva, len(code) // 2).hex() for rva, code in adjectives.items()},
+                                 adjectives)
+                # The module sets no gravity, adjective 21: InitToyExtraCode pushes the adjective last before each call
+                # of SetAdjValue, slot +0x23c.
+                pushed, given = None, []
+                for instruction in decoder.disasm(pe.get_data(0x1120, 0x150), 0x1120):
+                    if instruction.mnemonic == "push":
+                        pushed = instruction.op_str
+                    elif instruction.mnemonic == "call" and "+ 0x23c]" in instruction.op_str:
+                        given.append(pushed)
+                self.assertEqual(given, ["2", "6", "7", "8", "9", "0xa", "ecx", "0x13", "0x14", "0x1a", "0xe"]
+                                 if toy == "Spoon" else
+                                 ["2", "6", "7", "8", "9", "0xa", "ecx", "0xc", "0x13", "0x14", "0x1a", "0xe"]
+                                 if toy == "Milk Bottle" else
+                                 ["2", "6", "7", "8", "9", "0xa", "ecx", "0xc", "0xd", "0x1a", "0x21"])
+        # AlpoSprite's constructor gives every sprite the gravity 50, in the adjectives at 0x4348.
+        self.assertEqual(self.exports["?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z"], 0x644b0c)
+        base = self.exe.OPTIONAL_HEADER.ImageBase
+        self.assertEqual(self.exe.get_data(0x63f94d - base, 25).hex(),
+                         "b815000000c1e0028b8d24ffffffc784014843000032000000")
+        # RunClicks gives the toy the hand's move as its velocity through slot +0x374, SetVelocity.
+        self.assertEqual(self.exe.get_data(0x640873 - base, 6).hex(), "ff9074030000")
+        # A food's floor contact, foley type 4, goes on to AlpoSprite::PlayFoleySound. The bottle and the Spoon ask for
+        # the ground's contact sound first, for which no material of the Kitchen's floor has a recording.
+        for toy in FOODS:
+            pe = pefile.PE(str(GAME / TOYS[toy]))
+            imports = {item.address - pe.OPTIONAL_HEADER.ImageBase: item.name for entry in pe.DIRECTORY_ENTRY_IMPORT
+                       for item in entry.imports if item.name}
+            self.assertEqual(imports[0x3028], b"?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z", toy)
+        self.assertEqual((list(room_grounds(GAME, "Kitchen")), list(room_grounds(GAME, "Back Yard"))), ([], ["sandy"]))
 
     def test_first_contents_stand_on_the_shelves(self):
         frames = frames_of(self.room, CABINET)

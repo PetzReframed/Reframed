@@ -585,7 +585,7 @@ def check_kitchen(browser, url):
 
 
 def check_fridge(browser, url):
-    """Open the refrigerator, take the jar out of its slot, set it down on the floor, put it back into another slot
+    """Open the refrigerator, take the jar out of its slot, let it fall to the floor, put it back into another slot
     with a gentle release and shut the door."""
     from playwright.sync_api import expect
 
@@ -617,16 +617,16 @@ def check_fridge(browser, url):
         expect(jar).to_have_attribute("data-held", "true")
         expect(jar).to_have_attribute("transform", "translate(-55 -270)")
         expect(stored).to_have_attribute("display", "none")
-        # A gentle release over the floor at y 100 sets the jar down there, and it ends on its resting frame.
-        page.mouse.move(120, 60)
-        page.wait_for_timeout(50)
+        # Released gently above the floor at y 100, the jar falls and meets it on the third update: the resting
+        # frame's bottom comes to 101, drawn 8 lower for the three updates that brought it forward.
         page.mouse.move(121, 60)
+        page.wait_for_timeout(100)
         page.mouse.up()
         expect(jar).not_to_have_attribute("data-held", "true")
-        expect(jar).to_have_attribute("transform", "translate(-179 -205)")
+        expect(jar).to_have_attribute("transform", "translate(-179 -197)")
         expect(page.locator('#banana-food-jar [data-food-frame="resting"]')).not_to_have_attribute("display", "none")
         # Taken from the floor and released gently over the empty slot 4, the jar goes back into the refrigerator.
-        page.mouse.move(119, 93)
+        page.mouse.move(119, 101)
         page.mouse.down()
         expect(jar).to_have_attribute("data-held", "true")
         page.mouse.move(230, 60)
@@ -782,11 +782,11 @@ def check_treat(browser, url):
 
 
 def check_spoon(browser, url):
-    """Seat the baby in the high chair, set the refrigerator's jar down on the floor, take the Spoon from the food
+    """Seat the baby in the high chair, let the refrigerator's jar fall to the floor, take the Spoon from the food
     closet, dip it in the jar and hold it at the baby's mouth: the baby bites the spoonful, the Spoon comes back to the
-    hand empty, and the swallow is a meal of flavor 13. A second dip fills the Spoon again and a third empties it. Set
-    down on the floor, the Spoon is there after a reload, and let go gently over the open closet it goes back in
-    (babyz/feeding.md#the-spoon-in-the-browser)."""
+    hand empty, and the swallow is a meal of flavor 13. A second dip fills the Spoon again and a third empties it. Once
+    it has fallen to the floor, the Spoon is there after a reload, and let go gently over the open closet it goes back
+    in (babyz/feeding.md#the-spoon-in-the-browser)."""
     from playwright.sync_api import expect
     context = browser.new_context(viewport={"width": 360, "height": 360})
     try:
@@ -845,8 +845,8 @@ def check_spoon(browser, url):
         page.clock.run_for(30)
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-sit-0")
-        # The refrigerator's jar, set down gently above the floor, rests there on its resting frame, whose rectangle,
-        # (110, 85)-(126, 101), is the jar's food rectangle.
+        # The refrigerator's jar, let go gently above the floor, falls and rests there on its resting frame, whose
+        # rectangle, (110, 93)-(126, 109), is the jar's food rectangle.
         page.mouse.click(230, 40)
         expect(page.locator("#kitchen-fridge")).to_have_attribute("data-open", "true")
         page.mouse.move(245, 30)
@@ -854,9 +854,9 @@ def check_spoon(browser, url):
         expect(jar).to_have_attribute("data-held", "true")
         let_go(120, 60)
         expect(jar).not_to_have_attribute("data-held", "true")
-        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
-        assert updates(10, lambda: page.locator('#banana-food-jar [data-food-frame="resting"]')
-                       .get_attribute("display") is None), "the jar did not come to rest"
+        assert updates(3, lambda: jar.get_attribute("transform") == "translate(-180 -197)"), (
+            "the jar did not come to rest", jar.get_attribute("transform"))
+        expect(page.locator('#banana-food-jar [data-food-frame="resting"]')).not_to_have_attribute("display", "none")
         # A press on the shut food closet opens it, and a press on the Spoon's slot puts the Spoon in the hand at its
         # ball 2.
         page.mouse.click(60, 45)
@@ -866,10 +866,10 @@ def check_spoon(browser, url):
         expect(spoon).to_have_attribute("data-held", "true")
         expect(spoon).to_have_attribute("transform", "translate(40 20)")
         assert shown_pose() == ["empty"], shown_pose()
-        # With ball 18 at (119, 93), inside the jar's food rectangle, the next update dips: the empty Spoon takes a
+        # With ball 18 at (119, 101), inside the jar's food rectangle, the next update dips: the empty Spoon takes a
         # portion of the jar's food and shows it.
-        page.mouse.move(127, 93)
-        expect(spoon).to_have_attribute("transform", "translate(127 93)")
+        page.mouse.move(127, 101)
+        expect(spoon).to_have_attribute("transform", "translate(127 101)")
         assert updates(3, lambda: heard("babyz-food-dip")), "the Spoon did not dip"
         first_dip = [{"food": "banana-food-jar", "portion": True}]
         assert heard("babyz-food-dip") == first_dip, page.evaluate("window.feeding")
@@ -897,7 +897,7 @@ def check_spoon(browser, url):
         expect(care).to_have_text("Fullness: 50")
         # 28 updates after its dip the Spoon dips again: empty, it takes the jar's second and last portion, and 28
         # updates later, full, it is emptied. The jar has no third portion to give.
-        page.mouse.move(127, 93)
+        page.mouse.move(127, 101)
         assert updates(30, lambda: len(heard("babyz-food-dip")) == 2), "the Spoon did not dip again"
         expect(spoon).to_have_attribute("data-food", "banana-food-jar")
         expect(jar).to_have_attribute("data-taken", "2")
@@ -906,29 +906,31 @@ def check_spoon(browser, url):
         assert not updates(30, lambda: len(heard("babyz-food-dip")) > 3), "the empty jar gave a portion"
         assert heard("babyz-food-dip")[1:] == [{"food": "banana-food-jar", "portion": True},
                                                {"food": "banana-food-jar", "portion": False}]
-        # Let go above the floor, the Spoon is set down with its bottom on the floor at 100, and the Kitchen keeps its
-        # place. A reload shows it there, empty, with the jar full again.
+        # Let go above the floor at 100, the Spoon falls from there and meets it on the third update, and the Kitchen
+        # keeps its place. A reload shows it there, empty, with the jar full again.
         let_go(100, 60)
         expect(spoon).not_to_have_attribute("data-held", "true")
-        expect(spoon).to_have_attribute("transform", "translate(100 97)")
+        expect(spoon).to_have_attribute("transform", "translate(100 60)")
+        assert updates(3, lambda: spoon.get_attribute("transform") == "translate(100 105)"), (
+            "the Spoon did not come to rest", spoon.get_attribute("transform"))
 
         def kept_spoons():
             return [entry for entry in page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))")
                     if entry["id"] == "spoon"]
 
-        assert kept_spoons() == [{"id": "spoon", "room": [{"at": [100, 97]}]}], kept_spoons()
+        assert kept_spoons() == [{"id": "spoon", "room": [{"at": [100, 105]}]}], kept_spoons()
         page.reload()
-        expect(spoon).to_have_attribute("transform", "translate(100 97)")
+        expect(spoon).to_have_attribute("transform", "translate(100 105)")
         expect(spoon).not_to_have_attribute("display", "none")
         expect(spoon).to_have_attribute("data-food", "")
         assert shown_pose() == ["empty"], shown_pose()
-        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        expect(jar).to_have_attribute("transform", "translate(-180 -197)")
         expect(jar).to_have_attribute("data-taken", "0")
         # Taken from the floor and let go gently over the open closet, the Spoon goes back in, and the Kitchen keeps
         # no Spoon.
         page.mouse.click(60, 45)
         expect(page.locator("#kitchen-closet")).to_have_attribute("data-open", "true")
-        page.mouse.move(100, 97)
+        page.mouse.move(100, 105)
         page.mouse.down()
         expect(spoon).to_have_attribute("data-held", "true")
         let_go(60, 45)
@@ -3259,14 +3261,19 @@ def check_sponge(browser, url):
 
 
 def check_foods_reload(browser, url):
-    """Take a jar from the food closet and set it down on the floor: the Kitchen keeps it, with the refrigerator's own
-    jar in its slot, under babyz:Kitchen:foods, and a reload shows it at the same place on its resting frame."""
+    """Take a jar from the food closet and let it fall: it bounces on the floor, slides to rest, and the Kitchen keeps
+    it, with the refrigerator's own jar in its slot, under babyz:Kitchen:foods. A reload shows it at the same place on
+    its resting frame (babyz/kitchen.md#the-fall-of-the-kitchens-toys)."""
     from playwright.sync_api import expect
     context = browser.new_context(viewport={"width": 360, "height": 200})
     try:
         page = context.new_page()
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        # Word 0 gives every food the friction 28 and the bounce 15.
+        page.add_init_script("""Math.random = () => 0;
+          window.contacts = 0;
+          document.addEventListener('babyz-fridge-food-contact', () => window.contacts++);""")
         page.goto(url)
         open_food_closet(page)
         # The jar's slot puts a new jar in the hand at its hold magic, (300, 300).
@@ -3274,17 +3281,19 @@ def check_foods_reload(browser, url):
         page.mouse.down()
         jar = page.locator("#banana-food-jar-closet-1")
         expect(jar).to_have_attribute("data-held", "true")
-        # Released gently above the floor, it is set down with its resting frame's bottom on the floor at 100.
+        # Released gently above the floor at 100, it meets it on the third update at translate(-180 -197), bounces once
+        # and slides to rest ten pixels further down, with a contact for the bounce and one for the landing.
         gently(page, 120, 60)
         expect(jar).not_to_have_attribute("data-held", "true")
-        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        expect(jar).to_have_attribute("transform", "translate(-180 -187)")
+        assert page.evaluate("window.contacts") == 2, page.evaluate("window.contacts")
         resting = page.locator('#banana-food-jar-closet-1 [data-food-frame="resting"]')
         expect(resting).not_to_have_attribute("display", "none")
         kept = page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))")
         assert kept == [{"id": "banana-food-jar", "slot": 2},
-                        {"id": "banana-food-jar-closet-1", "rect": [110, 85, 126, 101]}], kept
+                        {"id": "banana-food-jar-closet-1", "rect": [110, 103, 126, 119]}], kept
         page.reload()
-        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        expect(jar).to_have_attribute("transform", "translate(-180 -187)")
         expect(jar).not_to_have_attribute("display", "none")
         expect(resting).not_to_have_attribute("display", "none")
         expect(page.locator('#kitchen-fridge [data-food="banana-food-jar"]')).to_have_attribute("data-slot", "2")
@@ -3599,7 +3608,7 @@ def main():
     group.add_argument("--baby-voice-only", action="store_true",
                        help="Hear the baby's voice, its one reaction to a loud sound and its giggle at praise")
     group.add_argument("--foods-reload-only", action="store_true",
-                       help="Set a food from the Kitchen's food closet down on the floor and find it there after a reload")
+                       help="Let a food from the Kitchen's food closet fall and find it on the floor after a reload")
     group.add_argument("--changing-table-only", action="store_true",
                        help="Lay the baby on the changing table, take its dirty diaper off and lift it off the table")
     group.add_argument("--diaper-changing-only", action="store_true",

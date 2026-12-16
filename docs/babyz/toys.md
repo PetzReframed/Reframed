@@ -75,7 +75,7 @@ Without live 3D drawing the pages can carry a toy that is drawn from frames and 
 
 The hand takes, carries, drops and throws the Rubber Star Ball and the Intercom as [Nursery resources, furnishings and toys](nursery.md#first-entry-toy-placement) traces: the grab and release handlers and their filmstrip groups, the hold anchor, the pickup and drop sounds, and the default physics with its flight, rebound, landing roll, floor travel and playpen clipping. A toy rests where its motion ends.
 
-The Playroom's ball follows the same rules on the Playroom's floor. The Playroom's surface map, `SRF/PLAYROOM`, holds the Nursery's two materials, 5 and 13, so its contacts add no surface sound and its rebounds take the Nursery's surface factors. Slot `+0xb8` of both rooms' Host tables is the inherited `Area::DoPhysics` (the import thunk named `?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z`), which calls the toy's default physics. Only the horizons differ, which the Playroom's surface map gives.
+The Playroom's ball follows the same rules on the Playroom's floor. The Playroom's surface map, `SRF/PLAYROOM`, holds the Nursery's two materials, 5 and 13, so its contacts add no surface sound and its rebounds take the Nursery's surface factors. Slot `+0xb8` of both rooms' Host tables is the inherited `Area::DoPhysics` (the import thunk named `?DoPhysics@Area@@UBEXPAVAlpoSprite@@@Z`), which calls the toy's default physics. Only the horizons differ, which the Playroom's surface map gives. The Kitchen's Milk Bottle, Spoon, jars and bowls follow the same physics ([the fall of the Kitchen's toys](kitchen.md#the-fall-of-the-kitchens-toys)).
 
 The other toys of these two rooms are not carried by the prepared pages, for these reasons:
 

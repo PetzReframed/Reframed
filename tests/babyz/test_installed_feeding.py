@@ -1000,8 +1000,9 @@ class InstalledFeedingTests(unittest.TestCase):
             at = spoon.rva_offset(rva, length)
             return spoon.data[at:at + length]
 
-        # New Spoon flavor 13. Pickup and drop call the imported AlpoSprite routine, with an extra surface
-        # contact on a drop. SetFood writes adjective 7 from the food and ClearFood puts back 13.
+        # New Spoon flavor 13. Pickup, drop and floor contact, types 0, 1 and 4, call the imported AlpoSprite routine,
+        # with an extra surface contact on a drop and a contact. SetFood writes adjective 7 from the food and ClearFood
+        # puts back 13.
         self.assertEqual(read(0x117b, 12), bytes.fromhex("6a0d6a078bceff903c020000"))
         self.assertEqual(struct.unpack("<I", read(0x2600 + 0x384, 4))[0], 0x10001270)
         self.assertEqual(read(0x129c, 6), bytes.fromhex("ff9288030000"))
@@ -1013,12 +1014,15 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x63e22f, "push", "7"), (0x63e239, "call", "dword ptr [edx + 0x23c]"),
                    (0x6437ef, "push", "7"), (0x643817, "sub", "ecx, 8"), (0x643827, "ja", "0x643d01")])
         self.assertEqual(self.slot(0x643f16, self.read(0x643f2a + 13 - 8, 1)[0] * 4), 0x643bcd)
-        self.assertEqual(struct.unpack("<2I", self.read(0x643f76, 8)), (0x643bf0, 0x643c27))
-        self.assertEqual([self.slot(0x643f8a, index * 4) for index in self.read(0x643fb6, 2)], [0x643d2c, 0x643d67])
+        self.assertEqual([self.slot(0x643f76, kind * 4) for kind in (0, 1, 4)], [0x643bf0, 0x643c27, 0x643cca])
+        self.assertEqual([self.slot(0x643f8a, self.read(0x643fb6 + kind, 1)[0] * 4) for kind in (0, 1, 4)],
+                         [0x643d2c, 0x643d67, 0x643e18])
         self.same([(0x643c06, "mov", "ecx, 3"), (0x643c0d, "add", "edx, 0x27"),
                    (0x643c3d, "mov", "ecx, 3"), (0x643c44, "add", "edx, 0x17"),
+                   (0x643ce0, "mov", "ecx, 3"), (0x643ce7, "add", "edx, 0x17"),
                    (0x643d41, "and", "eax, 0x80000001"), (0x643d4d, "add", "eax, 0x1a"),
-                   (0x643d7c, "and", "eax, 0x80000001"), (0x643d88, "add", "eax, 0x1a")])
+                   (0x643d7c, "and", "eax, 0x80000001"), (0x643d88, "add", "eax, 0x1a"),
+                   (0x643e2d, "and", "eax, 0x80000001"), (0x643e39, "add", "eax, 0x1a")])
         library = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
         listing = next(r for r in library.resources if (r.kind, r.name) == ("TXT", "SOUNDS_GLOBAL"))
         names = sound_paths(library, listing)[1]
