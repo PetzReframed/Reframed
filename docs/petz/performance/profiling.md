@@ -2998,6 +2998,56 @@ recorded skips. Native heap was 75.2 MB, Edge private memory 2,033 MB
 and peak job memory 2,291 MiB. Machine CPU load was 48% before and
 53% after. These timings include instrumentation.
 
+Two standard runs with that scan used the same generated Family Room
+household at 20 presentation FPS, after 165 settling updates. The
+presenter reported zero skips. The publication and presentation
+counters are sampled independently.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | Machine CPU start / end % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.98 | 22.4 / 32.6 | 3 / 423 | 20.03 | 423 / 422 | 61.3 / 1320 | 2224 | 38 / 37 |
+| A | 10 | 16.37 | 54.0 / 84.5 | 262 / 423 | 16.33 | 421 / 422 | 75.6 / 1896 | 2224 | 47 / 46 |
+| B | 2 | 20.02 | 19.7 / 29.3 | 2 / 420 | 19.98 | 419 / 420 | 60.8 / 1356 | 2124 | 36 / 26 |
+| B | 10 | 18.18 | 47.4 / 71.0 | 161 / 421 | 18.18 | 419 / 420 | 75.6 / 1864 | 2124 | 49 / 41 |
+
+In the second ten-pet run, median / p95 publication took 11.9 / 18.3 ms.
+Work outside publication alone exceeded 50 ms on 35 updates.
+
+#### Building play and social filters
+
+An [adjective predicate](../../../web/petz/native-adjective-predicate.js)
+stores the property, comparison operator and threshold in three
+independent vectors. The field names for each vector stay fixed across
+growth. Using those names directly avoids repeated hexadecimal string
+construction. Counts and pointers are still read at their original
+positions, including after an allocation. The [predicate checks](../../../tests/petz/native-adjective-predicate.test.mjs)
+include changing each input during its own allocation callback.
+
+Each batch built, evaluated and destroyed 560 predicates in registered
+stack storage. The table gives the eighth ordered time in milliseconds
+from 14 alternating batches after four warm-ups. Run B reversed the
+starting order. Each batch checked the comparison result and stack depth.
+
+| Input | A before | A after | B before | B after |
+| --- | ---: | ---: | ---: | ---: |
+| Three terms | 47.76 | 38.36 | 44.45 | 35.63 |
+| Five terms | 62.75 | 40.27 | 53.60 | 41.50 |
+| Three terms from pointers | 42.40 | 33.75 | 44.44 | 33.14 |
+
+These timings isolate filter construction, evaluation and retirement.
+They cannot establish a change in room throughput.
+
+One standard browser run after this change coincided with high machine
+load. The two-pet control measured 19.18 TPS and FPS, with 41.1 / 71.7 ms
+median / p95, 96 of 421 updates over 50 ms, 420 of 420 frames presented,
+61.6 MB of native heap and 1,406 MB of Edge private memory. CPU load was
+75% before and 67% after. With ten pets it measured 11.51 TPS and FPS,
+72.6 / 138.1 ms, 421 of 422 over 50 ms, 420 of 421 frames presented,
+75.5 MB of native heap and 1,818 MB of Edge private memory. CPU load was
+91% before and 88% after. Both had zero recorded skips. The job peaked
+at 2,119 MiB with 4,307 MiB free at the lowest point. Even the control
+missed its target, so this run cannot isolate the change in filter cost.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
