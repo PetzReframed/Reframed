@@ -192,6 +192,7 @@ const commands={
  localFilesPetSounds:()=>application.localFiles.petSounds(),
  localFilesPreviewSound:(id,name)=>application.localFiles.previewSound(id,name),
  localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
+ localFilesRehomeAppearance:value=>application.localFiles.rehomeAppearance(value),
  localFilesItemPalette:(folder,file,name,added)=>application.localFiles.itemPalette(folder,file,name,added),
  localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),

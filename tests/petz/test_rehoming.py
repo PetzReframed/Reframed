@@ -6,6 +6,7 @@ pets the game itself made."""
 from contextlib import contextmanager
 from dataclasses import replace
 import base64
+import hashlib
 import http.client
 import json
 import os
@@ -15,6 +16,7 @@ import tempfile
 import threading
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from server.shared.crash_reports import CrashReportConfig
 from server.petz.pet_file import PetFileError, read_pet, sanitize, STATE, FAMILY, PICTURE, LNZ_END
@@ -236,7 +238,185 @@ def claim(target, pet, address='203.0.113.9'):
         return target.claim(pet, address)
 
 
+def companion(folder, name, data):
+    return {'folder': folder, 'name': name, 'data': base64.b64encode(data).decode('ascii')}
+
+
+def module_header():
+    # Only the PE32 signature is checked here. The game's Local Files importer inspects the program and resources.
+    data = bytearray(512)
+    data[:2] = b'MZ'
+    struct.pack_into('<I', data, 60, 64)
+    data[64:70] = b'PE\0\0\x4c\x01'
+    struct.pack_into('<H', data, 88, 0x10b)
+    return bytes(data)
+
+
+def bitmap(bits=8, width=1, height=1):
+    start = 1078 if bits == 8 else 54
+    size = start + ((width * bits + 31) // 32) * 4 * height
+    data = bytearray(size)
+    struct.pack_into('<2sI4xIIiiHH', data, 0, b'BM', size, start, 40, width, height, 1, bits)
+    return bytes(data)
+
+
+def sound_bank():
+    clip = b'RIFF' + struct.pack('<I', 38) + b'WAVEfmt ' + struct.pack('<IHHIIHH', 16, 1, 1, 8000, 8000, 1, 8)
+    clip += b'data' + struct.pack('<I', 2) + b'\x80\x80'
+    return struct.pack('<4sIBI', b'PZS1', 1, 8, len(clip)) + b'clip.wav' + clip
+
+
+def package(data, files):
+    return {'pet': base64.b64encode(data).decode('ascii'), 'files': files}
+
+
 class StoreTests(unittest.TestCase):
+    def test_files_follow_only_the_reviewed_claim_through_release_expiry_and_adoption(self):
+        with store() as (target, clock, root):
+            pet = build_pet(breed=b'Patchwork', species=1, path=b'\\Resource\\Dogz\\PATCHWORK.DOG', sex=255)
+            files = [companion('dogz', 'Patchwork.dog', module_header()), companion('textures', 'Coat.bmp', bitmap(24)),
+                     companion('palettes', 'Colors.bmp', bitmap()), companion('sounds', 'Voice.pzsound', sound_bank())]
+            receipt = target.upload(package(pet, files))
+            key = receipt['id']
+            self.assertEqual(target.list(), [{'id': key, 'name': pet_name(), 'breed': 'Patchwork', 'species': 'dog', 'files': True}])
+            shown = target.preview(key)
+            self.assertEqual(shown['files'], [{'name': f['name'], 'folder': f['folder'], 'bytes': len(base64.b64decode(f['data'])),
+                                             'sha256': hashlib.sha256(base64.b64decode(f['data'])).hexdigest()}
+                                              for f in files])
+            with self.assertRaises(RehomingRejected) as caught:
+                claim(target, key)
+            self.assertEqual(str(caught.exception), 'files-changed')
+            visit = target.claim(key, 'one', files=True)
+            self.assertEqual(visit['files'], files)
+            self.assertEqual(base64.b64decode(visit['pet']), sanitize(pet))
+            self.assertEqual(target.list(), [])
+            target.release(key, {'claim': visit['claim']})
+            other = RehomingStore(target.config, breeds=BREEDS, clock=clock)
+            self.assertEqual(other.claim(key, 'two', files=True)['files'], files)
+            clock.now += CLAIM_SECONDS
+            self.assertEqual(other.preview(key)['files'], shown['files'])
+            final = other.claim(key, 'three', files=True)
+            other.adopted(key, {'claim': final['claim']}, 'three')
+            self.assertFalse((root / 'files' / key).exists())
+            self.assertEqual(target.list(), [])
+
+    def test_custom_breed_requires_its_own_file_and_only_supported_companions(self):
+        with store() as (target, clock, root):
+            pet = build_pet(breed=b'Patchwork')
+            cat = companion('catz', 'Patchwork.cat', module_header())
+            texture = companion('textures', 'Coat.bmp', bitmap())
+            sounds = companion('sounds', 'Voice.pzsound', sound_bank())
+            palette = companion('palettes', 'Coat.bmp', bitmap())
+            cases = [[], [texture], [{**cat, 'folder': 'dogz', 'name': 'Patchwork.dog'}], [{**cat, 'name': 'Other.cat'}],
+                     [cat, cat], [cat, texture, {**texture, 'name': 'COAT.BMP'}], [cat, sounds, {**sounds, 'name': 'Other.pzsound'}],
+                     [cat, palette, {**palette, 'name': 'Other.bmp'}],
+                     [cat, {**texture, 'folder': 'settings'}], [cat, {**texture, 'enabled': True}], [cat, {**texture, 'data': '?'}],
+                     [cat, companion('textures', 'Coat.bmp', b'BM')], [cat, companion('palettes', 'Coat.bmp', bitmap(24))],
+                     [cat, companion('sounds', 'Voice.pzsound', b'RIFF')], [companion('catz', 'Patchwork.cat', b'MZ'+bytes(510))],
+                     [cat] * 65, None]
+            cases.extend([cat, {**texture, 'name': name}] for name in
+                         ('../x.bmp', 'dir\\x.bmp', 'a:b.bmp', 'a.exe', 'NUL.bmp', 'mod_alias.bmp', '.bmp', 'a .bmp', 'x\0.bmp',
+                          '.hidden.bmp', 'Coat.BMP', 'a' * 101 + '.bmp'))
+            for index, files in enumerate(cases):
+                with self.subTest(index=index), self.assertRaises(RehomingRejected):
+                    target.upload(package(pet, files))
+            with self.assertRaises(RehomingRejected):
+                target.upload({**package(pet, [cat]), 'config': {}})
+            self.assertEqual(target.list(), [])
+            self.assertFalse((root / 'files').exists())
+
+    def test_replacement_and_loose_files_are_counted_during_visits_and_reclaimed(self):
+        pet = build_pet()
+        replacement = companion('catz', 'Calico.cat', module_header())
+        texture = companion('textures', 'Coat.bmp', bitmap(24, 128, 128))
+        with store(max_total_bytes=len(sanitize(pet)) + len(bitmap(24, 128, 128)) + 4096) as (target, clock, root):
+            key = target.upload(package(pet, [replacement, texture]))['id']
+            visit = target.claim(key, 'one', files=True)
+            with self.assertRaises(RehomingRejected) as caught:
+                upload(target, build_pet())
+            self.assertEqual(caught.exception.status, 507)
+            target.adopted(key, {'claim': visit['claim']}, 'one')
+            receipt = target.upload(package(pet, [texture]))
+            target.withdraw(receipt['id'], {'withdraw': receipt['withdraw']})
+            self.assertEqual(list((root / 'files').iterdir()), [])
+
+    def test_companion_name_filter_applies_before_publication_and_after_restart(self):
+        with store() as (target, clock, root):
+            rules = root.parent / 'words.txt'
+            rules.write_text('zorp\n', encoding='utf-8')
+            moderated = RehomingStore(replace(target.config, blocked_words=rules), breeds=BREEDS, clock=clock)
+            for data, file in [(build_pet(), companion('textures', 'Zorp.bmp', bitmap())),
+                               (build_pet(breed=b'Zorp'), companion('catz', 'Zorp.cat', module_header()))]:
+                payload = package(data, [file])
+                with self.assertRaises(RehomingRejected) as caught:
+                    moderated.upload(payload)
+                self.assertEqual(str(caught.exception), 'name-blocked')
+                key = target.upload(payload)['id']
+                self.assertEqual(moderated.list(), [])
+                with self.assertRaises(RehomingRejected) as caught:
+                    moderated.preview(key)
+                self.assertEqual(caught.exception.status, 404)
+                with self.assertRaises(RehomingRejected) as caught:
+                    moderated.claim(key, 'one', files=True)
+                self.assertEqual(caught.exception.status, 409)
+
+    def test_long_companion_stems_are_checked_in_full_and_rechecked_if_the_manifest_changes(self):
+        with store() as (target, clock, root):
+            stem = 'a' * 95 + ' Coat'
+            blocked = 'a' * 95 + ' Shit'
+            self.assertTrue(target.names.blocked(stem))
+            with self.assertRaises(RehomingRejected) as caught:
+                target.upload(package(build_pet(), [companion('textures', blocked + '.bmp', bitmap())]))
+            self.assertEqual(str(caught.exception), 'name-blocked')
+            key = target.upload(package(build_pet(), [companion('textures', stem + '.bmp', bitmap())]))['id']
+            self.assertTrue(target.list())
+            with patch.object(target.names, 'blocked', side_effect=AssertionError('repeated name check')):
+                self.assertEqual(target.preview(key)['files'][0]['name'], stem + '.bmp')
+            manifest = root / 'files' / key / 'manifest.json'
+            original = manifest.read_bytes()
+            manifest.write_bytes(original.replace(stem.encode(), blocked.encode()))
+            self.assertEqual(target.list(), [])
+            manifest.write_bytes(original)
+            self.assertTrue(target.list())
+
+    def test_file_byte_budget_is_shared_and_pet_limit_is_independent(self):
+        with store(max_total_bytes=65536, max_pet_bytes=65536) as (target, clock, root):
+            large = bitmap(24, 128, 128)
+            payload = package(build_pet(), [companion('textures', name, large) for name in ('A.bmp', 'B.bmp')])
+            with self.assertRaises(RehomingRejected) as caught:
+                target.upload(payload)
+            self.assertEqual(caught.exception.status, 413)
+            with self.assertRaises(RehomingRejected) as caught:
+                target.upload(package(build_pet() + bytes(65536), payload['files'][:1]))
+            self.assertEqual(caught.exception.status, 413)
+            self.assertFalse((root / 'files').exists())
+
+    def test_partial_or_corrupt_package_is_not_offered_or_claimed(self):
+        with store() as (target, clock, root):
+            file = companion('textures', 'Coat.bmp', bitmap())
+            key = target.upload(package(build_pet(), [file]))['id']
+            folder = root / 'files' / key
+            for path in (folder / '0.bin', folder / 'manifest.json'):
+                saved = path.read_bytes()
+                self.assertTrue(target.list())
+                path.unlink()
+                self.assertEqual(target.list(), [])
+                path.write_bytes(saved[:-1] + bytes([saved[-1] ^ 1]))
+                with self.assertRaises(RehomingRejected):
+                    target.claim(key, 'one', files=True)
+                self.assertEqual(list((root / 'claimed').iterdir()), [])
+                path.write_bytes(saved)
+            self.assertEqual(target.claim(key, 'two', files=True)['files'], [file])
+
+    def test_failed_publication_removes_companions_and_portrait(self):
+        with store() as (target, clock, root):
+            payload = package(build_pet(), [companion('palettes', 'Coat.bmp', bitmap())])
+            payload['portraitMask'] = base64.b64encode(bytes(PORTRAIT_MASK_BYTES)).decode('ascii')
+            with patch('server.petz.rehoming.os.rename', side_effect=OSError), self.assertRaises(OSError):
+                target.upload(payload)
+            for folder in ('files', 'available', 'portraits'):
+                self.assertEqual(list((root / folder).iterdir()), [])
+
     def test_config(self):
         default = load_rehoming_config(path='missing', environ={})
         self.assertEqual((default.enabled, default.max_pets, default.max_total_bytes, default.max_pet_bytes, default.uploads_per_ip,
@@ -589,6 +769,21 @@ def request(server, method, path, body=None, origin=True):
 
 
 class HttpTests(unittest.TestCase):
+    def test_companion_files_need_explicit_claim_and_are_not_public(self):
+        with http_server() as server:
+            route = '/api/rehoming/pets'
+            file = companion('textures', 'Coat.bmp', bitmap(24, 384, 384))
+            status, receipt = request(server, 'POST', route, package(build_pet(), [file]))
+            self.assertEqual(status, 201)
+            pet = route + '/' + receipt['id']
+            self.assertTrue(request(server, 'GET', route)[1]['pets'][0]['files'])
+            self.assertNotIn('data', request(server, 'GET', pet + '/preview')[1]['files'][0])
+            for body, status in (({}, 409), ({'files': 1}, 400), ({'files': True, 'extra': True}, 400)):
+                self.assertEqual(request(server, 'POST', pet + '/claim', body)[0], status)
+            status, claimed = request(server, 'POST', pet + '/claim', {'files': True})
+            self.assertEqual(status, 200)
+            self.assertEqual(claimed['files'], [file])
+
     def test_custom_game_origins_must_be_exact_http_origins(self):
         def origins(value):
             return load_rehoming_config(path='missing', environ={'PETZ_REHOMING_ALLOWED_ORIGINS': value}).allowed_origins

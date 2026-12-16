@@ -21,9 +21,10 @@ How a name is read (one pass per reading of the look-alike characters, at most t
 - A word of the "allowed" list (also with -s) protects what it contains, as a whole word or as
   neighbouring words read together: "Shitake", "Pussycat", "Pussy Cat", "Moby Dick".
 - A name longer than maxLength (64, the longest pet name the game writes) is blocked unread.
+  Companion file stems use the same word rules up to the longer Local Files limit.
 
-Cost: a name has at most 64 characters, so at most 128 letters and 2080 pairs of word edges per
-reading; every step is a dictionary lookup or a comparison of letter runs. No regular expression.
+The check reads at most 64 characters per pet name or 100 per companion file stem.
+Every step is a dictionary lookup or a comparison of letter runs.
 
 The deployment's two files (PETZ_REHOMING_BLOCKED_WORDS_FILE, PETZ_REHOMING_ALLOWED_WORDS_FILE): UTF-8, one
 word per line, "#" starts a comment. A blocked word is a whole word; written *word* it is blocked
@@ -38,6 +39,7 @@ from server.petz.name_filter_words import RULES
 MAX_FILE_BYTES = 65536
 MAX_FILE_WORDS = 2000
 WORD_LENGTH = (2, 32)
+MAX_FILE_STEM = 100
 
 
 def _runs(text):
@@ -160,10 +162,10 @@ class NameFilter:
             start = end
         return any(not any(low <= start and end <= high for low, high in allowed) for start, end in found)
 
-    def blocked(self, text):
+    def blocked(self, text, *, file_stem=False):
         if not isinstance(text, str):
             raise TypeError('Expected a name')
-        if len(text) > self.max_length:
+        if len(text) > (MAX_FILE_STEM if file_stem else self.max_length):
             return True
         for variant in range(self._variants):
             letters, gap, mapped, more = self._read(text, variant)
@@ -218,8 +220,8 @@ def load_name_filter(blocked_words=None, allowed_words=None):
 
 def main():
     """List the stored pets the name check hides (their files stay until they are deleted on the server)."""
-    from server.petz.pet_file import PetFileError, read_pet, shared_texts
-    from server.petz.rehoming import load_rehoming_config
+    from server.petz.pet_file import read_pet, shared_texts
+    from server.petz.rehoming import ID, blocked_file_names, load_rehoming_config, read_companion_manifest
     config = load_rehoming_config()
     names = load_name_filter(config.blocked_words, config.allowed_words)
     hidden = 0
@@ -229,10 +231,14 @@ def main():
             try:
                 data = path.read_bytes()
                 texts = shared_texts(data, read_pet(data))
-            except (OSError, PetFileError) as error:
+                pet_id = path.name.partition('.')[0]
+                files = config.directory / 'files' / pet_id
+                rows = read_companion_manifest(files) if ID.fullmatch(pet_id) and files.exists() else []
+            except (OSError, ValueError, RecursionError) as error:
                 print(f'{path}: not read ({error})')
                 continue
             failed = [text for text in texts if names.blocked(text)]
+            failed.extend(blocked_file_names(rows, names))
             if failed:
                 hidden += 1
                 print(f'{path}\n  pet name: {texts[0]!r}\n  fails the check: ' + ', '.join(repr(text) for text in dict.fromkeys(failed)))

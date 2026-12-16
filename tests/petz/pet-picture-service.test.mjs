@@ -87,7 +87,7 @@ test('a pass draws each waiting pet in a child of its own: its pictures and repo
  assert.deepEqual(readdirSync(at.pictures).sort(),['.heartbeat',id(1)],'no staging folder left, and what a stopped pass left is gone');
  assert.equal(readFileSync(join(at.pictures,'.heartbeat'),'utf8'),'1234\n');
  const [{job}]=runs(at);
- assert.deepEqual(job,{pet:path,out:join(at.pictures,`.staging-${id(1)}`),bundle:{dir:at.bundle},cacheDir:join(at.pictures,'.cache'),size:SET.size,
+ assert.deepEqual(job,{pet:path,filesDir:join(at.rehoming,'files',id(1)),out:join(at.pictures,`.staging-${id(1)}`),bundle:{dir:at.bundle},cacheDir:join(at.pictures,'.cache'),size:SET.size,
   bytes:SET.bytes,fileBytes:SET.fileBytes,maxSide:SET.maxSide,seed:1},'the child draws into a staging folder that becomes the pet\'s');
  assert.deepEqual(worker.logs.map(line=>line.event),['pass','drawn']);
  await worker.pass();
@@ -126,11 +126,28 @@ test('set.json comes from the service alone: a child that writes it, or answers 
  assert.deepEqual(readdirSync(at.pictures).sort(),['.heartbeat',`${id(2)}.failed`,`${id(3)}.failed`]);
 });
 
+test('a renderer fix retries old drawing failures once without retrying unrelated failures',async t=>{
+ const at=place(t);
+ mkdirSync(at.pictures);
+ for(const n of [6,7,8]){
+  const info=statSync(store(at,n));
+  writeFileSync(join(at.pictures,`${id(n)}.failed`),JSON.stringify({version:1,reason:n===8?'limits':'draw-failed',
+   source:{size:info.size,mtimeMs:Math.trunc(info.mtimeMs)},bundle:manifestId(at)}));
+ }
+ await service(at,{mode:job=>job.pet.includes(id(7))?'fail:draw-failed':'draw'}).pass();
+ await service(at).pass();
+ assert.equal(runs(at).length,2);
+ assert.ok(existsSync(join(at.pictures,id(6),'anim-01.gif')));
+ assert.equal(existsSync(join(at.pictures,`${id(6)}.failed`)),false);
+ assert.equal(failure(at,7).reason,'draw-failed');
+ assert.equal(failure(at,8).reason,'limits');
+});
+
 test('a pet the renderer gives up on gets <id>.failed with a reason code alone, and is drawn again only when its file changes',async t=>{
  const at=place(t),path=store(at,4),worker=service(at,{mode:'fail:draw-failed'});
  await worker.pass();
  const info=statSync(path);
- assert.deepEqual(failure(at,4),{version:1,reason:'draw-failed',source:{size:info.size,mtimeMs:Math.trunc(info.mtimeMs)},bundle:manifestId(at)});
+ assert.deepEqual(failure(at,4),{version:1,reason:'draw-failed',drawVersion:2,source:{size:info.size,mtimeMs:Math.trunc(info.mtimeMs)},bundle:manifestId(at)});
  assert.equal(existsSync(join(at.pictures,id(4))),false,'no picture folder');
  await worker.pass();await worker.pass();
  assert.equal(runs(at).length,1,'not tried again while the file is the same');

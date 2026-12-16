@@ -12,7 +12,8 @@ import unittest
 from server.petz.pet_file import PICTURE, UNKNOWN, read_pet, sanitize, shared_texts
 from server.petz.rehoming import NAME_WORK, RehomingConfig, RehomingRejected, RehomingStore, load_rehoming_config
 from tests.petz.built_pets import names
-from tests.petz.test_rehoming import BREEDS, ancestry, build_pet, claim, http_server, pet_name, request, reseal, store, text, upload
+from tests.petz.test_rehoming import (BREEDS, ancestry, bitmap, build_pet, claim, companion, http_server, package, pet_name,
+                                      request, reseal, store, text, upload)
 
 
 def family(name=None, mother=b'Mother', grandmother=b'Granny', breed=None):
@@ -196,11 +197,14 @@ class StoredPetTests(unittest.TestCase):
             target = RehomingStore(config, breeds=BREEDS)
             upload(target, build_pet(name=b'Shit'), '1.1.1.1')
             upload(target, build_pet(name=pet_name().encode()), '1.1.1.2')
+            receipt = target.upload(package(build_pet(name=names()['secondAdopted'].encode()), [companion('textures', 'Fuck.bmp', bitmap())]))
+            target.claim(receipt['id'], '1.1.1.3', files=True)
             out = io.StringIO()
             with mock.patch('server.petz.rehoming.load_rehoming_config', return_value=replace(config, name_filter=True)), contextlib.redirect_stdout(out):
                 name_filter.main()
             self.assertIn("pet name: 'Shit'", out.getvalue())
-            self.assertIn('1 stored pet(s) hidden', out.getvalue())
+            self.assertIn('Fuck.bmp', out.getvalue())
+            self.assertIn('2 stored pet(s) hidden', out.getvalue())
             self.assertNotIn(pet_name(), out.getvalue())
 
 

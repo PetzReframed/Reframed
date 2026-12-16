@@ -337,7 +337,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  const desktopOnline=view.__REFRAMED_DESKTOP__===true;
  const rehomeSetting=createBrowserRehomeSetting({storage:optionStorage,desktop:desktopOnline,defaultServer:onlineDefault,i18n});
  const onlineOptions=createBrowserOnlineOptions({container:workspace,i18n,rehome:rehomeSetting,reports:reportSetting,desktopFetch:desktopOnline?(...args)=>view.fetch(...args):null});
- const rehomingPanel=createBrowserRehoming({container:workspace,playerSetting:rehomeSetting,origin:view.location?.origin,desktop:view.__REFRAMED_DESKTOP__===true,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
+ const rehomingPanel=createBrowserRehoming({container:workspace,attachments:{
+  collect:async bytes=>view.__REFRAMED_DESKTOP_RESOURCES__===true||localFilesStored()||customBreedsStored()||optionStorage?.getItem('petz-port.hex-options')!=null?
+   (await import('./browser-rehoming-files.js')).collectRehomingFiles(bytes,{storage:optionStorage}):[],
+  prepare:async (bytes,files)=>(await import('./browser-rehoming-install.js')).prepareRehomingInstall(bytes,files,{storage:optionStorage,localFiles:application?.localFiles,configuration:uiConfiguration})
+ },playerSetting:rehomeSetting,origin:view.location?.origin,desktop:view.__REFRAMED_DESKTOP__===true,runtime:()=>phase==='playing'&&!saving&&!importing?application?.rehoming??null:null,uiConfiguration,i18n,fetch:(...args)=>view.fetch(...args),storage:optionStorage,notify:(text,role='status')=>text===null?gameStatus.hide():gameStatus.show(text,role,{duration:role==='alert'?0:9000}),setInterval:(...args)=>view.setInterval(...args),clearInterval:id=>view.clearInterval(id)});
  view.addEventListener?.('pagehide',()=>rehomingPanel.endVisit({keepalive:true})); //a visitor's claim is released as the page goes
  view.addEventListener?.('pagehide',()=>startRecord?.leave()); //a page the player leaves or reloads did not end by itself
  // Leave save (port addition): a hidden page may be frozen or discarded with no further event (a phone's app switch), so the

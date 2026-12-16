@@ -11,14 +11,15 @@ export async function fetchRemoteRehome({origin,path,body},send=fetch){
   method:body===undefined?'GET':'POST',body,
   headers:body===undefined?{}:{'Content-Type':'application/json'},
   credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',cache:'no-store',
-  signal:AbortSignal.timeout(20000)
+  signal:AbortSignal.timeout(path.endsWith('/claim')||path==='/api/rehoming/pets'&&body?.length>1024*1024?75000:20000)
  });
+ const limit=(path.endsWith('/claim')?45:8)*1024*1024;
  const reader=response.body?.getReader(),parts=[];let size=0;
  if(reader){
   for(;;){
    const {value,done}=await reader.read();if(done)break;
    size+=value.length;
-   if(size>8*1024*1024){await reader.cancel();throw new Error('Rehome response is too large.');}
+   if(size>limit){await reader.cancel();throw new Error('Rehome response is too large.');}
    parts.push(value);
   }
  }

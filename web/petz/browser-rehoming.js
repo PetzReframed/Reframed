@@ -49,7 +49,18 @@ export function createBrowserRehomingShareChoice(storage){
 }
 export const BROWSER_REHOMING_CONTROLS=Object.freeze({button:'adoption.rehome',share:'adoption.rehome.share',looking:'adoption.looking_for_home'});
 const PICTURE=Uint8Array.from('PFMAGICPETZIII\0',c=>c.charCodeAt(0));
-const decode=text=>Uint8Array.from(atob(text),c=>c.charCodeAt(0));
+const decode=text=>{
+ if(Uint8Array.fromBase64)return Uint8Array.fromBase64(text);
+ const raw=atob(text),bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ return bytes;
+};
+function encode(bytes){
+ if(bytes.toBase64)return bytes.toBase64();
+ const chunks=[];
+ for(let i=0;i<bytes.length;i+=32768)chunks.push(String.fromCharCode(...bytes.subarray(i,i+32768)));
+ return btoa(chunks.join(''));
+}
 // The longest picture block a preview may carry (the marker, the size and at most 65536 bytes, as the readers allow), as base64 text.
 const PICTURE_TEXT=4*Math.ceil((PICTURE.length+4+65536)/3);
 // The pet's picture: the 108x80 24-bit bottom-up DIB after the file's picture marker.
@@ -64,14 +75,41 @@ export function browserRehomingPicture(bytes,coverage=null){
 async function storedCoverage(bytes){
  const dib=bytes&&savedPetPortraitDib(bytes);return dib?readPetPortraitCoverage(dib).catch(()=>null):null;
 }
-export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n,fetch,storage=null,playerSetting=null,origin=globalThis.location?.origin,desktop=false,notify=()=>{},setInterval=globalThis.setInterval.bind(globalThis),clearInterval=globalThis.clearInterval.bind(globalThis),setTimeout=globalThis.setTimeout.bind(globalThis)}){
+export function createBrowserRehoming({container,runtime,attachments=null,uiConfiguration={},i18n,fetch,storage=null,playerSetting=null,origin=globalThis.location?.origin,desktop=false,notify=()=>{},setInterval=globalThis.setInterval.bind(globalThis),clearInterval=globalThis.clearInterval.bind(globalThis),setTimeout=globalThis.setTimeout.bind(globalThis)}){
  const {t}=i18n,policy=createUiAvailability(uiConfiguration),server=()=>uiConfiguration.rehoming?.enabled===true||playerSetting?.usesCustomServer===true,visitSeconds=uiConfiguration.rehoming?.visitSeconds??60;let active=null,visit=null;
  const doc=()=>container.ownerDocument,node=(tag,text)=>{const e=doc().createElement(tag);if(text!==undefined)e.textContent=text;return e;};
  const playerEnabled=()=>playerSetting?.enabled!==false;
  const shareShown=()=>server()&&!policy.hidden(BROWSER_REHOMING_CONTROLS.share),lookingAllowed=()=>server()&&policy.allowed(BROWSER_REHOMING_CONTROLS.looking);
  const returnShown=()=>!policy.hidden(BROWSER_REHOMING_CONTROLS.button),lookingShown=()=>server()&&!policy.hidden(BROWSER_REHOMING_CONTROLS.looking);
- const message=error=>{const code=error?.code;return ['too-large','invalid','name-blocked','full','duplicate','upload-limit','visit-limit','adoption-limit','adopted','file','away','busy','visitor'].includes(code)?t('rehome.error.'+code):error?.status===404?t('rehome.error.disabled'):error?.status!==undefined||error?.message==='network'?t('rehome.error.network'):t('rehome.error.busy');};
+ const message=error=>{const code=error?.code;return ['too-large','invalid','files','files-changed','conflict','mount','name-blocked','full','duplicate','upload-limit','visit-limit','adoption-limit','adopted','file','away','busy','visitor'].includes(code)?t('rehome.error.'+code):error?.status===404?t('rehome.error.disabled'):error?.status!==undefined||error?.message==='network'?t('rehome.error.network'):t('rehome.error.busy');};
  const failure=code=>Object.assign(Error(code),{code});
+ const fileTypes=new Map([['catz','.cat'],['dogz','.dog'],['textures','.bmp'],['palettes','.bmp'],['sounds','.pzsound']]);
+ function fileList(p,files,description){
+  if(!Array.isArray(files)||!files.length||files.length>64)throw failure('files');
+  const list=node('div');
+  list.className='nd-list nd-sunken nd-scroll';
+  Object.assign(list.style,{maxHeight:'26vh',overflow:'auto',overflowWrap:'anywhere',padding:'4px'});
+  let total=0;
+  for(const {folder,name,bytes,sha256} of files){
+   const size=bytes instanceof Uint8Array?bytes.length:bytes;
+   if(!(bytes instanceof Uint8Array)&&(typeof sha256!=='string'||!/^[0-9a-f]{64}$/.test(sha256))||
+      !fileTypes.has(folder)||typeof name!=='string'||!name.toLowerCase().endsWith(fileTypes.get(folder))||
+      !name||name.length>255||/[\\/:*?"<>|\x00-\x1f\u202a-\u202e\u2066-\u2069]/.test(name)||
+      !Number.isSafeInteger(size)||size<=0||(total+=size)>32*1024*1024)throw failure('files');
+   list.appendChild(node('div',folder+' / '+name+' ('+Math.ceil(size/1024)+' KB)'));
+  }
+  p.body.append(node('p',t(description)),list);
+ }
+ function checkedFiles(approved,files){
+  if(!Array.isArray(files)||files.length!==approved.length)throw failure('files-changed');
+  return approved.map(({folder,name,bytes,sha256},i)=>{
+   const claim=files[i];
+   if(claim?.folder!==folder||claim.name!==name||typeof claim.data!=='string'||claim.data.length!==4*Math.ceil(bytes/3))throw failure('files-changed');
+   const data=decode(claim.data);
+   if(data.length!==bytes)throw failure('files-changed');
+   return {folder,name,bytes:data,sha256};
+  });
+ }
  const shareChoice=createBrowserRehomingShareChoice(storage);
  // The name check of shared pets, here for a word before any upload (browser-rehoming-name-filter.js); the server decides.
  const endpoint=()=>playerSetting?.serverUrl??origin;
@@ -211,11 +249,24 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
   const rt=runtime();if(!playerEnabled()||!rt||!pet)return;const p=panel(t('rehome.confirmTitle',{name:pet.name}),'confirm-return');
   let file=null;try{file=await rt.file(pet.id);}catch{}if(active!==p)return;const bytes=file?decode(file.data):null,coverage=await storedCoverage(bytes);if(active!==p)return;
   lines(p,[t('rehome.confirmText',{name:pet.name,breed:pet.breed}),t('rehome.confirmFinal',{name:pet.name}),shared?t('rehome.confirmShare',{name:pet.name}):t('rehome.confirmPrivate',{name:pet.name})],portrait(bytes&&browserRehomingPicture(bytes,coverage),t('rehome.pet',{name:pet.name,breed:pet.breed})));
+  let files=[];
+  if(shared&&bytes&&attachments){
+   try{
+    files=await attachments.collect(bytes);
+    if(active!==p)return;
+    if(files.length)fileList(p,files,'rehome.shareFiles');
+   }catch(error){
+    if(active!==p)return;
+    p.status.textContent=t(error instanceof RangeError?'rehome.error.too-large':error?.code==='replacement'?'rehome.error.replacement':'rehome.error.files');
+    footer(p,[[t('rehome.cancel'),openReturn,{primary:true}]]);
+    return;
+   }
+  }
   const [, no]=footer(p,[[t('rehome.yes',{name:pet.name}),()=>busy(p,async()=>{
    const live=runtime();if(!live)throw failure('away');let offer=null;const serverUrl=endpoint();
    // The player's own file is checked as Local Files checks it (ownPet): what the game reads but does not write (a sex or spayed
    // byte above 1, a saved trait outside 0..100, other bytes in the LnZ text) goes to the server, which repairs it in the copy it stores.
-   if(shared){if(!bytes)throw failure('file');try{readRehomingPet(bytes,{ownPet:true});}catch{throw failure('invalid');}offer=await api('/api/rehoming/pets',{pet:file.data,...(coverage?{portraitMask:encodePetPortraitMask(coverage)}:{})},{serverUrl});}
+   if(shared){if(!bytes)throw failure('file');try{readRehomingPet(bytes,{ownPet:true,requireIdentity:files.some(f=>f.folder==='sounds'||f.folder==='palettes')});}catch{throw failure('invalid');}offer=await api('/api/rehoming/pets',{pet:file.data,...(files.length?{files:files.map(({folder,name,bytes})=>({folder,name,data:encode(bytes)}))}:{}),...(coverage?{portraitMask:encodePetPortraitMask(coverage)}:{})},{serverUrl});}
    let returned=false;try{if(active===p&&playerEnabled())returned=await live.surrender(pet.id);}finally{if(offer&&!returned)await api(`/api/rehoming/pets/${offer.id}/withdraw`,{withdraw:offer.withdraw},{serverUrl}).catch(()=>{});}
    if(!returned)throw failure('busy');
    // The choice is remembered when a surrender is confirmed with the check box shown and enabled (as the port's OK/Cancel panels save on OK).
@@ -228,25 +279,56 @@ export function createBrowserRehoming({container,runtime,uiConfiguration={},i18n
   const rt=runtime();if(!playerEnabled()||!rt||!lookingAllowed())return;
   const p=panel(t('rehome.lookingTitle'),'looking',BROWSE_WIDTH);p.body.appendChild(node('p',t('rehome.loading')));let pets,state;
   try{[{pets},state]=await Promise.all([api('/api/rehoming/pets'),rt.snapshot()]);}catch(error){if(active===p){p.body.replaceChildren(node('p',message(error)));footer(p,[[t('rehome.ok'),close,{primary:true}]]);}return;}
-  if(active!==p)return;p.body.replaceChildren();const installed=new Set(state.breeds);pets=pets.filter(pet=>installed.has(pet.breed));
+  if(active!==p)return;p.body.replaceChildren();const installed=new Set(state.breeds.map(name=>name.toLowerCase()));pets=pets.filter(pet=>pet.files===true?attachments:installed.has(pet.breed.toLowerCase()));
   if(!state.available||visit||!state.room||!pets.length){p.body.appendChild(node('p',t(!state.available?'rehome.away':visit?'rehome.error.visitor':!state.room?'rehome.error.slots':'rehome.lookingNone')));footer(p,[[t('rehome.ok'),close,{primary:true}]]);return;}
   p.body.appendChild(node('p',t('rehome.lookingIntro',{time:duration()})));let chosen=-1,next=null;
   // A listed pet: the server's preview of it (never its file, which only a claim hands over); the game words its facts.
-  browse(p,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),t('rehome.lookingTitle'),i=>{chosen=i;next.disabled=i<0;},async row=>{
+  browse(p,pets.map(pet=>({id:pet.id,title:t('rehome.pet',{name:pet.name,breed:pet.breed}),text:t('rehome.pet',{name:pet.name,breed:pet.breed})})),t('rehome.lookingTitle'),i=>{chosen=i;next.disabled=i<0;next.textContent=t(pets[i]?.files===true?'rehome.review':'rehome.meet');},async row=>{
    const shown=await api(`/api/rehoming/pets/${row.id}/preview`),live=runtime();let rgba=null;try{if(typeof shown?.picture==='string'&&shown.picture.length<=PICTURE_TEXT)rgba=browserRehomingPicture(decode(shown.picture),shown.portraitMask===undefined?null:decodePetPortraitMask(shown.portraitMask));}catch{}
    const words=live?await Promise.resolve(live.describe({species:shown?.species,breed:shown?.breed,facts:shown?.facts})).catch(()=>null):null,rows=Array.isArray(words?.rows)?[...words.rows]:[];
    if(rows.length&&Number.isInteger(shown?.since)&&shown.since>0)rows.push([t('rehome.waitingSince'),new Date(shown.since*1000).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})]);return{rgba,rows};},LISTED_WAIT);
-  [next]=footer(p,[[t('rehome.meet'),()=>meet(p,pets[chosen],state.breeds),{primary:true}],[t('rehome.cancel'),close]]);next.disabled=true;
+  [next]=footer(p,[[t('rehome.meet'),()=>pets[chosen]?.files===true?review(p,pets[chosen],state.breeds):meet(p,pets[chosen],state.breeds),{primary:true}],[t('rehome.cancel'),close]]);next.disabled=true;
  }
  const duration=()=>visitSeconds===60?t('rehome.minute'):visitSeconds>60&&visitSeconds%60===0?t('rehome.minutes',{count:visitSeconds/60}):t('rehome.seconds',{count:visitSeconds});
- function meet(p,pet,breeds){
+ function review(p,pet,breeds){
+  return busy(p,async()=>{
+   const preview=await api(`/api/rehoming/pets/${pet.id}/preview`);
+   if(active!==p||!playerEnabled())return;
+   const q=panel(t('rehome.reviewTitle',{name:pet.name}),'review-files');
+   try{fileList(q,preview?.files,'rehome.installFiles');}
+   catch{q.body.appendChild(node('p',t('rehome.error.files')));footer(q,[[t('rehome.cancel'),openLooking]]);return;}
+   const [,cancel]=footer(q,[[t('rehome.install'),()=>meet(q,pet,breeds,preview.files)],[t('rehome.cancel'),openLooking,{primary:true}]]);
+   cancel.focus();
+  });
+ }
+ function meet(p,pet,breeds,approved=null){
   if(!pet)return;
   return busy(p,async()=>{
    const live=runtime();if(!live)throw failure('away');if(visit)throw failure('visitor');
    const serverUrl=endpoint();
-   const claim=await api(`/api/rehoming/pets/${pet.id}/claim`,{},{serverUrl}),release=()=>api(`/api/rehoming/pets/${pet.id}/release`,{claim:claim.claim},{serverUrl}).catch(()=>{});
+   const claim=await api(`/api/rehoming/pets/${pet.id}/claim`,approved?{files:true}:{},{serverUrl}),release=()=>api(`/api/rehoming/pets/${pet.id}/release`,{claim:claim.claim},{serverUrl}).catch(()=>{});
    // The server's check again, in this browser, before the game sees the file.
-   try{const bytes=decode(claim.pet);readRehomingPet(bytes,{breeds:new Set(breeds)});if(claim.portraitMask!==undefined){const mask=decodePetPortraitMask(claim.portraitMask);await writePetPortraitCoverage(savedPetPortraitDib(bytes),mask).catch(()=>{});}}catch{await release();throw failure('invalid');}
+   try{
+    const bytes=decode(claim.pet),info=readRehomingPet(bytes,approved?{requireIdentity:approved.some(f=>f.folder==='sounds'||f.folder==='palettes')}:{breeds:new Set(breeds)});
+    const mask=claim.portraitMask===undefined?null:decodePetPortraitMask(claim.portraitMask);
+    if(!approved&&claim.files!==undefined)throw failure('files-changed');
+    if(approved){
+     if(active!==p||!playerEnabled()){await release();return;}
+     if(info.name!==pet.name||info.breed!==pet.breed||info.species!==pet.species)throw failure('files-changed');
+     const files=checkedFiles(approved,claim.files);
+     if(!breeds.some(name=>name.toLowerCase()===pet.breed.toLowerCase())&&!files.some(f=>f.folder==='catz'||f.folder==='dogz'))throw failure('files');
+     const install=await attachments.prepare(bytes,files);
+     if(active!==p||!playerEnabled()){await release();return;}
+     await install();
+     readRehomingPet(bytes,{breeds:new Set((await live.snapshot()).breeds)});
+    }
+    if(mask)await writePetPortraitCoverage(savedPetPortraitDib(bytes),mask).catch(()=>{});
+   }catch(error){
+    await release();
+    if(error?.code==='files-changed')throw error;
+    if(approved)throw failure(['exists','disabled'].includes(error?.code)||error?.code?.startsWith?.('breed:')?'conflict':error?.code==='mount'?'mount':'files');
+    throw failure('invalid');
+   }
    if(active!==p||!playerEnabled()){await release();return;}
    let result;try{result=await live.visit(claim.pet);}catch(error){await release();throw error;}
    if(!result?.out){await release();throw failure(result?.reason==='away'?'away':'busy');}
