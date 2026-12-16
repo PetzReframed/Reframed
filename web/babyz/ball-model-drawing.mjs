@@ -21,7 +21,7 @@ const FUZZ_SEED = 1;
 const short = value => (value << 16) >> 16;
 
 export function projectActorPoint(model, position, actor) {
-  return transformNativeActorPoint(position, model.scales.points, null, actor).map(short);
+  return transformNativeActorPoint(position, model.scales.points, model.pointTransform, actor).map(short);
 }
 let lookups = null;
 // The surfaces of untextured balls, which depend only on a ball's size and material: a frame draws most of its balls

@@ -1842,7 +1842,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       aim.turn.target = -normalizeTurn(rounded + 64);
       aim.tilt.target = Math.trunc(aim.turn.target / 5);
     }
-    onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ});
+    const distance = Math.min(1000, Math.round(Math.hypot(dx, dy)));
+    onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ, distance});
   }
   function feederDistance(feeder) {
     // Without a spoon state 23 measures from the feeder's draw point to the suckle ball and truncates the length, and

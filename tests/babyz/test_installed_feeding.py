@@ -270,6 +270,30 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x4d0f74, "push", "0x3e8"), (0x4d0f8b, "call", "0x4ae569"),
                    (0x4d1029, "push", "0x3e8"), (0x4d1043, "call", "0x4ae569")])
 
+    def test_the_spoon_in_the_hand_can_shrink_its_depth_in_two_passes(self):
+        # The first two AlignToyPoints flags default to zero. The hand sets just the second, a bite both.
+        self.same([(0x67a4a3, "mov", "dword ptr [eax + 0x4538], 0x3e8"),
+                   (0x67a349, "mov", "byte ptr [eax], 0"), (0x67a34f, "mov", "byte ptr [ecx + 1], 0"),
+                   (0x67b231, "call", "0x67a33f"), (0x67b236, "mov", "byte ptr [ebp - 0x4f], 1"),
+                   (0x67b146, "mov", "byte ptr [ebp - 0x23], 1"), (0x67b14a, "mov", "byte ptr [ebp - 0x24], 1")])
+        # AlignToPoints clears the offset, then projects, rounds the two distances and rescales twice.
+        # Without the first flag a positive offset goes back to zero.
+        self.same([(0x67c968, "mov", "dword ptr [eax + 0x388c], 0"),
+                   (0x67ca40, "cmp", "dword ptr [ebp - 0x24], 2"), (0x67ca44, "jge", "0x67cd1e"),
+                   (0x67ca6e, "call", "0x487475"), (0x67cae5, "call", "0x485837"), (0x67cb26, "call", "0x485837"),
+                   (0x67cbcd, "call", "0x492cb0"), (0x67cc5c, "call", "0x492cb0"),
+                   (0x67cc6a, "cmp", "ecx, dword ptr [ebp - 0x30]"), (0x67cc79, "je", "0x67cd19"),
+                   (0x67cc85, "mov", "ecx, dword ptr [eax + 0x3890]"), (0x67cc91, "add", "ecx, dword ptr [edx + 0x388c]"),
+                   (0x67cc9d, "imul", "eax, dword ptr [ebp - 0x1c]"), (0x67cca2, "idiv", "dword ptr [ebp - 0x58]"),
+                   (0x67ccbd, "mov", "dword ptr [edx + 0x388c], ecx"), (0x67ccdc, "jle", "0x67ccee"),
+                   (0x67cce4, "mov", "dword ptr [edx + 0x388c], 0")])
+        # XBallz::GetCartesianCoordinates adds BallState +0x10 to the base at +0x14 for Z only.
+        self.same([(0x488408, "mov", "eax, dword ptr [edx + 0x14]"), (0x48840e, "add", "eax, dword ptr [ecx + 0x10]"),
+                   (0x488411, "mov", "dword ptr [ebp - 0x154], eax"), (0x48844d, "mov", "ecx, dword ptr [ebp - 0x154]"),
+                   (0x488453, "mov", "dword ptr [ebp - 0x78], ecx"), (0x488462, "mov", "ecx, dword ptr [ebp - 0x78]"),
+                   (0x488465, "mov", "dword ptr [ebp - 0x10], ecx"), (0x488579, "movsx", "ecx, word ptr [eax + ecx + 4]"),
+                   (0x48857e, "imul", "ecx, dword ptr [ebp - 0x10]"), (0x488582, "sar", "ecx, 8")])
+
     def test_a_bitten_spoon_anchors_ball_four_to_the_babys_mouth(self):
         # Sprite_Spoon's constructor, the bite's attachment, and RunUpdateTugging. Byte 0x4534 sends the Spoon
         # down the AlignToPoints branch instead of AlignHeldToyToChrz.

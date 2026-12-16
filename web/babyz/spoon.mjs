@@ -32,7 +32,7 @@ export function restingTranslation(translation, rect, floor) {
 // RunUpdate dips when the shell counter is at least 28 past the last dip (VA 0x63c857-0x63c873).
 export const DIP_UPDATES = 28;
 
-export function spoonFrame(model, {yaw, rotationYZ}, food, bitten) {
+export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, previousTransform) {
   // Sprite_Spoon::SetFood colors the added balls 19 to 22. RestoreSpoon shows the bowl, balls 5 to 18,
   // again after a bite. Both the drawing and the three points use this turn.
   const balls = model.balls.map((ball, index) => {
@@ -40,9 +40,24 @@ export function spoonFrame(model, {yaw, rotationYZ}, food, bitten) {
     return bitten && !food && index >= 5 ? {...ball, shown: false} : ball;
   });
   const frame = {...model, balls, yaw, rotationYZ};
+  // AlignToPoints resets the Z scale offset and measures the projected grip-to-mouth distance twice.
+  // The hand alone permits shrinkage (0x67b236, 0x67ca40-0x67cd19). Coincident targets keep the last offset.
+  if (!bitten && !distance) frame.pointTransform = previousTransform;
+  if (!bitten && distance) {
+    const base = model.scales.points;
+    let scale = base;
+    for (let pass = 0; pass < 2; pass++) {
+      const {points} = projectBallModel(frame);
+      const length = Math.round(Math.hypot(points[4][0] - points[2][0], points[4][1] - points[2][1]));
+      if (!length) break;
+      scale = Math.min(base, Math.trunc(scale * distance / length));
+      if (scale === base && !pass) break;
+      frame.pointTransform = {scaleOffsets: [0, 0, scale - base], auxiliaryRotation: {yaw: 0, pitch: 0, roll: 0, tilt: 0}};
+    }
+  }
   const {points, bounds} = projectBallModel(frame);
   const point = index => points[index].slice(0, 2).join(",");
-  return {markup: pictureMarkup(drawBallModel(frame)),
+  return {markup: pictureMarkup(drawBallModel(frame)), pointTransform: frame.pointTransform,
           data: {holdBall: point(2), mouthBall: point(4), dipBall: point(18), drawRect: bounds.join(",")}};
 }
 
@@ -63,7 +78,7 @@ export function bindSpoon(doc, clock = globalThis) {
   const cell = Number(surface?.floorCell);
   let pointer = null, previous = null, timer = null, ticks = 0, lastDip = -Infinity, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
-  let aim = null, drawn = null, mouth = null;
+  let aim = null, drawn = null, mouth = null, pointTransform;
   const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
   const place = ([x, y]) => spoon.setAttribute("transform", `translate(${x} ${y})`);
   function pose() {
@@ -71,16 +86,19 @@ export function bindSpoon(doc, clock = globalThis) {
     // RestoreSpoon (VA 0x5a1722). A dip while the spoon is in the mouth shows the whole spoon with its food.
     const name = spoon.dataset.food ? `full-${spoon.dataset.food}` : bitten ? "bitten" : "empty";
     if (aim) {
-      const key = `${name},${aim.yaw},${aim.rotationYZ}`;
+      // A refill can leave the same full drawing on both sides of RestoreSpoon. The anchor changes anyway.
+      const key = `${name},${aim.yaw},${aim.rotationYZ},${bitten ? "bite" : aim.distance}`;
       if (drawn === key) return;
-      const {data, markup} = spoonFrame(model, aim, spoon.dataset.food, bitten);
-      live.innerHTML = markup;
+      const frame = spoonFrame(model, aim, spoon.dataset.food, bitten, pointTransform);
+      pointTransform = frame.pointTransform;
+      live.innerHTML = frame.markup;
       live.removeAttribute("display");
-      Object.assign(spoon.dataset, data);
+      Object.assign(spoon.dataset, frame.data);
       drawn = key;
     } else if (drawn) {
       live.setAttribute("display", "none");
       Object.assign(spoon.dataset, resting);
+      pointTransform = undefined;
       drawn = null;
     }
     for (const node of spoon.querySelectorAll("[data-spoon-pose]")) {
@@ -279,8 +297,6 @@ export function bindSpoon(doc, clock = globalThis) {
     }
   });
   doc.addEventListener("babyz-spoon-restore", () => {
-    // A dip during the bite can leave the same full drawing before and after RestoreSpoon.
-    if (mouth && pointer !== null) place(holdTranslation(hand, pair("holdBall")));
     mouth = null;
     bitten = false;
     pose();

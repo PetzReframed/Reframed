@@ -240,7 +240,8 @@ process.stdout.write(JSON.stringify({
   empty: spoonFrame(model, rest, null, false),
   bitten: spoonFrame(model, rest, null, true),
   "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
-  turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data
+  turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
+  near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
 }));
 """
         module = json.dumps((ROOT / "web/babyz/spoon.mjs").as_uri())
@@ -253,13 +254,22 @@ process.stdout.write(JSON.stringify({
                 self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
         self.assertEqual(live["empty"]["data"]["drawRect"], spoon.get("data-draw-rect"))
         model = json.loads(encoded)
-        for name, index in (("hold", 2), ("mouth", 4), ("dip", 18)):
-            self.assertEqual(live["empty"]["data"][name + "Ball"], spoon.get(f"data-{name}-ball"))
-            x, y, z = (v * model["scales"]["points"] >> 8 for v in model["frame"][index][:3])
+
+        def turned(index, depth):
+            x, y, z = model["frame"][index][:3]
+            x, y, z = x * 100 >> 8, y * 100 >> 8, z * depth >> 8
             x, z = rotate_pair(x, z, rotation_coefficients(30))
             y, z = rotate_pair(y, z, rotation_coefficients(6))
             y, _ = rotate_pair(y, z, rotation_coefficients(after_tilt(30)))
-            self.assertEqual(live["turned"][name + "Ball"], f"{x},{y}")
+            return f"{x},{y}"
+
+        # The projected length rounds to 26 at both 100 and 61. A hand 16 away therefore takes the Z
+        # scale to 61 on the first pass and 37 on the second, leaving the other two axes at 100.
+        self.assertEqual(model["scales"]["points"], 100)
+        for name, index in (("hold", 2), ("mouth", 4), ("dip", 18)):
+            self.assertEqual(live["empty"]["data"][name + "Ball"], spoon.get(f"data-{name}-ball"))
+            self.assertEqual(live["turned"][name + "Ball"], turned(index, 100))
+            self.assertEqual(live["near"][name + "Ball"], turned(index, 37))
 
     def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")

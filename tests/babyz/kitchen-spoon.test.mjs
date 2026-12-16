@@ -364,7 +364,18 @@ test("a turned Spoon draws the held food and updates the grip, bite and dip poin
   k.press([425, 40]);
   k.move([60, 100]);
   const live = k.doc.getElementById("spoon-live");
-  const turn = rotationYZ => k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ}}));
+  const turn = (rotationYZ, distance) => k.doc.dispatchEvent(
+    new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ, distance}}));
+  // Hand eight pixels from the target. The projected grip-to-mouth lengths round to 13, then 12.
+  // The depth scale goes from 256 to 157 to 104, so ball 18's Z of 8 projects at X = 3.
+  turn(64, 8);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(63 90)");
+  assert.equal(k.spoon.dataset.mouthBall, "1,0");
+  assert.equal(k.spoon.dataset.dipBall, "3,-8");
+  turn(64, 0);
+  assert.equal(k.spoon.dataset.dipBall, "3,-8");
+  turn(64, 100);
+  assert.equal(k.spoon.dataset.dipBall, "8,-8");
   turn(0);
   assert.equal(k.spoon.getAttribute("transform"), "translate(65 100)");
   assert.equal(k.spoon.dataset.mouthBall, "4,2");
@@ -929,14 +940,15 @@ test("the Spoon aims at the first nearest bowl on a tie and turns toward the mou
   baby.hold([190, 85]);
   baby.tick();
   baby.tick();
-  assert.deepEqual(baby.of("spoon-turn"), [{yaw: 0, rotationYZ: 0}, {yaw: 0, rotationYZ: 0}]);
+  assert.deepEqual(baby.of("spoon-turn"), [{yaw: 0, rotationYZ: 0, distance: 40}, {yaw: 0, rotationYZ: 0, distance: 40}]);
   for (const bowl of bowls) bowl.setAttribute("display", "none");
   // RunUpdateTugging sets the aim after the toy's pop. The new turn starts on the following update.
   baby.tick();
   baby.tick();
   baby.tick();
-  assert.deepEqual(baby.of("spoon-turn").slice(2), [{yaw: 0, rotationYZ: 0}, {yaw: -3, rotationYZ: -3},
-                                                    {yaw: -9, rotationYZ: -9}]);
+  assert.deepEqual(baby.of("spoon-turn").slice(2), [{yaw: 0, rotationYZ: 0, distance: 40},
+                                                    {yaw: -3, rotationYZ: -3, distance: 40},
+                                                    {yaw: -9, rotationYZ: -9, distance: 40}]);
 });
 
 test("a bite selects its spoon sound, takes the ear-cock loop after 443 and times each chew by its script", () => {
