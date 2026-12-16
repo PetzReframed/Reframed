@@ -3023,38 +3023,27 @@ through completion minus worker time was 0.47 ms at the median and
 8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
 50 ms. The parallel path remains experimental.
 
-## BallState pointer checks
+## Footprint and BallState trials
 
-A BallState copy can use a word range only when every field in that
-range is an ordinary scalar. The pointer bitmap stores sixteen byte
-offsets per entry. Testing four DWORD starts together preserves the
-alignment of the view, even if its first byte is unaligned. Views with
-inherited field overrides or observable offset conversions retain the
-individual checks. The [frame reference tests](../../../tests/petz/native-frame-reference-heap.test.mjs)
-cover pointers at both ends of a run and at the bytes between starts.
+Deferring the blend array for built-in footprints cut thread time for 576
+constructions from 579 to 516 ms and from 562 to 516 ms. Checking pointer
+bits in groups of four words during BallState advancement cut the time for
+192,000 advances from 1,982 to 1,798 ms and from 2,063 to 1,782 ms.
 
-An alternating benchmark advanced ten actors' BallStates in batches
-of 6,000 calls. It compared the full actor bytes after each pair.
-Across four patterns of frame changes with eight measured batches per
-pattern, thread CPU time fell from 1,982 to 1,798 ms and from 2,063
-to 1,782 ms in reverse order. One pattern took almost the same CPU time
-in the first comparison (375 and 374 ms). These are copy and advance
-measurements, not whole updates.
+In the Family Room these isolated savings did not carry over reliably.
+The same generated household ran at 20 presentation FPS with 40 settling
+updates and 180 requested updates per sample.
 
-## Footprint blend fields
+| Storage paths | Ten-pet runs | Median update time per run |
+| --- | ---: | ---: |
+| Original paths | 2 | 76.0–81.7 ms |
+| Deferred footprint only | 2 | 75.7–93.6 ms |
+| Grouped pointer checks only | 1 | 82.3 ms |
+| Both changes | 5 | 88.2–98.0 ms |
 
-A footprint normally uses its filmstrip without reading the script's
-100 blend fields. The built-in footprint constructor now creates those
-array accessors on first use. The words remain in their original storage.
-Custom constructors still get the eager array. The
-[footprint checks](../../../tests/petz/native-footprint-captured-values.test.mjs)
-cover all the aliases, replacement before reading and access after release.
-
-Two opposite-order comparisons in fresh Node processes measured 12
-batches of 48 constructors after four warm-up batches. Thread CPU time
-fell from 579 to 516 ms and from 562 to 516 ms. Median elapsed time per
-batch fell from 44.95 to 40.00 ms in one comparison and stayed at
-43.06 ms in the other. This measures construction alone.
+The two original-path controls with two pets reached 20.04 and 19.99 TPS.
+Machine load varied, so the samples cannot identify why the combination
+was slower. Neither change is retained.
 
 ## Where a busy update's time goes
 
