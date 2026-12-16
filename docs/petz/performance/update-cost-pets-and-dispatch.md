@@ -501,6 +501,20 @@ were 1,065 versus 919 ms and 1,013 versus 893 ms. The last actor in
 each paired batch had identical bytes. These measurements exclude
 filmstrip loading, admission, drawing and destruction.
 
+Once the constructor has installed its field accessors, an unmodified actor
+can initialize all 59 records in one copy. The template takes each row's
+two untouched words and the high bytes of its four byte fields from the
+live allocation. A replaced row, setter, execution alias, or pointer slot
+requires the ordered loop. The [footprint tests](../../../tests/petz/native-footprint.test.mjs)
+check different padding in each row and the writes visible to a late
+getter or setter.
+
+For batches of 20 complete footprints the median times on cleared memory
+fell from 21.92 to 15.21 ms and from 20.75 to 14.53 ms with the order
+reversed. On prefilled allocations they fell from 20.54 to 19.22 ms and
+from 19.60 to 18.40 ms. Each comparison used 16 measured pairs and
+checked every actor byte. This measures construction alone.
+
 ### GetUniqueID slots
 
 With an empty reserved-ID registry, a snapshot of N actors can occupy at most N consecutive WORD IDs.

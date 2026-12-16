@@ -128,6 +128,12 @@ class NativePointerSlots extends Set {
     return result;
   }
   clear() { super.clear(); this.#bits = -1; }
+  static hasFudgerPointer(p) {
+    const bits = p.#bits;
+    if (typeof bits === "number") return bits >= 0x1e0 && bits < 0x2c48;
+    for (let i = 0x1e0 >>> 4; i < (0x2c40 >>> 4) && i < bits.length; i++) if (bits[i]) return true;
+    return bits.length > (0x2c40 >>> 4) && (bits[0x2c40 >>> 4] & 255) !== 0;
+  }
   // pointers.has(absolute): one read of has and its call, or, while has is
   // the intrinsic one, the bitmap for an integer below POINTER_BITS.
   static has(p, absolute) {
@@ -573,6 +579,35 @@ export function nativeFudgerAtTarget(value, input) {
   return true;
 }
 
+const fudgerKeys = Array.from({ length: 59 }, (_, i) => "0x" + (0x1e0 + 0xb8 * i).toString(16));
+const originalByteWrite = originalDataViewPrototype.setUint8, copyBytes = Uint8Array.prototype.set;
+
+// Only the original table and rows can be checked without invoking user code.
+// On any override the ordinary loop must still perform the preceding writes.
+function directFudgerGroup(actor, execution) {
+  const s = recordState(execution);
+  if (!s?.base?.fixed || !s.pureAccess || s.life.freed || s.offset !== 0 || views.get(s.backing) !== actor ||
+      prototypeOf(execution) !== fudgerAliasPrototype || typedLength.call(s.backing) < 0x2c48 ||
+      !(dataViewBuffer.call(s.data) instanceof ArrayBuffer) ||
+      Object.getOwnPropertyDescriptor(actor, "execution")?.value !== execution) return null;
+  const rows = fudgerRecords.get(s), table = Object.getOwnPropertyDescriptor(actor, "fudgers")?.value;
+  if (!rows || fudgerRecords.get(table) !== rows || !ordinaryDwordAccess(s) || ownProperty(s.data, "setUint8") ||
+      Object.getOwnPropertyDescriptor(originalDataViewPrototype, "getInt32")?.value !== originalDwordRead ||
+      Object.getOwnPropertyDescriptor(originalDataViewPrototype, "setUint8")?.value !== originalByteWrite ||
+      Object.getOwnPropertyDescriptor(originalDataViewPrototype, "setInt32")?.value !== originalDwordWrite ||
+      prototypeOf(NativePointerSlots.prototype) !== Set.prototype || ownProperty(NativePointerSlots.prototype, "has") ||
+      Object.getOwnPropertyDescriptor(Set.prototype, "has")?.value !== originalSetHas ||
+      NativePointerSlots.hasFudgerPointer(s.pointers)) return null;
+  for (const name of Object.getOwnPropertyNames(execution)) if (fudgerAliasNames.has(name)) return null;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (Object.getOwnPropertyDescriptor(table, fudgerKeys[i])?.value !== row ||
+        prototypeOf(row) !== recordPrototype || Object.getOwnPropertyNames(row).length !== 1 ||
+        !ownProperty(row, "backing")) return null;
+  }
+  return s.access() === s.backing ? s : null;
+}
+
 // Each ScriptSprite initializes 59 Fudgers with the same ordered stores.
 // Only the names, widths and values are constant. Aliases, promoted pointers
 // and allocation lifetime must still be checked for each record.
@@ -581,7 +616,7 @@ export function createNativeFudgerInitializer(fields) {
   const names = offsets.map(key);
   const values = fields.map(([, value]) => value);
   let ready = false;
-  return value => {
+  function initialize(value) {
     const s = recordState(value);
     if (!ready || s?.layout !== fudgerLayout || prototypeOf(value) !== recordPrototype) {
       const written = tryWriteNativeHeapRecordScalars(value, names, values);
@@ -601,7 +636,36 @@ export function createNativeFudgerInitializer(fields) {
       else data.setInt32(start + at, values[i], true);
     }
     return true;
+  }
+
+  // Only the full constructor writes all aligned slots except +24 and +ac.
+  initialize.group = () => false;
+  if (offsets.length !== 44 || new Set(offsets).size !== 44 || values.some(v => !Number.isInteger(v)) ||
+      offsets.some(at => !Number.isInteger(at) || at < 0 || at >= 0xb8 || (at & 3) || at === 0x24 || at === 0xac)) return initialize;
+  const image = new Uint8Array(59 * 0xb8), template = new DataView(image.buffer);
+  for (let i = 0; i < offsets.length; i++) {
+    if (fudgerLayout.kinds[offsets[i]] === BYTE) template.setUint8(offsets[i], values[i]);
+    else template.setInt32(offsets[i], values[i], true);
+  }
+  for (let i = 1; i < 59; i++) image.copyWithin(i * 0xb8, 0, 0xb8);
+  initialize.group = (actor, execution) => {
+    const s = ready && directFudgerGroup(actor, execution);
+    if (!s) return false;
+    // Refresh all 20 unassigned bytes per row from this actor before copying.
+    // The four byte fields leave the upper three bytes of each word untouched.
+    for (let start = 0; start < image.length; start += 0xb8) {
+      const at = start + 0x1e0;
+      template.setInt32(start + 0x24, s.data.getInt32(at + 0x24, true), true);
+      template.setInt32(start + 0xac, s.data.getInt32(at + 0xac, true), true);
+      for (let i = 0; i < FUDGER_BYTES.length; i++) {
+        const offset = FUDGER_BYTES[i], high = s.data.getInt32(at + offset, true) & ~255;
+        template.setInt32(start + offset, high | image[start + offset], true);
+      }
+    }
+    copyBytes.call(s.backing, image, 0x1e0);
+    return true;
   };
+  return initialize;
 }
 
 // Optional REP MOVSD path for plain shared records. Eligibility never writes;
@@ -867,6 +931,7 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
       actor.fudgers[`0x${offset.toString(16)}`] = fudger; fudgers.push(fudger);
     }
     fudgerRecords.set(recordState(execution), fudgers);
+    fudgerRecords.set(actor.fudgers, fudgers);
     for (const offset of [0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]) member(offset);
     for (const [name, offset] of [["normalActions", 0x33a0], ["specialActions", 0x33ac],
       ["baseActions", 0x33b8], ["transitions", 0x33c8],
