@@ -29,6 +29,9 @@ GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
 # Babyz.exe code by virtual address.
 EXE_CODE = (
+    # A new Spoon starts with a dip time of zero. Only the Spoon in the hand goes on to the time test.
+    (0x63c729, "c7827445000000000000"),
+    (0x63c833, "8b0d74857c00898d1cffffff8b9584feffff81ea503b000039951cffffff0f85f2070000"),
     # Sprite_Spoon::RunUpdate dips once the shell counter at 0x67c is at least 28 past the spoon's dip time at 0x4574.
     (0x63c857, "a158487c008b8d84feffff8b907c0600002b91240a000083fa1c0f8cd2070000"),
     # It measures from the spoon's ball 18, asks each bowl's slot +0x3fc (IsThisAFoodContainer) and +0x3f8

@@ -64,7 +64,7 @@ export function bindSpoon(doc, clock = globalThis) {
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   const floors = surface?.roomFloors?.split(",").map(Number);
   const cell = Number(surface?.floorCell);
-  let pointer = null, previous = null, timer = null, ticks = 0, lastDip = -Infinity, bitten = false;
+  let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
   let aim = null, drawn = null, mouth = null, pointTransform;
   const translationOf = node => /^translate\((\S+) (\S+)\)$/.exec(node.getAttribute("transform")).slice(1).map(Number);
@@ -121,8 +121,9 @@ export function bindSpoon(doc, clock = globalThis) {
   }
   function update() {
     timer = null;
-    ticks++;
-    if (ticks - lastDip >= DIP_UPDATES) {
+    // The shell counter advances on the floor and tray too. Only a Spoon in the hand can dip (0x63c833).
+    if (dipWait) dipWait--;
+    if (!dipWait && pointer !== null) {
       const [x, y] = translationOf(spoon);
       const dipBall = pair("dipBall");
       const ball = [x + dipBall[0], y + dipBall[1]];
@@ -141,7 +142,7 @@ export function bindSpoon(doc, clock = globalThis) {
           food.dataset.taken = String(taken + 1);
         } else spoon.dataset.food = "";
         pose();
-        lastDip = ticks;
+        dipWait = DIP_UPDATES;
         // The container plays its foley type 5 (VA 0x63cb69-0x63cb75).
         food.dispatchEvent(new CustomEvent("babyz-food-dip", {bubbles: true,
                                                               detail: {food: food.dataset.foodKind,
@@ -149,7 +150,7 @@ export function bindSpoon(doc, clock = globalThis) {
         if (result === "portion") break;
       }
     }
-    if (pointer !== null) timer = clock.setTimeout(update, 30);
+    if (pointer !== null || dipWait) timer = clock.setTimeout(update, 30);
   }
   function sample(event, point) {
     // The hand's position at the previous update: the last pointer position of an earlier 30 ms tick.
@@ -185,8 +186,7 @@ export function bindSpoon(doc, clock = globalThis) {
     sample(event, point);
     place(holdTranslation(point, pair("holdBall")));
     sound("pickup");
-    clock.clearTimeout(timer);
-    timer = clock.setTimeout(update, 30);
+    if (timer === null) timer = clock.setTimeout(update, 30);
   }
   function floorUnder([x]) {
     // The highest horizon from the left through the right column of the rectangle, as for the Milk Bottle.
@@ -204,8 +204,10 @@ export function bindSpoon(doc, clock = globalThis) {
       pose();
     }
     pointer = null;
-    clock.clearTimeout(timer);
-    timer = null;
+    if (!dipWait) {
+      clock.clearTimeout(timer);
+      timer = null;
+    }
     delete scene.dataset.heldToy;
     delete spoon.dataset.held;
     delete spoon.dataset.hand;
@@ -264,6 +266,8 @@ export function bindSpoon(doc, clock = globalThis) {
     // RVA 0x1149). The page's one Spoon comes from wherever it lay.
     if (event.detail.toy !== "spoon" || pointer !== null) return;
     delete spoon.dataset.chairSlot;
+    // Sprite_Spoon starts with a dip time of zero (0x63c729). A replacement inherits no earlier dip.
+    dipWait = 0;
     spoon.dataset.food = "";
     bitten = false;
     pose();

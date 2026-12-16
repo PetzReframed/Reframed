@@ -370,6 +370,38 @@ test("the spoon dips into the food on the floor, takes its portions and loses a 
   assert.equal(k.events.length, dips);
 });
 
+test("the 28 updates between dips include time on the floor but only a held Spoon dips", () => {
+  const k = kitchen();
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "1");
+  k.release([105, 225]);
+  // The dip ball still overlaps the jar on the floor. Pick the Spoon up with two updates left.
+  for (let update = 0; update < DIP_UPDATES - 2; update++) k.tick();
+  trayPointer(k.spoonHit, "pointerdown", [105, 225]);
+  k.tick();
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.tick();
+  assert.equal(k.spoon.dataset.food, "");
+  k.release([105, 225]);
+  for (let update = 0; update < DIP_UPDATES; update++) k.tick();
+  assert.equal(k.jar.dataset.taken, "1");
+  assert.equal(k.timers.length, 0);
+  trayPointer(k.spoonHit, "pointerdown", [105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "2");
+  // The closet's new Spoon can dip immediately, even though the old one just took a portion.
+  k.release([105, 225]);
+  k.press([425, 40]);
+  k.move([105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "3");
+});
+
 function spoonModel() {
   const frame = Array.from({length: 23}, () => [0, 0, 0, 0, 0, 0]);
   frame[2] = [-10, 0, -5, 0, 0, 0];
