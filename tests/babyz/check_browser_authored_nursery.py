@@ -1858,11 +1858,13 @@ def check_walk(browser, url):
         def place():
             return [float(value) for value in pose.get_attribute("transform")[len("translate("):-1].split()]
 
-        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place. The filter of the goal
-        # draws for brain value 3, for its match, for the shelf's toys and for the toy (words 0). Word 1804, a 451 of
-        # the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
-        # pick-up plan, word 200, a 50, asks for no sound, word 40, a 10, leaves the baby standing, and every draw
-        # after them is 0. The page lists the frames it shows with the turn of each.
+        # A movable toy shown in the room, 20 pixels square, 20 pixels above the baby's place. The room shows no care
+        # line, so the page reads the kept baby's values from the storage panel (babyz/storage.md): its brain value 3
+        # is 3, at most 49, and the filter of the goal makes no draw for it. It draws for its match, for the shelf's
+        # toys and for the toy (words 0). Word 1804, a 451 of the 503, passes the babble, the idle goal and
+        # LookAroundAtToys and draws the goal. Word 80, a 20, selects the pick-up plan, word 200, a 50, asks for no
+        # sound, word 40, a 10, leaves the baby standing, and every draw after them is 0. The page lists the frames
+        # it shows with the turn of each.
         x, y = place()
         toy_y = y - 20
         page.evaluate("""([x, y]) => {
@@ -1875,7 +1877,7 @@ def check_walk(browser, url):
             if (read === undefined) window.shown.push([place.getAttribute('href').slice(1),
                                                        Number(place.getAttribute('data-turn') ?? 0)]);
           });
-          const words = [0, 0, 0, 0, 1804, 80, 200, 40];
+          const words = [0, 0, 0, 1804, 80, 200, 40];
           Math.random = () => (words.length ? words.shift() : 0) / 32768;
         }""", [x, toy_y])
         # The walk's action follows the transitions from the landing's state 3 to state 23 and on to 26, and its first
@@ -2017,7 +2019,7 @@ def check_pick_up(browser, url):
           for (const type of ['babyz-toy-baby-hold', 'babyz-toy-baby-drop']) {
             document.addEventListener(type, event => window.toyEvents.push([type, event.detail.toy]));
           }
-          const words = [0, 0, 0, 0, 1804, 80, 200, 40];
+          const words = [0, 0, 0, 1804, 80, 200, 40];
           Math.random = () => (words.length ? words.shift() : 0) / 32768;
         }""", [x, y + 10])
         # Action 247 follows the transitions from the landing's state 3 to state 4, and its first frame is read for the
