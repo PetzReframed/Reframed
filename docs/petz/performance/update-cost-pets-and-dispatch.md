@@ -642,6 +642,25 @@ about as much as the decode does. The worker's page calls per play are in
 
 ## Smaller savings in the pet update
 
+### First lookup of a neutral transition
+
+[Action transitions](../../../web/petz/native-action-transitions.js) read a
+single signed cell from the current graph allocation. Building the stack
+word view for a first lookup defined an accessor for every edge, even on
+a direct transition. The lookup now reuses the live allocation's DataView
+while the pointer, lifetime, alignment, range and heap methods allow it.
+The checked word path still handles other storage and replaced byte readers.
+The [action checks](../../../tests/petz/native-script-action-storage.test.mjs)
+exercise pointer replacement, writes between reads and released storage.
+
+A focused comparison built ten 128 by 128 matrices and read the direct
+edge from 0 to 1. In both orders the median for ten first transitions
+fell from 75–77 ms to under 0.1 ms. Repeating the ten transitions 8,192
+times on existing matrices took 47–49 ms compared with 69–71 ms.
+These figures isolate graph lookup. With ten pets the Family Room still
+exceeded the 50 ms tick budget in every measured update.
+
+
 Single savings in what a pet update builds, each with the count its regression measures. They are allocation and
 construction counts; the frame rate of a live pig family with them has not been measured.
 
