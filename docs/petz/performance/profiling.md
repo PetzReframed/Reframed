@@ -2719,6 +2719,52 @@ from 16.84 to 15.37 ms and 16.34 to 15.27 ms. With no footprints
 there was no consistent improvement. These timings isolate the
 scans and do not measure a whole update.
 
+#### Frame leases and event recipients
+
+The [raw frame host](../../../web/petz/native-raw-frame-groups.js)
+calls its own acquire and release services directly. Modification still
+uses the world proxy for anatomy callbacks. The group's memory locks
+resolve the live world callbacks without going through the allocation
+overrides. A batch of 6,000 acquire and release pairs over the same
+cached frame took a median 71.32 ms versus 81.93 ms before the change.
+Reversing the starting order gave 69.19 versus 86.51 ms. A nested lock
+test changes both callbacks after initial loading and checks the
+header and group handles in order.
+
+[Actor destruction](../../../web/petz/native-alpo-destruction.js)
+always collects notification recipients with a private, unlinked
+predicate in mode zero. The [recipient scan](../../../web/petz/native-scene-candidate-query.js)
+can ask for availability and class without constructing the general
+predicate. The mouse and pet snapshots stay separate. Both the actor
+table and the registry may change during a callback. The append still
+clears its destination and reads the live registry entry again.
+
+For the same Case, twenty toys, ten pets and thirty footprints as
+the ordering comparison, a batch of pet notifications took a median
+15.03 versus 24.60 ms, then 16.88 versus 22.57 ms in reverse order.
+Collecting mice and pets took 23.49 versus 40.44 ms, then 26.86
+versus 41.59 ms. Each pass visited about 28,000 actors per batch.
+These are isolated timings. The number of steps and notifications
+in a game update depends on the pets' movements.
+
+Two isolated Edge runs used the same generated household, two pets
+followed by ten in the Family Room, 20 FPS presentation, 165 settling
+updates and at least 420 timed updates. Peak job memory was 2,115 and
+2,146 MiB. CPU load samples bracket each measurement. No presentation
+skips were recorded. A frame can be in flight at a sample boundary.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.99 | 23.5 / 33.9 | 4 / 423 | 19.99 | 423 / 423 | 61 / 1414 | 64 / 44 |
+| A | 10 | 13.42 | 68.7 / 98.4 | 416 / 422 | 13.42 | 420 / 421 | 75.8 / 1840 | 56 / 49 |
+| B | 2 | 20.00 | 24.2 / 34.5 | 1 / 421 | 20.00 | 421 / 421 | 61.5 / 1373 | 34 / 75 |
+| B | 10 | 13.78 | 67.5 / 105.7 | 398 / 424 | 13.75 | 422 / 423 | 75.8 / 1869 | 44 / 43 |
+
+With ten pets the median time outside publication was 54.6 and 53.4 ms.
+This includes preparing draws. Both runs missed the 50 ms budget even
+before publication. Machine load and different movements limit comparisons
+with previous runs.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed

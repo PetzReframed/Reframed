@@ -83,6 +83,21 @@ export function createNativeSceneCandidateQuery(world){
   foreign++;const needed=(signed(vector.field4)+1)|0;if(needed>signed(vector.field8))reserve(vector,Math.max(1,(vector.field8*2)|0,needed));
   const count=(signed(vector.field4)+1)|0,raw=vector.field0;vector.field4=count;put(raw,count-1,null);put(raw,count-1,index===undefined?value:at(value,index));
  }
+ // For event 11, destruction takes separate mouse and pet snapshots.
+ // Its private, unlinked predicates always use mode zero. A callback can
+ // change the registry between any two reads, including before append.
+ function collectRecipients(vector,slot){
+  if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))throw new Error('Native Alpo destruction requires registry backing66a85c/count66a860.');
+  const count=signed(world.global66a860);
+  if(count===0)return;
+  if(count>vector.field8)reserve(vector,count);
+  for(let i=0;i<signed(world.global66a860);i++){
+   const child=at(world.global66a85c,i),dormancy=world.nativeWeatherDormancy;
+   if(dormancy!==undefined&&dormancy.particle(child)){dormancy.unavailableByte(child);continue;}
+   if(nil(child)||(Number(actorVirtual(child,0x68))&255))continue;
+   if(Number(actorVirtual(child,slot))&255)append(vector,world.global66a85c,i);
+  }
+ }
  function actorVirtual(actor,slot){
   const s=actor.execution,table=s.field0,cached=table&&actorTableClasses.get(table);
   // +240 (basket): Sprite_Bask 4cfdb0 and the class-query tables answer themselves; every other class here inherits Alpo 4b2670 (false).
@@ -256,5 +271,5 @@ export function createNativeSceneCandidateQuery(world){
   }
   return result;
  }
- return {query,enumerate,predicate,count,invokeActor:actorVirtual};
+ return {query,enumerate,predicate,count,collectRecipients,invokeActor:actorVirtual};
 }

@@ -48,7 +48,9 @@ export function createNativeRawFrameGroups(world) {
     if (result === undefined) bound.set(value, result = value.bind(target));
     return result;
   } });
-  const raw = createNativeRawMemory(scoped);
+  // Only allocation and destruction need the group overrides. Locking
+  // dispatches directly to the world's current globalLock and globalUnlock.
+  const raw = createNativeRawMemory(scoped), locks = createNativeRawMemory(world);
   function allocateMemory(group,size,flags) {
     if (group.field0 !== NATIVE_RAW_FRAME_GROUP_VTABLE) {
       if (group.field0 === NATIVE_RAW_MEMORY_VTABLE) return raw.allocate(group,size,flags);
@@ -128,8 +130,8 @@ export function createNativeRawFrameGroups(world) {
     return createNativeMemoryLoading(scoped).load(group,path,mode,flags,throwing);
   }
   return { allocate, allocateMemory, freeMemory, load, destroy, destroyMemory, link, touch,
-    lock:(group,first=false,second=false)=>raw.lock(group,first,second),
-    unlock:group=>raw.unlock(group) };
+    lock:(group,first=false,second=false)=>locks.lock(group,first,second),
+    unlock:group=>locks.unlock(group) };
 }
 
 // Views of already locked memory: no allocation, copying, lock or initialization.
@@ -251,20 +253,19 @@ export function createNativeRawFrameHost(world) {
       if(!cached.has(key))cached.set(key,groupPointer(groupHeader,offset,node.field150,undefined,createCachedRawFrameStorage));
       return cached.get(key);
     },
-    modifyRawBallzData(actor,node,group){return stage(actor,createNativeRawFrameModification).modify(node,group);},
+    modifyRawBallzData(actor,node,group){return stage(actor,createNativeRawFrameModification,scoped).modify(node,group);},
     acquireRawFrame(actor,node,frame){return stage(actor,createNativeRawFrameCache).acquire(node,frame);},
     releaseRawFrame(actor,node,frame){return stage(actor,createNativeRawFrameRelease).release(node,frame);},
   };
-  // The modification, cache and release factories only define closures over
-  // (actor,scoped), so one instance per actor and factory serves every call;
-  // a world function is bound once per function, not on every lookup.
+  // Acquire and release use only the frame host's own services. Only
+  // modification needs the proxy for the world's anatomy callbacks.
   const instances=new WeakMap(),bound=new WeakMap();
-  function stage(actor,create){
-    if(actor===null||(typeof actor!=='object'&&typeof actor!=='function'))return create(actor,scoped);
+  function stage(actor,create,services=hostServices){
+    if(actor===null||(typeof actor!=='object'&&typeof actor!=='function'))return create(actor,services);
     let made=instances.get(actor);
     if(made===undefined)instances.set(actor,made=new Map());
     let instance=made.get(create);
-    if(instance===undefined)made.set(create,instance=create(actor,scoped));
+    if(instance===undefined)made.set(create,instance=create(actor,services));
     return instance;
   }
   const scoped=new Proxy(world,{get(target,key){

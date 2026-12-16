@@ -153,9 +153,21 @@ test('actual raw cache acquires original bytes through packed BHD then balances 
   assert.equal(frame.points[0][0],321);assert.equal(memory.fieldc,0);assert.equal(loads,0);
   backing=raw.lock(memory,0,0);const group=nativeRawFrameDirectoryHeader(backing).field496[0];raw.unlock(memory);
   assert.equal(group.fieldc,1);
+  // Change callbacks after warming the cache. Nested group locks still
+  // share the first global lock, while every header read takes its own.
+  const {globalLock,globalUnlock}=f.world,events=[];
+  f.world.globalLock=function(handle){
+    assert.equal(this,f.world);events.push(['lock',handle]);return globalLock.call(this,handle);
+  };
+  f.world.globalUnlock=function(handle){
+    assert.equal(this,f.world);events.push(['unlock',handle]);return globalUnlock.call(this,handle);
+  };
   assert.equal(f.world.acquireRawFrame(actor,node,0),frame);
   assert.equal(group.fieldc,2);f.world.releaseRawFrame(actor,node,0);
   f.world.releaseRawFrame(actor,node,0);assert.equal(group.fieldc,0);assert.equal(memory.fieldc,0);
+  const headerLock=['lock',memory.field18],headerUnlock=['unlock',memory.field18];
+  assert.deepEqual(events,[headerLock,headerUnlock,headerLock,headerUnlock,headerLock,['unlock',group.field18],headerUnlock]);
+  Object.assign(f.world,{globalLock,globalUnlock});
   assert.equal(node.field180.field34,110);
   node.field15c=1;node.field13c=1;node.field140=1;
   node.field144=alloc(4);node.field148=1;node.field14c=1;
