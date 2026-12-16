@@ -3023,6 +3023,24 @@ through completion minus worker time was 0.47 ms at the median and
 8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
 50 ms. The parallel path remains experimental.
 
+## BallState pointer checks
+
+A BallState copy can use a word range only when every field in that
+range is an ordinary scalar. The pointer bitmap stores sixteen byte
+offsets per entry. Testing four DWORD starts together preserves the
+alignment of the view, even if its first byte is unaligned. Views with
+inherited field overrides or observable offset conversions retain the
+individual checks. The [frame reference tests](../../../tests/petz/native-frame-reference-heap.test.mjs)
+cover pointers at both ends of a run and at the bytes between starts.
+
+An alternating benchmark advanced ten actors' BallStates in batches
+of 6,000 calls. It compared the full actor bytes after each pair.
+Across four patterns of frame changes with eight measured batches per
+pattern, thread CPU time fell from 1,982 to 1,798 ms and from 2,063
+to 1,782 ms in reverse order. One pattern took almost the same CPU time
+in the first comparison (375 and 374 ms). These are copy and advance
+measurements, not whole updates.
+
 ## Footprint blend fields
 
 A footprint normally uses its filmstrip without reading the script's

@@ -139,6 +139,19 @@ class NativePointerSlots extends Set {
     const w = absolute >>> 4;
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
+  // Each bitmap word covers sixteen byte offsets. Only the four DWORD
+  // starts aligned relative to the record count, even for an unaligned view.
+  static hasDwordPointer(p, begin, size) {
+    const bits = p.#bits, end = begin + size;
+    if (typeof bits === "number") return bits >= begin && bits < end && ((bits - begin) & 3) === 0;
+    const stride = 0x1111 << (begin & 3);
+    let index = begin >>> 4, mask = stride & (-1 << (begin & 15));
+    while (index < (end >>> 4) && index < bits.length) {
+      if (bits[index++] & mask) return true;
+      mask = stride;
+    }
+    return index < bits.length && (bits[index] & mask & ((1 << (end & 15)) - 1)) !== 0;
+  }
   // has(p, absolute) for a set whose has the caller has established is the
   // intrinsic one: the bitmap below POINTER_BITS, else the intrinsic lookup.
   static intrinsicHas(p, absolute) {
@@ -149,6 +162,7 @@ class NativePointerSlots extends Set {
     return w < bits.length && (bits[w] & (1 << (absolute & 15))) !== 0;
   }
 }
+const hasDwordPointer = NativePointerSlots.hasDwordPointer;
 const intrinsicPointerMember = NativePointerSlots.intrinsicHas;
 const pointerMember = NativePointerSlots.has;
 function readPointerSlot(s, absolute) {
@@ -637,6 +651,13 @@ function plainDwordRange(info,value,start,count,size,inherited){
   // object, so no user code runs between these reads.
   const {names,fudger}=copyRange(start,count),prototype=prototypeOf(value);
   if(prototype!==recordPrototype&&(prototype!==fudgerAliasPrototype||fudger))return false;
+  // Keep the per-field order when inherited lookups or conversion of the
+  // record offset can run user code, or the range extends past the bitmap.
+  if(!inherited&&Number.isSafeInteger(info.offset)&&info.offset>=0&&info.offset+start+size<=POINTER_BITS){
+    if(hasDwordPointer(info.pointers,info.offset+start,size))return false;
+    for(let i=0;i<count;i++)if(ownProperty(value,names[i]))return false;
+    return true;
+  }
   for(let i=0;i<count;i++){
     const relative=start+i*4,name=names[i];
     // Pointer membership through the set's bitmap, which its own add,

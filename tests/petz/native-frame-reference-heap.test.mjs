@@ -22,6 +22,38 @@ for(const trigger of ['flag2d48','field3168']){
   assert.equal(s.field3168,retained);
  });
 }
+test('BallState runs exclude live pointers only at DWORD starts within each view',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ for(const offset of [0,1,2,3,8,15]){
+  const views=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(288));
+  const state=views.record(offset,256),slots=views.pointers;
+  for(const count of [1,3,4,19,57]){
+   const begin=offset+4,end=begin+4*count;
+   const eligible=()=>Boolean(nativeHeapRecordDwordRuns(state,4,state,4,count));
+   slots.clear();
+   slots.add(end-4);
+   assert.equal(eligible(),false);
+   slots.add(end);
+   slots.delete(end-4);
+   for(let slot=begin-4;slot<=end;slot++){
+    slots.add(slot);
+    assert.equal(eligible(),slot<begin||slot>=end||(slot-begin)%4!==0);
+    slots.delete(slot);
+   }
+   assert.ok(eligible());
+  }
+ }
+});
+test('BallState runs stop converting the view offset at an own field override',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const views=createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(32));
+ let conversions=0;
+ const state=views.record({valueOf(){conversions++;return 0;}},16);
+ Object.defineProperty(state,'field4',{get(){throw Error('unexpected read');}});
+ conversions=0;
+ assert.equal(nativeHeapRecordDwordRuns(state,0,state,0,4),null);
+ assert.equal(conversions,1);
+});
 test('a repeated BallState range check still inspects a different offset or actor',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const make=()=>createNativeHeapRecordViews(heap,heap.hostServices.allocateNativePetConstruction(16)).record(0,16);
