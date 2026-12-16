@@ -150,7 +150,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null) {
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
     for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
-    const bottle = new FakeNode("g", {id: "milk-bottle", dataset: {holdBall: "0,0"},
+    const bottle = new FakeNode("g", {id: "milk-bottle", dataset: {holdBall: "0,0", nippleBall: "4,-6"},
                                     attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode()]});
     bottle.ownerSVGElement = room;
     room.append(bottle);
@@ -729,6 +729,31 @@ function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
   node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
                       bubbles: true});
 }
+
+test("ball 3 of a suckled Milk Bottle follows the mouth until ball 0 rejoins the hand or the bottle drops", () => {
+  const k = kitchen(undefined, true);
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  const mouth = point => k.doc.dispatchEvent(new CustomEvent("babyz-suckle-mouth", {detail: point}));
+  trayPointer(hit, "pointerdown", [146, 110]);
+  k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+  mouth([150, 85]);
+  assert.equal(bottle.getAttribute("transform"), "translate(146 91)");
+  trayPointer(hit, "pointermove", [246, 91]);
+  assert.equal(bottle.dataset.hand, "246,91");
+  assert.equal(bottle.getAttribute("transform"), "translate(146 91)");
+  mouth([154, 82]);
+  assert.equal(bottle.getAttribute("transform"), "translate(150 88)");
+  k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+  assert.equal(bottle.getAttribute("transform"), "translate(246 91)");
+  trayPointer(hit, "pointermove", [146, 91]);
+  k.doc.dispatchEvent(new Event("babyz-suckle-start"));
+  mouth([150, 85]);
+  trayPointer(hit, "pointerup", [146, 91]);
+  const dropped = bottle.getAttribute("transform");
+  mouth([154, 82]);
+  k.doc.dispatchEvent(new Event("babyz-suckle-end"));
+  assert.equal(bottle.getAttribute("transform"), dropped);
+});
 
 function trayToy(k, kind) {
   // The grabbed and resting frames are centred on (300, 300). DroppedA is eight pixels taller.

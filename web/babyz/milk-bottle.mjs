@@ -22,13 +22,14 @@ export function bindMilkBottle(doc) {
   const poses = Object.fromEntries(Array.from(toy.querySelectorAll("[data-bottle-pose]"),
                                               pose => [pose.dataset.bottlePose, pose]));
   const holdBall = toy.dataset.holdBall.split(",").map(Number);
+  const nippleBall = toy.dataset.nippleBall.split(",").map(Number);
   const rect = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
   rect[2] += rect[0];
   rect[3] += rect[1];
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   const floors = surface?.roomFloors?.split(",").map(Number);
   const cell = Number(surface?.floorCell);
-  let pointer = null;
+  let pointer = null, inMouth = false;
   let previous = null;
   let handTick, lastHand, prior;
   function translation() {
@@ -56,7 +57,8 @@ export function bindMilkBottle(doc) {
     handTick = tick;
     lastHand = at;
     toy.dataset.hand = at.join(",");
-    place(holdTranslation(at, holdBall));
+    // The hand's distance still ends state 46, even when ball 3 moves with the baby.
+    if (!inMouth) place(holdTranslation(at, holdBall));
   }
   function floorUnder([x]) {
     // The highest horizon from the left through the right column of the rectangle, as for the Nursery's toys.
@@ -69,6 +71,7 @@ export function bindMilkBottle(doc) {
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     pointer = null;
+    inMouth = false;
     delete scene.dataset.heldToy;
     delete toy.dataset.held;
     delete toy.dataset.hand;
@@ -116,8 +119,20 @@ export function bindMilkBottle(doc) {
     shown?.removeAttribute("display");
     gone?.setAttribute("display", "none");
   }
-  doc.addEventListener("babyz-suckle-start", () => suckled(true));
-  doc.addEventListener("babyz-suckle-end", () => suckled(false));
+  doc.addEventListener("babyz-suckle-start", () => {
+    // State 46 sets the holder at 0x4564 (0x58ada5). The bottle's byte 0x4534 selects AlignToPoints,
+    // whose first ball, 3, follows the baby's snap ball (0x69ff85-0x69ff9f, 0x67b1d0).
+    inMouth = pointer !== null;
+    suckled(true);
+  });
+  doc.addEventListener("babyz-suckle-mouth", event => {
+    if (inMouth) place(holdTranslation(event.detail, nippleBall));
+  });
+  doc.addEventListener("babyz-suckle-end", () => {
+    if (inMouth) place(holdTranslation(lastHand, holdBall));
+    inMouth = false;
+    suckled(false);
+  });
 }
 
 if (typeof document !== "undefined") bindMilkBottle(document);

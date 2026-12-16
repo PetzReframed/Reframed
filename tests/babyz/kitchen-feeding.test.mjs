@@ -271,6 +271,7 @@ test("a live baby turns during the drop and measures the bottle from the turned 
   baby.hold([176, 91]);
   assert.equal(baby.tick(), "suckle-start-0");
   assert.equal(baby.tick(), "suckle-a-0");
+  assert.deepEqual(baby.events.at(-1), ["suckle-mouth", [180, 85]]);
   assert.equal(baby.room.dataset.turn, "30");
   baby.hold(null);
   baby.press(120, 95);
@@ -349,7 +350,8 @@ test("a bottle during or just after 438 keeps its remaining frames and returns t
     assert.equal(baby.tick(), "suckle-start-0");
     assert.equal(baby.tick(), "suckle-a-0");
     // The second frame taps the tray only if state 25 still plays it.
-    assert.deepEqual(baby.events.slice(1).map(([type]) => type), last ? ["chair-tray", "suckle-start"] : ["suckle-start"]);
+    const actions = baby.events.slice(1).map(([type]) => type).filter(type => type !== "suckle-mouth");
+    assert.deepEqual(actions, last ? ["chair-tray", "suckle-start"] : ["suckle-start"]);
     assert.deepEqual(baby.words, []);
   }
 });
@@ -379,14 +381,15 @@ test("the bottle held at the seated baby's mouth starts the suckle actions and f
   // At 19 the state 25 update ends it, and state 46 starts action 62 behind the transition from state 42.
   baby.hold([146, 110]);
   assert.equal(baby.tick(), "suckle-start-0");
-  assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined]]);
+  assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined], ["suckle-mouth", [150, 85]]]);
+  baby.nodes["suckle-a-1"].dataset.suckleBall = "4,-13";
   assert.equal(baby.room.transform, "translate(150 95)");
   assert.equal(baby.tick(), "suckle-a-0");
   assert.equal(baby.tick(), "suckle-a-1");
-  assert.deepEqual(baby.events.at(-1), ["script-sound", "2395,2396"]);
+  assert.deepEqual(baby.events.slice(-2), [["script-sound", "2395,2396"], ["suckle-mouth", [154, 82]]]);
   // The first completed action is a meal, and word 0 keeps action 62.
   assert.equal(baby.tick(), "suckle-a-0");
-  assert.deepEqual(baby.events.at(-1), ["meal", {flavor: 5}]);
+  assert.deepEqual(baby.events.slice(-2), [["meal", {flavor: 5}], ["suckle-mouth", [150, 85]]]);
   assert.equal(baby.tick(), "suckle-a-1");
   // The second is not, and word 384 draws 96, which picks action 651.
   assert.equal(baby.tick(), "suckle-b-0");

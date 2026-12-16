@@ -1709,6 +1709,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // States 23, 25 and 46 hold ball 70 on the seat after each pop (0x59f82f, 0x5c771a, 0x58b70a).
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${seatPoint[0] - bx} ${seatPoint[1] - by})`);
+    if (seat.state === "suckle") onFeeding?.("suckle-mouth", ballPoint("suckleBall"));
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
     const held = doc.getElementById(scene.dataset.heldToy ?? "");
     if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);

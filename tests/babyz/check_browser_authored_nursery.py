@@ -490,6 +490,10 @@ def check_kitchen(browser, url):
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#suckle-start-0")
         expect(whole).to_have_attribute("display", "none")
+        # Ball 3 stays at the mouth while the hand remains within 100 of the baby.
+        page.mouse.move(180, 91)
+        expect(bottle).to_have_attribute("data-hand", "180,91")
+        expect(bottle).to_have_attribute("transform", "translate(146 91)")
         page.clock.run_for(60)
         expect(pose).to_have_attribute("href", "#suckle-a-1")
         # The first completed action is a meal, which the page shows and hands to the storage.
@@ -504,6 +508,7 @@ def check_kitchen(browser, url):
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#suckle-a-1")
         expect(whole).not_to_have_attribute("display", "none")
+        expect(bottle).to_have_attribute("transform", "translate(300 150)")
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#suckle-end-0")
         page.clock.run_for(30)

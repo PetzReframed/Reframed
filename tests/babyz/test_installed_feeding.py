@@ -763,6 +763,21 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x6a005e, "call", "0x4857c4"), (0x649e77, "mov", "eax, 0x40"),
                    (0x649e8f, "call", "dword ptr [edx + 0x430]")])
 
+    def test_state_46_anchors_bottle_ball_three_to_the_mouth_until_exit(self):
+        # BabyStateSuckleSprite sets the bottle's holder to the baby on entry and clears it on exit.
+        self.same([(0x58ad96, "mov", "eax, dword ptr [edx + 0x537c]"),
+                   (0x58ada5, "mov", "dword ptr [ecx + 0x4564], edx"), (0x58adba, "mov", "dword ptr [edx + 0x4568], 3"),
+                   (0x58b022, "mov", "eax, dword ptr [edx + 0x537c]"),
+                   (0x58b034, "mov", "dword ptr [ecx + 0x4564], 0"), (0x58b053, "mov", "dword ptr [ecx + 0x4568], 0")])
+        # Sprite_Milk sets ball 3 first and enables AlignToPoints. RunUpdateTugging uses the baby's snap
+        # ball and the hand. RunClicksDropped also clears the holder if the hand lets go first.
+        self.same([(0x69ff85, "mov", "dword ptr [edx + 0x4528], 3"), (0x69ff92, "mov", "dword ptr [eax + 0x452c], 1"),
+                   (0x69ff9f, "mov", "byte ptr [ecx + 0x4534], 1"), (0x649e4a, "call", "0x67abfb"),
+                   (0x649e61, "call", "dword ptr [edx + 0x3f0]"), (0x67b088, "mov", "ecx, dword ptr [eax + 0x4564]"),
+                   (0x67b130, "mov", "dl, byte ptr [ecx + 0x4534]"), (0x67b170, "call", "dword ptr [eax + 0x41c]"),
+                   (0x67b1a2, "call", "0x4857c4"), (0x67b1b6, "lea", "edx, [ecx + eax + 0x614]"),
+                   (0x67b1d0, "call", "dword ptr [edx + 0x414]"), (0x67aff8, "mov", "dword ptr [eax + 0x4564], 0")])
+
     def test_the_milk_bottle_module_passes_the_suckle_test_and_plays_its_own_foley(self):
         milk = PeFile(Path(GAME_DIR) / "Resource/Toyz/Milk Bottle.toy")
 
@@ -779,6 +794,17 @@ class InstalledFeedingTests(unittest.TestCase):
 
         # GetSprite installs the module's vtable. Its slot +0x350 answers true, and slot +0x384 is its foley.
         self.assertEqual(first(0x100013ff), ("mov", "dword ptr [esi], 0x100025f0"))
+        self.assertEqual(first(0x10001405), ("mov", "dword ptr [esi + 0x3b50], 0x100025b8"))
+        # The host's update and the bottle's attachment slots jump to these Babyz.exe imports.
+        host_update = struct.unpack("<I", code(0x100025b8 + 8, 4))[0]
+        for thunk, address, name in ((host_update, 0x1000206c, b"?RunUpdate@Sprite_Milk"),
+                                     (slot(0x3f0), 0x100020c8, b"?RunUpdateTugging@ToySprite3D"),
+                                     (slot(0x414), 0x100020a4, b"?AlignToPoints@ToySprite3D"),
+                                     (slot(0x41c), 0x1000209c, b"?GetSnapToUBall@ToySprite3D"),
+                                     (slot(0x254), 0x10002258, b"?RunClicksDropped@ToySprite3D")):
+            self.assertEqual(first(thunk), ("jmp", f"dword ptr [{address:#x}]"))
+            rva = struct.unpack("<I", code(address, 4))[0]
+            self.assertEqual(code(MILK_BASE + rva + 2, 80).partition(b"@@")[0], name)
         self.assertEqual((slot(0x350), code(0x100014a0, 3)), (0x100014a0, b"\xb0\x01\xc3"))
         self.assertEqual(slot(0x384), 0x10001270)
         # Foley types 0 to 5: a pickup plays slot rand % 3, a drop or contact 3 + rand % 3, type 5 slot 6.
