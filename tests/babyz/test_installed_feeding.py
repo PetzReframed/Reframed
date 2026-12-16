@@ -24,6 +24,7 @@ BABY_VTABLE = 0x6ce744
 XBRAIN_VTABLE = 0x6c8784
 HIGH_CHAIR_HOST_VTABLE = 0x6d56b4
 HIGH_CHAIR_VTABLE = 0x6d56ec
+SPOON_VTABLE = 0x6da504
 # The Milk Bottle module's image base.
 MILK_BASE = 0x10000000
 NEW_STATE = "0x5885da"
@@ -239,6 +240,28 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x434db4, "mov", "dword ptr [eax + 0x7518], 0x6c"),
                    (0x434de2, "mov", "dword ptr [edx + 0x7518], 0x6d"), (0x434e0b, "call", "dword ptr [edx + 0x5cc]"),
                    (0x434ec8, "mov", "dword ptr [edx + 0x7518], 0x70")])
+
+    def test_a_bitten_spoon_anchors_ball_four_to_the_babys_mouth(self):
+        # Sprite_Spoon's constructor, the bite's attachment, and RunUpdateTugging. Byte 0x4534 sends the Spoon
+        # down the AlignToPoints branch instead of AlignHeldToyToChrz.
+        self.assertEqual([self.slot(SPOON_VTABLE, at) for at in (0x3f0, 0x404, 0x414, 0x41c)],
+                         [0x67b037, 0x63d8c1, 0x67c778, 0x67d1de])
+        self.same([(0x63c689, "mov", "dword ptr [ecx], 0x6da504"),
+                   (0x63c6fb, "mov", "dword ptr [ecx + 0x4528], 4"), (0x63c708, "mov", "dword ptr [edx + 0x452c], 2"),
+                   (0x63c715, "mov", "byte ptr [eax + 0x4534], 1"), (0x5a00ae, "mov", "dword ptr [eax + 0x4564], ecx"),
+                   (0x5a00c3, "mov", "dword ptr [ecx + 0x4568], 3"), (0x63c82d, "call", "dword ptr [eax + 0x3f0]"),
+                   (0x67b088, "mov", "ecx, dword ptr [eax + 0x4564]"), (0x67b130, "mov", "dl, byte ptr [ecx + 0x4534]"),
+                   (0x67b138, "je", "0x67b1d8"), (0x67b14e, "mov", "byte ptr [ebp - 0x18], 1"),
+                   (0x67b152, "mov", "byte ptr [ebp - 0x17], 0"), (0x67b170, "call", "dword ptr [eax + 0x41c]"),
+                   (0x67b17f, "call", "dword ptr [edx + 0x154]"), (0x67b1a2, "call", "0x4857c4"),
+                   (0x67b1d0, "call", "dword ptr [edx + 0x414]"), (0x67b1ea, "call", "dword ptr [edx + 0x404]")])
+        # AlignToPoints reads the first ball at 0x4528 and moves the rectangle by the first target less
+        # that ball's point. The second target is the pointer.
+        self.same([(0x67c795, "mov", "ecx, dword ptr [eax + 0x4528]"), (0x67c79b, "mov", "dword ptr [ebp - 0x38], ecx"),
+                   (0x67cd9a, "mov", "edx, dword ptr [ebp - 0x38]"), (0x67cdb9, "call", "0x485837"),
+                   (0x67cdc3, "mov", "dword ptr [ebp - 0x60], ecx"), (0x67cfcb, "mov", "eax, dword ptr [ebp + 8]"),
+                   (0x67cfd1, "sub", "ecx, dword ptr [ebp - 0x5c]"), (0x67cfdf, "sub", "eax, dword ptr [ebp - 0x60]"),
+                   (0x67d0f9, "call", "dword ptr [edx + 0x3c]")])
 
     def test_a_full_baby_can_refuse_the_feeder_in_front_of_its_face(self):
         # Fullness over 95, then the end draw, the two 50 percent tests around the open mouth check, the

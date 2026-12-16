@@ -347,7 +347,7 @@ test("the spoon dips into the food on the floor, takes its portions and loses a 
   assert.equal(k.events.length, dips);
 });
 
-test("the baby's bite shows the spoon without its bowl until the spoon is restored", () => {
+test("during a bite ball 4 follows the mouth while the hand moves and ball 2 rejoins the hand on restore", () => {
   const k = kitchen();
   k.press([520, 110]);
   k.press([425, 40]);
@@ -355,12 +355,38 @@ test("the baby's bite shows the spoon without its bowl until the spoon is restor
   k.doc.dispatchEvent(new CustomEvent("babyz-spoon-bite"));
   assert.equal(k.spoon.dataset.food, "");
   assert.equal(k.pose(), "bitten");
+  const mouth = point => k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: point}));
+  mouth([150, 85]);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(150 71)");
+  k.move([212, 135]);
+  assert.equal(k.spoon.dataset.hand, "212,135");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(150 71)");
+  mouth([155, 88]);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(155 74)");
   k.doc.dispatchEvent(new CustomEvent("babyz-spoon-restore"));
   assert.equal(k.pose(), "empty");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(212 135)");
+  mouth([148, 80]);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(212 135)");
   // A cancelled hold of a spoon taken from the closet puts it back in the closet.
   k.cancel();
   assert.equal(k.spoon.getAttribute("display"), "none");
   assert.equal(k.scene.dataset.heldToy, undefined);
+});
+
+test("letting go of a bitten spoon ends the attachment before any later mouth or restore event", () => {
+  const k = kitchen();
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-bite"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: [150, 85]}));
+  k.release([190, 100]);
+  assert.equal(k.pose(), "empty");
+  const dropped = k.spoon.getAttribute("transform");
+  assert.match(dropped, /^translate\(150 /);
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: [160, 95]}));
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-restore"));
+  assert.equal(k.spoon.getAttribute("transform"), dropped);
 });
 
 test("a food carried with portions taken shows the grabbed group of its level", () => {
@@ -489,6 +515,7 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
   }
+  nodes["spoon-bite-1"].dataset.suckleBall = "4,-13";
   const layer = (frames, sounds) => ({dataset: {frames: String(frames)},
     children: sounds.map(([at, sound, script]) => ({dataset: {layerFrame: String(at), sound, script}}))});
   nodes["layered-bite"] = layer(0, [[0, "2430,2431"], [0, "2420"]]);
@@ -814,11 +841,13 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.equal(baby.tick(), "chair-sit-1");
   // State 23 opens the mouth for the spoon 0 away and bites it at once: action 443, then 433 twice.
   assert.equal(baby.tick(), "spoon-bite-0");
-  assert.deepEqual(baby.events.map(([type]) => type), ["spoon-bite", "script-sound", "script-sound"]);
+  assert.deepEqual(baby.events.map(([type]) => type), ["spoon-bite", "script-sound", "script-sound", "spoon-mouth"]);
+  assert.deepEqual(baby.of("spoon-mouth"), [[150, 85]]);
   assert.deepEqual(baby.of("script-sound"), ["2430,2431", "2420"]);
   assert.equal(baby.spoon.dataset.food, "");
   // Each chew's layered action 341 counts three frames and plays its sound with the second.
   assert.equal(baby.tick(), "spoon-bite-1");
+  assert.deepEqual(baby.of("spoon-mouth"), [[150, 85], [154, 82]]);
   assert.deepEqual(baby.of("script-sound").at(-1), "2400");
   assert.deepEqual(["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"].map(() => baby.tick()),
                    ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]);
@@ -835,6 +864,7 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
   assert.equal(baby.of("spoon-restore").length, 1);
+  assert.equal(baby.of("spoon-mouth").length, 14);
 });
 
 test("a bite selects its spoon sound, takes the ear-cock loop after 443 and times each chew by its script", () => {

@@ -116,7 +116,8 @@ export function bindSpoon(doc, clock = globalThis) {
     if (!at) return;
     sample(event, at);
     spoon.dataset.hand = at.join(",");
-    place(holdTranslation(at, holdBall));
+    // While the mouth holds the Spoon, the hand still controls the distance that ends the bite.
+    if (!bitten) place(holdTranslation(at, holdBall));
   }
   // The Spoon forwards to AlpoSprite's foley. SetFood gives it the food's flavor and ClearFood restores
   // flavor 13 (VA 0x63e20b-0x63e239). Every food the Kitchen offers takes the same default sound.
@@ -151,6 +152,10 @@ export function bindSpoon(doc, clock = globalThis) {
     delete scene.dataset.heldToy;
     delete spoon.dataset.held;
     delete spoon.dataset.hand;
+    if (bitten) {
+      bitten = false;
+      pose();
+    }
     if (cancel) {
       // A cancelled hold puts the spoon back where it was taken: on the floor, or into the closet.
       if (previous) place(previous);
@@ -217,7 +222,13 @@ export function bindSpoon(doc, clock = globalThis) {
     bitten = true;
     pose();
   });
+  doc.addEventListener("babyz-spoon-mouth", event => {
+    // The bite sets the holder at 0x4564 (0x5a00ae). With byte 0x4534 set, RunUpdateTugging calls AlignToPoints
+    // (0x67b1d0), which anchors the Spoon's ball 4 to the baby's snap ball (0x67cd9a-0x67cfc5, 0x67cfcb).
+    if (bitten && pointer !== null) place(holdTranslation(event.detail, pair("mouthBall")));
+  });
   doc.addEventListener("babyz-spoon-restore", () => {
+    if (bitten && pointer !== null) place(holdTranslation(hand, holdBall));
     bitten = false;
     pose();
   });
