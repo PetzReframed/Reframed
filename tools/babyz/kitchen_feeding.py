@@ -6,9 +6,12 @@ from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile
 from tools.babyz.care_fields import read_care_fields
+from tools.babyz.doll_model import toy_model
+from tools.babyz.milk_materials import toy_materials
 # The Kitchen page reads the pose view's script sounds through this module.
 from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
 from tools.babyz.nursery_preview import resting_3d_toy
+from tools.babyz.page_modules import inline_module
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 # Sprite_HighChair_X1::GetSitAlignPoint puts the seat 50 pixels above the chair's draw point (VA 0x62c3a0-0x62c3db).
@@ -73,7 +76,7 @@ def bottle_view(game_dir: Path, colors: list[str], width: int, height: int, poin
 
 
 def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point: tuple[int, int],
-               foods: dict[str, int]) -> str:
+               foods: dict[str, int], *, live: bool = False) -> str:
     """The Spoon the hand takes from the food closet: hidden until then, with its empty and bitten poses and one full
     pose for each food slug in `foods`, colored with that food's palette index."""
     empty = resting_3d_toy(game_dir, colors, "Spoon", point, width, height)
@@ -93,6 +96,13 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
     hidden = ' display="none"'
     shapes = "".join(f'<g data-spoon-pose="{name}"{"" if name == "empty" else hidden}>{pose["shapes"]}</g>'
                      for name, pose in poses)
+    if live:
+        # Group 1 gives all four food balls their positions. The drawing hides them until a dip fills the Spoon.
+        module = PeFile(game_dir / "Resource/BabyzRez.dll")
+        report = toy_materials(module, colors, "SPOON", "Spoon", 0, groups=(0, 1))
+        model = {**toy_model(module, colors, "Spoon", report), "foods": foods}
+        data = json.dumps(model, separators=(",", ":")).replace("'", "\\u0027").replace("<", "\\u003c")
+        shapes += f'<g id="spoon-live" data-model=\'{data}\' display="none"></g>'
     return (f'<svg class="movable-toy" viewBox="0 0 {width} {height}"><g id="spoon" role="img" aria-label="Spoon" '
             f'display="none" data-hold-ball="{balls["hold"][0]},{balls["hold"][1]}" '
             f'data-mouth-ball="{balls["mouth"][0]},{balls["mouth"][1]}" '
@@ -137,8 +147,7 @@ def feeding_scripts(game_dir: Path, language: str, *, spoon=False) -> str:
     waves = game_dir / "Resource/BabyzSnd.dll"
     spoon_sounds = (sound_bank(PeFile(game_dir / "Resource/BabyzRez.dll"), PeFile(waves), language, "SOUNDS_GLOBAL",
                                SPOON_SOUNDS) if spoon and waves.is_file() else {})
-    modules = "".join(f'<script type="module">{(WEB / name).read_text(encoding="utf-8")}</script>'
-                      for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
+    modules = "".join(inline_module(WEB / name) for name in ("milk-bottle.mjs", "spoon.mjs", "meals.mjs"))
     return f"""<script type="application/json" id="bottle-audio">{json.dumps(sounds)}</script>
 <script type="application/json" id="chair-audio">{json.dumps(tray)}</script>
 <script type="application/json" id="spoon-audio">{json.dumps(spoon_sounds)}</script>

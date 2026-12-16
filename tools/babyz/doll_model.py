@@ -45,6 +45,12 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     model, _, roll = RESTING_3D_TOYS[toy]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
+    return toy_model(module, colors, toy, report)
+
+
+def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict:
+    """The resting model shared by the Nursery's dolls and the Kitchen's held Spoon."""
+    model, _, roll = RESTING_3D_TOYS[toy]
     loaded, entries, textures = {}, {}, []
 
     def texture(number: int, color: int) -> int | None:
@@ -93,5 +99,5 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
                        "texture": texture(paint["texture"], paint["fill"]["index"])})
     return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
             "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
-            "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report["restingAction"],
+            "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report.get("restingAction"),
             "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures}

@@ -532,6 +532,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));',
                       html)
         self.assertIn("bindSpoon(document)", html)
+        self.assertIn('from "babyz-module/babyz/ball-model-drawing.mjs"', html)
+        self.assertIn('from "babyz-module/babyz/live-models.mjs"', html)
         self.assertIn("Open the food closet under the microwave", html)
 
     def test_page_gives_the_closet_foods_from_hidden_models(self):

@@ -86,7 +86,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     # the hand takes it from. The closet then draws apart from the other props, which it does not overlap, so drawing
     # it after them keeps the room's look (babyz/kitchen.md#the-food-closet).
     closet_layer = next((layer for layer in layers[:index] if layer["name"] == CLOSET), None)
-    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), fridge["colors"])
+    spoon = (spoon_view(game_dir, colors, width, height, draw_point(closet_layer["rect"]), fridge["colors"],
+                        live='id="baby-live"' in pose_view)
              if feeding and closet_layer and 'id="layered-bite"' in pose_view else "")
     closet = closet_view(game_dir, room, colors, width, height, closet_layer) if spoon else ""
     # The foods the closet gives that the refrigerator does not hold come as models (babyz/kitchen.md#the-food-closet).

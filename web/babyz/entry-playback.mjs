@@ -1710,6 +1710,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${seatPoint[0] - bx} ${seatPoint[1] - by})`);
     if (seat.state === "handfed" && seat.spoon && seat.inMouth) onFeeding?.("spoon-mouth", ballPoint("suckleBall"));
+    const held = doc.getElementById(scene.dataset.heldToy ?? "");
+    if (held?.dataset.hand && held.dataset.mouthBall && doc.getElementById("spoon-live")) turnSpoon(held);
+    else seat.spoonAim = null;
   }
   function heldBottle() {
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
@@ -1791,7 +1794,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const [left, top, right, bottom] = toy.dataset.drawRect.split(",").map(Number);
       return [x + left, y + top, x + right, y + bottom];
     }
-    const frame = Array.from(toy.querySelectorAll("[data-toy-frame]"))
+    const frame = Array.from(toy.querySelectorAll(toy.dataset.capacity ? "[data-food-frame]" : "[data-toy-frame]"))
       .find(image => image.getAttribute("display") !== "none");
     const left = x + Number(frame.getAttribute("x")), top = y + Number(frame.getAttribute("y"));
     return [left, top, left + Number(frame.getAttribute("width")), top + Number(frame.getAttribute("height"))];
@@ -1805,6 +1808,41 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const held = scene.dataset?.heldToy === spoon.id && Boolean(spoon.dataset.hand);
     return {toy: length(spoonBall(spoon, "mouthBall")),
             hand: held ? length(spoon.dataset.hand.split(",").map(Number)) : Infinity, held};
+  }
+  function turnSpoon(spoon) {
+    // RunUpdateTugging (0x67b037) aims at the mouth throughout a bite. Otherwise FindClosetSpriteToAimAt
+    // (0x63dbfb) compares the truncated distance from ball 4 to the mouth with rounded distances between the
+    // Spoon's draw point and each bowl's. The first nearest bowl wins a tie with the baby.
+    let target = ballPoint("suckleBall");
+    if (!(seat.state === "handfed" && seat.inMouth && seat.spoon === spoon)) {
+      const [x, y] = drawPoint(heldRect(spoon));
+      let nearest = spoonDistances(spoon).toy + 1;
+      for (const food of doc.querySelectorAll("[data-capacity]")) {
+        if (food.getAttribute("display") === "none" || food.dataset.held) continue;
+        const point = drawPoint(heldRect(food));
+        const distance = Math.round(Math.hypot(point[0] - x, point[1] - y));
+        if (distance < nearest) {
+          nearest = distance;
+          target = point;
+        }
+      }
+    }
+    // The toy pops its frame before setting the next targets. The two angle fudgers start with rate 1000.
+    const aim = seat.spoonAim ??= {yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+                                  tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
+    aim.yaw = aimFudger(aim.turn, aim.yaw);
+    aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
+    const [hx, hy] = spoon.dataset.hand.split(",").map(Number);
+    const dx = hx - target[0], dy = hy - target[1];
+    if (dx || dy) {
+      // AlignToPoints measures from the vertical. CustomAlignToPointsOrientation adds a quarter turn, negates
+      // the folded angle and aims the YZ rotation at a fifth of it (0x67c9cb-0x67ca28, 0x63d7f3-0x63d868).
+      const angle = Math.atan2(dx, dy) * 256 / (2 * Math.PI);
+      const rounded = angle < 0 ? -Math.round(-angle) : Math.round(angle);
+      aim.turn.target = -normalizeTurn(rounded + 64);
+      aim.tilt.target = Math.trunc(aim.turn.target / 5);
+    }
+    onFeeding?.("spoon-turn", {yaw: aim.yaw, rotationYZ: aim.rotationYZ});
   }
   function feederDistance(feeder) {
     // Without a spoon state 23 measures from the feeder's draw point to the suckle ball and truncates the length, and

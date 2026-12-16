@@ -76,7 +76,9 @@ export function afterTilt(model) {
 // keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3).
 export function projectBallModel(model) {
   const {balls, frame} = model;
-  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: model.tilt ?? afterTilt(model)};
+  // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
+  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
+                 tilt: model.tilt ?? afterTilt(model)};
   const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
     : projectActorPoint(model, record.slice(0, 3), actor));
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the

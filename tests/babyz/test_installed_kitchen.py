@@ -346,6 +346,7 @@ class InstalledKitchenTests(unittest.TestCase):
                       'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
         self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
         self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
                           "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl"])

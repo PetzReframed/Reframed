@@ -241,6 +241,35 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x434de2, "mov", "dword ptr [edx + 0x7518], 0x6d"), (0x434e0b, "call", "dword ptr [edx + 0x5cc]"),
                    (0x434ec8, "mov", "dword ptr [edx + 0x7518], 0x70")])
 
+    def test_the_held_spoon_aims_at_the_nearer_food_container_or_mouth(self):
+        # Sprite_Spoon::RunUpdate calls the toy update before RunUpdateTugging. While the hand alone
+        # holds the Spoon, the target can be either the baby's snap ball or a container's draw point.
+        self.assertEqual([self.slot(SPOON_VTABLE, at) for at in (0x3f8, 0x400, 0x408, 0x414, 0x418)],
+                         [0x63dbfb, 0x67c125, 0x67c53b, 0x67c778, 0x63d7f3])
+        self.same([(0x63c79e, "call", "0x67abfb"), (0x63c82d, "call", "dword ptr [eax + 0x3f0]"),
+                   (0x67b21b, "call", "dword ptr [edx + 0x3f8]"), (0x67b26e, "call", "dword ptr [edx + 0x41c]"),
+                   (0x67b27d, "call", "dword ptr [edx + 0x154]"), (0x67b2b3, "call", "dword ptr [edx + 0x40]"),
+                   (0x67b2ea, "call", "dword ptr [eax + 0x414]"), (0x67b2fe, "call", "dword ptr [edx + 0x400]")])
+        # FindClosetSpriteToAimAt truncates the distance to the mouth and rounds those to the containers.
+        # It keeps the first container on a tie between containers and chooses it on a tie with the baby.
+        self.same([(0x63dd74, "call", "dword ptr [eax + 0x408]"), (0x67c5fb, "call", "0x6b50fe"),
+                   (0x67c606, "call", "0x6b4fe4"), (0x63de1c, "call", "dword ptr [edx + 0x40]"),
+                   (0x63de78, "call", "dword ptr [edx + 0x40]"), (0x63df00, "call", "0x492cb0"),
+                   (0x63df0e, "cmp", "edx, dword ptr [ebp - 0x1c]"), (0x63df11, "jge", "0x63df1f"),
+                   (0x63e02b, "cmp", "ecx, dword ptr [ebp - 0x1c]"), (0x63e02e, "jge", "0x63e03b")])
+        # AlignToPoints returns early for coincident points. The angle is in 256ths of a turn. The Spoon
+        # sets fudger 0 to the negated angle after adding a quarter turn and folding, 2 to a fifth and 1 to zero.
+        self.assertEqual(struct.unpack("<d", self.read(0x6c8a50, 8)), (256.0,))
+        self.same([(0x67c95d, "jmp", "0x67d119"), (0x67c9cb, "call", "0x6b50f2"),
+                   (0x67c9d9, "fmul", "qword ptr [0x6c8a50]"), (0x67c9e5, "fdiv", "qword ptr [0x7c8cc0]"),
+                   (0x67c9ff, "call", "0x492cb0"), (0x67ca28, "call", "dword ptr [edx + 0x418]"),
+                   (0x63d7ff, "add", "eax, 0x40"), (0x63d803, "call", "0x4f8c16"), (0x63d80b, "neg", "eax"),
+                   (0x63d814, "xor", "edx, edx"), (0x63d826, "call", "0x4ae505"), (0x63d82f, "mov", "ecx, 5"),
+                   (0x63d834, "idiv", "ecx"), (0x63d837, "mov", "edx, 2"), (0x63d84c, "call", "0x4ae505"),
+                   (0x63d851, "push", "0"), (0x63d853, "mov", "ecx, 1"), (0x63d868, "call", "0x4ae505"),
+                   (0x4d0f74, "push", "0x3e8"), (0x4d0f8b, "call", "0x4ae569"),
+                   (0x4d1029, "push", "0x3e8"), (0x4d1043, "call", "0x4ae569")])
+
     def test_a_bitten_spoon_anchors_ball_four_to_the_babys_mouth(self):
         # Sprite_Spoon's constructor, the bite's attachment, and RunUpdateTugging. Byte 0x4534 sends the Spoon
         # down the AlignToPoints branch instead of AlignHeldToyToChrz.
