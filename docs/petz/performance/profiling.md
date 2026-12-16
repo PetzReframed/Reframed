@@ -3094,18 +3094,52 @@ memory changes, pointer activity and random calls.
 | Job peak, MiB | 2,276 | 2,360 |
 | Machine CPU before / after | 36 / 75% | 44 / 51% |
 
-For the movable spare, the game spent a median 2.29 ms per update
-capturing and sending work, 2.28 ms checking results and 0.64 ms
-applying them. Median total cost was 5.22 ms. A worker took 5.03 ms
-per accepted draw plus 0.41 ms for handoff and queueing at the median,
-8.05 and 6.88 ms respectively at p95. These intervals overlap simulation.
-The trace paired 1,190 draws with dispatch records. The game used 1,080
-results. Of the rest, 62 arrived late, 42 could require randomness and
-six had changed inputs.
+For the movable spare, the game spent a median 2.28 ms per update
+capturing and sending work, 2.31 ms checking results and 0.62 ms
+applying them. Median total cost was 5.23 ms. A worker took 4.93 ms
+per accepted draw plus 0.38 ms for handoff and queueing at the median,
+7.70 and 6.58 ms respectively at p95. These intervals overlap simulation.
+
+The timing reset the update index after settling. Matching indices
+0 through 128 of the timed pass to the audit gives 1,290 draws.
+The game used 1,184 results. Of the rest, 61 arrived late, 43 could
+require randomness and two had changed inputs. All ten results were
+used on 44 updates.
 
 The 36 updates that already exceeded 50 ms outside publication rule out
 meeting the budget in this run by improving job dispatch alone. The
 experiment remains outside the release.
+
+### Indexed sprite views
+
+The [sprite decoder](../../../web/petz/native-texture-sprite-pixels-kernel.js)
+now checks the private byte views for indexed literal runs once after
+reloading the palette, descriptor and source. It reuses the three
+[views](../../../web/petz/native-palette-spans.js) until the draw ends.
+Every run still checks its own bounds. Transparent indices leave the
+destination alone and a short final run still writes its valid prefix.
+The [two-draw check](../../../tests/petz/native-texture-sprite-pixels-kernel.test.mjs)
+changes the palette between draws and compares the bytes with the checked
+decoder. A frame with 130 opaque literals checked the palette view twice
+instead of 130 times.
+
+Two Node comparisons alternated the two paths, reversing the starting
+order in the second comparison. Each batch drew 220 frames of 130 runs
+after four warm-up batches. For mixed 32-index literals in mode 1,
+the upper median of ten batches fell from 19.21 to 7.48 ms and from
+26.21 to 11.89 ms. In mode 4 with transparent gaps, it fell from
+18.14 to 7.11 ms and from 19.65 to 7.77 ms. The destination bytes
+matched after every batch.
+
+An isolated Family Room check alternated old, new, new, old on
+successive updates, using the same household in one browser. The median
+time in indexed sprite draws fell from 0.53 to 0.35 ms for two pets
+(81 updates per path) and from 0.54 to 0.35 ms for ten (80 per path).
+At ten pets, p95 fell from 0.83 to 0.52 ms. Both paths had a median of
+14 indexed draws per update. These measured mode 1. The room did not
+exercise mode 4. The total update time includes different simulation
+work on successive ticks, so this comparison measures the decoder
+saving only.
 
 ## Footprint and BallState trials
 
