@@ -3,9 +3,9 @@ import {pictureMarkup} from "./live-models.mjs";
 
 // The Kitchen's Spoon (babyz/feeding.md#the-spoon-in-the-browser). The hand holds it at ball 2 (Sprite_Spoon::GetHoldPoint,
 // Babyz.exe VA 0x63d727). While the hand holds it, Sprite_Spoon::RunUpdate (VA 0x63c774) dips ball 18 into the food
-// container under it once at least 28 updates have passed since the last dip: an empty spoon takes a portion while the
-// container has one left, and a full spoon loses its food. The page has one Spoon, which the hand takes from the food
-// closet (kitchen-closet.mjs) and which the baby's bite empties (entry-playback.mjs). data-food names the kind of food
+// container under it once at least 28 updates have passed since its last dip. An empty spoon takes a portion while the
+// container has one left, and a full spoon loses its food. Each Spoon from the food closet (kitchen-closet.mjs)
+// keeps its own portion until another dip or the baby's bite (entry-playback.mjs). data-food names the kind of food
 // it carries, data-hand gives the hand while it is held.
 export function holdTranslation(hand, holdBall) {
   return [hand[0] - holdBall[0], hand[1] - holdBall[1]];
@@ -60,15 +60,42 @@ export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, pre
 }
 
 export function bindSpoon(doc, clock = globalThis) {
-  const spoon = doc.getElementById("spoon");
-  if (!spoon) return;
-  const svg = spoon.ownerSVGElement;
+  const first = doc.getElementById("spoon");
+  if (!first) return;
+  const svg = first.ownerSVGElement;
+  const scene = first.closest(".scene");
+  const live = doc.getElementById("spoon-live");
+  const model = live && JSON.parse(live.dataset.model);
+  // The hand needs just one live drawing. Each copy has its own resting poses, food and dip time.
+  live?.remove();
+  const empty = first.cloneNode(true);
+  let count = 0;
+  doc.addEventListener("babyz-closet-take", event => {
+    // SpriteCloset makes a new Spoon (0x660ec8). InitToyExtraCode clears its food (Spoon RVA 0x1149)
+    // and Sprite_Spoon starts the dip time at zero (0x63c729).
+    if (event.detail.toy !== "spoon" || scene.dataset.heldToy) return;
+    const spoon = count++ ? empty.cloneNode(true) : first;
+    if (spoon !== first) {
+      spoon.id = `spoon-closet-${count}`;
+      svg.append(spoon);
+    }
+    spoon.removeAttribute("display");
+    carrySpoon(spoon, {doc, clock, svg, live, model}, event.detail);
+  });
+  // A bite and its restore belong to the Spoon that began the feeding. Another may be in the hand by now.
+  for (const type of ["babyz-spoon-turn", "babyz-spoon-bite", "babyz-spoon-mouth", "babyz-spoon-restore"]) {
+    doc.addEventListener(type, ({detail}) => {
+      const target = doc.getElementById(detail?.toy ?? scene.dataset.heldToy ?? "");
+      if (target?.dataset.mouthBall) target.dispatchEvent(new CustomEvent(type, {detail}));
+    });
+  }
+}
+
+function carrySpoon(spoon, {doc, clock, svg, live, model}, take) {
   const scene = spoon.closest(".scene");
   const hit = spoon.querySelector("rect");
   const pair = key => spoon.dataset[key].split(",").map(Number);
   const rect = pair("drawRect");
-  const live = doc.getElementById("spoon-live");
-  const model = live && JSON.parse(live.dataset.model);
   const resting = live && Object.fromEntries(["holdBall", "mouthBall", "dipBall", "drawRect"]
     .map(key => [key, spoon.dataset[key]]));
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
@@ -106,7 +133,7 @@ export function bindSpoon(doc, clock = globalThis) {
     if (mouth) place(holdTranslation(mouth, pair("mouthBall")));
     else if (pointer !== null) place(holdTranslation(hand, pair("holdBall")));
   }
-  if (live) doc.addEventListener("babyz-spoon-turn", event => {
+  if (live) spoon.addEventListener("babyz-spoon-turn", event => {
     if (pointer === null) return;
     aim = event.detail;
     pose();
@@ -186,6 +213,7 @@ export function bindSpoon(doc, clock = globalThis) {
   }
   spoon.addEventListener("babyz-chair-tap", () => sound("drop"));
   function grab(event, point) {
+    if (live) spoon.append(live);
     pointer = event.pointerId;
     scene.dataset.heldToy = spoon.id;
     spoon.dataset.held = "true";
@@ -203,6 +231,10 @@ export function bindSpoon(doc, clock = globalThis) {
     const column = value => Math.max(0, Math.min(floors.length - 1, Math.floor(value / cell)));
     return Math.max(...floors.slice(column(x + rect[0]), column(x + rect[2]) + 1));
   }
+  function putAway() {
+    clock.clearTimeout(timer);
+    spoon.remove();
+  }
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     // GetDropTest sees the held rectangle before RunClicksDropped aims the Spoon at rest (0x640a78, 0x640c83).
@@ -213,6 +245,7 @@ export function bindSpoon(doc, clock = globalThis) {
       aim = null;
       pose();
     }
+    live?.remove();
     pointer = null;
     if (!dipWait) {
       clock.clearTimeout(timer);
@@ -229,7 +262,7 @@ export function bindSpoon(doc, clock = globalThis) {
     if (cancel) {
       // A cancelled hold puts the spoon back where it was taken: on the floor, or into the closet.
       if (previous) place(previous);
-      else spoon.setAttribute("display", "none");
+      else putAway();
       return;
     }
     delete spoon.dataset.chairSlot;
@@ -242,7 +275,7 @@ export function bindSpoon(doc, clock = globalThis) {
     if (slow) sound("drop");
     if (slow && scene.querySelector(".closet-contents[data-keeps]")) spoon.dispatchEvent(ask);
     if (ask.defaultPrevented) {
-      spoon.setAttribute("display", "none");
+      putAway();
       return;
     }
     if (slow && scene.dataset.chairTray) {
@@ -271,28 +304,14 @@ export function bindSpoon(doc, clock = globalThis) {
     release(event, false);
   });
   for (const type of ["pointercancel", "lostpointercapture"]) hit.addEventListener(type, event => release(event, true));
-  doc.addEventListener("babyz-closet-take", event => {
-    // The closet makes a new, empty Spoon in the hand (the module's InitToyExtraCode calls ClearFood, Spoon module
-    // RVA 0x1149). The page's one Spoon comes from wherever it lay.
-    if (event.detail.toy !== "spoon" || pointer !== null) return;
-    delete spoon.dataset.chairSlot;
-    // Sprite_Spoon starts with a dip time of zero (0x63c729). A replacement inherits no earlier dip.
-    dipWait = 0;
-    spoon.dataset.food = "";
-    bitten = false;
-    pose();
-    spoon.removeAttribute("display");
-    previous = null;
-    grab(event.detail.pointer, event.detail.point);
-  });
-  doc.addEventListener("babyz-spoon-bite", () => {
+  spoon.addEventListener("babyz-spoon-bite", () => {
     // The bite hides balls 5 to 18 in the mouth and clears the spoon's food (PossiblyChompDownOnFood, VA 0x59ff67,
     // with ClearFood at 0x5a0130).
     spoon.dataset.food = "";
     bitten = true;
     pose();
   });
-  doc.addEventListener("babyz-spoon-mouth", event => {
+  spoon.addEventListener("babyz-spoon-mouth", event => {
     // The bite sets the holder at 0x4564 (0x5a00ae). With byte 0x4534 set, RunUpdateTugging calls AlignToPoints
     // (0x67b1d0), which anchors the Spoon's ball 4 to the baby's snap ball (0x67cd9a-0x67cfc5, 0x67cfcb).
     if (bitten && pointer !== null) {
@@ -300,11 +319,12 @@ export function bindSpoon(doc, clock = globalThis) {
       place(holdTranslation(mouth, pair("mouthBall")));
     }
   });
-  doc.addEventListener("babyz-spoon-restore", () => {
+  spoon.addEventListener("babyz-spoon-restore", () => {
     mouth = null;
     bitten = false;
     pose();
   });
+  grab(take.pointer, take.point);
 }
 
 if (typeof document !== "undefined") bindSpoon(document);

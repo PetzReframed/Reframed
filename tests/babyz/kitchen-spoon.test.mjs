@@ -273,13 +273,18 @@ test("a gentle release over the open food closet puts the spoon back, a fast one
   for (const _ of Array(TAKEN_UPDATES)) k.tick();
   k.press([425, 40]);
   // Gentle, with the draw point (430, 50), the middle of (425, 35)-(435, 65), inside the open closet.
-  k.move([430, 45]);
-  k.release([430, 45]);
-  assert.deepEqual([k.spoon.getAttribute("display"), k.scene.dataset.heldToy], ["none", undefined]);
+  const second = k.doc.getElementById(k.scene.dataset.heldToy);
+  assert.notEqual(second, k.spoon);
+  trayPointer(second.querySelector("rect"), "pointerup", [430, 45]);
+  assert.equal(k.doc.getElementById(second.id), null);
+  assert.equal(k.scene.dataset.heldToy, undefined);
+  assert.equal(k.spoon.getAttribute("transform"), "translate(480 231)");
   // The slot gives a new Spoon again.
   for (const _ of Array(TAKEN_UPDATES)) k.tick();
   k.press([425, 40]);
-  assert.deepEqual([k.spoon.getAttribute("display"), k.scene.dataset.heldToy], [null, "spoon"]);
+  const third = k.doc.getElementById(k.scene.dataset.heldToy);
+  assert.notEqual(third.id, second.id);
+  assert.equal(third.dataset.food, "");
 });
 
 test("an empty spoon sounds like metal, a full spoon uses the food sound, and a bite restores metal", () => {
@@ -310,7 +315,7 @@ test("an empty spoon sounds like metal, a full spoon uses the food sound, and a 
   assert.deepEqual(sounds.slice(4), ["drop", "drop", "pickup", "pickup"]);
 });
 
-test("taking a fresh spoon from the closet and cancelling leaves its former tray place free", () => {
+test("cancelling a fresh Spoon leaves the previous Spoon on its tray place", () => {
   const k = kitchen(undefined, true);
   k.press([520, 110]);
   k.press([425, 40]);
@@ -319,11 +324,58 @@ test("taking a fresh spoon from the closet and cancelling leaves its former tray
   assert.equal(k.spoon.dataset.chairSlot, "0");
   for (const _ of Array(TAKEN_UPDATES)) k.tick();
   k.press([425, 40]);
-  k.cancel();
-  assert.equal(k.spoon.getAttribute("display"), "none");
+  const second = k.doc.getElementById(k.scene.dataset.heldToy);
+  trayPointer(second.querySelector("rect"), "pointercancel", [425, 40]);
+  assert.equal(k.doc.getElementById(second.id), null);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
   k.pressJar([160, 140]);
   k.releaseJar([160, 140]);
-  assert.equal(k.jar.dataset.chairSlot, "0");
+  assert.equal(k.jar.dataset.chairSlot, undefined);
+});
+
+test("each Spoon keeps its own serving and tray place while the hand shares one live model", () => {
+  const k = kitchen(undefined, true, spoonModel());
+  k.pressJar([110, 185]);
+  k.releaseJar([110, 185]);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  for (const _ of Array(TAKEN_UPDATES)) k.tick();
+  k.move([105, 225]);
+  k.tick();
+  const live = k.doc.getElementById("spoon-live");
+  k.move([160, 135]);
+  trayPointer(k.spoonHit, "pointerup", [160, 135], 30);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  k.press([425, 40]);
+  const second = k.doc.getElementById(k.scene.dataset.heldToy), hit = second.querySelector("rect");
+  assert.equal(second.dataset.food, "");
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  assert.equal(live.parent, second);
+  trayPointer(hit, "pointermove", [105, 225]);
+  k.tick();
+  assert.equal(k.jar.dataset.taken, "2");
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0, distance: 50}}));
+  assert.equal(second.dataset.mouthBall, "4,2");
+  assert.equal(k.spoon.dataset.mouthBall, "0,14");
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-bite", {detail: {toy: second.id}}));
+  // A delayed restore for the other Spoon must leave this one's attachment in place.
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-restore", {detail: {toy: k.spoon.id}}));
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: [150, 85]}));
+  // A 50-pixel target expands the projected nine pixels to 50. Ball 4 moves to (22, 2) on this Spoon.
+  assert.equal(second.dataset.mouthBall, "22,2");
+  assert.equal(second.getAttribute("transform"), "translate(128 83)");
+  assert.equal(second.dataset.food, "");
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-restore", {detail: {toy: second.id}}));
+  trayPointer(hit, "pointermove", [200, 135]);
+  trayPointer(hit, "pointerup", [200, 135], 30);
+  assert.equal(second.dataset.chairSlot, "1");
+  trayPointer(k.spoonHit, "pointerdown", [160, 120]);
+  assert.equal(live.parent, k.spoon);
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
+  k.cancel();
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  assert.equal(second.dataset.chairSlot, "1");
 });
 
 test("the spoon dips into the food on the floor, takes its portions and loses a full spoonful", () => {
@@ -397,9 +449,11 @@ test("the 28 updates between dips include time on the floor but only a held Spoo
   // The closet's new Spoon can dip immediately, even though the old one just took a portion.
   k.release([105, 225]);
   k.press([425, 40]);
-  k.move([105, 225]);
+  const next = k.doc.getElementById(k.scene.dataset.heldToy);
+  trayPointer(next.querySelector("rect"), "pointermove", [105, 225]);
   k.tick();
   assert.equal(k.jar.dataset.taken, "3");
+  assert.equal(k.spoon.dataset.food, "banana-food-jar");
 });
 
 function spoonModel() {
@@ -524,7 +578,7 @@ test("the tray and food closet test the turned Spoon at release before it return
   const tray = dropAt([95, 121]);
   assert.equal(tray.dataset.chairSlot, "0");
   assert.equal(tray.getAttribute("transform"), "translate(160 120)");
-  assert.equal(dropAt([395, 60]).getAttribute("display"), "none");
+  assert.equal(dropAt([395, 60]).parent, null);
   assert.equal(dropAt([285, 121]).dataset.chairSlot, undefined);
 });
 
@@ -551,7 +605,7 @@ test("during a bite ball 4 follows the mouth while the hand moves and ball 2 rej
   assert.equal(k.spoon.getAttribute("transform"), "translate(212 135)");
   // A cancelled hold of a spoon taken from the closet puts it back in the closet.
   k.cancel();
-  assert.equal(k.spoon.getAttribute("display"), "none");
+  assert.equal(k.doc.getElementById("spoon"), null);
   assert.equal(k.scene.dataset.heldToy, undefined);
 });
 
@@ -1206,6 +1260,7 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   // State 23 opens the mouth for the spoon 0 away and bites it at once: action 443, then 433 twice.
   assert.equal(baby.tick(), "spoon-bite-0");
   assert.deepEqual(baby.events.map(([type]) => type), ["spoon-bite", "script-sound", "script-sound", "spoon-mouth"]);
+  assert.deepEqual(baby.of("spoon-bite"), [{toy: baby.spoon.id}]);
   assert.deepEqual(baby.of("spoon-mouth"), [[150, 85]]);
   assert.deepEqual(baby.of("script-sound"), ["2430,2431", "2420"]);
   assert.equal(baby.spoon.dataset.food, "");
@@ -1227,7 +1282,7 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   for (let update = 0; update < 7; update++) baby.tick();
   assert.equal(baby.of("spoon-restore").length, 0);
   baby.tick();
-  assert.equal(baby.of("spoon-restore").length, 1);
+  assert.deepEqual(baby.of("spoon-restore"), [{toy: baby.spoon.id}]);
   assert.equal(baby.of("spoon-mouth").length, 14);
 });
 

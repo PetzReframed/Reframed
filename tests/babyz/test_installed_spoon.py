@@ -90,7 +90,9 @@ EXE_CODE = (
                "007e196a006a0168550100008b4dd88b" "118b4dd8ff92ec080000eb556a006a01" "68560100008b45d88b108b4dd8ff92ec"
                "0800006a0b8b45d88b108b4dd8ff928c" "0500008b45d88b8850750000894de48b" "55e4528b45d88b108b4dd8ff925c0600"
                "006a008b45d88b108b4dd8ff"),
-    # The closet keeps 14 in a taken slot's count, and the food closet's away frame offset is 2.
+    # A take calls XDownload::DLLNew, then SetGrabbing and the new toy's foley. The closet keeps 14
+    # in a taken slot's count, and the food closet's away frame offset is 2.
+    (0x661045, "e858ede3ff"), (0x6610a5, "ff9290020000"), (0x6610b7, "ff9284030000"),
     (0x661154, "c704820e000000"), (0x67f70e, "558bec51894dfcb8020000008be55dc20400"),
     # SortAndCheckLists sorts the toy list with the comparator below, which orders LoadInfo's first short (the ID,
     # which IsClothingSpec reads) from the highest.

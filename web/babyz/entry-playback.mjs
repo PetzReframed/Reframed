@@ -1210,7 +1210,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       onFeeding?.("suckle-end");
     }
     // Leaving state 23 restores the spoon (RestoreSpoon through slot +0x654 on exit, 0x59e5d3).
-    if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore");
+    if (seat?.state === "handfed" && seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     // The exits of the high chair's states, the crib's and sleep's free the baby to talk (0x5c5753, 0x58afbe,
     // 0x59eaf6, 0x5c817e, 0x564c6d).
     if (["seated", "suckle", "handfed", "crib", "sleep"].includes(seat?.state)) goals.free.talk = true;
@@ -1780,6 +1780,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
     const edible = toy?.dataset.edible !== undefined;
     const movable = seat.state === "floor" && Boolean(toy?.dataset.toyKind) && !edible;
+    if (seat.offered?.dataset.mouthBall && seat.offered !== toy) seat.offered = null;
     if (!toy?.dataset.mouthBall && !movable && !(edible && seat.state !== "floor")) {
       seat.offered = null;
       return;
@@ -1858,7 +1859,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       }
     }
     // The toy pops its frame before setting the next targets. The two angle fudgers start with rate 1000.
-    const aim = seat.spoonAim ??= {yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
+    if (seat.spoonAim?.toy !== spoon) seat.spoonAim = null;
+    const aim = seat.spoonAim ??= {toy: spoon, yaw: 0, rotationYZ: 0, turn: {top: 10, step: 10 / 3, velocity: 0, target: 0},
                                   tilt: {top: 10, step: 10 / 3, velocity: 0, target: 0}};
     aim.yaw = aimFudger(aim.turn, aim.yaw);
     aim.rotationYZ = aimFudger(aim.tilt, aim.rotationYZ);
@@ -2337,7 +2339,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function leaveHandFed() {
     // Plan 15 goes back to step 0 after state 23 whatever its status (0x56daa5, 0x56dac7, 0x56dae9), and leaving the
     // state restores the spoon.
-    if (seat.spoon) onFeeding?.("spoon-restore");
+    if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     goals.free.talk = true;
     enterSeated();
     seated();
@@ -2379,7 +2381,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const later = actions[464] && metascript(464, (random() >> 2) % actions[464].length);
     seat.chews = 3 + (random() >> 2) % 5 + 1;
     if (seat.spoon) {
-      onFeeding?.("spoon-bite");
+      onFeeding?.("spoon-bite", {toy: seat.spoon.id});
       pushLayered("bite", 1);
       seat.flavor = SPOONFUL_FLAVOR;
     } else {
@@ -2407,7 +2409,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // only the 15 updates end the bite.
     if (seat.inMouth && (--seat.returnIn < 1 || (seat.spoon && (hand > 200 || !held)))) {
       seat.inMouth = false;
-      if (seat.spoon) onFeeding?.("spoon-restore");
+      if (seat.spoon) onFeeding?.("spoon-restore", {toy: seat.spoon.id});
     }
     if (seat.mouthOpen && near >= 201) seat.mouthOpen = false;
   }
