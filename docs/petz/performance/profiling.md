@@ -3065,6 +3065,48 @@ presented 90, with no skips reported. The game still needs faster work
 outside publication and a smaller cost for late draws. The experiment
 remains outside the release.
 
+### Earlier handoff and checking the complete bitmap
+
+In a separate two-worker trial the simulation sent a proposed drawing
+rectangle after applying frame constraints, before handling foot contact.
+It compared the actual draw inputs again at publication. Jobs requiring
+random whisker movement stayed on the game thread. A worker cleared each
+returned region and checked every byte of its private bitmap for writes
+outside that region. A SIMD scan caught 22,673 individual byte changes in
+isolation. Its median time including clearing fell from 1.19 to 0.65 ms
+per draw in separate browser samples.
+
+The first policy gave one pet a second worker copy. The second policy
+moved that spare copy to a pet with frequent late results and also cached
+the most recent locked texture view within each job. Separate comparisons
+against ordinary drawing matched 563 of 563 and 1,039 of 1,039 accepted
+draws respectively, including the first accepted draw for each pet. The
+game drew the other 47 and 81 itself. The comparisons checked pixels,
+memory changes, pointer activity and random calls.
+
+| Ten pets, 20 presentation FPS | Fixed spare | Movable spare |
+| --- | ---: | ---: |
+| TPS | 15.85 | 15.03 |
+| Median / p95 update, ms | 56.9 / 85.5 | 58.2 / 90.5 |
+| Updates over 50 ms | 89 / 110 | 109 / 129 |
+| Presented / published / skipped | 108 / 109 / 0 | 127 / 128 / 0 |
+| Native heap / Edge private, MB | 74.0 / 2,047 | 75.1 / 2,127 |
+| Job peak, MiB | 2,276 | 2,360 |
+| Machine CPU before / after | 36 / 75% | 44 / 51% |
+
+For the movable spare, the game spent a median 2.29 ms per update
+capturing and sending work, 2.28 ms checking results and 0.64 ms
+applying them. Median total cost was 5.22 ms. A worker took 5.03 ms
+per accepted draw plus 0.41 ms for handoff and queueing at the median,
+8.05 and 6.88 ms respectively at p95. These intervals overlap simulation.
+The trace paired 1,190 draws with dispatch records. The game used 1,080
+results. Of the rest, 62 arrived late, 42 could require randomness and
+six had changed inputs.
+
+The 36 updates that already exceeded 50 ms outside publication rule out
+meeting the budget in this run by improving job dispatch alone. The
+experiment remains outside the release.
+
 ## Footprint and BallState trials
 
 Deferring the blend array for built-in footprints cut thread time for 576

@@ -356,3 +356,7 @@ two interleaved rounds; ms per update of sampled CPU):
 
 Busy time is within the load noise of a whole update (2–5 ms between rounds). The layer's self time fell by 1.2 ms
 an update, 3.1 ms while it rains. Update rates were 19–20 a second in both trees.
+
+## Bugs
+
+- [Scene list growth bypassed a replacement pointer writer](bugs/port/scene-vector-writer.md)

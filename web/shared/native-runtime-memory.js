@@ -372,8 +372,14 @@ function directPointerVector(storage, count, checked) {
   }
   return record;
 }
+// The first store may have called a replacement writer. Only the original
+// fixed slot writer permits later stores to go straight to the bytes.
+function directPointerDestination(storage, count, checked) {
+  const record = directPointerVector(storage, count, checked);
+  return record && record.nonemptySlots && ownValue(record.slots, 'write') === record.fixedWrite ? record : null;
+}
 export function tryClearNativePointerTail(storage, count) {
-  if (!directPointerVector(storage, count)) return false;
+  if (!directPointerDestination(storage, count)) return false;
   fillBytes.call(storage, 0, 4, count * 4);
   return true;
 }
@@ -381,7 +387,7 @@ export function tryClearNativePointerTail(storage, count) {
 // word before writing any of them. An unknown, dead or temporary pointer
 // requires the normal loop, including its side effects and partial writes.
 export function tryCopyNativeActorTail(destination, source, count, vector, isBaseActor) {
-  const from = directPointerVector(source, count), to = from && directPointerVector(destination, count, from);
+  const from = directPointerVector(source, count), to = from && directPointerDestination(destination, count, from);
   if (!to || from === to ||
       !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots) return false;
   const control = registered.get(vector) ?? NativeRuntimeView.owner(vector);
@@ -401,9 +407,8 @@ export function tryCopyNativeActorTail(destination, source, count, vector, isBas
 // vector after its first ordinary append. The caller discards this copier
 // after any callback. The filter and scene must be outside the destination.
 export function nativeActorCollector(destination, source, count, scene, filter, directActor) {
-  const from = directPointerVector(source, count), to = from && directPointerVector(destination, count, from);
-  if (!to || from === to || !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots ||
-      !to.nonemptySlots || ownValue(to.slots, 'write') !== to.fixedWrite) return null;
+  const from = directPointerVector(source, count), to = from && directPointerDestination(destination, count, from);
+  if (!to || from === to || !from.nonemptySlots || ownValue(from.slots, 'read') !== from.nonemptySlots) return null;
   const list = NativeRuntimeView.owner(scene), rule = NativeRuntimeView.owner(filter);
   if (list === to || rule === to || list?.memory !== from.memory || rule?.memory !== from.memory) return null;
   return (i, j, child) => {
