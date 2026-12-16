@@ -191,7 +191,6 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
   if(!match||Atomics.load(s.ctrl,0)!==tick)return;
   if(!source.stableTables(j.pet)){drop(s);return;}
   const {mapping,ctrl,slot}=s,nodes=source.nodesFor(j.pet);
-  for(const node of nodes.values())if(node.raw&&heap.hasTemporarySlots(node.raw))return;
   const packet=prepareDrawResult({slot,sequence:tick,layout:j.layout,nodes,globals:j.globals,area:clip(mapping,pose.bounds),mapping,valid});
   if(!packet)return;
   const words=new Uint32Array(slot);

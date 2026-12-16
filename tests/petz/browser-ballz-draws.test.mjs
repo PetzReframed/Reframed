@@ -125,6 +125,7 @@ test('stale poses, changed heap bytes, malformed masks and helper rejection all 
  for(const change of [
   f=>{f.frame.field544[0]++;},
   f=>{f.shell[0]++;},
+  f=>{f.heap.writePointer(f.shell,0,{field4:null,field8:null,fieldc:null});f.shell.fill(0);},
   f=>{f.world.nativeBallzPoseFrames={capturing:true};},
   (f,job)=>{new Uint8Array(job.slot)[48]=2;},
   (f,job)=>{Atomics.store(new Int32Array(job.slot),0,-job.seq);},

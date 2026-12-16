@@ -1123,10 +1123,28 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     return tokens;
   }
 
-  function hasTemporarySlots(raw) {
-    return Boolean(registered.get(raw)?.temporarySlots?.size);
+  // A speculative draw can only replay raw bytes on live storage without
+  // temporary pointer holds. Base allocation identities are never rebound.
+  function createDrawStorageGuard() {
+    const bases = [], loose = [];
+    return {
+      add(raw, unowned) {
+        if (unowned) { loose.push(raw); return true; }
+        const record = registered.get(raw);
+        if (!record || record.raw !== raw || record.memory !== memory || record.freed) return false;
+        bases.push(record);
+        return true;
+      },
+      stable() {
+        if (memory.bytes !== bytes || memory.createByteAccess !== createByteAccess ||
+            memory.readPointer !== readPointer || memory.writePointer !== writePointer || memory.bindView !== bindView) return false;
+        for (const record of bases) if (record.freed || record.temporarySlots?.size) return false;
+        for (const raw of loose) if (registered.has(raw)) return false;
+        return true;
+      },
+    };
   }
-  memory = { peekMovableBlock, heldPointerTokens, hasTemporarySlots, hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
+  memory = { peekMovableBlock, heldPointerTokens, createDrawStorageGuard, hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => {
       let frames = totals.frames, bytes = totals.frameBytes;

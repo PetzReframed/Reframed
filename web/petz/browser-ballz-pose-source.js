@@ -66,7 +66,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
    // added and named grow for the pet's life; sent counts what the replica has been given of each.
    // While this pet is registered, overlapping jobs may use different texture ranges.
    p={id:nextPet++,actor,ballz,nodes:new WeakMap(),order:[],textures:[],textureCopies:new WeakMap(),byNode:new Map(),nextNode:1,added:[],named:[],sent:[0,0],tokens:new Set(),pending:new WeakMap(),waiting:new Set(),layout:null,globals:new Set(),sequence:0,verify:true,from:0,seen:0,gone:false,fetched:false};
-   if(gameplay)Object.assign(p,{retained:0,bitmapBytes:0,lives:[],paintRows:[],locks:new Map(),bindings:new Map(),tables:[],blocks:new Map(),invalid:false});
+   if(gameplay)Object.assign(p,{retained:0,bitmapBytes:0,bitmapLives:[],storage:heap.createDrawStorageGuard(),paintRows:[],locks:new Map(),bindings:new Map(),tables:[],blocks:new Map(),invalid:false});
    pets.set(actor,p);byId.set(p.id,p);
   }
   return p;
@@ -88,11 +88,11 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
      if(raw.length>LIMIT)reject(p);
      reserve(p,raw.buffer.byteLength);
     }
-    if(kind!=='loose'){
+    if(kind==='bits'){
      const span=nativeRuntimeSpan(raw);
      if(!span||span.memory!==heap||span.bytes!==raw)reject(p);
-     p.lives.push(span.life);
-    }
+     p.bitmapLives.push(span.life);
+    }else if(!p.storage.add(raw,kind==='loose'))reject(p);
    }
    n={id:p.nextNode++,raw:kind==='bits'?undefined:raw,kind,low:raw.length,high:0};
    p.nodes.set(raw,n);p.byNode.set(n.id,n);
@@ -445,7 +445,8 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  function stableTables(id){
   const p=byId.get(id);if(!p||p.invalid)return false;
   try{
-   for(const life of p.lives)if(life.freed)return false;
+   if(!p.storage.stable())return false;
+   for(const life of p.bitmapLives)if(life.freed)return false;
    // Nested locks reuse the pointer at +4 without entering globalLock.
    // Check both the handle and the exact live bytes of that retained block.
    for(const lock of p.locks.values()){

@@ -20,6 +20,37 @@ test('snapshot probes neither issue pointer numbers nor retain freed allocations
  assert.deepEqual(read(),[]);
 });
 
+test('draw storage tracks current holds and refuses released and foreign allocations',()=>{
+ const heap=make(),guard=heap.createDrawStorageGuard();
+ const a=heap.hostServices.allocateNativePetConstruction(24),other=make();
+ const link={field4:null,field8:null,fieldc:null};
+ assert.equal(guard.add(other.registerStaticStorage(new Uint8Array(16))),false);
+ assert.equal(guard.add(heap.bytes(a,4,4)),false);
+ heap.writePointer(a,0,link);
+ assert.equal(guard.add(a),true);
+ assert.equal(guard.stable(),false);
+ heap.writePointer(a,4,link);heap.writePointer(a,0,null);
+ assert.equal(guard.stable(),false);
+ heap.writePointer(a,4,null);
+ assert.equal(guard.stable(),true);
+ heap.hostServices.freeNativePetConstruction(a);
+ assert.equal(guard.stable(),false);
+ assert.equal(heap.createDrawStorageGuard().add(a),false);
+});
+
+test('a loose draw input must remain unregistered and heap access must stay direct',()=>{
+ const heap=make(),guard=heap.createDrawStorageGuard(),raw=new Uint8Array(16);
+ assert.equal(guard.add(raw,true),true);
+ assert.equal(guard.stable(),true);
+ const write=heap.writePointer;
+ heap.writePointer=(...args)=>write(...args);
+ assert.equal(guard.stable(),false);
+ heap.writePointer=write;
+ assert.equal(guard.stable(),true);
+ heap.registerStaticStorage(raw);
+ assert.equal(guard.stable(),false);
+});
+
 test('a snapshot follows a reallocated handle without changing locks or the last error',()=>{
  const memory=make(),host=memory.hostServices;
  const movable=host.globalAlloc(2,16),fixed=host.globalAlloc(0,16);

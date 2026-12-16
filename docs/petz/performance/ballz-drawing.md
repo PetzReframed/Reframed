@@ -580,6 +580,40 @@ A frame can cross a measurement boundary. No run reported a skipped
 presentation. The helper trades memory for drawing time. Ten pets still
 exceeded the 50 ms budget on most updates.
 
+### Checking allocation lifetimes and pointer holds together
+
+The draw source now keeps one list of registered allocations. Their
+identities cannot be rebound. Before accepting a result the heap checks
+each allocation for release and temporary pointer holds in one pass.
+Unowned inputs must stay unregistered. The destination bitmap keeps
+only its lifetime marker so an old surface can be reclaimed.
+
+Side-by-side checks agreed on 1,713 draws, taking 309 ms for separate
+checks and 12 ms together. With the order reversed they agreed on 1,540
+draws and took 154 and 34 ms respectively. After keeping bitmap lifetime
+markers separate, 1,053 accepted draws matched ordinary drawing. In a
+separate run, per-update median capture, dispatch, validation and
+composition took 1.72, 0.48, 5.14 and 0.66 ms. The combined median was
+8.02 ms and p95 was 10.16 ms. Per completed job, dispatch to worker
+start took 0.31 ms at the median and 8.26 ms at p95. The worker took
+6.21 and 9.65 ms respectively.
+
+With the same generated pets and process limits, two repeats used 70
+settling updates and requested 180 measured updates. Each row records
+the full measurement window. The job peaks were 2,120 and 2,158 MiB.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.06 | 20.6 / 32.5 | 3 / 183 | 183 / 182 | 20.06 | 60.5 / 1,356 | 49 / 10 |
+| 10 | 16.61 | 54.7 / 77.5 | 141 / 181 | 179 / 180 | 16.52 | 74.7 / 1,891 | 47 / 46 |
+| 2 | 19.75 | 22.0 / 30.0 | 2 / 184 | 183 / 183 | 19.85 | 60.7 / 1,333 | 25 / 28 |
+| 10 | 12.90 | 73.0 / 103.0 | 180 / 182 | 180 / 181 | 12.90 | 75.7 / 1,812 | 73 / 39 |
+
+No frames were reported skipped. With ten pets the median time outside
+publication was 37.2 ms in one run and 53.9 ms in the other. The
+component timings establish a saving on validation. The machine load
+and variation in simulation cost limit comparisons of total throughput.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
