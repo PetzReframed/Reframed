@@ -1100,6 +1100,7 @@ p {{ margin:.4em 0 1em }}
 .scene .backdrop {{ position:static; width:100%; height:auto }}
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}
 .scene :focus-visible {{ outline:3px solid #235adb; outline-offset:-3px; z-index:1 }}
+.scene :focus:not(:focus-visible) {{ outline:none }}
 .scene img[hidden] {{ display:none }}
 .scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}

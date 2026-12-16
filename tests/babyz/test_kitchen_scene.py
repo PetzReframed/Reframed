@@ -199,6 +199,10 @@ class KitchenSceneTests(unittest.TestCase):
         # A press in the room starts no selection, so the browser paints no selection over the room while the hand
         # carries a toy (babyz/bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md).
         self.assertRegex(html, r"\.scene \{[^}]*user-select:none; -webkit-user-select:none \}")
+        # A toy that a press focused shows no ring. The keyboard's focus keeps the page's ring
+        # (babyz/bugs/port/a-toy-carried-with-the-mouse-kept-a-focus-ring.md).
+        self.assertIn(".scene :focus-visible { outline:3px solid #235adb; outline-offset:-3px; z-index:1 }\n"
+                      ".scene :focus:not(:focus-visible) { outline:none }\n", html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
         backdrop = re.search(r'<img class="backdrop"[^>]*src="\./assets/([0-9a-f]{64})\.png"', hosted)
         self.assertIsNotNone(backdrop)

@@ -1011,5 +1011,6 @@ These deviations follow from what the page has:
 | Bug | Summary |
 | --- | --- |
 | [A keyboard lift left the Floor Piano's keys playing](bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md) | Enter or Space lifted the piano while a press played its keys, and the press went on playing them on the lifted piano. |
+| [A toy carried with the mouse kept a focus ring](bugs/port/a-toy-carried-with-the-mouse-kept-a-focus-ring.md) | A press with the mouse focused a toy, and the browser framed it with its focus ring until the focus moved. |
 | [A toy from a closet kept the frame the room's toy showed](bugs/port/a-toy-from-a-closet-kept-the-frame-the-rooms-toy-showed.md) | A copy cloned the frame that the room's toy showed and kept it on top of its own frames, and a Rattle copy took the room's Rattle's roll as its resting roll. |
 | [The Rubber Star Ball never showed its roll](bugs/port/the-rubber-star-ball-never-showed-its-roll.md) | A thrown or dropped ball slid across the floor showing its resting frame instead of rolling through its rolling frames. |
