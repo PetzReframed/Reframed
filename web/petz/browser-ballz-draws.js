@@ -4,6 +4,7 @@ import {createBrowserBallzPoseSource} from './browser-ballz-pose-source.js';
 import {ballzPoseRect,BALLZ_POSE_SIZES} from './browser-ballz-pose-interpolation.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {transparentNativeColor} from './native-palette-spans.js';
+import {nativeDrawModule} from './native-wasm-kernels.js';
 import {prepareDrawResult} from './browser-ballz-draw-result.js';
 
 const {STATE_BYTES,FRAME_BYTES,POINT_BYTES,MAX_BALLS,MARGIN}=BALLZ_POSE_SIZES;
@@ -83,7 +84,8 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
    workers.push(w);
    w.onerror=w.onmessageerror=event=>{event?.preventDefault?.();if(workers.includes(w))close();};
    w.onmessage=({data})=>{if(data===true)w.ready=true;};
-   w.postMessage({init:true});
+   try{w.postMessage({init:true,module:nativeDrawModule});}
+   catch{w.postMessage({init:true});}
   }
   source=createBrowserBallzPoseSource({world,heap,surface,gameplay:true});
   return false;

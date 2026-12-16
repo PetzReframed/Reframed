@@ -85,7 +85,10 @@ function writeResult(words,input,scan,{area,high,last,locks}){
 export function createBrowserBallzDrawWorker(post){
  const pets=new Map(),scratch=typeof WeakRef==='function'?{}:null;
  return function receive(message){
-  if(message.init){post(true);return;}
+  if(message.init){
+   if(scratch)scratch.module=message.module;
+   post(true);return;
+  }
   if(message.remove){pets.delete(message.remove);return;}
   if(message.learn){
    const {pet:id,learn}=message;

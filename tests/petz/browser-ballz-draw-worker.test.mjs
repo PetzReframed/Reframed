@@ -20,7 +20,7 @@ const factory=new Function('createNativeBallzDrawing',...names,'self',
  body(replica)+'\n'+body(worker)+'\nreturn createBrowserBallzDrawWorker;');
 
 const bitsToken=0x80000001,handleToken=0x80000002,width=104,stride=width*3;
-function fixture(){
+function fixture(module){
  const messages=[];
  let effect=()=>{};
  const receive=factory(world=>({draw(_actor,ballz,destination){
@@ -68,7 +68,7 @@ function fixture(){
   receive({j,seq,key,slot});
   return Atomics.load(words,0);
  }
- receive({init:true});receive({pet:1,learn});
+ receive({init:true,module});receive({pet:1,learn});
  return {messages,receive,run,job,words,bytes,buffer,learn,setEffect(fn){effect=fn;}};
 }
 
@@ -101,6 +101,19 @@ test('model point reads cannot reach uncaptured records in the private frame',()
  });
  assert.equal(f.run(1),-1);
  assert.equal(length,10);
+});
+
+test('a private SIMD surface rejects an escaped channel on a reused draw',()=>{
+ const module=new WebAssembly.Module(readFileSync(new URL('native-wasm-kernels.wasm',root)));
+ const f=fixture(structuredClone(module));
+ assert.equal(f.run(1),1);
+ let offset;
+ f.setEffect((_world,_heap,pixels)=>{
+  offset=pixels.byteOffset;
+  pixels[pixels.length-1]^=1;
+ });
+ assert.equal(f.run(2,1,false),-2);
+ assert.equal(offset,new WebAssembly.Instance(module).exports.scratchBase());
 });
 
 test('a removed pet cannot reuse a cached input',()=>{

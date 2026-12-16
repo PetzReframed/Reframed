@@ -2,16 +2,15 @@
 
 [Documentation](../../README.md) | [Performance](README.md)
 
-The two pixel loops that run in WebAssembly (the display conversion and the in-between-frame motion compare), how
-the modules are built, loaded and replaced by the JavaScript loops when they cannot run, the page policy they need,
-what they were measured to change, and what was evaluated and left in JavaScript. The profiles that led to them are
-in [every room profiled](profiling.md#every-room-profiled-twice).
+WebAssembly can convert display rows, find moving pixels and verify a drawing worker's output.
+Each operation has a JavaScript fallback. For the profiles behind display conversion and motion
+detection, see [every room profiled](profiling.md#every-room-profiled-twice).
 
-## Why only two loops
+## Choosing loops
 
-Every native allocation and automatic frame is its own ArrayBuffer, and pointer DWORDs are opaque tokens, so a
-`WebAssembly.Memory` cannot share the heap without copies. A kernel therefore works on copied bytes at resolved
-offsets, and only whole pixel surfaces are large enough for that to pay: a hand-emitted test module ran the
+Every native allocation and automatic frame is its own ArrayBuffer, and pointer DWORDs are opaque tokens.
+Moving bytes to WebAssembly costs time. A large display surface justified that cost in the first measurements.
+A hand-emitted test module ran the
 BGR-to-RGBA loop 2.5–3 times faster than JavaScript with identical output. In the first profile of every room the display
 conversion was 1–6 ms per update and the worker's motion capture 2–10 ms; the sprite and palette pixel kernels were
 1–4% of the busy time.
@@ -19,12 +18,12 @@ conversion was 1–6 ms per update and the worker's motion capture 2–10 ms; th
 ## The kernels
 
 The kernels are written in AssemblyScript (`wasm/native-wasm-kernels.ts`). `npm run build:wasm` (AssemblyScript
-0.28.20, a development-only dependency; see
+0.28.21, a development-only dependency; see
 [browser dependencies](../../setup/browser-dependencies.md#build-tools-development-only)) compiles two committed
 modules:
 
-- `web/petz/native-wasm-kernels.wasm`, with SIMD (819 bytes);
-- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (440 bytes).
+- `web/petz/native-wasm-kernels.wasm`, with SIMD (1,159 bytes);
+- `web/petz/native-wasm-kernels-scalar.wasm`, without SIMD (583 bytes).
 
 Serving the game needs no build step. The build is reproducible: a rebuild gives the same bytes.
 `server/shared/server.py` serves both modules as `application/wasm`. `web/petz/native-wasm-kernels.js` fetches each
@@ -36,6 +35,13 @@ message handler too late and missed the page's first messages (worker start-up t
 
 Each module exports its kernels and its own non-shared scratch memory, starting at the module's `scratchBase()`:
 
+- `sameByte` checks every byte of the drawing worker's private bitmap against the unused palette
+  colour after the worker clears the captured rectangle. Each worker gets compiled code and creates
+  its own memory. It grows that memory before registering the surface. No display conversion can
+  detach the surface later.
+- `equalBytes` compares the live and saved bytes of a texture or lookup table. An independent
+  scratch instance on the game thread takes both copies. The SIMD path starts at 4,096 bytes and
+  declines ranges that do not fit. Both drawing checks use JavaScript without SIMD.
 - `bgrToRgba`: the display StretchBlt conversion from 24-bit BGR rows to opaque RGBA. It replaces the JS word loop
   on the direct path of `browser-surface-platform.js` `stretchBlt`. The source rows' byte range is copied to scratch
   in one `set`, the kernel converts each row, and the RGBA is copied into the `createImageData` buffer.

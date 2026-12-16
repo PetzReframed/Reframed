@@ -1,11 +1,11 @@
-// WebAssembly pixel kernels (port performance addition). Presentation and
-// capture loops only; each kernel gives the same bytes as the JS loop it
+// WebAssembly pixel kernels (port performance addition). Display, capture
+// and draw checks. Each kernel gives the same result as the JS loop it
 // replaces, and callers keep that loop for hosts without WebAssembly. Source:
 // wasm/native-wasm-kernels.ts (AssemblyScript); `npm run build:wasm` writes the
 // committed native-wasm-kernels.wasm (SIMD) and native-wasm-kernels-scalar.wasm
 // beside this file, so serving the game needs no build step.
 //
-// The module owns one non-shared memory used as scratch: a caller copies its
+// The display instance owns non-shared scratch memory. A caller copies its
 // input in at offsets it chooses from 0 (the views below start at the module's
 // scratch base), runs a kernel and copies the output out before the next call.
 // Native heap storage never lives here (every native allocation is its own
@@ -51,13 +51,32 @@ export function nativeDisplayOutput(adapter,clamped,output,offset,length){
   Object.getOwnPropertyDescriptor(adapter,'aliasedCapacity')?.value===owned.capacity&&
   Object.getOwnPropertyDescriptor(adapter,'bgrToRgba')?.value===owned.single;
 }
+// Only the compiled code travels to a drawing worker. Its bitmap must
+// survive unrelated reservations and growth of the display scratch.
+export let nativeDrawModule=null;
+let comparison;
+export function nativeDrawBytesEqual(raw,copy){
+ if(!nativeDrawModule)return null;
+ if(!comparison){
+  try{
+   const k=new WebAssembly.Instance(nativeDrawModule).exports,base=k.scratchBase();
+   comparison={k,base,bytes:new Uint8Array(k.memory.buffer,base)};
+  }catch{return null;}
+ }
+ const {k,base,bytes}=comparison,n=raw.length;
+ if(n!==copy.length)return false;
+ if(2*n>bytes.length)return null;
+ bytes.set(raw);bytes.set(copy,n);
+ return !!k.equalBytes(base,base+n,n);
+}
+
 async function instantiate(file){
  const url=new URL(file,import.meta.url);
- if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return (await WebAssembly.instantiate(await readFile(url))).instance.exports;}
+ if(url.protocol==='file:'){const {readFile}=await import('node:fs/promises');return WebAssembly.instantiate(await readFile(url));}
  const response=await fetch(url);if(!response.ok)throw Error(`${url} ${response.status}`);
  const copy=response.clone();
- try{return (await WebAssembly.instantiateStreaming(response)).instance.exports;}
- catch{return (await WebAssembly.instantiate(await copy.arrayBuffer())).instance.exports;}
+ try{return await WebAssembly.instantiateStreaming(response);}
+ catch{return WebAssembly.instantiate(await copy.arrayBuffer());}
 }
 // Resolves to null when this host has no WebAssembly, cannot load the module,
 // or its policy refuses to compile it (a script-src without 'wasm-unsafe-eval');
@@ -66,7 +85,12 @@ async function instantiate(file){
 export async function createNativeWasmKernels({simd=true}={}){
  if(typeof WebAssembly!=='object'||typeof WebAssembly.instantiate!=='function')return null;
  let k=null;
- for(const name of simd?['simd','scalar']:['scalar']){try{k=await instantiate(FILES[name]);simd=name==='simd';break;}catch{}}
+ for(const name of simd?['simd','scalar']:['scalar']){try{
+  const {instance,module}=await instantiate(FILES[name]);
+  k=instance.exports;simd=name==='simd';
+  if(simd&&k.sameByte&&k.equalBytes)nativeDrawModule=module;
+  break;
+ }catch{}}
  if(!k)return null;
  const memory=k.memory,base=k.scratchBase(),motion={memory};let views=null;
  // Views over at least size bytes of scratch (grown in whole pages).

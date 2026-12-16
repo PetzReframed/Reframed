@@ -8,6 +8,7 @@
 // own native draws (recordLocks) and is copied once: only texture loading writes it. The destination's bits are
 // not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
 // has asked for it): a pet drawn into another surface later has another.
+import {nativeDrawBytesEqual} from './native-wasm-kernels.js';
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
 import {nativeRuntimeHeldToken,nativeRuntimeOptionalOwner,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 
@@ -40,6 +41,10 @@ function snapshot(p,raw){
 }
 function unchanged({raw,copy,length,liveWords:a,savedWords:b}){
  if(raw.length!==length||copy.length!==length||a.length!==b.length)return false;
+ if(length>=4096){
+  const equal=nativeDrawBytesEqual(raw,copy);
+  if(equal!==null)return equal;
+ }
  const n=a.length;
  let i=0;
  for(;i+8<=n;i+=8){

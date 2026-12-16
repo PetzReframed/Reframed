@@ -614,6 +614,37 @@ publication was 37.2 ms in one run and 53.9 ms in the other. The
 component timings establish a saving on validation. The machine load
 and variation in simulation cost limit comparisons of total throughput.
 
+### Full bitmap and texture scans
+
+The drawing worker uses a [private WebAssembly instance](wasm-kernels.md#the-kernels)
+to check the cleared bitmap. In two runs alternating implementations
+every 23 updates, median scan time per pet fell from 1.15 to 0.59 ms
+and from 1.12 to 0.61 ms. Comparing live textures and tables in a
+separate instance on the game thread brought combined median capture,
+dispatch, validation and composition from 8.02 to 6.75 ms in another
+alternating run. This includes the cost of copying both ranges.
+
+With both changes integrated, 1,089 accepted results agreed with ordinary
+drawing, including the first for each pet. A separate timing run measured
+1.75 ms for capture, 0.58 for dispatch, 4.11 for validation and 0.66
+for composition at the median. Combined time was 7.05 ms at the median
+and 9.19 ms at p95. Median and p95 delay to worker start were 1.40 and
+8.97 ms, and worker execution took 5.57 and 8.79 ms respectively.
+
+The same household, settings and process limits gave the following
+results with timing probes removed. Job peaks were 2,214 and 2,150 MiB.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.07 | 19.7 / 30.1 | 2 / 183 | 184 / 183 | 20.07 | 60.2 / 1,334 | 34 / 19 |
+| 10 | 14.66 | 63.2 / 85.9 | 175 / 183 | 181 / 182 | 14.58 | 75.0 / 1,957 | 34 / 52 |
+| 2 | 20.06 | 20.9 / 29.3 | 1 / 185 | 184 / 185 | 19.95 | 60.1 / 1,319 | 31 / 44 |
+| 10 | 13.63 | 66.5 / 104.7 | 172 / 183 | 181 / 182 | 13.56 | 74.7 / 1,908 | 30 / 62 |
+
+No presentation skips were reported. The ten-pet median outside
+publication alone was 47.5 and 50.1 ms. These runs still fell short of
+20 TPS and overlap the earlier range of whole-game throughput.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only

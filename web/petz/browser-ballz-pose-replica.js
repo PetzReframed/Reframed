@@ -87,6 +87,19 @@ function drawBackground(bits,info,palette){
  }
  return gray*0x010101;
 }
+// Give each shared bitmap its own fixed storage. Grow only before creating
+// the view, so a later check can never detach the registered pixel buffer.
+function drawBitmap(length,module){
+ if(module){
+  try{
+   const k=new WebAssembly.Instance(module).exports,base=k.scratchBase();
+   const extra=base+length-k.memory.buffer.byteLength;
+   if(extra>0)k.memory.grow(Math.ceil(extra/65536));
+   return {raw:new Uint8Array(k.memory.buffer,base,length),check:gray=>!!k.sameByte(base,length,gray)};
+  }catch{} // The ordinary byte view and JS check have the same contract.
+ }
+ return {raw:new Uint8Array(length)};
+}
 function clearDrawArea(m,area){
  const {raw,gray,words,word}=m.bits;
  for(let y=area.top,end=y+area.height;y<end;y++){
@@ -95,6 +108,7 @@ function clearDrawArea(m,area){
  }
  // A whisker or outline may reach outside even the enlarged bounds.
  // A failed draw leaves clean false so the next draw clears every byte.
+ if(m.bits.check)return m.bits.check(gray);
  let i=0;
  for(;i+8<=words.length;i+=8){
   if(words[i]!==word||words[i+1]!==word||words[i+2]!==word||words[i+3]!==word||
@@ -201,8 +215,9 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gamep
     sharedBits=scratch.last?.deref();
     if(!sharedBits||sharedBits.raw.length!==item.length){
      const memory=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
-     const raw=memory.registerStaticStorage(new Uint8Array(item.length));
-     sharedBits={raw,memory,kind:'bits',clean:false};
+     const {raw,check}=drawBitmap(item.length,gameplay&&scratch.module);
+     memory.registerStaticStorage(raw);
+     sharedBits={raw,check,memory,kind:'bits',clean:false};
      scratch.last=new WeakRef(sharedBits);
     }
     nodes.set(item.id,sharedBits);continue;

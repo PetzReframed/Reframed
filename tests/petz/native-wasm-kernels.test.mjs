@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
+import {readFileSync} from 'node:fs';
+import {nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
@@ -10,6 +11,47 @@ const simd=await createNativeWasmKernels(),scalar=await createNativeWasmKernels(
 // The SIMD entry counts its kernel calls so the tests see that path ran.
 const calls={bgrToRgba:0,motionMask:0},counted={...simd,bgrToRgba:(...a)=>{calls.bgrToRgba++;return simd.bgrToRgba(...a);},motionMask:(...a)=>{calls.motionMask++;return simd.motionMask(...a);}};
 const paths=[['simd',counted],['scalar',scalar],['js',null]];
+test('bitmap and texture scans check each vector lane and only the exact byte ranges',()=>{
+ for(const suffix of ['','-scalar']){
+  const url=new URL('../../web/petz/native-wasm-kernels'+suffix+'.wasm',import.meta.url);
+  const k=new WebAssembly.Instance(new WebAssembly.Module(readFileSync(url))).exports;
+  const base=k.scratchBase()+1,other=base+257,bytes=new Uint8Array(k.memory.buffer);
+  for(const n of [0,1,15,16,63,64,65,127,128,131]){
+   bytes.fill(0);
+   bytes.fill(254,base,base+n);
+   bytes.fill(254,other,other+n+1);
+   assert.equal(k.sameByte(base,n,254),1);
+   assert.equal(k.equalBytes(base,other,n),1);
+   for(let i=0;i<n;i++){
+    bytes[base+i]^=1;
+    assert.equal(k.sameByte(base,n,254),0);
+    assert.equal(k.equalBytes(base,other,n),0);
+    bytes[base+i]^=1;
+   }
+  }
+ }
+});
+
+test('draw comparisons handle unaligned textures and leave display scratch intact',async()=>{
+ const {reserve}=await nativeWasmKernelsLoaded;
+ const display=reserve(1024).u8;
+ display.fill(23);
+ for(const n of [4096,8385,16770,65536]){
+  const raw=new Uint8Array(n+1).subarray(1);
+  for(let i=0;i<n;i++)raw[i]=i;
+  const copy=raw.slice();
+  assert.equal(nativeDrawBytesEqual(raw,copy),true);
+  raw[n-1]^=1;
+  assert.equal(nativeDrawBytesEqual(raw,copy),false);
+  raw[n-1]^=1;
+  assert.equal(nativeDrawBytesEqual(raw,copy),true);
+  assert.equal(nativeDrawBytesEqual(raw,copy.subarray(1)),false);
+ }
+ const oversized=new Uint8Array(1<<20);
+ assert.equal(nativeDrawBytesEqual(oversized,oversized),null);
+ assert.ok(display.length>=1024&&display.every(byte=>byte===23));
+});
+
 const random=seed=>()=>(seed=(Math.imul(seed,1103515245)+12345)>>>0)>>>24;
 
 test('this host loads both committed modules and the shared instance becomes the SIMD one',async()=>{
