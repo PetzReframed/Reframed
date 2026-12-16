@@ -340,6 +340,7 @@ class ImageInputsTests(unittest.TestCase):
             self.assertIsNotNone(condition_line, step.splitlines()[0])
             self.assertIn(condition_line[1], (
                 "&game_checks steps.scope.outputs.docs_only != 'true'", '*game_checks',
+                "&unit_checks steps.test_dependencies.outcome == 'success' && !cancelled()", '*unit_checks',
                 "always() && !cancelled() && steps.scope.outputs.docs_only != 'true'",
                 "steps.scope.outputs.image == 'true'", "github.event_name != 'pull_request'", package_condition,
             ))
@@ -595,7 +596,7 @@ class ImageInputsTests(unittest.TestCase):
             'web/content/changelog/2026-01-01.json', 'web/oddballz/content/changelog/2026-01-01.json',
         ]
         engine = ['Dockerfile', 'server/petz/assets.py', 'wasm/kernel.ts', 'web/petz/app.js', 'web/oddballz/app.js']
-        engine.extend(['desktop/tauri.conf.json', 'desktop/petz.conf.json', 'desktop/oddballz.conf.json',
+        engine.extend(['desktop/src/prepare-update.js', 'desktop/tauri.conf.json', 'desktop/petz.conf.json', 'desktop/oddballz.conf.json',
                        '.github/workflows/game-container.yml', 'deploy/check_browser.py', 'tests/shared/browser_launch_guard.py'])
         assets = 'resources/petz/index.json'
         files = dict.fromkeys([*selection, *engine, assets], 'fixture')

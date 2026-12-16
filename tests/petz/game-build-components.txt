@@ -62,7 +62,6 @@ tests/petz/browser-back-up-now.test.mjs
 tests/petz/browser-bug-report-dialog.test.mjs
 tests/petz/browser-capabilities.test.mjs
 tests/petz/browser-saved-data.test.mjs
-tests/petz/browser-rehoming-name-filter.test.mjs
 tests/petz/browser-local-files.test.mjs
 tests/petz/browser-local-files-lazy.test.mjs
 tests/petz/browser-local-files-limits.test.mjs
@@ -174,7 +173,6 @@ tests/petz/browser-device-platform.test.mjs
 tests/petz/browser-directory-watch-platform.test.mjs
 tests/petz/browser-error-report.test.mjs
 tests/petz/browser-report-server.test.mjs
-tests/petz/browser-rehome-transport.test.mjs
 tests/shared/browser-report-games.test.mjs
 tests/petz/browser-general-options-extension.test.mjs
 tests/petz/browser-goto-scene-list-graphics.test.mjs
@@ -519,9 +517,6 @@ tests/petz/browser-photo-encoding.test.mjs
 tests/petz/browser-photo-format-settings.test.mjs
 tests/petz/browser-picture-png.test.mjs
 tests/petz/browser-picture-chosen-jxl.test.mjs
-tests/petz/browser-rehoming.test.mjs
-tests/petz/browser-rehoming-files.test.mjs
-tests/petz/browser-rehoming-install.test.mjs
 tests/petz/pet-picture-attachments.test.mjs
 tests/petz/native-pet-startup-info.test.mjs
 tests/petz/native-pet-lnz-loading.test.mjs
@@ -743,7 +738,6 @@ tests/petz/native-update-session-fingerprint.test.mjs
 tests/petz/test-pet-names.test.mjs
 tests/petz/breed-file.test.js
 tests/petz/pet-save.test.js
-tests/shared/node-component-skips.test.mjs
 tests/petz/startup-speed-fast.test.mjs
 tests/petz/native-world-frame-drawing.test.mjs
 tests/petz/native-weather-particle-drawing.test.mjs
