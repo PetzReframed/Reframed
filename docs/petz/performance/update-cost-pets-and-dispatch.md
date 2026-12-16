@@ -462,6 +462,24 @@ What the group costs, in the Node scene bench where the cat walks in the Back Ya
   the build 1.4 ms, of which ScriptSprite construction (`47bb50`) is 0.77 and the actor storage projection 0.31,
   with AlpoSprite construction's own code about 0.1.
 
+### Short filmstrip queues
+
+A footprint can disappear after using only a few words of its 256-word queue.
+[Named playback](../../../web/petz/native-filmstrip-playback.js) reads and writes
+those words through the same signed DWORD accessors as the public Array.
+[Stack storage](../../../web/petz/native-stack-storage.js) binds the view on
+first use and installs its indexed properties only when the Array is exposed.
+A custom binder still sees the complete Array immediately. Playback reloads
+the backing pointer on each operation, including after a queue replacement.
+
+A focused comparison timed 225 stack lifetimes per round, with ten rounds
+in each order. Median time for a single frame fell from 46–49 to 18–19 ms.
+For eight frames it fell from 50 to 23–26 ms. Reading the public Array on
+every three-frame sequence cost 45–47 ms against 43–44 ms before. These
+measurements cover construction, selection, playback and destruction.
+They do not measure an entire game update. The [queue tests](../../../tests/petz/native-filmstrip-stack.test.mjs)
+check the first public read, replacement, disposal and custom binding.
+
 ### Initializing footprint movement records
 
 Each ScriptSprite initializes 59 Fudgers. The

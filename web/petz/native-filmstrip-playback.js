@@ -1,7 +1,7 @@
 import {createNativeStackRand} from './native-stack-rand.js';
 import {createNativeFilmstripFrames} from './native-filmstrip-frames.js';
 import {createNativeTextureBitmapStorage} from './native-texture-bitmap.js';
-import {nativeStackStorage} from './native-stack-storage.js';
+import {nativeStackStorage,appendNativeFilmstripWord,readNativeFilmstripWord} from './native-stack-storage.js';
 import {compressNativeStack} from './native-stack-compress.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 //435b00 reset33bytes;4351a0 named sequence300bytes. Selection compacts
@@ -20,9 +20,9 @@ export function createNativeFilmstripPlayback(world){
   else length=1;
   const end=(first+length)|0;
   for(let frame=first;frame<end;frame=(frame+1)|0){
-   const stack=nativeStackStorage(s.field114),position=stack.field90,words=stack.words;
-   if(!Array.isArray(words)||position<0||position>=words.length)throw new Error('Native filmstrip playback requires allocated stack word.');
-   words[position]=frame;stack.field90=(stack.field90+1)|0;
+   const stack=nativeStackStorage(s.field114),position=stack.field90;
+   if(!appendNativeFilmstripWord(stack,position,frame))throw new Error('Native filmstrip playback requires allocated stack word.');
+   stack.field90=(stack.field90+1)|0;
   }
   if((s.field112&0xffff)===0xffff)s.field112=(first<<16)>>16;
  }
@@ -44,7 +44,7 @@ export function createNativeFilmstripPlayback(world){
   // are zero until a sequence name is copied into the native local.
   const initial=world.global662140??0,low=initial&255,high=(initial>>>8)&255;
   if(stack.field90<=stack.field98){s.field118=1;return false;}
-  const cursor=stack.field98,value=stack.words[cursor];
+  const cursor=stack.field98,value=readNativeFilmstripWord(stack,cursor);
   if(value===undefined)throw new Error('Native filmstrip step requires reached stack word.');
   let index;
   if(value===0x4000002f)index=createNativeStackRand(()=>world.nextRandom())(stack);

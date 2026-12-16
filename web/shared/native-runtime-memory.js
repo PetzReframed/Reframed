@@ -6,9 +6,17 @@ export const allocateNativeAutomaticBytes = size => new Uint8Array(size);
 // arrays in a heap can use the same accessor pair for a given byte offset.
 const wordDescriptors = new WeakMap(), wordAccess = Symbol("native DWORD access");
 export function createNativeWordArray(heap, length, read, write) {
+  return installNativeWordArray(heap, new Array(length), read, write);
+}
+// A private, already bound Array may receive its element accessors when it
+// is first exposed. A replacement bindView may inspect or retain the Array.
+export function nativeRuntimeWordBinder(heap, bindView) {
+  return viewBases.get(heap)?.bindView === bindView;
+}
+export function installNativeWordArray(heap, words, read, write) {
   let descriptors = wordDescriptors.get(heap);
   if (!descriptors) wordDescriptors.set(heap, descriptors = []);
-  const words = new Array(length);
+  const length = words.length;
   Object.defineProperty(words, wordAccess, { value: { read, write } });
   for (let i = 0; i < length; i++) {
     if (!descriptors[i]) {
