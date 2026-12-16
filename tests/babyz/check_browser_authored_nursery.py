@@ -1,7 +1,7 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, File Manager, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
-from the hand, the baby's voice, a frame of the baby drawn live, the idle goal's crawl, the baby turned back into the
-room, the changing table and the diaper genie over HTTP."""
+from the hand, a spoonful from the Spoon, the baby's voice, a frame of the baby drawn live, the idle goal's crawl, the
+baby turned back into the room, the changing table and the diaper genie over HTTP."""
 
 import argparse
 from base64 import b64decode
@@ -324,13 +324,18 @@ def kitchen_frame(frame_id, fill, *, pickup="held-reference-", states=None, soun
 
 
 @contextmanager
-def authored_kitchen_server():
+def authored_kitchen_server(spoon=False):
     """An authored Kitchen: the chair's seat at (150, 100), two frames of each high chair action and of the bite, a
     bottle whose ball 3 lies at (4, -6) from the hand, and a refrigerator at (190, 5)-(260, 75) with six slots and a
     jar in slot 2, served through the production handler as the Nursery is. A Cracker Box rests at (10, 70)-(40, 100)
     with one hidden cracker, whose 12-pixel frames put its hold anchor, (300, 300), on their middle, and the page holds
     the layered actions of a treat bitten from the hand, its chews and its swallow
-    (babyz/feeding.md#a-treat-from-the-hand)."""
+    (babyz/feeding.md#a-treat-from-the-hand).
+
+    With `spoon` the Kitchen also has a food closet at (20, 5)-(80, 60) whose first slot gives the Spoon, the layered
+    action of a spoon's bite, and a jar of two portions. The hand holds the Spoon at its ball 2. Its ball 4, which the
+    baby bites, lies at (-6, -2) from there and its ball 18, which dips, at (-8, 0). It has its prepared poses and no
+    live model, so it does not turn (babyz/feeding.md#the-spoon-in-the-browser)."""
     root = Path(__file__).resolve().parents[2]
     frames = [kitchen_frame("entry-reference-0", "teal"), kitchen_frame("held-reference-0", "purple"),
               kitchen_frame("landing-0", "navy"), kitchen_frame("landing-1", "green"),
@@ -351,6 +356,10 @@ def authored_kitchen_server():
     layered = "".join(f'<g id="layered-{name}" data-frames="{count}"><g data-layer-frame="{at}" data-sound="{sound}">'
                       f'</g></g>' for name, count, at, sound in (("hand-bite", 0, 0, "2420"), ("chew", 3, 1, "2400"),
                                                                   ("swallow", 2, 0, "2440")))
+    if spoon:
+        # The spoon's bite, which plays the baby's sound and the chomp in no frame, as the Node test's has them.
+        layered += ('<g id="layered-bite" data-frames="0"><g data-layer-frame="0" data-sound="2430,2431"></g>'
+                    '<g data-layer-frame="0" data-sound="2420"></g></g>')
     still_groups = ("RestingA", "GrabbedA", "DroppedA")
     box = movable_toy_element(320, 160, "Cracker Box", "cracker-box", "", "Kitchen", "", -275, -210,
                               toy_frames(still_groups, 285, 280, 30,
@@ -360,11 +369,31 @@ def authored_kitchen_server():
                                   toy_frames(still_groups, 294, 294, 12,
                                              image_source(png_image(12, 12, bytes(144), ["#e8c070"]))),
                                   hidden=True, kind="cracker")
-    scripts = "".join(inline_module(root / "web/babyz" / name)
-                      for name in ("entry-playback.mjs", "milk-bottle.mjs", "meals.mjs", "kitchen-fridge.mjs",
-                                   "intercom.mjs"))
+    # The Spoon and the Milk Bottle listen before the refrigerator's module restores what the Kitchen keeps.
+    names = ("entry-playback.mjs", "milk-bottle.mjs", *(("spoon.mjs",) if spoon else ()), "meals.mjs",
+             "kitchen-fridge.mjs", "intercom.mjs", *(("kitchen-closet.mjs",) if spoon else ()))
+    scripts = "".join(inline_module(root / "web/babyz" / name) for name in names)
     # The jar's away frames stand on the bottom of each slot's row, frame 1 in the first row and 2 in the second.
     places = [[1, 113, -75], [1, 128, -75], [1, 141, -75], [2, 113, -42], [2, 128, -42], [2, 141, -42]]
+    closet_doors = closet = spoon_toy = portions = ""
+    if spoon:
+        closet_doors = ('<rect data-closet-shown="shut" x="20" y="5" width="60" height="55" fill="peru"/>'
+                        '<rect data-closet-shown="open" display="none" x="20" y="5" width="60" height="55" '
+                        'fill="wheat"/>')
+        closet = ('<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 320 160" data-open="false" '
+                  'data-opening="20,5,80,60" data-closing="20,5,26,60" data-slots="30,10,50,30" data-columns="1" '
+                  'data-limit="1" data-keeps="spoon" data-drop="20,5,80,60"><g data-closet-shown="open" display="none">'
+                  '<rect data-closet-item="spoon" data-slot="0" data-entry="0" data-takes="spoon" x="30" y="10" '
+                  'width="20" height="20" fill="gray"/></g></svg>')
+        spoon_toy = ('<svg class="movable-toy" viewBox="0 0 320 160"><g id="spoon" role="img" aria-label="Spoon" '
+                     'display="none" data-hold-ball="0,0" data-mouth-ball="-6,-2" data-dip-ball="-8,0" '
+                     'data-draw-rect="-10,-4,6,4" data-food="" transform="translate(0 0)">'
+                     '<rect x="-10" y="-4" width="16" height="8" fill="none" pointer-events="all"/>'
+                     '<g data-spoon-pose="empty"><circle cx="-7" r="3" fill="gray"/></g>'
+                     '<g data-spoon-pose="bitten" display="none"><circle cx="3" r="2" fill="gray"/></g>'
+                     '<g data-spoon-pose="full-banana-food-jar" display="none"><circle cx="-7" r="3" fill="gold"/></g>'
+                     '</g></svg>')
+        portions = ' data-capacity="2" data-taken="0"'
     page = f"""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Authored Kitchen feeding fixture</title>
@@ -373,12 +402,13 @@ def authored_kitchen_server():
   body {{ margin: 0 }}
   .scene {{ position: relative; width: 320px; touch-action: none }}
   .scene svg {{ display: block; width: 320px; height: 160px }}
-  .scene .movable-toy, .scene .fridge-contents {{ position: absolute; inset: 0; pointer-events: none }}
+  .scene .movable-toy, .scene .fridge-contents, .scene .closet-contents {{ position: absolute; inset: 0;
+                                                                           pointer-events: none }}
   .movable-toy image {{ pointer-events: all }}
 </style>
 <div class="scene" data-chair-sit="150,100">
   <svg viewBox="0 0 320 160" aria-label="Kitchen"><rect width="320" height="160" fill="beige"/>
-    <defs>{"".join(frames)}</defs>
+    <defs>{"".join(frames)}</defs>{closet_doors}
     <g data-fridge-shown="shut"><rect x="190" y="5" width="70" height="70" fill="tan"/>
       <circle cx="230" cy="30" r="3" fill="red"/></g>
     <g data-fridge-shown="open" display="none"><rect x="190" y="5" width="70" height="70" fill="white"/></g>
@@ -398,12 +428,15 @@ def authored_kitchen_server():
     <g data-bottle-pose="whole"><circle r="6" fill="white"/><circle cx="4" cy="-6" r="2" fill="orange"/></g>
     <g data-bottle-pose="suckled" display="none"><circle r="6" fill="white"/></g></g></svg>
   <svg class="movable-toy" viewBox="0 0 320 160"><g id="banana-food-jar" role="img" aria-label="Banana Food Jar"
-       data-hold-magic="300,300" data-flavor="0" data-food-kind="banana-food-jar" display="none" transform="translate(0 0)">
+       data-hold-magic="300,300" data-flavor="0"{portions} data-food-kind="banana-food-jar" display="none"
+       transform="translate(0 0)">
     <rect x="290" y="290" width="16" height="16" fill="none" pointer-events="all"/>
     <rect data-food-frame="grabbed" display="none" x="290" y="285" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="grabbed" display="none" x="291" y="285" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="dropped" display="none" x="290" y="288" width="16" height="16" fill="khaki"/>
     <rect data-food-frame="resting" display="none" x="290" y="290" width="16" height="16" fill="gold"/></g></svg>
+  {closet}
+  {spoon_toy}
   {box}
   {cracker}
 </div>
@@ -743,6 +776,164 @@ def check_treat(browser, url):
         assert heard("babyz-meal") == [{"flavor": -1}], page.evaluate("window.feeding")
         expect(care).to_have_text("Fullness: 50")
         page.mouse.up()
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def check_spoon(browser, url):
+    """Seat the baby in the high chair, set the refrigerator's jar down on the floor, take the Spoon from the food
+    closet, dip it in the jar and hold it at the baby's mouth: the baby bites the spoonful, the Spoon comes back to the
+    hand empty, and the swallow is a meal of flavor 13. A second dip fills the Spoon again and a third empties it. Set
+    down on the floor, the Spoon is there after a reload, and let go gently over the open closet it goes back in
+    (babyz/feeding.md#the-spoon-in-the-browser)."""
+    from playwright.sync_api import expect
+    context = browser.new_context(viewport={"width": 360, "height": 360})
+    try:
+        page = context.new_page()
+        errors = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        # The page's clock runs one update per run_for(30), as in check_kitchen.
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        page.clock.install(time=start)
+        page.goto(url)
+        page.clock.pause_at(start + timedelta(minutes=1))
+        pose, care = page.locator("#room-entry-pose"), page.locator("#baby-care")
+        spoon, jar = page.locator("#spoon"), page.locator("#banana-food-jar")
+        page.evaluate("""() => {
+          window.feeding = [];
+          for (const type of ['babyz-food-dip', 'babyz-spoon-bite', 'babyz-spoon-restore', 'babyz-meal']) {
+            // The page announces a bite and a restore on the document and hands each to its Spoon (spoon.mjs).
+            document.addEventListener(type, event => {
+              if (event.target !== document && type !== 'babyz-food-dip') return;
+              window.feeding.push([type, event.detail ?? null]);
+            }, true);
+          }
+          // Word 0 gives four chews and one more action 433 after the bite.
+          Math.random = () => 0;
+        }""")
+
+        def updates(count, until):
+            for _ in range(count):
+                page.clock.run_for(30)
+                if until():
+                    return True
+            return False
+
+        def heard(kind):
+            return [detail for each, detail in page.evaluate("window.feeding") if each == kind]
+
+        def shown_pose():
+            return page.evaluate("""() => [...document.querySelectorAll('#spoon [data-spoon-pose]')]
+              .filter(node => node.getAttribute('display') !== 'none').map(node => node.dataset.spoonPose)""")
+
+        def let_go(x, y):
+            # A gentle release: the hand has not moved since the previous update. The page's clock stands still
+            # between updates, and with it the time of the pointer's events, so an update passes before the release.
+            page.mouse.move(x, y)
+            page.clock.run_for(30)
+            page.mouse.up()
+
+        expect(care).to_have_text("Fullness: 47")
+        # Released with its draw point in the seat's region, the baby is seated as in check_kitchen.
+        page.mouse.move(60, 110)
+        page.mouse.down()
+        expect(pose).to_have_attribute("href", "#held-reference-0")
+        page.mouse.move(150, 60)
+        page.mouse.up()
+        expect(pose).to_have_attribute("href", "#chair-drop-0")
+        page.clock.run_for(30)
+        page.clock.run_for(30)
+        expect(pose).to_have_attribute("href", "#chair-sit-0")
+        # The refrigerator's jar, set down gently above the floor, rests there on its resting frame, whose rectangle,
+        # (110, 85)-(126, 101), is the jar's food rectangle.
+        page.mouse.click(230, 40)
+        expect(page.locator("#kitchen-fridge")).to_have_attribute("data-open", "true")
+        page.mouse.move(245, 30)
+        page.mouse.down()
+        expect(jar).to_have_attribute("data-held", "true")
+        let_go(120, 60)
+        expect(jar).not_to_have_attribute("data-held", "true")
+        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        assert updates(10, lambda: page.locator('#banana-food-jar [data-food-frame="resting"]')
+                       .get_attribute("display") is None), "the jar did not come to rest"
+        # A press on the shut food closet opens it, and a press on the Spoon's slot puts the Spoon in the hand at its
+        # ball 2.
+        page.mouse.click(60, 45)
+        expect(page.locator("#kitchen-closet")).to_have_attribute("data-open", "true")
+        page.mouse.move(40, 20)
+        page.mouse.down()
+        expect(spoon).to_have_attribute("data-held", "true")
+        expect(spoon).to_have_attribute("transform", "translate(40 20)")
+        assert shown_pose() == ["empty"], shown_pose()
+        # With ball 18 at (119, 93), inside the jar's food rectangle, the next update dips: the empty Spoon takes a
+        # portion of the jar's food and shows it.
+        page.mouse.move(127, 93)
+        expect(spoon).to_have_attribute("transform", "translate(127 93)")
+        assert updates(3, lambda: heard("babyz-food-dip")), "the Spoon did not dip"
+        first_dip = [{"food": "banana-food-jar", "portion": True}]
+        assert heard("babyz-food-dip") == first_dip, page.evaluate("window.feeding")
+        expect(spoon).to_have_attribute("data-food", "banana-food-jar")
+        expect(jar).to_have_attribute("data-taken", "1")
+        assert shown_pose() == ["full-banana-food-jar"], shown_pose()
+        # The hand holds the Spoon's ball 4 on the suckle ball, (150, 85). Every 7th update offers the held Spoon, the
+        # seated state hands the baby to the hand-fed state, and the baby bites the spoonful 0 pixels away: the Spoon
+        # loses its food and shows its bitten pose.
+        page.mouse.move(156, 87)
+        expect(spoon).to_have_attribute("transform", "translate(156 87)")
+        assert updates(20, lambda: heard("babyz-spoon-bite")), "the baby did not bite the spoonful"
+        assert heard("babyz-spoon-bite") == [{"toy": "spoon"}], page.evaluate("window.feeding")
+        expect(spoon).to_have_attribute("data-food", "")
+        assert shown_pose() == ["bitten"], shown_pose()
+        expect(pose).to_have_attribute("href", "#spoon-bite-0")
+        # The mouth lets go of the Spoon after its 15 updates, and the hand has it back empty.
+        assert updates(20, lambda: heard("babyz-spoon-restore")), "the Spoon did not come back"
+        assert heard("babyz-spoon-restore") == [{"toy": "spoon"}], page.evaluate("window.feeding")
+        assert shown_pose() == ["empty"], shown_pose()
+        expect(spoon).to_have_attribute("transform", "translate(156 87)")
+        # The last chew swallows the spoonful, a meal of flavor 13.
+        assert updates(40, lambda: heard("babyz-meal")), "no meal followed the bite"
+        assert heard("babyz-meal") == [{"flavor": 13}], page.evaluate("window.feeding")
+        expect(care).to_have_text("Fullness: 50")
+        # 28 updates after its dip the Spoon dips again: empty, it takes the jar's second and last portion, and 28
+        # updates later, full, it is emptied. The jar has no third portion to give.
+        page.mouse.move(127, 93)
+        assert updates(30, lambda: len(heard("babyz-food-dip")) == 2), "the Spoon did not dip again"
+        expect(spoon).to_have_attribute("data-food", "banana-food-jar")
+        expect(jar).to_have_attribute("data-taken", "2")
+        assert updates(30, lambda: len(heard("babyz-food-dip")) == 3), "the full Spoon was not emptied"
+        expect(spoon).to_have_attribute("data-food", "")
+        assert not updates(30, lambda: len(heard("babyz-food-dip")) > 3), "the empty jar gave a portion"
+        assert heard("babyz-food-dip")[1:] == [{"food": "banana-food-jar", "portion": True},
+                                               {"food": "banana-food-jar", "portion": False}]
+        # Let go above the floor, the Spoon is set down with its bottom on the floor at 100, and the Kitchen keeps its
+        # place. A reload shows it there, empty, with the jar full again.
+        let_go(100, 60)
+        expect(spoon).not_to_have_attribute("data-held", "true")
+        expect(spoon).to_have_attribute("transform", "translate(100 97)")
+
+        def kept_spoons():
+            return [entry for entry in page.evaluate("() => JSON.parse(localStorage.getItem('babyz:Kitchen:foods'))")
+                    if entry["id"] == "spoon"]
+
+        assert kept_spoons() == [{"id": "spoon", "room": [{"at": [100, 97]}]}], kept_spoons()
+        page.reload()
+        expect(spoon).to_have_attribute("transform", "translate(100 97)")
+        expect(spoon).not_to_have_attribute("display", "none")
+        expect(spoon).to_have_attribute("data-food", "")
+        assert shown_pose() == ["empty"], shown_pose()
+        expect(jar).to_have_attribute("transform", "translate(-180 -205)")
+        expect(jar).to_have_attribute("data-taken", "0")
+        # Taken from the floor and let go gently over the open closet, the Spoon goes back in, and the Kitchen keeps
+        # no Spoon.
+        page.mouse.click(60, 45)
+        expect(page.locator("#kitchen-closet")).to_have_attribute("data-open", "true")
+        page.mouse.move(100, 97)
+        page.mouse.down()
+        expect(spoon).to_have_attribute("data-held", "true")
+        let_go(60, 45)
+        expect(spoon).to_have_count(0)
+        assert kept_spoons() == [], kept_spoons()
         assert not errors, errors
     finally:
         context.close()
@@ -3422,6 +3613,8 @@ def main():
                        help="Set the Cookie Jar down, open its lid, take a cookie out and put it back, and shut the lid")
     group.add_argument("--treat-only", action="store_true",
                        help="Seat the baby in the high chair and feed it a cracker from the hand")
+    group.add_argument("--spoon-only", action="store_true",
+                       help="Seat the baby in the high chair, dip the Spoon in a jar and feed it a spoonful")
     group.add_argument("--live-baby-only", action="store_true",
                        help="Make the group of a frame drawn live and draw the frame when the baby shows it")
     group.add_argument("--turn-back-only", action="store_true",
@@ -3439,7 +3632,7 @@ def main():
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
                         or args.changing_table_only or args.diaper_changing_only or args.rag_only
                         or args.cracker_box_only or args.cookie_jar_only or args.treat_only or args.live_baby_only
-                        or args.turn_back_only or args.walk_only)
+                        or args.turn_back_only or args.walk_only or args.spoon_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -3472,6 +3665,9 @@ def main():
                         check_cracker_box(browser, kitchen)
                     if full or args.treat_only:
                         check_treat(browser, kitchen)
+            if full or args.spoon_only:
+                with authored_kitchen_server(spoon=True) as kitchen:
+                    check_spoon(browser, kitchen)
             if full or args.changing_table_only:
                 with authored_table_server() as table:
                     check_changing_table(browser, table)
