@@ -1,6 +1,7 @@
 // The baby's additions to the live drawing of a converted model (web/babyz/ball-model-drawing.mjs,
 // babyz/live-drawing.md), on authored forms of the kind tools/babyz/baby_model.py prepares: the faces of [Polygons]
-// through the shared quadrilateral fill, the irises, each line's draw mode and the drawn balls in depth order.
+// through the shared quadrilateral fill, the irises, each line's draw mode, the drawn balls in depth order and what a
+// picture draws after one of its balls.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
@@ -92,6 +93,40 @@ test("a line's draw mode overrides the model's, and a line to an iris is left ou
   assert.equal(picture.get("-18,39"), 40);
   assert.equal(picture.get("0,39"), 130);
   assert.ok(![...picture.values()].includes(150));
+});
+
+test("a picture carries what it draws after a ball, the ball's iris and the faces the ball completes", () => {
+  // Balls 4 and 5 lie deepest, then ball 0, then ball 1, the last corner of the face, then the eye, ball 2, with its
+  // iris, ball 3. One line of ball 1 is drawn before the ball and the other after it. The high chair's tray is drawn
+  // between a ball with its faces and the lines after that ball (babyz/kitchen.md#high-chairs).
+  const model = baby({
+    frame: [at(0, 0), at(30, 0, -1), at(60, 0, -2), at(60, 0, -3), at(0, 30, 5), at(30, 30, 4), at(0, 60)],
+    balls: [ball(), ball({fill: 50}), ball({fill: 60}), ball({diameter: 8, fill: 200}), ball({diameter: 4}),
+            ball({diameter: 4}), ball({shown: false})],
+    eyes: [{eye: 2, iris: 3}], polygons: [{vertices: [0, 1, 5, 4], fill: 70}],
+    lines: [line(0, 1, 120, 1), line(1, 2, 130, 0)]});
+  const picture = drawBallModel(model, null, 1), drawn = pixels(picture);
+  const after = (x, y) => picture.over.pixels[(y - picture.bounds[1]) * picture.width + x - picture.bounds[0]];
+  // Up to the ball's faces: ball 0, the line drawn before ball 1, ball 1 and the face.
+  for (const [x, y, color] of [[-5, 5, 40], [45, -1, 130], [35, 5, 50], [15, 15, 70]]) {
+    assert.deepEqual([drawn.get(`${x},${y}`), after(x, y)], [color, 0], `${x},${y}`);
+  }
+  // After them: the line drawn after ball 1 and the eye, with its iris.
+  for (const [x, y, color] of [[15, -1, 120], [65, 5, 60]]) {
+    assert.deepEqual([drawn.get(`${x},${y}`), after(x, y)], [color, 1], `${x},${y}`);
+  }
+  assert.deepEqual(picture.over.eyes, [2]);
+  // The picture itself is the one drawn without the ball, which carries no such part.
+  const plain = drawBallModel(model);
+  assert.equal(plain.over, null);
+  assert.deepEqual(plain.data, picture.data);
+  assert.deepEqual(plain.irises, picture.irises);
+  // The eye is the last ball drawn, and its iris is drawn with it: nothing follows.
+  const last = drawBallModel(model, null, 2).over;
+  assert.deepEqual(last.eyes, []);
+  assert.ok(!last.pixels.includes(1));
+  // An iris and a ball that is not drawn are followed by nothing of their own.
+  for (const other of [3, 6]) assert.equal(drawBallModel(model, null, other).over, null);
 });
 
 test("the shared quadrilateral fills its rows between its corners and draws nothing for one point", () => {

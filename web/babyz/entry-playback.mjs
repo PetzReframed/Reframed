@@ -1233,6 +1233,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat = null;
     tieToCrib(false);
     drawTears();
+    drawTray();
   }
   function floorAt(x) {
     const column = Math.floor(x / Number(roomPose.dataset.floorCell));
@@ -2235,6 +2236,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     push("chair-drop-");
     pop();
+    // MoveAlpoInside puts the baby in the chair as state 12 starts (0x5c3dfa-0x5c3e09), so the first frame of the drop
+    // is drawn around the tray already.
+    drawTray();
     descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
@@ -4116,12 +4120,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     carryToy();
     if (!seat) {
       drawTears();
+      drawTray();
       return;
     }
     voiceRecognition();
     chew();
     vocalization();
     drawTears();
+    drawTray();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
   // The tears (babyz/autonomous-play.md#crying-on-the-pages): the pose view holds, for each floor frame, an overlay of
@@ -4147,6 +4153,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     tearsShown.setAttribute("href", "#" + overlay.id);
     tearsShown.setAttribute("transform", roomPose.getAttribute("transform"));
     tearsShown.removeAttribute("display");
+  }
+  // The high chair's tray (babyz/kitchen.md#high-chairs). While the chair holds the baby, the original draws the tray
+  // inside the baby's drawing: after ball 4 with its paint balls and faces, and before the rest of the baby
+  // (XBallz::DisplayBallzFrame, VA 0x48dbf4-0x48dc37). A chair frame keeps what it draws after that ball in a group
+  // of its own, "<frame>-over-tray", and the Kitchen its tray frames in #chair-tray-frames, which it draws below the
+  // baby's place. Two <use> after the baby's draw the tray again over the whole baby and then that group over the
+  // tray, which gives the original's picture. The chair holds the baby from the release that seats it
+  // (MoveAlpoInside, VA 0x62d004) to the press that lifts it out (Oberon::MoveAlpoToHere, called at VA 0x539f95).
+  // At any other time, and for a frame without the group, the tray stays below the baby alone, as the empty chair
+  // draws it.
+  let trayShown = null;
+  function drawTray() {
+    const inChair = ["drop", "seated", "handfed", "suckle"].includes(seat?.state) &&
+      roomPose.getAttribute("display") !== "none";
+    const over = inChair && doc.getElementById("chair-tray-frames") ? doc.getElementById(shownId() + "-over-tray")
+      : null;
+    if (!over) {
+      for (const use of trayShown ?? []) use.setAttribute("display", "none");
+      return;
+    }
+    if (!trayShown) {
+      trayShown = ["data-baby-tray", "data-baby-over-tray"].map(name => {
+        const use = doc.createElementNS(roomPose.namespaceURI, "use");
+        use.setAttribute(name, "");
+        return use;
+      });
+      trayShown[0].setAttribute("href", "#chair-tray-frames");
+      roomPose.after(...trayShown);
+    }
+    trayShown[1].setAttribute("href", "#" + over.id);
+    trayShown[1].setAttribute("transform", roomPose.getAttribute("transform"));
+    for (const use of trayShown) use.removeAttribute("display");
   }
   function descend(start, target, updates, releaseBall, frameAt, asleep) {
     const positions = descentPositions(start, target, updates);

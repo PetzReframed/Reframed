@@ -2,8 +2,10 @@
 // resting dolls once, and the baby's frames that the pose view marks data-live-frame, each time the page shows one. A
 // drawing goes into the element that held the prepared shapes, in their form: a path of one-pixel runs for each color,
 // then each iris as a circle clipped to the pixels of its eye it shows on. So the camera, the gaze control and the
-// frames' hit data work with it as they do with the prepared shapes. The groups of live frames that the pose view
-// leaves out the page makes itself, with their data worked out from the frames' ball points.
+// frames' hit data work with it as they do with the prepared shapes. A frame of the high chair's ends with what it
+// draws after the ball the chair's tray follows, in a group of its own, as a prepared chair frame does
+// (babyz/kitchen.md#the-prepared-kitchen). The groups of live frames that the pose view leaves out the page makes
+// itself, with their data worked out from the frames' ball points.
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
 import {afterTilt, drawBallModel, projectActorPoint, projectBallModel} from "./ball-model-drawing.mjs";
@@ -84,23 +86,33 @@ function pictureRuns(width, height, left, top, keyOf) {
 
 // A picture of drawBallModel as SVG, moved by (dx, dy): a path of runs for each color, then each iris as a circle
 // clipped to the pixels of its eye it shows on, its clip named `${clipId}-${eye}`. With lookAtUser each iris lies on
-// its eye's center, where the prepared pictures' gaze control puts it.
-export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", lookAtUser = false} = {}) {
+// its eye's center, where the prepared pictures' gaze control puts it. With overId, a picture that carries `over`
+// ends with a group of that id: the colors and irises of what the picture draws after its ball, which follow those of
+// the rest. Drawn whole, the markup gives the same picture, and a page draws the group again over what the original
+// draws after that ball, the high chair's tray (web/babyz/entry-playback.mjs drawTray).
+export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", lookAtUser = false, overId = null} = {}) {
   const {bounds, width, height, data} = picture, left = bounds[0] + dx, top = bounds[1] + dy;
-  const colors = pictureRuns(width, height, left, top, pixel => data[pixel * 4 + 3] ?
-    data[pixel * 4] << 16 | data[pixel * 4 + 1] << 8 | data[pixel * 4 + 2] : null);
-  let markup = "";
-  for (const [color, runs] of colors) {
-    markup += `<path fill="#${color.toString(16).padStart(6, "0")}" d="${runPath(runs)}"/>`;
-  }
-  for (const iris of picture.irises) {
-    const id = `${clipId}-${iris.eye}`, [x, y] = lookAtUser ? [iris.eyeX, iris.eyeY] : [iris.x, iris.y];
-    const clip = pictureRuns(width, height, left, top, pixel => iris.clip[pixel] ? 1 : null).get(1) ?? [];
-    markup += `<clipPath id="${id}"><path d="${runPath(clip)}"/></clipPath><circle data-iris="${iris.iris}" ` +
-      `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" r="${iris.radius}" ` +
-      `fill="${iris.color}" clip-path="url(#${id})"/>`;
-  }
-  return markup;
+  const over = overId === null ? null : picture.over ?? null;
+  // The colors and irises of the part drawn after the ball (`front`) or of the rest: all of them without `over`.
+  const part = front => {
+    const colors = pictureRuns(width, height, left, top, pixel =>
+      data[pixel * 4 + 3] && (!over || Boolean(over.pixels[pixel]) === front) ?
+        data[pixel * 4] << 16 | data[pixel * 4 + 1] << 8 | data[pixel * 4 + 2] : null);
+    let markup = "";
+    for (const [color, runs] of colors) {
+      markup += `<path fill="#${color.toString(16).padStart(6, "0")}" d="${runPath(runs)}"/>`;
+    }
+    for (const iris of picture.irises) {
+      if (over && over.eyes.includes(iris.eye) !== front) continue;
+      const id = `${clipId}-${iris.eye}`, [x, y] = lookAtUser ? [iris.eyeX, iris.eyeY] : [iris.x, iris.y];
+      const clip = pictureRuns(width, height, left, top, pixel => iris.clip[pixel] ? 1 : null).get(1) ?? [];
+      markup += `<clipPath id="${id}"><path d="${runPath(clip)}"/></clipPath><circle data-iris="${iris.iris}" ` +
+        `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" r="${iris.radius}" ` +
+        `fill="${iris.color}" clip-path="url(#${id})"/>`;
+    }
+    return markup;
+  };
+  return over ? `${part(false)}<g id="${overId}">${part(true)}</g>` : part(false);
 }
 
 // The depth-order state of a fresh baby: InitAddedBallz gives group 0 the level 100, every other group an added ball
@@ -140,9 +152,10 @@ function babyFrameModel(form, number, yaw) {
 }
 
 // One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
-// it left, or on a fresh baby's, turned by `yaw`.
-export function drawBabyFrame(form, number, depthOrder = null, yaw = 0) {
-  return drawBallModel(babyFrameModel(form, number, yaw), depthOrder ?? babyDepthOrder(form));
+// it left, or on a fresh baby's, turned by `yaw`. With `overBall` the picture carries what it draws after that ball
+// (drawBallModel).
+export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall = null) {
+  return drawBallModel(babyFrameModel(form, number, yaw), depthOrder ?? babyDepthOrder(form), overBall);
 }
 
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
@@ -238,8 +251,12 @@ export function bindLiveModels(doc) {
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
   // The turn each group's data from the balls was last worked out at, 0 as makeLiveGroups writes it.
   const written = new WeakMap();
+  // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
+  // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
+  // frame, as a prepared chair frame does, which the playback draws again over the tray.
   const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
-                                                            lookAtUser: Boolean(gaze?.checked)});
+                                                            lookAtUser: Boolean(gaze?.checked),
+                                                            overId: `${id}-over-tray`});
   function write(group, turn) {
     // The data of a live group from its frame's balls at a turn.
     if ((written.get(group) ?? 0) === turn) return;
@@ -259,7 +276,9 @@ export function bindLiveModels(doc) {
       return frame;
     }
     write(group, turn);
-    const frame = {id, group, number, turn, picture: drawBabyFrame(form, number, last?.picture?.depthOrder, turn)};
+    const trayBall = group.dataset.trayBall === undefined ? null : Number(group.dataset.trayBall);
+    const frame = {id, group, number, turn,
+                   picture: drawBabyFrame(form, number, last?.picture?.depthOrder, turn, trayBall)};
     group.innerHTML = markup(frame);
     shown.set(place, frame);
     return frame;

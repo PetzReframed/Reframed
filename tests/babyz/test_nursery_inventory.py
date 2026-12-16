@@ -1501,6 +1501,53 @@ class NurseryInventoryTests(unittest.TestCase):
         self.assertEqual(room_overlay({0: (4, 0, 0, 6, "#111111"), 1: (2, 0, 0, 2, "#222222")}, {1}, [], False, [], 0, 0),
                          "")
 
+    def test_what_is_drawn_after_a_ball_lies_in_a_group_that_drawn_again_gives_the_original_order(self):
+        # Balls 0 to 3 are the corners of a face, drawn in that order, and ball 4 is an eye in front of them with its
+        # iris, ball 5. The face is complete at ball 3. One line of ball 3 is drawn before the ball and the other after
+        # it. The high chair's tray is drawn after a ball and the faces it completes and before the lines that follow
+        # that ball (babyz/kitchen.md#high-chairs).
+        colors = ["#aa0000", "#00bb00", "#0000cc"]
+        balls = {0: (0, 0, 0, 3, "#111111"), 1: (1, 20, 0, 3, "#222222"), 2: (2, 20, 20, 3, "#333333"),
+                 3: (3, 0, 20, 3, "#444444"), 4: (4, 0, 40, 4, "white"), 5: (5, 1, 41, 1, "blue")}
+        lines = [PoseLine(3, 4, 0, 100, 100, 0), PoseLine(0, 3, 1, 100, 100, 1)]
+        polygons = base_polygons({"polygons": ["0,1,2,3,2,-1,-1,0,-1"]}, 6, colors)
+        drawn = lambda **options: room_shapes(balls, lines, False, colors, 0, 0, polygons, eyes={4: 5}, **options)
+        plain, split = drawn(), drawn(over=(3, "front"))
+        # The group adds its two tags and nothing else.
+        self.assertTrue(split.endswith("</g>"))
+        self.assertEqual(split.replace('<g id="front">', "")[:-len("</g>")], plain)
+
+        def name(node):
+            return next((f"{key} {node.get('data-' + key)}" for key in ("ball", "line", "face", "iris")
+                         if node.get("data-" + key) is not None), node.tag)
+
+        *below, front = ET.fromstring("<g>" + split + "</g>")
+        self.assertEqual(front.get("id"), "front")
+        self.assertEqual([name(node) for node in below], ["ball 0", "ball 1", "ball 2", "line 3 4", "ball 3", "face 0"])
+        self.assertEqual([name(node) for node in front], ["line 0 3", "ball 4", "clipPath", "iris 5"])
+
+        def picture(nodes):
+            return {point: color for node in nodes if node.tag != "clipPath" for point, color in raster(node).items()}
+
+        # Something drawn at that point of the order covers what was drawn before it and lies under the rest. A page
+        # that draws the whole picture, that thing and then the group again shows the same pixels.
+        tray = {(x, y): "tray" for x in range(-6, 26) for y in range(10, 30)}
+        items = room_primitives(balls, lines, False, colors, 0, 0, polygons, eyes={4: 5}, split=3)
+        at = items.index(None)
+        original = {}
+        for item in items[:at]:
+            original.update(item[1])
+        original.update(tray)
+        for item in items[at + 1:]:
+            if isinstance(item, tuple):
+                original.update(item[1])
+        self.assertEqual({**picture([*below, *front]), **tray, **picture(front)}, original)
+        # The line drawn after ball 3 crosses that thing and the line drawn before the ball does not.
+        self.assertEqual({original[-1, y] for y in (15, 25)}, {colors[1], "tray"})
+        # The last ball drawn is followed by nothing. An iris and a ball that is not drawn are followed by no group.
+        self.assertEqual(drawn(over=(4, "front")), plain + '<g id="front"></g>')
+        self.assertEqual([drawn(over=(5, "front")), drawn(over=(9, "front"))], [plain, plain])
+
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()
         struct.pack_into("<H", header, 6, 82)

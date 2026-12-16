@@ -1,7 +1,8 @@
 // The live drawing on the pages (web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): the SVG a drawing
 // becomes, the baby's depth order carried from frame to frame, a fresh baby's order state, a group's data worked out
-// from its frame's ball points, the turn and the binding that makes the live frames' groups and follows the places
-// showing the baby, on authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
+// from its frame's ball points, the turn, the binding that makes the live frames' groups and follows the places
+// showing the baby, and the part of a high chair frame drawn after the tray's ball, on authored forms of the kind
+// tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {afterTilt, drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
@@ -49,6 +50,20 @@ test("a picture becomes a path for each color and its irises circles clipped to 
   assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes"}), paths + iris(11, 20));
   // Looking at the user, the iris lies on its eye's center.
   assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes", lookAtUser: true}), paths + iris(10, 20));
+  // A picture that carries what it draws after a ball ends with a group of that part: here the second pixel of the
+  // first row and the last of the second, with the eye. The rest comes before the group.
+  const split = {...picture, over: {pixels: Uint8Array.from([0, 1, 0, 0, 0, 1]), eyes: [4]}};
+  const below = '<path fill="#0a0b0c" d="M9 19h1v1h-1z"/><path fill="#ffffff" d="M9 20h1v1h-1z"/>';
+  const front = '<path fill="#0a0b0c" d="M10 19h1v1h-1zm1 1h1v1h-1z"/>';
+  assert.equal(pictureMarkup(split, {dx: 10, dy: 20, clipId: "eyes", overId: "front"}),
+               `${below}<g id="front">${front}${iris(11, 20)}</g>`);
+  // An eye drawn before that part keeps its iris before the group.
+  assert.equal(pictureMarkup({...split, over: {...split.over, eyes: []}}, {dx: 10, dy: 20, clipId: "eyes", overId: "front"}),
+               `${below}${iris(11, 20)}<g id="front">${front}</g>`);
+  // Without a name for the group, or without the part, the markup is the whole picture's.
+  assert.equal(pictureMarkup(split, {dx: 10, dy: 20, clipId: "eyes"}), paths + iris(11, 20));
+  assert.equal(pictureMarkup({...picture, over: null}, {dx: 10, dy: 20, clipId: "eyes", overId: "front"}),
+               paths + iris(11, 20));
 });
 
 test("the baby's balls of one depth keep the order the frame before left them in", () => {
@@ -291,4 +306,42 @@ test("a frame the playback shows at a turn is drawn there at once, with its data
   assert.deepEqual(show("#crawl-1", 0), [0, 0]);
   assert.deepEqual(elements["crawl-1"].attributes["data-hit-balls"],
                    liveFrameAttributes(baby, 11, {"data-landing-ball": 1})["data-hit-balls"]);
+});
+
+test("a high chair frame's drawing ends with what it draws after the tray's ball, in a group named after the frame", () => {
+  // Frame 10 draws ball 1 and then ball 0 over it. The pose view names the ball the chair's tray follows on a chair
+  // frame's group (data-tray-ball, babyz/kitchen.md#the-prepared-kitchen): ball 1 here.
+  const baby = form({origin: [3, -2]});
+  const group = dataset => ({dataset, innerHTML: "", setAttribute() {}});
+  const elements = {"entry-reference-0": group({}), "chair-sit-0": group({liveFrame: "10", trayBall: "1"}),
+                    "planner-0": group({liveFrame: "10"}), "baby-live": {textContent: JSON.stringify(baby)}};
+  const place = {attributes: {href: "#entry-reference-0"}, getAttribute(name) { return this.attributes[name] ?? null; }};
+  const listeners = {};
+  const doc = {getElementById: id => elements[id] ?? null, querySelectorAll: () => [place],
+               addEventListener(type, listener) { listeners[type] = listener; }};
+  globalThis.MutationObserver = class { observe() {} };
+  try {
+    bindLiveModels(doc);
+  } finally {
+    delete globalThis.MutationObserver;
+  }
+  const show = (href, turn = 0) => {
+    Object.assign(place.attributes, {href, "data-turn": String(turn)});
+    listeners["babyz-baby-frame"]({detail: {place, shift: [0, 0]}});
+    return elements[href.slice(1)].innerHTML;
+  };
+  const markup = (id, picture) => pictureMarkup(picture, {dx: -3, dy: 2, clipId: `live-eye-${id}`,
+                                                          overId: `${id}-over-tray`});
+  const seated = drawBabyFrame(baby, 10, null, 0, 1);
+  assert.equal(show("#chair-sit-0"), markup("chair-sit-0", seated));
+  // The pixels of ball 1 that ball 0 leaves, then the group with ball 0.
+  assert.match(elements["chair-sit-0"].innerHTML,
+               /^<path fill="#5a5a5a" d="[^"]+"\/><g id="chair-sit-0-over-tray"><path fill="#282828" d="[^"]+"\/><\/g>$/);
+  // The same frame in a group that names no ball is the whole picture, without a group.
+  const planner = drawBabyFrame(baby, 10, seated.depthOrder);
+  assert.equal(show("#planner-0"), pictureMarkup(planner, {dx: -3, dy: 2, clipId: "live-eye-planner-0"}));
+  assert.ok(!elements["planner-0"].innerHTML.includes("<g"));
+  // At a quarter turn ball 1 comes in front of ball 0 and is drawn last, so nothing follows it.
+  assert.equal(show("#chair-sit-0", 64), markup("chair-sit-0", drawBabyFrame(baby, 10, planner.depthOrder, 64, 1)));
+  assert.match(elements["chair-sit-0"].innerHTML, /^(<path fill="#\w+" d="[^"]+"\/>)+<g id="chair-sit-0-over-tray"><\/g>$/);
 });

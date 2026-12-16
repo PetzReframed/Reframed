@@ -75,7 +75,7 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false} = {}) {
+function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -158,6 +158,24 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
     pose.dataset.landingBall = `${turn},5`;
     pose.dataset.suckleBall = `${turn * 2},-10`;
   };
+  if (tray) {
+    // The Kitchen's tray frames, and for each frame of the chair's groups but the last of the drop the part it draws
+    // after the ball the tray follows (babyz/kitchen.md#the-prepared-kitchen). The playback puts its two <use> after
+    // the baby's.
+    nodes["chair-tray-frames"] = {};
+    const chairFrames = Object.keys(nodes).filter(name => Object.keys(GROUPS).some(prefix => name.startsWith(prefix)));
+    for (const id of chairFrames) if (id !== "chair-drop-2") nodes[`${id}-over-tray`] = {id: `${id}-over-tray`};
+    room.namespaceURI = "http://www.w3.org/2000/svg";
+    room.after = (...uses) => {
+      assert.equal(baby.overlays, undefined);
+      baby.overlays = uses;
+    };
+    doc.createElementNS = (namespace, name) => {
+      assert.deepEqual([namespace, name], [room.namespaceURI, "use"]);
+      return {attributes: {}, setAttribute(key, value) { this.attributes[key] = value; },
+              removeAttribute(key) { delete this.attributes[key]; }};
+    };
+  }
   bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
                   goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]), state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -282,6 +300,48 @@ test("a baby released away from the chair lands on the floor", () => {
   const baby = kitchenBaby();
   baby.carry(30, 95);
   assert.equal(baby.room.href, "#landing-0");
+});
+
+test("the tray is drawn again after a baby the chair holds, under the part of each frame drawn after it", () => {
+  const baby = kitchenBaby({words: [0], tray: true});
+  const hidden = () => baby.overlays.map(use => use.attributes.display);
+  // The chair takes the baby as the drop starts, so its first frame is already drawn around the tray: the tray's
+  // frames after the baby, then the frame's part at the baby's place.
+  baby.carry(150, 60);
+  const [again, over] = baby.overlays;
+  assert.deepEqual(again.attributes, {"data-baby-tray": "", href: "#chair-tray-frames"});
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-drop-0-over-tray",
+                                     transform: "translate(150 60)"});
+  // Each update shows the part of the frame it shows.
+  assert.equal(baby.tick(), "chair-drop-1");
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-drop-1-over-tray",
+                                     transform: baby.room.transform});
+  // A frame without that part is drawn whole over the tray below the baby.
+  assert.equal(baby.tick(), "chair-drop-2");
+  assert.deepEqual(hidden(), ["none", "none"]);
+  // The part lies where the update moved the baby: on the seat.
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(hidden(), [undefined, undefined]);
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-sit-0-over-tray",
+                                     transform: "translate(150 95)"});
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(over.attributes.href, "#chair-sit-1-over-tray");
+  // The hand lifts the baby out of the chair, which no longer draws its tray inside the baby: the frames of the lift
+  // have such a part and are drawn whole.
+  baby.press(150, 95);
+  assert.equal(baby.room.href, "#chair-lift-0");
+  assert.deepEqual(hidden(), ["none", "none"]);
+  assert.equal(baby.tick(), "chair-lift-1");
+  assert.deepEqual(hidden(), ["none", "none"]);
+});
+
+test("a page without the tray's frames draws no tray after the baby", () => {
+  // The other rooms' pages, and a Kitchen whose scene has no chair, have no #chair-tray-frames.
+  const baby = kitchenBaby({words: [0]});
+  baby.nodes["chair-drop-0-over-tray"] = {id: "chair-drop-0-over-tray"};
+  baby.carry(150, 60);
+  assert.equal(baby.room.href, "#chair-drop-0");
+  assert.equal(baby.overlays, undefined);
 });
 
 function seated(words = [], chair = false) {

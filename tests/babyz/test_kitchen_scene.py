@@ -283,6 +283,14 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(html.count("<image data-chair-frame="), 12)
         self.assertIn('data-chair-frame="1" transform="translate(559 441)" display="none" x="10" y="3"', html)
         self.assertIn('data-chair-frame="11" transform="translate(561 443)" x="12" y="5"', html)
+        # The frames are defined once and drawn through a <use> in the layer just below the baby's place, which has
+        # the layer's coordinates: the playback draws them again after a baby the chair holds
+        # (babyz/kitchen.md#the-prepared-kitchen). In <defs> the group is no sprite of the layer for the camera.
+        tray = re.search(r'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 400 410"><defs>'
+                         r'<g id="chair-tray-frames" style="image-rendering:pixelated">(.+?)</g></defs>'
+                         r'<use href="#chair-tray-frames"/></svg>\n<svg class="entry-centers" viewBox="0 0 400 410"',
+                         html)
+        self.assertEqual(tray[1].count("<image data-chair-frame="), 12)
         # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]

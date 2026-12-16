@@ -125,7 +125,12 @@ export function projectBallModel(model) {
 // a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
 // of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
 // carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
-export function drawBallModel(model, depthOrder = null) {
+// Given `overBall`, a ball the picture draws that is no iris, the picture carries as `over` what it draws after that
+// ball, its paint balls, its iris and the faces it completes: `pixels`, a mask of the pixels last drawn then, and
+// `eyes`, the eyes drawn then. XBallz::DisplayBallzFrame draws the sprite a ball state names for a ball at that point,
+// before the lines drawn after the ball (VA 0x48dbf4-0x48dc37): the high chair of a seated baby, which draws its tray
+// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null.
+export function drawBallModel(model, depthOrder = null, overBall = null) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
   const {actor, points, halves, bounds} = projectBallModel(model);
@@ -135,6 +140,8 @@ export function drawBallModel(model, depthOrder = null) {
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
+  // The number of drawings made when `overBall` and what comes with it were drawn: null until then.
+  let split = null;
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
     const source = surface.data;
@@ -249,6 +256,14 @@ export function drawBallModel(model, depthOrder = null) {
         y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
       if (surface) put(surface, 0, 0);
     }
+    if (index === overBall) split = drawing;
+  }
+  let over = null;
+  if (split !== null) {
+    const pixels = new Uint8Array(width * height);
+    for (let pixel = 0; pixel < pixels.length; pixel++) if (owner[pixel] >= split) pixels[pixel] = 1;
+    // An eye's iris is noted after the eye and its paint balls, so the eyes drawn later were noted after the split.
+    over = {pixels, eyes: shownIrises.filter(iris => iris.after > split).map(iris => iris.eye)};
   }
   return {bounds, width, height, data,
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
@@ -256,5 +271,5 @@ export function drawBallModel(model, depthOrder = null) {
       const clip = new Uint8Array(width * height);
       for (const at of covered) if (owner[at] < after) clip[at] = 1;
       return {...iris, clip};
-    }), depthOrder: next};
+    }), depthOrder: next, over};
 }

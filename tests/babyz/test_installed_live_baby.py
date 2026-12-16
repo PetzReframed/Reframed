@@ -6,7 +6,8 @@ Every group the page draws live is compared pixel for pixel with its prepared fr
 prepared frames are, and the data the page works out for a group it makes with the prepared group's. Over two laps of
 the action, the depth order the page carries from frame to frame is compared with a sort that keeps the balls of one
 depth in the order the frame before left them in. The action's frames drawn turned are compared with the frames the
-pose view prepares at the same turns.
+pose view prepares at the same turns. What each high chair frame draws after the ball the chair's tray follows is
+compared with the same part of its prepared frame (babyz/kitchen.md#the-prepared-kitchen).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_live_baby`. Nothing is written to the
 installation.
@@ -18,12 +19,12 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE
-from tests.babyz.test_live_models import (carried_orders, compare_frame, frames_of, live_drawings, live_form,
-                                          live_frame_numbers)
+from tests.babyz.test_live_models import (carried_orders, compare_frame, compare_over, frames_of, live_drawings,
+                                          live_form, live_frame_numbers, over_part)
 from tools.babyz.baby_model import live_frames
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
-from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.pose_preview import TRAY_BALL, entry_pose_view
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
@@ -83,6 +84,19 @@ class InstalledLiveBabyTests(unittest.TestCase):
         self.assertEqual(orders, carried_orders(form, frames + frames,
                                                 [{hit[0] for hit in drawing["hits"]} for drawing in drawings]))
         self.assertNotEqual(orders, [[hit[0] for hit in drawing["hits"]] for drawing in drawings])
+        if group_options.get("chair"):
+            # A high chair frame ends with what it draws after the ball the chair's tray follows, in a group of its own
+            # (babyz/kitchen.md#the-prepared-kitchen). Every chair frame of a fresh baby draws that ball, and the
+            # page's drawing of the frame ends with the same part.
+            self.assertEqual({name for name, group in groups.items() if "data-tray-ball" in group.attrib}, chair)
+            seated = sorted(chair)
+            parts = live_drawings(form, [numbers[name] for name in seated], tray_ball=TRAY_BALL)
+            for name, drawing in zip(seated, parts, strict=True):
+                with self.subTest(group=name, part="after the tray's ball"):
+                    self.assertEqual(groups[name].get("data-tray-ball"), str(TRAY_BALL))
+                    self.assertIsNotNone(over_part(groups[name]))
+                    compare_frame(self, drawing, groups[name])
+                    compare_over(self, drawing, groups[name])
 
     def test_the_turned_frames_match_the_frames_prepared_at_the_same_turns(self):
         # The entry's frames at turns InitBabySprite can draw, rand2(-32, 32), each drawn about the first frame's

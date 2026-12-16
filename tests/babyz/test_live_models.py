@@ -24,12 +24,13 @@ from tools.babyz.pose_tears import after_tilt, rotation_coefficients
 # the prepared frames are, into the markup the page gives the frame's group, with its drawn balls moved as the frame's
 # hit data and the data the page works out for a group it makes, and each again on the depth order the frame before
 # left, giving the order of its drawn balls. A turned baby is drawn about the first frame's center, as the prepared
-# frames are.
+# frames are. Given `trayBall`, the ball the high chair's tray is drawn after, each markup ends with the group of what
+# the frame draws after that ball, as the page's drawing of a chair frame does.
 SCRIPT = """
 import {drawBabyFrame, liveFrameAttributes, pictureMarkup} from %s;
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
-const {form, numbers, yaw} = JSON.parse(text);
+const {form, numbers, yaw, trayBall} = JSON.parse(text);
 if (yaw) {
   const center = liveFrameAttributes({...form, origin: [0, 0]}, numbers[0], {}, yaw)["data-hold-center"];
   form.origin = center.split(",").map(Number);
@@ -37,9 +38,10 @@ if (yaw) {
 const [x, y] = form.origin;
 let carried = null;
 process.stdout.write(JSON.stringify(numbers.map(number => {
-  const fresh = drawBabyFrame(form, number, null, yaw);
+  const fresh = drawBabyFrame(form, number, null, yaw, trayBall);
   carried = drawBabyFrame(form, number, carried?.depthOrder, yaw);
-  return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`}),
+  return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
+                                        overId: `live-${number}-over-tray`}),
           hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
           attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw),
           order: carried.balls.map(([ball]) => ball)};
@@ -99,14 +101,15 @@ def live_form(test: unittest.TestCase, prepared: str, live: str) -> dict:
     return json.loads(data)
 
 
-def live_drawings(form: dict, numbers: list[str], yaw: int = 0) -> list[dict]:
+def live_drawings(form: dict, numbers: list[str], yaw: int = 0, tray_ball: int | None = None) -> list[dict]:
     """Each frame of `numbers` drawn in turn by web/babyz/live-models.mjs as the page draws it, turned by `yaw`: its
     markup, hit data and the data the page works out for a group it makes from ball order, and its drawn balls' order
-    on the depth order carried from the frame before."""
+    on the depth order carried from the frame before. With `tray_ball` each markup ends with the group of what the
+    frame draws after that ball, as the page's drawing of a high chair frame does."""
     module = json.dumps((ROOT / "web/babyz/live-models.mjs").as_uri())
     done = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT % module],
-                          input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw}), cwd=ROOT,
-                          capture_output=True, text=True, check=True, timeout=600)
+                          input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw, "trayBall": tray_ball}),
+                          cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)
     return json.loads(done.stdout)
 
 
@@ -120,6 +123,36 @@ def compare_frame(test: unittest.TestCase, drawing: dict, group: ET.Element) -> 
     test.assertEqual(drawing["attributes"], {key: value for key, value in group.attrib.items() if key in COMPUTED})
     test.assertEqual(drawn["pixels"], prepared["pixels"])
     test.assertEqual(drawn["irises"], prepared["irises"])
+
+
+def over_part(group: ET.Element) -> dict | None:
+    """What a frame's shapes draw after the ball the high chair's tray follows, in the form of prepared_frame: the
+    shapes of the group with an id among them (babyz/kitchen.md#the-prepared-kitchen). None for a frame without one."""
+    part = next((child for child in group if child.tag == "g" and child.get("id")), None)
+    if part is None:
+        return None
+    shapes = ET.Element("g", {"data-hit-balls": "[]"})
+    shapes.extend(part)
+    return prepared_frame(shapes)
+
+
+def compare_over(test: unittest.TestCase, drawing: dict, group: ET.Element) -> None:
+    """Checks what a live drawing made with a tray ball draws after that ball against the prepared group's: the color
+    of every pixel of that part and each iris of it with the pixels of its eye it shows on."""
+    test.assertEqual(over_part(ET.fromstring(f"<g>{drawing['markup']}</g>")), over_part(group))
+
+
+def chair_entry(root: Path) -> dict:
+    """The authored baby's entry with a frame of the high chair's own: frame 1, in the pose of the entry's frame, as
+    the one frame of the group chair-drop-."""
+    write_baby(root, frames=(0, 0))
+    entry = entry_animation(PeFile(root / "Resource/BabyzRez.dll"), (root / "Babyz.exe").read_bytes(), 0, 0,
+                            pose_variant=0)
+    candidate = entry["candidates"][0]
+    candidate.update(heldIds=["chair-drop-0"], heldFrames=[(1, candidate["poses"][0])],
+                     heldCueMasks=[0], heldScuffles=[False], heldSounds=[()],
+                     chairGroups={"chair-drop-": {"states": (6, 42), "pickup": "chair-lift-"}})
+    return entry
 
 
 def carried_orders(form: dict, numbers: list[str], drawn: list[set[int]]) -> list[list[int]]:
@@ -153,14 +186,8 @@ class AuthoredLiveBabyTests(unittest.TestCase):
     def test_a_chair_frame_projects_the_textured_mouth_at_the_babys_turn(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
-            write_baby(root, frames=(0, 0))
-            entry = entry_animation(PeFile(root / "Resource/BabyzRez.dll"), (root / "Babyz.exe").read_bytes(),
-                                    0, 0, pose_variant=0)
             # Give the chair a frame of its own with this small form's textured ball 14 as the mouth.
-            candidate = entry["candidates"][0]
-            candidate.update(heldIds=["chair-drop-0"], heldFrames=[(1, candidate["poses"][0])],
-                             heldCueMasks=[0], heldScuffles=[False], heldSounds=[()],
-                             chairGroups={"chair-drop-": {"states": (6, 42), "pickup": "chair-lift-"}})
+            entry = chair_entry(root)
             options = {"room_pose": True, "interactive": True, "chair": True}
             with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry),
                   patch("tools.babyz.pose_preview.SUCKLE_BALL", 14)):
@@ -173,6 +200,63 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertIn("mouth", form["frames"]["1"])
         drawing = live_drawings(form, ["0", "1"], yaw=30)[1]
         compare_frame(self, drawing, frames_of(turned)["chair-drop-0"])
+
+    def test_a_chair_frame_ends_with_what_it_draws_after_the_ball_the_tray_follows(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            entry = chair_entry(root)
+            options = {"room_pose": True, "interactive": True, "chair": True}
+            # The chair's frames are drawn live where the form has the mouth's ball, ball 14 of this small form.
+            with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry),
+                  patch("tools.babyz.pose_preview.SUCKLE_BALL", 14)):
+                # The tray follows ball 4 (babyz/kitchen.md#high-chairs), an iris of this small form, which is drawn
+                # with its eye: the frame gets no group.
+                plain = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+                # The head, ball 1, stands in for it. The eyes are drawn after the head.
+                with patch("tools.babyz.pose_preview.TRAY_BALL", 1):
+                    prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+                    turned = entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=30, **options)
+                    live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        whole = frames_of(plain)["chair-drop-0"]
+        self.assertEqual(whole.get("data-tray-ball"), "4")
+        self.assertIsNone(over_part(whole))
+        groups = frames_of(prepared)
+        frame = groups["chair-drop-0"]
+        # Only the chair's frames name the ball, and the page's group of a frame it draws live keeps the name.
+        self.assertEqual(frame.get("data-tray-ball"), "1")
+        self.assertNotIn("data-tray-ball", groups["entry-reference-0"].attrib)
+        self.assertIsNone(over_part(groups["entry-reference-0"]))
+        form = live_form(self, prepared, live)
+        self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
+        # The group is the frame's last shape, named after the frame. With it the frame is the picture it was.
+        self.assertEqual([child.get("id") for child in frame if child.tag == "g" and child.get("id")],
+                         ["chair-drop-0-over-tray"])
+        self.assertEqual(frame[-1].get("id"), "chair-drop-0-over-tray")
+        picture, part = prepared_frame(frame), over_part(frame)
+        self.assertEqual(picture, prepared_frame(whole))
+        # The head lies before the group with the balls drawn before it, and the group holds balls drawn after it, with
+        # the eyes among them and their irises.
+        balls = lambda shapes: {int(shape.get("data-ball")) for shape in shapes if shape.get("data-ball")}
+        order = [ball for ball, *_ in picture["hits"]]
+        after = set(order[order.index(1) + 1:])
+        self.assertIn(1, balls(frame[:-1]))
+        self.assertFalse(balls(frame[:-1]) & after)
+        self.assertTrue(balls(frame[-1]))
+        self.assertLessEqual(balls(frame[-1]), after)
+        self.assertTrue(part["irises"])
+        self.assertEqual([iris["eye"] for iris in part["irises"]],
+                         [iris["eye"] for iris in picture["irises"] if iris["eye"] in after])
+        # The group's pixels are pixels of the picture, and not all of them.
+        self.assertTrue(0 < len(part["pixels"]) < len(picture["pixels"]))
+        self.assertLessEqual(part["pixels"].items(), picture["pixels"].items())
+        # The page's drawing of the frame ends with the same part, unturned and at the chair's turn.
+        for yaw, view in ((0, prepared), (30, turned)):
+            with self.subTest(yaw=yaw):
+                drawing = live_drawings(form, ["0", "1"], yaw=yaw, tray_ball=1)[1]
+                group = frames_of(view)["chair-drop-0"]
+                self.assertIsNotNone(over_part(group))
+                compare_frame(self, drawing, group)
+                compare_over(self, drawing, group)
 
     def test_the_page_draws_the_frames_the_pose_view_leaves_to_it_as_they_were_prepared(self):
         with TemporaryDirectory() as folder:

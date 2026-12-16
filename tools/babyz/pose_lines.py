@@ -95,9 +95,11 @@ def line_raster(line: PoseLine, a, b, colors: list[str], cx: int, cy: int, mater
 
 def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
                     polygons=(), *, eyes=None, frame=0, look_at_user=False, gaze_offset=(0, 0), paints=None,
-                    materials=None, after=None) -> list:
+                    materials=None, after=None, split=None) -> list:
     """The drawn primitives in order: (data attribute, pixel colors) for each raster, or a vector iris's markup. With
-    `after`, a set of balls, the primitives drawn before the first of those balls are left out."""
+    `after`, a set of balls, the primitives drawn before the first of those balls are left out. With `split`, a drawn
+    ball that is no iris, None follows the last primitive drawn before the lines over that ball: the ball, its paints,
+    its iris and the faces it completes."""
     eyes = eyes or {}
     # Each ball's paint balls (native rectangle, color and material) in drawing order.
     paints = paints or {}
@@ -170,16 +172,24 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
                 corners = [(balls[v][1] - cx - 1, balls[v][2] - cy - 1) for v in face.vertices]
                 items.append((f'data-face="{face_index}"', quad_pixels(corners, LineFill(face.fill), None, None, -1, 0,
                                                                        colors)))
+        if ball == split:
+            # XBallz::DisplayBallzFrame draws the sprite the ball state names for a ball between that ball's faces and
+            # the lines drawn after the ball (VA 0x48db58-0x48dcc1, babyz/kitchen.md#high-chairs).
+            items.append(None)
         for line in over.get(ball, []):
             line_item(line)
     return items
 
 
 def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
-                polygons=(), **options) -> str:
+                polygons=(), *, over=None, **options) -> str:
     """SVG for the room primitives. Each keeps the pixels no later primitive draws over, so the image is unchanged;
-    a vector iris covers nothing, since the gaze control can move it."""
-    items = room_primitives(balls, lines, before, colors, cx, cy, polygons, **options)
+    a vector iris covers nothing, since the gaze control can move it. With `over`, a ball and an element id, the
+    primitives drawn after that ball, its paints, its iris and the faces it completes lie in a group of that id, in
+    their order: a page that lays something on the picture where the original draws it after that ball draws the
+    group again on top. A ball that is not drawn, or an iris, gives no group."""
+    ball, group = over or (None, None)
+    items = room_primitives(balls, lines, before, colors, cx, cy, polygons, split=ball, **options)
     covered = set()
     for position in range(len(items) - 1, -1, -1):
         if isinstance(items[position], tuple):
@@ -187,6 +197,9 @@ def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[s
             items[position] = svg_runs({point: color for point, color in pixels.items() if point not in covered},
                                        attribute)
             covered.update(pixels)
+        elif items[position] is None:
+            items[position] = f'<g id="{group}">'
+            items.append("</g>")
     return "".join(items)
 
 

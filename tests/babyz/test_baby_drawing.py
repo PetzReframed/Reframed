@@ -111,11 +111,21 @@ def entry_frame(html: str) -> ET.Element:
     return defs.find("g[@id='entry-reference-0']")
 
 
+def primitives(group: ET.Element):
+    """A frame's primitives in drawing order. A group with an id, the part of a high chair frame drawn after the
+    chair's tray (babyz/kitchen.md#the-prepared-kitchen), holds primitives of its own."""
+    for item in group:
+        if item.tag == "g" and item.get("id"):
+            yield from primitives(item)
+        else:
+            yield item
+
+
 def prepared_frame(group: ET.Element) -> dict:
     """A prepared frame's drawn balls deepest first, its pixels' colors, later primitives over earlier ones, and its
     irises, each with the pixels of its eye that no primitive drawn after it paints."""
     pixels, clips, irises = {}, {}, []
-    for item in group:
+    for item in primitives(group):
         if item.tag == "clipPath":
             clips[item.get("id")] = {f"{x},{y}" for x, y in run_pixels(item.find("path").get("d"))}
         elif item.tag == "circle":

@@ -2,6 +2,7 @@
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_feeding`. Each case decodes the
 instructions at addresses named in `docs/babyz/feeding.md`, so a different build fails instead of passing silently.
+The cases on how a high chair and the baby in it are drawn decode the addresses named in `docs/babyz/kitchen.md`.
 The installed save and room records are read, never written.
 """
 import os
@@ -16,7 +17,7 @@ from tools.babyz.entry_animation import (CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chai
                                          transition_action, vocal_actions)
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
-from tools.babyz.pose_preview import added_ball
+from tools.babyz.pose_preview import TRAY_BALL, added_ball
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -671,6 +672,163 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x62c81f, "mov", "dword ptr [edx], 0"), (0x62c82b, "mov", "dword ptr [eax + 4], 0")])
         for calls in [(0x62c668, 0x62c68b, 0x62c750), (0x62c944, 0x62c967, 0x62ca2c), (0x62cc2c, 0x62cc4f, 0x62cd2f)]:
             self.same([(call, "call", "dword ptr [edx + 0x394]") for call in calls])
+
+    def test_a_baby_in_a_high_chair_draws_the_tray_after_its_belly_ball(self):
+        # Slot +0x1c is GetIsBaby. BabySprite answers true. CharacterSprite, PetSprite, the high chair, ToySprite,
+        # ToySprite3D and Sprite_Milk answer false.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x1c), 0x67e920)
+        for table in (0x6c90a4, 0x6d114c, HIGH_CHAIR_VTABLE, 0x6e141c, 0x6e188c, 0x6ec2d4):
+            self.assertEqual(self.slot(table, 0x1c), 0x419810, hex(table))
+        self.same([(0x67e927, "mov", "al, 1"), (0x419817, "xor", "al, al")])
+        # MoveAlpoInside, the slot +0x18 that state 12 calls on the chair's Host, links a baby at Host 0xa5c. It stores
+        # ball 4 and the chair, which starts 0x3b50 before its Host, in the baby at 0x39c8 and 0x39cc.
+        self.assertEqual(self.slot(HIGH_CHAIR_HOST_VTABLE, 0x18), 0x62d004)
+        self.same([(0x62d01b, "call", "dword ptr [edx + 0x1c]"), (0x62d025, "je", "0x62d0df"),
+                   (0x62d031, "add", "eax, 0xa50"), (0x62d06a, "mov", "dword ptr [eax + 0xc], ecx"),
+                   (0x62d0a1, "mov", "edx, dword ptr [ecx + 0xa5c]"), (0x62d0ad, "mov", "dword ptr [eax + 0x39c8], 4"),
+                   (0x62d0cc, "sub", "eax, 0x3b50"), (0x62d0d4, "mov", "dword ptr [ecx + 0x39cc], eax"),
+                   (0x62d0da, "jmp", "0x62d692")])
+        # Ball 4 is the belly, which the master does not omit, and the ball the prepared pages split a chair frame at.
+        master = lnz_sections(PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll").get("LNZ", "BABYMASTER"))
+        self.assertEqual(master["key balls"][9].split(), ["4", "belly"])
+        self.assertNotIn("4", [row.split()[0] for row in master["omissions"]])
+        self.assertEqual(TRAY_BALL, 4)
+        # XSprite::DrawStacked calls Draw, slot +0x84. BabySprite::Draw calls ScriptSprite::Draw, which hands
+        # DisplayBallzFrame the ball state at 0x387c of the sprite: the two fields are its 0x14c and 0x150.
+        for table, draw in ((BABY_VTABLE, 0x5887a0), (HIGH_CHAIR_VTABLE, 0x62e41d)):
+            self.assertEqual([self.slot(table, offset) for offset in (0x80, 0x84)], [0x4f406f, draw])
+        self.same([(0x4f4099, "call", "dword ptr [edx + 0x84]"), (0x5887c8, "call", "0x4dc00b"),
+                   (0x4dc023, "add", "edx, 0x387c"), (0x4dc035, "call", "0x48c419")])
+        # DisplayBallzFrame takes each ball of the draw order in turn and goes to the next from four places before it
+        # draws one: for a ball that is not active, an iris, an omitted ball, and a ball without a positive half-width
+        # or of body area 14.
+        self.same([(0x48d15d, "jge", "0x48de29"), (0x48d16f, "mov", "edx, dword ptr [ecx + eax*4 + 0xbac4]"),
+                   (0x48d176, "mov", "dword ptr [ebp - 0xd64], edx"),
+                   *((address, "jmp", "0x48d142") for address in (0x48d382, 0x48d442, 0x48d501, 0x48d55d)),
+                   (0x48d33a, "mov", "edx, dword ptr [ecx + 0x150]"), (0x48d352, "jl", "0x48d387"),
+                   (0x48d378, "cmp", "dword ptr [ecx + eax*4 + 0xbe0], 0"), (0x48d380, "jg", "0x48d387"),
+                   (0x48d401, "cmp", "eax, dword ptr [edx + 0xac8]"), (0x48d415, "cmp", "edx, dword ptr [ecx + 0xacc]"),
+                   (0x48d440, "je", "0x48d447"),
+                   (0x48d45b, "mov", "cl, byte ptr [edx + eax + 0x42ac]"), (0x48d464, "je", "0x48d506"),
+                   (0x48d512, "movsx", "edx, word ptr [ecx + eax*2 + 0x170]"), (0x48d527, "jle", "0x48d55d"),
+                   (0x48d53b, "lea", "eax, [ecx + edx*4 + 0x74]"), (0x48d54d, "cmp", "dword ptr [ecx], 0xe"),
+                   (0x48d55b, "je", "0x48d562")])
+        # XSpeciesInfo::ParseBodyAreas gives a ball the row, from 1 to 20, of the section that lists it. Row 14 is
+        # [Whisker Balls], which the master does not have.
+        self.same([(0x4f0cf5, "cmp", "dword ptr [ebp - 4], 0x15"), (0x4f0cf9, "jge", "0x4f0d56"),
+                   (0x4f0cfe, "cmp", "dword ptr [eax*8 + 0x6cc3f0], 0"),
+                   (0x4f0d0b, "mov", "edx, dword ptr [ecx*8 + 0x6cc3f0]"),
+                   (0x4f0d4e, "mov", "dword ptr [eax + edx*4 + 0x74], ecx")])
+        self.assertEqual(self.literal(self.slot(0x6cc3f0, 14 * 8)), "[Whisker Balls]")
+        self.assertNotIn("whisker balls", master)
+        # A drawn ball gets the lines before it, its paint balls, whiskers and faces, the sprite held at it, then the
+        # state's sprite when the ball is the state's ball, and last the lines after it.
+        self.same([(0x48d711, "call", "0x48bbe4"), (0x48da50, "call", "0x48b894"), (0x48daea, "call", "0x48beda"),
+                   (0x48db58, "call", "0x48bdeb"), (0x48db60, "mov", "eax, dword ptr [edx + 0x108]"),
+                   (0x48db87, "je", "0x48dbf4"), (0x48db9d, "mov", "edx, dword ptr [ecx + eax + 0xc]"),
+                   (0x48dbae, "je", "0x48dbf4"), (0x48dbec, "call", "0x48c1db"),
+                   (0x48dbf1, "mov", "dword ptr [ebp + 8], eax"),
+                   (0x48dbf7, "cmp", "dword ptr [eax + 0x150], 0"), (0x48dbfe, "je", "0x48dc3a"),
+                   (0x48dc03, "mov", "edx, dword ptr [ecx + 0x14c]"), (0x48dc09, "cmp", "edx, dword ptr [ebp - 0xd64]"),
+                   (0x48dc0f, "jne", "0x48dc3a"), (0x48dc21, "mov", "eax, dword ptr [edx + 0x150]"),
+                   (0x48dc32, "call", "0x48c1db"), (0x48dcc1, "call", "0x48bbe4")])
+        # HandleOutlineDraw draws the state's sprite through slot +0x88, DrawExtraHackedStacked, and any other sprite
+        # through DrawStacked. The chair's slot draws its tray, and the baby's and ToySprite's slots are empty.
+        self.same([(0x48c2a1, "cmp", "ecx, dword ptr [eax + 0x150]"), (0x48c2a7, "jne", "0x48c2bd"),
+                   (0x48c2b5, "call", "dword ptr [edx + 0x88]"), (0x48c2cd, "call", "dword ptr [eax + 0x80]"),
+                   (0x48c3c3, "cmp", "ecx, dword ptr [eax + 0x150]"), (0x48c3c9, "jne", "0x48c3df"),
+                   (0x48c3d7, "call", "dword ptr [edx + 0x88]"), (0x48c3ef, "call", "dword ptr [eax + 0x80]")])
+        self.assertEqual([self.slot(table, 0x88) for table in (HIGH_CHAIR_VTABLE, BABY_VTABLE, 0x6e141c)],
+                         [0x62e623, 0x40e570, 0x40e570])
+        self.same([(0x40e574, "mov", "dword ptr [ebp - 4], ecx"), (0x40e577, "mov", "esp, ebp"),
+                   (0x40e57a, "ret", "4")])
+        # The chair's Draw: its own picture, each sprite of its Host that is a baby, its tray only when it drew no
+        # baby, then each sprite of its Host that is no baby.
+        self.same([(0x62e488, "call", "0x649942"), (0x62e4ba, "add", "ecx, 0x3b50"), (0x62e4c0, "call", "0x5e3a9f"),
+                   (0x62e4d4, "mov", "byte ptr [ebp - 0x20], 0"), (0x62e50c, "call", "dword ptr [edx + 0x1c]"),
+                   (0x62e516, "je", "0x62e53c"), (0x62e518, "push", "0"), (0x62e532, "call", "dword ptr [edx + 0x80]"),
+                   (0x62e538, "mov", "byte ptr [ebp - 0x20], 1"), (0x62e548, "jne", "0x62e55c"),
+                   (0x62e556, "call", "dword ptr [eax + 0x88]"), (0x62e590, "call", "dword ptr [edx + 0x1c]"),
+                   (0x62e59a, "jne", "0x62e5bc"), (0x62e59c, "push", "0"),
+                   (0x62e5b6, "call", "dword ptr [edx + 0x80]")])
+        self.assertEqual([self.slot(table, 0x80) for table in (0x6e141c, 0x6ec2d4)], [0x4f406f, 0x4f406f])
+
+    def test_leaving_the_high_chair_clears_the_sprite_the_baby_draws_within_its_balls(self):
+        # Entering the held state, a baby in a container that is no character moves to the area. Its
+        # IsSpriteInContainer1 is slot +0x460, and the chair's slot +0x18 answers false.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x460), 0x5d6528)
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x18), 0x419810)
+        self.same([(0x539cbb, "mov", "eax, dword ptr [ebp + 0xc]"), (0x539cc5, "je", "0x53a5fe"),
+                   (0x539f7b, "call", "dword ptr [edx + 0x460]"), (0x539f88, "je", "0x539f9a"),
+                   (0x539f8a, "push", "-1"), (0x539f90, "mov", "ecx, 0x7c7410"), (0x539f95, "call", "0x5f3a73"),
+                   (0x5d6542, "call", "0x649b88"), (0x5d6571, "mov", "ecx, dword ptr [eax + 0x43f0]"),
+                   (0x5d660a, "call", "dword ptr [eax + 0x18]"), (0x5d6614, "je", "0x5d6636"),
+                   (0x5d6636, "mov", "dword ptr [ebp - 0x28], 1")])
+        # Oberon::MoveAlpoToHere removes the sprite from its Host, and Host::RemAlpo calls slot +0x30. The chair's
+        # RemAlpoExtraCode clears the field of the baby it held, and BabySprite::ResetCharacter clears it too.
+        self.assertEqual(self.slot(HIGH_CHAIR_HOST_VTABLE, 0x30), 0x62d736)
+        self.assertEqual(self.slot(BABY_VTABLE, 0x3c8), 0x58e338)
+        self.same([(0x5f3bdf, "mov", "ecx, dword ptr [eax + 0x43f0]"), (0x5f3c01, "call", "0x5e69ae"),
+                   (0x5f3c1a, "call", "0x5e669c"), (0x5e6a71, "call", "dword ptr [edx + 0x30]"),
+                   (0x62d76f, "mov", "edx, dword ptr [ecx + 0xa5c]"), (0x62d777, "cmp", "edx, dword ptr [ebp + 8]"),
+                   (0x62d77a, "sete", "al"), (0x62d784, "je", "0x62d85a"),
+                   (0x62d799, "mov", "dword ptr [eax + 0x39cc], 0"), (0x58e47a, "mov", "dword ptr [ecx + 0x39cc], 0")])
+
+    def test_the_baby_is_drawn_in_outline_ports_that_the_tray_parts(self):
+        # InitBabySprite sets the two outline bytes of the baby's ball state, 0x105 and 0x106 of the state.
+        self.same([(0x5831d8, "mov", "byte ptr [eax + 0x3981], 1"), (0x5831e5, "mov", "byte ptr [ecx + 0x3982], 1")])
+        # With either set, DisplayBallzFrame fills its two ports with index 0xfd, keeps the port it was given and
+        # draws in the first. It starts each frame with the count of parts at 0.
+        self.same([(0x48c55a, "mov", "dword ptr [eax + 0xd900], 0"), (0x48c9ac, "mov", "dl, byte ptr [ecx + 0x105]"),
+                   (0x48c9b4, "jne", "0x48c9c9"), (0x48c9bb, "mov", "cl, byte ptr [eax + 0x106]"),
+                   (0x48c9c3, "je", "0x48cf9e"), (0x48cf3a, "push", "0xfd"),
+                   (0x48cf49, "mov", "ecx, dword ptr [ecx + 0xd904]"), (0x48cf5d, "call", "dword ptr [edx + 0x18]"),
+                   (0x48cf60, "push", "0xfd"), (0x48cf6f, "mov", "ecx, dword ptr [ecx + 0xd908]"),
+                   (0x48cf83, "call", "dword ptr [edx + 0x18]"), (0x48cf86, "mov", "eax, dword ptr [ebp + 8]"),
+                   (0x48cf89, "mov", "dword ptr [ebp - 0x2ec], eax"),
+                   (0x48cf95, "mov", "edx, dword ptr [ecx + 0xd904]"), (0x48cf9b, "mov", "dword ptr [ebp + 8], edx")])
+        # For the tray it hands HandleOutlineDraw the port it kept and goes on in the port that returns.
+        self.same([(0x48dc11, "mov", "eax, dword ptr [ebp - 0x2ec]"), (0x48dc32, "call", "0x48c1db"),
+                   (0x48dc37, "mov", "dword ptr [ebp + 8], eax")])
+        # HandleOutlineDraw with a sprite and an outline byte: the first part is copied from the first port with its
+        # outline, the sprite is drawn in the given port, the count goes up and the second port returns.
+        self.same([(0x48c282, "mov", "al, byte ptr [edx + 0x105]"), (0x48c28a, "jne", "0x48c2db"),
+                   (0x48c291, "mov", "dl, byte ptr [ecx + 0x106]"), (0x48c299, "jne", "0x48c2db"),
+                   (0x48c2de, "cmp", "dword ptr [ecx + 0xd900], 0"), (0x48c2e5, "jne", "0x48c323"),
+                   (0x48c2ec, "mov", "al, byte ptr [edx + 0x106]"), (0x48c2f8, "mov", "dl, byte ptr [ecx + 0x105]"),
+                   (0x48c2ff, "push", "0xfd"), (0x48c30c, "mov", "edx, dword ptr [ebp + 0x18]"),
+                   (0x48c313, "mov", "ecx, dword ptr [eax + 0xd904]"), (0x48c319, "call", "0x478f62"),
+                   (0x48c3cb, "mov", "edx, dword ptr [ebp + 0x18]"), (0x48c3d7, "call", "dword ptr [edx + 0x88]"),
+                   (0x48c3fe, "add", "edx, 1"), (0x48c404, "mov", "dword ptr [eax + 0xd900], edx"),
+                   (0x48c40d, "mov", "eax, dword ptr [ecx + 0xd908]")])
+        # After the last ball it is called without a sprite: a frame of one part is copied with its outline, and the
+        # second port of a parted frame is copied with the first port as its mask.
+        self.same([(0x48df55, "mov", "al, byte ptr [edx + 0x105]"), (0x48df64, "mov", "dl, byte ptr [ecx + 0x106]"),
+                   (0x48df6c, "je", "0x48df8c"), (0x48df6e, "mov", "eax, dword ptr [ebp - 0x2ec]"),
+                   (0x48df79, "push", "0"), (0x48df7b, "push", "0"), (0x48df87, "call", "0x48c1db"),
+                   (0x48c1e2, "cmp", "dword ptr [ebp + 0xc], 0"), (0x48c1e6, "jne", "0x48c27d"),
+                   (0x48c1ef, "cmp", "dword ptr [eax + 0xd900], 0"), (0x48c1f6, "jne", "0x48c231"),
+                   (0x48c224, "mov", "ecx, dword ptr [edx + 0xd904]"), (0x48c22a, "call", "0x478f62"),
+                   (0x48c25d, "mov", "edx, dword ptr [ecx + 0xd904]"), (0x48c264, "mov", "eax, dword ptr [ebp + 0x18]"),
+                   (0x48c26b, "mov", "ecx, dword ptr [ecx + 0xd908]"), (0x48c271, "call", "0x4794d4")])
+        # XCopyBitsWithOutline writes index 0xf4 over the first and the last pixel of each run of a row that is not
+        # 0xfd for the first byte, then over those of each column's runs for the second.
+        self.same([(0x479114, "cmp", "dword ptr [ebp + 0x18], 0"), (0x479118, "je", "0x47938c"),
+                   (0x4791eb, "cmp", "ecx, 0xfd"), (0x4791f1, "jne", "0x47920d"), (0x4791fe, "jne", "0x479207"),
+                   (0x479203, "mov", "byte ptr [eax - 1], 0xf4"), (0x479218, "je", "0x479222"),
+                   (0x47921d, "mov", "byte ptr [edx], 0xf4"), (0x47922a, "mov", "byte ptr [eax], dl"),
+                   (0x479249, "cmp", "dword ptr [ebp + 0x1c], 0"), (0x47924d, "je", "0x479387"),
+                   (0x479332, "cmp", "edx, 0xfd"), (0x47934c, "sub", "edx, dword ptr [ecx + 0x1c]"),
+                   (0x47934f, "mov", "byte ptr [edx], 0xf4"), (0x479367, "mov", "byte ptr [ecx], 0xf4")])
+        # XCopyBitsWithOutlineAndMask reads the mask port's pixel beside each one. A run's first pixel takes the
+        # outline only where the mask is 0xfd there, and its last only where the mask is 0xfd after the run.
+        self.same([(0x479818, "cmp", "dword ptr [ebp + 0x20], 0"), (0x4798d3, "mov", "ecx, dword ptr [ebp + 0xc]"),
+                   (0x4798df, "mov", "dword ptr [ebp - 0x20], edx"), (0x479940, "cmp", "edx, 0xfd"),
+                   (0x479954, "mov", "ecx, dword ptr [ebp - 0x20]"), (0x47995b, "cmp", "edx, 0xfd"),
+                   (0x479961, "jne", "0x47996a"), (0x479966, "mov", "byte ptr [eax - 1], 0xf4"),
+                   (0x47997d, "mov", "edx, dword ptr [ebp - 0x20]"), (0x479984, "cmp", "eax, 0xfd"),
+                   (0x479989, "jne", "0x479993"), (0x47998e, "mov", "byte ptr [ecx], 0xf4"),
+                   (0x47999b, "mov", "byte ptr [edx], cl"), (0x4799d2, "cmp", "dword ptr [ebp + 0x24], 0")])
 
     def test_state_25_cue_six_plays_the_chair_tray_recordings(self):
         self.same([(0x5c628f, "call", "dword ptr [eax + 0x578]"), (0x5c62a3, "push", "6"),

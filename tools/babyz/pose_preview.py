@@ -54,6 +54,11 @@ SUCKLE_BALL = 123
 # (MapFromUBall's table at VA 0x794694, babyz/toys.md#playing-with-the-toy).
 HOLD_BALL = 119
 MEASURE_BALL = 120
+# Sprite_HighChair_X1::MoveAlpoInside gives a baby it takes in the chair and ball 4, the belly of BABYMASTER's
+# [Key Balls], at fields 0x150 and 0x14c of its ball state (Babyz.exe VA 0x62d0ad-0x62d0d4). XBallz::DisplayBallzFrame
+# draws that ball with its paint balls and faces, then the chair's tray, then the lines after the ball and the rest of
+# the baby (VA 0x48dbf4-0x48dc37, babyz/kitchen.md#high-chairs).
+TRAY_BALL = 4
 
 
 def added_ball(appearance: dict, base_count: int, index: int) -> tuple[int, tuple[int, int, int]] | None:
@@ -514,6 +519,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     if number in live_numbers:
                         # Ball 123 is textured. Its point turns with the baby without joining the drawing or hit list.
                         live_form["frames"][str(number)]["mouth"] = mouth
+                if chair_group in candidate.get("chairGroups", {}):
+                    # The ball the chair's tray is drawn after. The frame's drawing keeps what follows that ball in a
+                    # group of its own, which the page draws again over the tray while the chair holds the baby
+                    # (web/babyz/entry-playback.mjs drawTray).
+                    fixed["data-tray-ball"] = str(TRAY_BALL)
             elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
                 # The crib's drop pushes the landing behind the queue's transitions, which need its states, and the
@@ -560,7 +570,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
                                         frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
                                         materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                           for ball in attachments})
+                                                           for ball in attachments},
+                                        over=(TRAY_BALL, f"{pose_id}-over-tray") if "data-tray-ball" in fixed else None)
                 reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
             # Each set of tear sizes lays the tears' visible pixels on a floor frame, as the frame drawn with them.
             for number_of_set, drawn_tears in enumerate(tear_sets if pose_id.rstrip("0123456789") in floor_groups

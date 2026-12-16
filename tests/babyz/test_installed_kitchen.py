@@ -104,10 +104,10 @@ CODE = (
     (EXE, 0x62bfcb, "68d0047a008b8dccfdffff8b89b4440000e892f0e7ff668985d8fdffff8b95ccfdffff8b82b44400008985dcfdff"
                     "ff8b8ddcfdffff668b95d8fdffff6689511e"),
     (EXE, 0x62c017, "68f0047a00"),
-    # The chair's Draw calls DrawExtraHackedStacked through slot +0x88 when no sprite it holds was drawn.
+    # The chair's Draw calls DrawExtraHackedStacked through slot +0x88 when it drew no baby that it holds.
     (EXE, 0x62e53e, "8b45e025ff00000085c075128b4d10518b55a88b028b4da8ff9088000000"),
-    # DrawExtraHackedStacked: the chair must show RestingA. The tray goes 0x2f below the chair's rectangle, 7 further
-    # right for a reversed chair, in its RestingA frame.
+    # DrawExtraHackedStacked: the chair must show RestingA, and the tray's filmstrip must be done. The tray goes 0x2f
+    # below the chair's rectangle, 7 further right for a reversed chair, in its RestingA frame.
     (EXE, 0x62e65e, "8d8d00ffffff518b9594feffff8b8ab4440000e8fdc9e7ff0fbff068e0057a008b8594feffff8b88b4440000e8e4c9"
                     "e7ff0fbfc83bf10f85da0300008b9594feffff8b825c4500008b4818898da0feffff8b95a0feffff8b85a0feffff"
                     "8b8a9000000033d23b88980000000f9ec281e2ff00000085d20f849a0300008b8594feffff8b108b8d94feffffff"
@@ -116,6 +116,10 @@ CODE = (
                     "c107898df8feffff8b95fcfeffff83c22f8995fcfeffffeb368b85f0feffff8985f0feffff8b8df4feffff83c12f"
                     "898df4feffff8b95f8feffff8995f8feffff8b85fcfeffff83c02f8985fcfeffff"),
     (EXE, 0x62e8a2, "680c067a008b8594feffff8b885c450000e8bbc7e7ff"),
+    # Filmstrip::GetDone and Stack::IsStackEmpty: a filmstrip is done while the stack at its 0x18 is empty, which is
+    # 0x90 of the stack not above its 0x98. DrawExtraHackedStacked compares the same fields of the tray's filmstrip.
+    (EXE, 0x426250, "558bec83ec08894df88b45f88b4818894dfc8b55fc8b45fc8b8a9000000033d23b88980000000f9ec28ac28be55dc3"),
+    (EXE, 0x425d50, "558bec51894dfc8b45fc8b4dfc8b909000000033c03b91980000000f9ec08be55dc3"),
     # SpriteCabinet::initialize_container hands its number to load_contained_sprites (slot +0x3f8). Without a saved
     # record, that calls initfill_contained_sprites (slot +0x3fc), which dispatches on 0, 1 and 2.
     (EXE, 0x65be2b, "8b5510528b45fc8b108b4dfcff92f8030000"),
@@ -161,6 +165,8 @@ EXPORTS = {
     "?InitToyResources@Sprite_HighChair_X1@@UAEXXZ": 0x62be73,
     "?Draw@Sprite_HighChair_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x62e41d,
     "?DrawExtraHackedStacked@Sprite_HighChair_X1@@UAEXPAVXDrawPort@@@Z": 0x62e623,
+    "?GetDone@Filmstrip@@QBE_NXZ": 0x426250,
+    "?IsStackEmpty@Stack@@QAE_NXZ": 0x425d50,
     "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z": 0x65be13,
     "?load_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c0a8,
     "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c44c,

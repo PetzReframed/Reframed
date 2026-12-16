@@ -47,8 +47,13 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
         dx, dy = right - frame["right"], bottom - frame["bottom"]
         attributes = f'data-chair-frame="{index}" transform="translate({dx} {dy})"'
         images.append(frame_image(frame, colors, attributes + (' display="none"' if index < 11 else "")))
-    return (f'<svg class="nursery-prop" style="image-rendering:pixelated" aria-hidden="true" '
-            f'viewBox="0 0 {width} {height}">{"".join(images)}</svg>')
+    # The frames are defined once and drawn through <use>: here, below the baby's place, for the empty chair, and by
+    # the playback again after the baby while the chair holds it (web/babyz/entry-playback.mjs drawTray,
+    # babyz/kitchen.md#the-prepared-kitchen). The group carries its rendering to both places. Defined in <defs>, it
+    # is not one of the layer's own groups, which the camera photographs as sprites (web/babyz/camera.mjs).
+    return (f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
+            f'<g id="chair-tray-frames" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
+            f'<use href="#chair-tray-frames"/></svg>')
 
 
 def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
