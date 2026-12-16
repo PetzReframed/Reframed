@@ -1,3 +1,5 @@
+import { nativeCartesianRecordData } from "./native-cartesian-buffers.js";
+
 // XBallzData::CatzExtendLegLength, dynamic pose overload (NOT raw anatomy).
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
@@ -44,11 +46,18 @@ export function createNativeCatLegExtensions(actor, world) {
         !Number.isInteger(values.length) || index >= values.length) fail(`${name}[${index}]`);
     return values;
   };
-  const point = (header, ball) => indexed(object(header, "field544").points, ball, "points")[ball];
-  const read = (header, ball, axis) =>
-    integer(indexed(point(header, ball), axis, "coordinate")[axis], "signed-short coordinate", -32768, 32767);
+  // Frozen Cartesian rows alias the signed shorts at ten-byte strides.
+  // Each read and write still obtains the current points array.
+  const read = (header, ball, axis) => {
+    const points = object(header, "field544").points, data = nativeCartesianRecordData(points);
+    if (data && ball < points.length) return data.getInt16(ball * 10 + axis * 2, true);
+    const row = indexed(points, ball, "points")[ball];
+    return integer(indexed(row, axis, "coordinate")[axis], "signed-short coordinate", -32768, 32767);
+  };
   const write = (header, ball, axis, value) => {
-    indexed(point(header, ball), axis, "coordinate")[axis] = short(value);
+    const points = object(header, "field544").points, data = nativeCartesianRecordData(points);
+    if (data && ball < points.length) data.setInt16(ball * 10 + axis * 2, short(value), true);
+    else indexed(indexed(points, ball, "points")[ball], axis, "coordinate")[axis] = short(value);
   };
   const difference = (header, a, b) => [0, 1, 2].map(axis => short(read(header, a, axis) - read(header, b, axis)));
   const middle = (header, a, b) => [0, 1, 2].map(axis => midpoint(read(header, a, axis), read(header, b, axis)));

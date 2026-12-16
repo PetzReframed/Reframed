@@ -171,6 +171,33 @@ test('consecutive BGR runs reuse private views only within the same draw',()=>{
   }
  }
 });
+test('indexed sprite runs reuse private views only after the palette callback and within one draw',()=>{
+ for(const mode of [1,4]){
+  const [fast,checked]=[false,true].map(check=>finalByteScene(mode,false,check,1024,64,false,'transparent-literal'));
+  for(const offset of [0,83]){
+   const palette=Uint8Array.from({length:1024},(_,i)=>(i+offset)&255);
+   for(const f of [fast,checked]){
+    f.views.palette=()=>{f.events.push('palette');return palette;};
+    f.destination.fill(17);
+   }
+   const own=Object.hasOwn;
+   let checks=0;
+   try{
+    Object.hasOwn=(value,key)=>{
+     if(value===palette&&key==='byteLength')checks++;
+     return own(value,key);
+    };
+    assert.equal(fast.draw(),true);
+   }finally{Object.hasOwn=own;}
+   assert.equal(checked.draw(),true);
+   assert.deepEqual(fast.destination,checked.destination);
+   assert.deepEqual(fast.events,checked.events);
+   // The palette opens during a run. Only the next run can keep
+   // the views after rereading the descriptor and live source.
+   assert.equal(checks,2);
+  }
+ }
+});
 test('authored transparent sprite literals defer the palette and preserve embedded holes',()=>{
  const scenes=[false,true].map(checked=>finalByteScene(4,false,checked,1024,32,false,'transparent-literal'));
  const palette=Uint8Array.from({length:1024},(_,i)=>(i*41+11)&255);

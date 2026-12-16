@@ -75,3 +75,42 @@ test('actionStart reads the low WORD without discarding the loaded DWORD upper b
   assert.equal(s.field302c, 7);
   assert.equal(row.field10, 0x1234fffe);
 });
+
+test("neutral transitions follow raw graph changes and pointer replacements between successive reads", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  const allocate = heap.hostServices.allocateNativePetConstruction;
+  const actor = createNativeActorStorage(heap, allocate(0x4be4), "pet"), s = actor.execution;
+  const first = allocate(16), second = allocate(16);
+  const write = (raw, value) => new DataView(raw.buffer, raw.byteOffset).setInt32(4, value, true);
+  s.field33ec = 2;
+  s.field33c8 = first;
+  const transitions = createNativeActionTransitions(actor, {});
+  const output = [0, 0, 0, 0, 0];
+  const read = () => {
+    assert.equal(transitions.buildTransition(output, 0, 1), true);
+    return output[0];
+  };
+  write(first, -3);
+  assert.equal(read(), -3);
+  write(first, 7);
+  assert.equal(read(), 7);
+  write(second, 16);
+  s.field33c8 = second;
+  assert.equal(read(), 16);
+  const bytes = heap.bytes;
+  let calls = 0;
+  heap.bytes = (...args) => {
+    if (args[0] === second && args[1] === 4 && args[2] === 4 && ++calls === 2) write(second, 21);
+    return bytes(...args);
+  };
+  try { assert.equal(read(), 21); } finally { heap.bytes = bytes; }
+  assert.equal(calls, 2);
+  s.field33c8 = allocate(4);
+  assert.throws(read, /exceed neutral graph physical bounds/);
+  s.field33c8 = allocate(6);
+  assert.throws(read, /aligned DWORD backing/);
+  s.field33c8 = first;
+  assert.equal(read(), 7);
+  heap.hostServices.freeNativePetConstruction(first);
+  assert.throws(read, /allocation that has not been freed/);
+});

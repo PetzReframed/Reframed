@@ -111,7 +111,7 @@ Node.js for the sounds (below), and nothing else: no encoder is installed.
   `file` is `<SHA-256>.bin`, the item's bytes under the name of their own hash; `eggs` lists each egg of the crate
   (`code`, `name`, and the `tray` and `slot` of its TAG, both counted from 1), from the tree's catalogue: the retail
   disk's seven and then, with `--include-food` (the playpen that is served), the six downloadable ones, each of which
-  is hatchable too; `playpens` the playpen backgrounds. There is no `downloads` list (a
+  is hatchable too; `playpens` lists the 24 disk backgrounds and nine from the re-release. There is no `downloads` list (a
   bundle that has one fails the image check). Without `--include-food` the crate is the retail seven and the six
   eggs' tray filmstrips are in the bundle unlisted.
 - **A picture travels as JPEG XL, never as a bitmap**: its file is a [package](../formats/jpeg-xl-pictures.md#package-blob),
@@ -174,7 +174,7 @@ Node.js for the sounds (below), and nothing else: no encoder is installed.
   as one item (`creature/animations`, 4,845,140 bytes) whose row's `parts` are the tree's records of each, which the page
   checks one by one; its texture `textures/HAIR10.bmp` as a picture (the loose file `art/textures/HAIR10.BMP`, the same
   bytes as the base library's `HAIR10` bitmap).
-- In all: 61 items, 5,934,477 bytes: the palette, `filmstrips/PLAY` and `filmstrips/SHLF`, the thirteen eggs'
+- Before adding the re-release backgrounds this bundle had 61 items, 5,934,477 bytes: the palette, `filmstrips/PLAY` and `filmstrips/SHLF`, the thirteen eggs'
   filmstrips (`eggs/<code>`, the disk's seven and the six downloads), 24 backgrounds, the creature's six files. A
   second run rewrites nothing; a file that no longer belongs is removed.
 

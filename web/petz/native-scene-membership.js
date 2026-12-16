@@ -28,7 +28,7 @@ import { createNativeSpriteHole } from './native-sprite-hole.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
-import {isNativeFootprintTable} from './native-footprint.js';
+import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
@@ -58,7 +58,7 @@ import { createNativeReferenceLink, NATIVE_SPRITE_REFERENCE_LINK_VTABLE,
   NATIVE_REFERENCE_LINK_BASE_VTABLE } from "./native-reference-link.js";
 import { NATIVE_ALPO_CONSTRUCTION_VTABLES } from "./native-alpo-construction.js";
 import { isNativeBreedVtable } from "./native-breed-startup-values.js";
-import { nativeRuntimeMemoryFor, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail, tryCopyNativeActorTail } from "../shared/native-runtime-memory.js";
+import { nativeRuntimeMemoryFor, canBorrowNativeSnapshot, nativeRuntimePointerWordsAreDirect, nativeRuntimePointerSlots, tryClearNativePointerTail, tryCopyNativeActorTail } from "../shared/native-runtime-memory.js";
 import { createNativeSpriteBowl } from "./native-sprite-bowl.js";
 import { createNativeSpriteSeed } from "./native-sprite-seed.js";
 import { createNativeSpriteWateringCan } from "./native-sprite-watering-can.js";
@@ -410,11 +410,11 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor), table = s.field0; //4c935c captures one virtual receiver table
-    // Every term is total and reads only registries; toys and pets, the usual
-    // tables, are tested first without changing the disjunction. Weather
-    // particles (hundreds at an Area entry) match two fixed frozen tables, so
-    // testing them third skips only reads that cannot be seen.
-    if (nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
+    // Each footstep builds another snapshot. Match the fixed footprint
+    // table before the registry queries, keeping the editor subclass
+    // and the live availability byte on their ordinary paths.
+    if (table === NATIVE_FOOTPRINT_TABLES.root ||
+        nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,
@@ -466,8 +466,8 @@ export function createNativeSceneMembership(world) {
     }
     return (signed(vector.field4) - before) | 0;
   }
-  // enumerate's order without its vector (port addition, Fast weather): a
-  // parked weather particle is available and has no child Host.
+  // Snapshot the same depth-first order as enumerate. With Fast weather,
+  // parked particles are available and have no child Host.
   // A direct heap-record scene's +114/+110 as last read are kept across null
   // slots and parked particles (only slot and dormancy reads run there) and
   // read again after any other child.
@@ -483,9 +483,10 @@ export function createNativeSceneMembership(world) {
       kept = direct;
       const child = at(storage, i);
       if (nil(child)) continue;
-      if (dormancy.parked(child)) { list.push(child); continue; }
+      if (dormancy?.parked(child)) { list.push(child); continue; }
       kept = false;
-      if (!unavailable(child)) list.push(child);
+      // The ordinary snapshot captures the slot after the availability test.
+      if (!unavailable(child)) list.push(dormancy ? child : at(scene.field110, i));
       const nested = object(state(at(scene.field110, i)).field3430, "constructed nested Host");
       if (byte(nested.flag8) !== 0) walk(nested, list, dormancy);
     }
@@ -527,14 +528,20 @@ export function createNativeSceneMembership(world) {
       // 4cda68 reads GLOBAL66a820 after allocation, not the captured argument.
       const global = object(world?.global66a810, "global66a810");
       const current = object(global.field4, "global current scene reference").fieldc;
-      // Port addition (Fast weather): with parked weather particles the snapshot
-      // is the same walk into a plain list (no snapshot vectors), and a parked
-      // particle's ordinal is stored when it changes.
-      const dormancy = world?.nativeWeatherDormancy;
-      if (dormancy !== undefined && dormancy.count !== 0) {
+      // An ordinary browser scene already holds each actor by its pointer.
+      // Borrow those actors in order, completing the walk before any stores.
+      // Custom allocators and availability callbacks keep the native vectors.
+      const weather = world?.nativeWeatherDormancy;
+      const dormancy = weather?.count ? weather : null;
+      if (dormancy || (canBorrowNativeSnapshot(nativeRuntimeMemoryFor(output.field0), world) &&
+          world.isNativeSceneActorUnavailable === undefined)) {
         const list = [];
         walk(current, list, dormancy);
-        for (let i = 0; i < list.length; i++) { const actor = list[i]; if (dormancy.parked(actor)) dormancy.ordinal(actor, i); else state(actor).field3b94 = i; }
+        for (let i = 0; i < list.length; i++) {
+          const actor = list[i];
+          if (dormancy?.parked(actor)) dormancy.ordinal(actor, i);
+          else state(actor).field3b94 = i;
+        }
       } else {
         collectSnapshot(current, output);
         for (let i = 0; i < signed(output.field4); i++) state(at(output.field0, i)).field3b94 = i;

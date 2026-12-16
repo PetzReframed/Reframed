@@ -1,5 +1,5 @@
-// Pose drawing replica: one pet's Ballz drawn at in-between poses away from the game's heap (the pose drawing
-// worker, browser-ballz-pose-worker.js). Presentation only.
+// One pet's Ballz drawn away from the game's heap. The pose worker renders
+// in-between poses. A gameplay worker can propose a complete endpoint draw.
 //
 // The replica is a small native heap of its own holding copies of exactly the allocations the pet's Ballz draw
 // reads. Bytes are copied as they are: every copy is named with the pointer token its allocation has in the game's
@@ -16,7 +16,7 @@
 // wrote. browser-frame-motion.js composes the same picture from that mask as from the changed-pixel mask of
 // browser-ballz-pose-frames.js: a written pixel that mask leaves out has the colour already showing there.
 import {allocateNativeAutomaticBytes,createNativeRuntimeMemory,nativeByteDataView} from '../shared/native-runtime-memory.js';
-import {createNativeBallzDrawing} from './native-ballz-drawing.js';
+import {createNativeBallzDrawing} from './native-ballz-drawing-core.js';
 import {prepareNativeBallzStorage} from './native-ballz-storage.js';
 import {createNativeLnzStorage} from './native-lnz-storage.js';
 import {createNativeHeapRecordViews} from './native-actor-storage.js';
@@ -24,14 +24,16 @@ import {createNativeBallFrameStorage} from './native-ball-frame-construction.js'
 import {nativeMemoryStorage} from './native-memory-storage.js';
 import {NATIVE_TEXTURE_VTABLE,createNativeTextureDataStorage} from './native-texture-images.js';
 import {NATIVE_RAW_MEMORY_VTABLE} from './native-raw-memory.js';
+import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {NativeRandom} from './goal-selection.js';
-import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseLerp,interpolateBallzPose} from './browser-ballz-pose-frames.js';
+import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseLerp,interpolateBallzPose} from './browser-ballz-pose-interpolation.js';
 
 const {FRAME_BYTES,STATE_BYTES,POINT_BYTES,MAX_BALLS,MARGIN}=BALLZ_POSE_SIZES;
 export class BallzPoseMissing extends Error{constructor(kind,key){super(`Pose replica has no ${kind} ${typeof key==='number'?key.toString(16):key}.`);this.kind=kind;this.key=key;}}
 export class BallzPoseUnsupported extends Error{constructor(reason){super(`Pose replica cannot draw: ${reason}.`);this.reason=reason;}}
 // The replica's own references (automatic frames, locked blocks) are numbered from here, away from the game's.
 const FIRST_TOKEN=0xc0000000;
+export const BALLZ_DRAW_HEADER_BYTES=48;
 // Tables the drawing code compares by identity.
 const TABLES=new Map([NATIVE_TEXTURE_VTABLE,NATIVE_RAW_MEMORY_VTABLE].map(table=>[table.address,table]));
 const GLOBAL=/^global[0-9a-f]{6}$/,STACK=/^getNative[A-Za-z0-9]+StackBytes$/;
@@ -62,13 +64,133 @@ function restoreBackgroundRows(raw,info,line,bytes,first,last){
  return true;
 }
 
-export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
+// A uniform byte value is cheap to check across the entire scratch bitmap.
+// Gameplay accepts only tightly packed BGR and a single palette.
+function drawBackground(bits,info,palette){
+ const {raw}=bits;
+ if(bits.kind!=='bits'||!(palette instanceof Uint8Array)||palette.length<1024||palette.buffer===raw.buffer||
+    !Number.isInteger(info.width)||!Number.isInteger(info.height)||info.width<=0||info.height<=0||
+    info.stride!==info.width*3||info.stride*info.height!==raw.length||raw.length<8||raw.byteOffset%8)
+  throw new BallzPoseUnsupported('bitmap or palette');
+ let gray=bits.gray??30;
+ for(let tries=0;;tries++){
+  if(tries>=254)throw new BallzPoseUnsupported('no unused gray');
+  let found=false;
+  for(let i=0;i<palette.length;i+=4)if(palette[i]===gray&&palette[i+1]===gray&&palette[i+2]===gray){found=true;break;}
+  if(!found)break;
+  gray=gray===254?1:gray+1;
+ }
+ if(bits.gray!==gray||!bits.clean){
+  raw.fill(gray);
+  bits.gray=gray;
+  bits.words??=new Float64Array(raw.buffer,raw.byteOffset,raw.length>>>3);
+  bits.word=bits.words[0];
+ }
+ return gray*0x010101;
+}
+// Give each shared bitmap its own fixed storage. Grow only before creating
+// the view, so a later check can never detach the registered pixel buffer.
+function drawBitmap(length,module){
+ if(module){
+  try{
+   const k=new WebAssembly.Instance(module).exports,base=k.scratchBase();
+   const extra=base+length-k.memory.buffer.byteLength;
+   if(extra>0)k.memory.grow(Math.ceil(extra/65536));
+   return {raw:new Uint8Array(k.memory.buffer,base,length),check:gray=>!!k.sameByte(base,length,gray)};
+  }catch{} // The ordinary byte view and JS check have the same contract.
+ }
+ return {raw:new Uint8Array(length)};
+}
+function clearDrawArea(m,area){
+ const {raw,gray,words,word}=m.bits;
+ for(let y=area.top,end=y+area.height;y<end;y++){
+  const at=m.row(area.left,y);
+  raw.fill(gray,at,at+area.width*3);
+ }
+ // A whisker or outline may reach outside even the enlarged bounds.
+ // A failed draw leaves clean false so the next draw clears every byte.
+ if(m.bits.check)return m.bits.check(gray);
+ let i=0;
+ for(;i+8<=words.length;i+=8){
+  if(words[i]!==word||words[i+1]!==word||words[i+2]!==word||words[i+3]!==word||
+     words[i+4]!==word||words[i+5]!==word||words[i+6]!==word||words[i+7]!==word)return false;
+ }
+ for(;i<words.length;i++)if(words[i]!==word)return false;
+ for(i=words.length*8;i<raw.length;i++)if(raw[i]!==gray)return false;
+ return true;
+}
+
+// Each moving whisker consumes one random sample at the ordered draw. Run
+// its six possible rasters on the private bitmap. Clear the small rectangle
+// between layers so even an overpaint in the original colour is detectable.
+function whiskerLayer(active,surface,line,draw){
+ const {mapping:m,area,layers}=active,{field4:x,field8:y,fieldc:u,field10:v}=line;
+ if(x===u&&y===v)return;
+ // Endpoint jitter is perpendicular to the segment and at most 1.5
+ // pixels before native rounding. Bound the work on unfamiliar models.
+ const left=Math.min(x,u)-2,top=Math.min(y,v)-2,w=Math.abs(x-u)+5,h=Math.abs(y-v)+5;
+ if(surface!==m.destination||m.info.topDown||layers.length>=16||w>64||h>64||
+    left<area.left||top<area.top||left+w>area.left+area.width||top+h>area.top+area.height)
+  throw new BallzPoseUnsupported('whisker bounds');
+ const {raw,gray}=m.bits,under=new Uint8Array(w*h*3),choices=[];
+ function clear(save){
+  for(let j=0;j<h;j++){
+   const at=m.row(left,top+j);
+   if(save)under.set(raw.subarray(at,at+w*3),j*w*3);
+   raw.fill(gray,at,at+w*3);
+  }
+ }
+ clear(true);
+ let colour=0;
+ for(let k=0;k<6;k++){
+  draw(k*4);
+  const pixels=[];
+  for(let j=0;j<h;j++){
+   let p=m.row(left,top+j);
+   for(let i=0;i<w;i++,p+=3){
+    if(raw[p]===gray&&raw[p+1]===gray&&raw[p+2]===gray)continue;
+    colour=raw[p]|raw[p+1]<<8|raw[p+2]<<16;
+    pixels.push(j*w+i);
+   }
+  }
+  choices.push(pixels);
+  clear(false);
+ }
+ // Undo clears in reverse. An opaque ball or line drawn later clips
+ // every alternative here. Other moving whiskers overlay in draw order.
+ layers.push(()=>{
+  const visible=new Uint8Array(w*h);
+  for(let j=0;j<h;j++){
+   let p=m.row(left,top+j);
+   for(let i=j*w;i<(j+1)*w;i++,p+=3){
+    if(raw[p]!==gray||raw[p+1]!==gray||raw[p+2]!==gray)continue;
+    visible[i]=1;
+    raw[p]=under[3*i];raw[p+1]=under[3*i+1];raw[p+2]=under[3*i+2];
+   }
+  }
+  const origin=(top-area.top)*area.width+left-area.left;
+  return {colour,choices:choices.map(row=>row.filter(i=>visible[i]).map(i=>origin+Math.floor(i/w)*area.width+i%w))};
+ });
+}
+
+export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gameplay=false}={}){
  // The worker draws one pet at a time. Share the first empty destination
  // across replicas, including its clean flag, geometry and sentinel colour.
  // The game sends only its length and pointer names, never room pixels.
  let sharedBits,bitPointers;
  const nodes=new Map(),numbers=new Set(),refused=new Set(),named=new Set(),blocks=new Map(),views=new Map();
- const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size),firstToken:FIRST_TOKEN,unresolvedPointer(word){
+ // The paint routine borrows the parent pen at +88 only while drawing a
+ // circle. No other newly issued pointer can be replayed by the game.
+ let active=null;
+ const drawGuard=gameplay?{
+  storage(){if(active)throw new BallzPoseUnsupported('allocation or free');},
+  token(kind,raw,offset){
+   if(!active)return;
+   if(kind!=='stack'||raw!==active.stack||offset!==0x40||active.pen)throw new BallzPoseUnsupported('private pointer');
+   active.pen=true;
+  },
+ }:undefined;
+ const heap=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size),firstToken:FIRST_TOKEN,drawGuard,unresolvedPointer(word){
   if(bitPointers?.has(word))return bitPointers.get(word);
   if(numbers.has(word))return word;
   if(refused.has(word))throw new BallzPoseUnsupported('pointer '+word.toString(16));
@@ -97,13 +219,42 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
  let shell=null,frame=null,draws=null,drawIndex=0,random=null,sentinel=null,drawing=null;
  world.getShell=()=>shell??(()=>{throw new BallzPoseMissing('root','shell');})();
  let outstandingLocks=0;
- world.globalLock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('lock of an unknown block');block.locks++;outstandingLocks++;return block.raw;};
- world.globalUnlock=handle=>{const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('unlock of an unknown block');if(block.locks===0)return false;outstandingLocks--;return --block.locks!==0;};
+ world.globalLock=handle=>{
+  const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('lock of an unknown block');
+  if(active)active.locks.set(handle.address,block.raw.length);
+  block.locks++;outstandingLocks++;return block.raw;
+ };
+ world.globalUnlock=handle=>{
+  const block=blocks.get(handle);if(!block)throw new BallzPoseUnsupported('unlock of an unknown block');
+  if(block.locks===0){if(active)throw new BallzPoseUnsupported('unbalanced unlock');return false;}
+  outstandingLocks--;return --block.locks!==0;
+ };
  world.getNativeBallzDrawingCartesian=()=>frame;
  // What a pet holds or wears as a sprite is drawn by that sprite's own code (DrawStacked), which is not here, and
  // the clip effect's temporary surface is not either: such a draw gives no pose.
  world.invokeNativeBallzDrawingVirtual=()=>{throw new BallzPoseUnsupported('a sprite or surface virtual');};
  world.nextRandom=()=>drawIndex<draws.length?draws[drawIndex++]:(random??=new NativeRandom(0x5eed1234)).next();
+ if(gameplay){
+  world.nextRandom=()=>{throw new BallzPoseUnsupported('random');};
+  // Only the line routine may use trial samples. All other requests
+  // for random numbers still reject the speculative draw.
+  const trials=Object.create(world),whiskers=createNativeBallzWhiskers(trials);
+  world.drawNativeWhiskerLine467e50=(surface,line)=>{
+   if(line.field0%6!==0)return whiskers.line(surface,line);
+   whiskerLayer(active,surface,line,sample=>{
+    trials.nextRandom=()=>sample;
+    whiskers.line(surface,line);
+   });
+  };
+  world.getNativeBallzDrawingStackBytes=size=>{
+   if(size!==0x294||active.stack)throw new BallzPoseUnsupported('nested draw');
+   return active.stack=allocateNativeAutomaticBytes(size);
+  };
+  Object.defineProperty(world,'global665620',{
+   get(){return active.last;},
+   set(count){active.high=Math.max(active.high,count);active.last=count;},
+  });
+ }
  let storage=null;
  function presentation(){
   if(storage)return storage;
@@ -128,11 +279,16 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
     sharedBits=scratch.last?.deref();
     if(!sharedBits||sharedBits.raw.length!==item.length){
      const memory=createNativeRuntimeMemory({allocateBytes:size=>new Uint8Array(size)});
-     const raw=memory.registerStaticStorage(new Uint8Array(item.length));
-     sharedBits={raw,memory,kind:'bits',clean:false};
+     const {raw,check}=drawBitmap(item.length,gameplay&&scratch.module);
+     memory.registerStaticStorage(raw);
+     sharedBits={raw,check,memory,kind:'bits',clean:false};
      scratch.last=new WeakRef(sharedBits);
     }
     nodes.set(item.id,sharedBits);continue;
+   }
+   if(gameplay&&item.kind==='block'&&item.bytes instanceof Uint8Array&&item.bytes.buffer instanceof ArrayBuffer&&
+      item.bytes.length===item.length&&item.bytes.buffer.byteLength===item.length){
+    nodes.set(item.id,{raw:heap.registerStaticStorage(item.bytes),kind:item.kind,clean:true});continue;
    }
    const raw=item.kind==='loose'?new Uint8Array(item.length):heap.registerStaticStorage(new Uint8Array(item.length));
    if(item.bytes)raw.set(item.bytes);
@@ -161,7 +317,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
   const {layout,buffer}=job;
   // The drawer owns the packet through its last phase. Reuse its source
   // views while restoring the current bytes on every draw.
-  let ranges;
+  let ranges=active?.ranges;
   if(ownedJob&&(job.phases?.length>1||(job.verify&&job.phases?.length))&&
      buffer instanceof ArrayBuffer&&!buffer.resizable){
    ranges=packetViews.get(job);
@@ -179,6 +335,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
   return ranges;
  }
  function applyGlobal(name,value){
+  if(gameplay&&(!GLOBAL.test(name)||name==='global665620'))throw new BallzPoseUnsupported('global');
   const now=value&&typeof value==='object'?(value.node===undefined?value.value:nodes.get(value.node)?.kind==='loose'?node(value.node).raw:reference(value)):value;
   if(!Object.hasOwn(world,name)||world[name]!==now)Object.defineProperty(world,name,{value:now,writable:true,configurable:true,enumerable:false});
  }
@@ -264,7 +421,18 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
   const ballz=reference(job.ballz),m=mapping(job,ranges),target=presentation();
   const a=t<1?job.a:job.b,b=job.b,current=ballzPoseRect(b.bounds);
   let area;
-  if(ownedJob&&t===1){
+  if(gameplay){
+   // Only an ordinary screen DIB. A texture surface can consult its own
+   // backing instead of the destination named by the game.
+   if(!m.bits||m.data.getUint32(0,true)!==0x5aa34c||m.data.getInt32(0x14,true)!==m.info.width||
+      m.data.getInt32(0x18,true)!==m.info.height||m.data.getInt32(0x1c,true)!==m.info.stride||
+      heap.readPointer(m.destination,0x94)!==m.bits.raw)throw new BallzPoseUnsupported('surface');
+   area=clip(m,current.left-MARGIN,current.top-MARGIN,current.right+MARGIN,current.bottom+MARGIN);
+   if(!area||!Number.isInteger(area.left)||!Number.isInteger(area.top)||
+      !Number.isInteger(area.width)||!Number.isInteger(area.height)||
+      area.left+m.ox<=0||area.left+m.ox+area.width>=m.info.width||
+      BALLZ_DRAW_HEADER_BYTES+area.width*area.height*4>active.slot.byteLength)throw new BallzPoseUnsupported('capture area');
+  }else if(ownedJob&&t===1){
    area=clip(m,current.left,current.top,current.right,current.bottom);
   }else{
    const previous=ballzPoseRect(a.bounds);
@@ -272,21 +440,26 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
   }
   if(!area)return null;
   frame=interpolateBallzPose(a,b,t,target,ownedJob);
+  // A model can reference a point past the captured records. In gameplay
+  // that read must reject the job instead of seeing zero-filled capacity.
+  if(gameplay)frame.field544=heap.bytes(target.points,0,b.points.length);
   const bounds={};for(const k of ['field0','field4','field8','fieldc'])bounds[k]=ballzPoseLerp(a.bounds[k],b.bounds[k],t);
   // Before the draw has asked for the destination's bits there is nothing to draw into: the draw runs until it does.
   // One helper graph belongs to this replica's private world. The helpers read
   // current globals/bytes on each draw; no game heap or job is captured here.
   drawing??=createNativeBallzDrawing(world);
   if(!m.bits){drawWithRecordedRandom(b.draws,ballz,m.destination,bounds,target.state);return null;}
-  const colour=background(m.bits,m.info,ownedJob);
+  const colour=gameplay?drawBackground(m.bits,m.info,world.global662cd8):background(m.bits,m.info,ownedJob);
   // The drawing area already intersects the bitmap. Cleanup spans full rows,
   // including the whisker margin and the rasterizer's neighbouring row.
   const first=Math.max(0,area.top+m.oy-MARGIN-1);
   const last=Math.min(m.info.height,area.top+m.oy+area.height+MARGIN+1);
   const raw=m.bits.raw,blue=colour&255,green=colour>>8&255,red=colour>>16&255;
   m.bits.clean=false;
+  if(gameplay){active.mapping=m;active.area=area;active.layers=[];}
   try{
    drawWithRecordedRandom(b.draws,ballz,m.destination,bounds,target.state);
+   if(gameplay)for(let i=active.layers.length-1;i>=0;i--)active.layers[i]=active.layers[i]();
    if(mode==='study')return;
    if(mode==='verify'){
     const {area:expected,under,native}=job.verify;
@@ -302,7 +475,10 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
     }
     return true;
    }
-   const pixels=new Uint8Array(area.width*area.height*3),mask=new Uint8Array(area.width*area.height);
+   const length=area.width*area.height;
+   const pixels=gameplay?new Uint8Array(active.slot,BALLZ_DRAW_HEADER_BYTES+length,length*3):new Uint8Array(length*3);
+   const mask=gameplay?new Uint8Array(active.slot,BALLZ_DRAW_HEADER_BYTES,length):new Uint8Array(length);
+   if(gameplay)mask.fill(0);
    const packed=ownedJob&&area.width>=16&&Number.isSafeInteger(area.width)&&Number.isSafeInteger(area.height)&&
     Object.getPrototypeOf(raw)===Uint8Array.prototype&&!Object.hasOwn(raw,'buffer')&&!Object.hasOwn(raw,'byteOffset')&&
     !Object.hasOwn(raw,'byteLength')&&raw.buffer instanceof ArrayBuffer&&!raw.buffer.resizable&&
@@ -328,6 +504,10 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
      if(b!==blue||g!==green||r!==red)mask[line+x]=1;
     }
    }
+   if(gameplay){
+    if(outstandingLocks||!clearDrawArea(m,area))throw new BallzPoseUnsupported('unbalanced locks or escaped drawing');
+    m.bits.clean=true;
+   }
    return {...area,pixels,mask};
   }finally{
    // The drawn rows and their margin go back to the background colour, whole rows and one more each way: whiskers
@@ -337,12 +517,14 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
     for(const block of blocks.values())block.locks=0;
     outstandingLocks=0;
    }
-   const {info}=m,bytes=info.width*3;
-   const line=m.bits.line??=backgroundLine(bytes,blue,green,red);
-   if(!ownedJob||!restoreBackgroundRows(raw,info,line,bytes,first,last)){
-    for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
+   if(!gameplay){
+    const {info}=m,bytes=info.width*3;
+    const line=m.bits.line??=backgroundLine(bytes,blue,green,red);
+    if(!ownedJob||!restoreBackgroundRows(raw,info,line,bytes,first,last)){
+     for(let y=first;y<last;y++)raw.set(line,(info.topDown?y:info.height-1-y)*info.stride);
+    }
+    m.bits.clean=true;
    }
-   m.bits.clean=true;
   }
  }
  // Whether the private bitmap holds only the background colour (checks).
@@ -352,6 +534,32 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch}={}){
    for(let y=0;y<height;y++)for(let i=y*stride,end=i+width*3;i<end;i+=3)if(raw[i]!==b||raw[i+1]!==g||raw[i+2]!==r)return false;
   }
   return true;
+ }
+ if(gameplay){
+  // Allocate the private projection outside the guarded native draw.
+  presentation();
+  return {learn,node,draw(job,slot,ranges){
+   const pose=job.b,globals=job.globals,scan=globals.global663488;
+   if(active||job.a!==pose||!Number.isInteger(pose.count)||pose.count<=0||pose.count>MAX_BALLS||
+      !(pose.frame instanceof Uint8Array)||pose.frame.length!==FRAME_BYTES||
+      !(pose.state instanceof Uint8Array)||pose.state.length!==STATE_BYTES||pose.state[0xe8]||
+      !(pose.points instanceof Uint8Array)||pose.points.length!==pose.count*POINT_BYTES||
+      pose.draws?.length||!scan||!Number.isInteger(globals.global66348c)||globals.global66348c<=0||
+      !Number.isInteger(globals.global663490)||globals.global663490<globals.global66348c)
+    throw new BallzPoseUnsupported('gameplay inputs');
+   const rows=node(scan.node).raw;
+   if(scan.offset!==0||scan.length!==rows.length||rows.length!==globals.global663490*8)
+    throw new BallzPoseUnsupported('scanline storage');
+   active={slot,ranges,stack:null,pen:false,locks:new Map(),high:0,last:null};
+   try{
+    const area=render(job,1,true);
+    const {high,last,locks,pen}=active;
+    if(!area||!pen||high<=0||high>globals.global66348c||last<0||
+       world.global663488!==rows||world.global66348c!==globals.global66348c||world.global663490!==globals.global663490)
+     throw new BallzPoseUnsupported('draw effects');
+    return {area,high,last,locks,layers:active.layers};
+   }finally{active=null;}
+  }};
  }
  return {learn,render,verify:job=>render(job,1,true,'verify'),study:job=>render(job,1,true,'study'),blank,stats:()=>({copies:nodes.size,names:named.size,bytes:[...nodes.values()].reduce((n,item)=>n+item.raw.length,0)})};
 }

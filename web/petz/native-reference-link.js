@@ -1,5 +1,5 @@
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews} from './native-actor-storage.js';
+import {createNativeHeapRecordViews,createNativeFixedLink} from './native-actor-storage.js';
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile/Capstone ranges (exclusive ends), SHA256:
@@ -226,13 +226,21 @@ export function nativeReferenceRow(raw, index) {
   const owner = heap.owner(raw), offset = heap.bytes(raw).byteOffset - owner.byteOffset + Math.imul(index, 16);
   let views = referenceRowViews.get(owner);
   if (!views) { views = createNativeHeapRecordViews(heap, owner); referenceRowViews.set(owner, views); }
-  for (const at of [0, 4, 8, 12]) views.pointers.add(offset + at);
-  const projected = views.record(offset, 16), reference = heap.resolvePointer(heap.token(projected));
-  if (reference instanceof Uint8Array && reference !== projected) for (const at of [0, 4, 8, 12]) {
-    const name = `field${at.toString(16)}`;
-    if (Object.getOwnPropertyDescriptor(reference, name)?.configurable !== false) Object.defineProperty(reference, name, {
-      configurable: true, enumerable: true, get: () => heap.readPointer(owner, offset + at), set: value => heap.writePointer(owner, offset + at, value),
-    });
+  const projected = createNativeFixedLink(views, offset), reference = heap.resolvePointer(heap.token(projected));
+  if (reference instanceof Uint8Array && reference !== projected) {
+    // Published vectors often return the allocation itself as the first
+    // link. Keep its accessors only while both halves are still installed.
+    const first = reference === owner && offset === 0 ? (views.firstLink ??= []) : null;
+    for (const at of [0, 4, 8, 12]) {
+      const name = `field${at.toString(16)}`, current = Object.getOwnPropertyDescriptor(reference, name);
+      if (current?.configurable === false) continue;
+      const saved = first?.[at >> 2];
+      if (saved && current?.enumerable && current.get === saved.get && current.set === saved.set) continue;
+      const access = saved ?? {configurable: true, enumerable: true,
+        get: () => heap.readPointer(owner, offset + at), set: value => heap.writePointer(owner, offset + at, value)};
+      Object.defineProperty(reference, name, access);
+      if (first) first[at >> 2] = access;
+    }
   }
   return reference;
 }

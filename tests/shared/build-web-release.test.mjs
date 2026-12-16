@@ -15,6 +15,7 @@ async function fixture(t){
  const files={'app.js':"import {value} from './shared.js'; export {value}; export const later=()=>import('./lazy.js');",'shared.js':'export const value=42;', 'lazy.js':'export const lazy=7;', 'browser-native-application-worker.js':"import {value} from './shared.js'; globalThis.workerValue=value;", 'browser-voice-recognizer-worker.js':'globalThis.voiceReady=true;', 'style.css':'body{color:black}', 'index.html':'<link rel="stylesheet" href="/petz/style.css"><script id="game-entry" type="module" src="/petz/app.js"></script>', 'vendor/fflate.js':'export const untouched=()=>42;', 'vendor/fflate.LICENSE':'fixture licence', 'native-wasm-kernels.wasm':'wasm fixture', 'native-wasm-kernels-scalar.wasm':'scalar fixture', 'browser-picture-keep-worker.js':"import {value} from './shared.js'; globalThis.pictureWorker=value;", 'browser-ballz-pose-worker.js':"import {value} from './shared.js'; globalThis.poseWorker=value;", 'vendor/jxl_dec.wasm':'decoder fixture', 'vendor/jxl_enc.wasm':'encoder fixture', 'vendor/jxl.LICENSE':'codec licence', 'vendor/jxl-third-party.LICENSE':'codec notices'};
  files['browser-file-archive-worker.js']="export const decoder=new URL('../vendor/libarchive.wasm',import.meta.url);";
  files['vendor/libarchive.wasm']='archive fixture';files['vendor/libarchive.LICENSE']='archive licence';
+ files['browser-ballz-draw-worker.js']="import {value} from './shared.js';globalThis.drawWorker=value;";
  files['browser-mod-archive-worker.js']="import {value} from './shared.js';globalThis.fixtureModWorker=value;";
  files['browser-rehome-network-worker.js']="import {value} from './shared.js';globalThis.fixtureRehomeWorker=value;";
  files['browser-voice-capture-worklet.js']="registerProcessor('fixture',class {});";
@@ -25,11 +26,12 @@ async function fixture(t){
 test('complete versioned graph is deterministic across output directories and binds exact emitted bytes',async t=>{
  const {root,web}=await fixture(t),a=path.join(root,'a'),b=path.join(root,'deeper','b');
  const first=await buildWebRelease({webRoot:web,outRoot:a}),second=await buildWebRelease({webRoot:web,outRoot:b});
- assert.equal(first.release,second.release);assert.equal(first.inputs,11);
+ assert.equal(first.release,second.release);assert.equal(first.inputs,12);
  const directory=path.join(a,'releases',first.release),bytes=await fs.readFile(path.join(directory,'manifest.json'));
  assert.equal(hash(bytes),first.release);
  const manifest=JSON.parse(bytes);assert.equal(manifest.entries.worker,'browser-native-application-worker.js');
  assert.ok(manifest.files.some(file=>file.path==='browser-rehome-network-worker.js'));
+ assert.ok(manifest.files.some(file=>file.path==='browser-ballz-draw-worker.js'));
  assert.match(await fs.readFile(path.join(directory,'browser-file-archive-worker.js'),'utf8'),/\.\/libarchive\.wasm/);
  for(const name of ['libarchive.wasm','libarchive.LICENSE'])assert.ok(manifest.files.some(file=>file.path===name));
  assert.deepEqual(await fs.readFile(path.join(directory,'fflate.js')),await fs.readFile(path.join(web,'vendor','fflate.js')));

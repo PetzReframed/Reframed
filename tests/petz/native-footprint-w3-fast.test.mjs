@@ -88,6 +88,35 @@ function notifyRun(D, seed) {
   return JSON.stringify({ result, log, next: heap.token({}), diagnostics: heap.diagnostics() });
 }
 
+test('notification rereads the actor table, source slot and registry between callbacks', () => {
+  function run(D) {
+    const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+    const actor = address => ({ execution: { field0: { address } } });
+    const initial = actor(1), mouse = actor(2), pet = actor(3), weather = actor(4);
+    const log = [];
+    const world = {
+      ...heap.hostServices, global66a85c: [weather, initial], global66a860: 2,
+      nativeWeatherDormancy: { particle: child => child === weather, unavailableByte() { log.push('weather'); return 0; } },
+      invokeNativeSceneCandidateActorVirtual(child, table, slot) {
+        log.push([table.address, slot]);
+        if (child === initial && slot === 0x68) child.execution.field0 = { address: 5 };
+        if (child === initial && slot === 0x1c) world.global66a85c = [weather, mouse];
+        return slot === 0x68 ? 0 : 1;
+      },
+      invokeNativeAlpoDestructionVirtual(child, table, slot) {
+        log.push([table.address, slot]);
+        if (child === mouse) { world.global66a85c = [pet]; world.global66a860 = 1; }
+      },
+    };
+    D.createNativeAlpoDestruction(world).notify(11, initial, null, null);
+    assert.equal(heap.diagnostics().allocatedBytes, 0);
+    return log;
+  }
+  const expected = ['weather', [1, 0x68], [5, 0x1c], [2, 0x460], [3, 0x68], [3, 0x10], [3, 0x790]];
+  assert.deepEqual(run(OLD_DESTRUCTION), expected);
+  assert.deepEqual(run(NEW_DESTRUCTION), expected);
+});
+
 test('event notification reads its snapshot slots as the former pointerWords path', () => {
   for (let seed = 1; seed <= 1500; seed++) assert.equal(notifyRun(NEW_DESTRUCTION, seed), notifyRun(OLD_DESTRUCTION, seed), `seed ${seed}`);
 });

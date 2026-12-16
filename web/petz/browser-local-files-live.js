@@ -1,5 +1,17 @@
 import {nativePigsBunniesValue,nativePigsBunniesRoster} from './native-pigs-bunnies.js';
 
+// A visitor has a saved identity before it has a file in Adopted Petz.
+// Never change a resident pet or replace a choice already made for this identity.
+export function applyRehomingAppearance({key,palette,sound},files,hex,roster){
+ if(typeof key!=='string'||!/^[0-9a-f]{32}$/.test(key)||/^0+$/.test(key))throw TypeError('Invalid visitor identity.');
+ if(roster.some(row=>row.hexPetKey===key))return;
+ const visitor=[{file:key,hexPetKey:key}],appearance=hex.petSnapshot(visitor),sounds=files.petSounds(false);
+ if(palette&&!appearance.palettes.includes(palette)||sound&&!sounds.folders.includes(sound))throw Error('Missing visitor resources.');
+ const {options}=appearance.pets[0];
+ if(palette&&!Object.hasOwn(options,'defaultPalette'))hex.petApply(visitor,key,{...options,defaultPalette:palette},key);
+ if(sound&&!Object.hasOwn(sounds.pets,key))files.setPetSounds({pets:{...sounds.pets,[key]:sound},breeds:sounds.breeds});
+}
+
 export async function updateLocalBreed(folder,name,file,{world,fs,registry,breeds,breedSource,customBreeds,breedProvider,routing,breedPlatform}){
  const {detachNativeBreedModule}=await import('./native-texture-resources.js');
  const {createNativeCatalogDirectoryRefresh}=await import('./native-catalog-directory-refresh.js');

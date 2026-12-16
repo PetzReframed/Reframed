@@ -1,4 +1,4 @@
-import { nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
+import { nativeRawFrameOffsetReader, nativeRawFrameStorageData } from "./native-raw-frame-storage.js";
 // Original Petz 5.exe SHA256:
 // 908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab.
 // Read-only PeFile + Capstone verified [entry,end), including RET:
@@ -196,7 +196,7 @@ export function createNativeRawBodyLegs(actor, world) {
       negative = -integer(amount, "body amount") | 0;
     }
     for (let index = start; count > 0; index++, count--) {
-      const offset = integer(item(header.fieldc66, index, "fieldc66"), "unsigned frame offset", 0, 0xffffffff);
+      const offset = integer(nativeRawFrameOffsetReader(header, item)(index), "unsigned frame offset", 0, 0xffffffff);
       const frame = call("getRawFramePointer", locked, offset);
       if (body) {
         const vector = difference(frame, rules.from, rules.to);

@@ -47,7 +47,17 @@ export function createNativePetSocialObjects(world){
   // tables, are tested first without changing the disjunction; weather
   // particles (hundreds outdoors) third, as scene membership's test does.
   const known=nativeFamilyRoomToyKind(table)||isNativeBreedVtable(table)||nativeWeatherParticleKind(table)||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_MOUSE_SPRITE_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||isNativeCaseTable(table)||([0x5b7e28,0x5b88c0,0x5b92d8,0x5b5510,0x5b7648,0x5bbe20,0x5b64c8,0x5b9e98].includes(table?.address)||isNativeUtilitySpriteSubclass(table))||table===NATIVE_DOOR_TABLES.root||isNativeAdoptionSpriteTable(table)||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||nativeWeatherSpriteKind(table)||nativeEditorOutlineKind(table); //Editor.env outlines import 4883/4111 too
-  if(known){const s=actor.execution??actor;if(slot===0x68)return s.flag1c8;if(slot===0x18c)return s[adjectiveField(args[0])];}
+  if(known){
+   const s=actor.execution??actor;
+   if(slot===0x68)return s.flag1c8;
+   // The compound toy filter uses these three adjectives on every scene walk.
+   if(slot===0x18c)switch(args[0]){
+    case 0:return s.field3ac4;
+    case 2:return s.field3acc;
+    case 8:return s.field3ae4;
+    default:return s[adjectiveField(args[0])];
+   }
+  }
   return call('invokeUnknownNativePetCandidateActorVirtual',actor,table,slot,...args);
  }
  // 4ca170 as predicates.invoke(r,table,0xc,actor) runs it through local

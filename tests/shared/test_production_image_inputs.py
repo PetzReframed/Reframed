@@ -864,6 +864,7 @@ class ImageInputsTests(unittest.TestCase):
                      'browser-mod-archive-worker.js': 'export const modWorker=true;',
                      'browser-rehome-network-worker.js': 'export const rehomeWorker=true;',
                      'browser-ballz-pose-worker.js': "import {value} from './shared.js';globalThis.poseWorker=value;",
+                     'browser-ballz-draw-worker.js': "import {value} from './shared.js';globalThis.drawWorker=value;",
                      'vendor/jxl.LICENSE': 'codec licence', 'vendor/jxl-third-party.LICENSE': 'codec notices',
                      # Oddballz, compiled into the same release (its page beside index.html as oddballz.html).
                      'oddballz/app.js': "import {value} from '../shared.js';export const made=()=>new Worker(new URL('./background-ticker-worker.js',import.meta.url));export {value};",

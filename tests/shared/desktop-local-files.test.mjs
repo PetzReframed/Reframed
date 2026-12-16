@@ -16,6 +16,7 @@ test('desktop Local Files reads external edits, and uses ordinary file bytes for
    const archive=new Uint8Array(await options.body.arrayBuffer()),length=new DataView(archive.buffer).getUint32(0);
    const [row]=JSON.parse(new TextDecoder().decode(archive.slice(4,4+length))),data=archive.slice(4+length);
    assert.deepEqual([row.folder,row.name,row.id,row.size,row.createdMs],['songs','First.wav',await localFileDigest(data),data.length,1000]);
+   if(files.has(row.name)&&options.headers['If-None-Match']==='*')return new Response(null,{status:409});
    await save(row.name,data);return Response.json({imported:1,kept:0,duplicates:0,total:1});
   }
   const name=decodeURIComponent(url.split('/').at(-1)),old=files.get(name);
@@ -39,6 +40,7 @@ test('desktop Local Files reads external edits, and uses ordinary file bytes for
  await store.remove(row.key);
  assert.deepEqual(await store.list(),[]);
  assert.equal((await store.restoreFiles([edited])).imported,1);
+ await assert.rejects(store.restoreFiles([edited],{exclusive:true}),{code:'exists'});
  assert.deepEqual((await store.read(row.key)).bytes,edited.bytes);
  assert.equal(store.path,'resources/oddballz');
 });

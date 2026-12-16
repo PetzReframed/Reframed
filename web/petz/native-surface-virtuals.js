@@ -1,4 +1,4 @@
-import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 import { nativeRuntimeMemoryFor } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { createNativeSurfaceFill } from './native-surface-fill.js';

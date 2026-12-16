@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
-import {createNativeReferenceLink,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeReferenceLink,nativeReferenceRow,NATIVE_REFERENCE_LINK_BASE_VTABLE,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
 import {createNativeSocialCandidateQuery} from '../../web/petz/native-social-candidate-query.js';
 
 function fixture(){
@@ -21,6 +21,25 @@ test('borrowed scene snapshot becomes owning reference rows with balanced tempor
  assert.equal(f.query(0),2);assert.equal(f.output.field8,2);assert.deepEqual(f.refs().map(r=>r.fieldc),[a,b]);
  for(const [index,target]of [a,b].entries()){assert.equal(f.ring(target).length,1);assert.equal(f.ring(target)[0],f.refs()[index]);assert.equal(f.refs()[index].field0,NATIVE_SPRITE_REFERENCE_LINK_VTABLE);}
  assert.deepEqual(f.heap.stackDiagnostics(),{frames:0,bytes:0});assert.equal(f.heap.diagnostics().heapAllocations,2);
+});
+test('a published first row repairs replaced accessors and tracks the live pointer slots',()=>{
+ const f=fixture(),first=f.actor(),second=f.actor();
+ f.scene.field110=[first,second];f.scene.field114=2;
+ f.query(0);
+ const raw=f.output.field0,row=nativeReferenceRow(raw,0);
+ assert.equal(row,raw);
+ Object.defineProperty(row,'fieldc',{configurable:true,get:()=>second});
+ delete row.field8;
+ assert.equal(nativeReferenceRow(raw,0).fieldc,first);
+ assert.equal(row.field8,first.head);
+ const next=nativeReferenceRow(raw,1);
+ assert.equal(next.fieldc,second);
+ const {readPointer,writePointer}=f.heap,events=[];
+ f.heap.readPointer=(value,offset)=>{events.push(['read',offset]);return readPointer(value,offset);};
+ f.heap.writePointer=(value,offset,pointer)=>{events.push(['write',offset]);return writePointer(value,offset,pointer);};
+ row.fieldc=row.fieldc;
+ next.fieldc=next.fieldc;
+ assert.deepEqual(events,[['read',12],['write',12],['read',28],['write',28]]);
 });
 test('growth moves existing references before retiring their old storage; flags16 retires rows without losing capacity',()=>{
  const f=fixture(),a=f.actor('a'),b=f.actor('b');f.scene.field110=[a];f.scene.field114=1;f.query(0);const old=f.output.field0;

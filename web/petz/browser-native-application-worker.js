@@ -23,6 +23,9 @@ const post=(message,transfer=[])=>self.postMessage(message,transfer);
 // The pose drawing worker: the page starts it when asked and sends the port of the channel to it
 // (browser-native-application-host.js). Its own report of an exception while drawing goes to the page (recovered).
 const poseLink=createBrowserBallzPoseLink({request:()=>post({k:'poseWorker'}),onRecoveredError:recovered});
+function spawnBallzDrawWorker(){
+ return new Worker(new URL('./browser-ballz-draw-worker.js',import.meta.url),{type:'module'});
+}
 // A refusal of Cheat Options keeps the record of its sentence (said, browser-cheat-options.js), so that the page says it
 // in its own words.
 const failure=error=>({m:String(error?.message??error),n:error?.name??'Error',s:String(error?.stack??''),...(Number.isInteger(error?.nativeCode)?{nativeCode:error.nativeCode}:{}),...(error?.said?{said:JSON.parse(JSON.stringify(error.said))}:{})});
@@ -95,7 +98,9 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([importNativeApplication(),loading,openBrowserNativePetStorage(),import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- return createBrowserNativeApplication({saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
+  ?spawnBallzDrawWorker:null;
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
@@ -187,6 +192,7 @@ const commands={
  localFilesPetSounds:()=>application.localFiles.petSounds(),
  localFilesPreviewSound:(id,name)=>application.localFiles.previewSound(id,name),
  localFilesSetPetSounds:value=>application.localFiles.setPetSounds(value),
+ localFilesRehomeAppearance:value=>application.localFiles.rehomeAppearance(value),
  localFilesItemPalette:(folder,file,name,added)=>application.localFiles.itemPalette(folder,file,name,added),
  localFilesHexApply:(name,value,key)=>application.localFiles.hexApply(name,value,key),
  pictureGalleryFrames:()=>application.pictureGallery.frames(),

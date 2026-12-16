@@ -267,19 +267,23 @@ export function createNativeWorldUpdate(shell, world) {
   function* updateWorldTask() {
     const value = manager();
     const antWait=world.nativeBackyardAnts?.sceneGate(currentScene(value));if(antWait)yield antWait;
-    if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
-    else call("collectWorldSpriteOrdinals", value);
-    for (const slot of [0, 4, 8]) yield* dispatchSceneTask(currentScene(value), slot);
-    world.nativeBackyardAnts?.update(currentScene(value));
-    world.nativeSandstorm?.update(currentScene(value));
-    world.nativeSceneOptions?.refresh(currentScene(value)); // port addition: the Scene menu's rows follow the room
-    if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
-    else call("updateWorldSceneCollisions", currentScene(value), 0);
-    if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);
-    else call("collectWorldFrameOutput", nativeWorldFrameOutputVector(value), 0x10);
-    const output = nativeWorldFrameOutputVector(value);
-    if (world.publishWorldFrameOutput === undefined) createNativeWorldFramePublication(world).hostServices.publishWorldFrameOutput(output);
-    else call("publishWorldFrameOutput", output);
+    const draws = world.nativeBallzDraws;
+    draws?.begin();
+    try {
+      if (world.collectWorldSpriteOrdinals === undefined) createNativeSceneMembership(world).collectOrdinals(value);
+      else call("collectWorldSpriteOrdinals", value);
+      for (const slot of [0, 4, 8]) yield* dispatchSceneTask(currentScene(value), slot);
+      world.nativeBackyardAnts?.update(currentScene(value));
+      world.nativeSandstorm?.update(currentScene(value));
+      world.nativeSceneOptions?.refresh(currentScene(value)); // port addition: the Scene menu's rows follow the room
+      if (world.updateWorldSceneCollisions === undefined) createNativeWorldSceneOrder(world).sort(currentScene(value), 0);
+      else call("updateWorldSceneCollisions", currentScene(value), 0);
+      if (world.collectWorldFrameOutput === undefined) createNativeWorldFrameOutput(world).collect(nativeWorldFrameOutputVector(value), 0x10);
+      else call("collectWorldFrameOutput", nativeWorldFrameOutputVector(value), 0x10);
+      const output = nativeWorldFrameOutputVector(value);
+      if (world.publishWorldFrameOutput === undefined) createNativeWorldFramePublication(world).hostServices.publishWorldFrameOutput(output);
+      else call("publishWorldFrameOutput", output);
+    } finally { draws?.end(); }
     // Port addition (browser-touch-long-press.js): the sprite that had the pointer this update, before it is let go.
     if (world.nativePointerClaimed !== undefined) world.nativePointerClaimed(resource(world, "global66a098"));
     if (resource(world, "global66a098") !== null) {

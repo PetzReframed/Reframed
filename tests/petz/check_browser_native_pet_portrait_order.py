@@ -42,7 +42,7 @@ def main():
  # Each pet is built alone; its name and file come from the build.
  built=[build_pets(out/'pets',role)[0] for role in args.roles];args.pets=out/'pets';args.names=[row['name'] for row in built]
  paths=[args.pets/(n+'.pet') for n in args.names]
- sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-storage.js','native-ballz-draw-order.js']]
+ sources=[ROOT/'web'/('shared' if (ROOT/'web'/'shared'/n).is_file() else 'petz')/n for n in ['native-pet-picture.js','native-ballz-drawing.js','native-ballz-drawing-core.js','native-ballz-storage.js','native-ballz-draw-order.js']]
  pin=lambda files:{str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in files}
  before=pin(paths+sources);result={'runtime':args.runtime,'pinsBefore':before};session=None
  base=handler_for(load_project_assets(),runtime_config={'hidden':[],'disabled':[],'skipPregame':False,'pigsBunnies':True})

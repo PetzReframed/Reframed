@@ -178,6 +178,11 @@ jobs:
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
+      - name: Check custom breeds in Rehome installs and pictures
+        run: |
+          test -s "$READY_WORK/built-assets/native-application/manifest.json"
+          PETZ_ASSETS_DIR="$READY_WORK/built-assets" node --test --test-concurrency=1 \
+            tests/petz/browser-rehoming-install.test.mjs tests/petz/pet-picture-attachments.test.mjs
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"

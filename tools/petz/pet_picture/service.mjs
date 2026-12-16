@@ -7,8 +7,8 @@
 //   version 1), written last and atomically (a temporary name in the same folder, then a rename), so that a folder
 //   with set.json is complete. report.json beside them says how the set was made (set.mjs setReport); the bot does not
 //   read it.
-// - PICTURES_DIR/<id>.failed when the renderer gave up on the pet: {version: 1, reason, source, bundle}, the reason one
-//   of FAILURES and no text of a player's. The bot then posts the pet's own small picture.
+// - PICTURES_DIR/<id>.failed holds a failure code, source and bundle identity, and retry markers when applicable.
+//   It contains no player text. The bot then posts the pet's own small picture.
 // - PICTURES_DIR/.heartbeat, written at the start of every pass and every HEARTBEAT_SECONDS while the service runs,
 //   whatever it does (a child drawing, the wait between passes): the time in milliseconds, its modification time the
 //   last sign of life. The bot takes one older than two minutes for a stopped renderer.
@@ -48,6 +48,8 @@ export const SERVICE = Object.freeze({ interval: 30, timeout: 60, heap: 768, que
 // What the bot's user may do with the folder's entries: read a file, read and enter a folder.
 const FILE_MODE = 0o644, FOLDER_MODE = 0o755;
 const MAX_OUTPUT = 1024 * 1024;
+// Earlier drawings failed on inherited outline colour -1. Retry those failure records once.
+const DRAW_VERSION = 2;
 // A child's environment: PATH and, on Windows, SystemRoot (which Windows' network layer needs), none of the service's
 // own settings.
 const childEnvironment = () => ({ PATH: process.env.PATH ?? '', ...(process.env.SystemRoot ? { SystemRoot: process.env.SystemRoot } : {}) });
@@ -119,6 +121,7 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
  async function fail(pet, reason, manifest) {
   await rm(join(picturesDir, pet.id), { recursive: true, force: true });
   await writeAtomic(join(picturesDir, `${pet.id}.failed`), JSON.stringify({ version: 1, reason,
+   ...(reason === 'draw-failed' ? { drawVersion: DRAW_VERSION } : {}),
    source: { size: pet.size, mtimeMs: pet.mtimeMs }, bundle: manifest?.id ?? null, ...(pet.single ? { single: true } : {}) }) + '\n');
   log({ event: 'failed', id: pet.id, reason });
  }
@@ -185,6 +188,7 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
    if (await complete(pet.id)) continue;
    const last = await failure(pet.id);
    const changed = !last || last.source?.size !== pet.size || last.source?.mtimeMs !== pet.mtimeMs ||
+    (last.reason === 'draw-failed' && (last.drawVersion ?? 1) < DRAW_VERSION) ||
     (last.reason === 'bundle-format' && manifest.id !== null && last.bundle !== manifest.id);
    if (changed) chosen.push(pet);
    else if (size > 1 && !last.single && (last.reason === 'timeout' || last.reason === 'memory')) {
@@ -226,7 +230,7 @@ export function createService({ rehomingDir, picturesDir, cacheDir = join(pictur
   await mkdir(staging);
   await chmod(staging, FOLDER_MODE);
   const limits = pet.single ? { ...sets, size: 1 } : sets;
-  const result = await runChild({ pet: pet.path, out: staging, bundle: bundle.url ? { url: bundle.url, cacheDir } : { dir: bundle.dir },
+  const result = await runChild({ pet: pet.path, filesDir: join(rehomingDir, 'files', pet.id), out: staging, bundle: bundle.url ? { url: bundle.url, cacheDir } : { dir: bundle.dir },
    cacheDir, ...limits, seed });
   if (result.ok && contractValid(result.set, limits)) {
    const listed = [result.set.still, ...result.set.animations];

@@ -57,3 +57,31 @@ test('Aim at rest matches the full update including its velocity words, old outp
   assert.equal(nativeFudgerAtTarget(f, 0), false);
   assert.throws(() => step.internalUpdate(0x1e0, 0), /observed divisor/);
 });
+
+test('settled Aim rechecks changed bounds and promoted output slots after warmup', () => {
+  const memory = createNativeRuntimeMemory({ allocateBytes: size => new Uint8Array(size) });
+  const actor = createNativeActorStorage(memory, memory.hostServices.allocateNativePetConstruction(0x4be4), 'pet');
+  const f = actor.fudgers['0x1e0'], step = createNativeFudgerStep(actor, {});
+  Object.assign(f, { field0: 1, field8: 2, field10: 0, field14: -128, field18: 128, field20: 17,
+    field28: 0, field2c: 0, field38: 0, field3c: 0, field58: 0, field5c: 0, field6c: 0 });
+  assert.equal(step.internalUpdate(0x1e0, -0), 0);
+  assert.equal(f.field1c, 17);
+  f.field10 = 257;
+  assert.equal(step.internalUpdate(0x1e0, 257), 1);
+  f.field14 = 12;
+  f.field18 = -11;
+  assert.equal(nativeFudgerAtTarget(f, 257), true);
+  assert.equal(step.internalUpdate(0x1e0, 257), -11);
+  assert.equal(f.field1c, 1);
+
+  const seen = [];
+  Object.defineProperty(f, 'field18', { configurable: true, get() { seen.push(f.field20); return -11; } });
+  assert.equal(nativeFudgerAtTarget(f, 257), false);
+  assert.equal(step.internalUpdate(0x1e0, 257), -11);
+  assert.deepEqual(seen, [12, 12]);
+  delete f.field18;
+  assert.equal(nativeFudgerAtTarget(f, 257), true);
+  f.field20 = {};
+  assert.equal(nativeFudgerAtTarget(f, 257), false);
+  assert.throws(() => step.internalUpdate(0x1e0, 257), /field20/);
+});

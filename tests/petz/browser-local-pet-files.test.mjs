@@ -99,18 +99,23 @@ test('Local Files and breed dependency scans accept native multiline Profile com
  assert.throws(()=>readSavedPetBreedPaths(embeddedNul),/comment has control characters/);
 });
 
-test('Local Files accepts a saved custom breed using the original filename case',()=>{
+test('Local Files and Rehome accept the same breed path with Windows case differences',()=>{
  const role=TEST_PETS.maleCat,filename=role.name+'.pet',breed='Archive Shorthair';
  const definitionPath='\\RESOURCE\\catz\\archive shorthair.CAT',dib=picture();
  const data=authoredCurrentSave(role,{breed,definitionPath,flags:1,thumbnail:cat(i32(dib.length),dib)}),before=data.slice();
  assert.deepEqual(identifyLocalPetFile(filename,data),{version:'petz5',name:filename,pet:{name:role.name,breed,kind:'cat'}});
  assert.deepEqual([...readSavedPetBreedPaths(data)],['c:\\petz\\resource\\catz\\archive shorthair.cat']);
+ for(const ownPet of [false,true]){
+  assert.deepEqual(readRehomingPet(data,{ownPet,breeds:new Set([breed.toLowerCase()])}),{name:role.name,breed,species:'cat'});
+  assert.throws(()=>readRehomingPet(data,{ownPet,breeds:new Set()}),/Unknown breed/);
+ }
  assert.deepEqual(data,before);
- for(const ownPet of [false,true])assert.throws(()=>readRehomingPet(data,{ownPet}),/Unexpected breed path/);
 
  for(const path of ['\\Other\\Catz\\Archive Shorthair.CAT','\\Resource\\Dogz\\Archive Shorthair.DOG',
   '\\Resource\\Catz\\another breed.CAT','\\Resource\\Catz\\Archive Shorthair.DOG']){
-  refusedAs(()=>identifyLocalPetFile(filename,buildPet({breed,path})),/Unexpected breed path/,'petz5');
+  const invalid=buildPet({breed,path});
+  refusedAs(()=>identifyLocalPetFile(filename,invalid),/Unexpected breed path/,'petz5');
+  for(const ownPet of [false,true])assert.throws(()=>readRehomingPet(invalid,{ownPet}),/Unexpected breed path/);
  }
 });
 

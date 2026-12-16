@@ -72,3 +72,20 @@ test('reserve clears the captured allocation then reloads count and destination 
  assert.deepEqual(events.slice(0,4),['allocate','publish','count','free']);
  assert.equal(heap.readPointer(redirect,0),target);
 });
+
+test('reserve calls a replacement slot writer for every clear and every copied slot',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),allocate=heap.hostServices.allocateNativePetConstruction;
+ const old=allocate(64),events=[];
+ const api=createNativeSceneMembership({
+  allocateNativePetConstruction(n){
+   const raw=allocate(n),slots=nativeRuntimePointerSlots(raw),write=slots.write;
+   slots.write=(at,pointer)=>{events.push([at,pointer]);write(at,pointer);};
+   return raw;
+  },
+  freeNativePetConstruction:heap.hostServices.freeNativePetConstruction,
+ });
+ const vector={field0:old,field4:16,field8:16};
+ api.enumerateFlat({field114:1,flag109:0,field110:[null]},vector,()=>false);
+ const offsets=Array.from({length:16},(_,i)=>i*4);
+ assert.deepEqual(events,[...offsets.map(at=>[at,0]),...offsets.map(at=>[at,null])]);
+});

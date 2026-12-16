@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {allocateNativeAutomaticBytes,createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 import {NATIVE_FOOTPRINT_TABLES} from '../../web/petz/native-footprint.js';
 import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
@@ -16,7 +16,7 @@ const absolute = source.replace(/(from\s*['"])(\.[^'"]+)(['"])/g,
 const before = await import('data:text/javascript;base64,' + Buffer.from(absolute).toString('base64'));
 
 function fixture(total, split, heapActors) {
-  const heap = createNativeRuntimeMemory({allocateBytes:n => new Uint8Array(n)});
+  const heap = createNativeRuntimeMemory({allocateBytes:allocateNativeAutomaticBytes});
   const world = {...heap.hostServices}, allocate = world.allocateNativePetConstruction;
   const versions = [before.createNativeSceneMembership(world), createNativeSceneMembership(world)];
   function actor() {

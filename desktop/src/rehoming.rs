@@ -10,8 +10,8 @@ use std::{sync::{Arc, OnceLock, RwLock}, time::Duration};
 
 const SITE: &str = "https://reframed.petzonline.party";
 const PREFIX: &str = "/api/rehoming/";
-// Production permits at most a 1 MiB pet, base64 encoded, plus its portrait mask.
-const MAX_OFFER: usize = 4 * (1024 * 1024 + 2) / 3 + 1440 + 256;
+// Up to 32 MiB of custom files and a 1 MiB pet, base64 encoded with a manifest.
+const MAX_OFFER: usize = 45 * 1024 * 1024;
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 static CLIENT: OnceLock<Result<reqwest::Client, reqwest::Error>> = OnceLock::new();
 const SELECTION: &str = "x-reframed-rehome-origin";
@@ -108,7 +108,8 @@ async fn read_body(body: Body, limit: usize) -> Result<axum::body::Bytes, Respon
 
 async fn forward(State(settings): State<Settings>, request: Request) -> Response {
     let limit = body_limit(request.method(), request.uri().path());
-    relay(&settings, request, limit, SELECTION, MAX_RESPONSE).await
+    let response_limit = if request.uri().path().ends_with("/claim") { MAX_OFFER } else { MAX_RESPONSE };
+    relay(&settings, request, limit, SELECTION, response_limit).await
 }
 
 // One request of the game page to the selected origin, with the same rules for Rehome and the reports: limit is the
@@ -137,6 +138,9 @@ pub(crate) async fn relay(settings: &Settings, request: Request, limit: Option<u
         .connect_timeout(Duration::from_secs(5)).timeout(Duration::from_secs(20)).build());
     let Ok(client) = client else { return failure(StatusCode::SERVICE_UNAVAILABLE, "network"); };
     let mut upstream = client.request(method.clone(), format!("{selected}{path}")).header(header::ACCEPT, "application/json");
+    if max_response == MAX_OFFER || (limit == MAX_OFFER && body.len() > 1024 * 1024) {
+        upstream = upstream.timeout(Duration::from_secs(75));
+    }
     if method == Method::POST {
         upstream = upstream.header(header::ORIGIN, selected.as_str()).header(header::CONTENT_TYPE, "application/json").body(body);
     }

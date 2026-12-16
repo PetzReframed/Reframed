@@ -135,6 +135,25 @@ test('the rooms are Go To\'s scenes without the current one, and follow the depl
  const none=fixture({policy:createUiAvailability({hidden:['goto']})}),vase=none.vase(1);assert.equal(none.send.offer(none.token(vase)),null,'no room to offer: no list');
 });
 
+test('Vase offers and sends follow live Petz 4 and Petz 5 room changes',()=>{
+ const f=fixture({custom:['Meadow.env']}),token=f.token(f.vase(1));
+ for(const [name,flags] of [['Salon',1],['AsianTemple',0x41]]){
+  f.areas.set(name,{name,hidden:0});
+  f.world.global66a578.push({field102:ansi(name),field314:flags});
+  f.world.global66a57c++;
+ }
+ const names=()=>f.send.offer(token).rooms.map(r=>r.name);
+ const classic=names(),exclusive=['AsianTemple','Salon','Fantasy Castle','Haunted Mansion'];
+ for(const name of exclusive)assert.ok(classic.includes(name));
+ f.world.restoredRoomSet={};
+ assert.deepEqual(names(),['Back Yard','Kitchen','Arabia','Snow Scene','Meadow']);
+ for(const name of exclusive)assert.deepEqual(f.send.send(token,name),{sent:false,reason:'room'});
+ assert.equal(f.moves.length,0);
+ f.world.restoredRoomSet=null;
+ assert.deepEqual(names(),classic);
+ assert.equal(f.send.send(token,'Fantasy Castle').sent,true);
+});
+
 test('sending sets the draw point in the room\'s fill rectangle, lets the flowers follow, then transfers the Vase',()=>{
  const f=fixture({random:()=>0.5}),filled=f.vase(2),token=f.token(filled),before=f.children(filled).map(f.rect),drawn=f.draws.count;
  assert.deepEqual(f.send.send(token,'Nowhere'),{sent:false,reason:'room'});assert.deepEqual(f.send.send(token,'Family Room'),{sent:false,reason:'room'},'the current room is not a destination');

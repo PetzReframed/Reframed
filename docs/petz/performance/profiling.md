@@ -442,7 +442,6 @@ Each of these is exact to remove and too small to show in a whole update; the si
   already allocates only two closures. In the browser profiles named in
   [what a request update costs](update-cost-longest-updates.md#what-a-request-update-costs), `createNative…` self
   time inside enumeration is 3% in the 50-pet session and five single samples in a one-pet session.
-- `51c910` projects every request row twice (a record-view set and three records each) to read one DWORD.
 - `nativeGoalRequestRow` builds a record-view set, three records and two embedded properties on every call.
 - The link head service builds its field name (`field` plus a hexadecimal offset) for every link.
 - `52fe20` makes a byte view and two DataViews for every remembered row.
@@ -1832,6 +1831,19 @@ reverse order. At the sampled call rate the difference amounts to
 roughly 0.03–0.04 ms per update. That estimate excludes the rest of
 the game and cannot establish a change in TPS.
 
+For a settled Aim channel the step now applies both output limits
+before the final store. Once the field names exist on the shared record
+prototype the check still tests every record for overrides and pointer
+slots. A bound supplied by a getter can observe the earlier writes and
+therefore uses the ordinary path. The heap tests cover a getter installed
+after warm-up, pointer promotion, reversed limits and angle wrapping.
+
+A second replay compared the final output and all 46 record words on
+the same 1,800 inputs and 120 boundary cases. They matched. Ten batches
+of 35 repetitions of the captured inputs took 608 and 517 ms of thread
+CPU time before and after the change. Reversing the order gave 577 and
+470 ms. At the sampled call rate this saves about 0.02–0.03 ms per update.
+
 #### Paired scene pointer checks
 
 The [heap](../../../web/shared/native-runtime-memory.js) checks the
@@ -2686,6 +2698,383 @@ The two-pet list time was essentially unchanged in one order. These
 measurements isolate the [query operations](../../../tests/petz/native-scene-candidate-query.test.mjs)
 and cannot establish the gain per game update.
 
+#### Recognizing active footprints
+
+The [ID search](../../../web/petz/native-alpo-id-allocation.js) and
+[scene order snapshot](../../../web/petz/native-scene-membership.js)
+compare the fixed FootSprite table before consulting the class
+registries. Each step creates an actor, so further steps repeat the
+check for the footprints already in the room. Editor subclasses still
+use the registry. No actor's availability byte or registry position is
+cached.
+
+A paired comparison used a Case, twenty toy tables, ten pets and thirty
+footprints. Each measured batch visited about 28,000 actors. The
+median elapsed time over fourteen batches for scene ordering fell
+from 21.53 to 18.86 ms and from 19.37 to 17.85 ms in the opposite
+starting order. The ID search fell from 18.64 to 17.18 ms and from
+19.85 to 18.90 ms. With two pets and eight footprints, ordering fell
+from 16.84 to 15.37 ms and 16.34 to 15.27 ms. With no footprints
+there was no consistent improvement. These timings isolate the
+scans and do not measure a whole update.
+
+#### Frame leases and event recipients
+
+The [raw frame host](../../../web/petz/native-raw-frame-groups.js)
+calls its own acquire and release services directly. Modification still
+uses the world proxy for anatomy callbacks. The group's memory locks
+resolve the live world callbacks without going through the allocation
+overrides. A batch of 6,000 acquire and release pairs over the same
+cached frame took a median 71.32 ms versus 81.93 ms before the change.
+Reversing the starting order gave 69.19 versus 86.51 ms. A nested lock
+test changes both callbacks after initial loading and checks the
+header and group handles in order.
+
+[Actor destruction](../../../web/petz/native-alpo-destruction.js)
+always collects notification recipients with a private, unlinked
+predicate in mode zero. The [recipient scan](../../../web/petz/native-scene-candidate-query.js)
+can ask for availability and class without constructing the general
+predicate. The mouse and pet snapshots stay separate. Both the actor
+table and the registry may change during a callback. The append still
+clears its destination and reads the live registry entry again.
+
+For the same Case, twenty toys, ten pets and thirty footprints as
+the ordering comparison, a batch of pet notifications took a median
+15.03 versus 24.60 ms, then 16.88 versus 22.57 ms in reverse order.
+Collecting mice and pets took 23.49 versus 40.44 ms, then 26.86
+versus 41.59 ms. Each pass visited about 28,000 actors per batch.
+These are isolated timings. The number of steps and notifications
+in a game update depends on the pets' movements.
+
+Two isolated Edge runs used the same generated household, two pets
+followed by ten in the Family Room, 20 FPS presentation, 165 settling
+updates and at least 420 timed updates. Peak job memory was 2,115 and
+2,146 MiB. CPU load samples bracket each measurement. No presentation
+skips were recorded. A frame can be in flight at a sample boundary.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.99 | 23.5 / 33.9 | 4 / 423 | 19.99 | 423 / 423 | 61 / 1414 | 64 / 44 |
+| A | 10 | 13.42 | 68.7 / 98.4 | 416 / 422 | 13.42 | 420 / 421 | 75.8 / 1840 | 56 / 49 |
+| B | 2 | 20.00 | 24.2 / 34.5 | 1 / 421 | 20.00 | 421 / 421 | 61.5 / 1373 | 34 / 75 |
+| B | 10 | 13.78 | 67.5 / 105.7 | 398 / 424 | 13.75 | 422 / 423 | 75.8 / 1869 | 44 / 43 |
+
+With ten pets the median time outside publication was 54.6 and 53.4 ms.
+This includes preparing draws. Both runs missed the 50 ms budget even
+before publication. Machine load and different movements limit comparisons
+with previous runs.
+
+#### Fixed reference fields on actors
+
+The [actor layout](../../../web/petz/native-actor-storage.js) already
+declares which embedded records are four pointers. These records and
+the [collision check](../../../web/petz/native-alpo-physics.js)'s Case
+references can use the same accessors as event links. The accessors
+read the live pointer every time. They avoid classifying a field again
+and marking a known pointer again on each write. A rectangle or a record
+with mixed fields still uses its own layout. The [storage checks](../../../tests/petz/native-actor-storage.test.mjs)
+cover raw byte changes, replaced heap operations and release.
+
+Two alternating comparisons used a heap with 24,576 existing tokens.
+The median time for 1,600 physics frames with ten Case checks each
+fell from 55.02 to 51.69 ms and from 58.56 to 54.49 ms in reverse order.
+With just one check per frame, 3,000 frames took 22.54 versus 23.94 ms
+and 26.98 versus 23.05 ms. For 25,000 pairs of actor link assignments
+the medians fell from 58.31 to 54.33 ms and from 57.90 to 54.21 ms.
+
+Two isolated runs repeated the Family Room measurement above with
+the same generated household and 20 FPS presentation. No presenter
+skips were recorded. Peak job memory was 2,189 and 2,280 MiB.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 20.01 | 20.0 / 27.9 | 1 / 420 | 20.01 | 420 / 420 | 60.4 / 1373 | 19 / 32 |
+| A | 10 | 18.56 | 46.9 / 66.6 | 151 / 424 | 18.47 | 422 / 423 | 75.3 / 1928 | 59 / 43 |
+| B | 2 | 19.91 | 20.8 / 29.5 | 6 / 422 | 19.86 | 421 / 422 | 61.3 / 1379 | 38 / 47 |
+| B | 10 | 14.29 | 63.4 / 95.0 | 366 / 424 | 14.26 | 422 / 423 | 75.9 / 2047 | 61 / 45 |
+
+The ten-pet runs ended with 122 and 136 actors respectively.
+Median publication took 13.2 and 15.4 ms, with another 33.7 and
+47.4 ms outside publication. The variation between runs exceeds the
+savings measured in the isolated link comparisons.
+
+#### Cursor and bed classification during searches
+
+The [scene search](../../../web/petz/native-scene-candidate-query.js)
+can classify the cursor and beds once by their frozen table identities.
+Availability still comes from the live actor. The [classification
+tests](../../../tests/petz/native-scene-candidate-query.test.mjs)
+cover a replacement cursor table and changes to its address.
+
+In a ten-pet Family Room trace, 4,799 flat pet searches in 187 updates
+each reclassified the cursor and two beds. Two alternating comparisons
+of 1,100 searches with ten pets and 30 footprints took 45.20 versus
+42.63 ms and 48.02 versus 45.78 ms. With two pets and eight footprints
+they took 25.92 versus 24.18 ms and 27.60 versus 25.40 ms. These are
+small savings within a search.
+
+Two runs at 20 presentation FPS used the same generated pets with
+165 settling updates. The presenter recorded no skips. Counters at
+the ends of the measurement window can differ by one frame.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | CPU before / after % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.88 | 35.3 / 51.8 | 24 / 422 | 19.83 | 421 / 422 | 60.8 / 1353 | 2166 | 34 / 41 |
+| A | 10 | 16.01 | 55.8 / 85.9 | 314 / 422 | 15.97 | 421 / 421 | 75.5 / 1922 | 2166 | 82 / 67 |
+| B | 2 | 19.83 | 26.2 / 55.0 | 30 / 423 | 19.83 | 423 / 423 | 60.7 / 1341 | 2228 | 68 / 47 |
+| B | 10 | 15.58 | 56.7 / 88.3 | 351 / 423 | 15.54 | 421 / 422 | 75.8 / 1979 | 2228 | 53 / 40 |
+
+Median time outside frame publication was 40.7 and 42.7 ms with ten
+pets. Machine load varied too much to resolve the small search cost
+in the end-to-end measurements.
+
+#### Choosing a weighted goal
+
+[Goal selection](../../../web/petz/native-goal-manager-selection.js)
+at 51c910 reads the signed weight at +34 in each complete 60-byte
+request. With a fixed allocation and the original view binder, neither
+scan needs to build a row and two links just to read the weight. The
+selected row still gets all three records. [Selection checks](../../../tests/petz/native-goal-manager-selection.test.mjs)
+cover a short last row, a custom binder, and changes to the allocation
+or its contents during the single random draw.
+
+In two runs with opposite starting orders, 12 alternating batches of
+180 choices after four warm-up batches gave the following medians.
+Both implementations produced the same draw and insertion sequence
+and left no stack frames.
+
+| Requests | Before / after ms | Reversed order, before / after ms |
+| ---: | ---: | ---: |
+| 2 | 11.66 / 10.76 | 22.30 / 19.26 |
+| 8 | 17.02 / 10.26 | 22.19 / 16.42 |
+| 25 | 33.13 / 11.85 | 32.16 / 11.85 |
+
+Two browser runs used the same generated Family Room household,
+165 settling updates and at least 420 timed updates at 20 presentation
+FPS. Machine load varied and the browser timings cannot isolate the
+weight scan. Neither run sustained 20 TPS with ten pets. The job peaks
+were 2,143 and 2,149 MiB, with at least 7,739 and 7,598 MiB free on
+the machine. There were no recorded presentation skips.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % start / end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| First | 2 | 19.81 | 23.0 / 46.6 | 17 / 420 | 19.77 | 419 / 420 | 61.6 / 1373 | 30 / 64 |
+| First | 10 | 12.18 | 74.7 / 120.0 | 420 / 421 | 12.12 | 419 / 420 | 76.0 / 1894 | 66 / 61 |
+| Second | 2 | 19.90 | 21.7 / 42.8 | 8 / 425 | 19.85 | 423 / 424 | 60.9 / 1371 | 57 / 36 |
+| Second | 10 | 15.75 | 54.6 / 90.5 | 285 / 421 | 15.72 | 419 / 420 | 75.4 / 1890 | 49 / 41 |
+
+#### The published Case reference
+
+Each shelf query creates and retires two temporary references. In a
+room with a Case, the ring also contains the [static reference](../../../web/petz/native-case-startup.js)
+at 66ab48. Its four fields remain pointers throughout its lifetime.
+The four global accessors can use those fields directly and share the
+same fixed pointer accessors as the other reference links. A
+[regression check](../../../tests/petz/native-case-startup.test.mjs)
+writes through the globals and through the underlying words.
+
+With a constructed and published Case, each batch made 2,400 shelf
+queries and checked both ring links at the head and the static reference.
+Over 16 alternating batches after five warm-ups, the median fell from
+7.75 to 7.08 ms, then from 7.84 to 7.11 ms with reversed starting
+order. An empty ring with a plain global bypasses these accesses.
+
+#### Deadlines for the last draw
+
+A timing probe recorded the end of each worker draw before publishing
+its sequence and the time the game checked it. In the last 246 updates
+of one ten-pet run, 89 final submissions with paired timestamps finished
+late. Median queue delay for those misses was 4.73 ms. The worker spent
+another 4.42 ms at the median rendering the pet. The median shortfall
+was 1.89 ms. Only four of the 89 misses were within 0.1 ms. No update
+waited for a result.
+
+A separate CPU profile sampled one of the two helpers. Of 8,660
+non-idle samples with intervals up to 2.5 ms, 6,110 included the
+[Ballz kernel](../../../web/petz/native-ballz-draw-kernel.js) loop.
+The [replica](../../../web/petz/browser-ballz-pose-replica.js)
+also spent 962 samples clearing the captured rectangle and checking
+the destination for escaped drawing. These are worker samples. They
+overlap the game's update and cannot be added to its wall time.
+
+#### Published reference arrays in scene searches
+
+[Reference rows](../../../web/petz/native-reference-link.js) have four
+pointer fields. Publishing the vector can make the underlying byte
+array the object that represents the first row. Repeated lookups of
+that row can keep its four accessors when the getter, setter and
+enumerability still match. The [query checks](../../../tests/petz/native-social-candidate-query.test.mjs)
+replace and delete accessors and replace the heap pointer operations
+on live rows.
+
+Each timing is the median of 16 alternating batches of 160 searches
+after six warm-ups. The second run reversed the starting order.
+With ten nearby actors and retained capacity, batch time changed from
+19.89 to 17.70 ms and 19.72 to 17.04 ms. Freeing and reallocating the
+output between searches reduced the difference to 26.27 versus 25.27 ms
+and 26.03 versus 24.90 ms. Thread CPU totals for the latter workload
+moved in opposite directions. Each batch checked the target rings and
+the stack frame count.
+
+Two runs used the same generated Family Room household, 165 settling
+updates and 20 presentation FPS. Both had a ten-pet median below
+50 ms but missed the sustained rate. Neither recorded a skipped
+presentation. Machine load varied, so these measurements cannot
+attribute the change in room speed to reference access alone.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | CPU start / end % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 20.00 | 19.9 / 31.7 | 4 / 421 | 20.00 | 420 / 420 | 61.4 / 1392 | 2193 | 17 / 29 |
+| A | 10 | 18.80 | 45.4 / 65.9 | 111 / 424 | 18.84 | 423 / 423 | 75.2 / 1812 | 2193 | 22 / 79 |
+| B | 2 | 20.02 | 18.9 / 24.6 | 1 / 420 | 20.02 | 420 / 420 | 60.7 / 1364 | 2146 | 28 / 33 |
+| B | 10 | 17.86 | 48.1 / 72.1 | 181 / 425 | 17.86 | 423 / 424 | 75.7 / 1916 | 2146 | 49 / 28 |
+
+#### Social awareness and slow updates
+
+In a separate instrumented ten-pet run, the fastest and slowest
+quarters of simulation updates averaged 29.41 and 52.16 ms outside
+painting. Painting averaged 15.09 and 15.19 ms. The comparison omits
+updates over 180 ms. It includes the cost of instrumentation. Goal
+selection, footsteps and scene queries were more frequent on slow
+updates. A separate allocation sample estimated 189 MB of JavaScript
+allocation across 56 updates, including objects already collected.
+
+A [social scan](../../../web/petz/native-pet-social-awareness.js) may
+read the same candidate after several callbacks. When another projection
+already published the row, the scan used to redefine all four pointer
+accessors every time. The private vector views now keep each descriptor
+and reinstall it only when necessary on a byte array or heap record.
+Foreign wrappers keep the original property definitions. The
+[regression check](../../../tests/petz/native-pet-social-awareness.test.mjs)
+replaces a field, deletes another and installs a pointer hook while a
+hover target is linked. After the scan only the pet's hover link remains.
+
+For 80 scans with ten candidates, the median batch changed from 51.10
+to 43.50 ms, then 47.68 to 34.70 ms in reverse order. For two candidates
+the medians were 13.54 versus 12.21 and 13.45 versus 12.23 ms. Scans
+without a candidate query took about 3.4 ms per batch either way.
+The fixture used generated actors, a fresh vector per scan, six warmup
+batches and 14 measured batches per implementation. Each batch checked
+event counts, reference rings, heap allocations and the native stack.
+The timings isolate candidate handling and do not cover a full update.
+
+#### Returning changed bytes from the drawing helper
+
+The [drawing worker](../../../web/petz/browser-ballz-draw-worker.js)
+compares each restored range with its shared input to locate the bytes
+that must be applied to the game. It can skip 32 matching bytes at
+either end. The first differing block still goes through word and byte
+comparisons. The scanline prefix must always be returned in full.
+[Boundary tests](../../../tests/petz/browser-ballz-draw-worker.test.mjs)
+cover changes across blocks and at the first and last bytes.
+
+In alternating batches of 470 synthetic packets, median elapsed time
+fell from 49.36 to 21.91 ms for a mostly unchanged model and from
+96.48 to 25.73 ms with a change near the start of the largest range.
+In two separate ten-pet browser traces the median / p95 time spent
+writing a worker result went from 0.140 / 0.245 to 0.075 / 0.125 ms
+over 2,383 and 2,390 paired timestamps in the final 240 updates.
+In a separate comparison, all 2,975 accepted draws matched ordinary
+drawing, including the first for each pet and 102 with whisker jitter.
+The other 126 submissions used the synchronous path.
+
+The second timing trace measured the following costs. Each row has
+its own distribution. The helpers operate concurrently with the game.
+
+| Work | Unit | Median ms | p95 ms |
+| --- | --- | ---: | ---: |
+| Capture and prepare | Update | 1.67 | 2.06 |
+| Send | Update | 0.57 | 0.74 |
+| Check live inputs and result | Update | 3.36 | 4.40 |
+| Composite | Update | 0.65 | 0.83 |
+| All four stages together | Update | 6.29 | 7.66 |
+| Handoff and queue | Job | 0.86 | 6.87 |
+| Helper execution including result | Job | 4.76 | 6.81 |
+
+Across the full timed interval the game reached 18.23 TPS and 18.17 FPS.
+The median update took 50.1 ms and p95 was 73.3 ms. Of 282 updates,
+144 exceeded 50 ms. The presenter showed 280 of 281 frames with zero
+recorded skips. Native heap was 75.2 MB, Edge private memory 2,033 MB
+and peak job memory 2,291 MiB. Machine CPU load was 48% before and
+53% after. These timings include instrumentation.
+
+Two standard runs with that scan used the same generated Family Room
+household at 20 presentation FPS, after 165 settling updates. The
+presenter reported zero skips. The publication and presentation
+counters are sampled independently.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | Machine CPU start / end % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.98 | 22.4 / 32.6 | 3 / 423 | 20.03 | 423 / 422 | 61.3 / 1320 | 2224 | 38 / 37 |
+| A | 10 | 16.37 | 54.0 / 84.5 | 262 / 423 | 16.33 | 421 / 422 | 75.6 / 1896 | 2224 | 47 / 46 |
+| B | 2 | 20.02 | 19.7 / 29.3 | 2 / 420 | 19.98 | 419 / 420 | 60.8 / 1356 | 2124 | 36 / 26 |
+| B | 10 | 18.18 | 47.4 / 71.0 | 161 / 421 | 18.18 | 419 / 420 | 75.6 / 1864 | 2124 | 49 / 41 |
+
+In the second ten-pet run, median / p95 publication took 11.9 / 18.3 ms.
+Work outside publication alone exceeded 50 ms on 35 updates.
+
+#### Building play and social filters
+
+An [adjective predicate](../../../web/petz/native-adjective-predicate.js)
+stores the property, comparison operator and threshold in three
+independent vectors. The field names for each vector stay fixed across
+growth. Using those names directly avoids repeated hexadecimal string
+construction. Counts and pointers are still read at their original
+positions, including after an allocation. The [predicate checks](../../../tests/petz/native-adjective-predicate.test.mjs)
+include changing each input during its own allocation callback.
+
+Each batch built, evaluated and destroyed 560 predicates in registered
+stack storage. The table gives the eighth ordered time in milliseconds
+from 14 alternating batches after four warm-ups. Run B reversed the
+starting order. Each batch checked the comparison result and stack depth.
+
+| Input | A before | A after | B before | B after |
+| --- | ---: | ---: | ---: | ---: |
+| Three terms | 47.76 | 38.36 | 44.45 | 35.63 |
+| Five terms | 62.75 | 40.27 | 53.60 | 41.50 |
+| Three terms from pointers | 42.40 | 33.75 | 44.44 | 33.14 |
+
+These timings isolate filter construction, evaluation and retirement.
+They cannot establish a change in room throughput.
+
+One standard browser run after this change coincided with high machine
+load. The two-pet control measured 19.18 TPS and FPS, with 41.1 / 71.7 ms
+median / p95, 96 of 421 updates over 50 ms, 420 of 420 frames presented,
+61.6 MB of native heap and 1,406 MB of Edge private memory. CPU load was
+75% before and 67% after. With ten pets it measured 11.51 TPS and FPS,
+72.6 / 138.1 ms, 421 of 422 over 50 ms, 420 of 421 frames presented,
+75.5 MB of native heap and 1,818 MB of Edge private memory. CPU load was
+91% before and 88% after. Both had zero recorded skips. The job peaked
+at 2,119 MiB with 4,307 MiB free at the lowest point. Even the control
+missed its target, so this run cannot isolate the change in filter cost.
+
+A second run with the same household measured 19.63 TPS and FPS with
+two pets, 41.7 / 58.6 ms, 53 of 420 updates over 50 ms, 420 of 420 frames
+presented, 60.7 MB of native heap and 1,364 MB of Edge private memory.
+CPU load was 68% before and 42% after. Ten pets ran at 13.09 TPS and
+13.06 FPS, 70.4 / 109.6 ms, 405 of 421 over 50 ms, 419 of 420 presented,
+75.5 MB of native heap and 1,878 MB of Edge private memory. CPU load was
+65% before and 60% after. Both recorded zero skips. The job peaked at
+2,211 MiB with 5,777 MiB free at the lowest point.
+
+#### Reading gravity during physics
+
+The [option reader](../../../web/petz/browser-option-platform.js) converts
+a string name to uppercase once per query. Physics reads gravity for moving
+actors. Previously a missing setting repeated the conversion for every row.
+The [live storage checks](../../../tests/petz/browser-option-platform-cache.test.mjs)
+cover duplicate names, changes through an open key and the order of calls
+for non-string names.
+
+Two alternating comparisons in opposite orders used 14 batches of 3,500
+native reads after four warm-ups. In a 52-row record the upper median for
+a missing setting fell from 35.80 to 29.54 ms and from 43.26 to 30.66 ms.
+For a match on row 42 it fell from 34.41 to 26.76 ms and from 35.48 to
+26.58 ms. A match on the first of eight rows showed no consistent change.
+The checks verified destination bytes, hit count, two storage reads per
+lookup and no outstanding handles. These timings isolate the lookup and
+do not establish a change in room throughput.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
@@ -2918,6 +3307,237 @@ still have to make all of those stores and keep its changed rectangles for the n
 flat renderer's split between a draw's stores and its pixels, and the same for every other kind of sprite. It also
 changes what the player sees, so it is a design decision and not an invisible saving. The project shows the
 picture of every update, also when updates run late, so it was not built.
+
+## Container lookups and drawing costs
+
+The [container selector](../../../web/petz/native-pet-container-selection.js)
+overrides the child availability check. It now inherits the other services
+from the world. Copying them evaluated unrelated properties for every
+chase candidate, even in a scene with no containers.
+A [selection test](../../../tests/petz/native-pet-container-selection.test.mjs)
+puts an observable getter on such a property.
+
+Three alternating pairs of 800 empty queries with 150 extra services
+took 49–56 ms with a copy and 31–42 ms with inheritance. With 600 extra
+services they took 139–150 and 29–33 ms. The service counts are synthetic.
+These timings isolate lookup overhead.
+
+Before that change, the same generated Family Room household produced
+the following results at 20 presentation FPS after 40 settling updates.
+The two-worker experiment ran outside the shipped game.
+
+| Drawing | Pets | TPS | Median / p95 ms | Over 50 ms | Presented / published | Native heap / Edge private MB | CPU load % before / after |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 2 | 20.06 | 27.3 / 49.2 | 7 / 160 | 160 / 160 | 60.5 / 1644 | 70 / 49 |
+| Ordinary | 10 | 9.14 | 96.6 / 174.9 | 161 / 161 | 159 / 160 | 74.8 / 1874 | 50 / 44 |
+| Two workers | 10 | 14.72 | 59.1 / 90.1 | 101 / 116 | 115 / 115 | 73.7 / 2066 | 78 / 88 |
+
+The experiment installed 1,060 of 1,150 draws in the first 115 measured
+updates. The game drew 37 requiring random numbers, 34 late results and
+19 other ineligible draws itself. Median time per update was 2.54 ms to
+prepare and submit work, 1.94 ms to validate and prepare accepted results
+and 0.65 ms to install them. The median of the combined times was 5.20 ms.
+Worker draw times summed to a median of 48.64 ms per update and overlap
+the simulation. Elapsed time from the start of each completed job's input
+preparation to completion minus its worker time had a median of 0.58 ms
+and a 95th percentile of 5.60 ms across completed draws. This includes
+queueing and input preparation. The game never waits for late jobs.
+The difference in machine load and sample length limits comparisons.
+
+## Dynamic leg extension
+
+The [cat](../../../web/petz/native-cat-leg-extensions.js) and
+[dog](../../../web/petz/native-dog-leg-extensions.js) pose routines use
+the signed shorts behind the frozen [Cartesian rows](../../../web/petz/native-cartesian-buffers.js).
+They still read the current points array at every coordinate access.
+A replacement table takes the ordinary row path. A short frame fails at
+the first missing point, after the same earlier writes. The
+[regression tests](../../../tests/petz/native-leg-extension-records.test.mjs)
+compare the access order and bytes for both paths, including a frame
+whose points change during the calculation.
+
+Two Node runs alternated the two implementations in opposite orders.
+Each measured eight batches of 500 extensions per species after three
+warm-up batches. Median batch time fell from 45.0–45.5 to 19.2–19.9 ms
+for dogs and from 43.5–44.4 to 18.8–19.1 ms for cats. The comparison
+checked 128 inputs per species, including short and changing records.
+
+With the same generated Family Room household and a 20 FPS presentation
+target, two browser runs measured the whole update after 40 settling
+updates. These timings include unrelated work and varying machine load.
+They cannot isolate the contribution of leg extension.
+
+| Pets | TPS | Median / p95 ms | Over 50 ms | Presented / published | Native heap / Edge private MB | CPU load % before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.06 | 24.9 / 39.5 | 2 / 160 | 160 / 160 | 60.4 / 1612 | 31 / 41 |
+| 10 | 10.17 | 89.5 / 136.1 | 161 / 161 | 159 / 160 | 74.4 / 1845 | 70 / 21 |
+| 2 | 20.02 | 21.4 / 36.7 | 2 / 163 | 163 / 163 | 60.2 / 1616 | 42 / 28 |
+| 10 | 11.11 | 82.1 / 130.6 | 161 / 161 | 160 / 160 | 74.4 / 1854 | 55 / 24 |
+
+### Checking persistent drawing copies
+
+A separate experiment copied existing angle and texture pointer identities
+after the ordinary first draw. A new private pointer rejected the job
+before the replica could reuse it on another draw. The worker also tracked
+which texture blocks it locked. The final unlock of a movable block can
+clear the game's last error, even though the lock count returns to zero.
+This matters when the next draw starts with a nonzero error code.
+
+The experiment checked the whole private bitmap after clearing the area
+sent back to the game. A pixel left outside that area rejected the result.
+Of 880 draws, 790 were checked against ordinary drawing. Those matched the
+live pixels, recorded bytes, scanline count, token activity, last error and
+random calls. The remaining draws used the ordinary path.
+
+In a separate timing run the two workers supplied 1,057 of 1,200 draws.
+The game handled 112 late jobs and 31 draws needing random numbers.
+Median capture and submission took 2.38 ms per update. Checking results
+took 3.98 ms, including 2.23 ms comparing texture bytes. Installation
+took 0.62 ms. The median of the combined costs was 7.01 ms. A completed
+draw took the worker 5.80 ms at the median. Elapsed time from capture
+through completion minus worker time was 0.47 ms at the median and
+8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
+50 ms. The parallel path remains experimental.
+
+A further comparison used the smaller [pose worker imports](presentation.md)
+without substituting game services. It checked 806 of 880 pet draws,
+including the first result accepted for each pet. All 806 matched. The
+game handled 30 potential whisker jitter draws, 24 late jobs and 20 draws
+during startup. The job reported a peak of 2,592 MiB, above its 2,560 MiB
+limit. This comparison is not a throughput test.
+
+In an earlier timing experiment, checking allocation lifetimes and checking
+the portion of each locked texture used in drawing brought the median for
+capture, checks and installation together to 5.35 ms. The game handled
+potential whisker jitter itself so the worker could skip jobs that needed
+random draws. Ten pets reached 15.63 TPS with 56.9 ms median and 89.7 ms
+p95 updates. Of 114 updates, 97 exceeded 50 ms. The page presented all
+113 frames published in the measurement window. The timing experiment
+used a reduced import graph and does not establish a gain in the release.
+
+A follow-up kept each pet's input buffer and layout on its assigned worker.
+The worker reused its byte views and wrote the result into shared storage.
+In a pixel comparison, all 486 accepted draws out of 530 matched, including
+the first result for every pet. The ordinary path handled ten cold draws,
+18 with possible whisker jitter and 16 late results.
+
+In a separate timing sample, 731 of 830 draws with paired timing records
+used worker results. Of 70 late results, 65 were for the last pet submitted.
+The workers never held up a draw waiting for a result. Times below are
+milliseconds. Worker time overlaps the game update.
+
+| Stage | Median | p95 |
+| --- | ---: | ---: |
+| Worker drawing per pet | 6.01 | 9.56 |
+| Handoff and queue per pet | 0.50 | 7.05 |
+| Frame publication per update | 16.5 | 25.7 |
+| Rest of the update | 44.2 | 77.1 |
+
+Capture and submission cost 2.55 ms per update at the median, result checks
+2.35 ms and installation 0.62 ms. The combined median was 5.47 ms. The run
+reached 13.94 TPS with a median update of 61.6 ms and p95 of 101.3 ms.
+Of 92 updates, 79 exceeded 50 ms. The game published 91 frames and
+presented 90, with no skips reported. The game still needs faster work
+outside publication and a smaller cost for late draws. The experiment
+remains outside the release.
+
+### Earlier handoff and checking the complete bitmap
+
+In a separate two-worker trial the simulation sent a proposed drawing
+rectangle after applying frame constraints, before handling foot contact.
+It compared the actual draw inputs again at publication. Jobs requiring
+random whisker movement stayed on the game thread. A worker cleared each
+returned region and checked every byte of its private bitmap for writes
+outside that region. A SIMD scan caught 22,673 individual byte changes in
+isolation. Its median time including clearing fell from 1.19 to 0.65 ms
+per draw in separate browser samples.
+
+The first policy gave one pet a second worker copy. The second policy
+moved that spare copy to a pet with frequent late results and also cached
+the most recent locked texture view within each job. Separate comparisons
+against ordinary drawing matched 563 of 563 and 1,039 of 1,039 accepted
+draws respectively, including the first accepted draw for each pet. The
+game drew the other 47 and 81 itself. The comparisons checked pixels,
+memory changes, pointer activity and random calls.
+
+| Ten pets, 20 presentation FPS | Fixed spare | Movable spare |
+| --- | ---: | ---: |
+| TPS | 15.85 | 15.03 |
+| Median / p95 update, ms | 56.9 / 85.5 | 58.2 / 90.5 |
+| Updates over 50 ms | 89 / 110 | 109 / 129 |
+| Presented / published / skipped | 108 / 109 / 0 | 127 / 128 / 0 |
+| Native heap / Edge private, MB | 74.0 / 2,047 | 75.1 / 2,127 |
+| Job peak, MiB | 2,276 | 2,360 |
+| Machine CPU before / after | 36 / 75% | 44 / 51% |
+
+For the movable spare, the game spent a median 2.28 ms per update
+capturing and sending work, 2.31 ms checking results and 0.62 ms
+applying them. Median total cost was 5.23 ms. A worker took 4.93 ms
+per accepted draw plus 0.38 ms for handoff and queueing at the median,
+7.70 and 6.58 ms respectively at p95. These intervals overlap simulation.
+
+The timing reset the update index after settling. Matching indices
+0 through 128 of the timed pass to the audit gives 1,290 draws.
+The game used 1,184 results. Of the rest, 61 arrived late, 43 could
+require randomness and two had changed inputs. All ten results were
+used on 44 updates.
+
+The 36 updates that already exceeded 50 ms outside publication rule out
+meeting the budget in this run by improving job dispatch alone. The
+experiment remains outside the release.
+
+### Indexed sprite views
+
+The [sprite decoder](../../../web/petz/native-texture-sprite-pixels-kernel.js)
+now checks the private byte views for indexed literal runs once after
+reloading the palette, descriptor and source. It reuses the three
+[views](../../../web/petz/native-palette-spans.js) until the draw ends.
+Every run still checks its own bounds. Transparent indices leave the
+destination alone and a short final run still writes its valid prefix.
+The [two-draw check](../../../tests/petz/native-texture-sprite-pixels-kernel.test.mjs)
+changes the palette between draws and compares the bytes with the checked
+decoder. A frame with 130 opaque literals checked the palette view twice
+instead of 130 times.
+
+Two Node comparisons alternated the two paths, reversing the starting
+order in the second comparison. Each batch drew 220 frames of 130 runs
+after four warm-up batches. For mixed 32-index literals in mode 1,
+the upper median of ten batches fell from 19.21 to 7.48 ms and from
+26.21 to 11.89 ms. In mode 4 with transparent gaps, it fell from
+18.14 to 7.11 ms and from 19.65 to 7.77 ms. The destination bytes
+matched after every batch.
+
+An isolated Family Room check alternated old, new, new, old on
+successive updates, using the same household in one browser. The median
+time in indexed sprite draws fell from 0.53 to 0.35 ms for two pets
+(81 updates per path) and from 0.54 to 0.35 ms for ten (80 per path).
+At ten pets, p95 fell from 0.83 to 0.52 ms. Both paths had a median of
+14 indexed draws per update. These measured mode 1. The room did not
+exercise mode 4. The total update time includes different simulation
+work on successive ticks, so this comparison measures the decoder
+saving only.
+
+## Footprint and BallState trials
+
+Deferring the blend array for built-in footprints cut thread time for 576
+constructions from 579 to 516 ms and from 562 to 516 ms. Checking pointer
+bits in groups of four words during BallState advancement cut the time for
+192,000 advances from 1,982 to 1,798 ms and from 2,063 to 1,782 ms.
+
+In the Family Room these isolated savings did not carry over reliably.
+The same generated household ran at 20 presentation FPS with 40 settling
+updates and 180 requested updates per sample.
+
+| Storage paths | Ten-pet runs | Median update time per run |
+| --- | ---: | ---: |
+| Original paths | 2 | 76.0–81.7 ms |
+| Deferred footprint only | 2 | 75.7–93.6 ms |
+| Grouped pointer checks only | 1 | 82.3 ms |
+| Both changes | 5 | 88.2–98.0 ms |
+
+The two original-path controls with two pets reached 20.04 and 19.99 TPS.
+Machine load varied, so the samples cannot identify why the combination
+was slower. Neither change is retained.
 
 ## Where a busy update's time goes
 

@@ -17,6 +17,7 @@ import { createBrowserPictureKeeper } from '../../../web/shared/browser-picture-
 import { createNativeResourceModuleRegistry, createNativeStartupResourcesFromPayload } from '../../../web/petz/native-texture-resources.js';
 import { createBrowserPetEditorPreview } from '../../../web/petz/browser-pet-editor-tool.js';
 import { nativeBunnyLooksPacket } from '../../../web/petz/native-bunny-looks.js';
+import { prepareCustomBreedFile } from '../../../web/petz/custom-breed-file.js';
 
 const BUNNY = 'Catz/Bunny.cat';
 // The bundle formats the loader reads (native-application-loader.js); another is refused with code 'bundle-format'.
@@ -129,9 +130,21 @@ export async function openBundleBreeds(source) {
  const payload = bundle.payload({ partial: true });
  if (!Array.isArray(payload.breeds)) throw Error('The bundle has no breed packets.');
  const registry = createNativeResourceModuleRegistry(), breeds = [], reader = createBrowserPetEditorPreview({ breeds, registry }), made = new Set();
- async function breedFor({ breedName, species }) {
+ async function customPacket(file, species) {
+  // Packet construction follows shared LNZ references. It needs their contents
+  // first, but only the directory entries of the animations and bitmaps.
+  const library = species === 'cat' ? 'Catz 5 Rez.dll' : 'Dogz 5 Rez.dll';
+  const definitions = payload.breeds.flatMap(packet => packet.modules.slice(1)
+   .filter(module => module.container === library || module.container === 'Petz 5 Rez.dll')
+   .flatMap(module => module.resources.filter(row => row.type === 'LNZ')));
+  await bundle.loadModules([...byteFiles(definitions)]);
+  bundle.attach(definitions);
+  return prepareCustomBreedFile({ fileName: file.name, bytes: file.bytes, stockPackets: payload.breeds }).packet;
+ }
+ async function breedFor({ breedName, species }, file = null) {
   const name = String(breedName).toLowerCase();
-  const packet = payload.breeds.find(p => p?.species === species && typeof p.modules?.[0]?.container === 'string' && stem(p.modules[0].container).toLowerCase() === name);
+  const packet = file ? await customPacket(file, species) :
+   payload.breeds.find(p => p?.species === species && typeof p.modules?.[0]?.container === 'string' && stem(p.modules[0].container).toLowerCase() === name);
   if (!packet) return null;
   if (!made.has(packet.breedId)) {
    const bunny = packet.modules[0].container === BUNNY, files = byteFiles(packet);

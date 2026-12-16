@@ -16,6 +16,7 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
@@ -83,6 +84,21 @@ export function createNativeSceneCandidateQuery(world){
   foreign++;const needed=(signed(vector.field4)+1)|0;if(needed>signed(vector.field8))reserve(vector,Math.max(1,(vector.field8*2)|0,needed));
   const count=(signed(vector.field4)+1)|0,raw=vector.field0;vector.field4=count;put(raw,count-1,null);put(raw,count-1,index===undefined?value:at(value,index));
  }
+ // For event 11, destruction takes separate mouse and pet snapshots.
+ // Its private, unlinked predicates always use mode zero. A callback can
+ // change the registry between any two reads, including before append.
+ function collectRecipients(vector,slot){
+  if(world.global66a85c===undefined||!Number.isInteger(world.global66a860))throw new Error('Native Alpo destruction requires registry backing66a85c/count66a860.');
+  const count=signed(world.global66a860);
+  if(count===0)return;
+  if(count>vector.field8)reserve(vector,count);
+  for(let i=0;i<signed(world.global66a860);i++){
+   const child=at(world.global66a85c,i),dormancy=world.nativeWeatherDormancy;
+   if(dormancy!==undefined&&dormancy.particle(child)){dormancy.unavailableByte(child);continue;}
+   if(nil(child)||(Number(actorVirtual(child,0x68))&255))continue;
+   if(Number(actorVirtual(child,slot))&255)append(vector,world.global66a85c,i);
+  }
+ }
  function actorVirtual(actor,slot){
   const s=actor.execution,table=s.field0,cached=table&&actorTableClasses.get(table);
   // +240 (basket): Sprite_Bask 4cfdb0 and the class-query tables answer themselves; every other class here inherits Alpo 4b2670 (false).
@@ -99,9 +115,11 @@ export function createNativeSceneCandidateQuery(world){
   const known=nativeEditorOutlineKind(table)||table===NATIVE_MINI_GAME_TABLES.root||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||(UTILITY_TABLES.has(table?.address)||isNativeUtilitySpriteSubclass(table))||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table);
   const roomRoot=!known&&(isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table));
   if(known||roomRoot){
-   // Only the toy module factory guarantees immutable root tables. EXE registrations can be caller-owned.
+   // The cursor and lair factories supply fixed tables. Keep caller-owned
+   // toy registrations out of the cache even if their addresses match.
    // The editor footprint root can be replaced, so only the EXE FootSprite qualifies.
-   const canonical=breed||table===NATIVE_FOOTPRINT_TABLES.root||roomRoot||isNativeFamilyRoomModuleToyRoot(table)||
+   const canonical=breed||table===NATIVE_CURSOR_TABLES.root||isNativeLairTable(table)||
+    table===NATIVE_FOOTPRINT_TABLES.root||roomRoot||isNativeFamilyRoomModuleToyRoot(table)||
     mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
    if(canonical&&Object.isFrozen(table))actorTableClasses.set(table,{pet:Number(pet),mouse:Number(mouse),character:Number(mouse||pet||table.address===0x5b7648)});
    return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
@@ -256,5 +274,5 @@ export function createNativeSceneCandidateQuery(world){
   }
   return result;
  }
- return {query,enumerate,predicate,count,invokeActor:actorVirtual};
+ return {query,enumerate,predicate,count,collectRecipients,invokeActor:actorVirtual};
 }

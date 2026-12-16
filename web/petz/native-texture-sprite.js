@@ -1,4 +1,4 @@
-import {isNativeEditorDrawPortTable} from './native-editor-area-construction.js';
+import {isNativeEditorDrawPortTable} from './native-editor-area-tables.js';
 import {readDiscardedSpritePalette} from '../shared/browser-palette-platform.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
 import { createNativeTextureDrawing } from "./native-texture-drawing.js";

@@ -522,7 +522,25 @@ same native Ballz drawing code. With enough processors the renders run in the
 [pose drawing worker](../engine/worker-runtime.md#pose-drawing-worker); otherwise they run in the update's thread
 as described here.
 
-**Capture.** Two read-only hooks in `native-ballz-drawing.js` bracket each native draw. `observe` copies the
+**Worker imports.** The pose replica imports the drawing core and interpolation
+functions directly. The application supplies held-sprite dispatch to the core
+while the replica rejects those draws. Surface dispatch can identify Editor
+tables without importing the room constructor. Texture loading only builds a
+temporary XBitmap, so it uses the base bitmap service. The public bitmap
+service still checks the filmstrip subclasses used by toys and rooms.
+
+Following the static imports of `browser-ballz-pose-worker.js` with Node's
+ES module parser reached 100 modules (1,099,134 source bytes), down from
+1,258 (11,938,634 bytes). A standalone
+headless Edge page started one module worker from a loopback source server
+and requested its statistics as soon as it signalled ready. In fresh browser
+processes, in both orders, the first reply took 3,183 and 2,944 ms before
+the split and 247 and 320 ms afterwards. Browser private memory rose by
+95 and 106 MiB before the split and 33 MiB in each run afterwards. These
+measurements exclude the game and use unbundled modules. They do not
+measure production bundle transfer times or simulation speed.
+
+**Capture.** Two read-only hooks in `native-ballz-drawing-core.js` bracket each native draw. `observe` copies the
 projected frame (bounds, radii `+144`, the ten-byte points at `+544`), the BallState, the current action (`+302c`)
 and the pixels under the pet. `drawn` records the drawn pixels. The random values the draw consumed are recorded by
 value; the shared generator still produces them.

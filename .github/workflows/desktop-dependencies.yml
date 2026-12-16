@@ -4,6 +4,8 @@ on:
     paths:
       - desktop/Cargo.toml
       - desktop/Cargo.lock
+      - desktop/src/rehoming.rs
+      - desktop/src/resources.rs
       - desktop/vendor/**
       - .github/workflows/desktop-dependencies.yml
 permissions:

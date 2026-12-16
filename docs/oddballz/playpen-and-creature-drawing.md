@@ -69,13 +69,17 @@ in grey) of the filmstrip `PLAY` instead. It fills a pattern surface with whole 
 `256 / size + 1` each way) and copies the pattern over the stage from the stage's corner, so stage pixel (x, y) is
 the tile's pixel (x mod 128, y mod 128). `PLAY`'s second frame, "corner", is the logo of the Fullscreen mode.
 
-A player's choice among the 24 bitmaps of `art\playpenz` is read differently (`XPLAT\XFLMSTRP.CPP`, `1048:23b4`,
+A player's choice among the 33 bitmaps of `art\playpenz` is read differently (`XPLAT\XFLMSTRP.CPP`, `1048:23b4`,
 `1048:3075`): 8-bit bitmaps only; a pixel keeps its index when that index is not 0 or 255 and the bitmap's own
 colour for it is the palette's, and otherwise becomes the look-up's entry for the bitmap's colour; row padding is
 filled with the transparent index (the look-up's entry for "250", pure green: 172) and whole border rows and
-columns of that index are cut off. A fresh browser playpen opens on the shipped 32 by 32 `PLAIN.BMP`, a uniform grey tile. The stage renderer repeats the bitmap’s visible rows directly into the stage buffer when the background or window size changes. For PLAIN this removes an 82,944-byte intermediate pattern. Whole-stage comparisons cover PLAIN, OIC and ODD_MOON, including the shelf over the tiled image. General Options → Playpen Background changes the room. Select Logo there for the original embossed background, or open `/oddballz/?background=Logo` for one visit. Other bitmap names work in the URL too, such as `/oddballz/?background=ODD_MOON`. Bundles without PLAIN retain the built-in Logo fallback. Of the 24, 19 keep every index, four are partly
+columns of that index are cut off. A fresh browser playpen opens on the shipped 32 by 32 `PLAIN.BMP`, a uniform grey tile. The stage renderer repeats the bitmap’s visible rows directly into the stage buffer when the background or window size changes. For PLAIN this removes an 82,944-byte intermediate pattern. Whole-stage comparisons cover PLAIN, OIC and ODD_MOON, including the shelf over the tiled image. General Options → Playpen Background changes the room. Select Logo there for the original embossed background, or open `/oddballz/?background=Logo` for one visit. Other bitmap names work in the URL too, such as `/oddballz/?background=ODD_MOON`. Bundles without PLAIN retain the built-in Logo fallback. Of the 24 disk backgrounds, 19 keep every index, four are partly
 redrawn through the look-up (`AGAR`, `OIC`, `ODDBALL5`, `PLANET_Z`: 41 to 1,928 pixels) and `PLAIN` wholly; none
 has a pixel of the transparent index and none is cropped.
+
+The nine re-release backgrounds use the same lookup and retain their full dimensions, up to 1,024 by 766 for
+`NIGHTSKY` and 1,008 by 1,008 for `BULLSEYE`. The 30 pixels of `NIGHTSKY` that map to index 172 are drawn
+as ordinary background colours. Only sprites treat that index as transparent.
 
 **Shelf** (`PETZ\OSHELF.CPP`; constructor `1150:0214`, place `1150:07a1`, draw `1150:4b86`). The shelf with its
 egg crate (the incubator) and funnel is one filmstrip, `SHLF`, of 84 frames that share one coordinate system. A

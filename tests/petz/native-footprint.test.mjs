@@ -5,6 +5,51 @@ import {createNativeFootprint,NATIVE_FOOTPRINT_TABLES as tables,isNativeFootprin
 import {createNativeFilmstripLoading} from '../../web/petz/native-filmstrip-loading.js';
 import {NATIVE_TEXTURE_BITMAP_VTABLE} from '../../web/petz/native-texture-bitmap.js';
 import {createNativeReferenceLink,NATIVE_SPRITE_REFERENCE_LINK_VTABLE} from '../../web/petz/native-reference-link.js';
+import {createNativeSpriteConstruction} from '../../web/petz/native-sprite-construction.js';
+
+function constructWithRows(edit) {
+  const heap = createNativeRuntimeMemory({allocateBytes: n => new Uint8Array(n)});
+  const world = {...heap.hostServices, constructNativeSprite(actor, flag) {
+    createNativeSpriteConstruction(actor, world).construct(flag);
+    edit(actor, Object.values(actor.fudgers));
+  }};
+  const raw = world.allocateNativePetConstruction(0x3c6c);
+  createNativeFootprint(world).construct(raw, 1);
+  return raw;
+}
+
+test('repeated footprint construction preserves each movement record’s own padding', () => {
+  for (const seed of [0, 51, 143, 0]) {
+    const raw = constructWithRows((_, rows) => {
+      for (const [i, row] of rows.entries()) row.backing.fill(seed + i);
+    });
+    for (let i = 0; i < 59; i++) {
+      const start = 0x1e0 + i * 0xb8;
+      for (const byte of [4, 0x34, 0x70, 0x7c]) assert.equal(raw[start + byte], 0);
+      for (const pos of [5, 0x35, 0x71, 0x7d, 0x24, 0xac]) {
+        const size = pos & 3 ? 3 : 4;
+        assert.deepEqual(raw.slice(start + pos, start + pos + size), new Uint8Array(size).fill(seed + i));
+      }
+      assert.equal(new DataView(raw.buffer).getUint32(start + 0xb4, true), 0x3fc99999);
+    }
+  }
+});
+
+test('a late movement record override sees only the preceding constructor writes', () => {
+  const events = [];
+  for (const rowGetter of [true, false]) {
+    assert.throws(() => constructWithRows((actor, rows) => {
+      const stop = () => {
+        events.push([rows[57].fieldb4, rows[58].fieldb0]);
+        throw Error('interrupted record');
+      };
+      if (rowGetter) Object.defineProperty(actor.fudgers, '0x2b90', {get: stop});
+      else Object.defineProperty(rows[58], 'fieldb4', {set: stop});
+    }), /interrupted record/);
+  }
+  assert.deepEqual(events, [[0x3fc99999, 0], [0x3fc99999, 0x9999999a]]);
+});
+
 function fixture(){const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),world={...heap.hostServices},api=createNativeFootprint(world),raw=world.allocateNativePetConstruction(0x3c6c),actor=api.construct(raw,1);return{heap,world,api,raw,actor,s:actor.execution};}
 test('footprint owns original Alpo members and displaced head, with inert interaction flags',()=>{const f=fixture(),s=f.s;assert.equal(s.field0,tables.root);assert.equal(s.field3430.field0,tables.host);assert.equal(s.field364c.field0,tables.member);assert.equal(s.field3c60.field0,tables.head);assert.equal(s.field3c60.field4,s.field3c60);assert.equal(s.field3c60.field8,s.field3c60);assert.equal(s.field130.field4+0x130,0x3c60);assert.equal(s.field3434.field4+0x3434,0x3c60);assert.deepEqual([s.flag3665,s.flag3667,s.flag3668,s.flag3669,s.flag366a],[0,0,0,0,0]);assert.equal(f.raw[0x366b],0xa5);assert.equal(isNativeFootprintTable({...tables.root}),false);assert.equal(f.heap.bytes(s.field3ba0).length,128);});
 function prepare(f){const events=[],film={},point={field0:30,field4:40},changed={address:99};Object.assign(f.world,{getNativeFootprintStackBytes:(a,n)=>new Uint8Array(n).fill(0xa5),mapNativeLoadInfoId(id){f.s.field0=changed;return id+1;},invokeNativeFootprintVirtual(a,t,slot,...args){events.push(slot);if(slot===0x1f4){assert.equal(t,tables.root);assert.equal(args[0].field0,4001);assert.equal(args[0].field2[0],70);assert.equal(args[0].backing[0x306],0xa5);assert.equal(args[1],4);}else if(slot===0x2c){assert.equal(t,changed);assert.equal(args[0].field8,15);point.field0=39;point.field4=49;}else if(slot===0x38){assert.equal(t,changed);assert.deepEqual(args.slice(1),[39,49]);}},constructNativeFootprintFilmstrip(raw,library){events.push('construct');assert.equal(f.heap.bytes(raw).length,0x150);assert.equal(library,f.s.field4);assert.equal(f.s.field3b6c,-40000);assert.equal(f.s.flag3b78,1);return film;},loadNativeFootprintFilmstrip(filmArg,path){events.push('load');assert.equal(filmArg,film);assert.equal(f.s.field3c24,film);assert.equal(path,'\\Art\\Sprites\\Foot\\Foot_C1.spr');return false;},selectNativeFootprintFilmstrip(filmArg,name){events.push('select');assert.equal(name,'FootA');},getNativeFootprintRectangle(filmArg,out,name){events.push('rectangle');assert.equal(name,'FootA');out.field8=15;return out;},registerNativeFootprint(a){events.push('register');assert.equal(a,f.actor);}});return{events,point,film};}

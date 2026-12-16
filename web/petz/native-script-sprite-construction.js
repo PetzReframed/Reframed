@@ -211,7 +211,9 @@ export function createNativeScriptSpriteConstruction(actor, world) {
       createNativeSpriteConstruction(actor, world).construct(0);
     } else call("constructNativeSprite", actor, 0);
     storageAliases();
-    for (let i = 0; i < 59; i++) constructFudger(0x1e0 + i * 0xb8);
+    if (!initializeFudger.group(actor, s)) {
+      for (let i = 0; i < 59; i++) constructFudger(0x1e0 + i * 0xb8);
+    }
     const ballzReference = reference(0x3074, tables.ballzReference, true);
     constructBallState(0x3084);
     constructBallState(0x31b8);

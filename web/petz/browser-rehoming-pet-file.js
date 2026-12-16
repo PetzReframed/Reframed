@@ -17,8 +17,7 @@ const SHARED_COMMENT_MAX=4096;
 const bytesOf=text=>Uint8Array.from(text,c=>c.charCodeAt(0)),STATE=bytesOf('p.f.magicpetzIII\0'),FAMILY=bytesOf('PfMaGiCpEtZIII\0'),PICTURE_MARKER=bytesOf('PFMAGICPETZIII\0'),LNZ_END=Uint8Array.of(0xaa,0xcc,0xbb,0x03);
 // A species' run-time folder (species.js): its breed files' ending and, for an engine's own species, the species
 // number a pet of it has (the pig and the bunny are taken with either); and a saved breed path of any species.
-const FOLDERS=Object.fromEntries(PETZ_SPECIES.map(s=>[s.folder,[s.extension.slice(1),s.breed?null:PETZ_ENGINE_TYPES[s.engine]]])),BREED_PATH=new RegExp('^\\\\Resource\\\\(?:'+PETZ_SPECIES.map(s=>s.folder+'\\\\[^\\\\/:*?"<>|]+\\'+s.extension).join('|')+')$','i'),FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
-const LOCAL_FOLDERS=Object.fromEntries(Object.entries(FOLDERS).map(([folder,kind])=>[folder.toLowerCase(),kind]));
+const FOLDERS=Object.fromEntries(PETZ_SPECIES.map(s=>[s.folder.toLowerCase(),[s.extension.slice(1),s.breed?null:PETZ_ENGINE_TYPES[s.engine]]])),BREED_PATH=new RegExp('^\\\\Resource\\\\(?:'+PETZ_SPECIES.map(s=>s.folder+'\\\\[^\\\\/:*?"<>|]+\\'+s.extension).join('|')+')$','i'),FILE_NAME=new Set([...'\\/:*?"<>|'].map(c=>c.charCodeAt(0)));
 const latin=bytes=>String.fromCharCode(...bytes);
 export class RehomingPetFileError extends Error{}
 const fail=message=>{throw new RehomingPetFileError(message);};
@@ -69,7 +68,10 @@ function petzInfo(r,data,state,depth=0){
  for(let i=r.count('goal association',MAX_ROWS);i>0;i--){r.take(4*r.count('relationship index',MAX_ROWS),'relationship indexes');r.take(2,'goal association');}
  for(const label of ['association value','association time'])r.take(4*r.count(label,MAX_ROWS),label+'s');
  r.take(33*r.count('affinity',MAX_ROWS),'affinities');
- r.marker(FAMILY,'family');r.take(4,'family field');const ownBreed=ancestry(r,state,0);
+ r.marker(FAMILY,'family');r.take(4,'family field');
+ // Per-pet file settings use the header ID. Playback uses the family record.
+ if(!depth&&state.requireIdentity&&data.subarray(0x320,0x330).some((b,i)=>data[r.position+i]!==b))fail('Pet identity mismatch');
+ const ownBreed=ancestry(r,state,0);
  if(depth)recordFamilyBreed(data,ownBreed,state);
  state.owner=r.text('owner');state.comment=r.text('comment',state.localFile?LOCAL_PROFILE_COMMENT_MAX:SHARED_COMMENT_MAX,state.localFile);r.take(4,'comment field');
  for(let i=r.count('comment row',MAX_ROWS);i>0;i--){r.text('comment row',SHARED_COMMENT_MAX,state.localFile);r.take(4,'comment row field');}
@@ -103,14 +105,14 @@ export function readSavedPetBreedPaths(data){
 // from a file are in petz/original-game/README.md) and any byte but NUL in the two LnZ texts (the game's parser reads
 // bytes). A pet from another player has 0 or 1 in both flags, traits in 0..100 and LnZ text of printable ASCII, tab,
 // CR and LF, as the game writes them and the server stores them.
-export function readRehomingPet(data,{breeds=null,ownPet=false}={}){
- return readPet(data,{breeds,ownPet,localFile:false});
+export function readRehomingPet(data,{breeds=null,ownPet=false,requireIdentity=false}={}){
+ return readPet(data,{breeds,ownPet,requireIdentity,localFile:false});
 }
 // Local Files reads the native Profile's comments and Windows breed paths as saved.
 export function readLocalSavedPet(data){
  return readPet(data,{breeds:null,ownPet:true,localFile:true});
 }
-function readPet(data,{breeds,ownPet,localFile}){
+function readPet(data,{breeds,ownPet,localFile,requireIdentity}){
  if(!(data instanceof Uint8Array))fail('Expected pet file bytes');
  if(data.length<HEADER)fail('Truncated pet header');
  const view=new DataView(data.buffer,data.byteOffset,data.byteLength);
@@ -125,12 +127,12 @@ function readPet(data,{breeds,ownPet,localFile}){
  // with the breed resource name independently of letter case.
  const match=/^\\([^\\]+)\\([^\\]+)\\([^\\]+)\.([^.\\]+)$/.exec(path);
  if(!match)fail('Unexpected breed path');
- const [,resource,folder,stem,extension]=match,folders=localFile?LOCAL_FOLDERS:FOLDERS;
- const pathPart=value=>localFile?value.toLowerCase():value,folderKey=pathPart(folder);
- const kind=Object.hasOwn(folders,folderKey)?folders[folderKey]:null;
+ const [,resource,folder,stem,extension]=match;
+ const pathPart=value=>value.toLowerCase(),folderKey=pathPart(folder);
+ const kind=Object.hasOwn(FOLDERS,folderKey)?FOLDERS[folderKey]:null;
  if(!kind||pathPart(resource)!==pathPart('Resource')||kind[0]!==pathPart(extension)||pathPart(stem)!==pathPart(latin(breed))||(kind[1]!==null&&kind[1]!==species))fail('Unexpected breed path');
- if(breeds&&!breeds.has(latin(breed)))fail('Unknown breed');
- const r=reader(data,HEADER),state={nodes:0,adopters:[],ownPet,localFile};petzInfo(r,data,state);
+ if(breeds&&![...breeds].some(name=>pathPart(name)===pathPart(stem)))fail('Unknown breed');
+ const r=reader(data,HEADER),state={nodes:0,adopters:[],ownPet,localFile,requireIdentity};petzInfo(r,data,state);
  const end=r.position;if(sum16(data.subarray(HEADER,end))!==view.getUint16(0x31e,true))fail('Pet payload checksum mismatch');
  r.marker(PICTURE_MARKER,'picture');const size=r.count('picture',PICTURE[1],{low:PICTURE[0]}),at=r.take(size,'picture');
  const dib=[0,4,8].map(o=>view.getInt32(at+o,true)).concat([12,14].map(o=>view.getUint16(at+o,true)),[16,20,32,36].map(o=>view.getUint32(at+o,true)));

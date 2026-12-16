@@ -148,7 +148,7 @@ def verify(tree: Path = TREE_ROOT, disk_dir: Path | None = None, esp_dir: Path |
     downloadable eggs' cabinets: each cabinet's size and SHA-256 and every file in it."""
     tree = Path(tree).resolve()
     problems, counts = [], {"modules": 0, "files": 0, "resources": 0, "programs": 0, "pictures": 0, "bytes": 0}
-    made = {}  # by where the file came from: {"archive", "path"}, {"disk"} or {"cabinet", "path"}
+    made = {}  # by where the file came from: {"archive", "path"}, {"disk"}, {"cabinet", "path"} or {"rerelease"}
 
     def key(source: dict) -> str:
         return json.dumps(source, sort_keys=True)
@@ -188,7 +188,7 @@ def verify(tree: Path = TREE_ROOT, disk_dir: Path | None = None, esp_dir: Path |
                 problems.append(f"disk: a resource of {item.path} is not rebuilt exactly")
             counts["disk"] += 1
         problems += [f"disk: {row['install']} is in the tree and not on the disk" for row, _, _ in made.values()
-                     if "cabinet" not in row["source"]]
+                     if "cabinet" not in row["source"] and "rerelease" not in row["source"]]
         problems += [f"disk: {row['source']} is recorded as not imported and not on the disk" for row in skipped.values()]
     if esp_dir is not None:
         counts.update(cabinets=0, downloaded=0)

@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
+import {compactOwnedBreedPackets, createNativeStartupResourcesFromPayload, createNativeLnzResourcesFromPayload,
   createNativeResourceModuleRegistry, loadNativeStartupResources} from '../../web/petz/native-texture-resources.js';
 import {createNativeBreedStartupDispatch} from '../../web/petz/native-breed-dispatch.js';
 import {admitNativeBreedChild,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
@@ -40,6 +40,49 @@ function fixture(lnz='[Ballz Info]\n0\n') {
       modulePacket('Petz 5 Rez.dll',[['TXT','SOUNDS_GLOBAL','common sounds']]).module]};
 }
 const create = (payload, options={}) => createNativeStartupResourcesFromPayload({payload,breedId,...options});
+
+test('retired breed packets still support fresh loads without exposing registry bytes',async()=>{
+  const packet=fixture();
+  for (const module of packet.modules) for (const row of module.resources) {
+    const bytes=Buffer.from(row.encoded,'base64');
+    row.encoded=row.type==='BMP'?bytes:Uint8Array.from(bytes);
+  }
+  const provider=await create(packet), host=provider.hostServices;
+  const another=structuredClone(packet);
+  for (const [i,module] of another.modules.entries()) {
+    for (const [j,row] of module.resources.entries()) row.encoded=packet.modules[i].resources[j].encoded;
+  }
+  const old=packet.modules.map(module=>module.resources.map(row=>row.encoded));
+  const expected=old.map(rows=>rows.map(bytes=>Uint8Array.from(bytes)));
+  compactOwnedBreedPackets([packet,another]);
+  for (const [i,module] of packet.modules.entries()) for(const [j,row] of module.resources.entries()){
+    const read=row.encoded;
+    assert.notEqual(read,old[i][j]);
+    assert.deepEqual(read,expected[i][j]);
+    read.fill(0);
+    old[i][j].fill(1);
+    assert.deepEqual(row.encoded,expected[i][j]);
+    assert.deepEqual(another.modules[i].resources[j].encoded,expected[i][j]);
+    const resource=host.findResource(provider.modules[i],row.name,row.type);
+    const lease=host.loadResource(provider.modules[i],resource);
+    assert.deepEqual(host.lockResource(lease),expected[i][j]);
+    host.freeResource(lease);
+  }
+  const again=await create(packet);
+  assert.deepEqual(again.modules,provider.modules);
+});
+
+test('a changed or unverified breed resource cannot regain its previous bytes on retirement',async()=>{
+  const packet=fixture(), [first,second,third]=packet.modules[0].resources;
+  for (const row of [first,second]) row.encoded=Uint8Array.from(Buffer.from(row.encoded,'base64'));
+  await create(packet);
+  first.encoded[0]^=1;
+  second.sha256=hash('invalid');
+  const originals=[first.encoded,second.encoded,third.encoded];
+  compactOwnedBreedPackets([packet]);
+  for(const [i,row] of [first,second,third].entries())assert.equal(row.encoded,originals[i]);
+  await assert.rejects(create(packet),/resource SHA-256 mismatch/);
+});
 
 test('breed startup inventories CRLF definitions without a whole normalized copy or line array',async()=>{
  const text='; bounded startup definition\r\n\t[Ballz\r Info]\r\n'+'0, 0, 0\r\n'.repeat(64)+'; final line', normalized=text.replaceAll('\r','');

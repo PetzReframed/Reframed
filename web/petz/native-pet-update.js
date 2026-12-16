@@ -193,9 +193,13 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   };
   const virtual = (name, implementation, ...args) => world?.[name] === undefined
     ? implementation(...args) : call(name, ...args);
-  function* virtualTask(name,implementation,...args){
-    const taskName=`${name}Task`,result=world[taskName]!==undefined?call(taskName,...args):virtual(name,implementation,...args);
-    return yield* resolveNativeTaskResultTask(result);
+  // The built-in updates below always return generators. Host overrides
+  // may instead return a value or a suspended native task.
+  function virtualTask(name, implementation, ...args) {
+    const taskName = name + "Task";
+    if (world[taskName] !== undefined) return resolveNativeTaskResultTask(call(taskName, ...args));
+    return world[name] === undefined
+      ? implementation(...args) : resolveNativeTaskResultTask(call(name, ...args));
   }
 
   function* runAlpoUpdateTask() {
@@ -287,6 +291,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));
     yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
+    world.nativeBallzDraws?.ahead(actor);
     virtual('handleCaseZSort', () => createNativePetCaseZSort(world).handleCaseZSort(actor));
     const sliders = state().field3d4c;
     if (sliders !== null) call("updatePetSliders", record(sliders, "slider window"));
@@ -305,7 +310,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     state().flag490c = 0;
   }
-  function* runUpdateTask(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetUpdateStackBytes',348);try{yield* runUpdateBodyTask(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();}
+  function* runUpdateTask(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetUpdateStackBytes',348);try{yield* runUpdateBodyTask(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();world.nativeBallzDraws?.ahead(actor);}
   const runUpdate=(...args)=>runNativeSynchronousTask(runUpdateTask(...args)),runAlpoUpdate=(...args)=>runNativeSynchronousTask(runAlpoUpdateTask(...args));
   return { runUpdate, runAlpoUpdate, runUpdateTask, runAlpoUpdateTask };
 }

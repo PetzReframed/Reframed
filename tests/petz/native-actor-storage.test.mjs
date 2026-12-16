@@ -1,12 +1,57 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
-import { createNativeActorStorage, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords, nativePlainHeapRecord } from "../../web/petz/native-actor-storage.js";
+import { createNativeActorStorage, createNativeFixedLink, createNativeHeapRecordViews, nativeActorStorageExecution, nativeHeapRecordHasDirectFields, nativeActorDwords, nativePlainHeapRecord } from "../../web/petz/native-actor-storage.js";
 import { createNativeAlpoConstruction } from "../../web/petz/native-alpo-construction.js";
 import { createNativeScriptSpriteConstruction } from "../../web/petz/native-script-sprite-construction.js";
 import { createNativeSpriteConstruction } from "../../web/petz/native-sprite-construction.js";
 import { createNativeFudgerControls } from "../../web/petz/native-fudger-controls.js";
 import { createNativePetConstruction } from "../../web/petz/native-pet-construction.js";
+
+test("Actor and physics links keep live pointers, heap overrides and storage lifetimes", () => {
+  const heap = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n) });
+  const raw = heap.hostServices.allocateNativePetConstruction(0x4be4);
+  const s = createNativeActorStorage(heap, raw, "pet").execution;
+  const stack = heap.registerStackStorage(new Uint8Array(0x1f4));
+  const views = createNativeHeapRecordViews(heap, stack);
+  const peer = createNativeFixedLink(views, 0x174);
+  assert.equal(createNativeFixedLink(views, 0x174), peer);
+  const { readPointer, writePointer } = heap, first = {}, second = {};
+  for (const [storage, offset, ref] of [
+    [raw, 0x3074, s.field3074], [raw, 0x3b7c, s.field3b7c],
+    [raw, 0x48c0, s.field48c0], [raw, 0x3eac, s.field3ea4.field8],
+    [raw, 0x3ebc, s.field3ea4.field18], [stack, 0x174, peer],
+  ]) {
+    for (const [key, at] of [["field0", 0], ["field4", 4], ["field8", 8], ["fieldc", 12]]) {
+      ref[key] = first;
+      assert.equal(readPointer(storage, offset + at), first);
+      new DataView(storage.buffer, storage.byteOffset).setUint32(offset + at, heap.token(second), true);
+      assert.equal(ref[key], second);
+      ref[key] = null;
+      assert.equal(ref[key], null);
+    }
+    const calls = [];
+    heap.writePointer = (bytes, at, value) => calls.push([bytes === storage, at, value]);
+    heap.readPointer = (bytes, at) => { calls.push([bytes === storage, at]); return second; };
+    ref.field4 = first;
+    assert.equal(ref.field8, second);
+    assert.deepEqual(calls, [[true, offset + 4, first], [true, offset + 8]]);
+    Object.assign(heap, { readPointer, writePointer });
+    assert.throws(() => ref.field10, /allocated field10 backing/);
+  }
+  const rect = views.record(8, 16);
+  rect.field4 = -7;
+  assert.equal(rect.field4, -7);
+  s.field364c.fieldc = -2;
+  assert.equal(s.field364c.fieldc, -2);
+  const saved = s.field3b7c;
+  heap.releaseStackStorage(stack);
+  heap.hostServices.freeNativePetConstruction(raw);
+  for (const ref of [peer, saved]) {
+    assert.throws(() => ref.field4, /freed/);
+    assert.throws(() => { ref.field8 = first; }, /freed/);
+  }
+});
 
 test('four Ballz draw stacks project plain native fields without classifying fresh empty type lists',()=>{
  const memory=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});

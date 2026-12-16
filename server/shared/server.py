@@ -548,7 +548,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
         def send_json(self, status: int, payload: dict) -> None:
             self.send_data(status, json.dumps(payload).encode(), "application/json")
 
-        def json_body(self, limit: int, label: str, *, unique_keys=False, before_parse=None) -> object:
+        def json_body(self, limit: int, label: str, *, unique_keys=False, before_parse=None, large_body_threshold=None) -> object:
             lengths = self.headers.get_all("Content-Length", [])
             if (len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit()
                     or len(lengths[0]) > len(str(limit)) or not 0 < int(lengths[0]) <= limit
@@ -559,7 +559,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                     or self.headers.get_all('Content-Encoding', [])):
                 raise RequestError(f"{label} requires application/json")
             self.connection.settimeout(self.body_timeout)
-            deadline = threading.Timer(self.body_timeout, self.abort_request)
+            # Large offers can take longer in total. The socket still times out on a stalled read.
+            large = large_body_threshold is not None and int(lengths[0]) > large_body_threshold
+            deadline = threading.Timer(60 if large else self.body_timeout, self.abort_request)
             deadline.daemon = True
             deadline.start()
             try:
@@ -775,7 +777,9 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                         if (len(lengths) == 1 and lengths[0].isascii() and lengths[0].isdigit() and len(lengths[0]) <= 10
                                 and int(lengths[0]) > rehoming.config.max_request_bytes):
                             raise RehomingRejected(413, 'too-large')
-                        result = rehoming.upload(self.json_body(rehoming.config.max_request_bytes, 'Pet upload', unique_keys=True))
+                        result = rehoming.upload(self.json_body(rehoming.config.max_request_bytes, 'Pet upload',
+                                                                unique_keys=True, before_parse=rehoming.check_upload_body,
+                                                                large_body_threshold=rehoming.config.max_plain_request_bytes))
                     self.send_json(201, result)
                     return
                 match = re.fullmatch(r'/api/rehoming/pets/([0-9a-f]{24})/(claim|renew|adopted|release|withdraw)', parsed.path)
@@ -784,9 +788,13 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 pet, action = match.groups()
                 if action == 'claim':
                     with rehoming.admission('visit', address):
-                        if self.json_body(64, 'Adoption request', unique_keys=True) != {}:
-                            raise RehomingRejected(400, 'Expected an empty adoption request')
-                        result = rehoming.claim(pet, address)
+                        request = self.json_body(64, 'Adoption request', unique_keys=True)
+                        if request == {}:
+                            result = rehoming.claim(pet, address)
+                        elif isinstance(request, dict) and set(request) == {'files'} and request['files'] is True:
+                            result = rehoming.claim(pet, address, files=True)
+                        else:
+                            raise RehomingRejected(400, 'Invalid adoption request')
                 elif action == 'adopted':
                     result = rehoming.adopted(pet, self.json_body(256, 'Adoption request', unique_keys=True), address)
                 else:
