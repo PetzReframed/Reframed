@@ -160,6 +160,24 @@ test('a scanline buffer cannot double as another global or an input pointer',()=
  }
 });
 
+test('a new pointer to the active scanline buffer invalidates a previously clean capture',()=>{
+ const f=fixture(),scan=f.world.global663488=f.alloc(8);
+ const part=f.capture();
+ assert.ok(part&&f.capture());
+ const token=f.heap.token(scan);
+ assert.ok(f.source.answer(part.pet,{tokens:[token]}));
+ assert.equal(f.capture(),null);
+});
+
+test('moving the scanline buffer checks pointers learned before the move',()=>{
+ const f=fixture(),input=f.alloc(8);
+ f.heap.writePointer(f.destination,0x18,input);
+ f.world.global663488=f.alloc(8);
+ assert.ok(f.capture()&&f.capture());
+ f.world.global663488=input;
+ assert.equal(f.capture(),null);
+});
+
 test('gameplay accepts only the original unlocked texture with all its bytes intact',()=>{
  const f=fixture(),data=textureData(f),handle=f.h.globalAlloc(2,13),pixels=f.h.globalLock(handle);
  pixels.fill(43);f.h.globalUnlock(handle);

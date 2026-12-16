@@ -328,6 +328,15 @@ What the update builds again on every call and could keep is listed in
 
 ## The glue between the recovered bodies
 
+[Pet updates](../../../web/petz/native-pet-update.js) delegate directly to
+the built-in generators. An overridden task or synchronous handler still
+goes through the continuation resolver on each call. In a dispatch-only
+comparison, 3,500 repetitions of the eleven call sites with empty handlers
+took a median of 15.5 ms before and 5.5 ms after. Reversing the starting
+order gave 24.5 and 8.6 ms. Real handlers do considerably more work.
+The [update tests](../../../tests/petz/native-pet-update.test.mjs) cover
+suspension, resumption, failure and the order of events.
+
 The glue every pet update goes through: the stack command core (`native-stack-playback.js`, the PopScript command
 loop entered at `48272f` and left at `484a86`), the breed dispatch's host services (`native-breed-dispatch.js`),
 the shared world routing (`native-shared-world-routing.js`), CaseZSort `51d9d0` and its foot selector

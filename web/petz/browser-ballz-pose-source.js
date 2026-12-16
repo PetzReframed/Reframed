@@ -65,6 +65,14 @@ function unchanged({raw,saved,copy,length,liveWords:a,savedWords:b}){
  for(let i=n*4;i<raw.length;i++)if(raw[i]!==copy[i])return false;
  return true;
 }
+// A scanline buffer may not alias any input. Names are appended for the
+// lifetime of this replica, so only new names need checking until it moves.
+function namedScan(p,scan){
+ const names=p.named;
+ for(let i=p.checkedScan===scan?p.checkedNames:0;i<names.length;i++)if(names[i].node===scan)return true;
+ p.checkedScan=scan;p.checkedNames=names.length;
+ return false;
+}
 export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}){
  const pets=new WeakMap(),byId=new Map(),blocks=new WeakMap(),pool=[];let nextPet=1,sweep=0,fresh=[];
  // Handles the native draw locks while it runs: the handle's block is what GlobalLock returned. fresh holds the
@@ -426,7 +434,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
   if(gameplay){
    const scan=globals.global663488?.node;
    if(scan&&(roots.ballz.node===scan||roots.destination.node===scan||roots.shell.node===scan||
-     p.named.some(ref=>ref.node===scan)||Object.keys(globals).some(key=>key!=='global663488'&&globals[key]?.node===scan)))reject(p);
+     namedScan(p,scan)||Object.keys(globals).some(key=>key!=='global663488'&&globals[key]?.node===scan)))reject(p);
   }
   // layout: (copy, place in the buffer, first byte copied, length) for every copy, made again when one grows.
   if(!p.layout){

@@ -654,6 +654,15 @@ clears that buffer before use. Layout changes and hosts without SIMD keep
 the separate snapshot. Gameplay declines resizable storage because a
 shorter view could leave old bytes at the end of the shared slot.
 
+A scanline buffer cannot also be an input. Every capture checks the roots
+and globals. A replica appends newly discovered pointer bindings without
+changing earlier ones, so a stationary buffer only needs the new bindings
+checked. A different buffer must be checked against the entire list.
+The [capture checks](../../../tests/petz/browser-ballz-draw-source.test.mjs)
+cover both cases. In 3,100 ten-pet browser captures over 161 updates, full
+and incremental alias checks agreed every time. The checks alone took
+57.8 and 3.4 ms in total, respectively.
+
 In one alternating browser run with ten pets, median capture and comparison
 per checked pet fell from 0.153 to 0.112 ms. The two paths agreed on 228
 paired comparisons, all of matching inputs. [Kernel checks](../../../tests/petz/native-wasm-kernels.test.mjs)

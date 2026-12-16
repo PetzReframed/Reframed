@@ -193,9 +193,13 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
   };
   const virtual = (name, implementation, ...args) => world?.[name] === undefined
     ? implementation(...args) : call(name, ...args);
-  function* virtualTask(name,implementation,...args){
-    const taskName=`${name}Task`,result=world[taskName]!==undefined?call(taskName,...args):virtual(name,implementation,...args);
-    return yield* resolveNativeTaskResultTask(result);
+  // The built-in updates below always return generators. Host overrides
+  // may instead return a value or a suspended native task.
+  function virtualTask(name, implementation, ...args) {
+    const taskName = name + "Task";
+    if (world[taskName] !== undefined) return resolveNativeTaskResultTask(call(taskName, ...args));
+    if (world[name] !== undefined) return resolveNativeTaskResultTask(call(name, ...args));
+    return implementation(...args);
   }
 
   function* runAlpoUpdateTask() {
