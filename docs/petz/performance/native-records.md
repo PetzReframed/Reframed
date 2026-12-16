@@ -80,6 +80,22 @@ The runtime memory side:
   slot's temporary. With 24,000 tokens already issued, alternating batches of 19,000 shelf checks
   took 60.95 versus 57.85 ms and 56.31 versus 48.49 ms in reverse order (medians). Event insertion
   timings moved in opposite directions. These checks do not establish a whole-game speedup.
+- The heap remembers the highest explicit address it has assigned. Above that address,
+  the next synthetic token needs no search for a live or released reference. Scratch
+  storage rewinds the counter only across unoccupied slots and clears their release bits.
+  [Pointer tests](../../../tests/petz/native-runtime-memory.test.mjs) cover an address
+  reserved beyond the current counter, a freed address and a later reservation in the
+  drawing worker's range.
+  With 24,000 existing tokens, 16 alternating batches of 19,000 shelf checks took
+  48.92 versus 44.29 ms at the median and 54.09 versus 44.35 ms in reverse order.
+  For 1,000 pet event insertions the medians were 36.50 versus 32.01 ms and 33.04
+  versus 33.46 ms. Both implementations issued the same next token after every batch.
+  In the Family Room, all 1,267 accepted helper draws matched the ordinary path,
+  including the first accepted result for each of ten pets. Two separate runs with
+  the same household at 20 presentation FPS reached 11.15 and 13.32 ticks per second.
+  Before this change they reached 12.96 and 9.92. Machine load varied substantially.
+  The shelf checks improved in isolation, but the room measurements cannot establish
+  a throughput gain.
 
 **Verification**, on copies of the same tree with only these files reverted:
 

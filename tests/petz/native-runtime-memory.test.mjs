@@ -192,6 +192,32 @@ test('malformed pointers and allocation provider errors retain the reached prefi
   assert.throws(() => memory.token({ address: token }), /collision/);
   assert.equal(memory.resolvePointer(token), opaque);
 });
+test('pointer numbering skips explicit addresses even after release and scratch rollback', () => {
+  const first = 0xc0000000;
+  const memory = createNativeRuntimeMemory({ allocateBytes: n => new Uint8Array(n), firstToken: first });
+  const host = memory.hostServices;
+  const live = { address: first + 2 }, retired = host.allocateNativePetConstruction(4);
+  retired.address = first + 3;
+  assert.equal(memory.token(live), first + 2);
+  assert.equal(memory.token(retired), first + 3);
+  host.freeNativePetConstruction(retired);
+  memory.scratchTokens(() => {
+    const temporary = host.allocateNativePetConstruction(4);
+    assert.equal(memory.token(temporary), first);
+    host.freeNativePetConstruction(temporary);
+  });
+  assert.equal(memory.token({}), first);
+  assert.equal(memory.token({}), first + 1);
+  assert.equal(memory.token({}), first + 4);
+  assert.equal(memory.resolvePointer(first + 2), live);
+  assert.throws(() => memory.resolvePointer(first + 3), /freed/);
+  const later = { address: first + 5 };
+  assert.equal(memory.token(later), first + 5);
+  assert.equal(memory.token({ address: first + 5 }), first + 5);
+  assert.equal(memory.resolvePointer(first + 5), later);
+  assert.equal(memory.token({}), first + 6);
+});
+
 test('borrowed static storage joins pointer aliases without allocation, clearing or free ownership', () => {
   const memory = setup(), raw = new Uint8Array(16).fill(0x67);
   assert.equal(memory.registerStaticStorage(raw), raw);

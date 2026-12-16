@@ -726,7 +726,10 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     const slot = key & (REFERENCE_SLOTS - 1);
     if (referenceKeys[slot] === key) referenceValues[slot] = undefined;
   }
-  let nextToken = firstToken, memory, internal;
+  // The heap issues synthetic tokens in increasing order.
+  // scratchTokens rewinds only past empty slots and clears their release bits.
+  // Only an explicit address can occupy or reserve a number ahead of the counter.
+  let nextToken = firstToken, highestAddress = 0, memory, internal;
   function checked(value) {
     const record = locate(value);
     if (!record || record.memory !== memory) fail('owned allocation');
@@ -927,15 +930,16 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       result = uint(value.address);
       if (result === 0) fail('nonzero native reference address');
       if (releasedTokens.has(result) || (references.has(tokenKey(result)) && references.get(tokenKey(result)).address !== result)) fail('native address without an opaque token collision');
+      if (result > highestAddress) highestAddress = result;
     } else {
-      while ((references.has(tokenKey(nextToken)) || releasedTokens.has(nextToken)) && nextToken <= 0xffffffff) nextToken++;
+      while (nextToken <= highestAddress && (references.has(tokenKey(nextToken)) || releasedTokens.has(nextToken))) nextToken++;
       if (nextToken > 0xffffffff) fail('available DWORD pointer token');
       drawGuard?.token(allocation?.kind, allocation?.raw, pointerOffset);
       result = nextToken++;
     }
     tokens.set(value, result);
     if (allocation) { if (pointerOffset === 0) allocation.token0 = result; else (allocation.pointerTokens ??= new Map()).set(pointerOffset, result); }
-    if (!references.has(tokenKey(result))) references.set(tokenKey(result), value);
+    if (result > highestAddress || !references.has(tokenKey(result))) references.set(tokenKey(result), value);
     // Explicit token() callers may compare or store the value outside tracked
     // slots, so only pointers first written through writePointer are released.
     if (!allocation && !Number.isInteger(value.address) && Object.hasOwn(value, 'field4') && Object.hasOwn(value, 'field8') && Object.hasOwn(value, 'fieldc')) {
