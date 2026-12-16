@@ -396,7 +396,10 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x5c3fa4, "mov", "dword ptr [ecx + 0x7464], eax"), (0x5c3fd5, "mov", "dword ptr [eax + 0x7468], ecx"),
                    (0x5c3ffb, "mov", "dword ptr [edx + 0x7470], 0"), (0x5c4008, "mov", "dword ptr [eax + 0x7474], 0x12"),
                    (0x5c48dd, "call", "dword ptr [eax + 0x66c]")])
-        # The turn toward the chair's sit angle, which the page does not model.
+        # The first chair's byte 0x45b0 is zero, so GetSitAlignAngle returns 30. State 12 aims at rate 400.
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x404), 0x560450)
+        self.same([(0x56045c, "mov", "cl, byte ptr [eax + 0x45b0]"), (0x560468, "and", "al, 0xc4"),
+                   (0x56046a, "add", "eax, 0x1e"), (0x5c406a, "mov", "byte ptr [edx + ecx + 0x204], 0")])
         self.same([(0x5c3efd, "call", "dword ptr [edx + 0x404]"), (0x5c3f12, "mov", "dword ptr [eax + 0x7614], ecx"),
                    (0x5c4075, "mov", "ecx, dword ptr [eax + 0x7614]"), (0x5c408e, "call", "0x4ae505"),
                    (0x5c4093, "push", "0x190"), (0x5c40aa, "call", "0x4ae5f2")])

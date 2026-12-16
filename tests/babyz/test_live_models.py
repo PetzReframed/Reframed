@@ -7,12 +7,14 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
 from tests.babyz.test_baby_drawing import COLORS, prepared_frame, write_baby
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import live_frames, pack_frame, packed_form, unpack_frame
+from tools.babyz.entry_animation import entry_animation
 from tools.babyz.nursery_browser import script_sounds
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import entry_point, entry_pose_view
@@ -45,7 +47,7 @@ process.stdout.write(JSON.stringify(numbers.map(number => {
 """
 # The data of a group that depends on where its frame's balls lie, which the page works out for a group it makes.
 COMPUTED = ("data-hit-balls", "data-hold-center", "data-landing-ball", "data-frame-height", "data-grab-center",
-            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots")
+            "data-head-ball", "data-hand-ball", "data-glue-ball", "data-paws", "data-pivots", "data-suckle-ball")
 
 
 def frames_of(html: str) -> dict[str, ET.Element]:
@@ -148,6 +150,30 @@ def carried_orders(form: dict, numbers: list[str], drawn: list[set[int]]) -> lis
 
 @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
 class AuthoredLiveBabyTests(unittest.TestCase):
+    def test_a_chair_frame_projects_the_textured_mouth_at_the_babys_turn(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_baby(root, frames=(0, 0))
+            entry = entry_animation(PeFile(root / "Resource/BabyzRez.dll"), (root / "Babyz.exe").read_bytes(),
+                                    0, 0, pose_variant=0)
+            # Give the chair a frame of its own with this small form's textured ball 14 as the mouth.
+            candidate = entry["candidates"][0]
+            candidate.update(heldIds=["chair-drop-0"], heldFrames=[(1, candidate["poses"][0])],
+                             heldCueMasks=[0], heldScuffles=[False], heldSounds=[()],
+                             chairGroups={"chair-drop-": {"states": (6, 42), "pickup": "chair-lift-"}})
+            options = {"room_pose": True, "interactive": True, "chair": True}
+            with (patch("tools.babyz.pose_preview.entry_animation", return_value=entry),
+                  patch("tools.babyz.pose_preview.SUCKLE_BALL", 14)):
+                prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+                turned = entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=30, **options)
+                live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+        form = live_form(self, prepared, live)
+        self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
+        self.assertNotIn(14, form["recorded"])
+        self.assertIn("mouth", form["frames"]["1"])
+        drawing = live_drawings(form, ["0", "1"], yaw=30)[1]
+        compare_frame(self, drawing, frames_of(turned)["chair-drop-0"])
+
     def test_the_page_draws_the_frames_the_pose_view_leaves_to_it_as_they_were_prepared(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)

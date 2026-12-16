@@ -1162,7 +1162,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
   // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), and the alignment
   // of two actions whose headings differ adds the difference (alignWith). The prepared frames exist at turn 0 only, so
-  // the page turns the baby back to 0 before it shows one (pop), when the baby leaves the floor (stopDescent) and, on
+  // the page turns the baby back to 0 before it shows one (pop), on a lift from the floor or chair (stopDescent) and, on
   // a page without the spins, where a plan turns the baby toward the player (faceUserFirst). Byte 0x7568, which keeps
   // the rule from turning the baby again until state 31 starts again (turnedBack).
   let turn = 0;
@@ -1181,7 +1181,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    // Every frame off the floor is shown at turn 0 (turn), and a locomotion ends with the floor's state.
+    // A lift ends the chair turn or a locomotion on the floor. The held frames are prepared at turn 0.
     turn = 0;
     showTurn();
     Object.assign(rotation, {target: null, on: false});
@@ -1587,6 +1587,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ScriptSprite::UpdateFudgers moves the turn toward the rotation's aim in the pop of each frame shown while a
     // spin's script has the aim on (VA 0x4e5b6b, aimFudger).
     if (before && rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
+    if (seat.state === "drop" && seat.chairAim) turn = aimFudger(seat.chairAim, turn);
     // A prepared frame exists at turn 0 only: the baby turns back to 0 before it shows one.
     if (turn && doc.getElementById(next).dataset.liveFrame === undefined) turn = 0;
     // The points of the pivot ball and of the glue ball in the frame before, shown or read for the alignment, at that
@@ -2124,6 +2125,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const release = pairOf(frameId, "landingBall");
     seat = {state: "drop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null, chews: 0,
             layer: null, glide: descentPositions(translation(), [seatPoint[0] - release[0], seatPoint[1] - release[1]], 18)};
+    // State 12 aims at GetSitAlignAngle, 30 for the first chair, at rate 400 before popping action 435
+    // (0x560450, 0x5c3ee7-0x5c3f12, 0x5c406a-0x5c40aa). Prepared poses exist only at turn 0.
+    if (doc.getElementById("chair-drop-0").dataset.liveFrame !== undefined) {
+      seat.chairAim = {target: 30, velocity: 0, top: 4, step: 4 / 3};
+    }
     push("chair-drop-");
     pop();
     descentTimer = clock.setTimeout(seatUpdate, 30);

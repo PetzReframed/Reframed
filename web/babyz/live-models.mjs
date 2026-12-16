@@ -6,7 +6,7 @@
 // leaves out the page makes itself, with their data worked out from the frames' ball points.
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
-import {afterTilt, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
+import {afterTilt, drawBallModel, projectActorPoint, projectBallModel} from "./ball-model-drawing.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -153,7 +153,7 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0) {
 // height.
 export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
   const model = babyFrameModel(form, number, yaw), [cx, cy] = form.origin;
-  const {points, halves} = projectBallModel(model);
+  const {actor, points, halves} = projectBallModel(model);
   const order = stepNativeDepthOrder(createNativeDepthOrder(model.balls.length),
                                      {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1],
                                       mouthBalls: [-1, -1, -1, -1], threshold: 0});
@@ -172,6 +172,12 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0) {
   for (const [name, ball] of Object.entries(ballPoints)) {
     attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
+  }
+  // The chair uses ball 123 to measure food and drink. The page keeps its position without drawing the texture.
+  const mouth = form.frames[number].mouth;
+  if (mouth) {
+    const [x, y] = projectActorPoint(model, mouth, actor);
+    attributes["data-suckle-ball"] = `${x - cx},${y - cy}`;
   }
   return attributes;
 }

@@ -50,20 +50,26 @@ class InstalledLiveBabyTests(unittest.TestCase):
         live = entry_pose_view(game, colors, 0, 0, 0, live=True, **options)
         form = live_form(self, prepared, live)
         numbers = live_frame_numbers(self, prepared, live, form)
-        # The page makes every group of the action but the first entry frame's, and works out the landing ball, the
-        # pickup center, the head and the hand of each, which the reach needs.
-        self.assertEqual({name for name, *_ in form["groups"]}, set(numbers) - {"entry-reference-0"})
+        # The first entry frame and the chair groups keep their initial attributes in the pose view.
+        groups = frames_of(prepared)
+        chair = {name for name, group in groups.items() if "data-suckle-ball" in group.attrib}
+        self.assertEqual({name for name, *_ in form["groups"]}, set(numbers) - {"entry-reference-0"} - chair)
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91})
         # The first script of the sitting action 2, which the entry, the crib's sitting group and the idle goal's
         # planner show, and the 93 frames of the tickle, actions 682 to 690 (babyz/autonomous-play.md#tickling).
         frames = list(form["frames"])
-        self.assertEqual(sorted(map(int, frames)), [*range(5691, 5710), *range(7242, 7335)])
+        expected = [*range(5691, 5710), *range(7242, 7335)]
+        if group_options.get("chair"):
+            # The drop and lift, spoon, later seated actions, transitions and both bottle actions.
+            expected += [*range(2365, 2391), *range(2563, 2639), *range(2703, 2719), *range(2760, 2766),
+                         *range(2893, 2956), *range(6191, 6204), *range(6235, 6244), *range(6253, 6269)]
+            self.assertEqual({name for name, number in numbers.items() if "mouth" in form["frames"][number]}, chair)
+        self.assertEqual(sorted(map(int, frames)), sorted(expected))
         self.assertEqual(set(numbers.values()), set(frames))
         for prefix in ("entry-reference-", "crib-sit-"):
             self.assertEqual({name for name in numbers if name.startswith(prefix)},
                              {f"{prefix}{index}" for index in range(19)})
-        groups = frames_of(prepared)
         drawings = live_drawings(form, frames + frames)
         for number, drawing in zip(frames, drawings):
             for name in sorted(name for name, shown in numbers.items() if shown == number):

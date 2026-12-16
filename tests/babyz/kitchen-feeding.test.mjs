@@ -75,7 +75,7 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) {
+function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -84,8 +84,10 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) 
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
-    for (let i = 0; i < count; i++) {
-      nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
+    const length = live && prefix === "chair-drop-" ? 26 : count;
+    for (let i = 0; i < length; i++) {
+      nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states}),
+                                 ...(live ? {liveFrame: String(i)} : {})});
     }
   }
   if (chair) {
@@ -124,7 +126,11 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) 
   const room = {
     href: "#entry-reference-0", transform: "translate(60 90)", dataset: {floorCell: "320", roomFloors: "100"},
     closest: () => scene, getAttribute(name) { return name === "href" ? this.href : this.transform; },
-    setAttribute(name, value) { if (name === "href") this.href = value; else this.transform = value; },
+    setAttribute(name, value) {
+      if (name === "data-turn") this.dataset.turn = value;
+      else if (name === "href") this.href = value;
+      else this.transform = value;
+    },
     getScreenCTM: screen(0, 0),
     ownerSVGElement: {getScreenCTM: screen(0, 0), viewBox: {baseVal: {x: 0, y: 0, width: 320, height: 160}},
                       createSVGPoint: () => ({matrixTransform({left, top}) { return {x: this.x - left, y: this.y - top}; }})},
@@ -144,7 +150,15 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false} = {}) 
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
   const baby = {room, scene, bottle, nodes, timers, words, events: [], cues: 0};
-  bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => { baby.cues++; }, () => {},
+  const doc = {getElementById: id => nodes[id]};
+  if (live) doc.dispatchEvent = event => {
+    if (event.type !== "babyz-baby-frame") return;
+    // The live drawing updates both points synchronously, here moving the mouth twice as far as ball 70.
+    const turn = Number(room.dataset.turn ?? 0), pose = nodes[room.href.slice(1)];
+    pose.dataset.landingBall = `${turn},5`;
+    pose.dataset.suckleBall = `${turn * 2},-10`;
+  };
+  bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
                   goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]), state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                         target: {closest: () => null}});
@@ -237,6 +251,30 @@ test("a baby released near the high chair glides onto the seat during action 435
   // Without the optional later chair groups the last pose stays on the seat.
   assert.equal(baby.tick(), "chair-sit-1");
   assert.deepEqual(baby.words, []);
+});
+
+test("a live baby turns during the drop and measures the bottle from the turned mouth until lifted", () => {
+  const baby = kitchenBaby({words: [0], live: true});
+  baby.carry(150, 60);
+  const turns = [Number(baby.room.dataset.turn)];
+  for (let frame = 1; frame < 26; frame++) {
+    assert.equal(baby.tick(), "chair-drop-" + frame);
+    turns.push(Number(baby.room.dataset.turn));
+  }
+  assert.deepEqual(turns.slice(0, 5), [1, 4, 8, 12, 16]);
+  assert.equal(turns.at(-1), 30);
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.equal(baby.room.transform, "translate(120 95)");
+  baby.hold([146, 91]);
+  for (let update = 0; update < 3; update++) assert.equal(baby.tick(), "chair-sit-1");
+  // The old mouth was (150, 85). With the seat fixed the turned mouth is now at (180, 85).
+  baby.hold([176, 91]);
+  assert.equal(baby.tick(), "suckle-start-0");
+  assert.equal(baby.tick(), "suckle-a-0");
+  assert.equal(baby.room.dataset.turn, "30");
+  baby.hold(null);
+  baby.press(120, 95);
+  assert.equal(baby.room.dataset.turn, "0");
 });
 
 test("a baby released away from the chair lands on the floor", () => {

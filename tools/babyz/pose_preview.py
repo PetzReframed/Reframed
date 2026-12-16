@@ -382,9 +382,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if drawn_live:
         # baby_model imports this module, so it is imported here.
         from tools.babyz.baby_model import live_frames
+        chair_groups = tuple(candidate.get("chairGroups", {}))
+        chair_poses = {number: pose for name, (number, pose) in
+                       zip(candidate.get("heldIds", ()), candidate.get("heldFrames", ()), strict=True)
+                       if suckle_ball and name.startswith(chair_groups)}
         with suppress(AssetError):
             live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")),
-                                    tickle="tickle" in candidate.get("scripts", {}))
+                                    tickle="tickle" in candidate.get("scripts", {}), chair_poses=chair_poses)
     live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []
@@ -499,8 +503,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     fixed["data-states"] = f'{group["states"][0]},{group["states"][1]}'
                 if suckle_ball and chair_group in candidate.get("chairGroups", {}):
                     parent, offset = suckle_ball
-                    sx, sy, _ = entry_point(attached_position(moved[parent], offset), scales["points"], turn)
+                    mouth = attached_position(moved[parent], offset)
+                    sx, sy, _ = entry_point(mouth, scales["points"], turn)
                     fixed["data-suckle-ball"] = f"{sx-cx},{sy-cy}"
+                    if number in live_numbers:
+                        # Ball 123 is textured. Its point turns with the baby without joining the drawing or hit list.
+                        live_form["frames"][str(number)]["mouth"] = mouth
             elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
                 fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
                 # The crib's drop pushes the landing behind the queue's transitions, which need its states, and the
@@ -534,8 +542,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if index >= entry_count and (sound := candidate["heldSounds"][index-entry_count]):
                 fixed["data-sound"] = ",".join(map(str, sound))
             # The page makes the group of a frame it draws live, from that data and the frame's ball points, but for
-            # the first entry frame, which keeps its shapes for the page's first paint, and a frame with a suckle ball,
-            # which the page does not work out.
+            # the first entry frame, which keeps its shapes for the page's first paint, and the chair frames, which
+            # keep the initial position of the suckle ball before the first turn.
             if number in live_numbers and pose_id != "entry-reference-0" and "data-suckle-ball" not in fixed:
                 live_groups.append([pose_id, number, fixed])
             else:

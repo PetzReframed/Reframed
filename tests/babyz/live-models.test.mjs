@@ -115,6 +115,19 @@ test("the page works out a group's data from its frame's ball points as the pose
     "data-paws": "1,2 -3,2 1,2"});
 });
 
+test("the high chair's mouth point follows the turn without becoming a drawn or hittable ball", () => {
+  const baby = form({origin: [3, -2]});
+  const before = drawBabyFrame(baby, 10, null, 64);
+  baby.frames[10].mouth = [4, 0, 10];
+  for (const yaw of [0, 30, 64]) {
+    const data = liveFrameAttributes(baby, 10, {"data-landing-ball": 1}, yaw);
+    assert.equal(data["data-suckle-ball"], data["data-landing-ball"]);
+    assert.equal(JSON.parse(data["data-hit-balls"]).length, 2);
+  }
+  assert.equal(liveFrameAttributes(baby, 10, {}, 64)["data-suckle-ball"], "7,2");
+  assert.deepEqual(drawBabyFrame(baby, 10, null, 64).data, before.data);
+});
+
 test("a turned frame turns its balls about the upright axis and orders them by their turned depths", () => {
   const baby = form();
   // A quarter turn takes (x, y, z) to (z, y, -x): ball 1 at (4, 0, 10) comes to (10, 0, -4), in front of ball 0.

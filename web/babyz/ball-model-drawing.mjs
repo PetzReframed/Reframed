@@ -19,6 +19,10 @@ const PARKED = 0x5000;
 // prepared pictures do (tools/babyz/ball_raster.py FUZZ_SEED).
 const FUZZ_SEED = 1;
 const short = value => (value << 16) >> 16;
+
+export function projectActorPoint(model, position, actor) {
+  return transformNativeActorPoint(position, model.scales.points, null, actor).map(short);
+}
 let lookups = null;
 // The surfaces of untextured balls, which depend only on a ball's size and material: a frame draws most of its balls
 // as the frame before drew them.
@@ -74,7 +78,7 @@ export function projectBallModel(model) {
   const {balls, frame} = model;
   const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: model.tilt ?? afterTilt(model)};
   const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
-    : transformNativeActorPoint(record.slice(0, 3), model.scales.points, null, actor).map(short));
+    : projectActorPoint(model, record.slice(0, 3), actor));
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
   const halves = balls.map(ball => {
