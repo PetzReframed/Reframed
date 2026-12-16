@@ -9,18 +9,23 @@ const resources=createFixedNativeResourceProvider({inventory:[],scope:'case-star
 const create=createCasePacketReader(resources.fromPayload,{size:original.length,sha256:sha});
 const packet=encoded=>({version:1,scope:'case-startup-resources',modules:[],files:[{path:'Skinz/Default.bmp',size:5,sha256:sha,encoded}]});
 
-test('Case skin keeps only an exact-width private clone and isolates borrowed storage before hashing',async()=>{
+test('Case skin keeps only an exact-width private clone and isolates borrowed storage before hashing',async t=>{
+ const clone=t.mock.method(globalThis,'structuredClone'),digest=t.mock.method(crypto.subtle,'digest');
  for(const kind of ['private','shared','subview','base64']){
   const encoded=kind==='shared'?new Uint8Array(new SharedArrayBuffer(5)):
    kind==='subview'?new Uint8Array(7).subarray(1,6):kind==='base64'?Buffer.from(original).toString('base64'):new Uint8Array(5);
   if(typeof encoded!=='string')encoded.set(original);
-  const slice=Uint8Array.prototype.slice;let copies=0,ready;
-  Uint8Array.prototype.slice=function(...args){if(this.length===5)copies++;return slice.apply(this,args);};
-  try{ready=create({payload:packet(encoded)});}finally{Uint8Array.prototype.slice=slice;}
+  clone.mock.resetCalls();digest.mock.resetCalls();
+  const ready=create({payload:packet(encoded)});
+  const snapshot=clone.mock.calls[0].result.files[0].encoded,hashed=digest.mock.calls[0].arguments[1];
+  assert.ok(hashed.buffer instanceof ArrayBuffer,kind);
+  assert.equal(hashed.byteOffset,0,kind);
+  assert.equal(hashed.buffer.byteLength,original.length,kind);
+  assert.equal(hashed===snapshot,kind==='private',kind);
+  if(kind==='shared'||kind==='subview')snapshot.fill(99);
   if(typeof encoded!=='string')encoded.fill(99);
   const provider=await ready;
   assert.deepEqual(provider.getFileBytes('Skinz/Default.bmp'),original);
-  assert.equal(copies,kind==='shared'||kind==='subview'?1:0,kind);
  }
  for(const encoded of [new Uint8Array(4),new Uint8Array(6),new Uint8Array(5),'AAAAAAAA']){
   await assert.rejects(create({payload:packet(encoded)}),/exact original Default.bmp/);

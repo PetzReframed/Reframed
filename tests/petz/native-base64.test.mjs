@@ -112,6 +112,9 @@ test("transported bytes stand for their canonical encoding and decode to fresh c
   assert.notEqual(copy.buffer, bytes.buffer);
   assert.deepEqual(decodeNativeBase64(bytes), bytes);
   assert.equal(decodeNativeBase64(bytes, 5), "size");
+  const borrowed = Buffer.from(bytes), isolated = decodeNativeBase64(borrowed, bytes.length);
+  borrowed.fill(0);
+  assert.deepEqual(isolated, bytes);
   for (let length = 0; length < 10; length++) {
     const value = new Uint8Array(length);
     assert.equal(nativeEncodedLength(value), btoa(String.fromCharCode(...value)).length);

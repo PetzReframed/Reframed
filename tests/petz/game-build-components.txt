@@ -277,6 +277,7 @@ tests/petz/native-bunny-coats.test.mjs
 tests/petz/native-carpet-ground-hole-observer.test.mjs
 tests/petz/native-case-icon-cache.test.mjs
 tests/petz/native-case-skin-ownership.test.mjs
+tests/petz/native-base64.test.mjs
 tests/petz/native-cuckoo-clock-remount-observer.test.mjs
 tests/petz/native-cursor-frame.test.mjs
 tests/petz/native-cursor-move.test.mjs
