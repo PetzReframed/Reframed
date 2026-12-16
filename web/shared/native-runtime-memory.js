@@ -267,6 +267,13 @@ export function nativeRuntimePointerWordsAreDirect(memory) {
   return internal !== undefined && memory.bytes === internal.bytes && memory.pointerWords === internal.pointerWords
     && memory.readPointer === internal.readPointer && memory.writePointer === internal.writePointer;
 }
+// A private snapshot may use a list if neither the allocation nor its
+// pointer accesses are observable through custom platform services.
+export function canBorrowNativeSnapshot(memory, world) {
+  const internal = viewBases.get(memory);
+  return internal?.privateHeap === true && nativeRuntimePointerWordsAreDirect(memory) &&
+    world.allocateNativePetConstruction === internal.allocate && world.freeNativePetConstruction === internal.release;
+}
 // The caller captures heap.pointerWords before evaluating its storage argument,
 // just as for heap.pointerWords(storage)[index]. Borrowed views, custom readers,
 // and out-of-range indices retain the original array access and its failures.
@@ -1183,7 +1190,9 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
       return { frames, bytes };
     } };
   const direct = () => memory.readPointer === readPointer && memory.writePointer === writePointer && memory.bytes === bytes;
-  internal = { base, checked, owner, bytes, createByteAccess, readPointer, writePointer, writeBaseSlot, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
+  internal = { privateHeap: allocateBytes === allocateNativeAutomaticBytes && !drawGuard && !unresolvedPointer,
+    allocate: hostServices.allocateNativePetConstruction, release: hostServices.freeNativePetConstruction,
+    base, checked, owner, bytes, createByteAccess, readPointer, writePointer, writeBaseSlot, pointerWords, resolvePointer, referenceOf, bindView, direct, token };
   viewBases.set(memory, internal);
   return memory;
 }
