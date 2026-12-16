@@ -32,7 +32,7 @@ export function restingTranslation(translation, rect, floor) {
 // RunUpdate dips when the shell counter is at least 28 past the last dip (VA 0x63c857-0x63c873).
 export const DIP_UPDATES = 28;
 
-export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, previousTransform) {
+export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, previousTransform, room) {
   // Sprite_Spoon::SetFood colors the added balls 19 to 22. RestoreSpoon shows the bowl, balls 5 to 18,
   // again after a bite. Both the drawing and the three points use this turn.
   const balls = model.balls.map((ball, index) => {
@@ -41,9 +41,19 @@ export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, pre
   });
   const frame = {...model, balls, yaw, rotationYZ};
   // Coincident targets keep the last offset.
-  if (!bitten && !distance) frame.pointTransform = previousTransform;
-  if (!bitten && distance) alignToyDepth(frame, 4, 2, distance, false);
-  const {points, bounds} = projectBallModel(frame);
+  if (distance) alignToyDepth(frame, 4, 2, distance, bitten);
+  else frame.pointTransform = previousTransform;
+  let projection = projectBallModel(frame);
+  if (frame.pointTransform?.scaleOffsets[2] > 0) {
+    // A grip and mouth ball one pixel apart can expand the depth twice by 200. A wrapped rectangle
+    // or one larger than the room cannot be drawn safely. Keep the turn and use resting depth for it.
+    const [left, top, right, bottom] = projection.bounds;
+    if (!room || right <= left || bottom <= top || right - left > room.width || bottom - top > room.height) {
+      frame.pointTransform = undefined;
+      projection = projectBallModel(frame);
+    }
+  }
+  const {points, bounds} = projection;
   const point = index => points[index].slice(0, 2).join(",");
   return {markup: pictureMarkup(drawBallModel(frame)), pointTransform: frame.pointTransform,
           data: {holdBall: point(2), mouthBall: point(4), dipBall: point(18), drawRect: bounds.join(",")}};
@@ -75,9 +85,9 @@ export function bindSpoon(doc, clock = globalThis) {
     const name = spoon.dataset.food ? `full-${spoon.dataset.food}` : bitten ? "bitten" : "empty";
     if (aim) {
       // A refill can leave the same full drawing on both sides of RestoreSpoon. The anchor changes anyway.
-      const key = `${name},${aim.yaw},${aim.rotationYZ},${bitten ? "bite" : aim.distance}`;
+      const key = `${name},${aim.yaw},${aim.rotationYZ},${bitten},${aim.distance}`;
       if (drawn === key) return;
-      const frame = spoonFrame(model, aim, spoon.dataset.food, bitten, pointTransform);
+      const frame = spoonFrame(model, aim, spoon.dataset.food, bitten, pointTransform, svg.viewBox.baseVal);
       pointTransform = frame.pointTransform;
       live.innerHTML = frame.markup;
       live.removeAttribute("display");

@@ -465,6 +465,49 @@ test("a turned Spoon draws the held food and updates the grip, bite and dip poin
   assert.equal(k.spoon.dataset.drawRect, "-5,-10,5,20");
 });
 
+test("a bitten Spoon stretches with the hand, holding ball 4 on the mouth until it returns to the grip", () => {
+  const k = kitchen(undefined, false, spoonModel());
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.move([70, 105]);
+  const turn = distance => k.doc.dispatchEvent(
+    new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0, distance}}));
+  // The initial separation rounds to nine. The hand alone keeps the model at its base depth.
+  turn(18);
+  assert.equal(k.spoon.dataset.mouthBall, "4,2");
+  k.doc.dispatchEvent(new Event("babyz-spoon-bite"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: [60, 90]}));
+  assert.equal(k.spoon.dataset.holdBall, "-10,0");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(52 88)");
+  turn(27);
+  assert.equal(k.spoon.dataset.dipBall, "24,0");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(48 88)");
+  turn(0);
+  assert.equal(k.spoon.dataset.mouthBall, "12,2");
+  turn(27);
+  k.doc.dispatchEvent(new Event("babyz-spoon-restore"));
+  assert.equal(k.spoon.dataset.holdBall, "-5,0");
+  assert.equal(k.spoon.getAttribute("transform"), "translate(75 105)");
+});
+
+test("an edge-on bite falls back to resting depth before drawing a wrapped or oversized rectangle", () => {
+  const model = spoonModel();
+  model.frame[2] = [0, 0, -2, 0, 0, 0];
+  model.frame[4] = [0, 1, -2, 0, 0, 0];
+  const k = kitchen(undefined, false, model);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  k.doc.dispatchEvent(new Event("babyz-spoon-bite"));
+  k.doc.dispatchEvent(new CustomEvent("babyz-spoon-mouth", {detail: [60, 90]}));
+  // One pixel separates the points on both passes. At 128 the projected X is -32768 before adding
+  // the ball radius and frame margin. At 200 it wraps to -14464, far beyond the width of the room.
+  for (const distance of [128, 200]) {
+    k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0, distance}}));
+    assert.equal(k.spoon.dataset.mouthBall, "-2,1");
+    assert.equal(k.spoon.getAttribute("transform"), "translate(62 89)");
+  }
+});
+
 test("the tray and food closet test the turned Spoon at release before it returns to its resting pose", () => {
   function dropAt(hand) {
     const k = kitchen(undefined, true, spoonModel());

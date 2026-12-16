@@ -21,8 +21,8 @@ const FUZZ_SEED = 1;
 const short = value => (value << 16) >> 16;
 
 // ToySprite3D::AlignToPoints measures the projected separation of two balls twice, adjusting the Z scale
-// after each pass (0x67ca40-0x67cd19). The hand alone allows only shrinkage. During suckling the bottle
-// can also stretch (0x67b146-0x67b14a, 0x67b236).
+// after each pass (0x67ca40-0x67cd19). The hand alone allows only shrinkage. With the baby holding
+// the Spoon or Milk Bottle at the mouth, the toy can also stretch (0x67b146-0x67b14a, 0x67b236).
 export function alignToyDepth(frame, first, second, distance, stretch) {
   const base = frame.scales.points;
   let scale = base;
