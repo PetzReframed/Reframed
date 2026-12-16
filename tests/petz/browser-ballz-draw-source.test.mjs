@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {nativeWasmKernelsLoaded} from '../../web/petz/native-wasm-kernels.js';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory,nativeRuntimeHeldToken} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
@@ -121,6 +122,33 @@ test('nested XMemory locks require the exact block and its unchanged pixels with
  f.heap.writePointer(data,0x138,f.alloc(19));
  assert.equal(f.source.stableTables(part.pet),false);
  f.h.globalUnlock(handle);
+});
+
+test('gameplay checks the saved pixels independently of worker messages and other snapshots',async()=>{
+ await nativeWasmKernelsLoaded;
+ const f=fixture(),t=tables(f),data=textureData(f),handle=f.h.globalAlloc(2,65536),pixels=f.h.globalLock(handle);
+ pixels.fill(57);f.h.globalUnlock(handle);
+ f.heap.writePointer(data,0x14c,handle);
+ const token=f.heap.token(handle),part=f.capture();
+ const sent=part.learned.added.filter(item=>item.kind==='block'||item.circle);
+ assert.equal(sent.length,3);
+ for(const item of sent){
+  assert.equal(item.bytes.buffer.byteLength,item.length);
+  item.bytes.fill(99);
+ }
+ assert.equal(f.source.stableTables(part.pet),true);
+ assert.ok(f.source.textureBlock(part.pet,token));
+ pixels[65535]++;
+ assert.equal(f.source.textureBlock(part.pet,token),null);
+ assert.equal(f.source.stableTables(part.pet),true);
+ pixels[65535]--;t.bytes[8384]++;
+ assert.ok(f.source.textureBlock(part.pet,token));
+ assert.equal(f.source.stableTables(part.pet),false);
+ t.bytes[8384]--;
+ const again=f.capture();
+ for(const item of again.learned.added.filter(item=>item.kind==='block'||item.circle)){
+  assert.deepEqual(item.bytes,item.kind==='block'?pixels:item.length===8385?t.bytes:t.words);
+ }
 });
 
 test('a scanline buffer cannot double as another global or an input pointer',()=>{

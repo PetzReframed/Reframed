@@ -65,6 +65,32 @@ function drawComparison(){
  }
  return comparison;
 }
+// Keep static pixels and circle tables in one fixed instance per replica.
+// The first page takes the current live bytes. Never hand the instance's
+// backing buffer to postMessage: a subarray would clone the entire store.
+export function createNativeDrawSnapshots(limit){
+ if(!nativeDrawModule)return null;
+ try{
+  const k=new WebAssembly.Instance(nativeDrawModule).exports,base=k.scratchBase();
+  const size=k.memory.buffer.byteLength;
+  if(size>limit)return null;
+  const bytes=new Uint8Array(k.memory.buffer,base);
+  let end=PAGE;
+  return {size,save(raw){
+   const at=end,n=raw.length;
+   if(n>PAGE||at+n>bytes.length)return null;
+   bytes.set(raw,at);end+=n;
+   return {
+    copy:()=>bytes.slice(at,at+n),
+    matches(live){
+     if(live.length!==n)return false;
+     bytes.set(live);
+     return !!k.equalBytes(base,base+at,n);
+    }
+   };
+  }};
+ }catch{return null;}
+}
 export function nativeDrawBytesEqual(raw,copy){
  const scratch=drawComparison();
  if(!scratch)return null;

@@ -8,7 +8,7 @@
 // own native draws (recordLocks) and is copied once: only texture loading writes it. The destination's bits are
 // not copied at all; the replica draws into a bitmap of its own, which each job names (bitmap.bits, once the draw
 // has asked for it): a pet drawn into another surface later has another.
-import {nativeDrawBytesEqual,nativeDrawInputsEqual} from './native-wasm-kernels.js';
+import {createNativeDrawSnapshots,nativeDrawBytesEqual,nativeDrawInputsEqual} from './native-wasm-kernels.js';
 import {nativeMemoryStorageInstalled} from './native-memory-storage.js';
 import {nativeRuntimeHeldToken,nativeRuntimeOptionalOwner,nativeRuntimeSpan} from '../shared/native-runtime-memory.js';
 
@@ -31,6 +31,15 @@ function reserve(p,length){
  p.retained+=length;
 }
 function snapshot(p,raw){
+ if(raw.length>=4096&&raw.length<=SMALL){
+  // Charge the entire fixed store once, including unused space and scratch.
+  if(p.snapshots===undefined){
+   p.snapshots=createNativeDrawSnapshots(MAX_RETAINED-p.retained);
+   if(p.snapshots)reserve(p,p.snapshots.size);
+  }
+  const saved=p.snapshots?.save(raw);
+  if(saved)return {raw,saved};
+ }
  reserve(p,raw.length);
  const copy=new Uint8Array(raw);
  // Byte tables can end between words. Compare an unaligned view entirely
@@ -39,7 +48,8 @@ function snapshot(p,raw){
  const liveWords=new Uint32Array(raw.buffer,count?raw.byteOffset:0,count);
  return {raw,copy,length:raw.length,liveWords,savedWords:new Uint32Array(copy.buffer,0,count)};
 }
-function unchanged({raw,copy,length,liveWords:a,savedWords:b}){
+function unchanged({raw,saved,copy,length,liveWords:a,savedWords:b}){
+ if(saved)return saved.matches(raw);
  if(raw.length!==length||copy.length!==length||a.length!==b.length)return false;
  if(length>=4096){
   const equal=nativeDrawBytesEqual(raw,copy);
@@ -268,7 +278,7 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
   const index=p.order.indexOf(n);
   if(index<0)return;
   const saved=snapshot(p,owner),item=p.added[n.id-1];
-  item.bytes=saved.copy;item.circle=true;
+  n.snapshot=saved;item.circle=true;
   const slot=new DataView(vector.buffer,vector.byteOffset+at,4);
   p.tables.push({slot,token:slot.getUint32(0,true),saved});
   p.order.splice(index,1);
@@ -336,16 +346,15 @@ export function createBrowserBallzPoseSource({world,heap,surface,gameplay=false}
  // What the replica has not been given yet. A block's bytes always go with it (it is copied once); other copies'
  // bytes go with an answer, and with a job they are in the job's buffer.
  function withCopy(p,item){
-  if(item.bytes)return item;
-  const node=p.byNode.get(item.id);
-  return {...item,bytes:node.snapshot?.copy??node.raw.slice()};
+  const node=p.byNode.get(item.id),snapshot=node.snapshot;
+  return {...item,bytes:snapshot?.saved?.copy()??(snapshot?.copy??node.raw).slice()};
  }
  function learned(p,withBytes){
   const sent=p.sent;
   const added=p.added.slice(sent[0]);
   for(let i=0;i<added.length;i++){
    const item=added[i];
-   if(item.kind==='block'||(withBytes&&item.kind!=='bits')){
+   if(item.circle||item.kind==='block'||(withBytes&&item.kind!=='bits')){
     added[i]=withCopy(p,item);
    }
   }

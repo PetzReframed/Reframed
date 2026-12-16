@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {nativeDrawInputsEqual,nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
+import {createNativeDrawSnapshots,nativeDrawInputsEqual,nativeDrawBytesEqual,createNativeWasmKernels,nativeWasmKernels,nativeWasmKernelsLoaded,nativeDisplayOutput} from '../../web/petz/native-wasm-kernels.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';
 import {createBrowserFrameMotionCapture} from '../../web/petz/browser-frame-motion.js';
@@ -81,6 +81,32 @@ const random=seed=>()=>(seed=(Math.imul(seed,1103515245)+12345)>>>0)>>>24;
 test('this host loads both committed modules and the shared instance becomes the SIMD one',async()=>{
  assert.equal(simd.simd,true);assert.equal(scalar.simd,false);
  assert.equal(await nativeWasmKernelsLoaded!==null,true);assert.equal(nativeWasmKernels.ready,true);assert.equal(nativeWasmKernels.simd,true);
+});
+
+test('draw snapshots fit the retention budget and stop at the fixed scratch boundary',async()=>{
+ await nativeWasmKernelsLoaded;
+ assert.equal(createNativeDrawSnapshots(0),null);
+ const store=createNativeDrawSnapshots(8<<20);
+ assert.equal(createNativeDrawSnapshots(store.size-1),null);
+ const first=new Uint8Array(8386).subarray(1).fill(18),saved=store.save(first);
+ assert.ok(saved);
+ assert.equal(store.save(new Uint8Array(65537)),null);
+ const page=new Uint8Array(65536).fill(72);
+ let count=0,last,next;
+ while((next=store.save(page))){
+  assert.ok(++count*page.length<store.size);
+  last=next;
+ }
+ assert.ok(count>0);
+ assert.equal(last.matches(page),true);
+ assert.equal(saved.matches(first.subarray(1)),false);
+ assert.equal(saved.matches(first),true);
+ first[0]++;
+ assert.equal(saved.matches(first),false);
+ saved.copy().fill(0);
+ first[0]--;
+ assert.deepEqual(saved.copy(),first);
+ assert.equal(last.matches(page),true);
 });
 
 test('native display uploads borrow only a live exact converted range from the original WASM adapter',async()=>{

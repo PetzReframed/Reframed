@@ -718,6 +718,51 @@ Machine load varied widely. The ten-pet median outside publication alone
 was 98.9 and 55.5 ms. These runs establish neither a whole-game gain
 from sorting nor sustained 20 TPS with ten pets.
 
+### Checking live textures against retained bytes
+
+[Gameplay capture](../../../web/petz/browser-ballz-pose-source.js) keeps
+the original pixels and circle tables in a fixed, private instance of
+the [comparison kernel](../../../web/petz/native-wasm-kernels.js) for
+each drawing replica. The first 64 KiB holds one live range. Each check
+copies the live bytes once and compares the entire range. The 2 MiB
+instance counts against the existing 8 MiB per-pet retention limit.
+The original two-copy or JavaScript checks cover ranges outside 4–64 KiB,
+a full store and hosts without SIMD. A worker learning a block receives
+only that block's bytes. No message shares the retained buffer.
+
+A ten-pet browser probe saw 47,378 comparisons agree on the same live
+ranges. Comparing one method per update in alternating pairs avoided
+warming the second method's cache with the first. Across 62 groups of
+four updates, time per 10 MB fell by a median 0.42 ms, with less time in
+60 groups. This measures the comparisons alone. A separate replay matched
+ordinary drawing for all 1,957 accepted draws, including the first for
+each pet, checking pixels, native bytes, pointer tokens, random calls and
+scanline writes.
+
+With timers on the full path, 3,072 of 3,359 submissions were used over
+352 active updates. Median capture, dispatch, validation and composition
+were 2.41, 0.73, 4.90 and 0.92 ms per update, with a combined median of
+8.96 ms and p95 of 13.46 ms. The median and p95 worker start delay were
+0.32 and 9.51 ms, and execution took 7.36 and 10.84 ms. Worker time
+overlaps the simulation. Machine CPU sampled at 81% and 87% during the
+measurement run, so the separate whole-path timings cannot isolate the
+effect of the comparison change.
+
+Two runs without draw probes used the same generated household, 20
+presentation FPS, 125 settling updates and 320 requested updates. The
+browser jobs peaked at 2,137 and 2,231 MiB. No skipped presentations
+were counted. Publication and presentation can be sampled a frame apart.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 19.93 | 26.0 / 39.4 | 7 / 323 | 322 / 322 | 19.93 | 61.3 / 1,358 | 46 / 24 |
+| 10 | 11.97 | 76.4 / 111.4 | 316 / 323 | 321 / 322 | 11.93 | 75.9 / 1,898 | 63 / 35 |
+| 2 | 19.97 | 21.1 / 31.7 | 4 / 323 | 322 / 323 | 19.97 | 60.9 / 1,328 | 34 / 26 |
+| 10 | 13.72 | 66.6 / 102.5 | 314 / 323 | 322 / 322 | 13.72 | 75.6 / 1,951 | 41 / 55 |
+
+Ten-pet median time outside publication was 58.7 and 49.1 ms. Neither
+run sustained 20 TPS.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
