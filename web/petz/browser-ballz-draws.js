@@ -145,10 +145,6 @@ export function createBrowserBallzDraws({world,heap,surface,spawn}){
    const bytes=heap.bytes(state).slice(0,STATE_BYTES),words=new Uint32Array(bytes.buffer);
    const count=z.field150+z.field10c0;
    if(bytes[0xe8]||count<=0||count>MAX_BALLS)return;
-   if((words[1]|0)%6===0){
-    const data=heap.bytes(z.field184),model=new DataView(data.buffer,data.byteOffset,data.byteLength);
-    for(let i=0;i<count;i++)if(model.getInt32(0x100d4+i*12,true)>0)return;
-   }
    const index=frameIndex(z,words);
    if(index<0)return;
    const f=z.field10cc[index];

@@ -535,9 +535,10 @@ The first draw runs locally. That draw can assign pointer numbers to
 paint angles and texture blocks. The [source](../../../web/petz/browser-ballz-pose-source.js)
 records those identities after the draw and tracks the blocks that the
 renderer locks. The [worker](../../../web/petz/browser-ballz-draw-worker.js)
-keeps a replica per pet. A new pointer, a random call, a read of a missing
-record or a pixel outside the captured area rejects that result. The
-replica clears and checks its private bitmap between draws.
+keeps a replica per pet. A new pointer, a read of a missing record or a
+pixel outside the captured area rejects that result. Only the moving
+whisker operation below can request a random choice. The replica clears
+and checks its private bitmap between draws.
 
 At the normal draw position the game compares the current pose, heap
 bytes, tables, texture blocks and destination with the captured inputs.
@@ -579,6 +580,40 @@ all browser processes.
 A frame can cross a measurement boundary. No run reported a skipped
 presentation. The helper trades memory for drawing time. Ten pets still
 exceeded the 50 ms budget on most updates.
+
+### Moving whiskers
+
+Every sixth phase can displace a whisker. The worker prepares all six
+possible lines in its private bitmap and records their sparse pixels.
+It restores the underlying pixels in reverse line order and removes
+points covered by later opaque draws, even when the covering colour is
+identical. The game takes each choice in forward order at the original
+draw position, after validating the entire result. Coincident endpoints
+consume no random call. A line beyond the capture or packet limits
+leaves the draw on the game thread.
+
+A ten-pet comparison matched all 2,078 accepted draws, including the
+first result for every pet and 74 moving-whisker draws. A separate
+timing sample before sharing the choice function measured a median
+of 0.42 ms at the draw position for 76 such results, compared with
+3.46 ms for 76 local draws in an earlier run. This excludes advance
+work. Across all phases, median game-thread costs per update were
+1.75 ms for capture, 0.60 ms for dispatch, 3.38 ms for validation and
+0.68 ms for composition. The combined median was 6.44 ms and p95 was
+8.08 ms. The median start delay of 0.22 ms and worker time of 5.06 ms
+overlapped the update.
+
+Two longer runs used the same generated household and 20 requested
+presentation FPS. The shorter draw at the point of use does not establish
+a whole-game speedup. Median time outside publication alone reached
+58.7 and 56.8 ms with ten pets.
+
+| Pets | TPS | FPS | Median / p95 update (ms) | Over 50 ms | Presented / published | Browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 19.98 | 20.02 | 22.9 / 36.2 | 6 / 424 | 424 / 423 | 1,336 | 59 / 47 |
+| 10 | 12.40 | 12.37 | 75.2 / 106.6 | 422 / 423 | 421 / 422 | 1,894 | 61 / 70 |
+| 2 | 19.94 | 19.94 | 25.3 / 38.2 | 5 / 422 | 421 / 421 | 1,397 | 31 / 60 |
+| 10 | 12.52 | 12.52 | 74.0 / 105.1 | 419 / 422 | 421 / 421 | 1,985 | 33 / 49 |
 
 ### Checking allocation lifetimes and pointer holds together
 

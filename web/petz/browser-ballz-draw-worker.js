@@ -47,7 +47,7 @@ function unchanged({live,saved,a,b}){
 
 // The replica already wrote the mask and BGR triples into the slot. Follow
 // them with one changed range per allocation, aligned to four bytes.
-function writeResult(words,input,scan,{area,high,last,locks}){
+function writeResult(words,input,scan,{area,high,last,locks,layers}){
  const {layout,original,live}=input,{width,height}=area;
  const bytes=new Uint8Array(words.buffer);
  let end=BALLZ_DRAW_HEADER_BYTES+width*height*4,rows=false;
@@ -78,8 +78,18 @@ function writeResult(words,input,scan,{area,high,last,locks}){
  for(const [token,length] of locks){
   words[at++]=token;words[at++]=0;words[at++]=length;
  }
+ // Sparse visible pixels for each of the six possible whisker offsets.
+ const start=layers.length?at:0;
+ for(const {colour,choices} of layers){
+  words[at++]=colour;
+  for(const pixels of choices){
+   if(at+1+pixels.length>words.length)reject();
+   words[at++]=pixels.length;
+   words.set(pixels,at);at+=pixels.length;
+  }
+ }
  // One replayable pen token, no other allocation effects.
- words.set([area.left,area.top,width,height,high,last,0,0,1,0,end],1);
+ words.set([area.left,area.top,width,height,high,last,layers.length,start,1,0,end],1);
 }
 
 export function createBrowserBallzDrawWorker(post){

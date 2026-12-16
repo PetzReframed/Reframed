@@ -64,7 +64,7 @@ for(const topDown of [true,false])test('one pen token and ordered changes on a p
 
 test('incomplete, late or malformed draws cannot apply even a valid first change',()=>{
  for(const [index,value] of [
-  [0,0],[0,-5],[0,4],[1,1],[3,6],[5,0],[5,3],[6,3],[6,-1],[9,2],[10,1],
+  [0,0],[0,-5],[0,4],[1,1],[3,6],[5,0],[5,3],[6,3],[6,-1],[7,-1],[7,17],[7,1],[8,1],[9,2],[10,1],
   [11,84],[11,104],[11,112],[11,131],[11,128],[11,164],
   [22,-4],[22,1],[23,-1],[24,0],[24,8],[26,0],[26,8],[27,1],[28,15]
  ]){

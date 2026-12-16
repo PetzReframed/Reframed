@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {prepareDrawResult} from '../../web/petz/browser-ballz-draw-result.js';
+import {createNativeBallzWhiskers} from '../../web/petz/native-ballz-whiskers.js';
 import {nativeRuntimeMemoryFor} from '../../web/shared/native-runtime-memory.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 
@@ -35,7 +37,7 @@ function fixture(module){
   world.global665620=2;world.global663488[15]=46;world.global665620=1;
   ballz[2]=31;
   pixels.set(world.global662cd8.subarray(4,7),101*stride+9);
-  effect(world,heap,pixels,stack);
+  effect(world,heap,pixels,stack,destination);
   heap.releaseStackStorage(stack);
  }}),...values,undefined)(message=>messages.push(message));
  const input=new SharedArrayBuffer(2048),buffer=new Uint8Array(input);
@@ -89,6 +91,55 @@ test('an endpoint publishes a complete scanline prefix, opaque BGR, one pen and 
  assert.equal(f.buffer[2],0);
  assert.equal(f.run(2,1,false),2);
  assert.equal(f.run(3,2,false),-3);
+});
+
+test('moving whiskers preserve all offset pairs, overlaps and later opaque pixels',()=>{
+ const f=fixture(),{job,words}=f;
+ f.receive({pet:1,learn:{added:[],named:[{token:0x5aa34c,table:true}]}});
+ const nodes=new Map();
+ for(let k=0;k<job.layout.length;k+=4)nodes.set(job.layout[k],{raw:new Uint8Array(job.layout[k+3])});
+ const area={left:3,top:2,width:97,height:97},pixels=new Uint8Array(stride*width);
+ const mapping={pixels,info:{...job.bitmap,bitsPerPixel:24},ox:0,oy:0};
+ const at=(x,y)=>(width-y-1)*stride+x*3;
+ const a={field0:6,field4:20,field8:32,fieldc:56,field10:36,field14:1};
+ const b={...a,field8:36,field10:32,field14:0};
+ const before=raw=>raw.fill(30,at(19,34),at(57,34));
+ const after=raw=>raw.fill(30,at(27,33),at(52,33));
+ const samples=[3,29,58,87,112,143],expected=[];
+ f.setEffect((world,_heap,raw,_stack,surface)=>{
+  const base=raw.slice(),local=Object.create(world);
+  const normal=createNativeBallzWhiskers(local);
+  for(const first of samples)for(const second of samples){
+   const values=[first,second];
+   local.nextRandom=()=>values.shift();
+   raw.set(base);before(raw);
+   normal.line(surface,a);normal.line(surface,b);
+   after(raw);
+   expected.push(raw.slice());
+  }
+  raw.set(base);before(raw);
+  world.drawNativeWhiskerLine467e50(surface,a);
+  world.drawNativeWhiskerLine467e50(surface,{...b,fieldc:b.field4,field10:b.field8});
+  world.drawNativeWhiskerLine467e50(surface,b);
+  after(raw);
+ });
+ assert.equal(f.run(1),1);
+ assert.equal(words[7],2);
+ const input={slot:words.buffer,sequence:1,layout:job.layout,nodes,globals:job.globals,area,mapping,valid:()=>true};
+ for(const first of samples)for(const second of samples){
+  pixels.fill(31);
+  const values=[first,second],packet=prepareDrawResult(input);
+  assert.ok(packet.commit({nextRandom:()=>values.shift()},{token(){}},{}));
+  assert.deepEqual(values,[]);
+  assert.deepEqual(pixels,expected.shift());
+ }
+ const missing=prepareDrawResult(input);
+ let tokens=0;
+ assert.equal(missing.commit({},{token(){tokens++;}},{}),false);
+ assert.equal(tokens,0);
+ const start=words[8];
+ words[start+2]=area.width*area.height;
+ assert.equal(prepareDrawResult(input),null);
 });
 
 test('model point reads cannot reach uncaptured records in the private frame',()=>{

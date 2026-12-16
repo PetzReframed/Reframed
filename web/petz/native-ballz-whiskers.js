@@ -4,6 +4,12 @@ import {createNativeHeapRecordViews,nativePlainHeapRecord} from './native-actor-
 import {nativeSignedRound as round} from './color-state.js';
 import {transparentNativeColor,drawNativeBgrEdge,fillNativePaletteSpan} from './native-palette-spans.js';
 const scalarPointers=Object.freeze([]);
+// The gameplay draw worker can prepare all six positions before this
+// sample is taken. Both renderers select the same one at draw time.
+export function nativeWhiskerChoice(sample){
+ if(!Number.isInteger(sample)||sample<0||sample>32767)throw Error('Native Ballz whiskers requires CRT rand sample.');
+ return (sample>>2)%6;
+}
 //458f00..458fc9,467e50..468006,467bf0..467e4e.
 export function createNativeBallzWhiskers(world){
  const fail=n=>{throw new Error(`Native Ballz whiskers requires ${n}.`);};
@@ -50,7 +56,7 @@ export function createNativeBallzWhiskers(world){
   const stack=heap.registerStackStorage(raw),v=createNativeHeapRecordViews(heap,stack),second=v.record(4,8),first=v.record(12,8);
   second.field0=line.fieldc;second.field4=line.field10;first.field0=line.field4;first.field4=line.field8;
   if(first.field0===second.field0&&first.field4===second.field4){heap.releaseStackStorage(stack);return;}
-  if(line.field0%6===0){const sample=call('nextRandom');if(!Number.isInteger(sample)||sample<0||sample>32767)fail('CRT rand sample');const jitter=((sample>>2)%6)-3,dx=(first.field0-second.field0)|0,dy=(second.field4-first.field4)|0,denominator=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0),offsetY=round(Math.imul(dx,jitter)/denominator),offsetX=round(Math.imul(dy,jitter)/denominator);second.field0=(second.field0+offsetX)|0;second.field4=(second.field4+offsetY)|0;}
+  if(line.field0%6===0){const jitter=nativeWhiskerChoice(call('nextRandom'))-3,dx=(first.field0-second.field0)|0,dy=(second.field4-first.field4)|0,denominator=2*Math.sqrt((Math.imul(dx,dx)+Math.imul(dy,dy))|0),offsetY=round(Math.imul(dx,jitter)/denominator),offsetX=round(Math.imul(dy,jitter)/denominator);second.field0=(second.field0+offsetX)|0;second.field4=(second.field4+offsetY)|0;}
   if(world.drawNativeWhiskerRaster467bf0===undefined)raster(surface,first,second,line.field14);else call('drawNativeWhiskerRaster467bf0',surface,first,second,line.field14);
   heap.releaseStackStorage(stack);
  }

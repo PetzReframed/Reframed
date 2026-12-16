@@ -24,6 +24,7 @@ import {createNativeBallFrameStorage} from './native-ball-frame-construction.js'
 import {nativeMemoryStorage} from './native-memory-storage.js';
 import {NATIVE_TEXTURE_VTABLE,createNativeTextureDataStorage} from './native-texture-images.js';
 import {NATIVE_RAW_MEMORY_VTABLE} from './native-raw-memory.js';
+import {createNativeBallzWhiskers} from './native-ballz-whiskers.js';
 import {NativeRandom} from './goal-selection.js';
 import {BALLZ_POSE_SIZES,ballzPoseRect,ballzPoseLerp,interpolateBallzPose} from './browser-ballz-pose-interpolation.js';
 
@@ -119,6 +120,59 @@ function clearDrawArea(m,area){
  return true;
 }
 
+// Each moving whisker consumes one random sample at the ordered draw. Run
+// its six possible rasters on the private bitmap. Clear the small rectangle
+// between layers so even an overpaint in the original colour is detectable.
+function whiskerLayer(active,surface,line,draw){
+ const {mapping:m,area,layers}=active,{field4:x,field8:y,fieldc:u,field10:v}=line;
+ if(x===u&&y===v)return;
+ // Endpoint jitter is perpendicular to the segment and at most 1.5
+ // pixels before native rounding. Bound the work on unfamiliar models.
+ const left=Math.min(x,u)-2,top=Math.min(y,v)-2,w=Math.abs(x-u)+5,h=Math.abs(y-v)+5;
+ if(surface!==m.destination||m.info.topDown||layers.length>=16||w>64||h>64||
+    left<area.left||top<area.top||left+w>area.left+area.width||top+h>area.top+area.height)
+  throw new BallzPoseUnsupported('whisker bounds');
+ const {raw,gray}=m.bits,under=new Uint8Array(w*h*3),choices=[];
+ function clear(save){
+  for(let j=0;j<h;j++){
+   const at=m.row(left,top+j);
+   if(save)under.set(raw.subarray(at,at+w*3),j*w*3);
+   raw.fill(gray,at,at+w*3);
+  }
+ }
+ clear(true);
+ let colour=0;
+ for(let k=0;k<6;k++){
+  draw(k*4);
+  const pixels=[];
+  for(let j=0;j<h;j++){
+   let p=m.row(left,top+j);
+   for(let i=0;i<w;i++,p+=3){
+    if(raw[p]===gray&&raw[p+1]===gray&&raw[p+2]===gray)continue;
+    colour=raw[p]|raw[p+1]<<8|raw[p+2]<<16;
+    pixels.push(j*w+i);
+   }
+  }
+  choices.push(pixels);
+  clear(false);
+ }
+ // Undo clears in reverse. An opaque ball or line drawn later clips
+ // every alternative here. Other moving whiskers overlay in draw order.
+ layers.push(()=>{
+  const visible=new Uint8Array(w*h);
+  for(let j=0;j<h;j++){
+   let p=m.row(left,top+j);
+   for(let i=j*w;i<(j+1)*w;i++,p+=3){
+    if(raw[p]!==gray||raw[p+1]!==gray||raw[p+2]!==gray)continue;
+    visible[i]=1;
+    raw[p]=under[3*i];raw[p+1]=under[3*i+1];raw[p+2]=under[3*i+2];
+   }
+  }
+  const origin=(top-area.top)*area.width+left-area.left;
+  return {colour,choices:choices.map(row=>row.filter(i=>visible[i]).map(i=>origin+Math.floor(i/w)*area.width+i%w))};
+ });
+}
+
 export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gameplay=false}={}){
  // The worker draws one pet at a time. Share the first empty destination
  // across replicas, including its clean flag, geometry and sentinel colour.
@@ -182,6 +236,16 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gamep
  world.nextRandom=()=>drawIndex<draws.length?draws[drawIndex++]:(random??=new NativeRandom(0x5eed1234)).next();
  if(gameplay){
   world.nextRandom=()=>{throw new BallzPoseUnsupported('random');};
+  // Only the line routine may use trial samples. All other requests
+  // for random numbers still reject the speculative draw.
+  const trials=Object.create(world),whiskers=createNativeBallzWhiskers(trials);
+  world.drawNativeWhiskerLine467e50=(surface,line)=>{
+   if(line.field0%6!==0)return whiskers.line(surface,line);
+   whiskerLayer(active,surface,line,sample=>{
+    trials.nextRandom=()=>sample;
+    whiskers.line(surface,line);
+   });
+  };
   world.getNativeBallzDrawingStackBytes=size=>{
    if(size!==0x294||active.stack)throw new BallzPoseUnsupported('nested draw');
    return active.stack=allocateNativeAutomaticBytes(size);
@@ -392,8 +456,10 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gamep
   const last=Math.min(m.info.height,area.top+m.oy+area.height+MARGIN+1);
   const raw=m.bits.raw,blue=colour&255,green=colour>>8&255,red=colour>>16&255;
   m.bits.clean=false;
+  if(gameplay){active.mapping=m;active.area=area;active.layers=[];}
   try{
    drawWithRecordedRandom(b.draws,ballz,m.destination,bounds,target.state);
+   if(gameplay)for(let i=active.layers.length-1;i>=0;i--)active.layers[i]=active.layers[i]();
    if(mode==='study')return;
    if(mode==='verify'){
     const {area:expected,under,native}=job.verify;
@@ -491,7 +557,7 @@ export function createBrowserBallzPoseReplica({clonedGlobals=false,scratch,gamep
     if(!area||!pen||high<=0||high>globals.global66348c||last<0||
        world.global663488!==rows||world.global66348c!==globals.global66348c||world.global663490!==globals.global663490)
      throw new BallzPoseUnsupported('draw effects');
-    return {area,high,last,locks};
+    return {area,high,last,locks,layers:active.layers};
    }finally{active=null;}
   }};
  }

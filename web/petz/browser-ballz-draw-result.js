@@ -1,3 +1,5 @@
+import {nativeWhiskerChoice} from './native-ballz-whiskers.js';
+
 // The worker publishes a completed slot with one atomic sequence store.
 // The caller keeps it reserved through commit or rejection, verifies the
 // source allocations and texture locks, and supplies the live bitmap mapping.
@@ -62,10 +64,28 @@ export function prepareDrawResult({slot,sequence,layout,nodes,globals,area,mappi
  const data=new DataView(slot);
  if(!hasScanlines||offset!==end||!binaryMask(data,count))return null;
 
+ // No random number is consumed unless every variant fits the draw.
+ const lines=words[7],start=words[8];
+ if(lines<0||lines>16||(!lines&&start!==0))return null;
+ if(lines){
+  const locks=end/4;
+  if(locks>=words.length||words[locks]<0||start!==locks+1+3*words[locks])return null;
+  let at=start;
+  for(let i=0;i<lines;i++){
+   if(at>=words.length||words[at]>>>24)return null;
+   at++;
+   for(let k=0;k<6;k++){
+    if(at>=words.length)return null;
+    const n=words[at++];
+    if(n<0||n>64||at+n>words.length)return null;
+    for(let j=0;j<n;j++)if((words[at++]>>>0)>=count)return null;
+   }
+  }
+ }
  // Derive every row from the checked mapping. The commit runs without a
  // callback to compute row addresses after issuing a native pointer.
  const firstRow=(topDown?y:rows-1-y)*stride+x*3,step=topDown?stride:-stride;
- function paint(raw){
+ function paint(raw,random){
   const dest=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
   let mask=HEADER_BYTES,source=mask+count;
   for(let row=0;row<height;row++){
@@ -90,6 +110,18 @@ export function prepareDrawResult({slot,sequence,layout,nodes,globals,area,mappi
     mask++;source+=3;at+=3;
    }
   }
+  let cursor=start;
+  for(let i=0;i<lines;i++){
+   const colour=words[cursor++],choice=nativeWhiskerChoice(random());
+   for(let k=0;k<6;k++){
+    const n=words[cursor++];
+    if(k===choice)for(let j=0;j<n;j++){
+     const index=words[cursor+j],pos=firstRow+Math.floor(index/width)*step+index%width*3;
+     raw[pos]=colour;raw[pos+1]=colour>>8;raw[pos+2]=colour>>16;
+    }
+    cursor+=n;
+   }
+  }
  }
  let consumed=false;
  function commit(world,heap,pen){
@@ -101,10 +133,11 @@ export function prepareDrawResult({slot,sequence,layout,nodes,globals,area,mappi
   for(const {id,raw,start,value} of changes){
    if(nodes.get(id)?.raw!==raw||start+value.length>raw.byteLength)return false;
   }
+  if(lines&&typeof world.nextRandom!=='function')return false;
   heap.token(pen);
   for(const {raw,start,value} of changes)setBytes.call(raw,value,start);
   world.global665620=last;
-  paint(pixels);
+  paint(pixels,lines?()=>world.nextRandom():null);
   return true;
  }
  // Comparisons need the offsets in the packed input, never a writable
