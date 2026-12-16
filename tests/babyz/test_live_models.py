@@ -298,11 +298,11 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual(form["ballPoints"], {})
         # The authored BABYMASTER names no after-tilt facer, so each frame takes the unturned baby's after-tilt.
         self.assertEqual(form["actorTilt"], {"base": -7, "referenceBall": -1})
-        # The page carries each frame's records packed, and they unpack to the converted ones. It asks for the baby's
-        # outline (babyz/live-drawing.md#the-outline-around-the-baby).
+        # The page carries each frame's records packed, and they unpack to the converted ones. The converted form
+        # asks for the baby's outline (babyz/live-drawing.md#the-outline-around-the-baby), and the page carries that.
+        self.assertIs(converted["outline"], True)
         self.assertIs(form["outline"], True)
-        self.assertEqual({key: value for key, value in form.items()
-                          if key not in ("origin", "groups", "ballPoints", "outline")},
+        self.assertEqual({key: value for key, value in form.items() if key not in ("origin", "groups", "ballPoints")},
                          json.loads(json.dumps(packed_form(converted))))
         for number, frame in converted["frames"].items():
             self.assertEqual(unpack_frame(form["frames"][number]["frame"], form["recorded"], len(form["balls"])),

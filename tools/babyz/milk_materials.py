@@ -6,7 +6,7 @@ import math
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 lnz_sections, move_specs, numbers, project_ball_specs)
 from server.petz.scp import ScpFile, command_table, motion_frames
-from tools.babyz.ball_raster import texture_list, texture_turn
+from tools.babyz.ball_raster import paint_list, texture_list, texture_turn
 from tools.babyz.base_pose import animation_layout, decode_animation_group, decode_base_pose
 from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.pose_tears import (AFTER_TILT_BASE, after_tilt, attached_position, offset_position, rotate_pair,
@@ -87,9 +87,10 @@ def resting_milk_frame(points: list[dict], balls: list[dict], ball_scale: int, d
 
 
 def resting_paint(paint: list[dict], points: list[dict], widths: list[int], words: list, shown: list[bool],
-                  roll: int, tilt: int) -> list[dict]:
-    """Place each paint ball on its drawn parent circle, listed in the order DrawPaintBallz draws them."""
-    trig, tilt_trig = rotation_coefficients(roll), rotation_coefficients(tilt)
+                  roll: int, tilt: int, yaw: int = 0) -> list[dict]:
+    """Place each paint ball on its drawn parent circle, listed in the order DrawPaintBallz draws them. `yaw` is the
+    sprite's turn about its upright axis, which the baby has and a resting toy does not."""
+    trig, tilt_trig, yaw_trig = rotation_coefficients(roll), rotation_coefficients(tilt), rotation_coefficients(yaw)
     result = []
     for parent in sorted({spec["ball"] for spec in paint}):
         half = widths[parent]
@@ -106,9 +107,10 @@ def resting_paint(paint: list[dict], points: list[dict], widths: list[int], word
             diameter, radius = size * spec["diameterPercent"] // 100, size // 2
             ux, uy, uz = spec["direction"]
             scale = radius / math.sqrt(ux * ux + uy * uy + uz * uz)
-            # RotateBallPoint turns the offset by the parent's frame angles, then by the sprite's roll and its
-            # after-tilt (VA 0x4871c2).
+            # RotateBallPoint turns the offset by the parent's frame angles, then by the sprite's turn, its roll and
+            # its after-tilt (VA 0x4871c2).
             x, y, z = offset_position((0, 0, 0), words[parent], [_round(value * scale) for value in (ux, uy, uz)])
+            x, z = rotate_pair(x, z, yaw_trig)
             x, y = rotate_pair(x, y, trig)
             y, z = rotate_pair(y, z, tilt_trig)
             if spec["project"]:
@@ -207,22 +209,8 @@ def toy_materials(module: PeFile, palette: list[str], model: str, label: str, ro
                       "inheritsFromBall": inherited, "leftColor": color(left) if left != -1 else None,
                       "rightColor": color(right) if right != -1 else None,
                       "startWidthPercent": start_width, "endWidthPercent": end_width, "fullOutline": full_outline})
-    paint = []
-    for row in sections.get("paint ballz", []):
-        values = numbers(row)
-        if (len(values) not in (11, 12) or not all(math.isfinite(v) for v in values)
-                or any(not values[i].is_integer() for i in (0, 1, *range(5, len(values))))):
-            raise AssetError(f"Invalid {label} [Paint Ballz] row")
-        ux, uy, uz = values[2:5]
-        length = math.sqrt(ux * ux + uy * uy + uz * uz)
-        if not 0 <= values[0] < count or not length:
-            raise AssetError(f"{label} paint ball needs an existing ball and a direction")
-        # PaintBallInfo::Parse reads the color, outline color, fuzz, outline mode, group and texture, normalizes
-        # the direction and projects unless a twelfth field clears it (VA 0x4c32da).
-        paint.append({"ball": int(values[0]), "diameterPercent": int(values[1]),
-                      "direction": [value / length for value in (ux, uy, uz)], "fill": color(int(values[5])),
-                      "fuzz": int(values[7]), "outline": int(values[8]), "texture": int(values[10]),
-                      "project": bool(values[11]) if len(values) == 12 else True})
+    paint = [{**spec, "fill": color(spec["fill"])}
+             for spec in paint_list(sections.get("paint ballz", []), count, label)]
     before = sections.get("draw linez before ballz", [])
     if len(before) > 1 or not sections.get("default scales"):
         raise AssetError(f"{label} is missing its declared scale or has several line draw orders")

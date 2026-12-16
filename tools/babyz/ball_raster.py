@@ -11,7 +11,7 @@ import math
 from pathlib import PureWindowsPath
 import re
 
-from server.petz.assets import AssetError, PeFile, _lnz_random_values
+from server.petz.assets import AssetError, PeFile, _lnz_random_values, numbers
 from server.petz.textures import indexed_bitmap
 from tools.babyz.nursery_picture import room_mapping
 from tools.babyz.pose_tears import offset_position, rotate_pair, rotation_coefficients
@@ -173,6 +173,28 @@ def load_texture(module: PeFile, name: str, mode: int, tile: tuple[int, int], pa
     # The filmstrip loader keeps matching room colors and looks up the others (VA 0x4ad394).
     pixels = pixels.translate(room_mapping(source, palette))
     return Texture(width, height, pixels, mode > 0, mode >= 2, TRANSPARENT in pixels, tile)
+
+
+def paint_list(rows: list[str], count: int, label: str) -> list[dict]:
+    """Each [Paint Ballz] row of a model of `count` balls: its ball, then what PaintBallInfo::Parse reads
+    (VA 0x4c32da): the diameter as a percentage of the ball's, the direction, which it normalizes, the color, the
+    outline color, the fuzz, the outline mode, the group and the texture. It projects the paint ball unless a twelfth
+    field clears that. `fill` is the color's palette index."""
+    result = []
+    for row in rows:
+        values = numbers(row)
+        if (len(values) not in (11, 12) or not all(math.isfinite(v) for v in values)
+                or any(not values[i].is_integer() for i in (0, 1, *range(5, len(values))))):
+            raise AssetError(f"Invalid {label} [Paint Ballz] row")
+        ux, uy, uz = values[2:5]
+        length = math.sqrt(ux * ux + uy * uy + uz * uz)
+        if not 0 <= values[0] < count or not length:
+            raise AssetError(f"{label} paint ball needs an existing ball and a direction")
+        result.append({"ball": int(values[0]), "diameterPercent": int(values[1]),
+                       "direction": [value / length for value in (ux, uy, uz)], "fill": int(values[5]),
+                       "fuzz": int(values[7]), "outline": int(values[8]), "texture": int(values[10]),
+                       "project": bool(values[11]) if len(values) == 12 else True})
+    return result
 
 
 def texture_turn(words, xz: int = 0, xy: int = 0, yz: int = 0, tilt: int = 0) -> tuple[int, int]:

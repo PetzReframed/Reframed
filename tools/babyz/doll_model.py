@@ -10,7 +10,7 @@ from base64 import b64encode
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections
-from tools.babyz.ball_raster import TILE, load_texture
+from tools.babyz.ball_raster import TILE, Texture, load_texture
 from tools.babyz.milk_materials import doll_materials
 from tools.babyz.nursery_preview import DOLLS, RESTING_3D_TOYS
 
@@ -36,6 +36,14 @@ def model_line(start: int, end: int, fill: int, left: int, right: int, start_wid
         return None
     return {"start": start, "end": end, "fill": fill, "left": left, "right": right, "startWidth": start_width,
             "endWidth": end_width, "outline": outline, "fuzz": fuzz}
+
+
+def texture_entry(bitmap: Texture, color: int) -> dict:
+    """One texture of the form: the bitmap's pixel values and the palette index each takes on a ball of palette
+    index `color`, -1 where the texture is transparent."""
+    return {"width": bitmap.width, "height": bitmap.height, "pixels": b64encode(bitmap.pixels).decode("ascii"),
+            "colors": [-1 if index is None else index
+                       for index in (bitmap.color(value, color) for value in range(256))]}
 
 
 def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
@@ -69,10 +77,7 @@ def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict
             return None
         if (key, color) not in entries:
             entries[key, color] = len(textures)
-            textures.append({"width": bitmap.width, "height": bitmap.height,
-                             "pixels": b64encode(bitmap.pixels).decode("ascii"),
-                             "colors": [-1 if index is None else index
-                                        for index in (bitmap.color(value, color) for value in range(256))]})
+            textures.append(texture_entry(bitmap, color))
         return entries[key, color]
 
     balls, frame = [], []

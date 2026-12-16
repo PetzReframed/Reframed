@@ -34,6 +34,7 @@ SELECTIONS = (
     "tests.babyz.test_live_models",
     "tests.babyz.test_crawl",
     "tests.babyz.test_face_layers",
+    "tests.babyz.test_saved_appearance",
     "tests.oddballz.test_oddballz_ne",
     "tests.oddballz.test_oddballz_formats",
     "tests.petz.test_native_adoption_resources.AuthoredAdoptionResourcesTests",

@@ -275,8 +275,10 @@ class InstalledBabyDrawingTests(unittest.TestCase):
         self.assertEqual(model["entry"], {"action": 2, "frame": 5691})
         prepared = prepared_frame(entry_frame(entry_pose_view(game, colors, 0, 0, 0, room_pose=True,
                                                               interactive=True)))
-        # The page's form carries the baby's outline for the live frames (tools/babyz/pose_preview.py).
-        live, = live_pictures([{**model, "outline": True}])
+        # The converted form asks for the baby's outline, which the prepared frame takes too
+        # (tools/babyz/baby_model.py baby_form).
+        self.assertIs(model["outline"], True)
+        live, = live_pictures([model])
         moved = live_frame(live, prepared["hits"])
         self.assertEqual(moved["hits"], prepared["hits"])
         self.assertEqual(moved["pixels"], prepared["pixels"])

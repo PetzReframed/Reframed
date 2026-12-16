@@ -94,6 +94,7 @@ tests/babyz/doll-drawing.test.mjs
 tests/babyz/baby-drawing.test.mjs
 tests/babyz/live-models.test.mjs
 tests/babyz/face-layers.test.mjs
+tests/babyz/baby-appearance.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs
 tests/oddballz/oddballz-mode1-physical-owner.test.mjs

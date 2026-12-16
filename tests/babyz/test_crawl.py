@@ -117,7 +117,8 @@ class TurnedFrameTests(unittest.TestCase):
               patch("tools.babyz.baby_model.hold_frames", return_value=[10, 4, 11]),
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
-              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
+              patch("tools.babyz.baby_model.baby_form",
+                    side_effect=lambda module, colors, poses, sections: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
                              {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9, 4, 10, 11)})
             self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
@@ -179,7 +180,8 @@ class TickleGroupTests(unittest.TestCase):
               patch("tools.babyz.baby_model.tickle_frames", return_value=[9, 6, 2, 8]) as tickle,
               patch("tools.babyz.baby_model.frame_poses",
                     side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
-              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
+              patch("tools.babyz.baby_model.baby_form",
+                    side_effect=lambda module, colors, poses, sections: ({}, poses))):
             self.assertEqual(live_frames(None, b"", [], tickle=True)["frames"],
                              {str(number): f"pose {number}" for number in (5, 6, 9, 2, 8)})
             self.assertEqual(list(live_frames(None, b"", [], crawl=True, tickle=True)["frames"]),
@@ -510,22 +512,36 @@ class NurseryPageTests(unittest.TestCase):
             self.assertIs(write.call_args.kwargs["crawl"], crawl)
 
     def test_a_pose_view_that_draws_live_holds_the_crawl_only_for_a_baby_it_draws_live(self):
-        # The crawl turns the baby, and the prepared frames exist at turn 0 only. A saved appearance, a turned entry,
-        # drawn tears and a gaze keep the prepared frames, so the pose view leaves the crawl out for them, and a view
-        # prepared without the live drawing keeps it (babyz/autonomous-play.md#turning-back-into-the-room).
+        # The crawl turns the baby, and the prepared frames exist at turn 0 only. A turned entry, drawn tears and a
+        # gaze keep the prepared frames, and so does a saved appearance that the live frames do not convert, so the
+        # pose view leaves the crawl out for them. A saved appearance that converts is drawn live as the stock one is,
+        # and a view prepared without the live drawing keeps the crawl
+        # (babyz/autonomous-play.md#turning-back-into-the-room).
         page = {"room_pose": True, "interactive": True, "crib": True, "reach": True, "live": True, "crawl": True}
-        cases = (({}, True), ({"saved_appearance": b"[Ballz Info]"}, False), ({"entry_rotation": 8}, False),
-                 ({"tear_level": 50}, False), ({"look_at_user": True}, False), ({"gaze_target": (10, 20)}, False),
-                 ({"live": False}, True), ({"crawl": False}, False))
+        saved = {"saved_appearance": b"[Ballz Info]"}
+        cases = (({}, None, True), (saved, None, True), (saved, AssetError("not converted"), False),
+                 ({"entry_rotation": 8}, None, False), ({"tear_level": 50}, None, False),
+                 ({"look_at_user": True}, None, False), ({"gaze_target": (10, 20)}, None, False),
+                 ({"live": False}, None, True), ({"crawl": False}, None, False))
         with TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "Babyz.exe").write_bytes(b"authored executable")
-            with (patch("tools.babyz.pose_preview.PeFile"),
+            with (patch("tools.babyz.pose_preview.PeFile") as module,
+                  patch("tools.babyz.pose_preview.baby_sections") as sections,
+                  patch("tools.babyz.baby_model.baby_form") as form,
                   patch("tools.babyz.pose_preview.entry_animation", side_effect=AssetError("read no further")) as read):
-                for options, crawl in cases:
-                    with self.subTest(options=options), self.assertRaises(AssetError):
+                for options, refusal, crawl in cases:
+                    form.reset_mock()
+                    form.side_effect = refusal
+                    with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
                         entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
+                    # The converter is asked about a saved appearance only, with the sections the baby is drawn from
+                    # and no pose.
+                    if "saved_appearance" in options:
+                        form.assert_called_once_with(module.return_value, [], [], sections.return_value)
+                    else:
+                        form.assert_not_called()
 
 
 if __name__ == "__main__":

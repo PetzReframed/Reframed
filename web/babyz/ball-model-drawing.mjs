@@ -66,18 +66,57 @@ function ballSurface(options) {
 }
 
 // A texture as the shared renderer reads it: top-down RGBA, each pixel value through the palette index it takes on
-// the ball's color. A transparent pixel keeps alpha 0.
-function textureSource(texture, palette) {
+// the ball's color. A transparent pixel keeps alpha 0, which leaves it out of a ball. It takes the color `clear`,
+// which the palette does not hold: the shared rasterizers of lines and paint balls draw every texture pixel they copy,
+// and withoutClear takes the pixels of that color out of their surfaces.
+function textureSource(texture, palette, clear) {
   const pixels = Uint8Array.from(atob(texture.pixels), character => character.charCodeAt(0));
   if (pixels.length !== texture.width * texture.height || texture.colors.length !== 256) {
     throw new Error("A model texture needs one pixel value per pixel and a palette index for each value.");
   }
   const data = new Uint8ClampedArray(pixels.length * 4);
+  let transparent = false;
   pixels.forEach((value, pixel) => {
     const index = texture.colors[value];
     if (index >= 0) data.set([...rgbColor(palette[index]), 255], pixel * 4);
+    else {
+      data.set(clear, pixel * 4);
+      transparent = true;
+    }
   });
-  return {width: texture.width, height: texture.height, data};
+  return {width: texture.width, height: texture.height, data, transparent};
+}
+
+// The sources of a form's textures with the color of their transparent pixels, kept by the form's texture list: every
+// frame of a form reads the same textures in the same palette.
+const textureSources = new WeakMap();
+
+function modelSources(model) {
+  const {textures, palette} = model;
+  if (!textures.length) return {sources: [], clear: null};
+  let held = textureSources.get(textures);
+  if (held?.palette !== palette) {
+    const colors = new Set(palette.map(color => color.toLowerCase()));
+    let value = 0;
+    while (colors.has(`#${value.toString(16).padStart(6, "0")}`)) value++;
+    const clear = [value >> 16, value >> 8 & 255, value & 255];
+    held = {palette, clear, sources: textures.map(texture => textureSource(texture, palette, clear))};
+    textureSources.set(textures, held);
+  }
+  return held;
+}
+
+// A line's or a paint ball's surface without the pixels it copied from the transparent pixels of its texture. The
+// textured branches of XDrawPort::XDrawLine and XDrawClipCircle pass over a texture pixel of index 253 (VA 0x4a6d68,
+// 0x4a4891), as the prepared pictures do (tools/babyz/ball_raster.py quad_pixels, paint_pixels).
+function withoutClear(surface, source, clear) {
+  if (surface && source?.transparent) {
+    const {data} = surface;
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at] === clear[0] && data[at + 1] === clear[1] && data[at + 2] === clear[2]) data[at + 3] = 0;
+    }
+  }
+  return surface;
 }
 
 // The after-tilt of a model at its turn, `model.yaw`: XBallz::CalcAfterTilt lowers the form's base by a tenth of the
@@ -147,7 +186,8 @@ export function outlineEdges(drawn, width, height, under = null) {
 
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
-// a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
+// a circle laid over the pixels, shown only on the pixels of its `clip` mask, with a `ring` of that many pixels in
+// `ringColor` inside its edge when the iris ball's outline gives it one. Given `depthOrder`, a depth-order state
 // of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
 // carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
 // Given `overBall`, a ball the picture draws that is no iris, the picture carries as `over` what it draws after that
@@ -191,7 +231,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
     }
     drawing++;
   };
-  const sources = model.textures.map(texture => textureSource(texture, palette));
+  const {sources, clear} = modelSources(model);
   const paints = balls.map(() => []);
   // DrawPaintBallz walks a ball's paint list from its last row (VA 0x48b8a0-0x48b8f6).
   for (const paint of model.paintBalls) paints[paint.ball].unshift(paint);
@@ -211,28 +251,51 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
   const keys = {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
   const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true});
   const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length), {...keys, threshold: 0});
-  // A line's draw mode puts it before the first of its balls (0) or after the last (1), and -1 takes the model's
-  // [Draw Linez Before Ballz]. A line to an iris is left out, as the prepared pictures leave it out.
-  const lines = model.lines.filter(line => !irises.has(line.start) && !irises.has(line.end))
-    .map(line => ({...line, drawAfter: (line.mode ?? -1) === -1 ? !model.drawLinesBeforeBalls : line.mode === 1}));
+  // A line's draw mode puts it before the first of its balls (0), after the last (1), right after its first ball (2)
+  // or right after its second (3), and -1 takes the model's [Draw Linez Before Ballz]: XBallz::DrawAllLines walks a
+  // ball's lines from the last row, before the ball for mode 0 and after it for the others (VA 0x48bbe4). A line to
+  // an iris is left out, as the prepared pictures leave it out. The shared sequence places the lines of modes 0 and
+  // 1. A line of mode 2 or 3 between two drawn balls is `pinned` to its ball and drawn among the lines the sequence
+  // draws after that ball, as the prepared pictures draw it (tools/babyz/pose_lines.py room_primitives). `row` is a
+  // line's place in the model's rows.
+  const lines = [], pinned = balls.map(() => []);
+  model.lines.forEach((line, row) => {
+    if (irises.has(line.start) || irises.has(line.end)) return;
+    const mode = (line.mode ?? -1) === -1 ? Number(!model.drawLinesBeforeBalls) : line.mode;
+    if (mode < 2) lines.push({...line, row, drawAfter: mode === 1});
+    else if (drawn(line.start) && drawn(line.end)) pinned[mode === 2 ? line.start : line.end].unshift({...line, row});
+  });
   const sequence = modelDrawSequence(
     {balls: balls.map((ball, index) => ({visible: ball.shown, radius: halves[index]})), lines},
     points.map(([x, y, depth], index) => ({index, x, y, depth})), {ballOrder: order, irises});
+  const drawLine = line => {
+    const [ax, ay] = points[line.start], [bx, by] = points[line.end];
+    // A line of color -1 or -2 takes the color and texture of its first or second ball.
+    const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
+    const texture = inherited === null ? null : balls[inherited].texture;
+    const source = texture === null ? null : sources[texture];
+    const surface = withoutClear(rasterNativeLine({
+      color: palette[inherited === null ? line.fill : balls[inherited].fill],
+      leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
+      outline: line.outline, lookup: lineFur, source,
+      a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
+      startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz}), source, clear);
+    if (surface) put(surface, ax, ay);
+  };
+  // The pinned lines of the ball drawn last that are still to draw, from the last row. Those of a row after `row` are
+  // drawn before the sequence's line of that row, and all of them before anything else.
+  let pending = [];
+  const drawPinned = (row = -1) => {
+    while (pending.length && pending[0].row > row) drawLine(pending.shift());
+  };
   const shownIrises = [];
   for (const shape of sequence) {
     if (shape.kind === "line") {
-      const {line} = shape, [ax, ay] = points[line.start], [bx, by] = points[line.end];
-      // A line of color -1 or -2 takes the color and texture of its first or second ball.
-      const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
-      const texture = inherited === null ? null : balls[inherited].texture;
-      const surface = rasterNativeLine({color: palette[inherited === null ? line.fill : balls[inherited].fill],
-        leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
-        outline: line.outline, lookup: lineFur, source: texture === null ? null : sources[texture],
-        a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
-        startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz});
-      if (surface) put(surface, ax, ay);
+      drawPinned(shape.line.drawAfter ? shape.line.row : -1);
+      drawLine(shape.line);
       continue;
     }
+    drawPinned();
     const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
     const source = ball.texture === null ? null : sources[ball.texture];
     let turn = [0, 0];
@@ -256,9 +319,10 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
       const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
         project: paint.project, rotation: frame[index].slice(3), actorRotation: actor});
       if (!geometry) continue;
-      const surface = rasterNativeClippedCircle({parent, geometry, lookup: fur,
+      const painted = paint.texture === null ? null : sources[paint.texture];
+      const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
         material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
-        source: paint.texture === null ? null : sources[paint.texture], horizontal: turn[0], vertical: turn[1]});
+        source: painted, horizontal: turn[0], vertical: turn[1]}), painted, clear);
       if (surface) put(surface, x, y);
     }
     // An eye's iris follows its paint balls. DrawEyeball keeps the iris within half the eye's radius of the eye's
@@ -272,8 +336,15 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
         dx = Math.trunc(dx * factor);
         dy = Math.trunc(dy * factor);
       }
+      // DrawEyeball draws the iris with the iris ball's outline mode and outline color (VA 0x48e3ba): a mode of 2 or
+      // more is a ring of mode - 1 pixels inside the circle, and a ring as thick as the circle fills it. The picture
+      // carries the ring's width and color as the prepared pictures draw them, as the circle's stroke
+      // (tools/babyz/pose_lines.py room_primitives).
+      const {fill, outline, outlineColor} = balls[iris];
+      const ring = outline >= 2 && outlineColor >= 0 ? outline - 1 : 0, whole = 2 * ring >= 2 * halves[iris] - 1;
       shownIrises.push({eye: index, iris, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
-                        color: palette[balls[iris].fill], after: drawing, covered});
+                        color: palette[ring && whole ? outlineColor : fill],
+                        ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
     }
     for (const face of faces[index].slice().reverse()) {
       visits[face]++;
@@ -288,7 +359,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
       split = drawing;
       under = owner.map(last => last >= 0);
     }
+    pending = pinned[index];
   }
+  drawPinned();
   let over = null;
   if (split !== null) {
     const pixels = new Uint8Array(width * height);

@@ -2,19 +2,22 @@
 
 from contextlib import suppress
 from ctypes import c_int16, c_int32
+from dataclasses import replace
 from itertools import groupby
 import json
 from pathlib import Path
 import struct
 
-from server.petz.assets import AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, lnz_sections, move_specs, numbers, project_ball_specs
+from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, move_specs,
+                                numbers, project_ball_specs)
 from server.petz.assets import _key_ball_references
-from tools.babyz.ball_raster import Material
+from tools.babyz.baby_appearance import baby_attachments, baby_paints, baby_sections, baby_textures, shown_texture
+from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.entry_animation import BABBLE_ACTIONS, CRIB_GROUPS, LANDING_STATES, PLANNER_STATES, entry_animation
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_overlay, room_shapes
-from tools.babyz.pose_tears import (after_tilt, attached_position, default_attachments, offset_position, rotate_pair,
-                                    rotation_coefficients, tear_balls)
+from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
+                                    tear_balls)
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 
@@ -170,12 +173,23 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     crawl: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
-    # With `live` the page draws the stock baby's frames itself, unturned and without tears or a gaze the frames do not
+    # The appearance the baby is drawn from: the stock baby's, or the saved baby's own for each section of
+    # `saved_appearance` that reads (tools/babyz/baby_appearance.py baby_sections, babyz/poses-and-saves.md).
+    sections = baby_sections(module, colors, saved_appearance)
+    # With `live` the page draws the baby's frames itself, unturned and without tears or a gaze the frames do not
     # convert (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
     # pose view that draws live holds the crawl only for a baby it draws live
     # (babyz/autonomous-play.md#turning-back-into-the-room).
-    drawn_live = (live and room_pose and interactive and not saved_appearance and not entry_rotation and not tear_level
+    drawn_live = (live and room_pose and interactive and not entry_rotation and not tear_level
                   and not look_at_user and gaze_target is None)
+    if drawn_live and saved_appearance:
+        # A saved baby is drawn live when the frames convert its appearance, and keeps the prepared frames when they
+        # do not. baby_model imports this module, so it is imported here.
+        from tools.babyz.baby_model import baby_form
+        try:
+            baby_form(module, colors, [], sections)
+        except AssetError:
+            drawn_live = False
     entry = entry_animation(module, executable, entry_index, load_type,
                             pose_variant=variant, include_held=interactive, include_chair=chair, include_crib=crib,
                             include_reach=reach, include_table=table, include_crawl=crawl and (drawn_live or not live),
@@ -184,91 +198,50 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
                             include_tickle=reach and (drawn_live or not live))
     candidate = entry["candidates"][variant]
-    master = lnz_sections(module.get("LNZ", "BABYMASTER"))
-    appearance = lnz_sections(module.get("LNZ", "CU"))
     reference_frames = []
     if room_pose:
         trig = entry_trig(entry_rotation)
-        if not master.get("default scales"):
+        if not sections.get("default scales"):
             raise AssetError("BABYMASTER does not declare reference scales")
-        scales = default_scale_specs(master)
-        small = draw_small_balls(master)
+        scales = default_scale_specs(sections)
+        small = draw_small_balls(sections)
     omitted = set()
-    for row in master.get("omissions", []):
+    for row in sections.get("omissions", []):
         fields = numbers(row)
         if not fields or not fields[0].is_integer():
             raise AssetError("Invalid BABYMASTER omission")
         omitted.add(int(fields[0]))
-    materials = [numbers(row) for row in appearance.get("ballz info", [])]
-    moves = move_specs(appearance if "move" in appearance else master, len(materials))
-    source = appearance if "project ball" in appearance else master
-    projections = project_ball_specs(source, len(materials) + len(appearance.get("add ball", [])))
-    saved_sections = {}
-    if saved_appearance:
-        try:
-            saved_sections = lnz_sections(saved_appearance)
-            if "project ball" in saved_sections:
-                count = len(materials) + len(saved_sections.get("add ball", []))
-                with suppress(AssetError):
-                    projections = project_ball_specs(saved_sections, count)
-            if room_pose and saved_sections.get("default scales"):
-                with suppress(AssetError):
-                    scales = default_scale_specs(saved_sections)
-            if room_pose and saved_sections.get("draw small balls"):
-                with suppress(AssetError):
-                    small = draw_small_balls(saved_sections)
-            rows = saved_sections.get("ballz info", [])
-            saved_materials = [numbers(row) for row in rows]
-            if len(saved_materials) == len(materials) and all(
-                len(row) == 8 and all(value.is_integer() for value in row) and 0 <= row[0] < len(colors)
-                and -1 <= row[1] < len(colors) and -32768 <= row[5] <= 32767 for row in saved_materials
-            ):
-                materials = saved_materials
-            if "omissions" in saved_sections:
-                ball_count = len(materials) + len(saved_sections.get("add ball", []))
-                indices = [numbers(line) for line in saved_sections["omissions"]]
-                if all(len(row) == 1 and row[0].is_integer() and 0 <= row[0] < ball_count for row in indices):
-                    omitted = {int(row[0]) for row in indices}
-            if "move" in saved_sections:
-                moves = move_specs(saved_sections, len(materials))
-        except AssetError:
-            pass
+    materials = [numbers(row) for row in sections.get("ballz info", [])]
+    moves = move_specs(sections, len(materials))
+    projections = project_ball_specs(sections, len(materials) + len(sections.get("add ball", [])))
     if len(materials) != len(candidate["firstPose"]["balls"]):
         raise AssetError("CU base-ball count differs from the baby entry pose")
     for row in materials:
         if (len(row) != 8 or not all(value.is_integer() for value in row) or not 0 <= row[0] < len(colors)
                 or not -1 <= row[1] < len(colors)):
             raise AssetError("Invalid CU base-ball material")
-    # [Ballz Info] gives each base ball its outline color, fuzz and outline mode (Linez, VA 0x4be044-0x4be19b).
-    drawn = {ball: Material(int(row[4]), colors[int(row[1])] if row[1] >= 0 else None, int(row[3]))
+    # [Ballz Info] gives each base ball its outline color, fuzz, outline mode and texture (Linez,
+    # VA 0x4be044-0x4be19b). A ball shows the texture of [Texture List] it names on a color from 10 through 229.
+    textures = baby_textures(module, colors, sections) if room_pose else []
+    drawn = {ball: Material(int(row[4]), colors[int(row[1])] if row[1] >= 0 else None, int(row[3]), int(row[0]),
+                            shown_texture(textures, int(row[7]), int(row[0])))
              for ball, row in enumerate(materials)}
     if room_pose:
         eyes = {}
         if gaze_target is not None:
-            neck = _key_ball_references(master, appearance, len(materials), (2,), "eye target")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    saved_neck = _key_ball_references(master, saved_sections, len(materials), (2,), "eye target")[0]
-                    if saved_neck >= 0:
-                        neck = saved_neck
+            neck = _key_ball_references({}, sections, len(materials), (2,), "eye target")[0]
             if neck < 0:
                 raise AssetError("The baby gaze target requires a neck key ball")
         # The after-tilt's facer, key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
         # VA 0x486fa7).
-        facer = _key_ball_references(master, appearance, len(materials), (12,), "after-tilt facer")[0]
-        if "key balls" in saved_sections:
-            with suppress(AssetError):
-                facer = _key_ball_references(master, saved_sections, len(materials), (12,), "after-tilt facer")[0]
+        facer = _key_ball_references({}, sections, len(materials), (12,), "after-tilt facer")[0]
         # Where the pose view holds the crawl, the playback moves the baby with its frames and keeps it on the floor
         # (babyz/autonomous-play.md#the-crawl): it reads the default glue ball, key ball 1, which BABYMASTER names the
         # chest (ScriptSprite::GetGlueBall, XBallz::MoveFrameRectBall, VA 0x485294), and the paws, universal balls 6
         # to 9 (MapFromUBall's table at VA 0x794694).
         glue = -1
         if candidate.get("crawl") and len(materials) > max(PAW_BALLS):
-            glue = _key_ball_references(master, appearance, len(materials), (1,), "glue ball")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    glue = _key_ball_references(master, saved_sections, len(materials), (1,), "glue ball")[0]
+            glue = _key_ball_references({}, sections, len(materials), (1,), "glue ball")[0]
         # The balls the spins turn the baby about, whose points the frames carry beside the glue ball's
         # (babyz/autonomous-play.md#turning-in-place).
         pivot_balls = candidate.get("scripts", {}).get("pivotBalls", [])
@@ -279,10 +252,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # carry its point with the pivot balls', and the page's scripts name it.
         walk = candidate.get("scripts", {}).get("walk")
         if walk and pivot_balls:
-            belly = _key_ball_references(master, appearance, len(materials), (9,), "belly")[0]
-            if "key balls" in saved_sections:
-                with suppress(AssetError):
-                    belly = _key_ball_references(master, saved_sections, len(materials), (9,), "belly")[0]
+            belly = _key_ball_references({}, sections, len(materials), (9,), "belly")[0]
             if belly >= 0:
                 pivot_balls = sorted({*pivot_balls, belly})
                 candidate["scripts"]["pivotBalls"] = pivot_balls
@@ -296,25 +266,24 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         ids = [f"entry-reference-{index}" for index in range(len(candidate["frames"]))] + candidate.get("heldIds", [])
         last_frames = {name for name, after in zip(ids, [*ids[1:], ""])
                        if name.rstrip("0123456789") != after.rstrip("0123456789")}
-        eye_colors = [{"colorIndex": int(row[0])} for row in materials]
-        specs = None
-        if "eyes" in saved_sections:
-            with suppress(AssetError):
-                specs = eye_specs(master, saved_sections, eye_colors, colors)
-        if specs is None and ("eyes" in appearance or "eyes" in master):
-            specs = eye_specs(master, appearance, eye_colors, colors)
-        if specs is not None:
+        if "eyes" in sections:
+            specs = eye_specs({}, sections, [{"colorIndex": int(row[0])} for row in materials], colors)
             eyes = {specs[side]["ball"]: specs[side]["iris"] for side in ("right", "left")}
-        tears = tear_balls(appearance, len(materials), colors, tear_level)
-        if tear_level and "add ball" in saved_sections:
-            with suppress(AssetError):
-                tears = tear_balls(saved_sections, len(materials), colors, tear_level)
-        addition_source = saved_sections if "add ball" in saved_sections else appearance
-        attachments = default_attachments(addition_source, len(materials), colors) + tears
-        suckle_ball = added_ball(addition_source, len(materials), SUCKLE_BALL) if chair else None
+        tears = tear_balls(sections, len(materials), colors, tear_level)
+        # The added balls of group 0 that are untextured or show their texture, then the tears of `tear_level`. An
+        # added ball is drawn with its own outline, fuzz and texture, and turns with the base ball it is attached to.
+        attachments = baby_attachments(sections, len(materials), colors, textures) + tears
+        drawn |= {ball.index: Material(ball.outline, ball.edge, ball.fuzz, ball.color,
+                                       shown_texture(textures, ball.texture, ball.color)) for ball in attachments}
+        carriers = {ball.index: ball.parent for ball in attachments}
+        textured = [ball for ball, material in drawn.items() if material.textured()]
+        # The paint balls the pages draw. milk_materials imports this module, so it is imported here.
+        from tools.babyz.milk_materials import resting_paint
+        paint_specs = baby_paints(sections, len(materials) + len(sections.get("add ball", [])), colors)
+        suckle_ball = added_ball(sections, len(materials), SUCKLE_BALL) if chair else None
         # The pick-up's balls: the frames carry their points with the pivot balls', and the page's scripts name them.
         # The live frames place the added ball as one of the appearance's own (tools/babyz/baby_model.py).
-        measure_ball = added_ball(addition_source, len(materials), MEASURE_BALL)
+        measure_ball = added_ball(sections, len(materials), MEASURE_BALL)
         pick = candidate.get("scripts", {}).get("pickUp")
         if (pick and pivot_balls and measure_ball and len(materials) > HOLD_BALL
                 and any(ball.index == MEASURE_BALL for ball in attachments)):
@@ -322,21 +291,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             candidate["scripts"]["pivotBalls"] = pivot_balls
             pick.update(holdBall=HOLD_BALL, measureBall=MEASURE_BALL)
         line_ball_count = max([len(materials), *(ball.index + 1 for ball in attachments)])
-        lines = base_lines(appearance, line_ball_count)
-        if "linez" in saved_sections:
-            with suppress(AssetError):
-                saved_lines = base_lines(saved_sections, line_ball_count)
-                if all(-2 <= line.fill < len(colors) and -1 <= line.left < len(colors)
-                       and -1 <= line.right < len(colors) for line in saved_lines):
-                    lines = saved_lines
-        polygons = base_polygons(appearance, len(materials), colors)
-        if "polygons" in saved_sections:
-            with suppress(AssetError):
-                polygons = base_polygons(saved_sections, len(materials), colors)
-        before = master.get("draw linez before ballz", [])
-        saved_before = saved_sections.get("draw linez before ballz", [])
-        if len(saved_before) == 1 and numbers(saved_before[0]) in ([0], [1]):
-            before = saved_before
+        lines = base_lines(sections, line_ball_count)
+        polygons = base_polygons(sections, len(materials), colors)
+        before = sections.get("draw linez before ballz", [])
         if lines and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
             raise AssetError("Missing or invalid BABYMASTER line draw order")
         draw_before = bool(lines and numbers(before[0])[0])
@@ -347,10 +304,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         tear_sets, tear_map = [], [-1]
         if interactive and not tear_level and "358" in candidate.get("scripts", {}).get("actions", {}):
             by_level = None
-            for source in ([saved_sections] if "add ball" in saved_sections else []) + [appearance]:
-                with suppress(AssetError):
-                    by_level = [tear_balls(source, len(materials), colors, level) for level in range(10, 101, 10)]
-                    break
+            with suppress(AssetError):
+                by_level = [tear_balls(sections, len(materials), colors, level) for level in range(10, 101, 10)]
             sizes = {}
             for balls_at in by_level or ():
                 drawn_tears = []
@@ -382,10 +337,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     head_point = len(materials) > 63 and (candidate.get("reachGroups") or
                                          "463" in candidate.get("chairScripts", {}).get("actions", {}))
     # With `live` the page draws the frames of tools/babyz/baby_model.py live_frames itself (web/babyz/live-models.mjs,
-    # babyz/live-drawing.md#on-the-pages): of the stock appearance, unturned and without tears or a gaze the frames do
-    # not convert. The page makes the group of such a frame from the data the form lists for it and the frame's ball
-    # points. The first entry frame's group, which the page shows before its modules run, keeps its shapes and its data.
-    # Without the form, for a baby it does not convert, the frames keep theirs.
+    # babyz/live-drawing.md#on-the-pages): of the appearance the baby is drawn from, unturned and without tears or a
+    # gaze the frames do not convert. The page makes the group of such a frame from the data the form lists for it and
+    # the frame's ball points. The first entry frame's group, which the page shows before its modules run, keeps its
+    # shapes and its data. Without the form, for a baby it does not convert, the frames keep theirs.
     live_form = None
     if drawn_live:
         # baby_model imports this module, so it is imported here.
@@ -396,7 +351,8 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                        if suckle_ball and name.startswith(chair_groups)}
         with suppress(AssetError):
             live_form = live_frames(module, executable, colors, crawl=bool(candidate.get("crawl")),
-                                    tickle="tickle" in candidate.get("scripts", {}), chair_poses=chair_poses)
+                                    tickle="tickle" in candidate.get("scripts", {}), chair_poses=chair_poses,
+                                    sections=sections)
     live_numbers = {int(number) for number in live_form["frames"]} if live_form else set()
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []
@@ -452,6 +408,26 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     reference[attachment.index] = (-sz, sx, sy, min(64, half), attachment.fill)
             if not reference:
                 raise AssetError("Baby reference pose has no visible base balls")
+            # A textured ball's texture turns with the ball: by its frame angles, an added ball's by those of the base
+            # ball it is attached to, then by the baby's turn and its after-tilt (XBallz::SetBallTextureInfo,
+            # VA 0x48b33a).
+            angles = {ball: moved[carriers.get(ball, ball)]["words"] for ball in reference}
+            frame_materials = drawn | {
+                ball: replace(drawn[ball], turn=texture_turn(angles[ball], xz=entry_rotation, tilt=tilt))
+                for ball in textured if ball in reference}
+            # A drawn ball's paint balls, placed on its circle by the same angles (tools/babyz/milk_materials.py
+            # resting_paint). A paint ball's texture takes the angles of a textured ball and none on a plain one
+            # (XBallz::DrawPaintBallz, VA 0x48bb79-0x48bbd4).
+            hosted = [spec for spec in paint_specs if spec["ball"] in reference]
+            centers = {ball: {"restingXYZ": (*item[1:3], 0)} for ball, item in reference.items()}
+            frame_paints = {}
+            for paint in resting_paint(hosted, centers, {ball: item[3] for ball, item in reference.items()}, angles,
+                                       dict.fromkeys(reference, True), 0, tilt, entry_rotation):
+                spec, host = hosted[paint["paint"]], frame_materials[paint["parent"]]
+                texture = shown_texture(textures, spec["texture"], spec["fill"])
+                frame_paints.setdefault(paint["parent"], []).append((
+                    paint["rect"], colors[spec["fill"]],
+                    Material(-1, None, spec["fuzz"], spec["fill"], texture, host.turn if host.textured() else (0, 0))))
             if not index or interactive:
                 left = min(x - r for _, x, _, r, _ in reference.values()) - 5
                 right = max(x + r for _, x, _, r, _ in reference.values()) + 5
@@ -517,7 +493,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     sx, sy, _ = entry_point(mouth, scales["points"], turn)
                     fixed["data-suckle-ball"] = f"{sx-cx},{sy-cy}"
                     if number in live_numbers:
-                        # Ball 123 is textured. Its point turns with the baby without joining the drawing or hit list.
+                        # The stock ball 123 shows no pixel of its texture, so the frames leave it out
+                        # (tools/babyz/baby_appearance.py baby_attachments). Its point turns with the baby without
+                        # joining the drawing or hit list.
                         live_form["frames"][str(number)]["mouth"] = mouth
                 if chair_group in candidate.get("chairGroups", {}):
                     # The ball the chair's tray is drawn after. The frame's drawing keeps what follows that ball in a
@@ -572,8 +550,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     # (babyz/live-drawing.md#the-outline-around-the-baby).
                     balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
                                         frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset, outline=True,
-                                        materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                           for ball in attachments},
+                                        paints=frame_paints, materials=frame_materials,
                                         over=(TRAY_BALL, f"{pose_id}-over-tray") if "data-tray-ball" in fixed else None)
                 reference_frames.append(f'<g id="{pose_id}"{hit_attribute}>{balls}</g>')
             # Each set of tear sizes lays the tears' visible pixels on a floor frame, as the frame drawn with them.
@@ -585,9 +562,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     with_tears[ball.index] = (-sz, sx, sy, min(64, half), ball.fill)
                 overlay = room_overlay(with_tears, {ball.index for ball, _ in drawn_tears}, lines, draw_before, colors,
                                        cx, cy, polygons, eyes=eyes, frame=index, look_at_user=look_at_user,
-                                       gaze_offset=gaze_offset,
-                                       materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
-                                                          for ball in [*attachments, *(b for b, _ in drawn_tears)]})
+                                       gaze_offset=gaze_offset, paints=frame_paints,
+                                       materials=frame_materials | {
+                                           ball.index: Material(ball.outline, ball.edge, ball.fuzz)
+                                           for ball, _ in drawn_tears})
                 if overlay:
                     reference_frames.append(f'<g id="tears-{pose_id}-{number_of_set}">{overlay}</g>')
         if index >= entry_count:
@@ -660,10 +638,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         with suppress(AssetError):
             layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"),
                                  {**{str(ball.index): ball.parent for ball in attachments},
-                                  **({"mouth": suckle_ball[0]} if suckle_ball else {})})
-        # The live frames take the outline as the prepared ones do (web/babyz/ball-model-drawing.mjs drawBallModel).
+                                  **({"mouth": suckle_ball[0]} if suckle_ball else {})}, sections)
+        # The form asks for the outline that the prepared frames take (tools/babyz/baby_model.py baby_form,
+        # web/babyz/ball-model-drawing.mjs drawBallModel).
         form = json.dumps({**packed_form(live_form), **layered, "origin": [cx, cy], "groups": live_groups,
-                           "ballPoints": ball_points, "outline": True},
+                           "ballPoints": ball_points},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")

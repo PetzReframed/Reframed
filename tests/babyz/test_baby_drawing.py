@@ -123,17 +123,19 @@ def primitives(group: ET.Element):
 
 def prepared_frame(group: ET.Element) -> dict:
     """A prepared frame's drawn balls deepest first, its pixels' colors, later primitives over earlier ones, and its
-    irises, each with the pixels of its eye that no primitive drawn after it paints."""
+    irises, each with its half-width, its ring's color and width and the pixels of its eye that no primitive drawn
+    after it paints. An iris with a ring is a circle whose stroke is the ring, inside the iris's half-width."""
     pixels, clips, irises = {}, {}, []
     for item in primitives(group):
         if item.tag == "clipPath":
             clips[item.get("id")] = {f"{x},{y}" for x, y in run_pixels(item.find("path").get("d"))}
         elif item.tag == "circle":
             clip = item.get("clip-path").removeprefix("url(#").removesuffix(")")
+            ring = int(item.get("stroke-width", 0))
             irises.append({"eye": int(clip.rsplit("-", 1)[1]), "iris": int(item.get("data-iris")),
                            "eyeCenter": item.get("data-eye-center"), "x": int(item.get("cx")),
-                           "y": int(item.get("cy")), "radius": int(item.get("r")), "color": item.get("fill"),
-                           "clip": set(clips[clip])})
+                           "y": int(item.get("cy")), "radius": float(item.get("r")) + ring / 2,
+                           "color": item.get("fill"), "ring": (item.get("stroke"), ring), "clip": set(clips[clip])})
         else:
             for path in item.iter("path"):
                 for x, y in run_pixels(path.get("d")):
@@ -158,6 +160,7 @@ def live_frame(live: dict, hits: list) -> dict:
             "irises": [{"eye": iris["eye"], "iris": iris["iris"],
                         "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}", "x": iris["x"] - dx,
                         "y": iris["y"] - dy, "radius": iris["radius"], "color": iris["color"],
+                        "ring": (iris.get("ringColor"), iris.get("ring", 0)),
                         "clip": {moved(point) for point in iris["clip"]}} for iris in live["irises"]]}
 
 
@@ -210,8 +213,9 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
                          {point for point in drawn
                           if any(side not in drawn for side in sides(*map(int, point.split(","))))})
 
-        # The page's form carries the outline for the live frames (tools/babyz/pose_preview.py).
-        live, = live_pictures([{**model, "outline": True}])
+        # The converted form asks for the outline too (tools/babyz/baby_model.py baby_form).
+        self.assertIs(model["outline"], True)
+        live, = live_pictures([model])
         moved = live_frame(live, prepared["hits"])
         self.assertEqual(moved["hits"], prepared["hits"])
         self.assertEqual(moved["pixels"], prepared["pixels"])

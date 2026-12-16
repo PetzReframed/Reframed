@@ -76,6 +76,9 @@ class AttachedBall:
     outline: int = -1
     edge: str | None = None
     fuzz: int = 0
+    # The fill's palette index, and the [Texture List] entry of a ball drawn with its texture, -1 for none.
+    color: int = -1
+    texture: int = -1
 
 
 def _edge(colors: list[str], fields) -> str | None:
@@ -85,19 +88,23 @@ def _edge(colors: list[str], fields) -> str | None:
     return colors[index] if index >= 0 else None
 
 
-def default_attachments(appearance: dict, base_count: int, colors: list[str]) -> list[AttachedBall]:
+def default_attachments(appearance: dict, base_count: int, colors: list[str], textured=None) -> list[AttachedBall]:
+    """The added balls of group 0 that are drawn: the untextured ones and, given `textured`, each ball that names a
+    texture for which `textured(texture, color)` holds, the ball's [Texture List] entry and its palette index. Without
+    it a ball that names a texture is left out."""
     result = []
     for slot, row in enumerate(appearance.get("add ball", [])):
         fields = numbers(row)
         if len(fields) not in (14, 15) or not all(value.is_integer() for value in fields):
             continue
         parent, x, y, z, color = map(int, fields[:5])
-        diameter, group, texture = int(fields[10]), fields[12], fields[13]
+        diameter, group, texture = int(fields[10]), fields[12], int(fields[13])
         size_reference = int(fields[14]) if len(fields) == 15 else -1
-        if (group == 0 and texture == -1 and -1 <= size_reference < base_count and -1 <= fields[5] < len(colors)
-                and 0 <= parent < base_count and 0 <= color < len(colors) and (diameter > 0 or size_reference >= 0)):
+        if (group == 0 and -1 <= size_reference < base_count and -1 <= fields[5] < len(colors)
+                and 0 <= parent < base_count and 0 <= color < len(colors) and (diameter > 0 or size_reference >= 0)
+                and (texture == -1 or textured is not None and textured(texture, color))):
             result.append(AttachedBall(base_count + slot, parent, (x, y, z), diameter, colors[color], size_reference,
-                                       int(fields[9]), _edge(colors, fields), int(fields[7])))
+                                       int(fields[9]), _edge(colors, fields), int(fields[7]), color, texture))
     return result
 
 

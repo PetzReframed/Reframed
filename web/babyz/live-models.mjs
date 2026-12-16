@@ -109,9 +109,12 @@ export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", loo
       if (over && over.eyes.includes(iris.eye) !== front) continue;
       const id = `${clipId}-${iris.eye}`, [x, y] = lookAtUser ? [iris.eyeX, iris.eyeY] : [iris.x, iris.y];
       const clip = pictureRuns(width, height, left, top, pixel => iris.clip[pixel] ? 1 : null).get(1) ?? [];
+      // An iris with a ring carries its width: the circle's stroke, which lies inside the iris's half-width
+      // (tools/babyz/pose_lines.py room_primitives).
+      const ring = iris.ring ? ` stroke="${iris.ringColor}" stroke-width="${iris.ring}"` : "";
       markup += `<clipPath id="${id}"><path d="${runPath(clip)}"/></clipPath><circle data-iris="${iris.iris}" ` +
-        `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" r="${iris.radius}" ` +
-        `fill="${iris.color}" clip-path="url(#${id})"/>`;
+        `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" ` +
+        `r="${iris.radius - (iris.ring ?? 0) / 2}" fill="${iris.color}"${ring} clip-path="url(#${id})"/>`;
     }
     return markup;
   };

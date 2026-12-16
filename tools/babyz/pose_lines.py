@@ -159,10 +159,21 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
                 factor = radius / (2 * length)
                 dx, dy = int(dx * factor), int(dy * factor)
             clip = f"entry-eye-{frame}-{ball}"
+            # XBallz::DrawEyeball draws the iris with the iris ball's outline mode and outline color (VA 0x48e3ba). A
+            # mode of 2 or more is a ring of mode - 1 pixels inside the circle, and a ring as thick as the circle
+            # fills it (XFillOutlineCircle, tools/babyz/ball_raster.py ball_pixels). The circle's stroke is the ring.
+            ring, material = "", materials.get(iris, PLAIN)
+            if material.outline >= 2 and material.edge is not None:
+                thickness = material.outline - 1
+                if 2 * thickness >= 2 * ir - 1:
+                    color = material.edge
+                else:
+                    ring = f' stroke="{material.edge}" stroke-width="{thickness}"'
+                    ir -= thickness / 2
             # The iris stays a circle clipped to the drawn eye, so the gaze control can move it.
             items.append(f'<clipPath id="{clip}"><path d="{run_path(pixels)}"/></clipPath>'
-                         f'<circle data-iris="{iris}" data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir}" '
-                         f'fill="{color}" clip-path="url(#{clip})"/>')
+                         f'<circle data-iris="{iris}" data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" '
+                         f'r="{ir:g}" fill="{color}"{ring} clip-path="url(#{clip})"/>')
         for face_index in reversed(faces.get(ball, [])):
             face = polygons[face_index]
             visits[face_index] += 1

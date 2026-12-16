@@ -106,10 +106,10 @@ class InstalledLiveBabyTests(unittest.TestCase):
         game = Path(GAME_DIR)
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
         options = {"room_pose": True, "interactive": True}
-        # Without the reach the prepared groups give the landing ball and the pickup center. The page's form asks for
-        # the baby's outline (tools/babyz/pose_preview.py).
+        # Without the reach the prepared groups give the landing ball and the pickup center. The converted form asks
+        # for the baby's outline (tools/babyz/baby_model.py baby_form).
         form = {**live_frames(PeFile(game / "Resource/BabyzRez.dll"), (game / "Babyz.exe").read_bytes(), colors),
-                "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}, "outline": True}
+                "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}}
         frames = list(form["frames"])
         for yaw in (-32, -9, 16, 32):
             groups = frames_of(entry_pose_view(game, colors, 0, 0, 0, entry_rotation=yaw, **options))

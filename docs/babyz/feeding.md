@@ -293,7 +293,7 @@ The [Kitchen tests](../../tests/babyz/kitchen-feeding.test.mjs) cover the first 
 The page has these limits.
 
 - The page has one baby and the Kitchen's one chair, so the occupied test always passes. It takes the shell byte `0x5ec` as clear and the baby as out of any shelf.
-- A prepared baby, including one with a saved appearance, stays at turn 0. The bottle still follows the mouth but keeps its prepared angle and depth on those pages. State 12's move by the hand on its first update is not modelled.
+- A baby that the page draws from prepared pictures stays at turn 0 ([on the pages](live-drawing.md#on-the-pages)). The bottle still follows the mouth but keeps its prepared angle and depth on those pages. State 12's move by the hand on its first update is not modelled.
 - The page makes the draws for the chair's looks and emotions without aiming the head or storing an emotion. It tracks the last chair cry while the baby stays in the chair, including across feeding. The state's separate vocal requests are left out.
 - The page takes a fresh baby's development stage 0, so the baby fumbles an offered toy. The hand can set the Kitchen's feeding objects, Sponge and Rag on the [tray](kitchen.md#high-chairs). The baby's own reach for a tray toy requires at least stage 4 in skill 3 (`0x5c5aa9–0x5c5abc`). The page takes trait 0 as 50, so the full chance above fullness 95 is 20 percent. Medicine bottles and plan steps 40, 44, 48 and 49 are not modelled. Steps 48 and 49 reach for an offered toy and may cry for it ([the crying stage](autonomous-play.md#the-crying-stage)).
 - A plan acts on a state's status in the same update.
