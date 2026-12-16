@@ -2799,6 +2799,36 @@ Median publication took 13.2 and 15.4 ms, with another 33.7 and
 47.4 ms outside publication. The variation between runs exceeds the
 savings measured in the isolated link comparisons.
 
+#### Cursor and bed classification during searches
+
+The [scene search](../../../web/petz/native-scene-candidate-query.js)
+can classify the cursor and beds once by their frozen table identities.
+Availability still comes from the live actor. The [classification
+tests](../../../tests/petz/native-scene-candidate-query.test.mjs)
+cover a replacement cursor table and changes to its address.
+
+In a ten-pet Family Room trace, 4,799 flat pet searches in 187 updates
+each reclassified the cursor and two beds. Two alternating comparisons
+of 1,100 searches with ten pets and 30 footprints took 45.20 versus
+42.63 ms and 48.02 versus 45.78 ms. With two pets and eight footprints
+they took 25.92 versus 24.18 ms and 27.60 versus 25.40 ms. These are
+small savings within a search.
+
+Two runs at 20 presentation FPS used the same generated pets with
+165 settling updates. The presenter recorded no skips. Counters at
+the ends of the measurement window can differ by one frame.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | CPU before / after % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 19.88 | 35.3 / 51.8 | 24 / 422 | 19.83 | 421 / 422 | 60.8 / 1353 | 2166 | 34 / 41 |
+| A | 10 | 16.01 | 55.8 / 85.9 | 314 / 422 | 15.97 | 421 / 421 | 75.5 / 1922 | 2166 | 82 / 67 |
+| B | 2 | 19.83 | 26.2 / 55.0 | 30 / 423 | 19.83 | 423 / 423 | 60.7 / 1341 | 2228 | 68 / 47 |
+| B | 10 | 15.58 | 56.7 / 88.3 | 351 / 423 | 15.54 | 421 / 422 | 75.8 / 1979 | 2228 | 53 / 40 |
+
+Median time outside frame publication was 40.7 and 42.7 ms with ten
+pets. Machine load varied too much to resolve the small search cost
+in the end-to-end measurements.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed

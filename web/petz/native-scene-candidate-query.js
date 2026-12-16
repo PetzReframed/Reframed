@@ -16,6 +16,7 @@ import {NATIVE_DOOR_TABLES} from './native-adoption-door.js';
 import {nativeAdoptionBackgroundKind} from './native-adoption-background-construction.js';
 import {nativeStarterToyKind} from './native-adoption-starter-toy-construction.js';
 import {nativeAdoptionBallKind} from './native-adoption-ball-construction.js';
+import {NATIVE_CURSOR_TABLES} from './native-cursor-construction.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativeLairTable} from './native-family-room-lair.js';
 import {nativeFamilyRoomToyKind,isNativeFamilyRoomModuleToyRoot} from './native-family-room-toy-construction.js';
@@ -114,9 +115,11 @@ export function createNativeSceneCandidateQuery(world){
   const known=nativeEditorOutlineKind(table)||table===NATIVE_MINI_GAME_TABLES.root||(nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table))||isNativeEnchantedBoxTable(table)||isNativeFootprintTable(table)||table===NATIVE_BANNER_SPRITE_TABLES.root||mouse||table===NATIVE_HART_TABLES.root||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table)||pet||(UTILITY_TABLES.has(table?.address)||isNativeUtilitySpriteSubclass(table))||isNativeAdoptionSpriteTable(table)||table===NATIVE_DOOR_TABLES.root||nativeAdoptionBackgroundKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativeCaseTable(table)||isNativeLairTable(table)||nativeFamilyRoomToyKind(table);
   const roomRoot=!known&&(isNativePictureFrameTable(table)||nativeFamilyRoomBackgroundKind(table));
   if(known||roomRoot){
-   // Only the toy module factory guarantees immutable root tables. EXE registrations can be caller-owned.
+   // The cursor and lair factories supply fixed tables. Keep caller-owned
+   // toy registrations out of the cache even if their addresses match.
    // The editor footprint root can be replaced, so only the EXE FootSprite qualifies.
-   const canonical=breed||table===NATIVE_FOOTPRINT_TABLES.root||roomRoot||isNativeFamilyRoomModuleToyRoot(table)||
+   const canonical=breed||table===NATIVE_CURSOR_TABLES.root||isNativeLairTable(table)||
+    table===NATIVE_FOOTPRINT_TABLES.root||roomRoot||isNativeFamilyRoomModuleToyRoot(table)||
     mouse||table===NATIVE_BANNER_SPRITE_TABLES.root||table===NATIVE_HART_TABLES.root||table===NATIVE_DOOR_TABLES.root||isNativeCaseTable(table)||nativeWeatherParticleKind(table)||nativeWeatherSpriteKind(table);
    if(canonical&&Object.isFrozen(table))actorTableClasses.set(table,{pet:Number(pet),mouse:Number(mouse),character:Number(mouse||pet||table.address===0x5b7648)});
    return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?Number(mouse):slot===0xc?Number(mouse||pet||table?.address===0x5b7648):Number(pet);
