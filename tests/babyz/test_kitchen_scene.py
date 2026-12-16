@@ -196,6 +196,9 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], "3,5")
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Kitchen audio:", error)', html)
+        # A press in the room starts no selection, so the browser paints no selection over the room while the hand
+        # carries a toy (babyz/bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md).
+        self.assertRegex(html, r"\.scene \{[^}]*user-select:none; -webkit-user-select:none \}")
         hosted = (site / "index.html").read_text(encoding="utf-8")
         backdrop = re.search(r'<img class="backdrop"[^>]*src="\./assets/([0-9a-f]{64})\.png"', hosted)
         self.assertIsNotNone(backdrop)

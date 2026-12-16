@@ -1095,7 +1095,7 @@ body {{ margin:0; padding:1rem; background:#f6f2e9; color:#332c24; font:1rem sys
 main {{ max-width:{width}px; margin:auto }}
 h1 {{ font:normal 2rem Georgia,serif; margin:.25em 0 }}
 p {{ margin:.4em 0 1em }}
-.scene {{ position:relative; overflow:hidden; isolation:isolate }}
+.scene {{ position:relative; overflow:hidden; isolation:isolate; user-select:none; -webkit-user-select:none }}
 .scene img {{ display:block; position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .backdrop {{ position:static; width:100%; height:auto }}
 .scene input[type=checkbox], .scene button {{ position:absolute; appearance:none; cursor:pointer; background:transparent; padding:0; border:0; margin:0 }}

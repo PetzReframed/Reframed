@@ -307,3 +307,11 @@ For the food closet, the authored Kitchen test checks the door's regions with th
 - What the foods' number at `0x3e08`, their field at `0x4528` and their adjectives other than flavor, size, friction and bounce mean.
 - The left and middle cabinet doors' click routines, which were not read in detail.
 - The sounds of the right cabinet door.
+
+## Bugs
+
+### Port
+
+| Bug | Summary |
+| --- | --- |
+| [Dragging a toy out of the food closet selected the room](bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md) | The press that took a toy from the food closet also started a selection, so the browser painted its selection color over the room while the hand carried the toy. |
