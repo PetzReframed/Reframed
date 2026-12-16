@@ -490,8 +490,8 @@ has it. Whether the egg's own `ODD` header takes the place of the library's for 
 
 ## The tree
 
-`resources/oddballz/` has the shape of [`resources/petz/`](../formats/asset-layout.md): 2,830 files, 43,344,073 bytes;
-the largest is `index.json` (727,099 bytes) and the largest asset
+`resources/oddballz/` has the shape of [`resources/petz/`](../formats/asset-layout.md): 2,839 files, 43,473,239 bytes.
+The largest is `index.json` (736,909 bytes) and the largest asset
 `help/ODDZHELP.HLP` (225,146 bytes), so no file comes near a Git host's per-file limit and none needs special
 storage.
 
@@ -540,10 +540,10 @@ are those of the Petz 5 index, so `tools.petz.assets.pictures` reads this tree a
 ### Pictures
 
 Every bitmap is a `.jxl` file with a recipe that rebuilds its exact bytes, as in `resources/petz/`
-([JPEG XL pictures](../formats/jpeg-xl-pictures.md#the-asset-tree)); the tree keeps no `.bmp`. There are 134: the program's 9
+([JPEG XL pictures](../formats/jpeg-xl-pictures.md#the-asset-tree)); the tree keeps no `.bmp`. There are 143 pictures including the program's 9
 bitmaps, 44 BMP resources (under 27 names; 12 of them in the downloadable eggs), 28 filmstrip sheets (6 of them the
-downloadable eggs'), the 48 loose files and the help file's 5 pictures (`help/pictures/`); their palette bitmaps share
-16 colour tables. The import stores them with libjxl's `cjxl` and `djxl` (`--jxl-tools DIR` or `PETZ_JXL_TOOLS`) and
+downloadable eggs'), the 57 loose files and the help file's 5 pictures (`help/pictures/`); their palette bitmaps share
+19 colour tables. The import stores them with libjxl's `cjxl` and `djxl` (`--jxl-tools DIR` or `PETZ_JXL_TOOLS`) and
 refuses without them; the build decodes them with the game's own decoder through Node.js.
 
 Two original files have odd headers, kept byte for byte and noted in the index (`quirk`): `art/textures/POLKA1.BMP`
@@ -555,11 +555,16 @@ is 18,432 bytes and its header says 9,270 (the recipe keeps the rest as the bitm
 ```powershell
 $env:ODDBALLZ_DISK_DIR = '<folder of the Oddballz disk>'      # or --disk-dir on each command
 $env:ODDBALLZ_ESP_DIR = '<folder of the six .esp files>'        # or --esp-dir on extract and verify
-python -m tools.oddballz.assets extract --jxl-tools <libjxl bin folder>   # the disk and the eggs -> resources/oddballz/
+python -m tools.oddballz.assets extract --jxl-tools <libjxl bin folder> --playpens-dir <re-release bitmap folder>
 python -m tools.oddballz.assets verify                         # rebuild in memory, check every record, the disk, the cabinets
 python -m tools.oddballz.assets build                          # the original files -> build/resources/oddballz/installed/
 ```
 
+- `--playpens-dir` adds nine loose BMPs from the re-release to the 24 disk backgrounds. The folder must contain
+  BIOLAB, BULLSEYE, DARKRAIN, DOTS, FLOWER, LAVALAMP, LIGHTS, NIGHTSKY and SQUARES. The index records their
+  filenames under `source.rerelease`. Verification checks the reconstructed bytes against the index separately
+  from the installer disk. Once these pictures are present, extraction stops before writing if the folder
+  is omitted or incomplete.
 - `extract` writes the tree in place: unchanged files are left alone, files its previous index listed that the
   tree no longer has are removed, other files in the folder are not touched. Two runs give the same tree. When the
   tree holds downloadable eggs and no folder of them is named, it stops before writing anything (such an import
@@ -573,7 +578,7 @@ python -m tools.oddballz.assets build                          # the original fi
   `build.json` with their hashes. The two programs and the cabinets are not written.
 - `verify` and `build` need Node.js (the picture decoder); `extract` also needs `cjxl` and `djxl`.
 
-Measured on the development machine, with the downloadable eggs: `extract` takes 45 to 80 seconds,
+Measurements with the downloadable eggs before adding the re-release backgrounds follow. `extract` takes 45 to 80 seconds,
 `verify` with the disk and the cabinets about half a minute (the unpacking of the disk's 32.0 MB is pure Python; the
 six cabinets take about a quarter of a second), `verify` without them about five seconds. Result: 34 modules, 60
 plain files, 2,767 resources, 2 programs, 134 pictures, 43,041,593 rebuilt bytes, 76 disk files compared, 21 not
@@ -581,7 +586,7 @@ imported, 6 cabinets and their 18 files compared; `identical`. A second `extract
 times and hashes). Before the downloadable eggs, `build` wrote 74 files, each equal to the copy an earlier,
 separate unpacking of the disk had made; `build` was not run again with the eggs (`verify` compared their bytes).
 
-Git: every one of the tree's 2,830 files gives the same blob with and without Git's clean filter (`git hash-object`
+Before adding the extra backgrounds, every one of the tree's 2,830 files gave the same blob with and without Git's clean filter (`git hash-object`
 against `git hash-object --no-filters`, in a checkout with `core.autocrlf=true`), so the committed bytes are the
 working bytes (the `espinfo.inf` files have CR LF line ends); `tests/oddballz/test_oddballz_checkout_bytes.py` checks the
 attribute rule through add and checkout under both newline settings.
