@@ -431,6 +431,26 @@ test("a reload restores each Spoon on its tray place or the floor, empty and rea
   assert.notEqual(k.scene.dataset.heldToy, k.spoon.id);
 });
 
+test("putting the last restored Spoon away leaves only the hidden model on reload", () => {
+  let kept = JSON.stringify([{id: "spoon", room: [{tray: 0}]}]);
+  const storage = {getItem: () => kept, setItem: (_, value) => { kept = value; }};
+  let k = kitchen(storage, true, null, true);
+  assert.equal(k.spoon.dataset.chairSlot, "0");
+  k.press([520, 110]);
+  trayPointer(k.spoonHit, "pointerdown", [160, 120]);
+  k.move([430, 45]);
+  trayPointer(k.spoonHit, "pointerup", [430, 45], 30);
+  assert.equal(k.scene.querySelectorAll("[data-mouth-ball]").length, 0);
+  assert.equal(JSON.parse(kept).some(entry => entry.id === "spoon"), false);
+  k = kitchen(storage, true, null, true);
+  assert.equal(k.spoon.getAttribute("display"), "none");
+  assert.equal(k.scene.querySelector("[data-chair-slot]"), null);
+  k.press([520, 110]);
+  k.press([425, 40]);
+  assert.equal(k.scene.dataset.heldToy, k.spoon.id);
+  assert.equal(k.pose(), "empty");
+});
+
 test("a reload skips invalid Spoon locations and tray places already claimed by a bottle", () => {
   const kept = [{id: "milk-bottle", slots: [0], room: [{tray: 1}]},
                 {id: "spoon", room: [null, {tray: 1}, {tray: -1}, {at: [0, 0]}, {at: [25, 281]},

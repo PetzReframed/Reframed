@@ -549,7 +549,10 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<script type="application/json" id="closet-audio">{}</script>', html)
         self.assertIn('document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));',
                       html)
-        self.assertIn("bindSpoon(document)", html)
+        # The refrigerator restores all copies on startup. Both listeners must already be bound.
+        restore = html.index("bindKitchenFridge(document)")
+        self.assertLess(html.index("bindSpoon(document)"), restore)
+        self.assertLess(html.index("bindMilkBottle(document)"), restore)
         self.assertIn('from "babyz-module/babyz/ball-model-drawing.mjs"', html)
         self.assertIn('from "babyz-module/babyz/live-models.mjs"', html)
         self.assertIn("Open the food closet under the microwave", html)
