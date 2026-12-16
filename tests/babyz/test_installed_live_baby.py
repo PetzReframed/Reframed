@@ -62,7 +62,7 @@ class InstalledLiveBabyTests(unittest.TestCase):
         expected = [*range(5691, 5710), *range(7242, 7335)]
         if group_options.get("chair"):
             # The drop and lift, spoon, later seated actions, transitions and both bottle actions.
-            expected += [*range(2365, 2391), *range(2563, 2639), *range(2703, 2719), *range(2760, 2766),
+            expected += [*range(2365, 2391), *range(2563, 2719), *range(2760, 2766),
                          *range(2893, 2956), *range(6191, 6204), *range(6235, 6244), *range(6253, 6269)]
             self.assertEqual({name for name, number in numbers.items() if "mouth" in form["frames"][number]}, chair)
         self.assertEqual(sorted(map(int, frames)), sorted(expected))

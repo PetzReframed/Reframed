@@ -373,6 +373,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         states = {state for pair in played.values() for state in pair}
         floor_groups |= {prefix for prefix, action_id, start, end, *_ in CRIB_GROUPS
                          if action_id is None and {start, end} <= states and prefix in candidate.get("cribGroups", {})}
+    # Both a toy offered on the floor and a full baby's food refusal test the direction from ball 63.
+    head_point = len(materials) > 63 and (candidate.get("reachGroups") or
+                                         "463" in candidate.get("chairScripts", {}).get("actions", {}))
     # With `live` the page draws the frames of tools/babyz/baby_model.py live_frames itself (web/babyz/live-models.mjs,
     # babyz/live-drawing.md#on-the-pages): of the stock appearance, unturned and without tears or a gaze the frames do
     # not convert. The page makes the group of such a frame from the data the form lists for it and the frame's ball
@@ -471,10 +474,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
                 # The offer measures from universal ball 1, ball 63, and the reach grasps with universal ball 7, ball
                 # 91 (MapFromUBall's table at VA 0x794694, babyz/toys.md#reaching-for-the-toy).
-                if candidate.get("reachGroups") and len(moved) > 91:
+                if head_point:
                     hx, hy, _ = entry_point(moved[63]["position"], scales["points"], turn)
+                    hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}"'
+                if candidate.get("reachGroups") and len(moved) > 91:
                     ax, ay, _ = entry_point(moved[91]["position"], scales["points"], turn)
-                    hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}" data-hand-ball="{ax-cx},{ay-cy}"'
+                    hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
                 if glue >= 0:
                     gx, gy, _ = entry_point(moved[glue]["position"], scales["points"], turn)
                     paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
@@ -630,7 +635,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # ball and the paws, and with the spins their pivot balls.
         ball_points = {name: ball for name, ball, wanted in (
             ("data-landing-ball", 70, len(materials) > 70), ("data-grab-center", 81, len(materials) > 81),
-            ("data-head-ball", 63, bool(candidate.get("reachGroups")) and len(materials) > 91),
+            ("data-head-ball", 63, head_point),
             ("data-hand-ball", 91, bool(candidate.get("reachGroups")) and len(materials) > 91),
             ("data-glue-ball", glue, glue >= 0), ("data-paws", list(PAW_BALLS), glue >= 0),
             ("data-pivots", list(pivot_balls), bool(pivot_balls))) if wanted}

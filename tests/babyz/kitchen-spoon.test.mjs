@@ -478,7 +478,7 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness, speech = false, shared = false} = {}) {
+function seatedBaby({words = [], fullness, speech = false, shared = false, refusal = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -495,6 +495,24 @@ function seatedBaby({words = [], fullness, speech = false, shared = false} = {})
   nodes["layered-chew"] = layer(3, [[1, "2400"]]);
   nodes["layered-swallow"] = layer(2, [[0, "2440"]]);
   nodes["layered-hand-bite"] = layer(0, [[0, "2420"]]);
+  if (refusal) {
+    const variants = {433: ["chair-sit-"], 444: Array.from({length: 5}, (_, i) => `chair-444-${i}-`)};
+    const actions = {12: [[["setFudgerTarget2", 16, 100]]], 348: [[["setFudgerTarget2", 16, 33]]],
+                     463: [[["playAction2", 444, 1]],
+                           [["playAction2", 12, 1], ["playAction2", 444, 1], ["playAction2", 348, 1]],
+                           [["playAction2", 433, ["rand2", 1, 2]], ["playAction2", 433, 1]]]};
+    nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify({variants, actions})}};
+    for (const prefix of variants[444]) {
+      for (let i = 0; i < 7; i++) nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence: "chair-lift-",
+                                                             ...(i ? {} : {states: "42,42"})});
+    }
+    for (const node of Object.values(nodes)) if (node.dataset?.suckleBall) node.dataset.headBall = "0,-25";
+    for (const action of [108, 112, 118, 109]) {
+      const vocal = layer(2, [[0, String(action)]]);
+      vocal.dataset.voice = "";
+      nodes["layered-" + action] = vocal;
+    }
+  }
   if (speech) {
     for (const [action, slot] of [[22, "103"], [24, "168"], [25, "213"], [109, "188"]]) {
       const vocal = layer(2, [[0, slot]]);
@@ -915,6 +933,55 @@ test("a full baby leaves state 23 by the full rule and opens its mouth only on e
   assert.equal(baby.tick(), "chair-sit-0");
   assert.equal(baby.of("spoon-restore").length, 1);
   assert.deepEqual(baby.of("spoon-bite"), []);
+  assert.deepEqual(baby.words, []);
+});
+
+function fullAtTheSpoon(draws, point = [150, 85]) {
+  // Wait in state 25, sit again on update five, then test the next action on update nine. The look takes 0
+  // and word 100 draws 25, so the baby stays in state 23. The head is at (150, 70).
+  const baby = seatedBaby({words: [0, 396, 396, 0, 396, 0, 100, ...draws], fullness: 100, refusal: true});
+  baby.hold(point, "banana-food-jar");
+  for (let update = 5; update <= 9; update++) baby.tick();
+  return baby;
+}
+
+test("a full baby can refuse food in front of its face and keep its mouth closed through the gesture", () => {
+  // Two 49 percent draws, script 1 of action 463, the annoyed voice, its wait and the fifth script of 444.
+  const baby = fullAtTheSpoon([196, 196, 4, 8, 0, 16]);
+  assert.equal(baby.room.href, "#chair-444-4-0");
+  assert.deepEqual(baby.of("baby-voice"), []);
+  assert.deepEqual(baby.words, []);
+  baby.words.push(0, 0, 0); // Talk wait, then a successful mouth-opening draw on update 14.
+  assert.equal(baby.tick(), "chair-444-4-1");
+  assert.deepEqual(baby.of("baby-voice"), ["118"]);
+  for (let frame = 2; frame < 7; frame++) assert.equal(baby.tick(), "chair-444-4-" + frame);
+  assert.deepEqual(baby.of("spoon-bite"), []);
+  assert.deepEqual(baby.words, []);
+  baby.words.push(0, 100, 200);
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("both refusal draws and the feeder's direction matter, and the third script sits again", () => {
+  for (const [draws, point] of [[[200]], [[0, 200]], [[0, 0], [150, 55]]]) {
+    const baby = fullAtTheSpoon(draws, point);
+    assert.equal(baby.room.href, "#chair-sit-0");
+    assert.deepEqual(baby.words, []);
+  }
+  const baby = fullAtTheSpoon([0, 0, 8, 0, 0, 4]);
+  assert.equal(baby.room.href, "#chair-sit-0");
+  baby.words.push(0, 0);
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.deepEqual(baby.of("baby-voice"), ["108"]);
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("an open mouth blocks the second refusal draw after the first one passes", () => {
+  const baby = fullAtTheSpoon([200, 0, 100, 200, 0, 100, 200, 0, 0, 100, 0], [150, 120]);
+  for (let update = 10; update <= 15; update++) baby.tick();
+  assert.equal(baby.room.href, "#chair-sit-0");
+  assert.deepEqual(baby.of("baby-voice"), []);
   assert.deepEqual(baby.words, []);
 });
 

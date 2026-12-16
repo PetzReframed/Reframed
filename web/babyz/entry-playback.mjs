@@ -394,7 +394,7 @@ const PLANS = {
     else if (plan.step === 4) {
       page.playScript(plan.value);
       plan.aimed = false;
-      if (plan.value === 347 && page.layerLeft() < 1) page.requestSound([108, 112, 118, 109][(page.random() >> 2) % 4]);
+      if (plan.value === 347 && page.layerLeft() < 1) page.requestSound(refusalSound(page.random));
       if (sob(plan.value)) plan.sobbed = true;
       plan.sobbing = sob(plan.value);
       plan.value = 358;
@@ -1073,6 +1073,11 @@ const DIAPER_BALLS = [66, 67, 70];
 
 function genericBabySound(random) {
   return [25, 25, 25, 24, 22][(random() >> 2) % 5];
+}
+
+function refusalSound(random) {
+  // The cry plan and state 23 both ask for PickFrom4(6, 21, 1, 8) (0x56a08a, 0x59f7a3).
+  return [108, 112, 118, 109][(random() >> 2) % 4];
 }
 
 function babySound(random) {
@@ -2248,6 +2253,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.spoon = seat.offered.dataset.mouthBall ? seat.offered : null;
     seat.feeder = seat.offered;
     seat.mouthOpen = false;
+    seat.refusing = false;
     seat.inMouth = false;
     seat.speechWait = 0;
     seat.waited = 0;
@@ -2267,6 +2273,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // chew, a full baby only on every 14th update at a 10 percent chance. The page draws no face layer.
     if (!food || seat.chews > 0 || seat.mouthOpen || near > 99) return;
     if (full && (seat.ticks % 14 || (random() >> 2) % 100 >= 10)) return;
+    // The check for action 463 follows the full baby's opening draw (0x59f9b6).
+    if (seat.refusing) return;
     seat.mouthOpen = true;
   }
   function eatingSound() {
@@ -2345,18 +2353,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     // At a completed action: an open mouth with nothing offered ends the state with status 3, LookAtSprite1 draws its
-    // 75 percent chance, and a full baby ends it by the full rule. The page pushes action 433 again: the choice of
-    // action 463 for a full baby tests IsSpriteInFrontOfMyFace (0x58db95), which needs the baby's facing.
+    // 75 percent chance, and a full baby can end it by the full rule.
     if (seat.mouthOpen && !seat.offered) {
       leaveHandFed();
       return;
     }
     random();
-    if (handFedFullChance(fullness(), TRAIT_ZERO, random)) {
+    const level = fullness();
+    if (handFedFullChance(level, TRAIT_ZERO, random)) {
       leaveHandFed();
       return;
     }
-    push("chair-sit-");
+    // With no hated food, the first draw needs fullness over 95. The second needs a shut mouth. Only then does
+    // state 23 rule out the cursor and test the feeder's location against the face (0x59f688-0x59f753).
+    seat.refusing = actions[463] && level > 95 && percentChance(50) && !seat.mouthOpen && percentChance(50) &&
+      seat.feeder && inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(seat.feeder)), turn);
+    if (seat.refusing) {
+      seat.queue.push(metascript(463, (random() >> 2) % actions[463].length));
+      // After pushing the script a baby with no layered frames left requests a sound and resets the eating
+      // voice's wait (0x59f77f-0x59f7cc). The request can play from the following update.
+      if (layerLeft() < 1) {
+        const sound = refusalSound(random);
+        if (pendingVoice.token === -1) {
+          requestSound(sound);
+          seat.eatingSoundAt = baby.ticks;
+        }
+        seat.speechWait = rand2(2, 5, random) * 14;
+      }
+    } else push("chair-sit-");
     pop();
     align();
   }

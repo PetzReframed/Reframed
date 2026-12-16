@@ -12,7 +12,8 @@ import unittest
 from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from tools.babyz.care_fields import BRAINS, POD_FIELDS, fed_copy, read_care_fields
-from tools.babyz.entry_animation import CHAIR_IDLE_GROUPS, chair_frames, metascripts, transition_action, vocal_actions
+from tools.babyz.entry_animation import (CHAIR_IDLE_GROUPS, REFUSAL_GROUPS, chair_frames, metascripts,
+                                         transition_action, vocal_actions)
 from tools.babyz.nursery_inventory import sound_paths
 from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import added_ball
@@ -238,6 +239,42 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x434db4, "mov", "dword ptr [eax + 0x7518], 0x6c"),
                    (0x434de2, "mov", "dword ptr [edx + 0x7518], 0x6d"), (0x434e0b, "call", "dword ptr [edx + 0x5cc]"),
                    (0x434ec8, "mov", "dword ptr [edx + 0x7518], 0x70")])
+
+    def test_a_full_baby_can_refuse_the_feeder_in_front_of_its_face(self):
+        # Fullness over 95, then the end draw, the two 50 percent tests around the open mouth check, the
+        # cursor exception and IsSpriteInFrontOfMyFace. The chair adds 116 to action 347.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x998), 0x58db95)
+        self.same([(0x59f216, "cmp", "dword ptr [ebp - 0x18], 0x5f"), (0x59f21d, "mov", "byte ptr [ebp - 0x1c], al"),
+                   (0x59f645, "call", RAND), (0x59f68d, "mov", "cl, byte ptr [eax + 0x760e]"),
+                   (0x59f697, "mov", "edx, dword ptr [ebp - 0x1c]"), (0x59f6a8, "call", RAND),
+                   (0x59f6bb, "cmp", "edx, 0x32"), (0x59f6d3, "mov", "dl, byte ptr [ecx + 0x760c]"),
+                   (0x59f6e1, "call", RAND), (0x59f6f4, "cmp", "edx, 0x32"),
+                   (0x59f70a, "mov", "edx, dword ptr [ecx + 0x540c]"), (0x59f712, "cmp", "edx, dword ptr [0x7c71a0]"),
+                   (0x59f746, "call", "dword ptr [edx + 0x998]"), (0x59f75c, "and", "eax, 0x74"),
+                   (0x59f75f, "add", "eax, 0x15b"), (0x59f767, "mov", "dword ptr [ecx + 0x5420], eax"),
+                   (0x59f77f, "call", "dword ptr [edx + 0x8e8]")])
+        # An empty layer permits PickFrom4(6, 21, 1, 8) and a fresh wait. The action blocks the opening of
+        # the mouth after the 10 percent chance.
+        self.same([(0x59f78f, "call", "dword ptr [edx + 0xa8]"), (0x59f797, "jg", "0x59f7d2"),
+                   (0x59f79b, "push", "8"), (0x59f79d, "push", "1"), (0x59f79f, "push", "0x15"),
+                   (0x59f7a1, "push", "6"), (0x59f7a3, "call", "0x4f8fdc"),
+                   (0x59f7b4, "call", "dword ptr [edx + 0x5b8]"), (0x59f7ba, "push", "5"),
+                   (0x59f7bc, "push", "2"), (0x59f7be, "call", "0x4f9165"), (0x59f7c6, "imul", "eax, eax, 0xe"),
+                   (0x59f7cc, "mov", "dword ptr [ecx + 0x7614], eax"), (0x59f983, "push", "0xa"),
+                   (0x59f9b6, "cmp", "dword ptr [edx + 0x5420], 0x1cf"), (0x59f9c0, "je", "0x59faaa")])
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        table = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), table)
+        for name in ("CU", "CR", "SH"):
+            sources = [("BABY", master), (name, ScpFile(module.get("SCP", name), table))]
+            scripts = metascripts(sources, (463, 12, 348))
+            self.assertEqual([[op[1] for op in script if op[0] == "playAction2"] for script in scripts["463"]],
+                             [[444], [12, 444, 348], [12, 433, 348, 433]])
+            gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
+            self.assertEqual([(start, end, frames[0][0], frames[-1][0], frames[0][1])
+                              for _, start, end, frames in gestures],
+                             [(42, 42, 2639, 2662, 1 << 24)] * 2 + [(42, 42, 2663, 2678, 1 << 24)] * 2 +
+                             [(42, 42, 2679, 2702, 0)])
 
     def test_hand_feeding_vocal_actions_select_the_childs_recordings(self):
         module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")

@@ -321,6 +321,9 @@ TABLE_CRY_GROUPS = (
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
 # plays from the seated state 42 back to it. 464 is a metascript of action 433, which the page already has.
 SPOON_GROUPS = (("spoon-bite-", 443, 42, 42),)
+# In the chair a full baby can refuse food with metascript 463. Its first two scripts play action 444,
+# which has five scripts including two pairs that share frames (VA 0x59f688-0x59f77f).
+REFUSAL_GROUPS = tuple((f"chair-444-{i}-", 444, 42, 42, i) for i in range(5))
 # The actions the baby plays on its layer while it eats from the spoon: the bite (PushLayeredScript(343),
 # VA 0x5a01e2), each chew (341) and the swallow (342) (BabySprite::HandleVocalization, VA 0x434107-0x434129).
 LAYERED_ACTIONS = (("bite", 343), ("chew", 341), ("swallow", 342))
@@ -953,6 +956,15 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 chair = chair[:-1] + spoon + chair[-1:]
                                 candidate["layeredActions"] = layered
                                 candidate.setdefault("chairVocal", {}).update(vocal_actions(sources, (22, 24, 25, 109)))
+                                if "chairScripts" in candidate:
+                                    gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
+                                    refusal = metascripts(sources, (463, 12, 348))
+                                    sounds_for_refusal = vocal_actions(sources, (108, 112, 118, 109))
+                                    if gestures and refusal and sounds_for_refusal:
+                                        chair = chair[:-1] + gestures + chair[-1:]
+                                        candidate["chairScripts"]["variants"]["444"] = [row[0] for row in gestures]
+                                        candidate["chairScripts"]["actions"].update(refusal)
+                                        candidate["chairVocal"].update(sounds_for_refusal)
                             if chair and candidate.get("stateSixPickup"):
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}

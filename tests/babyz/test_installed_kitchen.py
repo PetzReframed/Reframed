@@ -339,6 +339,9 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertIsNotNone(re.search(r'<g id="spoon-bite-0"[^>]* data-states="42,42" data-suckle-ball="-?\d+,-?\d+"',
                                        html))
         self.assertEqual(len(re.findall(r'<g id="spoon-bite-\d+"', html)), 19)
+        self.assertEqual([len(re.findall(rf'<g id="chair-444-{i}-\d+"', html)) for i in range(5)],
+                         [24, 24, 16, 16, 24])
+        self.assertRegex(html, r'<g id="chair-sit-0"[^>]* data-head-ball="-?\d+,-?\d+"')
         self.assertIn('<g id="layered-chew" data-frames="12"><g data-layer-frame="2" '
                       'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
         self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
