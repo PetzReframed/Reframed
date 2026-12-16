@@ -168,6 +168,25 @@ test('presentation frames sort live point depths and fall back after a pointer o
  fast.api.sort(fast.ballz,fast.frame,0);
  assert.ok(reads>=z.length,'live accessor read for midpoint and every comparison');
 });
+test('a private presentation slice sorts only its captured points, including at an interior offset',()=>{
+ const z=Array.from({length:67},(_,i)=>130-i*2);
+ for(const start of [0,12]){
+  const f=fixture(z),checked=fixture(z),heap=nativeRuntimeMemoryFor(f.frame.field544);
+  const raw=heap.registerStaticStorage(new Uint8Array(z.length*10+32).fill(0xa5));
+  const points=heap.bytes(raw,start,z.length*10);
+  points.set(f.frame.field544);
+  f.frame=createNativeBallFrameStorage(heap.registerStaticStorage(new Uint8Array(0x550)));
+  f.frame.field12c=100;f.frame.field544=points;
+  const {actual,reads}=countedSort(f,0);
+  assert.deepEqual(actual,result(checked,()=>checked.api.sort(checked.ballz,checked.frame,0)));
+  assert.equal(reads,z.length);
+  // The spare bytes contain another depth, but the draw never supplied that point.
+  for(const g of [f,checked])g.ballz.field9a20[z.length-1]=z.length;
+  const bad=countedSort(f,0).actual;
+  assert.match(bad.error,/RangeError/);
+  assert.deepEqual(bad,result(checked,()=>checked.api.sort(checked.ballz,checked.frame,0)));
+ }
+});
 function countedSort(f,tolerance){
  const points=f.frame.field544,read=DataView.prototype.getInt16;
  let reads=0,actual;

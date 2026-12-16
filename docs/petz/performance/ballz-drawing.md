@@ -682,6 +682,42 @@ Median time outside publication was 40.3 and 40.7 ms with ten pets.
 Both runs fell short of 20 TPS. The alternating measurement isolates
 the effect of the comparison change better than the whole-game figures.
 
+### Sorting captured points in the drawing worker
+
+The replica stores a pet's points in part of a larger allocation. The
+[draw order](../../../web/petz/native-ballz-draw-order.js) reads depth
+directly from the exact view when it is fixed, private and disjoint from
+the write buffers. [Tests](../../../tests/petz/native-ballz-draw-order.test.mjs)
+cover offsets and an invalid point that would fit the backing allocation
+but falls outside the captured view.
+
+Across 48 generated poses with 79 or 97 balls, order, shading and retained
+depths agreed. In alternating runs, time per sort fell from 1.52 to 0.029 ms
+and from 1.46 to 0.028 ms. In separate browser CPU profiles of one drawing
+worker, draw ordering accounted for 247 of 1,788 non-idle samples before
+the change and 21 of 1,893 after it. All 1,217 accepted draws in a ten-pet
+comparison matched ordinary rendering, including each pet's first draw.
+
+With timing probes, median capture, dispatch, validation and composition
+took 2.08, 0.64, 4.44 and 0.78 ms per update. Their combined median was
+8.02 ms and p95 was 13.80 ms. Worker start delay was 0.25 ms at the
+median and 7.93 ms at p95. Worker execution was 6.17 and 10.90 ms.
+
+Two runs without probes used the same household, 110 settling updates,
+240 requested updates and the process limits above. The jobs peaked at
+2,077 and 2,196 MiB. Neither reported a skipped presentation.
+
+| Pets | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | FPS | Native heap / browser MiB | Machine CPU (%) |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 19.74 | 37.8 / 57.4 | 31 / 245 | 245 / 244 | 19.82 | 61.0 / 1,371 | 84 / 99 |
+| 10 | 6.84 | 130.6 / 210.9 | 243 / 243 | 242 / 242 | 6.84 | 75.7 / 1,775 | 63 / 81 |
+| 2 | 20.00 | 30.4 / 53.6 | 18 / 244 | 244 / 244 | 20.00 | 61.0 / 1,324 | 73 / 23 |
+| 10 | 12.65 | 71.6 / 110.6 | 242 / 243 | 241 / 242 | 12.55 | 76.0 / 1,946 | 35 / 73 |
+
+Machine load varied widely. The ten-pet median outside publication alone
+was 98.9 and 55.5 ms. These runs establish neither a whole-game gain
+from sorting nor sustained 20 TPS with ten pets.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
