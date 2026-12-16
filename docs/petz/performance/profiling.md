@@ -2929,6 +2929,35 @@ attribute the change in room speed to reference access alone.
 | B | 2 | 20.02 | 18.9 / 24.6 | 1 / 420 | 20.02 | 420 / 420 | 60.7 / 1364 | 2146 | 28 / 33 |
 | B | 10 | 17.86 | 48.1 / 72.1 | 181 / 425 | 17.86 | 423 / 424 | 75.7 / 1916 | 2146 | 49 / 28 |
 
+#### Social awareness and slow updates
+
+In a separate instrumented ten-pet run, the fastest and slowest
+quarters of simulation updates averaged 29.41 and 52.16 ms outside
+painting. Painting averaged 15.09 and 15.19 ms. The comparison omits
+updates over 180 ms. It includes the cost of instrumentation. Goal
+selection, footsteps and scene queries were more frequent on slow
+updates. A separate allocation sample estimated 189 MB of JavaScript
+allocation across 56 updates, including objects already collected.
+
+A [social scan](../../../web/petz/native-pet-social-awareness.js) may
+read the same candidate after several callbacks. When another projection
+already published the row, the scan used to redefine all four pointer
+accessors every time. The private vector views now keep each descriptor
+and reinstall it only when necessary on a byte array or heap record.
+Foreign wrappers keep the original property definitions. The
+[regression check](../../../tests/petz/native-pet-social-awareness.test.mjs)
+replaces a field, deletes another and installs a pointer hook while a
+hover target is linked. After the scan only the pet's hover link remains.
+
+For 80 scans with ten candidates, the median batch changed from 51.10
+to 43.50 ms, then 47.68 to 34.70 ms in reverse order. For two candidates
+the medians were 13.54 versus 12.21 and 13.45 versus 12.23 ms. Scans
+without a candidate query took about 3.4 ms per batch either way.
+The fixture used generated actors, a fresh vector per scan, six warmup
+batches and 14 measured batches per implementation. Each batch checked
+event counts, reference rings, heap allocations and the native stack.
+The timings isolate candidate handling and do not cover a full update.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed

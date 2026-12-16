@@ -6,7 +6,7 @@ import {createNativePetEventInsertion} from './native-pet-event-insertion.js';
 import {createNativePetCaseOpen} from './native-pet-case-open.js';
 import {createNativePetSocialObjects} from './native-pet-social-objects.js';
 import {createNativeSocialCandidateQuery} from './native-social-candidate-query.js';
-import { nativeRuntimeMemoryFor, readNativeRuntimePointerWord } from '../shared/native-runtime-memory.js';
+import { NativeRuntimeView, nativeRuntimeMemoryFor, readNativeRuntimePointerWord } from '../shared/native-runtime-memory.js';
 import { createNativeHeapRecordViews } from './native-actor-storage.js';
 import { isNativeBreedVtable } from './native-breed-startup-values.js';
 import { createNativePetStateVirtuals } from './native-pet-state-virtuals.js';
@@ -26,6 +26,7 @@ const fail = name => { throw new Error(`Native pet social awareness requires ${n
 const nil = value => value === null || value === 0;
 const low = value => (Number(value) & 255) !== 0;
 const key = offset => `field${offset.toString(16)}`;
+const linkNames = ['field0', 'field4', 'field8', 'fieldc'];
 const known = table => isNativeBreedVtable(table) || [0x5b7e28, 0x5b88c0, 0x5b92d8].includes(table?.address);
 const liveFrameRect = Symbol('read live frame rectangle');
 const copyFrameRect = Symbol('copy live frame rectangle');
@@ -82,10 +83,24 @@ export function createNativePetSocialAwareness(world) {
     const reference = heap.resolvePointer(heap.token(projected));
     // field0 publication can canonicalize the raw allocation before row zero.
     // Intrusive neighbours must observe these same live pointer words.
-    if (reference !== projected) for (const offset of [0, 4, 8, 12])
-      Object.defineProperty(reference, key(offset), { configurable: true, enumerable: true,
-        get: () => heap.readPointer(raw, i * 16 + offset),
-        set: value => heap.writePointer(raw, i * 16 + offset, value) });
+    if (reference !== projected) {
+      // A callback may replace any accessor. Recheck both halves on a live
+      // allocation or record, and keep defining foreign wrappers unconditionally.
+      const direct = ArrayBuffer.isView(reference) || (reference && typeof reference === 'object' && NativeRuntimeView.owner(reference));
+      const fields = direct ? (viewsCache.get(raw).linkAccess ??= []) : null;
+      for (let offset = 0; offset < 16; offset += 4) {
+        const slot = i * 4 + (offset >> 2), name = linkNames[offset >> 2], saved = fields?.[slot];
+        if (saved) {
+          const d = Object.getOwnPropertyDescriptor(reference, name);
+          if (d?.configurable && d.enumerable && d.get === saved.get && d.set === saved.set) continue;
+        }
+        const access = saved ?? { configurable: true, enumerable: true,
+          get: () => heap.readPointer(raw, i * 16 + offset),
+          set: value => heap.writePointer(raw, i * 16 + offset, value) };
+        Object.defineProperty(reference, name, access);
+        if (fields) fields[slot] = access;
+      }
+    }
     return reference;
   }
   const refValue = (v, i) => refAt(v.field0, i).fieldc;

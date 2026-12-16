@@ -263,6 +263,47 @@ test('unknown social consumer preserves reached writes on host errors, native er
 test('fifth-tick hover reads the actual global reference fieldc when scalar alias is absent',()=>{const f=fixture();f.pet.execution.field3e1c=5;const allocation=f.heap.registerStaticStorage(new Uint8Array(16)),views=createNativeHeapRecordViews(f.heap,allocation);for(const o of [0,4,8,12])views.pointers.add(o);f.world.global66a088=constructNativeSpriteReference(views.record(0,16));let queried=0;f.world.enumerateNativeSocialCandidates=()=>{queried++;return 0;};f.api.handleSocialAwareness(f.pet);assert.equal(queried,1);assert.equal(f.world.global66a088.fieldc,null);assert.equal(f.heap.stackDiagnostics().frames,0);});
 
 
+test('repeated candidate reads repair changed fields and follow replacement pointer hooks', () => {
+  const f = fixture(), head = {};
+  head.field4 = head.field8 = head;
+  const target = f.other;
+  target.field130 = {field4: 0};
+  f.world.global66a094 = target;
+  f.world.global66a338 = null;
+  f.world.resolveReferenceLinkHead = () => head;
+  f.pet.execution.field3e1c = 5;
+  let reads = 0, notified = 0;
+  f.world.enumerateNativeSocialCandidates = () => {
+    const row = head.field4, read = f.heap.readPointer;
+    assert.equal(row.fieldc, target);
+    Object.defineProperty(row, 'fieldc', {configurable: true, get: () => null});
+    delete row.field8;
+    f.heap.readPointer = (raw, offset) => {
+      if (raw === row && offset === 12) reads++;
+      return read(raw, offset);
+    };
+    return 0;
+  };
+  f.world.invokeNativePetSocialVirtual = (owner, table, slot, ...args) => {
+    if (slot === 0x10 || slot === 0x35c || slot === 0x270) return 0;
+    if (slot === 0x318) { args[0].field0 = 14; args[0].field4 = 21; return; }
+    assert.equal(slot, 0x790);
+    assert.equal(args[1], target);
+    assert.equal(head.field4.field8, head);
+    notified++;
+  };
+  f.api.handleSocialAwareness(f.pet);
+  assert.equal(notified, 1);
+  assert.ok(reads > 1);
+  const hover = f.pet.execution.field48b0;
+  assert.equal(hover.fieldc, target);
+  assert.equal(head.field4, hover);
+  assert.equal(head.field8, hover);
+  assert.equal(hover.field4, head);
+  assert.equal(hover.field8, head);
+  assert.equal(f.heap.stackDiagnostics().frames, 0);
+});
+
 test('hover candidate row zero keeps canonical byte-backed links through temporary retirement and native unwind', () => {
   const f = fixture(), head = { field4: null, field8: null };
   head.field4 = head; head.field8 = head;
