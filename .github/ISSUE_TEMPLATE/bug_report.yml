@@ -1,0 +1,58 @@
+name: Bug report
+description: Report a crash, a visual problem or something that went wrong in a game.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report is public. Leave out saves, backups, raw logs and personal information.
+        [Report security problems privately](https://github.com/PetzReframed/Reframed/security/advisories/new).
+  - type: dropdown
+    id: game
+    attributes:
+      label: Which game?
+      options:
+        - Petz Reframed
+        - Oddballz Reframed
+        - Babyz Reframed
+        - Game chooser or shared feature
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where did it happen?
+      options:
+        - Browser on a computer
+        - Browser on a phone or tablet
+        - Windows desktop app
+        - macOS desktop app
+        - Linux desktop app
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and device
+      description: Include the game build, operating system and browser if you know them.
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened?
+      description: If the game crashed, include the error code if available. Crop personal details out of screenshots.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: What did you do just before the problem? For Petz, include the room and room set. Mention any custom files or mods you were using.
+      placeholder: |
+        1. Open the Petz 4 Family Room.
+        2. Place a clock on the wall.
+        3. Switch to the Petz 5 rooms.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
