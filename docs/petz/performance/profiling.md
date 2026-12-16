@@ -3023,6 +3023,21 @@ through completion minus worker time was 0.47 ms at the median and
 8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
 50 ms. The parallel path remains experimental.
 
+## Footprint blend fields
+
+A footprint normally uses its filmstrip without reading the script's
+100 blend fields. The built-in footprint constructor now creates those
+array accessors on first use. The words remain in their original storage.
+Custom constructors still get the eager array. The
+[footprint checks](../../../tests/petz/native-footprint-captured-values.test.mjs)
+cover all the aliases, replacement before reading and access after release.
+
+Two opposite-order comparisons in fresh Node processes measured 12
+batches of 48 constructors after four warm-up batches. Thread CPU time
+fell from 579 to 516 ms and from 562 to 516 ms. Median elapsed time per
+batch fell from 44.95 to 40.00 ms in one comparison and stayed at
+43.06 ms in the other. This measures construction alone.
+
 ## Where a busy update's time goes
 
 Worker profiles of the production page with ten pets in the Family Room and with four pets in forced Back Yard rain

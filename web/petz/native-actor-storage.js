@@ -817,7 +817,7 @@ export function nativeInteriorActorOffset(actor) {
 }
 export function createNativeActorStorage(memory, allocation, kind = "alpo") {
   if (views.has(allocation)) return views.get(allocation);
-  const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 };
+  const lengths = { sprite: 0x1d8, script: 0x343c, alpo: 0x3c6c, footprint: 0x3c6c, utility: 0x3c6c, door: 0x3ca4, pet: 0x4be4 };
   if (!(kind in lengths)) fail("known actor layout");
   const { record, embed, backing, pointers } = createNativeHeapRecordViews(memory, allocation);
   // Pointer classification is layout metadata, independent of constructor
@@ -877,8 +877,22 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
       alias(execution, key(offset), actor.stackReset, name);
     }
     actor.stackReset.requestedFudgers = memory.pointerWords(backing, 0x2c48, 59);
-    actor.stackReset.capturedValues = new Array(100);
-    for (let i = 0; i < 100; i++) alias(actor.stackReset.capturedValues, i, execution, key(0x2df8 + i * 4));
+    function capturedValues() {
+      const values = new Array(100);
+      for (let i = 0; i < 100; i++) alias(values, i, execution, key(0x2df8 + i * 4));
+      return values;
+    }
+    // A footprint plays a filmstrip. Its 100 script blend aliases are
+    // normally unused. A first read or replacement installs the usual array
+    // or assigned value, leaving the original execution bytes untouched.
+    if (kind === "footprint") {
+      const reset = actor.stackReset;
+      Object.defineProperty(reset, "capturedValues", {
+        configurable: true, enumerable: true,
+        get() { const values = capturedValues(); embed(reset, "capturedValues", values); return values; },
+        set(value) { embed(this, "capturedValues", value); },
+      });
+    } else actor.stackReset.capturedValues = capturedValues();
     actor.stackReset.stackSlots = memory.pointerWords(backing, 0x3400, 6);
     actor.stackReset.secondaryStacks = memory.pointerWords(backing, 0x341c, 5);
     for (const [name, base, count] of [["stackSlots", 0x3400, 6], ["secondaryStacks", 0x341c, 5]]) {

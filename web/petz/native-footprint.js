@@ -34,7 +34,9 @@ export function createNativeFootprint(world,updateScenePhase){
  const use=(n,f,...args)=>world[n]===undefined?f(...args):call(n,...args);
  function construct(raw,flag){
   const heap=nativeRuntimeMemoryFor(raw);if(!heap)fail('shared actor allocation');
-  const actor=raw.execution?raw:createNativeActorStorage(heap,raw,'alpo'),s=actor.execution,t=NATIVE_FOOTPRINT_TABLES;let head;
+  const actor=raw.execution?raw:createNativeActorStorage(heap,raw,
+   flag===1&& !('constructNativeFootprintAlpo' in world)&& !('constructNativeScriptSprite' in world)&& !('constructNativeSprite' in world)?'footprint':'alpo');
+  const s=actor.execution,t=NATIVE_FOOTPRINT_TABLES;let head;
   if(flag!==0){s.field130=t.vb;s.field3434=t.hostVb;head=s.field3c60;head.field8=head;head.field4=head;head.field0=NATIVE_ALPO_CONSTRUCTION_VTABLES.linkHead;}
   try{use('constructNativeFootprintAlpo',a=>createNativeAlpoConstruction(a,world).construct(0),actor);}
   catch(e){if(Number.isInteger(e?.nativeCode)&&head)createNativeReferenceHeadDestruction(world).destroy(head);throw e;}
