@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+
+const make=()=>createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+test('snapshot probes neither issue pointer numbers nor retain freed allocations',()=>{
+ const memory=make(),other=make(),host=memory.hostServices;
+ const raw=host.allocateNativePetConstruction(128),untouched=host.allocateNativePetConstruction(16);
+ assert.deepEqual(memory.heldPointerTokens(raw,8,16),[]);
+ const a=memory.token(memory.bytes(raw,24,4));
+ memory.token(memory.bytes(raw,25,4));
+ const b=memory.token(memory.bytes(raw,8,4));
+ assert.equal(a,0x80000000);
+ const read=()=>memory.heldPointerTokens(raw,8,16);
+ assert.deepEqual(read(),[a,b]);
+ assert.deepEqual(other.heldPointerTokens(raw,8,16),[]);
+ assert.deepEqual(memory.heldPointerTokens(untouched,8,16),[]);
+ assert.equal(memory.token(untouched),b+1);
+ host.freeNativePetConstruction(raw);
+ assert.deepEqual(read(),[]);
+});
+
+test('a snapshot follows a reallocated handle without changing locks or the last error',()=>{
+ const memory=make(),host=memory.hostServices;
+ const movable=host.globalAlloc(2,16),fixed=host.globalAlloc(0,16);
+ const first=host.globalLock(movable);
+ host.globalLock({});
+ const last=host.getLastError();
+ assert.equal(last,6);
+ assert.equal(memory.peekMovableBlock(movable),first);
+ assert.equal(memory.peekMovableBlock(movable,true),null);
+ assert.equal(memory.peekMovableBlock(fixed),null);
+ assert.equal(memory.diagnostics().globalLocks,1);
+ assert.equal(host.getLastError(),last);
+ host.globalUnlock(movable);
+ assert.equal(memory.peekMovableBlock(movable,true),first);
+ assert.equal(host.globalReAlloc(movable,32,2),movable);
+ const next=memory.peekMovableBlock(movable,true);
+ assert.notEqual(next,first);
+ assert.equal(next.length,32);
+ assert.equal(memory.diagnostics().globalLocks,0);
+ host.globalFree(movable);
+ assert.equal(memory.peekMovableBlock(movable),null);
+ assert.equal(host.getLastError(),0);
+});

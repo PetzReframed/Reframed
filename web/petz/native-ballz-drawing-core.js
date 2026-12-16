@@ -108,6 +108,10 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
   if(bounds.field0>=bounds.field8||bounds.field4>=bounds.fieldc){memory.releaseStackStorage(stack);return;}
   world.nativePetNameTags?.head(actor,ballz,frame,bounds,destination); // port addition, presentation-only, read-only: Draw name tags on petz (browser-pet-name-tags.js)
   world.nativeBallzPoseFrames?.observe(actor,ballz,frame,bounds,state,destination); // presentation-only, read-only
+  if(world.nativeBallzDraws?.draw(actor,ballz,frame,bounds,state,destination,pen)){
+   memory.releaseStackStorage(stack);
+   return;
+  }
   let temporary=null,effect=false,headStarted=false,headCount=0;
   if(b(state,0xe8)){
    tempRect??=views.record(0x84,16,undefined,base);
@@ -171,7 +175,7 @@ export function createNativeBallzDrawing(world,beforeStacked,isNativeFrameActorT
   if(!nil(temporary))invoke(actor,temporary,0,1);
   memory.releaseStackStorage(stack);
   }catch(error){if(Number.isInteger(error?.nativeCode))memory.releaseStackStorage(stack);throw error;}
-  finally{world.nativeBallzPoseFrames?.drawn(actor);}
+  finally{world.nativeBallzDraws?.drawn(actor);world.nativeBallzPoseFrames?.drawn(actor);}
  }
  return {draw,restoreClip,hostServices:{drawNativeBallz459140:draw}};
 }

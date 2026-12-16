@@ -259,6 +259,7 @@ export function createNativeFrameUpdate(actor, world) {
     const snapshot = state.field32ec;
     if (snapshot === null || (typeof snapshot !== "object" && integer(snapshot, "field32ec") === 0)) {
       call("constrainFrameUpdateRect", context);
+    if (!(status & 1)) world.nativeBallzDraws?.ahead(actor, context.drawRect);
       call("contactFrameUpdate", read(state.field3068, "field3068"));
     }
     call("publishFrameUpdateRect", context);

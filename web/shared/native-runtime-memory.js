@@ -601,6 +601,7 @@ export function nativeIntKeyTable() {
       }
       values[at] = undefined; size--; return true;
     },
+    get size() { return size; },
     values() { return values.filter(value => value !== undefined); },
   };
 }
@@ -660,7 +661,7 @@ function pointerTokenStore() {
 // Port additions for the pose drawing replica (browser-ballz-pose-replica.js), which copies allocations of the
 // game's heap with their pointer words: firstToken numbers this heap's own references away from the copied ones,
 // and unresolvedPointer(word) answers for a word this heap holds no reference for. The game's heap passes neither.
-export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 }, firstToken = 0x80000000, unresolvedPointer } = {}) {
+export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 0 }, firstToken = 0x80000000, unresolvedPointer, drawGuard } = {}) {
   if (typeof allocateBytes !== 'function') fail('allocateBytes storage provider');
   // Diagnostics totals, kept as allocations register and release instead of
   // summed over a Set of live records (each Set entry gave a record an
@@ -707,6 +708,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     return record;
   }
   function register(raw, kind) {
+    if (drawGuard && kind !== 'stack') drawGuard.storage();
     if (!(raw instanceof Uint8Array)) fail('actual byte storage');
     if (registered.has(raw)) fail('distinct allocation identity, without overlapping live storage');
     const buffer = typedBuffer.call(raw), known = BufferAllocations.get(buffer);
@@ -746,6 +748,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     release(record);
   }
   function release(record) {
+    if (drawGuard && record.kind !== 'stack') drawGuard.storage();
     // Only live heap, global and stack allocations are released.
     totals.locks -= record.locks;
     if (variable.size === 0 || !variable.delete(record)) {
@@ -895,6 +898,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     } else {
       while ((references.has(tokenKey(nextToken)) || releasedTokens.has(nextToken)) && nextToken <= 0xffffffff) nextToken++;
       if (nextToken > 0xffffffff) fail('available DWORD pointer token');
+      drawGuard?.token(allocation?.kind, allocation?.raw, pointerOffset);
       result = nextToken++;
     }
     tokens.set(value, result);
@@ -1105,7 +1109,24 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     return { heapAllocations, globalAllocations, globalLocks, allocatedBytes };
   }
-  memory = { hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
+  function peekMovableBlock(handle, requireUnlocked = false) {
+    const record = handles.get(handle);
+    return record?.movable && !record.freed && (!requireUnlocked || !record.locks) ? record.raw : null;
+  }
+  function heldPointerTokens(raw, start, stride) {
+    const record = registered.get(raw);
+    if (!record || record.freed || record.memory !== memory) return [];
+    const tokens = [];
+    for (const [offset, token] of record.pointerTokens ?? []) {
+      if (offset >= start && (offset - start) % stride === 0) tokens.push(token);
+    }
+    return tokens;
+  }
+
+  function hasTemporarySlots(raw) {
+    return Boolean(registered.get(raw)?.temporarySlots?.size);
+  }
+  memory = { peekMovableBlock, heldPointerTokens, hasTemporarySlots, hostServices, owner, bytes, createByteAccess, bindView, registerStaticStorage, pointerWords, pointerWordCount, readPointer, writePointer, token, scratchTokens, resolvePointer, diagnostics,
     registerStackStorage, releaseStackStorage,
     stackDiagnostics: () => {
       let frames = totals.frames, bytes = totals.frameBytes;

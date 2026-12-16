@@ -646,6 +646,11 @@ tests/petz/browser-frame-producer.test.mjs
 tests/petz/browser-frame-producer-local-plan.test.mjs
 tests/petz/browser-frame-producer-pose-terminal.test.mjs
 tests/petz/browser-ballz-pose-source-ownership.test.mjs
+tests/petz/browser-ballz-draw-source.test.mjs
+tests/petz/browser-ballz-draw-worker.test.mjs
+tests/petz/browser-ballz-draw-result.test.mjs
+tests/petz/native-runtime-memory-snapshot.test.mjs
+tests/petz/browser-ballz-draws.test.mjs
 tests/petz/browser-ballz-pose-observed.test.mjs
 tests/petz/browser-ballz-pose-underlay.test.mjs
 tests/petz/browser-touch-long-press.test.mjs
@@ -768,6 +773,7 @@ tests/petz/native-tree-host-persistence.test.mjs
 tests/petz/native-tree-host-migration.test.mjs
 tests/petz/native-case-skin-frames.test.mjs
 tests/petz/native-filmstrip-frames.test.mjs
+tests/petz/native-filmstrip-stack.test.mjs
 tests/petz/browser-worker-host-imports.test.mjs
 tests/petz/native-about-dialogs.test.mjs
 tests/petz/native-paint-brush.test.mjs

@@ -287,6 +287,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     yield* virtualTask("updatePetGlobalState", machine => createNativePetState(actor, world).updateGlobalStateTask(machine),
       record(state().field3d48, "global state machine"));
     yield* virtualTask("updatePetState", () => createNativePetState(actor, world).updateStateTask());
+    world.nativeBallzDraws?.ahead(actor);
     virtual('handleCaseZSort', () => createNativePetCaseZSort(world).handleCaseZSort(actor));
     const sliders = state().field3d4c;
     if (sliders !== null) call("updatePetSliders", record(sliders, "slider window"));
@@ -305,7 +306,7 @@ export function createNativePetUpdate(actor, world, updateScenePhase) {
     }
     state().flag490c = 0;
   }
-  function* runUpdateTask(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetUpdateStackBytes',348);try{yield* runUpdateBodyTask(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();}
+  function* runUpdateTask(){const frame=createNativePetNoticeFrame(actor,world,'getNativePetUpdateStackBytes',348);try{yield* runUpdateBodyTask(frame);}catch(error){if(Number.isInteger(error?.nativeCode))frame?.release();throw error;}frame?.release();world.nativeBallzDraws?.ahead(actor);}
   const runUpdate=(...args)=>runNativeSynchronousTask(runUpdateTask(...args)),runAlpoUpdate=(...args)=>runNativeSynchronousTask(runAlpoUpdateTask(...args));
   return { runUpdate, runAlpoUpdate, runUpdateTask, runAlpoUpdateTask };
 }

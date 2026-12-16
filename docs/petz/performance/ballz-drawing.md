@@ -522,6 +522,64 @@ draws an update with the room's mouse), all 600 draws leave the same destination
 at this load cannot resolve a saving of a few percent of a draw. The checks are in
 [pen rotations and literal runs checks](../testing/performance-update-passes.md#update-cost-pen-rotations-and-literal-runs-checks).
 
+## Parallel draws in crowded rooms
+
+The [scheduler](../../../web/petz/browser-ballz-draws.js) can start two
+drawing workers in the browser worker runtime when eight or more pets
+were drawn in the previous update. It needs shared memory and at least
+four reported logical processors. The game still updates each pet in
+order. After a pet poses, the scheduler sends a private copy ahead of
+frame publication. The game never waits for it.
+
+The first draw runs locally. That draw can assign pointer numbers to
+paint angles and texture blocks. The [source](../../../web/petz/browser-ballz-pose-source.js)
+records those identities after the draw and tracks the blocks that the
+renderer locks. The [worker](../../../web/petz/browser-ballz-draw-worker.js)
+keeps a replica per pet. A new pointer, a random call, a read of a missing
+record or a pixel outside the captured area rejects that result. The
+replica clears and checks its private bitmap between draws.
+
+At the normal draw position the game compares the current pose, heap
+bytes, tables, texture blocks and destination with the captured inputs.
+A late or invalid result, a transparent outer palette or a draw needing
+the in-between pose recorder leaves the draw on the game thread. The
+[result reader](../../../web/petz/browser-ballz-draw-result.js) checks
+the mask and changes before committing any of them. It applies only
+opaque pixels, replays the pen token and replaces the initialized
+scanlines, including rows equal to the worker's earlier input. Other
+sprites may have used those rows in the meantime.
+
+In an isolated Family Room comparison with ten generated pets, 1,035
+accepted draws matched the ordinary draw, including the first accepted
+draw of every pet. Checks covered the bitmap, recorded bytes, scanlines,
+pointer activity, last error and random calls. A separate timing run had
+median costs per update of 1.95 ms for capture, 0.58 ms for dispatch,
+6.37 ms for validation and 0.67 ms for composition. The median combined
+cost was 9.55 ms and p95 was 14.01 ms. Per completed job, the median
+delay to starting work was 0.99 ms and drawing took 6.74 ms. These
+overlap the simulation.
+
+The same household ran in Edge at 20 requested presentation FPS with
+a 25% CPU limit, a 2,560 MiB process group limit, serial room loading
+on demand and no background asset transfers. The page cache and packet
+cache were off. The two runs with workers straddle additional checks
+for nested transparency and out-of-range points. Machine CPU samples
+are taken before and after each measurement. Browser memory includes
+all browser processes.
+
+| Pets | Drawing | TPS | Median / p95 update (ms) | Over 50 ms | Presented / published | Browser MiB | Machine CPU (%) |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | Local | 20.02 | 24.2 / 39.4 | 1 / 120 | 119 / 120 | 1,378 | 20 / 5 |
+| 2 | Below threshold | 20.05 | 21.7 / 35.8 | 3 / 164 | 150 / 150 | 1,446 | 24 / 24 |
+| 2 | Below threshold | 20.11 | 22.5 / 33.4 | 0 / 167 | 168 / 167 | 1,316 | 19 / 35 |
+| 10 | Local | 9.52 | 99.4 / 139.3 | 117 / 117 | 115 / 116 | 1,568 | 54 / 47 |
+| 10 | Two workers | 13.62 | 66.5 / 103.5 | 159 / 165 | 164 / 164 | 1,866 | 90 / 37 |
+| 10 | Two workers | 11.26 | 81.4 / 124.2 | 167 / 167 | 166 / 166 | 1,928 | 39 / 48 |
+
+A frame can cross a measurement boundary. No run reported a skipped
+presentation. The helper trades memory for drawing time. Ten pets still
+exceeded the 50 ms budget on most updates.
+
 ## Why a pig family gets no in-between poses
 
 For poses drawn on the game's thread, the frame producer (`web/petz/browser-frame-producer.js`, `plan`) turns pose capture on only
