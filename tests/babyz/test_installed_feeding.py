@@ -203,6 +203,57 @@ class InstalledFeedingTests(unittest.TestCase):
                    (0x63e241, "push", "0xc"), (0x63e24b, "call", "dword ptr [edx + 0x23c]"),
                    (0x69dcae, "cmp", "edx, dword ptr [ecx + 0x455c]"), (0x69dcbf, "add", "ecx, 1")])
 
+    def test_hand_feeding_counts_shut_empty_updates_and_requests_a_sound(self):
+        self.same([(0x5880d4, "call", "dword ptr [edx + 0x59c]"), (0x5881cd, "add", "ecx, 0xa60"),
+                   (0x5881df, "call", "dword ptr [edx + 0x10]")])
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x640, 0x644, 0x648, 0x3d4, 0x9d4, 0x5b8)],
+                         [0x59f906, 0x59fab0, 0x59ff67, 0x43563b, 0x590a30, 0x434d05])
+        self.same([(0x59e9cf, "call", "dword ptr [edx + 0x9d4]"), (0x59e9d8, "mov", "byte ptr [ecx + 0x760e], al"),
+                   (0x59e9eb, "mov", "dword ptr [eax + 0x7614], 0"),
+                   (0x59f2a4, "call", "dword ptr [eax + 0x644]"),
+                   (0x59fad9, "mov", "cl, byte ptr [eax + 0x760c]"), (0x59fae1, "jne", "0x59ff57"),
+                   (0x59faec, "mov", "al, byte ptr [edx + 0x760d]"), (0x59faf4, "jne", "0x59ff57"),
+                   (0x59fb03, "sub", "edx, 1"), (0x59fb09, "mov", "dword ptr [eax + 0x7614], edx"),
+                   (0x59fb19, "jg", "0x59ff57"), (0x59fc81, "call", "dword ptr [edx + 0x3d4]"),
+                   (0x59fc8e, "jne", "0x59feb0"), (0x59febb, "cmp", "eax, dword ptr [0x7c71a0]"),
+                   (0x59fecc, "je", "0x59ff20"), (0x59fed3, "mov", "al, byte ptr [edx + 0x760e]"),
+                   (0x59fedb, "je", "0x59fef5"), (0x59ff18, "call", "dword ptr [eax + 0x5b8]"),
+                   (0x59ff39, "call", "dword ptr [edx + 0x5b8]"), (0x59ff4b, "imul", "eax, eax, 0xe"),
+                   (0x59ff51, "mov", "dword ptr [ecx + 0x7614], eax")])
+        # The last arguments pushed before each PickFrom or rand2, in call order.
+        for call, helper, choices in [(0x59fee5, 0x4f8fdc, (6, 21, 1, 8)), (0x59fef9, 0x4f8f5f, (4, 8)),
+                                      (0x59ff28, 0x4f8f9a, (4, 10, 10)), (0x59ff43, 0x4f9165, (2, 5)),
+                                      (0x43585d, 0x4f9033, (22, 22, 22, 22, 25)),
+                                      (0x435840, 0x4f9033, (25, 25, 25, 24, 22))]:
+            self.same([(call, "call", hex(helper))] +
+                      [(call - 2 * i, "push", str(value) if value < 10 else hex(value))
+                       for i, value in enumerate(choices, 1)])
+        kinds = (1, 4, 6, 8, 10, 21)
+        self.assertEqual([self.slot(0x434ee4, (kind - 1) * 4) for kind in kinds],
+                         [0x434d4d, 0x434d83, 0x434db1, 0x434ddf, 0x434e03, 0x434ec5])
+        self.assertEqual([self.slot(BABY_VTABLE, at) for at in (0x5d0, 0x5cc)], [0x43584c, 0x43582f])
+        self.same([(0x434d17, "call", "0x5993e8"), (0x434d25, "jmp", "0x434ede"),
+                   (0x434d50, "mov", "dword ptr [eax + 0x7518], 0x76"), (0x434d8b, "call", "dword ptr [edx + 0x5d0]"),
+                   (0x434db4, "mov", "dword ptr [eax + 0x7518], 0x6c"),
+                   (0x434de2, "mov", "dword ptr [edx + 0x7518], 0x6d"), (0x434e0b, "call", "dword ptr [edx + 0x5cc]"),
+                   (0x434ec8, "mov", "dword ptr [edx + 0x7518], 0x70")])
+
+    def test_hand_feeding_vocal_actions_select_the_childs_recordings(self):
+        module = PeFile(Path(GAME_DIR) / "Resource/BabyzRez.dll")
+        table = command_table(self.exe.data)
+        master = ScpFile(module.get("SCP", "BABY"), table)
+        for name in ("CU", "CR", "SH"):
+            child = ScpFile(module.get("SCP", name), table)
+            listing = next(r for r in module.resources if (r.kind, r.name) == ("TXT", name + "SND"))
+            paths = sound_paths(module, listing)[1]
+            groups = {22: {"curious"}, 24: {"giggle"}, 25: {"idle"}, 108: {"disgust"}, 109: {"grunt"},
+                      112: {"whimper", "whine"} if name == "SH" else {"whimper"}, 118: {"annoyed"}}
+            vocal = vocal_actions([("BABY", master), (name, child)], groups)
+            for action, terms in groups.items():
+                slots = {slot for _, sounds in vocal[str(action)] for _, choices in sounds for slot in choices}
+                self.assertEqual({paths[slot].split("_")[-1].rstrip().split(".")[0].rstrip("0123456789")
+                                  for slot in slots}, terms, (name, action))
+
     def test_hunger_goal_priority_follows_fullness(self):
         self.same([(0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63"), (0x545011, "cmp", "dword ptr [ebp - 0x44], 0xa"),
                    (0x545017, "cmp", "dword ptr [ebp - 0x40], 0xa"), (0x545020, "mov", "dword ptr [ecx], 0x63"),

@@ -1071,11 +1071,15 @@ export function petRegion(ball) {
 // and ForceADiaperOnIfNeeded colours the same three (VA 0x5975d7, babyz/clothing.md#the-clothing-modules).
 const DIAPER_BALLS = [66, 67, 70];
 
+function genericBabySound(random) {
+  return [25, 25, 25, 24, 22][(random() >> 2) % 5];
+}
+
 function babySound(random) {
   // GetABabyVocalization(token, 0, -1, 0, 0) (0x434849) at development stage 0 of skill 1, a fresh baby's, takes
   // GetAGenericBabySound, PickFrom5(25, 25, 25, 24, 22) (0x43582f, 0x4f9033), and DumbDownVocalization draws
   // percentChance(GetTiredLevel()) for a token without a word, which leaves it as it is (0x434a5d).
-  const action = [25, 25, 25, 24, 22][(random() >> 2) % 5];
+  const action = genericBabySound(random);
   random();
   return action;
 }
@@ -1400,6 +1404,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // its own and hears every word.
   baby ??= createBabyState(doc, random, () => binding);
   const {voice, storedScripts} = baby;
+  // A Kitchen without automatic speech can still play a sound requested during feeding. In the house it waits
+  // in the same token as the baby's other vocalizations.
+  const feedingVoice = [22, 24, 25, 109].every(action => doc.getElementById("layered-" + action));
+  const pendingVoice = voice ?? {token: -1};
   goals.begin(8, 99);
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(roomPose.getAttribute("transform")).slice(1).map(Number);
@@ -1861,8 +1869,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // takes the baby's freedom to talk (babyz/autonomous-play.md#the-voice-off-the-floor). A crying baby whose byte
     // 0x54b8 is clear cries instead (HandleCrying, slot +0x5e4, 0x43417d-0x43419d). Only the word of a cry's concept
     // sets that byte, and the page's baby says no word, so it stays clear (handleCrying).
-    if (!voice || seat.chews > 0) return;
-    if (voice.cry) {
+    if (seat.chews > 0) return;
+    if (voice?.cry) {
       handleCrying();
       return;
     }
@@ -1870,13 +1878,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (PushLayeredScript, slot +0x8ec), marks the drama variable it names (SetJustOccured, 0x43430c-0x434328), and
     // the talk wait starts again: rand2(20, 50) at a percentChance(80), else rand2(100, 150) (0x4341ab-0x4341cd,
     // 0x4342ed-0x434387).
-    if (voice.token !== -1) {
-      if (layerLeft() > 0) return;
-      pushLayered(String(voice.token), 1);
-      if (voice.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
-      voice.token = -1;
-      voice.drama = -1;
-      voice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
+    if (pendingVoice.token !== -1) {
+      // RunUpdate handles the voice before state 23 runs (0x5880d4, 0x5881df). On the page the state has already
+      // run, so its new request waits for the next update.
+      if (seat.eatingSoundAt === baby.ticks || layerLeft() > 0) return;
+      pushLayered(String(pendingVoice.token), 1);
+      if (voice?.drama === 1) setJustOccurred(voice.dramaOne, baby.ticks, DRAMA_ONE.period);
+      pendingVoice.token = -1;
+      pendingVoice.drama = -1;
+      pendingVoice.wait = (random() >> 2) % 100 < 80 ? rand2(20, 50, random) : rand2(100, 150, random);
       return;
     }
     // Free to talk, the baby counts the talk wait down, and when it runs out (0x43439a-0x4343e5) it may choose a new
@@ -1887,7 +1897,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0x74e8 is never cleared, so the baby says its last sound again each time the wait runs out. The page leaves out
     // the sound about a sprite, which needs the baby's words for the toys' concepts, and says nothing while the active
     // goal has one.
-    if (!goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
+    if (!voice || !goals.free.talk || --voice.wait >= 1 || goals.active().sprite) return;
     if ((random() >> 2) % 100 < 3) {
       random();
       voice.said = babySound(random);
@@ -2079,9 +2089,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function requestSound(action) {
     // RequestBabyVocalization(int, 1) and (BabySoundType, 1) (0x434cc7, 0x434d05) set the action and drama variable 1
     // only while no vocalization waits.
-    if (voice.token !== -1) return;
-    voice.token = action;
-    voice.drama = 1;
+    if (pendingVoice.token !== -1) return;
+    pendingVoice.token = action;
+    pendingVoice.drama = 1;
   }
   function voiceRecognition() {
     // HandleVoiceRec pushes event 42 while the level is 3 or more, more than 28 frames after the last one (VA
@@ -2233,6 +2243,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.feeder = seat.offered;
     seat.mouthOpen = false;
     seat.inMouth = false;
+    seat.speechWait = 0;
     seat.waited = 0;
     push("chair-sit-");
     handFed();
@@ -2251,6 +2262,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (!food || seat.chews > 0 || seat.mouthOpen || near > 99) return;
     if (full && (seat.ticks % 14 || (random() >> 2) % 100 >= 10)) return;
     seat.mouthOpen = true;
+  }
+  function eatingSound() {
+    // DoEatingTalkingAndSound (0x59fab0) counts only updates with a shut, empty mouth. The page's baby has no
+    // learned food word or dislike. A spoon or treat picks kind 4 or 8, the cursor after a treat picks 4, 10 or 10.
+    // RequestBabyVocalization (0x434d05) draws the action only if no request waits (babyz/feeding.md).
+    if (!feedingVoice || seat.mouthOpen || seat.inMouth || --seat.speechWait > 0) return;
+    const kind = seat.feeder ? [4, 8][(random() >> 2) % 2] : [4, 10, 10][(random() >> 2) % 3];
+    if (pendingVoice.token === -1) {
+      if (kind === 4) requestSound([22, 22, 22, 22, 25][(random() >> 2) % 5]);
+      else requestSound(kind === 8 ? 109 : genericBabySound(random));
+      seat.eatingSoundAt = baby.ticks;
+    }
+    seat.speechWait = rand2(2, 5, random) * 14;
   }
   function chompDown(food, near) {
     // PossiblyChompDownOnFood (0x59ff67) bites a spoon with food closer than 10 to the open mouth (0x5a001a). It
@@ -2297,8 +2321,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function handFed() {
     // State 23's update (0x59e5d3): without chews left it counts its updates and ends with status 4 after more than 140
-    // in a chair (0x59f223-0x59f24e). Otherwise the mouth, bite and spoon routines run before the pop. Talking and
-    // PossiblyVomitOrThrowFood are not played.
+    // in a chair (0x59f223-0x59f24e). Otherwise the mouth, voice, bite and spoon routines run before the pop.
+    // The page leaves out PossiblyVomitOrThrowFood.
     const spoon = seat.spoon;
     const {toy: near, hand, held} = spoon ? spoonDistances(spoon) : {toy: feederDistance(seat.feeder)};
     const food = spoon ? Boolean(spoon.dataset.food) : Boolean(seat.feeder);
@@ -2307,6 +2331,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     openMouth(food, near, fullness() > 95);
+    eatingSound();
     chompDown(food, near);
     spoonInMouth(near, hand, held);
     if (!pop()) {

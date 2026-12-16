@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
-import { bindBabyPicking, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
+import { bindBabyPicking, createBabyState, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
 import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
@@ -476,7 +476,7 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness} = {}) {
+function seatedBaby({words = [], fullness, speech = false, shared = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -493,6 +493,14 @@ function seatedBaby({words = [], fullness} = {}) {
   nodes["layered-chew"] = layer(3, [[1, "2400"]]);
   nodes["layered-swallow"] = layer(2, [[0, "2440"]]);
   nodes["layered-hand-bite"] = layer(0, [[0, "2420"]]);
+  if (speech) {
+    for (const [action, slot] of [[22, "103"], [24, "168"], [25, "213"], [109, "188"]]) {
+      const vocal = layer(2, [[0, slot]]);
+      vocal.dataset.voice = "";
+      nodes["layered-" + action] = vocal;
+    }
+    if (shared) nodes["baby-voice"] = {dataset: {babble: "27"}};
+  }
   // The spoon: ball 4 lies 4 above its translation and its draw rectangle is centred on it.
   const spoon = {id: "spoon", transform: "translate(0 0)", dataset: {mouthBall: "0,-4", drawRect: "-5,-10,5,10", food: ""},
                  getAttribute() { return this.transform; }};
@@ -531,7 +539,12 @@ function seatedBaby({words = [], fullness} = {}) {
     if (type === "spoon-bite") spoon.dataset.food = "";
     if (type === "treat-eaten") delete scene.dataset.heldToy;
   };
-  bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding);
+  const doc = {getElementById: id => nodes[id], addEventListener() {}};
+  if (shared) {
+    baby.state = createBabyState(doc, () => 0, () => null);
+    baby.state.voice.wait = 1000;
+  }
+  bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding, baby.state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
@@ -716,6 +729,57 @@ test("a cracker held at the seated baby's mouth is bitten from the hand, leaves 
   baby.words.push(...Array(8).fill(0));
   for (let update = 0; update < 8; update++) baby.tick();
   assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
+});
+
+test("a shut mouth requests a sound on entry and again after 28 eligible feeding updates", () => {
+  // A full baby keeps its mouth shut. Kind 4's fifth choice gives action 25, then a wait of 2 times 14.
+  // Word 396 keeps the baby in the chair with its mouth shut and draws kind 8, action 109.
+  const baby = seatedBaby({speech: true, fullness: 100, words: [0, 0, 16, 0, 0, 0, ...Array(50).fill(396)]});
+  baby.hold([150, 85], "banana-food-jar");
+  for (let update = 0; update < 3; update++) baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["213"]);
+  for (let update = 0; update < 27; update++) baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["213"]);
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["213", "188"]);
+});
+
+test("an open mouth pauses the eating voice until the update after the spoon moves away", () => {
+  const baby = seatedBaby({speech: true, words: Array(30).fill(0)});
+  baby.hold([150, 135], "banana-food-jar");
+  for (let update = 0; update < 10; update++) baby.tick();
+  baby.hold([410, 85]);
+  baby.tick();
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["103"]);
+});
+
+test("after a cracker the cursor can request a giggle once the mouth is empty", () => {
+  // Word 52 draws kind 10 from the cursor's three choices and action 24 from its five.
+  const baby = seatedBaby({speech: true, words: [0, 0, 0, 4, ...Array(30).fill(52)]});
+  baby.feed([150, 85]);
+  for (let update = 0; update < 18; update++) baby.tick();
+  assert.equal(baby.of("meal").length, 1);
+  assert.deepEqual(baby.of("baby-voice"), []);
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["168"]);
+});
+
+test("a feeding request leaves the shared voice's pending action in place and skips the action draw", () => {
+  // State 25, kind 4, the next eating wait and the two draws for the ordinary talk wait.
+  const baby = seatedBaby({speech: true, shared: true, fullness: 100, words: [0, 0, 0, 0, 0]});
+  baby.hold([150, 85], "banana-food-jar");
+  baby.tick();
+  baby.tick();
+  baby.state.voice.token = 24;
+  baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["168"]);
+  assert.equal(baby.state.voice.token, -1);
+  assert.deepEqual(baby.words, []);
 });
 
 test("an open mouth with no spoon offered ends state 23 at the completed action", () => {

@@ -952,6 +952,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 # The lift stays last: the loop below picks up a state 42 frame with it.
                                 chair = chair[:-1] + spoon + chair[-1:]
                                 candidate["layeredActions"] = layered
+                                candidate.setdefault("chairVocal", {}).update(vocal_actions(sources, (22, 24, 25, 109)))
                             if chair and candidate.get("stateSixPickup"):
                                 lift_state = chair[-1][1]
                                 candidate["chairGroups"] = {}
