@@ -1051,17 +1051,17 @@ class NurseryInventoryTests(unittest.TestCase):
         # Action 443 plays from state 42 back to it.
         self.assertEqual(chair_frames(sources, source, SPOON_GROUPS),
                          [("spoon-bite-", 42, 42, [(frame, 0, False, ()) for frame in range(2563, 2582)])])
-        # A layered action's first variant: its frame count and each soundPlay command after the frames before it.
+        # Each script's frame count and each soundPlay command after the frames before it.
         self.assertEqual(layered_actions(sources), {
-            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
-            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))), (1, ())],
+            "chew": [(12, ((2, (2400, 2401, 2402, 2403, 2404)),))], "swallow": [(13, ((2, (2440,)),))]})
         # The bite from the hand, action 344, comes with them when the scripts hold it.
         actions[344] = Action(344, 1, 1, (), (1,))
         self.assertEqual(layered_actions(sources)["hand-bite"],
-                         (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))))
+                         [(0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423))))])
         del actions[344]
         # Another command, or a missing action, leaves all of them out.
-        actions[341] = Action(341, 1, 1, (), (5,))
+        actions[341] = Action(341, 1, 1, (), (2, 5))
         self.assertEqual(layered_actions(sources), {})
         del actions[341]
         self.assertEqual(layered_actions(sources), {})

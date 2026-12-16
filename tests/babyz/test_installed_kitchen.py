@@ -342,8 +342,9 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertEqual([len(re.findall(rf'<g id="chair-444-{i}-\d+"', html)) for i in range(5)],
                          [24, 24, 16, 16, 24])
         self.assertRegex(html, r'<g id="chair-sit-0"[^>]* data-head-ball="-?\d+,-?\d+"')
-        self.assertIn('<g id="layered-chew" data-frames="12"><g data-layer-frame="2" '
-                      'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
+        self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
+                      'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
+        self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
         self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",

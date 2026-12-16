@@ -143,7 +143,8 @@ IDLE_GROUPS = (("idle-sit-", 2, 24, 24, 0), ("idle-3-2-", None, 3, 2), ("idle-2-
 METASCRIPTS = (10, 9, 11, 12)
 METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActionRecall2", "startBlockLoop1",
                        "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
-                       "lookAtRandomPtEyes0", "lookAtRandomPt0", "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
+                       "lookAtRandomPtEyes0", "lookAtRandomPt0", "lookAtUserEarCock0", "setFudgerTarget2",
+                       "playVocalAction2", "playLayeredVocalAction3",
                        "playLayeredAction3")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
@@ -341,16 +342,18 @@ TICKLE_GIGGLES = (21, 22, 24, 26)
 
 
 def layered_action(action_id, sources):
-    """The frame count of an action's first variant and the slots of its soundPlay commands, each with the number of
-    frames before it, or None when the variant holds any other command."""
+    """All scripts of an action on the baby's layer, or None if a script cannot be counted. A child's definition
+    replaces the master's (LoadScripts, VA 0x4d3674-0x4d371a)."""
     matches = [source for _, source in sources if action_id in source.actions]
-    if len(matches) != 1 or not matches[0].actions[action_id].scripts:
+    if not matches or not matches[-1].actions[action_id].scripts:
         return None
-    return script_layer(matches[0].scripts[matches[0].actions[action_id].scripts[0]])
+    source = matches[-1]
+    scripts = [script_layer(source.scripts[offset]) for offset in source.actions[action_id].scripts]
+    return None if None in scripts else scripts
 
 
 def script_layer(script):
-    """The frame count of a script played on the baby's layer and its soundPlay slots, as layered_action gives them."""
+    """The frame count of a script on the baby's layer and its soundPlay slots with the frame count before each."""
     count, sounds = 0, []
     for op in script.instructions:
         if op.command in ("startPos", "endPos"):
@@ -380,20 +383,9 @@ def layered_actions(sources):
 
 
 def vocal_actions(sources, actions=VOCAL_ACTIONS):
-    """Each vocal action's scripts, or those of `actions`, as script_layer gives them, by action ID, or nothing when one
-    of them is missing or holds a command the page does not count. A child script's record of an action replaces the
-    master's (LoadScripts, VA 0x4d3674-0x4d371a), so the last source that defines the action plays it."""
-    found = {}
-    for action_id in actions:
-        defined = [source for _, source in sources if action_id in source.actions]
-        if not defined or not defined[-1].actions[action_id].scripts:
-            return {}
-        source = defined[-1]
-        scripts = [script_layer(source.scripts[offset]) for offset in source.actions[action_id].scripts]
-        if None in scripts:
-            return {}
-        found[str(action_id)] = scripts
-    return found
+    """Each vocal action's scripts by action ID, or nothing if one of the actions cannot be played."""
+    found = {str(action_id): layered_action(action_id, sources) for action_id in actions}
+    return found if all(found.values()) else {}
 
 
 def metascripts(sources, actions=METASCRIPTS):
@@ -957,6 +949,7 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 candidate["layeredActions"] = layered
                                 candidate.setdefault("chairVocal", {}).update(vocal_actions(sources, (22, 24, 25, 109)))
                                 if "chairScripts" in candidate:
+                                    candidate["chairScripts"]["actions"].update(metascripts(sources, (464,)))
                                     gestures = chair_frames(sources, master, REFUSAL_GROUPS, cues=(24,))
                                     refusal = metascripts(sources, (463, 12, 348))
                                     sounds_for_refusal = vocal_actions(sources, (108, 112, 118, 109))

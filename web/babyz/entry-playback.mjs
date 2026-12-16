@@ -148,6 +148,15 @@ export function resolveRand(low, high, rand15) {
   return span < 0 ? high + draw % -span : low + draw % Math.max(span, 1);
 }
 
+function lookAtUserEarCock(random) {
+  // Babble and the second script of 464 draw a head aim, an ear and their sides (0x4db896).
+  random();
+  rand2(10, 20, random);
+  rand2(0, 15, random);
+  random();
+  rand2(5, 10, random);
+}
+
 export function runMetascript(program, scripts, stored, rand15, voice) {
   // The commands of a metascript as ScriptSprite::PopScript runs them (babyz/autonomous-play.md#metascripts), from
   // `program.pos` on, until a play command plays an action or the script ends. `program` is {ops, pos, loops}, the
@@ -220,6 +229,8 @@ export function runMetascript(program, scripts, stored, rand15, voice) {
     } else if (command === "lookAtRandomPtEyes0" || command === "lookAtRandomPt0") {
       rand15();
       rand15();
+    } else if (command === "lookAtUserEarCock0") {
+      lookAtUserEarCock(rand15);
     } else args.forEach(value);
   }
   return null;
@@ -1397,13 +1408,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       random();
     },
     lookAtUser() {},
-    lookAtUserEarCock() {
-      random();
-      rand2(10, 20, random);
-      rand2(0, 15, random);
-      random();
-      rand2(5, 10, random);
-    },
+    lookAtUserEarCock: () => lookAtUserEarCock(random),
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
@@ -1809,23 +1814,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [px, py] = drawPoint(heldRect(feeder));
     return Math.trunc(Math.hypot(px - x - sx, py - y - sy));
   }
-  function startLayer(name, variant = 0, count = 1) {
+  function pushLayered(name, count) {
     // PushLayeredScript plays an action on the baby's layer. The page shows its first frame in the update that pushes
     // it, then one frame each update, and plays a soundPlay command's slots with the frame that follows it. It draws
-    // none of the layer's frames. A vocal action holds a frame count for each script, each of its sounds names its
-    // script, and its sounds go out as the baby's voice.
+    // none of the layer's frames. Each script holds its frame count and sounds. A vocal action's sounds go out
+    // as the baby's voice.
     //
     // While layered frames remain, PushLayeredAction (0x4d8927) appends the new script to the layer's stack through
     // PushScript (0x4d9e77), so it plays after them, and the new action and its count replace the layer's own at
     // 0x3414 and 0x3428: the earlier action's plays still to come are lost.
     const node = doc.getElementById("layered-" + name);
+    if (count < 1 || !node) return;
+    // The script comes from ScriptRand (0x4d89e4), which the page draws for an action with several scripts.
+    const lengths = node.dataset.frames.split(",");
+    const variant = lengths.length > 1 ? (random() >> 2) % lengths.length : 0;
     const type = node.dataset.voice === undefined ? "script-sound" : "baby-voice";
-    const kept = layerLeft() > 0 ? seat.layer : null;
+    // The two bites use layer 4 (0x5a01de, 0x5a030d). Their sound-only scripts play independently of the
+    // voice and chews on layer 0.
+    const bite = name === "bite" || name === "hand-bite";
+    const kept = !bite && layerLeft() > 0 ? seat.layer : null;
     const start = kept ? kept.frames : 0;
     const sounds = Array.from(node.children)
       .filter(child => child.dataset.script === undefined || Number(child.dataset.script) === variant)
       .map(child => [start + Number(child.dataset.layerFrame), child.dataset.sound, type]);
-    const frames = start + Number(node.dataset.frames.split(",")[variant]);
+    const frames = start + Number(lengths[variant]);
+    if (bite && !frames) {
+      for (const [, slots, kind] of sounds) onFeeding?.(kind, slots);
+      return;
+    }
     seat.layer = kept ? {...kept, name, count, frames, sounds: [...kept.sounds, ...sounds]}
       : {name, count, frames, shown: 0, sounds};
     if (!kept) layerSounds();
@@ -1845,14 +1861,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.layer = null;
     if (count > 1) pushLayered(name, count - 1);
   }
-  function pushLayered(name, count) {
-    // PushLayeredAction(action, -1, count, 0, -1) (0x4d8927): a count below 1 pushes nothing, and the script comes from
-    // ScriptRand, which the page draws from its generator for an action of several scripts.
-    const node = doc.getElementById("layered-" + name);
-    if (count < 1 || !node) return;
-    const variants = node.dataset.frames.split(",").length;
-    startLayer(name, variants > 1 ? (random() >> 2) % variants : 0, count);
-  }
   // ScriptSprite::GetLayeredFramesRemaining(0).
   const layerLeft = () => seat.layer ? seat.layer.frames - seat.layer.shown - 1 : 0;
   function chew() {
@@ -1861,10 +1869,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // meal through BabyJustAteSomething.
     if (!(seat.chews > 0) || layerLeft() > 0 || (random() >> 2) % 100 >= 90) return;
     if (--seat.chews > 0) {
-      startLayer("chew");
+      pushLayered("chew", 1);
       return;
     }
-    startLayer("swallow");
+    pushLayered("swallow", 1);
     onFeeding?.("meal", {flavor: seat.flavor});
   }
   // GetCanIDoVocalScripts (0x4357b2): no layered frame left, or the baby not free to talk.
@@ -2300,14 +2308,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // adjective 7 (0x5a0440-0x5a0490). The feeder is deleted (0x5a04c1), the hand lets go of it (0x5a04d6-0x5a051c) and
     // the cursor becomes the feeder (0x5a067c), so no food is left to measure.
     if (!food || !seat.mouthOpen || near >= 10) return;
+    // PushScript selects the script of 464 before the chew count. Its loops and looks run only after 443
+    // (0x5a0071, 0x5a017f, 0x4d8cbe). The basic chair has just the first script's repeats.
+    const later = actions[464] && metascript(464, (random() >> 2) % actions[464].length);
     seat.chews = 3 + (random() >> 2) % 5 + 1;
-    random();
     if (seat.spoon) {
       onFeeding?.("spoon-bite");
-      startLayer("bite");
+      pushLayered("bite", 1);
       seat.flavor = SPOONFUL_FLAVOR;
     } else {
-      startLayer("hand-bite");
+      pushLayered("hand-bite", 1);
       seat.flavor = Number(seat.feeder.dataset.flavor);
       onFeeding?.("treat-eaten", {toy: seat.feeder.id});
       seat.feeder = null;
@@ -2315,9 +2325,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       // (babyz/bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md).
       baby.tickleLock = true;
     }
+    random(); // The eyes, after the layer's choice (0x5a0adf).
     seat.queue = [];
     push("spoon-bite-");
-    for (let repeat = 1 + (random() >> 2) % 3; repeat > 0; repeat--) push("chair-sit-");
+    if (later) seat.queue.push(later);
+    else for (let repeat = 1 + (random() >> 2) % 3; repeat > 0; repeat--) push("chair-sit-");
     seat.mouthOpen = false;
     seat.inMouth = true;
     seat.waited = 0;

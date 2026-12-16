@@ -587,16 +587,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     left, top, right, bottom = min(lefts), min(tops), max(rights), max(bottoms)
     view_box = f"{left:g} {top:g} {right-left:g} {bottom-top:g}"
     first = candidate["frames"][0]
-    # The page counts the frames of the spoon's layered actions and plays their sounds, but draws no layer.
-    for name, (count, sounds) in candidate.get("layeredActions", {}).items():
-        reference_frames.append(f'<g id="layered-{name}" data-frames="{count}">' + "".join(
-            f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}"></g>' for at, slots in sounds) + "</g>")
-    # The vocal actions in the same form, a frame count for each script and each sound marked with its script, and the
-    # babble's action for each phoneme (babyz/autonomous-play.md#the-babys-voice).
+    # The eating and vocal actions carry a frame count for each script and each sound marked with its script.
     # Action 631 and hand feeding call for voices even on a Kitchen page without automatic speech.
-    for action_id, scripts in {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}.items():
+    voices = {**candidate.get("chairVocal", {}), **candidate.get("vocalActions", {})}
+    for name, scripts in {**candidate.get("layeredActions", {}), **voices}.items():
+        voice = ' data-voice=""' if name in voices else ""
         reference_frames.append(
-            f'<g id="layered-{action_id}" data-frames="{",".join(str(count) for count, _ in scripts)}" data-voice="">'
+            f'<g id="layered-{name}" data-frames="{",".join(str(count) for count, _ in scripts)}"{voice}>'
             + "".join(f'<g data-layer-frame="{at}" data-sound="{",".join(map(str, slots))}" data-script="{index}"></g>'
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):

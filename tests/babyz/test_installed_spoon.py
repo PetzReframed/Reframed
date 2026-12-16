@@ -10,9 +10,9 @@ import struct
 import unittest
 
 from server.petz.assets import PeFile, lnz_sections, numbers
-from server.petz.scp import Expression, ScpFile, command_table, motion_frames
+from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
-from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions
+from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions, metascripts
 from tools.babyz.kitchen_closet import AWAY_OFFSET, CLOSET, DOOR, SLOT_EDGES, catalogue_order, door_regions
 from tools.babyz.kitchen_feeding import SPOON_BITTEN_BALLS, SPOON_DIP_BALL, SPOON_FOOD_BALLS
 from tools.babyz.kitchen_fridge import CAPACITY, FOOD_COLORS, FOOD_DIP_SOUNDS, bounds, frames_of
@@ -60,10 +60,16 @@ EXE_CODE = (
     # PossiblyChompDownOnFood bites below 10, pushes 279 or 443 and then 346 or 464, ...
     (0x5a001a, "837d100a0f8d250b0000"),
     (0x5a003d, "81e1a400000081c117010000518b55088b028b4d08ff90e8080000"),
-    (0x5a0058, "8b4df0f7d91bc983e17681c15a010000"),
+    (0x5a0058, "8b4df0f7d91bc983e17681c15a010000518b55088b028b4d08ff90e8080000"),
     # ... empties the spoon with ClearFood, draws rand2(3, 7) + 1 chews, pushes layered action 343 and gives the Food
     # Blob the spoon's flavor read after ClearFood, ...
-    (0x5a0130, "ff9044040000"), (0x5a017f, "6a076a03e8dd8ff5ff83c40883c001"), (0x5a01e2, "6857010000"),
+    (0x5a0130, "ff9044040000"), (0x5a017f, "6a076a03e8dd8ff5ff83c40883c001"),
+    # The bites push actions 343 and 344 once on layer 4. PushLayeredScript passes script -1, so
+    # PushLayeredAction draws from ScriptRand, as PushAction does for 464.
+    (0x5a01de, "6a046a0168570100008b4d088b118b4d08ff92ec080000"),
+    (0x5a030d, "6a046a0168580100008b45088b108b4d08ff92ec080000"),
+    (0x58bb9f, "6aff8b4510508b4d0c516aff8b5508528b45fc8b108b4dfcff92d0000000"),
+    (0x4d89e4, "837d0cff750d8b4dc8e83497ffff"), (0x4d8cbe, "837d0cff750d8b4db8e85a94ffff"),
     (0x5a02b7, "6a07"),
     # ... while a food held out by the hand keeps its own flavor.
     (0x5a0445, "6a07"),
@@ -221,16 +227,21 @@ class InstalledSpoonTests(unittest.TestCase):
         (prefix, start, end, frames), = chair_frames(sources, master, SPOON_GROUPS)
         self.assertEqual((prefix, start, end), ("spoon-bite-", 42, 42))
         self.assertEqual([frame for frame, *_ in frames], list(range(2563, 2582)))
-        # Action 464's first variant plays action 433 rand2(1, 3) times.
-        script = master.scripts[master.actions[464].scripts[0]]
-        self.assertEqual([(op.command, op.arguments) for op in script.instructions],
-                         [("startPos", ()), ("playAction2", (433, Expression("rand2", (1, 3)))), ("endPos", ())])
+        self.assertEqual(metascripts(sources, (464,)), {"464": [
+            [["playAction2", 433, ["rand2", 1, 3]]],
+            [["startBlockLoop1", ["rand2", 1, 2]], ["lookAtUserEarCock0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
+            [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]})
         self.assertEqual(motion_frames(master.scripts[master.actions[433].scripts[0]]), list(range(2940, 2956)))
         # A bite from the hand plays action 344, the chomp alone (babyz/feeding.md#a-treat-from-the-hand).
+        chomp = (0, (2420, 2421, 2422, 2423))
+        chews = [(12, 2400), (12, 2405), (11, 2410), (11, 2400), (11, 2405), (11, 2410),
+                 (8, 2405), (8, 2400), (8, 2410)]
         self.assertEqual(layered_actions(sources), {
-            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
-            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)),
-            "swallow": (13, ((2, (2440,)),)), "hand-bite": (0, ((0, (2420, 2421, 2422, 2423)),))})
+            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), chomp)), (0, ((0, (2434, 2435, 2436)), chomp))],
+            "chew": [(count, ((1 if count == 8 else 2, tuple(range(slot, slot + 5))),)) for count, slot in chews],
+            "swallow": [(13, ((2, (2440,)),))] * 2, "hand-bite": [(0, (chomp,))]})
 
     def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")

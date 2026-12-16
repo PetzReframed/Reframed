@@ -478,7 +478,7 @@ const GROUPS = {
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], fullness, speech = false, shared = false, refusal = false} = {}) {
+function seatedBaby({words = [], fullness, speech = false, shared = false, scripts = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -490,17 +490,25 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, refus
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
   }
   const layer = (frames, sounds) => ({dataset: {frames: String(frames)},
-                                      children: sounds.map(([layerFrame, sound]) => ({dataset: {layerFrame: String(layerFrame), sound}}))});
+    children: sounds.map(([at, sound, script]) => ({dataset: {layerFrame: String(at), sound, script}}))});
   nodes["layered-bite"] = layer(0, [[0, "2430,2431"], [0, "2420"]]);
   nodes["layered-chew"] = layer(3, [[1, "2400"]]);
   nodes["layered-swallow"] = layer(2, [[0, "2440"]]);
   nodes["layered-hand-bite"] = layer(0, [[0, "2420"]]);
-  if (refusal) {
+  if (scripts) {
+    nodes["layered-bite"] = layer([0, 0], [[0, "2430", 0], [0, "2420", 0], [0, "2434", 1], [0, "2420", 1]]);
+    nodes["layered-chew"] = layer([3, 2], [[1, "2400", 0], [1, "2410", 1]]);
+    nodes["layered-swallow"] = layer([2, 2], [[0, "2440", 0], [0, "2440", 1]]);
     const variants = {433: ["chair-sit-"], 444: Array.from({length: 5}, (_, i) => `chair-444-${i}-`)};
     const actions = {12: [[["setFudgerTarget2", 16, 100]]], 348: [[["setFudgerTarget2", 16, 33]]],
                      463: [[["playAction2", 444, 1]],
                            [["playAction2", 12, 1], ["playAction2", 444, 1], ["playAction2", 348, 1]],
-                           [["playAction2", 433, ["rand2", 1, 2]], ["playAction2", 433, 1]]]};
+                           [["playAction2", 433, ["rand2", 1, 2]], ["playAction2", 433, 1]]],
+                     464: [[["playAction2", 433, ["rand2", 1, 3]]],
+                           [["startBlockLoop1", ["rand2", 1, 2]], ["lookAtUserEarCock0"],
+                            ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
+                           [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
+                            ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]};
     nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify({variants, actions})}};
     for (const prefix of variants[444]) {
       for (let i = 0; i < 7; i++) nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence: "chair-lift-",
@@ -515,7 +523,7 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, refus
   }
   if (speech) {
     for (const [action, slot] of [[22, "103"], [24, "168"], [25, "213"], [109, "188"]]) {
-      const vocal = layer(2, [[0, slot]]);
+      const vocal = layer(scripts ? 4 : 2, [[0, slot]]);
       vocal.dataset.voice = "";
       nodes["layered-" + action] = vocal;
     }
@@ -829,6 +837,50 @@ test("a spoonful held at the seated baby's mouth is bitten, chewed and swallowed
   assert.equal(baby.of("spoon-restore").length, 1);
 });
 
+test("a bite selects its spoon sound, takes the ear-cock loop after 443 and times each chew by its script", () => {
+  // State 25's wait and second sit. On update 7 choose script 1 of 464, four chews, bite script 1, eyes,
+  // and a two-frame chew. Update 8's chew takes the longer script.
+  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 4, 0, 4, 0, 0, 4, 0, 0]});
+  baby.hold([150, 85], "banana-food-jar");
+  for (let update = 5; update <= 8; update++) baby.tick();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.of("script-sound"), ["2434", "2420", "2410"]);
+  // One pass with five head and ear draws, then two sits. The third chew uses the first script, the
+  // swallow the second. Only the chosen swallow plays its sound.
+  baby.words.push(0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 4);
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1"]) assert.equal(baby.tick(), id);
+  assert.deepEqual(baby.of("script-sound"), ["2434", "2420", "2410", "2400", "2400", "2440"]);
+  assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the third post-bite script sits once before each random look and its repeat count", () => {
+  const baby = seatedBaby({scripts: true, words: [0, 396, 396, 0, 396, 8, 0, 0, 396, 396, 396, 396]});
+  baby.feed([150, 85]);
+  for (let update = 5; update <= 10; update++) baby.tick();
+  assert.equal(baby.room.href, "#chair-sit-1");
+  assert.deepEqual(baby.words, []);
+  // Two loops with a point's two draws and one then two sits. All chew draws fail.
+  baby.words.push(4, 0, 0, 0, 396, 396, 0, 0, 4, 396, 396, 396, 396);
+  for (let frame = 0; frame < 6; frame++) assert.equal(baby.tick(), "chair-sit-" + frame % 2);
+  assert.deepEqual(baby.of("script-sound"), ["2420"]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the spoon's bite sounds play while a feeding voice still occupies layer zero", () => {
+  const baby = seatedBaby({scripts: true, speech: true, words: [0, 396, 396, 0, 396, 0, 0, 0, 0, 0, 0]});
+  baby.hold([150, 135], "banana-food-jar");
+  for (let update = 5; update <= 7; update++) baby.tick();
+  baby.hold([150, 300]); // Shut the mouth so the following update requests a voice.
+  for (let update = 8; update <= 10; update++) baby.tick();
+  assert.deepEqual(baby.of("baby-voice"), ["103"]);
+  baby.words.push(0, 0, 4, 0);
+  baby.hold([150, 85]);
+  assert.equal(baby.tick(), "spoon-bite-0");
+  assert.deepEqual(baby.of("script-sound"), ["2434", "2420"]);
+  assert.deepEqual(baby.words, []);
+});
+
 test("a cracker held at the seated baby's mouth is bitten from the hand, leaves it and is swallowed as one meal", () => {
   // The draws of the spoonful's test: state 25's, the chew count, the eyes, the repeats of action 433 and four chews,
   // one at the completed action with the look's word before it.
@@ -939,7 +991,7 @@ test("a full baby leaves state 23 by the full rule and opens its mouth only on e
 function fullAtTheSpoon(draws, point = [150, 85]) {
   // Wait in state 25, sit again on update five, then test the next action on update nine. The look takes 0
   // and word 100 draws 25, so the baby stays in state 23. The head is at (150, 70).
-  const baby = seatedBaby({words: [0, 396, 396, 0, 396, 0, 100, ...draws], fullness: 100, refusal: true});
+  const baby = seatedBaby({words: [0, 396, 396, 0, 396, 0, 100, ...draws], fullness: 100, scripts: true});
   baby.hold(point, "banana-food-jar");
   for (let update = 5; update <= 9; update++) baby.tick();
   return baby;
