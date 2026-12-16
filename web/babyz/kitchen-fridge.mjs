@@ -75,6 +75,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     positionOnTray(toy, rect);
     event.preventDefault();
   });
+  if (tray) scene.addEventListener("babyz-chair-position", ({detail}) => positionOnTray(detail.toy, detail.rect));
   const [container] = rects(fridge.dataset.container), [opening] = rects(fridge.dataset.opening);
   const closing = rects(fridge.dataset.closing), slots = rects(fridge.dataset.slots);
   const contents = slots.map(() => null);

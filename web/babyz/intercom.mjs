@@ -250,6 +250,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const treatKind = BOX_TREATS[kind];
   const box = treatKind !== undefined;
   const treat = Object.values(BOX_TREATS).includes(kind);
+  // These Kitchen toys set GetBaskable's byte 0x3dcc (babyz/kitchen.md#high-chairs).
+  const tray = (box || treat || sponge || kind === "rag") && scene.dataset.chairTray;
   // The Cookie Jar is a Sprite_TBox too, with a lid that its own clicks open and shut
   // (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
   const jar = kind === "cookie-jar";
@@ -508,6 +510,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
   const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
   let current = rest, previousFrame = rest, pointer = null, previous = "", controls = [];
+  let previousSlot;
   const pending = new Map();
   function nextTick(kind, callback) {
     const id = clock.setTimeout(() => {
@@ -543,6 +546,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Cuckoo Clock's update, once web/babyz/cuckoo-clock.mjs runs it.
   let timekeeper = null;
   if (validRect) toy.setAttribute("transform", `translate(${rect[0] - left} ${rect[1] - top})`);
+  if (tray && validRect && [0, 1, 2].includes(saved.tray) && !scene.querySelector(`[data-chair-slot="${saved.tray}"]`)) {
+    toy.dataset.chairSlot = String(saved.tray);
+  }
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
   }
@@ -556,6 +562,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const x = Math.max(-left, Math.min(width - right, lastFreePosition[0]));
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
+    if (tray && toy.dataset.chairSlot !== undefined) record.tray = Number(toy.dataset.chairSlot);
     if (materials) Object.assign(record, {friction: physics.friction, elasticity});
     if (drawnSize !== null) record.size = drawnSize;
     if (car) Object.assign(record, {heading, beep});
@@ -575,6 +582,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
     current.setAttribute("display", "none");
     frame.removeAttribute("display");
     current = frame;
+    if (tray && toy.dataset.chairSlot !== undefined) {
+      // PositionToysOnTray keeps the bottom of each dropped or resting frame at the tray place (VA 0x62c59f).
+      const {left, top, right, bottom} = frameBounds(frame);
+      scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy, rect: [left, top, right, bottom]}}));
+    }
     // The clock's hands follow the face of the frame it shows.
     timekeeper?.shown();
   }
@@ -1268,6 +1280,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     for (const {id} of pending.values()) clock.clearTimeout(id);
     previousFrame = current;
     previous = toy.getAttribute("transform");
+    if (tray) {
+      previousSlot = toy.dataset.chairSlot;
+      delete toy.dataset.chairSlot;
+    }
     queueBeforeGrab = queue;
     queue = [];
     controls = Array.from(scene.querySelectorAll("#spin-mobile:enabled, button[data-picture-frame]:enabled, #choose-picture:enabled, input[data-nursery-window]:enabled"));
@@ -1318,6 +1334,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     toy.setAttribute("aria-pressed", "false");
     if (cancel) {
       toy.setAttribute("transform", previous);
+      if (previousSlot !== undefined) toy.dataset.chairSlot = previousSlot;
       if (phase !== phaseBeforeGrab) {
         phase = phaseBeforeGrab;
         seedLook();
@@ -1353,7 +1370,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
       // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows.
       show(dropped[index] ?? (turning || block ? current : rest));
-      if (lastFreePosition) {
+      if (lastFreePosition && (!tray || toy.dataset.chairSlot === undefined)) {
         const [x, y] = lastFreePosition;
         const {left, top, right, bottom} = frameBounds(current);
         const clippedX = Math.max(-left, Math.min(width - right, x));
@@ -1588,11 +1605,18 @@ export function bindNurseryToy(toy, clock = globalThis) {
       return;
     }
     if (cuckoo) hangOrFall(dx, dy);
+    if (tray && slow && placed) {
+      // Keep the resting rectangle for a reload. The drop animation follows the tray through show().
+      const {left, top, right, bottom} = frameBounds(rest);
+      scene.dispatchEvent(new CustomEvent("babyz-chair-drop", {cancelable: true,
+        detail: {toy, point: detail.point, rect: [left, top, right, bottom]}}));
+      if (toy.dataset.chairSlot !== undefined) lastFreePosition = translation();
+    }
     release(event.pointerId, false, slow);
     if (turning) letGo(Math.hypot(dx, dy));
     if (beach) beachRelease(dx, dy);
     if (placed) savePosition();
-    if (prior) startToyMotion(lastFreePosition, dx, dy);
+    if (prior && (!tray || toy.dataset.chairSlot === undefined)) startToyMotion(lastFreePosition, dx, dy);
     stillBall();
   });
   for (const type of ["pointercancel", "lostpointercapture"]) {
@@ -1802,6 +1826,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   toy.ownerDocument?.addEventListener?.("babyz-toy-used", event => {
     if (named(event) && pointer === null) used();
   });
+  if (tray) toy.addEventListener("babyz-chair-tap", used);
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {
@@ -2003,6 +2028,7 @@ function copyToy(model, id, clock) {
   view.removeAttribute("display");
   toy.id = id;
   toy.removeAttribute("data-held");
+  delete toy.dataset.chairSlot;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any
   // roll, so the copy shows only the frame its model rested on when it was bound
@@ -2040,7 +2066,12 @@ export function restoreMembership(doc, clock = globalThis) {
   for (const toy of doc.querySelectorAll(".movable-toy [role=button]")) toys.set(toyEntry(toy).join("\n"), toy);
   for (const room of new Set(Array.from(toys.values(), toy => toyEntry(toy)[0]))) {
     const {away, copies} = readMembership(room, clock);
-    for (const entry of away) toys.get(room + "\n" + entry)?.ownerSVGElement.setAttribute("display", "none");
+    for (const entry of away) {
+      const toy = toys.get(room + "\n" + entry);
+      if (!toy) continue;
+      delete toy.dataset.chairSlot;
+      toy.ownerSVGElement.setAttribute("display", "none");
+    }
     for (const entry of copies) {
       const model = toys.get(room + "\n" + entry.replace(/-closet-\d+(?=:|$)/, ""));
       if (model && entry.includes("-closet-") && !toys.has(room + "\n" + entry)) {

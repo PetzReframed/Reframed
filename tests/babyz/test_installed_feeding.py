@@ -492,6 +492,22 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x62c620, "mov", "ecx, dword ptr [eax + 0x4570]"), (0x62c626, "mov", "edx, dword ptr [eax + 0x4574]"),
                    (0x62c63b, "sar", "eax, 1"), (0x62c640, "sub", "ecx, eax"), (0x62c88e, "call", "dword ptr [eax + 0x44]")])
 
+    def test_kitchen_boxes_treats_sponge_and_rag_set_the_tray_flag(self):
+        # Sprite_TBox sets the flag for both containers, and each treat's own initializer sets it too.
+        self.same([(0x6a9fe3, "mov", "byte ptr [edx + 0x3dcc], 1")])
+        for name, offsets in [("Cracker Box", (0x120b, 0x15db, 0x19ab, 0x1d7b)), ("Cookie Jar", (0x120b,)),
+                              ("Sponge", (0x16dc, 0x16e9)), ("Rag", (0x17bc, 0x17c9))]:
+            module = PeFile(Path(GAME_DIR) / f"Resource/Toyz/{name}.toy")
+            rows = []
+            for rva in offsets:
+                offset = module.rva_offset(rva, 15)
+                instruction = next(self.decoder.disasm(module.data[offset:offset + 15], rva))
+                rows.append((instruction.mnemonic, instruction.op_str))
+            if name in ("Sponge", "Rag"):
+                self.assertEqual(rows, [("mov", "al, 1"), ("mov", "byte ptr [esi + 0x3dcc], al")])
+            else:
+                self.assertEqual(rows, [("mov", "byte ptr [ebp + 0x3dcc], 1")] * len(offsets))
+
     def test_state_25_looks_at_tray_objects_and_checks_each_one_on_a_tap(self):
         # The baby's reach for a tray toy needs at least development stage 4 in skill 3.
         self.assertEqual(self.slot(BABY_VTABLE, 0x624), 0x44a03c)

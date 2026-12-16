@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
 import { bindBabyPicking, createBabyState, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
+import { bindNurseryToy } from "../../web/babyz/intercom.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
 import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
@@ -173,7 +174,7 @@ function kitchen(localStorage = undefined, tray = false) {
   const at = (node, type, point) => node.dispatchEvent(pointer(type, point, node));
   return {
     doc, closet, contents, spoonItem, spongeItem, peasItem, shut, opened, jar, jarFrames, peas, shelves, spoon, spoonHit,
-    poses, scene, timers, events, refills: () => refills,
+    poses, scene, timers, events, clock, refills: () => refills,
     press: point => at(scene, "pointerdown", point),
     pressJar: point => at(jar, "pointerdown", point),
     releaseJar: point => at(jar, "pointerup", point),
@@ -585,6 +586,71 @@ function trayPointer(node, type, [clientX, clientY], timeStamp = 0) {
   node.dispatchEvent({type, clientX, clientY, timeStamp, target: node, pointerId: 1, isPrimary: true, button: 0,
                       bubbles: true});
 }
+
+function trayToy(k, kind) {
+  // The grabbed and resting frames are centred on (300, 300). DroppedA is eight pixels taller.
+  const toy = new FakeNode("g", {id: "kitchen-" + kind, dataset: {toyKind: kind, room: "Kitchen"},
+    attributes: {transform: "translate(-250 -270)"}, children: [
+      image({toyFrame: "RestingA"}, [290, 284, 20, 32]),
+      image({toyFrame: "GrabbedA"}, [290, 284, 20, 32], "none"),
+      image({toyFrame: "DroppedA"}, [285, 280, 30, 40], "none"),
+    ]});
+  toy.ownerDocument = k.doc;
+  toy.ownerSVGElement = k.spoon.ownerSVGElement;
+  toy.ownerSVGElement.append(toy);
+  bindNurseryToy(toy, k.clock);
+  return toy;
+}
+
+test("a tray place holds a treat, box or cleaning toy through its drop, a tap and a cancelled pickup", () => {
+  for (const kind of ["cracker", "cookie", "cracker-box", "cookie-jar", "sponge", "rag"]) {
+    const k = kitchen(undefined, true), toy = trayToy(k, kind);
+    let drops = 0;
+    toy.addEventListener("babyz-" + kind + "-drop", () => drops++);
+    // The cookie's hold point is (315, 308). All six draw points land on (160, 140).
+    const point = kind === "cookie" ? [175, 148] : [160, 140];
+    trayPointer(toy, "pointerdown", [50, 44]);
+    trayPointer(toy, "pointermove", point);
+    trayPointer(toy, "pointerup", point, 30);
+    assert.equal(toy.dataset.chairSlot, "0", kind);
+    assert.equal(toy.getAttribute("transform"), "translate(-140 -180)", kind);
+    k.tick();
+    assert.equal(toy.getAttribute("transform"), "translate(-140 -176)", kind);
+    toy.dispatchEvent(new Event("babyz-chair-tap"));
+    assert.equal(drops, 2, kind);
+    // The Rag plays only its sound. The other five start DroppedA again.
+    assert.equal(toy.getAttribute("transform"), kind === "rag" ? "translate(-140 -176)" : "translate(-140 -180)", kind);
+    k.tick();
+    trayPointer(toy, "pointerdown", [160, 139]);
+    assert.equal(toy.dataset.chairSlot, undefined, kind);
+    trayPointer(toy, "pointercancel", [160, 139]);
+    assert.equal(toy.dataset.chairSlot, "0", kind);
+    assert.equal(toy.getAttribute("transform"), "translate(-140 -176)", kind);
+    assert.equal(k.timers.length, 0, kind);
+  }
+});
+
+test("a cracker keeps its tray place on reload and a release elsewhere frees it for a food jar", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  let k = kitchen(storage, true), toy = trayToy(k, "cracker");
+  trayPointer(toy, "pointerdown", [50, 44]);
+  trayPointer(toy, "pointermove", [200, 145]);
+  trayPointer(toy, "pointerup", [200, 145], 30);
+  k = kitchen(storage, true);
+  toy = trayToy(k, "cracker");
+  assert.equal(toy.dataset.chairSlot, "1");
+  assert.equal(toy.getAttribute("transform"), "translate(-100 -171)");
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  assert.equal(k.jar.dataset.chairSlot, undefined);
+  trayPointer(toy, "pointerdown", [200, 130]);
+  trayPointer(toy, "pointerup", [350, 175]);
+  assert.equal(toy.dataset.chairSlot, undefined);
+  k.pressJar([200, 145]);
+  k.releaseJar([200, 145]);
+  assert.equal(k.jar.dataset.chairSlot, "1");
+});
 
 test("a gentle release takes the nearest tray place, with rounded ties going to the middle", () => {
   const k = kitchen(undefined, true);
