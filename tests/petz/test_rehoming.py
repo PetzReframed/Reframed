@@ -113,6 +113,12 @@ class PetFileTests(unittest.TestCase):
         cleaned = read_pet(clean, BREEDS)
         self.assertEqual((cleaned['name'], cleaned['owner'][1], cleaned['comment'][1]), (pet_name(), 0, 0))
 
+    def test_windows_breed_paths_ignore_case_but_still_check_species(self):
+        path = b'\\reSOURCE\\cAtZ\\CALICO.CAT'
+        self.assertEqual(read_pet(build_pet(path=path), BREEDS)['breed'], 'Calico')
+        with self.assertRaises(PetFileError):
+            read_pet(build_pet(path=path, species=1), BREEDS)
+
     def test_pregnant_pet_is_accepted(self):
         read_pet(build_pet(unborn=1, litter=2), BREEDS)
 

@@ -69,8 +69,9 @@ FILE_NAME = set(b'\\/:*?"<>|')
 LNZ_WRITTEN = bytes(c if 0x20 <= c < 0x7f or c in (9, 10, 13) else 0x20 if c in (11, 12) else 0x3f for c in range(256))
 # A species' run-time folder: its breed files' ending and, for an engine's own species, the species number a pet
 # of it has (the pig and the bunny are taken with either).
-FOLDERS = {row['folder'].lower(): (row['extension'][1:], None if 'breed' in row else ENGINE_TYPES[row['engine']])
+FOLDERS = {row['folder']: (row['extension'][1:], None if 'breed' in row else ENGINE_TYPES[row['engine']])
            for row in SPECIES}
+_FOLDERS_BY_KEY = {name.lower(): kind for name, kind in FOLDERS.items()}
 
 
 class PetFileError(ValueError):
@@ -305,7 +306,7 @@ def _header(data):
         raise PetFileError('Unexpected breed path')
     folder, _, file = path.decode('latin-1').lower().removeprefix('\\resource\\').partition('\\')
     stem, _, extension = file.rpartition('.')
-    kind = FOLDERS.get(folder)
+    kind = _FOLDERS_BY_KEY.get(folder)
     if (not path.lower().startswith(b'\\resource\\') or kind is None or kind[0] != extension or stem != breed.decode('latin-1').lower()
             or kind[1] not in (None, species)):
         raise PetFileError('Unexpected breed path')
