@@ -426,7 +426,8 @@ class InstalledFridgeTests(unittest.TestCase):
         self.assertIn('data-container="0,85,298,448" data-opening="75,85,298,448" '
                       'data-closing="0,85,42,448;256,85,298,448" data-slots="76,105,136,177;137,105,206,176;',
                       parts["images"])
-        places = dict(re.findall(r'<g data-stored="([\w-]+)" data-slot="\d" (?:data-food[^>]*)?transform="([^"]+)"',
+        places = dict(re.findall(r'<g data-stored="([\w-]+)" data-slot="\d" (?:data-food="[\w-]+" )?'
+                                 r'data-places="[^"]+" transform="([^"]+)"',
                                  parts["images"]))
         self.assertEqual(places, {"milk-bottle": "translate(-191 -134)", "veggies-food-bowl": "translate(108 59)",
                                   "banana-food-jar": "translate(45 87)", "carrot-food-jar": "translate(111 85)"})

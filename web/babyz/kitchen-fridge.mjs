@@ -147,9 +147,19 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     }
     doc.dispatchEvent(new CustomEvent("babyz-fridge-door", {detail: {open}}));
   }
+  function putOnShelf(stored, slot) {
+    // MoveAlpoInside keeps the toy in the slot (VA 0x65ccdf-0x65cd2a). Draw uses the row's away frame.
+    const [index, dx, dy] = JSON.parse(stored.dataset.places)[slot];
+    for (const image of stored.querySelectorAll("[data-away-frame]")) {
+      shown(image, Number(image.dataset.awayFrame) === index);
+    }
+    stored.setAttribute("transform", `translate(${dx} ${dy})`);
+    stored.dataset.slot = String(slot);
+    contents[slot] = stored;
+    shown(stored, true);
+  }
   function bindFood(toy) {
     const stored = fridge.querySelector(`[data-food="${toy.id}"]`);
-    const places = JSON.parse(stored.dataset.places);
     const magic = toy.dataset.holdMagic.split(",").map(Number);
     const hit = toy.querySelector("rect");
     const rest = ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
@@ -226,15 +236,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
       event("babyz-fridge-food-pickup");
     }
     function store(slot) {
-      // MoveAlpoInside keeps the food in the slot (VA 0x65ccdf-0x65cd2a) and the cabinet draws it there.
-      const [index, dx, dy] = places[slot];
-      for (const image of stored.querySelectorAll("[data-away-frame]")) {
-        shown(image, Number(image.dataset.awayFrame) === index);
-      }
-      stored.setAttribute("transform", `translate(${dx} ${dy})`);
-      stored.dataset.slot = String(slot);
-      contents[slot] = stored;
-      shown(stored, true);
+      putOnShelf(stored, slot);
       clock.clearTimeout(timer);
       timer = null;
       shown(toy, false);
@@ -393,6 +395,23 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const foods = new Map(Array.from(doc.querySelectorAll("[data-hold-magic]"))
     .filter(toy => toy.dataset.foodModel === undefined).map(toy => [toy.id, bindFood(toy)]));
   const shelves = fridge.querySelector('[data-fridge-shown="open"]');
+  const bottle = contents.find(item => item?.dataset.stored === "milk-bottle" && item.dataset.places);
+  function storeBottle(slot) {
+    const stored = bottle.cloneNode(true);
+    shelves.append(stored);
+    putOnShelf(stored, slot);
+  }
+  if (bottle) scene.addEventListener("babyz-fridge-bottle-drop", event => {
+    // As for a jar, test the draw point against the cabinet but use the hand to choose a free slot.
+    const {from, cancel, hand, point} = event.detail;
+    const slot = cancel ? from : open && hand && inside(container, point) ? slots.findIndex(r => inside(r, hand)) : -1;
+    if (slot >= 0 && !contents[slot]) {
+      storeBottle(slot);
+      event.preventDefault();
+    }
+  });
+  // Wait until a stored bottle has left the room's drawing to count the bottles still outside.
+  if (bottle) scene.addEventListener("babyz-milk-bottle-placed", saveFoods);
   function copy(template, id = null) {
     // A food of the template's kind with an id of its own, drawn after it, and its stored frames on the shelves.
     const kind = template.dataset.foodKind, view = template.closest("svg");
@@ -420,8 +439,16 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   const FOODS_KEY = "babyz:Kitchen:foods";
   function saveFoods() {
     try {
-      clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(Array.from(foods.values(), food => food.entry())
-        .filter(Boolean)));
+      const entries = Array.from(foods.values(), food => food.entry()).filter(Boolean);
+      if (bottle) {
+        const room = Array.from(scene.querySelectorAll("[data-nipple-ball]"), toy => {
+          if (toy.dataset.chairSlot !== undefined) return {tray: Number(toy.dataset.chairSlot)};
+          return {at: /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number)};
+        });
+        const slots = contents.flatMap((item, slot) => item?.dataset.stored === "milk-bottle" ? [slot] : []);
+        entries.push({id: "milk-bottle", slots, room});
+      }
+      clock.localStorage?.setItem(FOODS_KEY, JSON.stringify(entries));
     } catch {
       // Storage quotas and file-origin restrictions do not affect the current visit.
     }
@@ -444,6 +471,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     // A reload brings every food back full: the container's constructor zeroes its taken count and no record keeps it
     // (Sprite_Food_Container, VA 0x69d868).
     for (const food of foods.values()) food.restore(null);
+    // Older records leave the first bottle in slot 0. After a move a jar may occupy that slot.
+    const milk = entries.get("milk-bottle");
+    if (bottle && Array.isArray(milk?.slots) && milk.slots.length <= slots.length &&
+        milk.slots.every(slot => Number.isSafeInteger(slot) && slot >= 0 && slot < slots.length)) {
+      contents[contents.indexOf(bottle)] = null;
+      bottle.remove();
+      for (const slot of new Set(milk.slots)) storeBottle(slot);
+      if (Array.isArray(milk.room)) scene.dispatchEvent(new CustomEvent("babyz-bottles-restore", {detail: milk.room}));
+    }
     for (const [id, entry] of entries) foods.get(id)?.restore(entry);
   }
   restoreFoods();
@@ -470,7 +506,15 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const slot = inside(container, point)
       ? slots.findIndex((rect, index) => contents[index] && inside(rect, point)) : -1;
     if (slot >= 0) {
-      foods.get(contents[slot].dataset.food)?.take(event, point, slot);
+      const stored = contents[slot];
+      if (bottle && stored.dataset.stored === "milk-bottle") {
+        const take = new CustomEvent("babyz-fridge-bottle-take", {cancelable: true, detail: {pointer: event, slot}});
+        scene.dispatchEvent(take);
+        if (take.defaultPrevented) {
+          contents[slot] = null;
+          stored.remove();
+        }
+      } else foods.get(stored.dataset.food)?.take(event, point, slot);
       return;
     }
     if (closing.some(rect => inside(rect, point))) setOpen(false);

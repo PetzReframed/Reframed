@@ -150,12 +150,13 @@ def stored_toys(game_dir: Path, colors: list[str], slots: list[tuple[int, int, i
         away = frames_of(module, name + "_AWAY")
         places = [away_place(away, index, rect) for index, rect in enumerate(slots)]
         food = toy in FOODS
-        # A food can go back into any slot, so it carries every frame some slot shows, each once.
-        shown = sorted({index for index, _, _ in places}) if food else [places[slot][0]]
+        # Both food and bottles can move to another row. Keep each shelf frame once.
+        shown = sorted({index for index, _, _ in places})
         images = "".join(frame_image(away[index], colors, f'data-away-frame="{index}"' +
                                      ("" if index == places[slot][0] else ' display="none"')) for index in shown)
         _, dx, dy = places[slot]
-        data = f' data-food="{slug(toy)}" data-places="{json.dumps(places, separators=(",", ":"))}"' if food else ""
+        data = f' data-food="{slug(toy)}"' if food else ""
+        data += f' data-places="{json.dumps(places, separators=(",", ":"))}"'
         stored.append(f'<g data-stored="{slug(toy)}" data-slot="{slot}"{data} transform="translate({dx} {dy})">'
                       f'{images}</g>')
         if food:

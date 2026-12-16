@@ -368,11 +368,14 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('data-open="false" data-container="20,22,30,31" data-opening="23,22,30,31" '
                       'data-closing="20,22,21,31;29,22,30,31" data-slots="96,42,156,114;157,42,226,113;', fridge)
         self.assertIn('<clipPath id="fridge-clip"><rect x="20" y="22" width="10" height="9"/></clipPath>', scene)
-        # The stored bottle shows only the frame of its own slot. The jar can go back into any slot, so it carries
-        # frames 1 and 2 and its place in each slot.
+        # Both the stored bottle and the jar can go back into any slot. Each carries both row frames.
         self.assertRegex(scene, r'<g data-fridge-shown="open" display="none" clip-path="url\(#fridge-clip\)">'
-                                r'<g data-stored="milk-bottle" data-slot="0" transform="translate\(123 107\)">'
+                                r'<g data-stored="milk-bottle" data-slot="0" data-places="\[\[1,123,107\],'
+                                r'\[1,188,106\],\[1,254,105\],\[2,125,197\],\[2,190,195\],\[2,256,193\],'
+                                r'\[2,130,289\],\[2,195,285\],\[2,262,281\]\]" transform="translate\(123 107\)">'
                                 r'<image data-away-frame="1" x="1" y="0" width="4" height="7" href="data:image/png;'
+                                r'base64,[^"]+"/><image data-away-frame="2" display="none" x="2" y="0" width="4" '
+                                r'height="8" href="data:image/png;'
                                 r'base64,[^"]+"/></g><g data-stored="banana-food-jar"')
         self.assertIn('<g data-stored="banana-food-jar" data-slot="4" data-food="banana-food-jar" data-places="'
                       '[[1,122,107],[1,187,106],[1,253,105],[2,124,197],[2,189,195],[2,255,193],[2,129,289],'

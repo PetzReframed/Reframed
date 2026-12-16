@@ -96,7 +96,7 @@ const image = (dataset, [x, y, width, height], display) =>
 // jar of capacity 3 out of the refrigerator, the model of the Peas Food Jar and the Spoon, held at its ball 0, dipping
 // with ball 18 at (0, 10) of its own coordinates. Every frame of the jars starts hidden, as on the page.
 // localStorage is the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined, tray = false, spoonModel = null) {
+function kitchen(localStorage = undefined, tray = false, spoonModel = null, coldBottle = false) {
   const spoonItem = new FakeNode("g", {dataset: {closetItem: "spoon", slot: "0", entry: "0", takes: "spoon"}});
   const spongeItem = new FakeNode("g", {dataset: {closetItem: "sponge", slot: "1", entry: "1"}});
   const peasItem = new FakeNode("g", {dataset: {closetItem: "peas-food-jar", slot: "2", entry: "2",
@@ -123,6 +123,17 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null) {
   const fridge = new FakeNode("svg", {id: "kitchen-fridge", dataset: {open: "false", container: "0,0,1,1",
                                                                        opening: "0,0,1,1", closing: "", slots: "0,0,1,1"},
                                       children: [shelves]});
+  if (coldBottle) {
+    Object.assign(fridge.dataset, {container: "0,0,100,100", opening: "0,0,100,100",
+                                  slots: "10,30,35,55;40,30,65,55;10,60,35,85"});
+    const places = "[[1,20,40],[1,50,40],[2,20,70]]";
+    Object.assign(stored.dataset, {slot: "1", places});
+    stored.removeAttribute("display");
+    jar.setAttribute("display", "none");
+    shelves.append(new FakeNode("g", {dataset: {stored: "milk-bottle", slot: "0", places},
+      attributes: {transform: "translate(20 40)"}, children: [
+        image({awayFrame: "1"}, [0, 0, 5, 7]), image({awayFrame: "2"}, [0, 0, 6, 8], "none")]}));
+  }
   // The model of the Peas Food Jar: hidden, with its stored frames beside it.
   const peasFrames = ["grabbed", "dropped", "resting"].map(foodFrame => image({foodFrame}, [0, 0, 20, 30], "none"));
   const peas = new FakeNode("g", {id: "peas-food-jar", dataset: {holdMagic: "10,15", flavor: "0", capacity: "10", taken: "0",
@@ -177,15 +188,15 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null) {
   let refills = 0;
   doc.addEventListener("babyz-closet-refill", () => refills++);
   bindKitchenCloset(doc, clock);
-  bindKitchenFridge(doc, clock);
   if (tray) bindMilkBottle(doc);
+  bindKitchenFridge(doc, clock);
   bindSpoon(doc, clock);
   bindClosetDrops(doc);
   const pointer = (type, [clientX, clientY], target) =>
     ({type, clientX, clientY, target, timeStamp: 0, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   const at = (node, type, point) => node.dispatchEvent(pointer(type, point, node));
   return {
-    doc, closet, contents, spoonItem, spongeItem, peasItem, shut, opened, jar, jarFrames, peas, shelves, spoon, spoonHit,
+    doc, closet, contents, spoonItem, spongeItem, peasItem, shut, opened, jar, jarHit, jarFrames, peas, shelves, spoon, spoonHit,
     poses, scene, timers, events, clock, refills: () => refills,
     press: point => at(scene, "pointerdown", point),
     pressJar: point => at(jar, "pointerdown", point),
@@ -809,6 +820,70 @@ test("a bottle from the food closet feeds independently while another bottle sta
   trayPointer(last.querySelector("rect"), "pointermove", [160, 135]);
   trayPointer(last.querySelector("rect"), "pointerup", [160, 135], 30);
   assert.equal(last.dataset.chairSlot, "0");
+});
+
+test("a refrigerated bottle returns on cancel and shares empty shelf positions with food across a reload", () => {
+  const records = new Map();
+  const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+  function opened() {
+    const k = kitchen(storage, true, null, true);
+    k.press([5, 5]);
+    const bottles = () => k.shelves.querySelectorAll('[data-stored="milk-bottle"]');
+    return {...k, bottles, held: () => k.doc.getElementById(k.scene.dataset.heldToy)};
+  }
+  let k = opened();
+  k.press([20, 40]);
+  assert.equal(k.held().getAttribute("transform"), "translate(20 40)");
+  assert.equal(k.bottles().length, 0);
+  trayPointer(k.held().querySelector("rect"), "pointercancel", [20, 40]);
+  assert.equal(k.bottles()[0].dataset.slot, "0");
+  k.press([20, 40]);
+  const hit = k.held().querySelector("rect");
+  trayPointer(hit, "pointermove", [20, 70]);
+  trayPointer(hit, "pointerup", [20, 70], 30);
+  const lower = k.bottles()[0];
+  assert.equal(lower.dataset.slot, "2");
+  assert.equal(lower.getAttribute("transform"), "translate(20 70)");
+  assert.equal(lower.querySelector('[data-away-frame="1"]').getAttribute("display"), "none");
+  assert.equal(lower.querySelector('[data-away-frame="2"]').getAttribute("display"), null);
+  // The jar takes the bottle's old slot. A reload must leave the bottle on the lower shelf.
+  k.press([50, 40]);
+  assert.equal(k.held(), k.jar);
+  trayPointer(k.jarHit, "pointermove", [20, 40]);
+  trayPointer(k.jarHit, "pointerup", [20, 40], 30);
+  k = opened();
+  assert.equal(k.bottles()[0].dataset.slot, "2");
+  k.press([20, 40]);
+  assert.equal(k.held(), k.jar);
+  trayPointer(k.jarHit, "pointercancel", [20, 40]);
+  // The room's bottle cannot replace the jar but fits into its old place. The other bottle stays put.
+  const room = k.doc.getElementById("milk-bottle"), first = room.querySelector("rect");
+  trayPointer(first, "pointerdown", [20, 40]);
+  trayPointer(first, "pointerup", [20, 40]);
+  assert.equal(k.bottles().length, 1);
+  trayPointer(first, "pointerdown", [50, 40]);
+  trayPointer(first, "pointerup", [50, 40]);
+  assert.equal(k.doc.getElementById(room.id), null);
+  assert.deepEqual(k.bottles().map(node => node.dataset.slot).sort(), ["1", "2"]);
+  k = opened();
+  assert.deepEqual(k.bottles().map(node => node.dataset.slot).sort(), ["1", "2"]);
+  assert.equal(k.scene.querySelectorAll("[data-nipple-ball]").length, 0);
+  // Both bottles can come back out. Their floor and tray locations survive without a new first-fill bottle.
+  for (const [shelf, point] of [[[50, 40], [160, 135]], [[20, 70], [300, 100]]]) {
+    k.press(shelf);
+    const handle = k.held().querySelector("rect");
+    trayPointer(handle, "pointermove", point);
+    trayPointer(handle, "pointerup", point, 30);
+  }
+  k = opened();
+  assert.equal(k.bottles().length, 0);
+  const bottles = k.scene.querySelectorAll("[data-nipple-ball]");
+  assert.equal(bottles.length, 2);
+  assert.equal(bottles[0].dataset.chairSlot, "0");
+  assert.equal(bottles[0].getAttribute("transform"), "translate(160 120)");
+  assert.equal(bottles[1].getAttribute("transform"), "translate(300 231)");
+  trayPointer(bottles[1].querySelector("rect"), "pointerdown", [300, 231]);
+  assert.equal(k.held(), bottles[1]);
 });
 
 function trayToy(k, kind) {

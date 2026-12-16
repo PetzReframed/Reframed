@@ -236,10 +236,10 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   assert.equal(k.jar.dataset.held, "true");
 });
 
-test("a cancelled hold returns the food to its slot, and the stored bottle stays in its own", () => {
+test("a cancelled hold returns the food to its slot while a bottle without a carry model stays in its own", () => {
   const k = kitchen();
   k.press([40, 50]);
-  // Slot 0 holds the Milk Bottle, which the page does not let the hand take: the press does nothing.
+  // This fixture has a shelf image alone. kitchen-spoon.test.mjs provides the Milk Bottle the hand can take.
   k.press([31, 31], 900);
   assert.equal(k.bottleStored.getAttribute("display"), null);
   assert.equal(k.scene.dataset.heldToy, undefined);

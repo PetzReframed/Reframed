@@ -29,7 +29,7 @@ export function bindMilkBottle(doc) {
   const cell = Number(surface?.floorCell);
   // Every bottle has the same geometry. The page has one hand and one baby.
   let pointer = null, toy = null, inMouth = false;
-  let previous = null;
+  let previous = null, from = null;
   let handTick, lastHand, prior;
   function translation() {
     return /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
@@ -66,6 +66,11 @@ export function bindMilkBottle(doc) {
   }
   // AlpoSprite::SetUsed requests foley type 1 for a bottle hosted by the chair (VA 0x6431c5-0x6431cf).
   const dropSound = bottle => bottle.dispatchEvent(new Event("babyz-milk-bottle-drop", {bubbles: true}));
+  function dropped(remove) {
+    dropSound(toy);
+    if (remove) toy.remove();
+    scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
+  }
   function release(event, cancel) {
     if (event.pointerId !== pointer) return;
     pointer = null;
@@ -74,7 +79,7 @@ export function bindMilkBottle(doc) {
     delete scene.dataset.heldToy;
     delete toy.dataset.held;
     delete toy.dataset.hand;
-    if (cancel) {
+    if (cancel && from === null) {
       if (previous) place(previous);
       else toy.remove();
       return;
@@ -83,14 +88,25 @@ export function bindMilkBottle(doc) {
     const {width, height} = svg.viewBox.baseVal;
     const [x, y] = translation();
     delete toy.dataset.chairSlot;
-    if (prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30) {
-      const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
+    const slow = prior && Math.hypot(lastHand[0] - prior[0], lastHand[1] - prior[1]) < 30;
+    const point = [Math.trunc((2 * x + rect[0] + rect[2]) / 2), Math.trunc((2 * y + rect[1] + rect[3]) / 2)];
+    if (slow || from !== null) {
+      // The refrigerator takes a gentle drop in an empty slot. Cancelling a take puts the bottle back.
+      const shelf = new CustomEvent("babyz-fridge-bottle-drop", {cancelable: true,
+        detail: {from, cancel, hand: slow ? lastHand : null, point}});
+      scene.dispatchEvent(shelf);
+      if (shelf.defaultPrevented) {
+        if (cancel) toy.remove();
+        else dropped(true);
+        return;
+      }
+    }
+    if (slow) {
       const ask = new CustomEvent("babyz-closet-drop", {bubbles: true, cancelable: true,
                                                        detail: {kind: "milk-bottle", point, scene}});
       toy.dispatchEvent(ask);
       if (ask.defaultPrevented) {
-        dropSound(toy);
-        toy.remove();
+        dropped(true);
         return;
       }
       if (scene.dataset.chairTray) {
@@ -102,13 +118,14 @@ export function bindMilkBottle(doc) {
                        Math.max(-rect[1], Math.min(height - rect[3], y))];
       place(floors?.length && cell > 0 ? restingTranslation(clipped, rect, floorUnder(clipped)) : clipped);
     }
-    dropSound(toy);
+    dropped(false);
   }
-  function grab(bottle, event, fresh) {
+  function grab(bottle, event, fresh, slot = null) {
     toy = bottle;
     toy.querySelector("rect").setPointerCapture(event.pointerId);
     pointer = event.pointerId;
     previous = fresh ? null : translation();
+    from = slot;
     handTick = -1;
     lastHand = prior = null;
     scene.dataset.heldToy = toy.id;
@@ -136,13 +153,40 @@ export function bindMilkBottle(doc) {
   // including after the player has put every bottle away (SpriteCloset::check_run_clicks_on_rect, 0x660ec8).
   const model = first.cloneNode(true);
   let number = 0;
-  doc.addEventListener("babyz-closet-take", event => {
-    if (event.detail.toy !== "milk-bottle" || pointer !== null) return;
+  function makeCopy(source) {
     const copy = model.cloneNode(true);
-    copy.id = `milk-bottle-closet-${++number}`;
+    copy.id = `milk-bottle-${source}-${++number}`;
     svg.append(copy);
     bind(copy);
-    grab(copy, event.detail.pointer, true);
+    return copy;
+  }
+  doc.addEventListener("babyz-closet-take", event => {
+    if (event.detail.toy === "milk-bottle" && pointer === null) grab(makeCopy("closet"), event.detail.pointer, true);
+  });
+  scene.addEventListener("babyz-fridge-bottle-take", event => {
+    if (pointer !== null) return;
+    grab(makeCopy("fridge"), event.detail.pointer, true, event.detail.slot);
+    event.preventDefault();
+  });
+  // The refrigerator restores its contents after this module binds. Reuse the first-fill bottle for the
+  // first room entry. If every bottle was put away, keep only the model for future takes.
+  scene.addEventListener("babyz-bottles-restore", ({detail}) => {
+    const {width, height} = svg.viewBox.baseVal;
+    let used = false;
+    for (const entry of detail) {
+      const {tray, at} = entry ?? {};
+      const onTray = scene.dataset.chairTray && Number.isInteger(tray) && tray >= 0 && tray < 3 &&
+        !scene.querySelector(`[data-chair-slot="${tray}"]`);
+      if (!onTray && !(Array.isArray(at) && at.length === 2 && at.every(Number.isSafeInteger) &&
+          at[0] + rect[0] >= 0 && at[0] + rect[2] <= width && at[1] + rect[1] >= 0 && at[1] + rect[3] <= height)) continue;
+      const bottle = used ? makeCopy("kept") : first;
+      used = true;
+      if (onTray) {
+        bottle.dataset.chairSlot = String(tray);
+        scene.dispatchEvent(new CustomEvent("babyz-chair-position", {detail: {toy: bottle, rect}}));
+      } else bottle.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+    }
+    if (!detail.length) first.remove();
   });
   function suckled(hidden) {
     const shown = hidden ? "suckled" : "whole";
