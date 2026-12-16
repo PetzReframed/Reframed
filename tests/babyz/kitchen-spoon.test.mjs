@@ -349,7 +349,7 @@ test("the spoon dips into the food on the floor, takes its portions and loses a 
   assert.equal(k.events.length, dips);
 });
 
-test("a turned Spoon draws the held food and updates the grip, bite and dip points from the same model", () => {
+function spoonModel() {
   const frame = Array.from({length: 23}, () => [0, 0, 0, 0, 0, 0]);
   frame[2] = [-10, 0, -5, 0, 0, 0];
   frame[4] = [0, 2, 4, 0, 0, 0];
@@ -358,8 +358,12 @@ test("a turned Spoon draws the held food and updates the grip, bite and dip poin
   const palette = Array.from({length: 256}, (_, i) => "#" + i.toString(16).padStart(2, "0").repeat(3));
   const balls = frame.map(() => ({diameter: 4, shown: true, fill: 80, outline: -1, outlineColor: -1,
                                   fuzz: 0, texture: null}));
-  const k = kitchen(undefined, false, {frame, balls, palette, roll: 0, tilt: 0, scales: {points: 256, balls: 256},
-    foods: {"banana-food-jar": 160}, lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true});
+  return {frame, balls, palette, roll: 0, tilt: 0, scales: {points: 256, balls: 256},
+          foods: {"banana-food-jar": 160}, lines: [], paintBalls: [], textures: [], drawLinesBeforeBalls: true};
+}
+
+test("a turned Spoon draws the held food and updates the grip, bite and dip points from the same model", () => {
+  const k = kitchen(undefined, false, spoonModel());
   k.press([520, 110]);
   k.press([425, 40]);
   k.move([60, 100]);
@@ -406,6 +410,26 @@ test("a turned Spoon draws the held food and updates the grip, bite and dip poin
   assert.equal(k.spoon.dataset.dipBall, "0,10");
   assert.equal(k.spoon.dataset.mouthBall, "0,14");
   assert.equal(k.spoon.dataset.drawRect, "-5,-10,5,20");
+});
+
+test("the tray and food closet test the turned Spoon at release before it returns to its resting pose", () => {
+  function dropAt(hand) {
+    const k = kitchen(undefined, true, spoonModel());
+    k.press([520, 110]);
+    k.press([425, 40]);
+    k.move(hand);
+    k.doc.dispatchEvent(new CustomEvent("babyz-spoon-turn", {detail: {yaw: 64, rotationYZ: 0, distance: 50}}));
+    assert.equal(k.spoon.dataset.drawRect, "-12,-7,15,9");
+    trayPointer(k.spoonHit, "pointerup", hand, 30);
+    assert.equal(k.spoon.dataset.drawRect, "-5,-10,5,20");
+    return k.spoon;
+  }
+  // The draw point is six pixels to the right of the hand. The tray starts at 100, the closet at 400.
+  const tray = dropAt([95, 121]);
+  assert.equal(tray.dataset.chairSlot, "0");
+  assert.equal(tray.getAttribute("transform"), "translate(160 120)");
+  assert.equal(dropAt([395, 60]).getAttribute("display"), "none");
+  assert.equal(dropAt([285, 121]).dataset.chairSlot, undefined);
 });
 
 test("during a bite ball 4 follows the mouth while the hand moves and ball 2 rejoins the hand on restore", () => {

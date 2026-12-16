@@ -584,6 +584,10 @@ class InstalledFeedingTests(unittest.TestCase):
         self.assertEqual(self.slot(0x5944d2, 4 * 7), 0x5943cb)
 
     def test_high_chair_drop_uses_the_nearest_of_three_places_for_baskable_toys(self):
+        # AlpoSprite::RunClicks asks for GetDropTest before RunClicksDropped chooses the Spoon's resting angles.
+        self.assertEqual(self.slot(SPOON_VTABLE, 0x254), 0x67af23)
+        self.same([(0x640a78, "call", "dword ptr [edx + 0x260]"), (0x640c83, "call", "dword ptr [eax + 0x254]"),
+                   (0x67b027, "push", "1"), (0x67b02c, "call", "0x67d3bf")])
         # Sprite_Spoon, Sprite_Milk and Sprite_Food_Container set the flag GetBaskable reads.
         self.same([(0x63c6c6, "mov", "byte ptr [edx + 0x3dcc], 1"), (0x69ff46, "mov", "byte ptr [edx + 0x3dcc], 1"),
                    (0x69d951, "mov", "byte ptr [eax + 0x3dcc], 1"), (0x40e58a, "mov", "al, byte ptr [eax + 0x3dcc]")])
