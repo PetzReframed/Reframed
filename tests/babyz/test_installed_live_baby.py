@@ -36,8 +36,10 @@ class InstalledLiveBabyTests(unittest.TestCase):
         self.compare_room(NURSERY_MODULE, "NURSERY", {"crib": True, "reach": True})
 
     def test_every_frame_the_kitchen_and_the_house_draw_live_match_their_prepared_frames(self):
-        # The Kitchen's pose view, which the house page shows in every room, with the high chair's groups and the
-        # crib's, the reach's and the changing table's for the house.
+        # The Kitchen's pose view with the high chair's groups and the crib's, the reach's and the changing table's for
+        # the house. The house page shows it in every room with the crawl besides, and
+        # tests.babyz.test_installed_crawl compares the frames the crawl adds and checks that the high chair's keep the
+        # records they have here.
         self.compare_room(KITCHEN_MODULE, "KITCHEN", {"chair": True, "crib": True, "reach": True, "table": True})
 
     def compare_room(self, module: str, backdrop: str, group_options: dict[str, bool]) -> None:

@@ -55,7 +55,9 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
                        saved_baby: Path | None = None, house: list | None = None, crib: bool = False) -> None:
     """Write the Kitchen's page to `output`. With `house`, the list of the house page's rooms (house_browser.py), the
     Kitchen joins it instead. With `crib` its pose view also holds the frames of the Nursery's crib and of sleep, the
-    reach for an offered toy and the Clothes Closet's changing table, for a page that holds those rooms too."""
+    reach for an offered toy and the Clothes Closet's changing table, for a page that holds those rooms too, and the
+    crawl, the walk toward a toy and the play with it, as the playable Nursery's does
+    (babyz/autonomous-play.md#the-crawl)."""
     # A saved baby is named and drawn as the Nursery does it, and the two pages keep it under one name.
     baby_name = save = saved_appearance = None
     load_type, portraits = 0, ()
@@ -80,7 +82,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle_point else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
-                                table=crib, live=True)
+                                table=crib, live=True, crawl=crib)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""

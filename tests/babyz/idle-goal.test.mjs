@@ -810,6 +810,22 @@ test("a toy that leaves the room before the hands close is not taken, and a lift
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
 });
 
+test("a baby that leaves its room lets go of the toy it holds", () => {
+  // The house page stops the baby of the room the player leaves (bindEntryPlayback), as ResetCharacter does with
+  // DetachSprites(-1, 666) (VA 0x58e430-0x58e43f). The toy stays where the hands held it.
+  const toy = movableToy(500, 690);
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24", toys: [toy],
+                         words: [...PLAY_WORDS, ...Array(200).fill(0)]});
+  baby.moveTo(500, 650);
+  baby.entered();
+  baby.updates(5);
+  assert.deepEqual([baby.sent("toy-baby-hold"), baby.sent("toy-baby-drop")], [[{toy: "ball"}], []]);
+  const held = toy.getAttribute("transform");
+  baby.binding.stop();
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+  assert.equal(toy.getAttribute("transform"), held);
+});
+
 test("a held toy drawn from a filmstrip lies with the point (128, 90) of its frames on the ball that holds it", () => {
   // The toy shows a frame 20 pixels square whose middle lies at (110, 80) of the filmstrip's coordinates. Placed at
   // (390, 610), its draw point is (500, 690), as in the pick-up above.
@@ -1005,6 +1021,50 @@ test("a walking baby wholly outside the room is moved back to its edge and turns
   assert.match(baby.at(), /^translate\(\S+ 785\)$/);
   const turn = Number(baby.turn());
   assert.ok(turn <= -75 && turn >= -100, `the baby turned to ${turn}`);
+});
+
+test("a baby that arrives with the player walks in from the left of the room, turned into it", () => {
+  // BabyPlanEnterPlayscene (babyz/travel.md#arriving). Word 8 hides the baby for five updates. Word 4 draws the
+  // height 651, a pixel below the lowest, 50 below the floor's horizon at y 600. Word 44 draws -59, the turn the plan
+  // keeps the baby at while its rectangle's left edge lies left of the room, and word 400 the inset 27. The plan puts
+  // the baby's rectangle, 17 pixels to each side of its place, 200 pixels left of the room.
+  const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24",
+                         words: [8, 4, 44, 400, ...Array(400).fill(0)]});
+  baby.binding.arrive("Kitchen");
+  assert.equal(baby.at(), "translate(-183 651)");
+  assert.deepEqual(baby.updates(3), [[], [], []]);
+  // The update the baby is drawn in starts the way to the point 400 pixels inside the room: the walk, action 432,
+  // behind the transitions from the entry's state 24 to state 26.
+  assert.deepEqual(baby.updates(3), [["reach-24-3-0"], ["walk-3-23-0"], ["walk-23-26-0"]]);
+  // The first frame that carries the paws moves the rectangle back to touch the room's left edge
+  // (DoLocationClipping).
+  assert.equal(baby.at(), "translate(-17 651)");
+  const place = () => Number(/^translate\((\S+) 651\)$/.exec(baby.at())[1]);
+  // Each lap of the walk carries the baby 5 pixels on. Left of the room the plan sets the turn before each frame,
+  // and the rotation's aim at the point, which lies at -64, moves it at most one unit in that frame. At the end of a
+  // lap that leaves the rectangle short of the room, state 33 turns the baby to the point at once instead.
+  let outside = 0;
+  const turns = new Set();
+  while (!baby.resumes().length) {
+    const left = place() - 17;
+    baby.update();
+    // The plan's test of the update comes before its frame: the way in goes on from an edge at most the inset inside.
+    assert.equal(baby.resumes().length, left > 27 ? 1 : 0, `the plan found the left edge at ${left}`);
+    if (left >= 0) continue;
+    outside++;
+    const turned = Number(baby.turn());
+    turns.add(turned);
+    assert.ok([-59, -60].includes(turned) || (turned === -64 && left + 34 <= 0),
+              `with its left edge at ${left} the baby is turned ${turned}`);
+  }
+  assert.ok(outside > 15, `the baby took ${outside} updates to come into the room`);
+  assert.deepEqual([...turns].sort(), [-59, -60, -64]);
+  // The way in ends in the update that finds the left edge more than the inset inside the room, and the plan's end
+  // draws the next goal: the idle goal alone for a baby so near the room's left edge. The baby stays turned into the
+  // room.
+  assert.deepEqual(baby.resumes(), ["idle"]);
+  assert.ok(place() - 17 > 27 && place() - 17 <= 32, `the way in ended with the baby at ${baby.at()}`);
+  assert.ok(Number(baby.turn()) <= -59 && Number(baby.turn()) >= -64, `the baby came in turned ${baby.turn()}`);
 });
 
 test("a live plant is rooted and is not a toy the baby chooses, and a picked plant is one", () => {

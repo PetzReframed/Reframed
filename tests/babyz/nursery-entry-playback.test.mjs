@@ -412,8 +412,9 @@ test("a completed landing resumes the planner one update after its final frame u
 test("a baby the player carries to another room before its landing ends draws its goals there", () => {
   // The lift turned the goals off, and leaving cancels the landing whose end would have turned them on again
   // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md). Word 8 hides the arriving baby for five
-  // updates, words 4 and 400 place it, and word 0 draws its next goal.
-  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"], {words: [8, 4, 400, 0]});
+  // updates, words 4, 0 and 400 place it, and word 0 draws its next goal.
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"],
+                        {words: [8, 4, 0, 400, 0]});
   baby.press(60, 110);
   baby.release(60, 110);
   assert.equal(baby.room.href, "#landing-0");

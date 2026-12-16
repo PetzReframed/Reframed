@@ -95,6 +95,8 @@ EXPORTS = {
     "?RunUpdate@BabySprite@@UAEXXZ": 0x58749a,
     "?Draw@BabySprite@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x5887a0,
     "?ResetCharacter@BabySprite@@UAEXXZ": 0x58e338,
+    "?DetachSprites@CharacterSprite@@UAEXHH@Z": 0x5d8114,
+    "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z": 0x5d6aa5,
     "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
     "?Execute@BabyGoalEnterPlayscene@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x546049,
     "?Execute@BabyPlanEnterPlayscene@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x56c1d0,
@@ -137,6 +139,7 @@ VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {0x44: SET_DRAW_POINT, 0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
                                     0x3c8: "?ResetCharacter@BabySprite@@UAEXXZ",
                                     0x3cc: "?SwitchToNewEnvironment@BabySprite@@UAEXXZ",
+                                    0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
                                     0x52c: "?GetCanBeLeftInCurrentArea@CharacterSprite@@UBE_NXZ",
                                     0x530: "?SetCanBeLeftInCurrentArea@CharacterSprite@@UAEX_N@Z"},
     "??_7Sprite_House_Nav@@6BXSound@@@": {0x44: SET_DRAW_POINT, 0x380: PLAY_SOUND},
@@ -252,6 +255,9 @@ CODE = (
     # SwitchToNewEnvironment (+0x3cc).
     (0x6886ed, "8b55e88b028b4de8ff902c05000025ff00000085c07402eb1e6aff8b4de851b910747c00e85db3f6ff8b55e88b028b4de8ff90"
                "cc030000"),
+    # BabySprite::ResetCharacter lets go of the sprites attached to the baby: DetachSprites(-1, 666) through slot
+    # +0x4a8, so a toy the baby holds stays in the room the baby leaves.
+    (0x58e430, "689a0200006aff8b4da48b118b4da4ff92a8040000"),
     # BabyStateInCrib::Execute lets a baby in its crib stay behind (SetCanBeLeftInCurrentArea(true)).
     (0x5c8056, "6a018b55d88b028b4dd8ff9030050000"),
     # BabySprite::SwitchToNewEnvironment resets the baby again and keeps rand2(3, 6) at 0x5214. BabySprite::Draw
@@ -280,6 +286,11 @@ CODE = (
     (0x56c425, "a158487c008b88c005000081c1900100008b550c898a94000000"),
     (0x56c463, "8b55f88b028b4df8ff90580800008b4d0c8b9198000000528b450c8b8894000000518b55f88b028b4df8ff90e8070000"),
     (0x56c4d1, "8b1558487c0081c2c00500008955a88b45f88b108b4df8ff52388b4da88b118b4d0c03515439107e226a04"),
+    # While the rectangle's left edge lies left of the shell's, step 1 keeps the draw at +0x50 as the baby's turn:
+    # offset 0x40 of the ball state at 0x387c, field 0x38bc, which GetSpriteRotation1 answers.
+    (0x56c498, "8b4df88b118b4df8ff52388b0d58487c008b91c00500003b107e1e8b450c8b4850894dac8b55f881c27c3800008955b08b45b0"
+               "8b4dac894840"),
+    (0x5d6ac8, "8b45088b88bc380000"),
     # Area::GetWorldBoundary: the shell 200 wider on each side, 300 higher and 200 lower.
     (0x68722e, "558bec83ec08894df8a158487c0005c00500008945fc8b4d088b55fc8b0289018b4d088b55fc8b42088941088b4d088b55fc8b"
                "42048941048b4d088b55fc8b420c89410c8b4d088b1181eac80000008b450889108b4d088b510881c2c8000000"),

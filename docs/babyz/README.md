@@ -81,10 +81,10 @@ In the larger layout the Family Room's Cuckoo Clock hangs on the wall. It shows 
 
 The house tool puts the seven rooms on one page, each as its own page prepares it, with one baby. Set `BABYZ_GAME_DIR` to the installation directory, or pass `--game-dir`, and choose a new output path in an existing local directory:
 
-- `python -m tools.babyz.house_browser local/house.html` writes a self-contained page to open from disk. Press the House Navigation button on the bar at the lower left to open the house, then press a room to go there. The baby comes along and appears near the room's left edge, where the original's crawl in from that edge ends.
+- `python -m tools.babyz.house_browser local/house.html` writes a self-contained page to open from disk. Press the House Navigation button on the bar at the lower left to open the house, then press a room to go there. The baby comes along and walks in from the room's left edge. In every room the baby crawls about by itself, goes to a toy on the floor, picks it up or swats it and plays with it, as on the playable Nursery.
 - `python -m tools.babyz.house_browser local/host/house --hosted` writes the page with content-hashed resources into a new directory. Run `python -m http.server 8080 --bind 127.0.0.1 --directory local/host` and open `http://127.0.0.1:8080/house/`.
 
-Add `--saved-baby "path/to/adopted.baby"` to name and draw that baby. The page starts in the room it was left in, which the browser keeps, or in the Playroom, and keeps the same baby as the single room pages prepared from that save. The rules behind the travel, and what the page leaves out, are described in [Travel between the Babyz rooms](travel.md#the-prepared-house-page).
+Add `--saved-baby "path/to/adopted.baby"` to name and draw that baby. A baby whose save holds its own appearance keeps its prepared pictures: it stays where it sits and appears near the left edge of a room it arrives in, because the crawl and the walk need a baby that the page draws itself ([the crawl](autonomous-play.md#the-crawl)). The page starts in the room it was left in, which the browser keeps, or in the Playroom, and keeps the same baby as the single room pages prepared from that save. The rules behind the travel, and what the page leaves out, are described in [Travel between the Babyz rooms](travel.md#the-prepared-house-page).
 
 ### Size of the house page
 

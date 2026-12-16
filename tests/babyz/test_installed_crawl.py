@@ -31,6 +31,7 @@ from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_fr
                                         pick_groups, play_frames, spin_frames, spin_groups, swat_groups,
                                         tickle_frames, tickle_groups, transition_action, turned_frames, walk_frames,
                                         walk_groups)
+from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import rotation_coefficients
@@ -463,6 +464,38 @@ class InstalledCrawlTests(unittest.TestCase):
                 groups = frames_of(self.nursery_view(turn=turn))
             for number, drawing in zip(drawn, live_drawings(form, drawn, turn)):
                 compare_drawing(self, drawing, [(f"{shown[number]} at turn {turn}", groups[shown[number]])])
+
+    def test_the_house_s_pose_view_holds_the_nursery_s_live_frames_and_the_high_chair_s(self):
+        # The house page shows the Kitchen's pose view in every room: in the Kitchen's palette, with the high chair,
+        # the crib, the reach, the changing table and the crawl (tools/babyz/kitchen_browser.py). Its live form is the
+        # Nursery's with the crawl, which the tests above compare with the prepared frames: the same model in the same
+        # palette, every frame with the same record and every group the page makes with the same frame and data. It
+        # holds the frames of the high chair's groups besides, each with the record that the view without the crawl
+        # gives it, whose frames tests.babyz.test_installed_live_baby compares.
+        _, nursery, _ = self.live_view()
+        colors = indexed_bitmap(PeFile(self.game / KITCHEN_MODULE).get("BMP", "KITCHEN"))[3]
+        options = {"room_pose": True, "interactive": True, "live": True, "chair": True, "crib": True, "reach": True,
+                   "table": True}
+
+        def form(view):
+            return json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', view,
+                                        re.S)[1])
+
+        house = form(entry_pose_view(self.game, colors, 0, 0, 0, crawl=True, **options))
+        seated = form(entry_pose_view(self.game, colors, 0, 0, 0, **options))
+        rest = lambda data: {key: value for key, value in data.items() if key not in ("frames", "groups")}
+        self.assertEqual(rest(house), rest(nursery))
+        self.assertEqual(house["groups"], nursery["groups"])
+        self.assertLessEqual(nursery["frames"].items(), house["frames"].items())
+        chair = set(house["frames"]) - set(nursery["frames"])
+        # The drop and lift, spoon, later seated actions, transitions and both bottle actions.
+        self.assertEqual(sorted(map(int, chair)),
+                         [*range(2365, 2391), *range(2563, 2719), *range(2760, 2766), *range(2893, 2956),
+                          *range(6191, 6204), *range(6235, 6244), *range(6253, 6269)])
+        self.assertLessEqual(set(seated["frames"]), set(house["frames"]))
+        self.assertEqual({number: house["frames"][number] for number in chair},
+                         {number: seated["frames"][number] for number in chair})
+        self.assertEqual(len(house["frames"]), 1559)
 
     def test_a_lap_of_the_crawl_moves_the_baby_into_the_room_at_the_turns_the_page_gives_it(self):
         # MoveFrameRectBall moves the model origin by the glue ball of a lap's last frame less that of the next lap's

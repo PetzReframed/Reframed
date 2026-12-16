@@ -350,34 +350,41 @@ test("rand2 and the arrival's hidden updates follow the native draws", () => {
   assert.deepEqual([0, 4, 8, 12, 16].map(word => arrivalUpdates(() => word)), [3, 4, 5, 6, 3]);
 });
 
-test("an arriving baby crawls in from the left at a drawn height, clipped to the world boundary", () => {
+test("an arriving baby goes in from the left at a drawn height, clipped to the world boundary", () => {
   const draws = words => () => words.shift();
   const rect = [-10, 0, 30, 40];
+  const placed = (...args) => {
+    const {start, end} = arrivalPlacement(...args);
+    return {start, end};
+  };
   // The height runs from 50 below the floor to 100 above the room's bottom: (4 >> 2) % 319 adds 1 to 350, less half
-  // the rectangle's top and bottom, 20. The inset is 20 + (400 >> 2) % 31 = 27.
-  assert.deepEqual(arrivalPlacement(rect, 300, [0, 0, 1024, 768], false, draws([4, 400])),
-                   {start: [-190, 331], end: [38, 331]});
+  // the rectangle's top and bottom, 20. The turn the plan keeps the baby at left of the room is -70 + (44 >> 2) % 21,
+  // -59, and the inset 20 + (400 >> 2) % 31 = 27. The baby goes toward the point 400 pixels inside the room at the
+  // drawn height.
+  assert.deepEqual(arrivalPlacement(rect, 300, [0, 0, 1024, 768], false, draws([4, 44, 400])),
+                   {start: [-190, 331], end: [38, 331], turn: -59, inset: 27, target: [400, 351]});
   // The Back Yard adds 150 to the start of the range, and a floor near the bottom keeps 50 pixels of it.
-  assert.deepEqual(arrivalPlacement(rect, 300, [0, 0, 1024, 768], true, draws([0, 0])),
+  assert.deepEqual(placed(rect, 300, [0, 0, 1024, 768], true, draws([0, 0, 0])),
                    {start: [-190, 480], end: [31, 480]});
-  assert.deepEqual(arrivalPlacement(rect, 700, [0, 0, 1024, 768], false, draws([200, 0])),
+  assert.deepEqual(placed(rect, 700, [0, 0, 1024, 768], false, draws([200, 0, 0])),
                    {start: [-190, 780], end: [31, 780]});
-  // A tall frame stays inside the boundary 200 below the room.
-  assert.deepEqual(arrivalPlacement([-10, -10, 10, 500], 700, [0, 0, 1024, 768], false, draws([200, 0])),
-                   {start: [-190, 468], end: [31, 468]});
+  // A tall frame stays inside the boundary 200 below the room, and the point keeps the drawn height.
+  assert.deepEqual(arrivalPlacement([-10, -10, 10, 500], 700, [0, 0, 1024, 768], false, draws([200, 0, 0])),
+                   {start: [-190, 468], end: [31, 468], turn: -70, inset: 20, target: [400, 800]});
   // A frame that reaches 1200 above its origin, its middle 580 above it, moves by the drawn height plus 580: by 630
   // for 50, which the boundary 300 above the room moves down to 900, and by 780 for the Back Yard's 200, inside its
   // boundary 1300 above the room.
   const reaching = [-10, -1200, 30, 40];
-  assert.deepEqual(arrivalPlacement(reaching, 0, [0, 0, 1024, 768], false, draws([0, 0])),
+  assert.deepEqual(placed(reaching, 0, [0, 0, 1024, 768], false, draws([0, 0, 0])),
                    {start: [-190, 900], end: [31, 900]});
-  assert.deepEqual(arrivalPlacement(reaching, 0, [0, 0, 1024, 768], true, draws([0, 0])),
+  assert.deepEqual(placed(reaching, 0, [0, 0, 1024, 768], true, draws([0, 0, 0])),
                    {start: [-190, 780], end: [31, 780]});
 });
 
 test("the arriving baby shows the entry action's last frame and appears where its crawl ends", () => {
-  // Five hidden updates, a height of 351 and an inset of 27. Word 0 then draws the goal after the arrival's.
-  const baby = arrivingBaby([8, 4, 400, 0]);
+  // Five hidden updates, a height of 351, the turn's draw and an inset of 27. Word 0 then draws the goal after the
+  // arrival's. This pose view holds no walk, so the page does not play the way in.
+  const baby = arrivingBaby([8, 4, 0, 400, 0]);
   baby.binding.arrive("Kitchen");
   assert.deepEqual(baby.words, [0]);
   assert.equal(baby.attributes.get("href"), "#entry-reference-2");
@@ -398,7 +405,7 @@ test("the arriving baby shows the entry action's last frame and appears where it
   assert.equal(baby.attributes.get("href"), "#entry-reference-2");
   assert.deepEqual(baby.timers, []);
   // Leaving before the baby shows cancels its arrival.
-  const again = arrivingBaby([0, 0, 0]);
+  const again = arrivingBaby([0, 0, 0, 0]);
   again.binding.arrive("Attic");
   again.binding.stop();
   assert.deepEqual(again.timers, []);
@@ -408,7 +415,7 @@ test("the arriving baby shows the entry action's last frame and appears where it
 test("the pose view binds the baby of every room and moves it with the player's announcements", () => {
   const frames = [0, 1].map(frame => ({dataset: {frame}, setAttribute() {}, removeAttribute() {}}));
   const listeners = {};
-  const first = arrivingBaby([]), other = arrivingBaby([8, 4, 400]);
+  const first = arrivingBaby([]), other = arrivingBaby([8, 4, 0, 400]);
   const control = () => ({addEventListener() {}});
   const nodes = {...first.nodes, "pose-frame": control(), "pose-play": control(), "pose-number": {},
     "room-entry-pose": first.room};

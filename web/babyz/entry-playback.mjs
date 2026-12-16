@@ -54,13 +54,19 @@ export function arrivalPlacement([left, top, , bottom], floor, [shellLeft, shell
   // rectangle's sums toward zero, and ClipToPlaypen then holds the rectangle inside the room's world boundary, 200 left
   // of the room and below it and 300 above it, 1300 in the Back Yard (AlpoSprite::SetDrawPoint and ClipToPlaypen at
   // VA 0x641f9e and 0x64268f, Area::GetWorldBoundary at VA 0x68722e, Area_BackYard::GetWorldBoundary at Back Yard
-  // module RVA 0x1d20). The baby then crawls in until its rectangle's left edge lies more than rand2(20, 50) inside the
-  // room (VA 0x56c3fe-0x56c40f, 0x56c4d1-0x56c4fb). The rectangle is the frame's, relative to its translation.
+  // module RVA 0x1d20). The plan then draws rand2(-70, -50), the turn it keeps the baby at while the rectangle's left
+  // edge lies left of the room (VA 0x56c3ec-0x56c3fb, 0x56c498-0x56c4ce), and rand2(20, 50): the baby goes toward the
+  // point 400 pixels inside the room at the drawn height until its rectangle's left edge lies more than that inset
+  // inside the room (VA 0x56c3fe-0x56c43e, 0x56c4d1-0x56c4fb). The rectangle is the frame's, relative to its
+  // translation. `end` is the place of a baby whose way in the page does not play.
   const low = floor + 50 + (backYard ? 150 : 0);
-  let y = rand2(low, Math.max(shellBottom - 100, low + 50), rand15) - Math.trunc((top + bottom) / 2);
+  const height = rand2(low, Math.max(shellBottom - 100, low + 50), rand15);
+  let y = height - Math.trunc((top + bottom) / 2);
   y = Math.max(shellTop - (backYard ? 1300 : 300) - top, Math.min(shellBottom + 200 - bottom, y));
+  const turn = rand2(-70, -50, rand15);
   const inset = rand2(20, 50, rand15);
-  return {start: [shellLeft - 200 - left, y], end: [shellLeft + inset + 1 - left, y]};
+  return {start: [shellLeft - 200 - left, y], end: [shellLeft + inset + 1 - left, y], turn, inset,
+          target: [shellLeft + 400, height]};
 }
 
 export function hitBabyBall(balls, x, y) {
@@ -440,12 +446,15 @@ const PLANS = {
     goals.free.talk = false;
     if (plan.step === 8) goals.planSuccess();
   },
-  // BabyPlanEnterPlayscene (0x56c1d0) crawls into the room in step 0 and goes to step 4 once the baby's rectangle lies
-  // the drawn inset inside the room's left edge (0x56c4f6-0x56c514), and step 4 succeeds (0x56c55b-0x56c575). The page
-  // has no crawl: its baby is there when it is drawn (babyz/travel.md#arriving).
-  11(goals, plan) {
-    if (plan.step === 1) goals.setupGoToStep(plan, 4);
-    else if (plan.step === 4) goals.planSuccess();
+  // BabyPlanEnterPlayscene (0x56c1d0) goes into the room in step 0 (babyz/travel.md#arriving). While the baby goes,
+  // step 1 keeps its turn at the plan's draw as long as its rectangle's left edge lies left of the room
+  // (0x56c498-0x56c4ce) and goes to step 4 once that edge lies more than the drawn inset inside the room
+  // (0x56c4d1-0x56c514), and step 4 succeeds (0x56c55b-0x56c575). The arrival starts the way in (arrive), and
+  // `arriving` makes step 1's tests. On a page that does not play the way in the baby is there when it is drawn.
+  11(goals, plan, page) {
+    if (plan.step === 1) {
+      if (!page.arriving?.()) goals.setupGoToStep(plan, 4);
+    } else if (plan.step === 4) goals.planSuccess();
   },
   // BabyPlanHighchair (0x56d6ae), BabyPlanInCrib (0x56e5d4) and BabyPlanSleep (0x575f73) start their state in step 0.
   15(goals, plan, page) {
@@ -1338,6 +1347,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above
     // the baby's.
     locomoteToSprite, toyThere,
+    // Step 1 of plan 11 (babyz/travel.md#arriving): a baby whose rectangle's left edge lies left of the room keeps the
+    // turn the plan drew, and the way in ends once that edge lies more than the drawn inset inside the room. It
+    // answers whether the baby is still on its way.
+    arriving() {
+      const arrival = seat?.arrival;
+      if (!arrival) return false;
+      const [shellLeft] = shellRect();
+      const [left] = drawRect();
+      if (left < shellLeft) turn = arrival.turn;
+      if (left <= shellLeft + arrival.inset) return true;
+      seat.arrival = null;
+      return false;
+    },
     toySize: toy => Number(toy.dataset.toySize),
     toyAboveHorizon(toy, margin) {
       const [x, y] = drawPoint(heldRect(toy));
@@ -3099,7 +3121,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         turnedBack = false;
         continue;
       }
-      if (move.toy) {
+      if (move.toy || move.point) {
         if (!walkOn(move)) return;
         continue;
       }
@@ -3179,7 +3201,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const inside = (dx, dy) => x >= left + dx && x <= right - dx && y >= top + dy && y <= bottom - dy;
     return inside(65, 35) ? 1 : inside(0, 0) ? 2 : 3;
   }
-  function locomoteToSprite(toy, {reach, tolerance, area, sit}) {
+  function locomoteToSprite(toy, {reach, tolerance, area, sit, point = null}) {
     // LocomoteToSprite1 with a toy, in locomotion mode 0: it keeps the rest of the shown action and enters state 27
     // (ResetStack(0, 5), VA 0x52c36c), as with the cursor (locomoteToCursor). BabyStateLocomote's entry (VA 0x560eb3)
     // tests byte 0x461c, which plan 23 sets at its 10 percent draw (`sit`), and without it draws a percent for a baby
@@ -3203,15 +3225,29 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     random();
     rotation.target = null;
-    seat.locomote = {state: 27, toy, reach, tolerance, area};
+    seat.locomote = {state: 27, toy, point, reach, tolerance, area};
     locomote();
     return true;
   }
-  function walkTarget(toy) {
-    // The point state 33 goes to (VA 0x561687): the toy's draw point, moved to the shell rectangle's edge on a side
-    // the toy's draw rectangle lies wholly beyond, and to 30 pixels below the horizon at that point where the
+  function locomoteToPoint([x, y]) {
+    // LocomoteToPoint2 (slot +0x7e8, VA 0x52c272) keeps the point at fields 0x456c and 0x4570, clears the target
+    // sprite and enters state 27, as LocomoteToSprite1 does. BabyStateLocomote's entry holds a point inside the shell
+    // rectangle, moves the baby's location sprite (field 0x53cc) there and takes that sprite as the target (VA
+    // 0x560fc8-0x56105d), so states 27 and 33 go to it as to a toy (locomoteToSprite). The page keeps the point in the
+    // sprite's place and takes the point as its draw rectangle (targetRect). The plan that calls it here has reset the
+    // locomotion variables: a reach of 100, an angle tolerance of 128 and screen area 1 (ResetLocomoteVariables0, VA
+    // 0x52d84a).
+    const [left, top, right, bottom] = shellRect();
+    const point = [Math.max(left, Math.min(right, x)), Math.max(top, Math.min(bottom, y))];
+    return locomoteToSprite(null, {reach: 100, tolerance: 128, area: 1, sit: false, point});
+  }
+  // The draw rectangle of the target a move goes to: the toy's, or the point of a move to a point (locomoteToPoint).
+  const targetRect = move => move.point ? [...move.point, ...move.point] : heldRect(move.toy);
+  function walkTarget(move) {
+    // The point state 33 goes to (VA 0x561687): the target's draw point, moved to the shell rectangle's edge on a side
+    // the target's draw rectangle lies wholly beyond, and to 30 pixels below the horizon at that point where the
     // rectangle's bottom lies above it. The original places a helper sprite at a moved point and goes to that.
-    const rect = heldRect(toy);
+    const rect = targetRect(move);
     const [shellLeft, shellTop, shellRight, shellBottom] = shellRect();
     let [x, y] = drawPoint(rect);
     if (rect[2] < shellLeft) x = shellLeft;
@@ -3236,7 +3272,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       ? Math.trunc(move.reach / ((facing >= 70 ? 6 : 1) * Math.abs(facing - 64) / 64 + 1)) : move.reach;
     if (Math.round(Math.hypot(target[0] - chest[0], target[1] - chest[1])) > reach) return false;
     if (target[1] < floorAt(target[0]) && facing < 64) return false;
-    const angle = pointAngle(chest, drawPoint(heldRect(move.toy)));
+    const angle = pointAngle(chest, drawPoint(targetRect(move)));
     return Math.abs(normalizeTurn(turn - (angle === 0x7fff ? 0 : angle))) <= move.tolerance;
   }
   function walkOn(move) {
@@ -3249,16 +3285,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // whose script the page draws as it pushes it (pushPlay), and PetGetsTiredAndHungry(1, 1) draws for the brain
     // values it changes, which the page leaves as they are (slot +0x8f0, 0x58bbc3). The page fails the step for a toy
     // that is no longer shown in the room. It answers whether the walk goes on.
-    if (!toyThere(move.toy)) {
+    if (move.toy && !toyThere(move.toy)) {
       endLocomotion();
       goals.setPlanStepStatus(4);
       return false;
     }
     const rect = drawRect();
     const [shellLeft, shellTop, shellRight, shellBottom] = shellRect();
-    const target = walkTarget(move.toy);
+    const target = walkTarget(move);
     if (!(rect[0] < shellRight && rect[1] < shellBottom && shellLeft < rect[2] && shellTop < rect[3])) {
-      const angle = pointAngle(drawPoint(rect), drawPoint(heldRect(move.toy)));
+      const angle = pointAngle(drawPoint(rect), drawPoint(targetRect(move)));
       turn = angle === 0x7fff ? 0 : angle;
     } else if (targetReached(move, target) && [1, move.area].includes(screenArea(drawPoint(rect)))) {
       endLocomotion();
@@ -3279,11 +3315,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ScriptSprite::SetTargetLocation (VA 0x4d8ee7), which runs after each frame shown while targetSprite4 keeps a
     // target: the rotation fudger aims at the angle from key ball 9, the belly, to the target, and keeps its aim where
     // the two points are one.
-    const toy = seat.locomote?.toy;
-    const point = toy && pivotPoint(shownId(), walk.aimBall);
+    const move = seat.locomote;
+    const point = (move?.toy || move?.point) && pivotPoint(shownId(), walk.aimBall);
     if (!point) return;
     const [x, y] = translation();
-    const angle = pointAngle([x + point[0], y + point[1]], walkTarget(toy));
+    const angle = pointAngle([x + point[0], y + point[1]], walkTarget(move));
     if (angle !== 0x7fff) rotation.target = angle;
   }
   function ballPoint(key) {
@@ -3384,7 +3420,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // lies above the horizon, under which the original waits in state 54 and gives the toy up (walkTarget): the page
     // does not play that state and ends the goal there.
     if (seat?.state !== "floor" || !picksLive) return false;
-    if (heldRect(toy)[3] < floorAt(walkTarget(toy)[0])) return false;
+    if (heldRect(toy)[3] < floorAt(walkTarget({toy})[0])) return false;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
@@ -4386,11 +4422,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function arrive(room) {
     // The house page moves the baby into this room with the player (house-travel.mjs, babyz/travel.md). Leaving the
     // last room emptied the baby's queue, as BabySprite::ResetCharacter does (VA 0x58e338), and
-    // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page has no crawl frames: it shows the entry
-    // action's last frame, as after a fresh entry, outside the room while the baby is not drawn and where its crawl
-    // ends once it is. ResetCharacter deletes every goal (VA 0x58e338). A landing the player left before it ended
-    // never resumed the goals that the lift turned off, and the page turns them on here, as the baby's next landing
-    // would (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md).
+    // SwitchToNewEnvironment does so again here (VA 0x58e82f). The page shows the entry action's last frame, as after
+    // a fresh entry, left of the room, where BabyPlanEnterPlayscene puts the baby. ResetCharacter deletes every goal
+    // (VA 0x58e338). A landing the player left before it ended never resumed the goals that the lift turned off, and
+    // the page turns them on here, as the baby's next landing would
+    // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md).
     stopDescent();
     goals.deleteAll(-1);
     goals.setProcessing(true);
@@ -4401,9 +4437,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     roomPose.setAttribute("href", "#entry-reference-" + last);
     roomPose.setAttribute("transform", "translate(0 0)");
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
-    const {start, end} = arrivalPlacement(drawRect(), floorAt(box.x + 10),
-                                          [box.x, box.y, box.x + box.width, box.y + box.height],
-                                          room === "Back Yard", random);
+    const {start, end, turn: inward, inset, target} = arrivalPlacement(
+      drawRect(), floorAt(box.x + 10), [box.x, box.y, box.x + box.width, box.y + box.height], room === "Back Yard",
+      random);
     roomPose.setAttribute("transform", `translate(${start[0]} ${start[1]})`);
     // BabySprite::RunUpdate counts those updates down from the one the player arrives in, and the baby is drawn
     // again in the update the count reaches 0 (VA 0x587c38-0x587c5a).
@@ -4414,16 +4450,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         descentTimer = clock.setTimeout(reveal, 30);
         return;
       }
-      roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
       roomPose.removeAttribute("display");
-      // RunUpdate then adds goal 9 at priority 99 (VA 0x587cd3, 0x587ce4). The page's baby is already where plan 11's
-      // crawl ends, so the next update ends the plan and draws the next goal: on the floor where the pose view holds
-      // the reach, and otherwise in that one update, as after a lift from the crib.
+      // RunUpdate then adds goal 9 at priority 99 (VA 0x587cd3, 0x587ce4), whose plan 11 starts the way in in that
+      // update: LocomoteToPoint2 with the point 400 pixels inside the room at the drawn height (VA
+      // 0x56c463-0x56c48d). Where the pose view holds the walk, the baby goes in from where the plan put it, and step
+      // 1 of the plan ends its way (arriving). On any other page the baby is put where the way in ends, so the next
+      // update ends the plan and draws the next goal: on the floor where the pose view holds the reach, and otherwise
+      // in that one update, as after a lift from the crib.
       goals.begin(9, 99);
       if (doc.getElementById("reach-0")) {
         enterFloor();
+        seat.arrival = {turn: inward, inset};
+        if (!locomoteToPoint(target)) {
+          seat.arrival = null;
+          roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
+        }
         descentTimer = clock.setTimeout(seatUpdate, 30);
       } else {
+        roomPose.setAttribute("transform", `translate(${end[0]} ${end[1]})`);
         descentTimer = clock.setTimeout(() => {
           descentTimer = null;
           goals.update();
@@ -4443,7 +4487,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // InitBabySprite clears byte 0x51e5 (VA 0x583df5).
     baby.tickleLock = false;
   }
-  const binding ={stop: stopDescent, arrive, staysBehind, resume, entered, restart, hear: hearWord};
+  function leave() {
+    // A baby that leaves its room lets go of the toy it holds: BabySprite::ResetCharacter calls DetachSprites(-1, 666)
+    // (VA 0x58e430-0x58e43f), so the toy stays in the room it was held in and falls there (letGo).
+    stopDescent();
+    letGo();
+  }
+  const binding ={stop: leave, arrive, staysBehind, resume, entered, restart, hear: hearWord};
   return binding;
 }
 
