@@ -2897,6 +2897,38 @@ also spent 962 samples clearing the captured rectangle and checking
 the destination for escaped drawing. These are worker samples. They
 overlap the game's update and cannot be added to its wall time.
 
+#### Published reference arrays in scene searches
+
+[Reference rows](../../../web/petz/native-reference-link.js) have four
+pointer fields. Publishing the vector can make the underlying byte
+array the object that represents the first row. Repeated lookups of
+that row can keep its four accessors when the getter, setter and
+enumerability still match. The [query checks](../../../tests/petz/native-social-candidate-query.test.mjs)
+replace and delete accessors and replace the heap pointer operations
+on live rows.
+
+Each timing is the median of 16 alternating batches of 160 searches
+after six warm-ups. The second run reversed the starting order.
+With ten nearby actors and retained capacity, batch time changed from
+19.89 to 17.70 ms and 19.72 to 17.04 ms. Freeing and reallocating the
+output between searches reduced the difference to 26.27 versus 25.27 ms
+and 26.03 versus 24.90 ms. Thread CPU totals for the latter workload
+moved in opposite directions. Each batch checked the target rings and
+the stack frame count.
+
+Two runs used the same generated Family Room household, 165 settling
+updates and 20 presentation FPS. Both had a ten-pet median below
+50 ms but missed the sustained rate. Neither recorded a skipped
+presentation. Machine load varied, so these measurements cannot
+attribute the change in room speed to reference access alone.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | Job peak MiB | CPU start / end % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 20.00 | 19.9 / 31.7 | 4 / 421 | 20.00 | 420 / 420 | 61.4 / 1392 | 2193 | 17 / 29 |
+| A | 10 | 18.80 | 45.4 / 65.9 | 111 / 424 | 18.84 | 423 / 423 | 75.2 / 1812 | 2193 | 22 / 79 |
+| B | 2 | 20.02 | 18.9 / 24.6 | 1 / 420 | 20.02 | 420 / 420 | 60.7 / 1364 | 2146 | 28 / 33 |
+| B | 10 | 17.86 | 48.1 / 72.1 | 181 / 425 | 17.86 | 423 / 424 | 75.7 / 1916 | 2146 | 49 / 28 |
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed
