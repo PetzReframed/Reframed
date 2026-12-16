@@ -1434,9 +1434,9 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
                      if entry_index is not None else "")
     # The crib takes the baby when the pose view holds its frames (babyz/sleep.md).
     crib = crib_attribute(pose_view) if play_nursery else ""
-    instructions = "Select either window to change its state." + (" Select the mobile to spin it." if has_spin else "")
+    instructions = "Press either window to open or close it." + (" Press the mobile to spin it." if has_spin else "")
     if has_picture:
-        instructions += " Select the red frame to choose an 8-bit BMP picture."
+        instructions += " Press the red picture frame to choose a picture for it. It takes an 8-bit BMP file."
     if play_nursery:
         instructions += " Press the baby near the neck and drag to carry it. Release to let go."
     if crib:
@@ -1445,9 +1445,10 @@ def write_browser_preview(game_dir: Path, output: Path | None, *, first_fill_toy
     if entry_index is not None and not play_nursery:
         instructions += f" The shaded area shows possible baby entry centers for adopted index {entry_index} with {adopted_count} adopted."
     if room_pose:
-        location = "a sampled entry position" if play_nursery else "the midpoint of the entry range"
-        instructions += (f" The room pose uses the model’s default scales and a rotation of {entry_rotation} "
-                         f"units (256 per turn) at {location}.")
+        # The playable room tells the player how to play. Only a preview says how its pose was made.
+        if not play_nursery:
+            instructions += (f" The room pose uses the model’s default scales and a rotation of {entry_rotation} "
+                             "units (256 per turn) at the midpoint of the entry range.")
         if tear_level:
             instructions += f" The eyes show tears at {tear_level}%."
         if look_at_user:
