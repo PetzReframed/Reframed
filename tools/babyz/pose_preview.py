@@ -567,8 +567,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 if number in live_numbers:
                     hit_attribute += f' data-live-frame="{number}"'
                 if number not in live_numbers or pose_id == "entry-reference-0":
+                    # BabySprite::InitBabySprite sets both outline bytes of the baby's ball state (VA 0x5831d8 and
+                    # 0x5831e5), so every frame is drawn with the outline
+                    # (babyz/live-drawing.md#the-outline-around-the-baby).
                     balls = room_shapes(reference, lines, draw_before, colors, cx, cy, polygons, eyes=eyes,
-                                        frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset,
+                                        frame=index, look_at_user=look_at_user, gaze_offset=gaze_offset, outline=True,
                                         materials=drawn | {ball.index: Material(ball.outline, ball.edge, ball.fuzz)
                                                            for ball in attachments},
                                         over=(TRAY_BALL, f"{pose_id}-over-tray") if "data-tray-ball" in fixed else None)
@@ -658,8 +661,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             layered = layer_form(module, candidate.get("layerPoses", {}), candidate.get("facePoses"),
                                  {**{str(ball.index): ball.parent for ball in attachments},
                                   **({"mouth": suckle_ball[0]} if suckle_ball else {})})
+        # The live frames take the outline as the prepared ones do (web/babyz/ball-model-drawing.mjs drawBallModel).
         form = json.dumps({**packed_form(live_form), **layered, "origin": [cx, cy], "groups": live_groups,
-                           "ballPoints": ball_points},
+                           "ballPoints": ball_points, "outline": True},
                           separators=(",", ":")).replace("<", "\\u003c")
         live_data = f'<script type="application/json" id="baby-live">{form}</script>{module_script(LIVE_MODULE)}'
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")

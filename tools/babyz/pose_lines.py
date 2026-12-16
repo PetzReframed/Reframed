@@ -181,15 +181,58 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
     return items
 
 
+# XDrawPort::XCopyBitsWithOutline writes this palette index on the pixels of the outline (Babyz.exe VA 0x47921d).
+OUTLINE = 0xf4
+
+
+def outline_pixels(drawn, rectangle, under=()) -> set:
+    """The pixels of a drawing that take the outline's color when XDrawPort::XCopyBitsWithOutline copies the drawing
+    out of its own port (Babyz.exe VA 0x478f62, babyz/live-drawing.md#the-outline-around-the-baby). `drawn` holds the
+    drawing's pixels and `rectangle` the frame's left, top, right and bottom, the last two excluded. The routine walks
+    the rows from the bottom one, each from the left, then the columns from the left one, each from the bottom, and
+    marks the first and the last pixel of every run of drawn pixels it passes. A walk does not start again where a row
+    or a column ends: a run at the left edge starts only if the row below does not end drawn, a run at the bottom edge
+    only if the column to its left does not, and a run that reaches the right or the top edge has no end. With `under`,
+    the pixels of the part of a parted drawing that was copied before this one, a run's start that lies on one of them
+    and a run's end that one of them follows are not marked (XCopyBitsWithOutlineAndMask, VA 0x4794d4)."""
+    left, top, right, bottom = rectangle
+    marked = set()
+    for x, y in drawn:
+        row = (x - 1, y) not in drawn if x > left else y == bottom - 1 or (right - 1, y + 1) not in drawn
+        column = (x, y + 1) not in drawn if y < bottom - 1 else x == left or (x - 1, top) not in drawn
+        if ((row or column) and (x, y) not in under
+                or x + 1 < right and (x + 1, y) not in drawn and (x + 1, y) not in under
+                or y > top and (x, y - 1) not in drawn and (x, y - 1) not in under):
+            marked.add((x, y))
+    return marked
+
+
 def room_shapes(balls: dict, lines: list[PoseLine], before: bool, colors: list[str], cx: int, cy: int,
-                polygons=(), *, over=None, **options) -> str:
+                polygons=(), *, over=None, outline=False, **options) -> str:
     """SVG for the room primitives. Each keeps the pixels no later primitive draws over, so the image is unchanged;
     a vector iris covers nothing, since the gaze control can move it. With `over`, a ball and an element id, the
     primitives drawn after that ball, its paints, its iris and the faces it completes lie in a group of that id, in
     their order: a page that lays something on the picture where the original draws it after that ball draws the
-    group again on top. A ball that is not drawn, or an iris, gives no group."""
+    group again on top. A ball that is not drawn, or an iris, gives no group. With `outline`, for a sprite whose ball
+    state asks for one, the pixels of the outline (outline_pixels) follow the primitives as one more, marked
+    `data-outline`, which also covers an iris. XBallz::HandleOutlineDraw copies a drawing parted by `over` in two
+    (VA 0x48c1db): what comes before the group with an outline of its own, which lies just before the group, then the
+    group with its outline where the first part is not, which ends the group. A palette without the outline's color,
+    as an authored one of a few colors, gives no outline."""
     ball, group = over or (None, None)
     items = room_primitives(balls, lines, before, colors, cx, cy, polygons, split=ball, **options)
+    if outline and OUTLINE < len(colors):
+        # GetCartesianCoordinates takes the extremes of the balls' squares and widens them by five pixels.
+        xs = [x - cx + side * radius for _, x, _, radius, _ in balls.values() for side in (-1, 1)]
+        ys = [y - cy + side * radius for _, _, y, radius, _ in balls.values() for side in (-1, 1)]
+        rectangle = min(xs) - 5, min(ys) - 5, max(xs) + 5, max(ys) + 5
+        cut = items.index(None) if None in items else len(items)
+        first, second = (set().union(*(item[1] for item in part if isinstance(item, tuple)))
+                         for part in (items[:cut], items[cut:]))
+        outlines = [svg_runs(dict.fromkeys(pixels, colors[OUTLINE]), 'data-outline=""')
+                    for pixels in (outline_pixels(first, rectangle), outline_pixels(second, rectangle, first))]
+        items.insert(cut, outlines[0])
+        items.append(outlines[1])
     covered = set()
     for position in range(len(items) - 1, -1, -1):
         if isinstance(items[position], tuple):

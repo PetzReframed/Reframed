@@ -97,7 +97,9 @@ def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict
         paints.append({"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
                        "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
                        "texture": texture(paint["texture"], paint["fill"]["index"])})
+    # A doll's ball state asks for the outline (Sprite_Doll::InitToyExtraCode, Babyz.exe VA 0x69c6d5 and 0x69c6df).
     return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
             "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
             "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report.get("restingAction"),
-            "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures}
+            "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures,
+            "outline": toy in DOLLS}

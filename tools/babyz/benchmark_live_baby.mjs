@@ -19,7 +19,9 @@ import {drawBabyFrame, liveFrameAttributes, pictureMarkup, unpackFrame} from "..
 
 const [file, lapText = "20", yawText = "0", range = ""] = process.argv.slice(2), laps = Number(lapText);
 const yaw = Number(yawText), [first, last] = range ? range.split("-").map(Number) : [-Infinity, Infinity];
-const form = file ? JSON.parse(readFileSync(file, "utf8")) : null;
+// The pages draw the frames with the outline, which the pose view adds to the converter's form
+// (tools/babyz/pose_preview.py).
+const form = file ? {...JSON.parse(readFileSync(file, "utf8")), outline: true} : null;
 const numbers = form ? Object.keys(form.frames).filter(number => number >= first && number <= last) : [];
 if (!numbers.length || !Number.isInteger(laps) || laps < 1 || !Number.isInteger(yaw) || yaw < -128 || yaw > 128) {
   console.error("Usage: node tools/babyz/benchmark_live_baby.mjs live-baby.json [laps] [yaw] [first-last]");

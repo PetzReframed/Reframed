@@ -18,6 +18,8 @@ const PARKED = 0x5000;
 // The game builds its fuzzy circle tables from rand() seeded by the system timer. The port seeds it with 1, as the
 // prepared pictures do (tools/babyz/ball_raster.py FUZZ_SEED).
 const FUZZ_SEED = 1;
+// XDrawPort::XCopyBitsWithOutline writes this palette index on the pixels of the outline (VA 0x47921d).
+const OUTLINE = 0xf4;
 const short = value => (value << 16) >> 16;
 
 // ToySprite3D::AlignToPoints measures the projected separation of two balls twice, adjusting the Z scale
@@ -120,6 +122,29 @@ export function projectBallModel(model) {
   return {actor, points, halves, bounds: [left - 5, top - 5, right + 5, bottom + 5].map(short)};
 }
 
+// The pixels of a drawing that take the outline's color when XDrawPort::XCopyBitsWithOutline copies the drawing out of
+// its own port (VA 0x478f62, babyz/live-drawing.md#the-outline-around-the-baby), as tools/babyz/pose_lines.py
+// outline_pixels marks them. `drawn` is a mask of the drawing's pixels in the frame rectangle, `width` by `height`.
+// The routine walks the rows from the bottom one, each from the left, then the columns from the left one, each from
+// the bottom, and marks the first and the last pixel of every run of drawn pixels it passes. A walk does not start
+// again where a row or a column ends: a run at the left edge starts only if the row below does not end drawn, a run at
+// the bottom edge only if the column to its left does not, and a run that reaches the right or the top edge has no
+// end. With `under`, a mask of the part of a parted drawing that was copied before this one, a run's start that lies
+// on it and a run's end that one of its pixels follows are not marked (XCopyBitsWithOutlineAndMask, VA 0x4794d4).
+export function outlineEdges(drawn, width, height, under = null) {
+  const edges = new Uint8Array(width * height), free = at => !under?.[at];
+  for (let y = 0, at = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, at++) {
+      if (!drawn[at]) continue;
+      const row = x ? !drawn[at - 1] : y === height - 1 || !drawn[at + 2 * width - 1];
+      const column = y < height - 1 ? !drawn[at + width] : !x || !drawn[x - 1];
+      if ((row || column) && free(at) || x + 1 < width && !drawn[at + 1] && free(at + 1) ||
+          y && !drawn[at - width] && free(at - width)) edges[at] = 1;
+    }
+  }
+  return edges;
+}
+
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
 // a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
@@ -129,7 +154,9 @@ export function projectBallModel(model) {
 // ball, its paint balls, its iris and the faces it completes: `pixels`, a mask of the pixels last drawn then, and
 // `eyes`, the eyes drawn then. XBallz::DisplayBallzFrame draws the sprite a ball state names for a ball at that point,
 // before the lines drawn after the ball (VA 0x48dbf4-0x48dc37): the high chair of a seated baby, which draws its tray
-// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null.
+// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null. A model with `outline` set, the form of a sprite
+// whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take palette color 244, and no
+// iris shows on them.
 export function drawBallModel(model, depthOrder = null, overBall = null) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
@@ -140,8 +167,9 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
-  // The number of drawings made when `overBall` and what comes with it were drawn: null until then.
-  let split = null;
+  // The number of drawings made when `overBall` and what comes with it were drawn, and a mask of the pixels drawn by
+  // then: null until then.
+  let split = null, under = null;
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
     const source = surface.data;
@@ -256,7 +284,10 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
         y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
       if (surface) put(surface, 0, 0);
     }
-    if (index === overBall) split = drawing;
+    if (index === overBall) {
+      split = drawing;
+      under = owner.map(last => last >= 0);
+    }
   }
   let over = null;
   if (split !== null) {
@@ -265,11 +296,27 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
     // An eye's iris is noted after the eye and its paint balls, so the eyes drawn later were noted after the split.
     over = {pixels, eyes: shownIrises.filter(iris => iris.after > split).map(iris => iris.eye)};
   }
+  // A sprite whose ball state asks for an outline is drawn in a port of its own, which XBallz::HandleOutlineDraw copies
+  // to the screen with the outline's color on the pixels outlineEdges marks (VA 0x48c1db). It copies a drawing parted
+  // at `overBall` in two: what was drawn before with an outline of its own, then the rest with its outline where the
+  // first part is not. A palette without the outline's color, as an authored one of a few colors, gives no outline.
+  const edges = new Uint8Array(width * height);
+  if (model.outline && palette.length > OUTLINE) {
+    const first = outlineEdges(under ?? owner.map(last => last >= 0), width, height);
+    const second = over && outlineEdges(over.pixels, width, height, under);
+    const color = rgbColor(palette[OUTLINE]);
+    for (let pixel = 0; pixel < edges.length; pixel++) {
+      if (over?.pixels[pixel] ? second[pixel] : first[pixel]) {
+        edges[pixel] = 1;
+        data.set(color, pixel * 4);
+      }
+    }
+  }
   return {bounds, width, height, data,
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);
-      for (const at of covered) if (owner[at] < after) clip[at] = 1;
+      for (const at of covered) if (owner[at] < after && !edges[at]) clip[at] = 1;
       return {...iris, clip};
     }), depthOrder: next, over};
 }

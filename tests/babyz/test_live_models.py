@@ -11,7 +11,7 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
-from tests.babyz.test_baby_drawing import COLORS, prepared_frame, write_baby
+from tests.babyz.test_baby_drawing import COLORS, prepared_frame, primitives, write_baby
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import live_frames, pack_frame, packed_form, unpack_frame
 from tools.babyz.entry_animation import entry_animation
@@ -136,6 +136,14 @@ def over_part(group: ET.Element) -> dict | None:
     return prepared_frame(shapes)
 
 
+def without_outline(group: ET.Element) -> ET.Element:
+    """A frame's group with its primitives in drawing order but those of the outline
+    (babyz/live-drawing.md#the-outline-around-the-baby)."""
+    bare = ET.Element("g", group.attrib)
+    bare.extend([item for item in primitives(group) if item.get("data-outline") is None])
+    return bare
+
+
 def compare_over(test: unittest.TestCase, drawing: dict, group: ET.Element) -> None:
     """Checks what a live drawing made with a tray ball draws after that ball against the prepared group's: the color
     of every pixel of that part and each iris of it with the pixels of its eye it shows on."""
@@ -228,12 +236,16 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertIsNone(over_part(groups["entry-reference-0"]))
         form = live_form(self, prepared, live)
         self.assertEqual(live_frame_numbers(self, prepared, live, form)["chair-drop-0"], "1")
-        # The group is the frame's last shape, named after the frame. With it the frame is the picture it was.
+        # The group is the frame's last shape, named after the frame. With it the frame is the picture it was, but for
+        # the outline: a frame drawn in one piece ends with the outline of its whole shape, and the original copies a
+        # frame parted at the tray's ball in two, each part with an outline (XBallz::HandleOutlineDraw, VA 0x48c1db).
+        # The first part's lies just before the group.
         self.assertEqual([child.get("id") for child in frame if child.tag == "g" and child.get("id")],
                          ["chair-drop-0-over-tray"])
         self.assertEqual(frame[-1].get("id"), "chair-drop-0-over-tray")
         picture, part = prepared_frame(frame), over_part(frame)
-        self.assertEqual(picture, prepared_frame(whole))
+        self.assertEqual(prepared_frame(without_outline(frame)), prepared_frame(without_outline(whole)))
+        self.assertEqual([whole[-1].get("data-outline"), frame[-2].get("data-outline")], ["", ""])
         # The head lies before the group with the balls drawn before it, and the group holds balls drawn after it, with
         # the eyes among them and their irises.
         balls = lambda shapes: {int(shape.get("data-ball")) for shape in shapes if shape.get("data-ball")}
@@ -286,8 +298,11 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         self.assertEqual(form["ballPoints"], {})
         # The authored BABYMASTER names no after-tilt facer, so each frame takes the unturned baby's after-tilt.
         self.assertEqual(form["actorTilt"], {"base": -7, "referenceBall": -1})
-        # The page carries each frame's records packed, and they unpack to the converted ones.
-        self.assertEqual({key: value for key, value in form.items() if key not in ("origin", "groups", "ballPoints")},
+        # The page carries each frame's records packed, and they unpack to the converted ones. It asks for the baby's
+        # outline (babyz/live-drawing.md#the-outline-around-the-baby).
+        self.assertIs(form["outline"], True)
+        self.assertEqual({key: value for key, value in form.items()
+                          if key not in ("origin", "groups", "ballPoints", "outline")},
                          json.loads(json.dumps(packed_form(converted))))
         for number, frame in converted["frames"].items():
             self.assertEqual(unpack_frame(form["frames"][number]["frame"], form["recorded"], len(form["balls"])),

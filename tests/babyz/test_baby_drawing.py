@@ -200,8 +200,18 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
                           for iris in prepared["irises"]], [(4, 1), (5, 2)])
         eye = {f"{x},{y}" for x, y in run_pixels(group.find("clipPath/path").get("d"))}
         self.assertLess(prepared["irises"][0]["clip"], eye)
+        # The baby's ball state asks for the outline (babyz/live-drawing.md#the-outline-around-the-baby): the frame
+        # ends with it, in palette color 244, on every pixel of the baby's shape that has none of the shape to one of
+        # its sides.
+        self.assertEqual((group[-1].get("data-outline"), group[-1].get("fill")), ("", COLORS[244]))
+        drawn = prepared["pixels"]
+        sides = lambda x, y: (f"{x - 1},{y}", f"{x + 1},{y}", f"{x},{y - 1}", f"{x},{y + 1}")
+        self.assertEqual({f"{x},{y}" for x, y in run_pixels(group[-1].get("d"))},
+                         {point for point in drawn
+                          if any(side not in drawn for side in sides(*map(int, point.split(","))))})
 
-        live, = live_pictures([model])
+        # The page's form carries the outline for the live frames (tools/babyz/pose_preview.py).
+        live, = live_pictures([{**model, "outline": True}])
         moved = live_frame(live, prepared["hits"])
         self.assertEqual(moved["hits"], prepared["hits"])
         self.assertEqual(moved["pixels"], prepared["pixels"])

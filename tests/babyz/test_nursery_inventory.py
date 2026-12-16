@@ -28,7 +28,8 @@ from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
                                       entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
-from tools.babyz.pose_lines import PoseLine, base_polygons, room_overlay, room_primitives, room_shapes
+from tools.babyz.pose_lines import (PoseLine, base_polygons, outline_pixels, room_overlay, room_primitives,
+                                    room_shapes)
 from tools.babyz.pose_tears import after_tilt, attached_position, rotation_coefficients
 
 
@@ -1547,6 +1548,124 @@ class NurseryInventoryTests(unittest.TestCase):
         # The last ball drawn is followed by nothing. An iris and a ball that is not drawn are followed by no group.
         self.assertEqual(drawn(over=(4, "front")), plain + '<g id="front"></g>')
         self.assertEqual([drawn(over=(5, "front")), drawn(over=(9, "front"))], [plain, plain])
+
+    def test_the_outline_marks_the_first_and_the_last_pixel_of_every_run_of_rows_and_columns(self):
+        # Each drawing shows the pixels the outline takes as # and its other pixels as o.
+        # XDrawPort::XCopyBitsWithOutline walks the rows from the bottom one, each from the left, and then the columns
+        # from the left one, each from the bottom, and does not start again where a row or a column ends (Babyz.exe VA
+        # 0x478f62, babyz/live-drawing.md#the-outline-around-the-baby). So a run at the left edge starts only if the row
+        # below does not end drawn, a run at the bottom edge only if the column to its left does not, and a run that
+        # reaches the right or the top edge has no end.
+        def cells(drawing, kinds, dx=0, dy=0):
+            return {(x + dx, y + dy) for y, row in enumerate(drawing.split()) for x, cell in enumerate(row)
+                    if cell in kinds}
+
+        for name, drawing in {
+            "a shape with a hole": ".......  .#####.  .#o#o#.  .##.##.  .#o#o#.  .#####.  .......",
+            "runs of one pixel": ".........  ...#...#.  ..#o#....  .#ooo#...  ..#o#....  ...#.....  .........",
+            "two separate shapes": ".........  .###.###.  .#o#.#o#.  .###.###.  .........",
+            "a drawing that fills its rectangle": "ooo  ooo  #oo",
+            "runs that touch every edge": "o##.#  #...#  #.##o  ....#  ##..#",
+            "runs that reach the right and the top edge": "o#..  ####  ..##",
+            "runs that start at the left edge": "##.  o#.  #o#  ##.",
+        }.items():
+            rows = drawing.split()
+            # The frame rectangle lies anywhere about the model origin.
+            for dx, dy in ((0, 0), (-7, 5)):
+                with self.subTest(drawing=name, moved=(dx, dy)):
+                    rectangle = (dx, dy, dx + len(rows[0]), dy + len(rows))
+                    self.assertEqual(outline_pixels(cells(drawing, "#o", dx, dy), rectangle),
+                                     cells(drawing, "#", dx, dy))
+        # XDrawPort::XCopyBitsWithOutlineAndMask leaves a run's start unmarked on a pixel of the part copied before, and
+        # a run's end unmarked when a pixel of that part follows it (VA 0x4794d4). Each pair is the first part and the
+        # second, which shows the pixels its outline takes as #.
+        for name, (first, second) in {
+            "a second part that overlaps the first": (
+                "..........  .ooooo....  .ooooo....  .ooooo....  .ooooo....  ..........  ..........",
+                "..........  ..........  ..........  ...ooo###.  ...ooooo#.  ...######.  .........."),
+            "a second part that touches the first": (
+                "........  .ooo....  .ooo....  .ooo....  ........",
+                "........  ....###.  ....#o#.  ....###.  ........"),
+            "a second part inside the first": (
+                ".......  .ooooo.  .ooooo.  .ooooo.  .ooooo.  .ooooo.  .......",
+                ".......  .......  ..ooo..  ..ooo..  ..ooo..  .......  ......."),
+            "a second part that ends where the first does": (
+                ".....  .ooo.  .ooo.  .ooo.  .....",
+                ".....  .....  ..o#.  .....  ....."),
+        }.items():
+            with self.subTest(drawing=name):
+                rows = second.split()
+                rectangle = (0, 0, len(rows[0]), len(rows))
+                self.assertEqual(outline_pixels(cells(second, "#o"), rectangle, cells(first, "o")),
+                                 cells(second, "#"))
+
+    def test_room_shapes_end_with_the_outline_of_their_whole_shape_over_its_irises(self):
+        colors = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
+        # Two balls that overlap, a third apart from them and an eye below them. The eye's iris lies 8 pixels to its
+        # right and is held at 3, half the eye's half-width, where its circle of radius 4 reaches over the eye's right
+        # edge. A ball of half-width h spans the 2h - 1 columns and rows from h before its center.
+        balls = {0: (0, 0, 0, 10, colors[40]), 1: (1, 12, 0, 10, colors[50]), 2: (2, 60, 0, 5, colors[60]),
+                 3: (3, 0, 40, 6, colors[70]), 4: (4, 8, 40, 4, colors[200])}
+        plain = room_shapes(balls, [], False, colors, 0, 0, eyes={3: 4})
+        drawn = room_shapes(balls, [], False, colors, 0, 0, eyes={3: 4}, outline=True)
+        # The outline is one more primitive in palette color 244. It follows the others, which stay as they are, so it
+        # also covers the iris.
+        self.assertTrue(drawn.startswith(plain))
+        outline = ET.fromstring(drawn[len(plain):])
+        self.assertEqual((outline.tag, outline.get("data-outline"), outline.get("fill")), ("path", "", colors[244]))
+        shapes = ET.fromstring("<g>" + drawn + "</g>")
+        self.assertEqual([node.tag for node in shapes][-3:], ["clipPath", "circle", "path"])
+        # It holds every pixel of the shape that has none of the shape to one of its sides: the ends of the joined
+        # balls' middle row and of the third ball's, and not where one of the joined balls ends inside the other.
+        whole, marked = set(raster(ET.fromstring("<g>" + plain + "</g>"))), set(raster(outline))
+        self.assertEqual(marked, {(x, y) for x, y in whole
+                                  if {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} - whole})
+        self.assertLessEqual({(-10, -1), (20, -1), (55, -1), (63, -1), (59, -5), (59, 3)}, marked)
+        self.assertFalse({(8, -1), (2, -1), (-1, -1), (59, -1)} & marked)
+        self.assertFalse({(21, -1), (54, -1)} & whole)
+        # The iris's circle, of radius 4 about (3, 40), covers the right end of the eye's middle row, which the outline
+        # takes.
+        iris = shapes.find("circle[@data-iris]")
+        self.assertEqual((iris.get("cx"), iris.get("cy"), iris.get("r")), ("3", "40", "4"))
+        eye = set(run_pixels(shapes.find("clipPath/path").get("d")))
+        self.assertIn((4, 39), eye & marked)
+        # A palette without the outline's color, as an authored one of a few colors, gives no outline.
+        self.assertEqual(room_shapes(balls, [], False, colors[:244], 0, 0, eyes={3: 4}, outline=True), plain)
+
+    def test_a_parted_drawing_is_outlined_in_two_the_first_part_alone_and_the_second_where_the_first_is_not(self):
+        colors = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
+        # Ball 0 is drawn first and the drawing is parted after it, as the high chair's tray parts the seated baby's
+        # (XBallz::HandleOutlineDraw, Babyz.exe VA 0x48c1db). Ball 1 touches ball 0 without covering any of it, and
+        # ball 2 lies over ball 0's lower edge.
+        balls = {0: (0, 0, 0, 10, colors[40]), 1: (1, 19, 0, 10, colors[50]), 2: (2, -4, 12, 10, colors[60])}
+        drawn = lambda **options: ET.fromstring(
+            "<g>" + room_shapes(balls, [], False, colors, 0, 0, outline=True, **options) + "</g>")
+        name = lambda node: node.get("id") or next(f"{key[5:]} {value}".strip() for key, value in node.attrib.items()
+                                                   if key.startswith("data-"))
+        whole, parted = drawn(), drawn(over=(0, "front"))
+        # Each part ends with its outline. The group stays the last shape, so a page can draw it again on top.
+        self.assertEqual([name(node) for node in whole], ["ball 0", "ball 1", "ball 2", "outline"])
+        self.assertEqual([name(node) for node in parted], ["ball 0", "outline", "front"])
+        self.assertEqual([name(node) for node in parted[-1]], ["ball 1", "ball 2", "outline"])
+        # The first part is all of ball 0, with what ball 2 covers of it, and the frame rectangle is the balls' squares
+        # widened by five pixels.
+        ball, _, *rest = room_primitives(balls, [], False, colors, 0, 0, split=0)
+        first, second = set(ball[1]), {point for _, pixels in rest for point in pixels}
+        marks = [set(raster(parted[1])), set(raster(parted[-1][-1]))]
+        rectangle = (-19, -15, 34, 27)
+        self.assertEqual(marks, [outline_pixels(first, rectangle), outline_pixels(second, rectangle, first)])
+        # Where balls 0 and 1 touch, each part ends in the outline's color. Drawn in one piece they have none between
+        # them.
+        self.assertIn((8, -1), marks[0])
+        self.assertIn((9, -1), marks[1])
+        self.assertFalse({(8, -1), (9, -1)} & set(raster(whole[-1])))
+        # The top of ball 2 lies on the first part and takes no outline. Its bottom, below the first part, takes one.
+        self.assertIn((-5, 2), second - marks[1])
+        self.assertIn((-5, 20), marks[1])
+        # The second part lies over the first part's outline, as the original copies one part after the other.
+        picture = {**raster(parted[0]), **raster(parted[1]), **raster(parted[-1])}
+        self.assertEqual({point for point, color in picture.items() if color == colors[244]},
+                         (marks[0] - second) | marks[1])
 
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()

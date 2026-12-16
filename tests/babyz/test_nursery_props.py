@@ -584,9 +584,15 @@ class NurseryPropTests(unittest.TestCase):
         shapes = drawn(toy["shapes"])
         # The head's paint follows it from the last row. Color 23 lies wholly under the larger color 21 drawn after
         # it and keeps no pixels. The hand's line precedes added ball 4, the first of its endpoints drawn, and the
-        # nearer balls follow.
+        # nearer balls follow. The outline comes last.
         self.assertEqual([name for name, _ in shapes], ["ball 0", "ball 1", "paint 1", "paint 1", "paint 1",
-                                                        "line 2 4", "ball 4", "ball 2", "ball 5"])
+                                                        "line 2 4", "ball 4", "ball 2", "ball 5", "outline "])
+        # A doll's ball state asks for the outline (babyz/live-drawing.md#the-outline-around-the-baby): palette color
+        # 244 on every pixel of the doll's shape that has none of the shape to one of its sides.
+        whole = set().union(*(pixels for _, pixels in shapes[:-1]))
+        self.assertEqual(set(shapes[-1][1].values()), {244})
+        self.assertEqual(set(shapes[-1][1]), {(x, y) for x, y in whole
+                                              if {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} - whole})
         paints = [pixels for name, pixels in shapes if name == "paint 1"]
         self.assertEqual([set(pixels.values()) for pixels in paints], [{22}, {21}, {20}])
         # XDrawClipCircle keeps each paint ball inside the head's rows; the one moved out to the rim keeps two columns.

@@ -139,10 +139,12 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
                           left=line["leftColor"]["index"] if line["leftColor"] else -1,
                           right=line["rightColor"]["index"] if line["rightColor"] else -1)
                  for line in report["lines"]]
+        # Sprite_Doll::InitToyExtraCode sets both outline bytes of a doll's ball state (VA 0x69c6d5 and 0x69c6df), so
+        # a doll is drawn with the outline (babyz/live-drawing.md#the-outline-around-the-baby).
         poses.append({"bounds": tuple(frame["boundsLTRB"]),
                       "points": [tuple(point["restingXYZ"][:2]) for point in report["restingModelPose"]["points"]],
                       "shapes": room_shapes(balls, lines, report["drawLinesBeforeBalls"], colors, 0, 0,
-                                            paints=paints, materials=materials)})
+                                            paints=paints, materials=materials, outline=toy in DOLLS)})
     return poses
 
 
