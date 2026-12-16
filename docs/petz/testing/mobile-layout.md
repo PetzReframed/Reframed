@@ -232,24 +232,19 @@ scenario.
 
 ## Mobile adoption certificate
 
-The adoption pledge (original dialog 164) paints its certificate through GDI. Its hidden native controls supply
-logical text rectangles, so moving those controls with CSS would not move the painted text. The phone layout
-instead enlarges the existing canvas by 1.5, with scrolling on both axes and the original Adopt and Don't Adopt
-buttons in a fixed footer. The backing bitmap, the original fonts and the logical control rectangles stay intact.
+The phone layout fits the whole Adoption Pledge (164), Certificate of Birth (188) and Happy Pet Certificate
+(235) above a separate row of touch buttons. The text painted into a certificate scales with its artwork.
+The birth form's name fields and the Happy Pet frame follow the same scale and offset.
 
 ```text
 python -m tests.petz.check_browser_mobile_pledge_layout --out <new folder>
 ```
 
-The fixture uses the real pledge procedure, the original dialog and bitmap resources, the real browser GDI and
-surface and the original command IDs; the pet picture, names, date and the final close boundary are fixture
-inputs. Unscaled, portrait text is about 6.9 CSS pixels and the buttons 14.4 pixels high. With the layout,
-portrait, landscape and shortened viewports show 16.5-pixel painted text and 44-pixel buttons. Touch swipes reach
-both horizontal edges and, where content overflows, both vertical edges; the buttons stay fixed, apart from the
-scroll viewport, and pass centre and corner hit tests at those edges. Fresh native WindowRect and ClientRect
-queries for the dialog and its twelve controls are unchanged, as are the 561 by 444 canvas backing and its pixel
-hash. Don't Adopt returns 0 and Adopt returns 1; Close deletes the owned certificate bitmap once and keeps the
-borrowed pet picture.
+The pledge check uses the original dialog, bitmap, commands and browser GDI. The pet picture, names,
+date and final close boundary are fixture inputs. It checks the whole sheet fits without distortion,
+the buttons respond at their centres and corners, and resizing preserves the native control rectangles
+and the 561 by 444 backing bitmap. It also checks the desktop controls, both adoption choices and
+ownership of the certificate and borrowed picture.
 
 It does not run adoption or a save, and is not a complete adoption on a phone.
 
@@ -564,5 +559,7 @@ Options' own confirmation, which the rule leaves alone, and its Neglect leading 
 180), each on both runtimes where it has two.
 
 ## Bugs
+
+- [Phone certificates and the heart announcement could be cut off](../pets/bugs/port/phone-certificates.md)
 
 - [Font packets made with the Hebrew code page stopped the game on accented names](../../formats/bugs/port/font-packets-made-with-the-hebrew-code-page.md) (port): Font packets carried the Hebrew code page.

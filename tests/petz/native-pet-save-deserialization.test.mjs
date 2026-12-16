@@ -6,7 +6,8 @@ import {authoredCurrentSave,authoredThumbnail,installAuthoredBitmapPlatform,inst
  retireSaveInfo,setupAuthoredSave,setupNativeSave} from './native-authored-save-fixture.mjs';
 import {tmpdir} from 'node:os';import {join} from 'node:path';
 import {createNativePetRegistry} from '../../web/petz/native-pet-registry.js';
-import {copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
+import {createNativeDownloadRegistry} from '../../web/petz/native-download-registry.js';
+import {nativeLoadInfoStorage,copyNativeLoadInfoBytes} from '../../web/petz/native-breed-load-info.js';
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 const NEEDS_GAME='Set PETZ_GAME_DIR for original evidence';
@@ -44,6 +45,50 @@ const PETZ2=LEGACY_NAMES.petzII;
 function bodyEnd(bytes=original()){const position=Buffer.from(bytes).indexOf(Buffer.from('PFMAGICPETZIII\0'));assert.ok(position>0x330,'saved bitmap marker exists');return position;}
 const setup=(bytes=original(),constructInfo=true)=>setupNativeSave(bytes,constructInfo);
 function view(h,x,o,n=4){const b=h.bytes(x,o,n);return new DataView(b.buffer,b.byteOffset,n);}
+nodeTest('imported bunnies and pigs use the mounted breed path for the Case after checksum validation',()=>{
+ for(const [pet,originalPath,mounted,on] of [
+  [TEST_PETS.doe,'\\Resource\\Catz\\Bunny.cat','\\Resource\\Bunnyz\\Bunny.bunny',{bunny:true}],
+  [TEST_PETS.sow,'\\Resource\\Dogz\\Pig.dog','\\Resource\\Pigz\\Pig.pig',{pig:true}],
+ ]){
+  const bytes=authoredCurrentSave(pet,{breed:pet.breed,definitionPath:originalPath,flags:9}),before=bytes.slice();
+  for(const only of [true,false]){
+   const f=setupAuthoredSave(bytes),{world,heap}=f;
+   world.nativePigsBunniesPaths=on;
+   world.nativePigsBunnies=false; // A live switch does not remount the files.
+   assert.equal(f.read(only),true);
+   const row=nativeLoadInfoStorage(f.header);
+   world.global66a598=world.allocateNativePetConstruction(0x430);
+   world.global66a59c=1;
+   nativeLoadInfoStorage(world.global66a598).field202.set(new TextEncoder().encode(mounted+'\0'));
+   assert.ok(createNativeDownloadRegistry(world,heap).findPath(0,row.field202,row.field308));
+   world.freeNativePetConstruction(world.global66a598);
+   if(!only){
+    const saved=createNativePetSaveFraming(world).frame(f.header,f.info);
+    assert.equal(saved.success,true);
+    const next=setupAuthoredSave(saved.bytes);
+    next.world.nativePigsBunnies=false;
+    assert.equal(next.read(false),true);
+    assert.equal(Buffer.from(nativeLoadInfoStorage(next.header).field202).toString().split('\0')[0],originalPath);
+    next.retire();
+   }
+   f.retire();
+  }
+  assert.deepEqual(bytes,before);
+  const bad=bytes.slice();bad[0x31c]^=1;
+  const invalid=setupAuthoredSave(bad);invalid.world.nativePigsBunnies=on;
+  assert.equal(invalid.read(true),false);
+  assert.equal(Buffer.from(nativeLoadInfoStorage(invalid.header).field202).toString().split('\0')[0],originalPath);
+  invalid.retire();
+ }
+});
+nodeTest('a custom breed with Bunny in its name keeps its own saved path',()=>{
+ const definitionPath='\\Resource\\Catz\\Custom Bunny.cat';
+ const f=setupAuthoredSave(authoredCurrentSave(TEST_PETS.femaleCat,{breed:'Custom Bunny',definitionPath}));
+ f.world.nativePigsBunnies=true;
+ assert.equal(f.read(false),true);
+ assert.equal(Buffer.from(nativeLoadInfoStorage(f.header).field202).toString().split('\0')[0],definitionPath);
+ f.retire();
+});
 for(const [register,prefix,save] of [[test,'original',original],[nodeTest,'authored current save',authoredCurrentSave]]){
 register(prefix+' header-only validation computes native checksum and leaves body unread',()=>{
  const f=setup(save());assert.equal(f.read(true),true);assert.equal(f.input.position,0x330);assert.deepEqual(f.calls,['shell','shell']);assert.deepEqual([...f.mismatch,...f.missing],[0,0]);assert.equal(view(f.heap,f.header,0x31c,2).getUint16(0,true),0);assert.equal(f.world.global66aa28,0xacb0003);assert.equal(f.heap.stackDiagnostics().frames,0);

@@ -330,8 +330,8 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
   // memory.bytes(storage, index * 4, 4) on a live base allocation of a heap
   // whose methods are its own is its freed check and these four bytes; other
   // storage, indexes and heaps take historyView.
-  const historySpan = (storage, index) => {
-    const span = nativeRuntimeSpan(storage);
+  const historySpan = (storage, index, prior) => {
+    const span = prior && prior.bytes === storage && !prior.life.freed ? prior : nativeRuntimeSpan(storage);
     return span !== null && span.bytes === storage && span.direct() && Number.isInteger(index) && index >= 0 && index * 4 + 4 <= storage.length ? span : null;
   };
   const historyItem = (storage, index) => {
@@ -340,9 +340,9 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
     const view = historyView(storage, index);
     return view ? view.getInt32(0, true) : integer(item(storage, index, "rectangle history"), "history DWORD");
   };
-  function historyWrite(storage, index, value) {
-    const span = historySpan(storage, index);
-    if (span) { span.access(); span.data.setInt32(index * 4, value, true); return; }
+  function historyWrite(storage, index, value, prior) {
+    const span = historySpan(storage, index, prior);
+    if (span) { span.access(); span.data.setInt32(index * 4, value, true); return span; }
     const view = historyView(storage, index);
     if (view) { view.setInt32(0, value, true); return; }
     item(storage, index, "rectangle history");
@@ -390,12 +390,16 @@ export function createNativePetUpdatePhases(actor, world, updateScenePhase) {
         source.forEach((value, i) => historyWrite(storage, i + 4, value));
       }
     }
-    for (let i = 0; i < 4; i++) historyWrite(storage, i, 0);
+    // The fixed base can serve all eight stores in this insertion. Each
+    // edge getter can replace the heap methods or release the storage.
+    const head = historyWrite(storage, 0, 0);
+    const prior = head && !head.data.buffer.resizable && !head.data.buffer.growable ? head : null;
+    for (let i = 1; i < 4; i++) historyWrite(storage, i, 0, prior);
     const destination = state().field3ba0;
-    historyWrite(destination, 0, integer(bounds.left, "rectangle.left"));
-    historyWrite(destination, 2, integer(bounds.right, "rectangle.right"));
-    historyWrite(destination, 1, integer(bounds.top, "rectangle.top"));
-    historyWrite(destination, 3, integer(bounds.bottom, "rectangle.bottom"));
+    historyWrite(destination, 0, integer(bounds.left, "rectangle.left"), prior);
+    historyWrite(destination, 2, integer(bounds.right, "rectangle.right"), prior);
+    historyWrite(destination, 1, integer(bounds.top, "rectangle.top"), prior);
+    historyWrite(destination, 3, integer(bounds.bottom, "rectangle.bottom"), prior);
   }
   return { runInputPhase, runHistoryPhase, liftsAt };
 }

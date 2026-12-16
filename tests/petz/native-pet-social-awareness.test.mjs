@@ -184,6 +184,27 @@ test('social scan calls the selected heap reader once and uses native vector byt
   }
 });
 
+test('overlap reads the captured right edge after the cursor query and stops at a touching edge', () => {
+  const f = fixture(), table = f.pet.execution.field0, reads = [];
+  let right = 4;
+  const actor = {execution: {
+    field0: table,
+    get field148() { reads.push('right'); return right; },
+    get field14c() { throw new Error('unexpected bottom edge'); },
+  }};
+  f.world.global66a338 = {execution: {
+    field0: table, field140: 3, field144: 0, field148: 6,
+    get field14c() {
+      reads.push('cursor');
+      actor.execution = {field0: table, field140: 0, field144: 0, field148: 9, field14c: 9};
+      right = 3;
+      return 7;
+    },
+  }};
+  assert.equal(f.api.invoke(actor, table, 0x370, null), 0);
+  assert.deepEqual(reads, ['cursor', 'right']);
+});
+
 test('relative rectangle resolves real target virtual28 instead of invented prepared pose', () => {
   const f = fixture(), outputRaw = f.heap.hostServices.allocateNativePetConstruction(16), output = createNativeHeapRecordViews(f.heap, outputRaw).record(0, 16);
   assert.equal(f.api.relativeRectangle(f.pet, output, f.other), output);

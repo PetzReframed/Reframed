@@ -141,18 +141,24 @@ full), the textures left undrawn, the bundle and the time the set took.
 | `child-failed` | The child ended without an answer the service knows. |
 | `output-invalid` | The child's pictures did not keep to `set.json`'s form and limits. |
 
-A failed pet is drawn again only when its file changes (its size or its modification time), and one failed for its
-bundle's format when the bundle changes. A pet waits without a failure while the bundle cannot be fetched, or when its
+A full set that times out or runs out of memory gets one retry with one animation on a later pass.
+The failure record includes `single: true` if that attempt fails, so restarting the service does not repeat it.
+Other failures wait for the pet file to change (size or modification time), or for the bundle to change after
+a format error. A pet waits without a failure while the bundle cannot be fetched, or when its
 file went while it was drawn. A pet whose file has gone from both folders keeps its folder and its `.failed` for
 `KEEP_SECONDS` (10 minutes), so that the bot can show the drawn still again when it takes the buttons off the pet's
 message, and loses them on the first pass after. A pet is never removed on the pass that first misses it: the store
 moves a pet between `available/` and `claimed/` by a rename, which one listing can miss. A pass removes at most
 `REMOVALS_PER_PASS`, and only names of these forms.
 
+## Bugs
+
+- [A waiting pet can stay on its saved portrait](bugs/port/rehoming-animation-retry.md)
+
 ## The service
 
 `node tools/petz/pet_picture/main.mjs serve` ([`service.mjs`](../../../tools/petz/pet_picture/service.mjs)) lists the
-store's two folders on an interval, read only, and draws the pets without a complete set, the oldest first, one at a
+store's two folders on an interval, read only, and draws pets without a complete set, one at a
 time, each in a child process of its own ([`child.mjs`](../../../tools/petz/pet_picture/child.mjs)) with a heap cap and
 a time limit for the whole set; the child is killed at that time. The child's environment holds `PATH` alone (and
 `SystemRoot` on Windows), and it answers with one line of JSON. The service writes the heartbeat itself on a timer of

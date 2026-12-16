@@ -97,6 +97,27 @@ test('a pass draws each waiting pet in a child of its own: its pictures and repo
  assert.equal(runs(at).length,2,'a folder without set.json is not a set');
 });
 
+test('a missing GIF is repaired and enabling animations upgrades a deliberately still-only set once',async t=>{
+ const at=place(t);store(at,5);
+ const worker=service(at),folder=join(at.pictures,id(5)),gif=join(folder,'anim-01.gif');
+ await worker.pass();
+ rmSync(gif);
+ await worker.pass();
+ assert.ok(existsSync(gif));
+ rmSync(gif);
+ writeFileSync(join(folder,'set.json'),JSON.stringify({...DRAWN,animations:[]}));
+ const report=reason=>writeFileSync(join(folder,'report.json'),JSON.stringify({rejected:[{clip:91,reason}]}));
+ report('coverage');
+ await worker.pass();
+ report('cap');
+ await service(at,{size:0}).pass();
+ assert.equal(runs(at).length,2,'keep a legitimate still and respect disabled animations');
+ await worker.pass();
+ await worker.pass();
+ assert.equal(runs(at).length,3);
+ assert.ok(existsSync(gif));
+});
+
 test('set.json comes from the service alone: a child that writes it, or answers a set beyond the limits, fails the pet with output-invalid',async t=>{
  const at=place(t);store(at,2);store(at,3);
  const worker=service(at,{mode:job=>job.pet.includes(id(2))?'own-set':'too-wide'});
@@ -136,6 +157,29 @@ test('a pet whose file went while it was drawn, or whose bundle the child could 
  assert.deepEqual(readdirSync(at.pictures).sort(),['.heartbeat']);
  await worker.pass();
  assert.equal(runs(at).length,4,'both are tried again');
+});
+
+test('a full set that timed out or ran out of memory gets one smaller animation job even after restart',async t=>{
+ const at=place(t);store(at,27);store(at,28);
+ await service(at,{mode:job=>job.pet.includes(id(27))?'fail:timeout':'exit:134'}).pass();
+ const worker=service(at,{mode:job=>job.pet.includes(id(27))?'draw':'exit:134'});
+ await worker.pass();
+ await service(at).pass();
+ assert.deepEqual(runs(at).map(({job})=>job.size),[9,9,1,1]);
+ assert.deepEqual(JSON.parse(readFileSync(join(at.pictures,id(27),'set.json'),'utf8')),DRAWN);
+ assert.equal(existsSync(join(at.pictures,`${id(27)}.failed`)),false);
+ assert.equal(failure(at,28).reason,'memory');
+});
+
+test('a pet waiting for a bundle file does not block newer pets at the queue limit',async t=>{
+ const at=place(t),first=store(at,24);store(at,25);
+ utimesSync(first,1,1);
+ const worker=service(at,{queue:1,mode:job=>job.pet===first?'fail:bundle-unavailable':'draw'});
+ await worker.pass();await worker.pass();
+ assert.equal(existsSync(join(at.pictures,id(25),'set.json')),true);
+ worker.mode='draw';
+ await worker.pass();
+ assert.equal(existsSync(join(at.pictures,id(24),'set.json')),true);
 });
 
 test('a child that runs past the time limit is killed, and its pet fails with timeout',async t=>{

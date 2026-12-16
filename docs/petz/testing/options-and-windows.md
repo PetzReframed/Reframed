@@ -1127,7 +1127,7 @@ Browser checks changed, to run on GitHub or an approved machine: `check_browser_
 apply with the dialog open, the controller follows, Cancel puts back, the title-bar X keeps),
 `check_browser_general_options_port_settings` (Escape and X keep; the neglect switches in Behavior Options),
 `check_browser_cats_eat_mice` (the box on the Catz tab; the hunt ticks it there),
-`check_browser_native_neglect_timing` (ticks its switch in Behavior Options).
+`check_browser_native_neglect_timing` (turns off closed-game protection in Behavior Options).
 
 Not established: any run of the above; the window in a real browser, on a phone, or with a worker runtime; the
 Day-Night change of picture and the Mouse going back to its hole as seen by a player; that no other browser check

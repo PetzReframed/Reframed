@@ -135,6 +135,7 @@ export function authoredCurrentSave(pet=TEST_PETS.femaleCat,{breed='Fixture Shor
  const headerBytes=heap.bytes(header);
  const headerView=new DataView(headerBytes.buffer,headerBytes.byteOffset,headerBytes.byteLength);
  headerView.setInt16(0,id,true);
+ headerView.setInt32(0x310,Number(pet.species==='dog'),true);
  headerView.setInt32(0x314,flags,true);
  headerBytes.set(encoder.encode(pet.name),2);
  headerBytes.set(encoder.encode(breed),0x102);

@@ -36,7 +36,7 @@ import {normalizePetzAngle} from './motion.js';
 import {getNativeGoalRegistry} from './native-behavior-registry.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativeFudgerControls} from './native-fudger-controls.js';
-import {createNativePetSocialAwareness} from './native-pet-social-awareness.js';
+import {nativePetSocialDispatchFor} from './native-pet-social-awareness.js';
 import {nativeRoundedPointDistance} from './native-sprite-kinematics.js';
 import {createNativePetLocomotionVirtuals} from './native-pet-locomotion-virtuals.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
@@ -67,7 +67,7 @@ export function createNativePetStateLocomotion(world){
  const shell=()=>call('getShell');
  function invoke(actor,table,slot,...args){
   // GetDrawRect 420c10 is shared by every verified AlpoSprite, including a swat target's furniture (State62).
-  if(slot===0x28&&(table===NATIVE_CASE_TABLES.root||isNativeAlpoSpriteTable(table)))return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x28&&(table===NATIVE_CASE_TABLES.root||isNativeAlpoSpriteTable(table)))return nativePetSocialDispatchFor(world)(actor,table,slot,...args);
   if(slot===0x38&&isNativeUtilitySpriteTable(table))return createNativeAlpoDrawPoint(actor,world).setDrawPoint(...args);
   if(slot===0x18c)return known(table)&&world.invokeNativePetLocomotionVirtual!==undefined?call('invokeNativePetLocomotionVirtual',actor,table,slot,...args):createNativePetSocialObjects(world).actorVirtual(actor,table,slot,...args);
   if(!known(table)&&!(slot===0x27c&&([NATIVE_MOUSE_SPRITE_TABLES.root,NATIVE_DOOR_TABLES.root,NATIVE_CASE_TABLES.root,NATIVE_LAIR_TABLES.root,NATIVE_CURSOR_TABLES.root,NATIVE_UTILITY_SPRITE_VTABLES.root].includes(table)||nativeFamilyRoomBackgroundKind(table)||nativeFamilyRoomToyKind(table)||nativeStarterToyKind(table)||nativeAdoptionBallKind(table)||isNativePictureFrameTable(table)||isNativeEnchantedBoxTable(table)||isNativeLairTable(table)||nativeKitchenPropKind(table)!==null||isNativeKitchenCabinetTable(table))))return call('invokeUnknownNativePetLocomotionVirtual',actor,table,slot,...args);
@@ -77,7 +77,7 @@ export function createNativePetStateLocomotion(world){
   if(slot===0xf8)return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
   if(slot===0x330&&known(table))return createNativePetCaseZSort(world).invoke(actor,table,slot,...args);
   if((slot===0x97c||slot===0x3dc)&&known(table))return createNativePetPickupApproach(world).invoke(actor,table,slot,...args);
-  if(slot===0x28)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
+  if(slot===0x28)return nativePetSocialDispatchFor(world)(actor,table,slot,...args);
   if(slot===0x790)return createNativePetEventInsertion(world).invoke(actor,table,slot,...args);
   if(slot===0x820)return createNativePetAlertActions(world).invoke(actor,table,slot,...args);
   if([0x8b8,0x8bc,0x8c8,0x8dc].includes(slot))return createNativePetActionMapping(world).invoke(actor,table,slot,...args);
@@ -92,8 +92,8 @@ export function createNativePetStateLocomotion(world){
   if(slot===0x318)return createNativePetRelativePoint(world).relativePoint(actor,...args);
   if(slot===0x3e0&&known(table))return createNativePetSleepTogetherGeometry(world).invoke(actor,table,slot,...args);
   if(slot===0x55c)return createNativePetPickupApproach(world).approach(actor);
-  if(slot===0x328)return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args);
-  if(slot===0x370&&known(table))return createNativePetSocialAwareness(world).invoke(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
+  if(slot===0x328)return nativePetSocialDispatchFor(world)(actor,table,slot,...args);
+  if(slot===0x370&&known(table))return nativePetSocialDispatchFor(world)(actor,table,slot,...args); //AmIOverlappingWithSprite1 4b5fd0
   if(slot===0x27c){//AlpoSprite::GetSpeed 420b50 (fld [ecx+3bd0]): every breed, every scene module's Alpo class (lairs, props, cabinets)
    const own=nativeFamilyRoomToyKind(table);if(own==='bfly'||own==='bubble')return 1;if(own==='redcar')return 10; //own module GetSpeed, fld [k]; ret: Flowers Sprite_BFly 100012b0 (1.0 at 100058a0), Surprise Sprite_Bubl 10001230 (1.0 at 100048a0), Red Toy Car 100012a0 (10.0 at 10005808)
    const bytes=nativeRuntimeMemoryFor(actor).bytes(actor,0x3bd0,8);return new DataView(bytes.buffer,bytes.byteOffset,8).getFloat64(0,true);}

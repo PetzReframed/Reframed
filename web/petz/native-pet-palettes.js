@@ -28,50 +28,80 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
  let game=null,depth=0,parts=null,spriteTable=null;
  const clothing=createNativeLnzClothingConstruction(world);
  const choices=()=>world.nativeHexOptions?.enablePaletteSwaps===false?null:items();
- function item(path){
+ function itemKey(path){
   if(typeof path!=='string'){
    const end=path.indexOf(0);
    path=nativeAnsiDisplay(String.fromCharCode(...(end<0?path:path.subarray(0,end))));
   }
   const file=path.slice(Math.max(path.lastIndexOf('\\'),path.lastIndexOf('/'))+1).toLowerCase();
   if(!file.endsWith('.toy')&&!file.endsWith('.clo'))return null;
-  const key=file.endsWith('.toy')?'toyz/'+file:'clothes/'+file;
-  const name=choices()?.get(key);
+  return file.endsWith('.toy')?'toyz/'+file:'clothes/'+file;
+ }
+ function item(key){
+  const name=key&&choices()?.get(key);
   return name?registered(palette(name)):null;
  }
- function sprite(actor){
+ // No Addballz entry inherits Ballz. An explicit empty entry uses the original game colours.
+ function extra(key,base){
+  const name=choices()?.get('addballz/'+key);
+  return name===undefined?base:(name&&registered(palette(name)))||game;
+ }
+ function spriteKey(actor){
   if(!actor||!choices()?.size)return null;
   const bytes=nativeRuntimeMemoryFor(actor)?.bytes(actor);
-  if(bytes?.length>=0x3896+260&&bytes[0x3896])return item(bytes.subarray(0x3896,0x3896+260));
+  if(bytes?.length>=0x3896+260&&bytes[0x3896])return itemKey(bytes.subarray(0x3896,0x3896+260));
   // Some spawned toys have only the resource module of their sprite class.
   const container=actor.execution?.field0?.module?.container;
-  return container?item(container):null;
+  return container?itemKey(container):null;
  }
  // Flat garments replace existing balls and lines. Added garments use ranges
  // assigned when attached, relative to the base ball count and the line list.
- function worn(actor,ballz,base){
+ function drawParts(actor,ballz,key,base){
   if(!ballz||!choices()?.size)return null;
-  const allocation=actor?.execution?.field4b64?.field462c;
-  if(!allocation)return null;
-  const c=nativeLnzClothingAllocationView(allocation),balls=[],lines=[];
+  const balls=[],lines=[];
+  if(key){
+   const table=extra(key,base);
+   if(table===base||!ballz.field10c0)return null;
+   for(let i=0;i<ballz.field10c0;i++)balls[ballz.field150+i]=table;
+  }else{
+   // Only pet draws supply an actor here. Loose ScriptSprites have no PetzInfo.
+   const allocation=actor?.execution?.field4b64?.field462c;
+   if(!allocation)return null;
+   worn(nativeLnzClothingAllocationView(allocation),ballz.field150,balls,lines);
+   if(!balls.some(Boolean)&&!lines.some(Boolean))return null;
+  }
+  // Sweaters can replace balls without supplying lines. Match the endpoint picked by
+  // the line pen for inherited colours, keeping explicit garment line assignments.
+  const model=ballz.field184,rows=model.field37d4;
+  for(let id=0;id<model.field37d0;id++){
+   if(lines[id]!==undefined)continue;
+   const at=id*10,a=rows[at],b=rows[at+1],color=rows[at+5];
+   if(color<0||ballz.field78e9?.[a]||ballz.field78e9?.[b])lines[id]=balls[color===-1?a:b];
+   else if(balls[a]===balls[b])lines[id]=balls[a];
+  }
+  return {balls,lines,base};
+ }
+ function worn(c,firstAdded,balls,lines){
   for(const [kind,offset,count] of [['flat',0,c.field4],['added',12,c.field10]]){
    for(let i=0;i<count;i++){
     const row=clothing.vectorEntry(c,offset,kind,i);
     if(!row.fieldc8)continue;
-    const table=item(row.field8);
+    const key=itemKey(row.field8),table=item(key),added=extra(key,table);
     if(kind==='flat'){
-     for(let j=0;j<row.fielde4;j++)balls[clothing.vectorEntry(row,0xe0,'part',j).field0]=table;
+     for(let j=0;j<row.fielde4;j++){
+      const index=clothing.vectorEntry(row,0xe0,'part',j).field0;
+      balls[index]=index>=firstAdded?added:table;
+     }
      for(let j=0;j<row.fieldfc;j++){
       const index=clothing.vectorEntry(row,0xf8,'line',j).field28;
       if(index>=0)lines[index]=table;
      }
-    }else if(table){
-     for(let j=0;j<row.field110;j++)balls[ballz.field150+row.field10c+j]=table;
-     for(let j=0;j<row.field124;j++)lines[row.field120+j]=table;
+    }else if(added){
+     for(let j=0;j<row.field110;j++)balls[firstAdded+row.field10c+j]=added;
+     for(let j=0;j<row.field124;j++)lines[row.field120+j]=added;
     }
    }
   }
-  return balls.some(Boolean)||lines.some(Boolean)?{balls,lines,base}:null;
  }
  function registered(table){
   if(!table)return null;
@@ -89,9 +119,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
  function setPetPalette(actor,name){
   if(name)byPet.set(actor,name);else byPet.delete(actor);
  }
- function select(actor){
-  const own=byPet.get(actor),breed=byModule.get(actor?.execution?.field0?.module);
-  if(!breed&&!own)return sprite(actor)??game;
+ function selectPet(actor,own,breed){
   const options=world.nativeHexForPet?.(actor)??world.nativeHexOptions;
   if(options?.enablePaletteSwaps!==false){
    if(options?.petPalette!==undefined)return options.petPalette&&registered(palette(options.petPalette))||game;
@@ -106,8 +134,10 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
  }
  function around(actor,draw,ballz=null){
   const current=world.global662cd8,prior=parts;if(depth===0)game=current;
-  const next=select(actor);
-  parts=worn(actor,ballz,next);
+  const own=byPet.get(actor),breed=byModule.get(actor?.execution?.field0?.module);
+  const pet=breed||own?actor:null,key=pet?null:spriteKey(actor);
+  const next=pet?selectPet(actor,own,breed):item(key)??game;
+  parts=pet||key?drawParts(pet,ballz,key,next):null;
   world.global662cd8=next;depth++;
   try{return draw();}finally{depth--;parts=prior;world.global662cd8=current;}
  }
@@ -117,7 +147,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
   world.global662cd8=spriteTable=table;
   try{return draw();}finally{world.global662cd8=current;spriteTable=prior;}
  }
- const aroundFile=(path,draw)=>withSprite(choices()?.size&&item(path),draw);
- const aroundSprite=(actor,draw)=>withSprite(sprite(actor),draw);
+ const aroundFile=(path,draw)=>withSprite(choices()?.size&&item(itemKey(path)),draw);
+ const aroundSprite=(actor,draw)=>withSprite(item(spriteKey(actor)),draw);
  return Object.freeze({assign,setPetPalette,around,aroundFile,aroundSprite,get parts(){return parts;},get spriteTable(){return spriteTable;}});
 }

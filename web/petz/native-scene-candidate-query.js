@@ -88,6 +88,11 @@ export function createNativeSceneCandidateQuery(world){
   // +240 (basket): Sprite_Bask 4cfdb0 and the class-query tables answer themselves; every other class here inherits Alpo 4b2670 (false).
   if(slot===0x240&&supportsNativeGoalTargetClassQuery(table,0x240)){foreign++;return createNativeGoalTargetClassQueries(world).invoke(actor,table,0x240);}
   if(cached)return slot===0x240?0:slot===0x68?s.flag1c8:slot===0x1c?cached.mouse:slot===0xc?cached.character:cached.pet;
+  return classify(actor,slot,s,table);
+ }
+ // Keep the full class search out of repeated checks of known actors.
+ // Use the same execution record and table read for this virtual call.
+ function classify(actor,slot,s,table){
   const breed=isNativeBreedVtable(table);
   const pet=breed||PET_TABLES.has(table?.address);
   const mouse=table===NATIVE_MOUSE_SPRITE_TABLES.root;
