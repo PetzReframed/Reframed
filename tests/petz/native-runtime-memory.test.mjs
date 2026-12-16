@@ -218,6 +218,46 @@ test('pointer numbering skips explicit addresses even after release and scratch 
   assert.equal(memory.token({}), first + 6);
 });
 
+test('reference collisions preserve older tokens through release and cache eviction', () => {
+  const memory = setup(), host = memory.hostServices, make = () => host.allocateNativePetConstruction(4);
+  const first = make(), id = memory.token(first);
+  const other = { address: id + 0x4000 };
+  assert.equal(memory.resolvePointer(id), first);
+  assert.equal(memory.token(other), other.address);
+  assert.equal(memory.resolvePointer(other.address), other);
+  assert.equal(memory.resolvePointer(id), first);
+  const slots = make(), link = { field4: null, field8: null, fieldc: null };
+  memory.writePointer(slots, 0, link);
+  const token = new DataView(slots.buffer, slots.byteOffset).getUint32(0, true);
+  const newer = make();
+  newer.address = token + 64;
+  assert.equal(memory.token(newer), newer.address);
+  assert.equal(memory.readPointer(slots, 0), link);
+  memory.writePointer(slots, 0, null);
+  assert.throws(() => memory.resolvePointer(token), /temporary reference/);
+  assert.equal(memory.resolvePointer(newer.address), newer);
+  host.freeNativePetConstruction(first);
+  assert.throws(() => memory.resolvePointer(id), /freed/);
+  assert.equal(memory.resolvePointer(other.address), other);
+  host.freeNativePetConstruction(newer);
+  assert.throws(() => memory.resolvePointer(newer.address), /freed/);
+});
+
+test('scratch rollback clears released references on both sides of a slot collision', () => {
+  const memory = setup(), host = memory.hostServices;
+  const ids = memory.scratchTokens(() => {
+    const rows = Array.from({ length: 130 }, () => host.allocateNativePetConstruction(4));
+    const tokens = rows.map(value => memory.token(value));
+    for (const row of rows) host.freeNativePetConstruction(row);
+    return tokens;
+  });
+  for (const id of ids) {
+    const replacement = {};
+    assert.equal(memory.token(replacement), id);
+    assert.equal(memory.resolvePointer(id), replacement);
+  }
+});
+
 test('borrowed static storage joins pointer aliases without allocation, clearing or free ownership', () => {
   const memory = setup(), raw = new Uint8Array(16).fill(0x67);
   assert.equal(memory.registerStaticStorage(raw), raw);

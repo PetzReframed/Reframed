@@ -184,8 +184,15 @@ layer itself and in a few heap-byte callers:
 
 - A direct-mapped cache (16,384 slots, by the token key's low bits) stands in front of `references`. A slot holds a
   key and its value only while `references` holds that entry: every delete (release, dropped temporaries) clears a
-  slot holding its key, and a miss reads the Map and fills the slot. It is a fixed 192 KB per heap and never holds
-  a value the Map does not. `resolvePointer(0)` returns null before the lookup (no reference has the key of 0).
+  slot holding its key, and a miss reads the reference table and fills the slot. It is a fixed 192 KB per heap and never holds
+  a value the table does not.
+- The reference table keeps 64 recent entries in direct slots. A new token that needs an occupied slot moves
+  the previous entry to the integer hash table. This lets a temporary link be inserted and released without
+  probing the larger table. Reads and releases look in the slot first, then in the hash table. The same rule
+  applies to explicit addresses, aliases and tokens reissued after a scratch rollback.
+- A replay starting with 64,181 live keys compared 170,000 reference operations from a ten-pet room. All
+  reads matched. In 48 alternating pairs the median time fell from 6.56 to 3.24 ms for the whole trace.
+  Reversing the starting order gave 7.27 and 3.52 ms. This measures the table alone across many updates. `resolvePointer(0)` returns null before the lookup (no reference has the key of 0).
 - A paged array in place of the Map was not used. The token lookup is about a sixth of the getter's time and a
   paged array would be faster, but in a 300-update run 9,600 of 100,000 issued tokens were still held, spread over
   23 of 25 pages of 4,096 (160 of 391 pages of 256), so its memory would grow with the session.

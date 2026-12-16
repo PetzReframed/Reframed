@@ -612,6 +612,30 @@ export function nativeIntKeyTable() {
     values() { return values.filter(value => value !== undefined); },
   };
 }
+// Most new tokens belong to short-lived links. Keep recent entries in
+// direct slots until they are released or another token needs the slot.
+function referenceTable() {
+  const stable = nativeIntKeyTable(), keys = new Int32Array(64), values = new Array(64).fill(undefined);
+  return {
+    get(key) {
+      const i = key & 63;
+      return keys[i] === key && values[i] !== undefined ? values[i] : stable.get(key);
+    },
+    has(key) { return this.get(key) !== undefined; },
+    // pointerToken inserts only unoccupied keys, including after a rewind.
+    insert(key, value) {
+      const i = key & 63;
+      if (values[i] !== undefined) stable.set(keys[i], values[i]);
+      keys[i] = key;
+      values[i] = value;
+    },
+    delete(key) {
+      const i = key & 63;
+      if (keys[i] === key && values[i] !== undefined) values[i] = undefined;
+      else stable.delete(key);
+    },
+  };
+}
 // A link head repeatedly takes and releases its two neighbours. Keep
 // those holds inline and promote larger holders to the ordinary slot table.
 // Zero cannot be a temporary pointer and marks an unused slot.
@@ -701,7 +725,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
   // resizable or growable (such a buffer keeps its record in variable) nor
   // transferred. Locks are counted for every live allocation.
   const totals = { heap: 0, global: 0, locks: 0, bytes: 0, frames: 0, frameBytes: 0 }, variable = new Set();
-  const handles = new WeakMap(), references = nativeIntKeyTable(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken, firstToken);
+  const handles = new WeakMap(), references = referenceTable(), tokens = pointerTokenStore(), releasedTokens = releasedTokenSet(() => nextToken, firstToken);
   // pointerWords arrays per value: an attachment of the value under this
   // heap's key when it has attachments, else a WeakMap entry.
   const arrays = new WeakMap(), pointerDataViews = new WeakMap(), POINTER_WORDS = Symbol('pointer words');
@@ -939,7 +963,7 @@ export function createNativeRuntimeMemory({ allocateBytes, lastError = { value: 
     }
     tokens.set(value, result);
     if (allocation) { if (pointerOffset === 0) allocation.token0 = result; else (allocation.pointerTokens ??= new Map()).set(pointerOffset, result); }
-    if (result > highestAddress || !references.has(tokenKey(result))) references.set(tokenKey(result), value);
+    if (result > highestAddress || !references.has(tokenKey(result))) references.insert(tokenKey(result), value);
     // Explicit token() callers may compare or store the value outside tracked
     // slots, so only pointers first written through writePointer are released.
     if (!allocation && !Number.isInteger(value.address) && Object.hasOwn(value, 'field4') && Object.hasOwn(value, 'field8') && Object.hasOwn(value, 'fieldc')) {
