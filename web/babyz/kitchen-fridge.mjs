@@ -41,6 +41,48 @@ function shown(node, visible) {
   else node.setAttribute("display", "none");
 }
 
+function bindTrayMotion(doc, scene, clock) {
+  const frames = Array.from(scene.querySelectorAll("[data-chair-frame]"));
+  if (frames.length !== 12) return;
+  // PositionToysOnTray (0x62c59f) keeps one offset per place. Each occupied place moves half the time,
+  // by a pixel in each axis with the signs chosen independently. The inactive tray clears both offsets.
+  const half = () => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 100 < 50;
+  const offsets = [[0, 0], [0, 0], [0, 0]];
+  let visible = frames.at(-1), shifted = [], timer = null;
+  function advance(index) {
+    // A separate translation leaves the saved position and the toy's own changing frames alone.
+    for (const toy of shifted) toy.style.translate = "";
+    shifted = [];
+    if (index === frames.length) {
+      for (const pair of offsets) pair.fill(0);
+      timer = null;
+      return;
+    }
+    shown(visible, false);
+    visible = frames[index];
+    shown(visible, true);
+    shifted = Array.from(scene.querySelectorAll("[data-chair-slot]")).filter(toy => !toy.dataset.held)
+      .sort((a, b) => Number(a.dataset.chairSlot) - Number(b.dataset.chairSlot));
+    for (const toy of shifted) {
+      const pair = offsets[toy.dataset.chairSlot];
+      if (half()) {
+        for (let axis = 0; axis < 2; axis++) pair[axis] = Math.max(-3, Math.min(3, pair[axis] + (half() ? 1 : -1)));
+      }
+      toy.style.translate = `${pair[0]}px ${pair[1]}px`;
+    }
+    timer = clock.setTimeout(() => advance(index + 1), 30);
+  }
+  scene.addEventListener("pointerdown", event => {
+    const toy = event.target.closest?.("[data-chair-slot]");
+    if (toy) toy.style.translate = "";
+  }, {capture: true});
+  doc.addEventListener("babyz-chair-tray", () => {
+    // SetUsed resets the frame counter, even during an earlier tap (0x62c297, 0x62e794-0x62e865).
+    if (timer !== null) clock.clearTimeout(timer);
+    advance(0);
+  });
+}
+
 export function bindKitchenFridge(doc, clock = globalThis) {
   const fridge = doc.getElementById("kitchen-fridge");
   if (!fridge) return;
@@ -48,6 +90,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
   // Sprite_HighChair_X1::FixRects gives the first chair's three points relative to the tray's left and bottom
   // (VA 0x62e0a8-0x62e132). The Milk Bottle, Spoon and food containers all set GetBaskable's byte 0x3dcc.
   const tray = scene.dataset.chairTray?.split(",").map(Number);
+  if (tray) bindTrayMotion(doc, scene, clock);
   const places = tray && [[60, -20], [100, -15], [135, -10]].map(([x, y]) => [tray[0] + x, tray[3] + y]);
   function trayFree(slot) {
     return places && Number.isSafeInteger(slot) && places[slot] && !scene.querySelector(`[data-chair-slot="${slot}"]`);
@@ -358,6 +401,7 @@ export function bindKitchenFridge(doc, clock = globalThis) {
     const toy = template.cloneNode(true), copied = view.cloneNode(false);
     toy.id = id ?? `${kind}-closet-${number}`;
     delete toy.dataset.foodModel;
+    if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
     delete toy.dataset.chairSlot;
     copied.append(toy);
     view.after(copied);

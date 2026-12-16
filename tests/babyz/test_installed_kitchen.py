@@ -316,7 +316,10 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], ",".join(map(str, horizon)))
         # The high chair's seat lies 50 above its draw point (583, 421), and the page holds the chair's actions,
         # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md).
-        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
+        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
+                      'data-chair-tray="471,304,666,364">', html)
+        self.assertEqual(html.count("<image data-chair-frame="), 12)
+        self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
                   "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
         for prefix, states in groups.items():

@@ -13,8 +13,8 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
                                          draw_point, feeding_scripts, scene_attribute, script_sounds, spoon_view)
-from tools.babyz.kitchen_fridge import CABINET, food_models, fridge_scripts, fridge_view, layers_image
-from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, draw_layers, first_fill_points,
+from tools.babyz.kitchen_fridge import CABINET, food_models, frame_image, fridge_scripts, fridge_view, layers_image
+from tools.babyz.kitchen_preview import (KITCHEN_MODULE, MAGNET_FILMSTRIPS, TRAY_DROP, draw_layers, first_fill_points,
                                          kitchen_layers, larger_layout)
 from tools.babyz.nursery_browser import (TREATS, HouseRoom, RoomParts, held_audio, image_source,
                                          matching_saved_appearance, play_foley, room_page, room_toys,
@@ -33,6 +33,22 @@ COOKIE_INSTRUCTIONS = (" Take the cookie jar from the food closet too. Press the
                        "there to put it back.")
 FRIDGE_INSTRUCTIONS = (" Press the refrigerator door to open or shut it, and drag a food out of the open refrigerator. "
                        "Release it slowly over an empty place on a shelf to put it back.")
+
+
+def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
+    """The first chair's Banging sequence, with its last frame, RestingA, visible before a tap."""
+    # DrawExtraHackedStacked offsets each frame by the first frame's dimensions less its own, so the lower right
+    # corner stays in place (VA 0x62e95e-0x62ea36).
+    first = layer["tray"][0]
+    right = layer["rect"][0] + first["width"]
+    bottom = layer["rect"][1] + TRAY_DROP + first["height"]
+    images = []
+    for index, frame in enumerate(layer["tray"]):
+        dx, dy = right - frame["right"], bottom - frame["bottom"]
+        attributes = f'data-chair-frame="{index}" transform="translate({dx} {dy})"'
+        images.append(frame_image(frame, colors, attributes + (' display="none"' if index < 11 else "")))
+    return (f'<svg class="nursery-prop" style="image-rendering:pixelated" aria-hidden="true" '
+            f'viewBox="0 0 {width} {height}">{"".join(images)}</svg>')
 
 
 def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: bool = False, hosted: bool = False,
@@ -92,6 +108,13 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     draw_layers(below, width, height, [layer for layer in layers[:index] if not closet or layer is not closet_layer])
     props = image_source(sprite_png({"width": width, "height": height, "indices": below}, colors))
     foreground = [None] * (width * height)
+    tray = ""
+    if feeding:
+        for layer in toys:
+            if "tray" in layer:
+                tray = tray_view(layer, colors, width, height)
+                # Only the chair remains in the static image, so a moving frame can uncover the room behind it.
+                layer["draws"] = layer["draws"][:1]
     draw_layers(foreground, width, height, [layer for layer in toys if layer["name"] not in carried])
     toy_image = image_source(sprite_png({"width": width, "height": height, "indices": foreground}, colors))
     # The baby enters as the playable Nursery's does: adopted index 0 of one baby, action variant 0, unturned.
@@ -99,7 +122,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="Kitchen">',
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', closet, fridge["images"],
         layers_image(magnets, colors, width, height, ' data-fridge-shown="shut"') if magnets else "",
-        f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">',
+        f'<img style="inset:0;width:100%;height:100%" src="{toy_image}" alt="">', tray,
         entry_center_overlay(room, width, height, 0, 1, room_pose=True, play_nursery=True, room_name="Kitchen"),
         bottle, fridge["foods"], models["foods"], toy_layer, spoon if closet else ""])
     held_sounds = held_audio(game_dir, room, language, load_type, sound_list="SOUNDS_AREA_KITCHEN",

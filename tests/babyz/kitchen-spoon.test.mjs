@@ -35,7 +35,7 @@ test("the rules of the spoon: its dip, the food levels, the offered spoon and th
 
 class FakeNode {
   constructor(tag, {id = "", dataset = {}, attributes = {}, children = []} = {}) {
-    Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children,
+    Object.assign(this, {tagName: tag.toUpperCase(), id, dataset: {...dataset}, attributes: {...attributes}, children, style: {},
                          parent: null, listeners: {}, hidden: false});
     for (const child of children) child.parent = this;
   }
@@ -147,6 +147,7 @@ function kitchen(localStorage = undefined, tray = false) {
   if (tray) {
     // The three places are (160, 140), (200, 145) and (235, 150).
     scene.dataset.chairTray = "100,100,290,160";
+    for (let i = 0; i < 12; i++) scene.append(image({chairFrame: String(i)}, [130, 125, 160, 60], i < 11 ? "none" : null));
     const bottle = new FakeNode("g", {id: "milk-bottle", dataset: {holdBall: "0,0"},
                                     attributes: {transform: "translate(10 10)"}, children: [spoonHit.cloneNode()]});
     bottle.ownerSVGElement = room;
@@ -650,6 +651,46 @@ test("a cracker keeps its tray place on reload and a release elsewhere frees it 
   k.pressJar([200, 145]);
   k.releaseJar([200, 145]);
   assert.equal(k.jar.dataset.chairSlot, "1");
+});
+
+test("a tray tap moves occupied places for twelve frames, restarts on another tap and leaves the hand free", () => {
+  const k = kitchen(undefined, true);
+  const shown = () => k.scene.querySelectorAll("[data-chair-frame]")
+    .filter(frame => frame.getAttribute("display") === null).map(frame => Number(frame.dataset.chairFrame));
+  const tap = () => k.doc.dispatchEvent(new Event("babyz-chair-tray"));
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  trayPointer(hit, "pointerdown", [160, 135]);
+  trayPointer(hit, "pointerup", [160, 135]);
+  // First frame, move right and up. At exactly 50 the next frame holds that offset.
+  const words = [0, 0, 396, 200];
+  k.clock.Math = {random: () => (words.shift() ?? 0) / 32768};
+  assert.deepEqual(shown(), [11]);
+  tap();
+  assert.deepEqual(shown(), [0]);
+  assert.equal(bottle.style.translate, "1px -1px");
+  k.tick();
+  assert.equal(bottle.style.translate, "1px -1px");
+  for (let i = 2; i <= 6; i++) k.tick();
+  assert.deepEqual(shown(), [6]);
+  assert.equal(bottle.style.translate, "3px 3px");
+  tap();
+  assert.deepEqual(shown(), [0]);
+  assert.equal(k.timers.length, 1);
+  trayPointer(hit, "pointerdown", [160, 135]);
+  assert.equal(bottle.style.translate, "");
+  k.tick();
+  assert.equal(bottle.style.translate, "");
+  trayPointer(hit, "pointercancel", [160, 135]);
+  for (let i = 2; i < 12; i++) {
+    k.tick();
+    assert.deepEqual(shown(), [i]);
+    assert.equal(bottle.style.translate, "3px 3px");
+  }
+  k.tick();
+  assert.deepEqual(shown(), [11]);
+  assert.equal(bottle.style.translate, "");
+  assert.equal(bottle.getAttribute("transform"), "translate(160 120)");
+  assert.equal(k.timers.length, 0);
 });
 
 test("a gentle release takes the nearest tray place, with rounded ties going to the middle", () => {

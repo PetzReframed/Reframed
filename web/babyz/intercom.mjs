@@ -2028,6 +2028,7 @@ function copyToy(model, id, clock) {
   view.removeAttribute("display");
   toy.id = id;
   toy.removeAttribute("data-held");
+  if (toy.dataset.chairSlot !== undefined) toy.style.translate = "";
   delete toy.dataset.chairSlot;
   toy.setAttribute("aria-pressed", "false");
   // The copy is a new toy at rest. The model may show the last frame of a roll, a drop or a beat, and the Rattle any

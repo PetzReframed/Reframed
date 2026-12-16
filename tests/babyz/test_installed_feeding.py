@@ -14,6 +14,7 @@ from server.petz.scp import ScpFile, command_table
 from tools.babyz.care_fields import BRAINS, POD_FIELDS, fed_copy, read_care_fields
 from tools.babyz.entry_animation import CHAIR_IDLE_GROUPS, chair_frames, metascripts, transition_action, vocal_actions
 from tools.babyz.nursery_inventory import sound_paths
+from tools.babyz.nursery_preview import toy_filmstrip
 from tools.babyz.pose_preview import added_ball
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -528,6 +529,28 @@ class InstalledFeedingTests(unittest.TestCase):
         self.same([(0x6431c5, "push", "1"), (0x6431cf, "call", "dword ptr [edx + 0x384]"),
                    (0x69e052, "call", "0x69dd31"), (0x69e0c3, "call", "0x69dd31"),
                    (0x69e11b, "push", "1"), (0x69e12b, "call", "dword ptr [edx + 0x384]")])
+
+    def test_high_chair_tap_draws_twelve_frames_and_moves_each_occupied_place(self):
+        # SetUsed resets the draw counter. The first chair takes Banging plus the counter, then rests after 12.
+        self.same([(0x62bccf, "mov", "dword ptr [eax + 0x4558], 0xffffffff"),
+                   (0x62c297, "mov", "dword ptr [eax + 0x4558], 0"), (0x62e7e6, "push", "0x7a05f8"),
+                   (0x62e805, "add", "edx, dword ptr [eax + 0x4558]"), (0x62e841, "add", "edx, 1"),
+                   (0x62e856, "cmp", "dword ptr [ecx + 0x4558], 0xc"),
+                   (0x62e865, "mov", "dword ptr [edx + 0x4558], 0xffffffff")])
+        self.assertEqual(self.literal(0x7a05f8), "Banging")
+        frames = toy_filmstrip(Path(GAME_DIR), "High Chair", "HIGHCHAIR_TRAY_X1")[:12]
+        self.assertEqual([frame["name"] for frame in frames], ["Banging", *([""] * 10), "RestingA"])
+        self.assertEqual({(frame["right"], frame["bottom"]) for frame in frames}, {(346, 349)})
+        self.assertEqual([frame["height"] for frame in frames], [65, 66, 69, 70, 69, 67, 64, 64, 66, 66, 65, 65])
+        # RunUpdate positions the toys every update. The limit is three and slot +0x394 is percentChance.
+        self.assertEqual(self.slot(HIGH_CHAIR_VTABLE, 0x394), 0x4113d0)
+        self.same([(0x62c4f4, "call", "dword ptr [edx + 0x408]"), (0x62c5ae, "mov", "dword ptr [ebp - 4], 3"),
+                   (0x62c64b, "cmp", "dword ptr [edx + 0x4558], 0"), (0x62c652, "jl", "0x62c807"),
+                   (0x62c658, "push", "0x32"), (0x62c67b, "push", "0x32"), (0x62c740, "push", "0x32"),
+                   (0x62c6a6, "add", "ecx, 1"), (0x62c6fe, "sub", "edx, 1"),
+                   (0x62c81f, "mov", "dword ptr [edx], 0"), (0x62c82b, "mov", "dword ptr [eax + 4], 0")])
+        for calls in [(0x62c668, 0x62c68b, 0x62c750), (0x62c944, 0x62c967, 0x62ca2c), (0x62cc2c, 0x62cc4f, 0x62cd2f)]:
+            self.same([(call, "call", "dword ptr [edx + 0x394]") for call in calls])
 
     def test_state_25_cue_six_plays_the_chair_tray_recordings(self):
         self.same([(0x5c628f, "call", "dword ptr [eax + 0x578]"), (0x5c62a3, "push", "6"),

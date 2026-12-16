@@ -98,7 +98,8 @@ class KitchenSceneTests(unittest.TestCase):
             for letter, name in enumerate(MAGNET_FILMSTRIPS)})
         module(self.toys / "High Chair.toy", {
             "HIGHCHAIR_X1": (("GrabbedA", (0, 0, 4, 4), 50), ("RestingA", (10, 10, 30, 50), 51)),
-            "HIGHCHAIR_TRAY_X1": (("Banging", (0, 0, 4, 4), 52), ("RestingA", (12, 5, 28, 9), 53))})
+            "HIGHCHAIR_TRAY_X1": (("Banging", (12, 5, 28, 9), 52), *(("", (10, 3, 30, 11), 52),) * 10,
+                                    ("RestingA", (12, 5, 28, 9), 53))})
         # The Milk Bottle's model comes from BabyzRez.dll. Its module only has to exist. The Pink Rag Doll's does not.
         entries = {("LNZ", "MILK"): MILK}
         entries["BHD", "MILK"], entries["BDT", "MILK0"] = single_pose(
@@ -258,6 +259,12 @@ class KitchenSceneTests(unittest.TestCase):
         # The chair's RestingA lies at (573, 401)-(593, 441), so its draw point is (583, 421) and the seat 50 above it.
         self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
                       'data-chair-tray="543,421,593,481">', html)
+        # The moving tray draws just once, separately from the static chair. Its lower right stays at (589, 452).
+        chair = next(layer for layer in drawn.call_args.args[3] if layer["name"] == "High Chair")
+        self.assertEqual(len(chair["draws"]), 1)
+        self.assertEqual(html.count("<image data-chair-frame="), 12)
+        self.assertIn('data-chair-frame="1" transform="translate(559 441)" display="none" x="10" y="3"', html)
+        self.assertIn('data-chair-frame="11" transform="translate(561 443)" x="12" y="5"', html)
         # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]
