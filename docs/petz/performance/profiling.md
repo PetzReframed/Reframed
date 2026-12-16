@@ -2955,6 +2955,61 @@ and a 95th percentile of 5.60 ms across completed draws. This includes
 queueing and input preparation. The game never waits for late jobs.
 The difference in machine load and sample length limits comparisons.
 
+## Dynamic leg extension
+
+The [cat](../../../web/petz/native-cat-leg-extensions.js) and
+[dog](../../../web/petz/native-dog-leg-extensions.js) pose routines use
+the signed shorts behind the frozen [Cartesian rows](../../../web/petz/native-cartesian-buffers.js).
+They still read the current points array at every coordinate access.
+A replacement table takes the ordinary row path. A short frame fails at
+the first missing point, after the same earlier writes. The
+[regression tests](../../../tests/petz/native-leg-extension-records.test.mjs)
+compare the access order and bytes for both paths, including a frame
+whose points change during the calculation.
+
+Two Node runs alternated the two implementations in opposite orders.
+Each measured eight batches of 500 extensions per species after three
+warm-up batches. Median batch time fell from 45.0–45.5 to 19.2–19.9 ms
+for dogs and from 43.5–44.4 to 18.8–19.1 ms for cats. The comparison
+checked 128 inputs per species, including short and changing records.
+
+With the same generated Family Room household and a 20 FPS presentation
+target, two browser runs measured the whole update after 40 settling
+updates. These timings include unrelated work and varying machine load.
+They cannot isolate the contribution of leg extension.
+
+| Pets | TPS | Median / p95 ms | Over 50 ms | Presented / published | Native heap / Edge private MB | CPU load % before / after |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2 | 20.06 | 24.9 / 39.5 | 2 / 160 | 160 / 160 | 60.4 / 1612 | 31 / 41 |
+| 10 | 10.17 | 89.5 / 136.1 | 161 / 161 | 159 / 160 | 74.4 / 1845 | 70 / 21 |
+| 2 | 20.02 | 21.4 / 36.7 | 2 / 163 | 163 / 163 | 60.2 / 1616 | 42 / 28 |
+| 10 | 11.11 | 82.1 / 130.6 | 161 / 161 | 160 / 160 | 74.4 / 1854 | 55 / 24 |
+
+### Checking persistent drawing copies
+
+A separate experiment copied existing angle and texture pointer identities
+after the ordinary first draw. A new private pointer rejected the job
+before the replica could reuse it on another draw. The worker also tracked
+which texture blocks it locked. The final unlock of a movable block can
+clear the game's last error, even though the lock count returns to zero.
+This matters when the next draw starts with a nonzero error code.
+
+The experiment checked the whole private bitmap after clearing the area
+sent back to the game. A pixel left outside that area rejected the result.
+Of 880 draws, 790 were checked against ordinary drawing. Those matched the
+live pixels, recorded bytes, scanline count, token activity, last error and
+random calls. The remaining draws used the ordinary path.
+
+In a separate timing run the two workers supplied 1,057 of 1,200 draws.
+The game handled 112 late jobs and 31 draws needing random numbers.
+Median capture and submission took 2.38 ms per update. Checking results
+took 3.98 ms, including 2.23 ms comparing texture bytes. Installation
+took 0.62 ms. The median of the combined costs was 7.01 ms. A completed
+draw took the worker 5.80 ms at the median. Elapsed time from capture
+through completion minus worker time was 0.47 ms at the median and
+8.43 ms at p95. Ten pets reached 15.37 TPS, with 103 of 123 updates over
+50 ms. The parallel path remains experimental.
+
 ## Where a busy update's time goes
 
 Worker profiles of the production page with ten pets in the Family Room and with four pets in forced Back Yard rain
