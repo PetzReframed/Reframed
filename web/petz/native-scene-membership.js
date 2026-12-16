@@ -28,7 +28,7 @@ import { createNativeSpriteHole } from './native-sprite-hole.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
 import {isNativeNurseryAreaTable} from './native-nursery-construction.js';
-import {isNativeFootprintTable} from './native-footprint.js';
+import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {castNativeStartupAlpoSprite} from './native-pet-startup-world-references.js';
 import {isNativeEditorAreaTable} from './native-editor-area-construction.js';
@@ -410,11 +410,11 @@ export function createNativeSceneMembership(world) {
   function unavailable(actor) {
     if (world?.isNativeSceneActorUnavailable !== undefined) return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
     const s = state(actor), table = s.field0; //4c935c captures one virtual receiver table
-    // Every term is total and reads only registries; toys and pets, the usual
-    // tables, are tested first without changing the disjunction. Weather
-    // particles (hundreds at an Area entry) match two fixed frozen tables, so
-    // testing them third skips only reads that cannot be seen.
-    if (nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
+    // Each footstep builds another snapshot. Match the fixed footprint
+    // table before the registry queries, keeping the editor subclass
+    // and the live availability byte on their ordinary paths.
+    if (table === NATIVE_FOOTPRINT_TABLES.root ||
+        nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || nativeWeatherParticleKind(table) || nativeEditorOutlineKind(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || (table===NATIVE_MOUSE_SPRITE_TABLES.root||isNativeCaseTable(table)||nativeFamilyRoomBackgroundKind(table)||isNativeLairTable(table)||table===NATIVE_HART_TABLES.root||table===NATIVE_CURSOR_TABLES.root||table===NATIVE_BANNER_SPRITE_TABLES.root||isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || isNativeBreedVtable(table) || nativeFamilyRoomToyKind(table) || isNativePictureFrameTable(table) || nativeStarterToyKind(table) || nativeAdoptionBallKind(table)) return byte(s.flag1c8) !== 0;
     return byte(call("isNativeSceneActorUnavailable", actor)) !== 0;
   }
   // Reached flags=2 specialization, with the original capacity pre-reserve,

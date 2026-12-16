@@ -2699,6 +2699,26 @@ The two-pet list time was essentially unchanged in one order. These
 measurements isolate the [query operations](../../../tests/petz/native-scene-candidate-query.test.mjs)
 and cannot establish the gain per game update.
 
+#### Recognizing active footprints
+
+The [ID search](../../../web/petz/native-alpo-id-allocation.js) and
+[scene order snapshot](../../../web/petz/native-scene-membership.js)
+compare the fixed FootSprite table before consulting the class
+registries. Each step creates an actor, so further steps repeat the
+check for the footprints already in the room. Editor subclasses still
+use the registry. No actor's availability byte or registry position is
+cached.
+
+A paired comparison used a Case, twenty toy tables, ten pets and thirty
+footprints. Each measured batch visited about 28,000 actors. The
+median elapsed time over fourteen batches for scene ordering fell
+from 21.53 to 18.86 ms and from 19.37 to 17.85 ms in the opposite
+starting order. The ID search fell from 18.64 to 17.18 ms and from
+19.85 to 18.90 ms. With two pets and eight footprints, ordering fell
+from 16.84 to 15.37 ms and 16.34 to 15.27 ms. With no footprints
+there was no consistent improvement. These timings isolate the
+scans and do not measure a whole update.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed

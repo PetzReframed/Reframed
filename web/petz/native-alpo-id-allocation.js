@@ -2,7 +2,7 @@ import {isNativeUtilitySpriteSubclass} from './native-utility-sprite-tables.js';
 import {nativeKitchenPropKind} from './native-kitchen-prop-tables.js';
 import {isNativeEnchantedBoxTable} from './native-enchanted-box-construction.js';
 import {nativeNurseryPropKind} from './native-nursery-prop-construction.js';
-import {isNativeFootprintTable} from './native-footprint.js';
+import {isNativeFootprintTable,NATIVE_FOOTPRINT_TABLES} from './native-footprint.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js';
 import {nativeFamilyRoomToyKind} from './native-family-room-toy-construction.js';
@@ -134,10 +134,11 @@ export function createNativeAlpoIdAllocation(actor, world) {
       value = call("isAlpoRegistryActorUnavailable", target);
     } else {
       const table = state.field0; //4c935c captures the receiver vtable once
-      // Every term is total and reads only registries; weather particles
-      // (hundreds at an Area entry; two fixed frozen tables), toys and pets,
-      // the usual tables, are tested first without changing the disjunction.
-      if (nativeWeatherParticleKind(table) || nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || nativeEditorOutlineKind(table)) { // Editor.env outlines import 4883 too
+      // Each footstep builds another snapshot. Match the fixed footprint
+      // table before the registry queries, keeping the editor subclass
+      // and the live availability byte on their ordinary paths.
+      if (table === NATIVE_FOOTPRINT_TABLES.root ||
+          nativeWeatherParticleKind(table) || nativeFamilyRoomToyKind(table) || isNativeBreedVtable(table) || isNativeEnchantedBoxTable(table) || (nativeNurseryPropKind(table)||nativeKitchenPropKind(table)||isNativeKitchenCabinetTable(table)) || isNativeFootprintTable(table) || table===NATIVE_MOUSE_SPRITE_TABLES.root || isNativeCaseTable(table) || nativeFamilyRoomBackgroundKind(table) || isNativeLairTable(table) || table===NATIVE_CURSOR_TABLES.root || table===NATIVE_HART_TABLES.root || table===NATIVE_BANNER_SPRITE_TABLES.root || (nativeFamilyRoomToyKind(table)||isNativePictureFrameTable(table)||nativeStarterToyKind(table)) || nativeAdoptionBallKind(table) || isNativeBreedVtable(table) || (isNativeAdoptionBackgroundTable(table)||nativeWeatherSpriteKind(table)||nativeWeatherParticleKind(table)) || isNativeAdoptionSpriteTable(table) || ([0x5b5510, 0x5b7648, 0x5b7e28, 0x5bbe20, 0x5b9e98, 0x5bad18].includes(table?.address)||isNativeUtilitySpriteSubclass(table)) || nativeEditorOutlineKind(table)) { // Editor.env outlines import 4883 too
         value = state.flag1c8; pure = true;
       } else value = call("isAlpoRegistryActorUnavailable", target);
     }
