@@ -2765,6 +2765,40 @@ This includes preparing draws. Both runs missed the 50 ms budget even
 before publication. Machine load and different movements limit comparisons
 with previous runs.
 
+#### Fixed reference fields on actors
+
+The [actor layout](../../../web/petz/native-actor-storage.js) already
+declares which embedded records are four pointers. These records and
+the [collision check](../../../web/petz/native-alpo-physics.js)'s Case
+references can use the same accessors as event links. The accessors
+read the live pointer every time. They avoid classifying a field again
+and marking a known pointer again on each write. A rectangle or a record
+with mixed fields still uses its own layout. The [storage checks](../../../tests/petz/native-actor-storage.test.mjs)
+cover raw byte changes, replaced heap operations and release.
+
+Two alternating comparisons used a heap with 24,576 existing tokens.
+The median time for 1,600 physics frames with ten Case checks each
+fell from 55.02 to 51.69 ms and from 58.56 to 54.49 ms in reverse order.
+With just one check per frame, 3,000 frames took 22.54 versus 23.94 ms
+and 26.98 versus 23.05 ms. For 25,000 pairs of actor link assignments
+the medians fell from 58.31 to 54.33 ms and from 57.90 to 54.21 ms.
+
+Two isolated runs repeated the Family Room measurement above with
+the same generated household and 20 FPS presentation. No presenter
+skips were recorded. Peak job memory was 2,189 and 2,280 MiB.
+
+| Run | Pets | TPS | Median / p95 ms | Over 50 ms | FPS | Presented / published | Native heap / Edge private MB | CPU load % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| A | 2 | 20.01 | 20.0 / 27.9 | 1 / 420 | 20.01 | 420 / 420 | 60.4 / 1373 | 19 / 32 |
+| A | 10 | 18.56 | 46.9 / 66.6 | 151 / 424 | 18.47 | 422 / 423 | 75.3 / 1928 | 59 / 43 |
+| B | 2 | 19.91 | 20.8 / 29.5 | 6 / 422 | 19.86 | 421 / 422 | 61.3 / 1379 | 38 / 47 |
+| B | 10 | 14.29 | 63.4 / 95.0 | 366 / 424 | 14.26 | 422 / 423 | 75.9 / 2047 | 61 / 45 |
+
+The ten-pet runs ended with 122 and 136 actors respectively.
+Median publication took 13.2 and 15.4 ms, with another 33.7 and
+47.4 ms outside publication. The variation between runs exceeds the
+savings measured in the isolated link comparisons.
+
 #### Sorting presentation frames
 
 The presentation replica stores its point array directly on a constructed

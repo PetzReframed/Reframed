@@ -169,8 +169,8 @@ function writePointerSlot(s, absolute, value) {
   if (base && write === base.writePointer) base.writeSlot(absolute, value);
   else Reflect.apply(write, s.memory, [s.backing, absolute, value]);
 }
-// The Case ring head has three fixed pointer slots. Temporary event links
-// have a fourth for the target. Callbacks can replace values and heap hooks.
+// The Case ring head has three fixed pointer slots. Actor and temporary
+// reference links have a fourth for the target. Callbacks can replace values and heap hooks.
 class NativeLinkHead extends NativeHeapRecord {}
 class NativeLinkRecord extends NativeLinkHead {}
 NativeLinkHead.prototype.constructor = NativeLinkRecord.prototype.constructor = Object;
@@ -201,6 +201,13 @@ const rawFrameLinkTypes = {};
 export function createNativeRawFrameLink(views) {
   for (const offset of [0x24, 0x28, 0x2c]) views.pointers.add(offset);
   return views.record(0x20, 16, rawFrameLinkTypes);
+}
+const fixedLinkTypes = {};
+// For private records whose four slots remain pointers for their entire lifetime.
+// Ordinary 16-byte records can also be rectangles or change pointer membership.
+export function createNativeFixedLink(views, offset) {
+  for (let i = 0; i < 16; i += 4) views.pointers.add(offset + i);
+  return views.record(offset, 16, fixedLinkTypes);
 }
 const caseHeadTypes = {};
 export function createNativeCaseLinkHead(views) {
@@ -418,7 +425,8 @@ export function createNativeHeapRecordViews(memory, allocation, checkedBase = Na
     const existing = additional?.get(offset);
     if (existing !== undefined) return existing;
     const layout = options === FUDGER_TYPES ? fudgerLayout : layoutFor(length, bytes, words, unsigned);
-    const type = options === caseHeadTypes && slotLimit >= 0 ? NativeLinkHead :
+    const type = options === fixedLinkTypes && slotLimit >= 0 ? NativeLinkRecord :
+      options === caseHeadTypes && slotLimit >= 0 ? NativeLinkHead :
       options === rawFrameLinkTypes && slotLimit >= 0 ? RawFrameLink : fudgerAliases ? FudgerAliasRecord : NativeHeapRecord;
     const value = createRecord({ layout, kinds: layout.kinds, length: layout.length, offset, access, life: heapBase ? heapBase.life : null, data, backing, memory, pointers, pureAccess, base: heapBase, slotLimit }, typed ? typedSubarray.call(backing, offset, offset + length) : backing.subarray(offset, offset + length), type);
     if (firstRecord === undefined) { firstOffset = offset; firstRecord = value; }
@@ -932,7 +940,7 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
     }
     fudgerRecords.set(recordState(execution), fudgers);
     fudgerRecords.set(actor.fudgers, fudgers);
-    for (const offset of [0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]) member(offset);
+    for (const offset of [0x3074, 0x32f0, 0x3300, 0x3314, 0x3324, 0x3334, 0x3344, 0x3358, 0x3368, 0x3378]) member(offset, 16, fixedLinkTypes);
     for (const [name, offset] of [["normalActions", 0x33a0], ["specialActions", 0x33ac],
       ["baseActions", 0x33b8], ["transitions", 0x33c8],
       ["downloadActionIndices", 0x33d4], ["downloadOffsets", 0x33e0],
@@ -960,17 +968,17 @@ export function createNativeActorStorage(memory, allocation, kind = "alpo") {
       for (const [offset, length] of [[0x3696, 256], [0x3796, 256], [0x3896, 260], [0x39c4, 256]]) {
         embed(execution, key(offset), backing.subarray(offset, offset + length));
       }
-      for (const offset of [0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]) member(offset);
+      for (const offset of [0x3b58, 0x3b7c, 0x3c2c, 0x3c3c, 0x3c4c]) member(offset, 16, fixedLinkTypes);
       if (kind === "door") member(0x3c98, 12);
       else if (kind !== "pet") member(0x3c60, 12);
       else {
         for (const offset of [0x3cd0, 0x3dc8, 0x3dd8, 0x3ed8, 0x3ee8, 0x3ef8, 0x3f08,
           0x3f18, 0x3f28, 0x48b0, 0x48c0, 0x48d0, 0x4930, 0x495c, 0x4a80, 0x4a90,
           0x4aa0, 0x4ab0, 0x4ac0, 0x4ad0, 0x4ae0, 0x4af0, 0x4b00, 0x4b10, 0x4b20,
-          0x4b34, 0x4b58, 0x4ba0, 0x4bb0]) member(offset);
+          0x4b34, 0x4b58, 0x4ba0, 0x4bb0]) member(offset, 16, fixedLinkTypes);
         for (const offset of [0x48e0, 0x48ec, 0x4b48, 0x4bc0]) member(offset, 12);
         const event = member(0x3ea4, 0x28);
-        embed(event, "field8", record(0x3eac, 16)); embed(event, "field18", record(0x3ebc, 16));
+        embed(event, "field8", record(0x3eac, 16, fixedLinkTypes)); embed(event, "field18", record(0x3ebc, 16, fixedLinkTypes));
         actor.stateMachine = record(0x3d00, 0x44, { unsigned: [0x38, 0x3c] });
         actor.pettingModes = new Array(40);
         for (let i = 0; i < 40; i++) alias(actor.pettingModes, i, execution, key(0x49ac + i * 4));

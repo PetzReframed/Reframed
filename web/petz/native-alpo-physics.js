@@ -16,7 +16,7 @@ import {NATIVE_MOUSE_SPRITE_TABLES} from './native-mouse-sprite-construction.js'
 import {isNativeAdoptionSpriteTable} from './native-adoption-sprite-construction.js';
 import {NATIVE_BANNER_SPRITE_TABLES} from './native-banner-sprite-construction.js';
 import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
-import {createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
+import {createNativeFixedLink,createNativeHeapRecordViews,nativeHeapRecordHasDirectFields,nativeActorRecordViews} from './native-actor-storage.js';
 import {createNativeAlpoPhysicsArea} from './native-alpo-physics-area.js';
 import {createNativeAlpoPhysicsMotion} from './native-alpo-physics-motion.js';
 import {createNativePetStartupWorldReferences} from './native-pet-startup-world-references.js';
@@ -180,7 +180,7 @@ export function createNativeAlpoPhysics(world){
   const retained=rec(0x5c,12),candidates=rec(0x90,12),rect=rec(0x14,16),initial=rec(0xac,16),screen=rec(0x68,16),bounds=rec(0x104,16),collision=rec(0x3c,16),own=nativeActorRecordViews(heap,actor),physical=own.record(0x3c00,16);
   const links=createNativeReferenceLink(world),refs=createNativePetStartupWorldReferences(world),output=createNativeWorldFrameOutput(world);let activeReference=null,predicateActive=false,candidateLive=false,retainedLive=false;
   const allocate=()=>allocateBytes(0),free=p=>{if(!nil(p))call('freeNativePetConstruction',p);};
-  const reference=(offset,body)=>{const pointers=views.pointers,at=offset-12;pointers.add(at);pointers.add(at+4);pointers.add(at+8);pointers.add(at+12);const ref=rec(offset,16);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
+  const reference=(offset,body)=>{const ref=createNativeFixedLink(views,offset-12);refs.caseReference(ref);activeReference=ref;const result=body(ref.fieldc);activeReference=null;links.destroy(ref,0);return result;};
   const history=index=>createNativeHeapRecordViews(heap,s.field3c18).record(index*16,16);
   const mountedRect=entry=>createNativeHeapRecordViews(heap,entry).record(12,16);
   const c={bounced:false,s,rect,initial,screen,bounds,physical,collision,number,setNumber,copy,move,integer,midpoint,history,force:Number(force)&255,
