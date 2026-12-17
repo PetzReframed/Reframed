@@ -30,8 +30,9 @@ def check(url, assets, out):
             with urlopen(url + '/online/' + ('' if name == 'index.html' else name), timeout=10) as response:
                 (root / name).write_bytes(response.read())
         stack.enter_context(patch('server.online.lobby.WEB', root))
-        stack.enter_context(patch.dict(os.environ, PETZ_TEST_PYTHON=sys.executable))
-        pet, = build_pets(root / 'generated', 'maleCat')
+        # Adoption reads the parent bundle directory. The lobby reads native-application itself.
+        with patch.dict(os.environ, PETZ_ASSETS_DIR=str(assets.resolve().parent), PETZ_TEST_PYTHON=sys.executable):
+            pet, = build_pets(root / 'generated', 'maleCat')
         with patch('server.online.auth.load_environment_values', return_value=ENV):
             lobby = Lobby(assets, root / 'private')
         stack.callback(lobby.close)
@@ -68,7 +69,9 @@ def check(url, assets, out):
         first = enter(1, 1200)
         second = enter(2, 375)
         first.locator('#files').set_input_files(str(pet['file']))
-        first.locator('#away').wait_for()
+        first.wait_for_function("""() => !document.querySelector('#away').hidden ||
+            (!document.querySelector('#upload').disabled && !document.querySelector('#message').hidden)""")
+        assert first.locator('#away').is_visible(), first.locator('#message').inner_text()
         for page in [first, second]:
             page.locator('#roster li small').wait_for()
             assert page.locator('#roster li').count() == 2
