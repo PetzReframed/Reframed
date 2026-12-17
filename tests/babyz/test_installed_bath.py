@@ -2,7 +2,7 @@
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_bath`. The cases compare the bytes at the
 addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
-Clothes Closet's module and the baby scripts.
+Clothes Closet's module, the baby scripts and the bubble suit's filmstrip.
 """
 import json
 import os
@@ -13,12 +13,14 @@ import unittest
 import pefile
 
 from server.petz.assets import PeFile
+from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
 from tools.babyz.bathtub import SEAT_DROP, SLOSH, SOUNDS, bathtub_view
 from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, BATH_SCRUB_METASCRIPTS,
                                          CHAIR_GROUPS, CRIB_GROUPS, REACH_GROUPS, metascripts, table_groups,
                                          transition_action)
+from tools.babyz.nursery_browser import BUBBLE_SOUNDS
 from tools.babyz.room_inventory import coff_symbols
 from tools.babyz.room_preview import ROOMS, room_layers, room_module
 
@@ -27,6 +29,8 @@ EXE = "Babyz.exe"
 LIBRARY = "Resource/BabyzRez.dll"
 TUB = "Resource/Toyz/BathTub.toy"
 CLOSET = "Clothes Closet"
+# The module that blows the bubble suit's bubbles, which the page holds as it is.
+BUBBLES = Path(__file__).resolve().parents[2] / "web/babyz/bubbles.mjs"
 
 NEW_STATE = "?NewState@BabySprite@@QAEXW4BabyState@@@Z"
 RAND2 = "?rand2@@YAHHH@Z"
@@ -190,6 +194,113 @@ SHELL_LOAD, RAND_SLOT = 0x5c9c77, 0x6c842c
 # the byte table at 0x59450a picks the case, and the case table at 0x5944d2 its code.
 LIFTS = {42: 442, 3: 17, 24: 17, 25: 17}
 
+# The bubble suit's own sprite (babyz/clothing.md#the-bath-and-the-bubble-suit): its tables and a bubble's, the routines
+# that the suit and the baby's update run, and those they call.
+SUIT_TABLE, SUIT_HOST = "??_7Sprite_BubbleSuit@@6BXSound@@@", "??_7Sprite_BubbleSuit@@6BHost@@@"
+BUBBLE_TABLE = "??_7Sprite_Bubble@@6BXSound@@@"
+REMOVE_ITEM = "?RemoveItemFromChrz@Clothing@@QAE_NAAVScriptSprite@@HAAVClothingSpec@@W4EClothType@@2@Z"
+SUIT_EXPORTS = {
+    SUIT_TABLE: 0x6dc5a4, SUIT_HOST: 0x6dc56c, BUBBLE_TABLE: 0x6dc134,
+    "??0Sprite_BubbleSuit@@QAE@XZ": 0x65ae78, "?InitBubbleSuit@Sprite_BubbleSuit@@QAEXF@Z": 0x65af99,
+    "?RunUpdate@Sprite_BubbleSuit@@UAEXXZ": 0x65b133,
+    "?Animate@Sprite_BubbleSuit@@UAEXU?$XTPoint@H@@PAVAlpoSprite@@@Z": 0x65b199,
+    "?CreateBubble@Sprite_BubbleSuit@@UAEXXZ": 0x65b3a3, "?GoAway@Sprite_BubbleSuit@@UAEXPAVAlpoSprite@@_N@Z": 0x65b4fb,
+    "?Draw@Sprite_BubbleSuit@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x65b683,
+    "?HandleBubbleSuit@BabySprite@@UAEXXZ": 0x5cb7ed, "?HandleMiscEnvironment@BabySprite@@UAEXXZ": 0x5564a8,
+    "?RunUpdate@BabySprite@@UAEXXZ": 0x58749a, "?GetBallPoint@ScriptSprite@@UAE?AU?$XTPoint@H@@H@Z": 0x4d5d97,
+    "?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ": 0x42c6e0,
+    "?SetDrawPoint@AlpoSprite@@UAE?AU?$XTPoint@H@@U2@@Z": 0x641f9e,
+    "?SetDrawRect@AlpoSprite@@UAEABU?$XTRect@HJ@@ABU2@@Z": 0x641ef6,
+    "?SetShouldIBeDeleted@AlpoSprite@@UAE_N_N@Z": 0x642af6,
+    "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U?$XTPoint@H@@@Z": 0x643285,
+    "?percentChance@AlpoSprite@@UBE_NH@Z": 0x4113d0, "?RunUpdate@AlpoSprite@@UAEXXZ": 0x641094,
+    "?UpdateFilmstripAndRect@AlpoSprite@@UAEXXZ": 0x641db8, "??0LoadInfo@@QAE@FPBD@Z": 0x5ebadf,
+    "?LoadFilmstrip@Filmstrip@@QAEXPBD@Z": 0x4aabbc, "?GetCommentIndex@Filmstrip@@QBEFPBD@Z": 0x4ab073,
+    "?GetBounds@Filmstrip@@QBE?AU?$XTRect@HJ@@F@Z": 0x4aadf7, "?AddAlpo@Oberon@@QAEAAVAlpoSprite@@AAV2@@Z": 0x5f371d,
+    "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z": 0x5f3a73, "?GetNewSessionID@@YAFF@Z": 0x64998c,
+    "?AnyLeft@Sprite_Bubble@@SA_NXZ": 0x65ab55, "??0Sprite_Bubble@@QAE@XZ": 0x659d48,
+    "?InitBubble@Sprite_Bubble@@UAEXF@Z": 0x659f2d, REMOVE_ITEM: 0x441ff1,
+}
+# The slots that the cited code calls, and the routine each holds: the suit's rectangle, draw point, deletion, drawing,
+# filmstrip, chance, bubble, Animate and GoAway, its update in its Host part, a bubble's InitBubble, draw point and
+# speed, and the baby's ball point, HandleBubbleSuit and HandleMiscEnvironment.
+SUIT_SLOTS = {
+    (SUIT_TABLE, 0x3c): 0x641ef6, (SUIT_TABLE, 0x40): 0x42c6e0, (SUIT_TABLE, 0x44): 0x641f9e,
+    (SUIT_TABLE, 0x7c): 0x642af6, (SUIT_TABLE, 0x84): 0x65b683, (SUIT_TABLE, 0x2d4): 0x641db8,
+    (SUIT_TABLE, 0x394): 0x4113d0, (SUIT_TABLE, 0x3c8): 0x65b3a3, (SUIT_TABLE, 0x3cc): 0x65b199,
+    (SUIT_TABLE, 0x3d0): 0x65b4fb, (SUIT_HOST, 0x8): 0x65b133, (BUBBLE_TABLE, 0x3c8): 0x659f2d,
+    (BUBBLE_TABLE, 0x44): 0x641f9e, (BUBBLE_TABLE, 0x374): 0x643285, (BABY_TABLE, 0x16c): 0x4d5d97,
+    (BABY_TABLE, 0x5fc): 0x5cb7ed, (BABY_TABLE, 0x688): 0x5564a8,
+}
+SUIT_CODE = (
+    # The constructor clears bytes 0x3ddb and 0x3ddd to 0x3de0, among them 0x3ddf, which GetPhysical answers, and
+    # 0x4508.
+    (0x65af46, "c682db3d0000008b45e8c680dd3d0000008b4de8c681de3d0000008b55e8c682df3d0000008b45e8c680e03d0000008b4de8"
+               "c6810845000000"),
+    # InitBubbleSuit loads the suit's information under the name BubbleSuit and runs InitAlpoSprite (slot +0x2c8) ...
+    (0x65afbd, "6a0468a85f7a00668b4508508d8dbcfaffffe80b0bf9ff508b8d88faffff8b118b8d88faffffff92c8020000"),
+    # ... loads Stain_X1.flm into its filmstrip, field 0x44b4, takes the bounds of the frame SplatFloor as its draw
+    # rectangle (slot +0x3c), joins the shell's sprites and fixes its rectangles (slot +0x268).
+    (0x65b058, "68b45f7a008b9588faffff8b8ab4440000e84efbe4ff8b8588faffff8b88b4440000898da0faffff8b95a0faffff66c7421e"
+               "00008b8588faffff8b88b4440000898d8cfaffff68d45f7a008b8d8cfaffffe8c5ffe4ff508d9590faffff528b8d8cfaffff"
+               "e836fde4ff8b08898da4faffff8b50048995a8faffff8b4808898dacfaffff8b500c8995b0faffff8d85a4faffff508b8d88"
+               "faffff8b118b8d88faffffff523c8b8588faffff50b910747c00e81086f9ff6a008b8d88faffff8b118b8d88faffffff9268"
+               "020000"),
+    # Its update runs AlpoSprite::RunUpdate, makes a bubble (slot +0x3c8) at percentChance(5) (slot +0x394) and updates
+    # its filmstrip and rectangle (slot +0x2d4). It keeps no count of its own.
+    (0x65b133, "558bec51894dfc8b4dfce8525ffeff6a058b4dfc81e9503b00008b45fc8b90b0c4ffffff929403000025ff00000085c07418"
+               "8b4dfc81e9503b00008b45fc8b90b0c4ffffff92c80300008b4dfc81e9503b00008b45fc8b90b0c4ffffff92d40200008be5"
+               "5dc3"),
+    # Animate makes the point it is given the suit's draw point (slot +0x44) and ties the suit to the baby at link
+    # 0x4408.
+    (0x65b1a2, "8b450c508b4d08518d55f8528b45ec8b108b4decff52448b45ec05084400008945f08b4df08b55103b510c0f84970000008b"
+               "45f08b480433d23b4df00f95c281e2ff00000085d274488b45f08b480433d23b4df00f95c281e2ff00000085d274308b45f0"
+               "8b48048b55f08b42088941088b4df08b51088b45f08b4804894a048b55f08b45f08942088b4df08b55f08951048b45f08b4d"
+               "1089480c837d100074288b55108b82300100008b48048b55108d840a300100008945f48b4df4518b55f08b028b4df0ff5004"
+               "837d10007409c745e802000000eb07c745e8ffffffff8b4dec8b55e88991184400008b45ecc68004440000018be55dc20c00"),
+    # CreateBubble makes a bubble while AnyLeft allows one, initialises it (slot +0x3c8) and marks it in byte 0x4508,
+    # puts it rand2(-20, 20) right of the suit's draw point (slot +0x40) and rand2(-20, 20) below (slot +0x44), gives
+    # it the speed rand2(-20, 20) across and -rand2(10, 30) (slot +0x374) and moves it into the room.
+    (0x65b3c1, "e88ff7ffff25ff00000085c07505e9190100006834450000e8c658e4ff83c4048945e0c745fc00000000837de000740f6a01"
+               "8b4de0e84de9ffff8945b8eb07c745b8000000008b45b88945e4c745fcffffffff8b4de4894df0837df0000f84c900000068"
+               "e8030000e85ee5feff83c404508b55f08b028b4df0ff90c80300008b4df0c68108450000018d55d8528b45bc8b108b4dbcff"
+               "52408b088b5004894de88955ec6a146aece8f8dce9ff83c4088b4de803c8894de86a146aece8e4dce9ff83c4088b55ec03d0"
+               "8955ec8b45ec508b4de8518d55d0528b45f08b108b4df0ff52446a146aece8b9dce9ff83c4088945e86a1e6a0ae8aadce9ff"
+               "83c408f7d88945ec8b45ec508b4de8518d55c0528b45f08b108b4df0ff92740300006aff8b45f050b910747c00e88685f9ff"),
+    # GoAway takes the garments of kinds 18, 19 and 20 off the baby ...
+    (0x65b55e, "6a126a00"),
+    (0x65b5a4, "6a136a00"),
+    (0x65b5ea, "6a146a00"),
+    # ... asks to be deleted (slot +0x7c) and, when its second argument is set, makes rand2(4, 8) bubbles.
+    (0x65b60c, "6a018b9518ffffff8b028b8d18ffffffff507c8b4d0c81e1ff00000085c974516a086a04e830dbe9ff83c408898534ffffff"
+               "c78538ffffff00000000eb0f8b9538ffffff83c201899538ffffff8b8538ffffff3b8534ffffff7d168b8d18ffffff8b118b"
+               "8d18ffffffff92c8030000ebcd8be55dc20800"),
+    # Draw returns at once.
+    (0x65b683, "558bec51894dfc8be55dc21000"),
+    # HandleBubbleSuit gives the suit at field 0x54e4 the point of ball 70 (slot +0x16c) and the baby (slot +0x3cc).
+    (0x5cb7ed, "558bec83ec20894de4c745ec000000008b45e48b88e454000033d23b4dec0f94c281e2ff00000085d27402eb4b6a468d45f0"
+               "508b4de48b118b4de4ff926c0100008b088b5004894df88955fc8b45e88945e08b4de48b91e45400008955e08b45e4508b4d"
+               "fc518b55f8528b45e08b108b4de0ff92cc0300008be55dc3"),
+    # CreateBubbleSuit makes none for a baby that has one.
+    (0x5cb3a7, "8b45848b88e4540000894dcc837dcc007405e920040000"),
+    # HandleMiscEnvironment calls HandleBubbleSuit (slot +0x5fc) first ...
+    (0x5564cc, "8b8514fdffff8b108b8d14fdffffff92fc050000"),
+    # ... and BabySprite::RunUpdate, from its Host part, calls HandleMiscEnvironment (slot +0x688).
+    (0x588080, "8b8d1cfbffff81e9503b00008b851cfbffff8b90b0c4ffffff9288060000"),
+)
+SUIT_CALLS = {0x65afcf: "??0LoadInfo@@QAE@FPBD@Z", 0x65b069: "?LoadFilmstrip@Filmstrip@@QAEXPBD@Z",
+              0x65b0a9: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z",
+              0x65b0bc: "?GetBounds@Filmstrip@@QBE?AU?$XTRect@HJ@@F@Z",
+              0x65b108: "?AddAlpo@Oberon@@QAEAAVAlpoSprite@@AAV2@@Z", 0x65b13d: "?RunUpdate@AlpoSprite@@UAEXXZ",
+              0x65b3c1: "?AnyLeft@Sprite_Bubble@@SA_NXZ", 0x65b3f6: "??0Sprite_Bubble@@QAE@XZ",
+              0x65b429: "?GetNewSessionID@@YAFF@Z", 0x65b468: RAND2, 0x65b47c: RAND2, 0x65b4a7: RAND2, 0x65b4b6: RAND2,
+              0x65b4e8: "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z", 0x65b57b: REMOVE_ITEM,
+              0x65b5c1: REMOVE_ITEM, 0x65b607: REMOVE_ITEM, 0x65b630: RAND2}
+SUIT_STRINGS = {0x7a5fa8: "BubbleSuit", 0x7a5fb4: "\\Art\\Sprites\\Stain\\Stain_X1.flm", 0x7a5fd4: "SplatFloor"}
+# The suit's filmstrip, STAIN_X1 of BabyzRez.dll: SplatFloor, 30 by 12 pixels with its middle on a whole pixel, and
+# SplatWall.
+STAIN_FRAMES = [("SplatFloor", (113, 128, 143, 140)), ("SplatWall", (113, 114, 143, 142))]
+
 # The tub's routines and tables by the module's own symbols. The baby's states call its sit point, its sit turn, its
 # drawing and its sounds through the table (slots +0x400, +0x404, +0x84, +0x414, +0x418 and +0x41c), and
 # MoveAlpoInside through its Host part (slot +0x18).
@@ -323,6 +434,22 @@ class InstalledBathTests(unittest.TestCase):
             found = code[:4].hex(), code[6], struct.unpack_from("<I", code, 7)[0]
             self.assertEqual(found, ("837d0801", 0xb8, action), f"state {state}")
 
+    def test_the_bubble_suit_in_the_executable(self):
+        self.assertEqual({name: self.exports[name] for name in SUIT_EXPORTS}, SUIT_EXPORTS)
+        for (table, offset), address in SUIT_SLOTS.items():
+            target, = struct.unpack("<I", self.code(self.exports[table] + offset, 4))
+            self.assertEqual(target, address, f"{table}+{offset:#x}")
+        for address, expected in SUIT_CODE:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        for address, name in SUIT_CALLS.items():
+            self.assertEqual(self.called(address), self.exports[name], f"{address:#x}")
+        for address, text in SUIT_STRINGS.items():
+            self.assertEqual(self.code(address, len(text) + 1), text.encode() + b"\0", f"{address:#x}")
+        library = PeFile(GAME / LIBRARY)
+        frames = decode_legacy_filmstrip(library.get("FLH", "STAIN_X1"), library.get("FLM", "STAIN_X1"))["frames"]
+        self.assertEqual([(frame["name"], (frame["left"], frame["top"], frame["right"], frame["bottom"]))
+                          for frame in frames], STAIN_FRAMES)
+
     def test_the_tub(self):
         tub = pefile.PE(str(GAME / TUB))
         base = tub.OPTIONAL_HEADER.ImageBase
@@ -364,6 +491,21 @@ class InstalledBathTests(unittest.TestCase):
                                  {"hand": [0, 1], "splash": [2, 3], "water": [4, 5, 6, 7, 8]})
                 self.assertEqual(len(bank["clips"]), 9)
                 self.assertIn('addEventListener("babyz-bathtub-sound"', scripts)
+                # The bubble suit's bubbles: the room's bubble layer, the pops of the bubbles' list, which this room's
+                # scene plays, and the bubble module, written into the page as it is.
+                self.assertIn(f'<svg class="toy-bubbles" viewBox="0 0 {width} {height}"><g id="clothes-closet-bubbles" '
+                              'data-bubble-layer="" data-room="Clothes Closet" aria-hidden="true">', layer)
+                pops = json.loads(scripts.split('id="bubble-suit-audio">')[1].split("</script>")[0])
+                self.assertEqual({sound: pops[sound] for sound in BUBBLE_SOUNDS},
+                                 {"smallPop": [0, 1, 2, 3], "pop": [0, 1, 2, 3, 4, 5]})
+                self.assertEqual(len(pops["clips"]), 6)
+                self.assertIn("const suitScene = document.querySelector('.scene[data-room=\"Clothes Closet\"]');",
+                              scripts)
+                for event, sound in (("bubble-small-pop", "smallPop"), ("bubble-pop", "pop")):
+                    self.assertIn(f'suitScene.addEventListener("babyz-{event}", () => '
+                                  f'playFoley(suitSounds, "{sound}"));', scripts)
+                blower = BUBBLES.read_text(encoding="utf-8")
+                self.assertTrue(scripts.endswith(f'<script type="module">{blower}</script>'))
 
     def test_the_bath_actions_and_groups(self):
         library = PeFile(GAME / LIBRARY)

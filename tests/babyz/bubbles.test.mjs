@@ -2,12 +2,14 @@
 // babyz/toys.md#the-bubble-machine): the machine takes its UsedA group again whenever it has no frame to come, makes a
 // bubble and plays a pump each time, waits for the frames of a grab or a release, blows nothing while hidden and stops
 // once it went back in a closet. A bubble wanders by its own speed and angle and by the wind all bubbles share, pops
-// when its updates are spent or under the hand's point, and goes after its Pop group. No more than 40 exist.
+// when its updates are spent or under the hand's point, and goes after its Pop group. No more than 40 exist. The bubble
+// suit (babyz/clothing.md#the-bath-and-the-bubble-suit) makes a bubble about its draw point at a chance of 5 in 100 in
+// each update, and goes away with a burst of 4 to 8 bubbles or without one.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
   BUBBLE_LIMIT, bindBubbleMachines, blowBubbles, bubbleClass, bubbleWind, roomBubbles, smoothPolarOffset, wander,
-  wrapAngle,
+  wearBubbleSuit, wrapAngle,
 } from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
@@ -344,6 +346,122 @@ test("each machine is blown once, whichever module is bound first", () => {
   body.clock = {setTimeout: fn => timers.push(fn)};
   listeners["babyz-bubble-machine-bind"]({detail: body});
   listeners["babyz-bubble-machine-bind"]({detail: body});
+  assert.equal(timers.length, 1);
+});
+
+// The bubble suit worn at `point`, on the clock, the draws, the hand's point and the bubble views of a machine's
+// fixture whose machine went back in a closet before its first update. Its drain sends the suit away first.
+function suit({point = [300, 200], pick} = {}) {
+  const fixture = machine({pick});
+  fixture.state.away = true;
+  fixture.advance();
+  const {clock, scene, draw, cursor, hidden, bubbles} = fixture.body;
+  const body = {clock, scene, draw, cursor, hidden, bubbles, point: () => point,
+                attach: hooks => { fixture.state.hooks = hooks; }};
+  wearBubbleSuit(body);
+  return {...fixture, body, drain() {
+    fixture.state.hooks.goAway(false);
+    fixture.drain();
+  }};
+}
+
+test("the bubble suit makes a bubble at a chance of 5 in 100 in each update, about the point it is worn at", () => {
+  still();
+  // A draw of 5 from 100 fails the chance and one of 4 passes it. The bubble draws its life and its class, and the
+  // suit then its offsets, rand2(-20, 20) each: 40 puts it 20 pixels right of the point and 5 puts it 15 above.
+  let chance = 5;
+  const offsets = [40, 5];
+  const pick = range => range === 100 ? chance : range === 41 ? offsets.shift() : 0;
+  const {views, asked, advance, drain} = suit({pick});
+  advance();
+  assert.deepEqual([asked, views.length], [[100], 0]);
+  chance = 4;
+  advance();
+  assert.deepEqual(asked, [100, 100, 300, 10, 41, 41]);
+  assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [320, 185], ["Used0 0"]]);
+  // The next update draws the suit's chance, and then the bubble's update its random walks.
+  chance = 5;
+  advance();
+  assert.deepEqual(asked.slice(6), [100, 2, 2, 2, 2]);
+  drain();
+});
+
+test("the bubble suit goes away with a burst of rand2(4, 8) bubbles or without one, and blows no more", () => {
+  still();
+  // Every chance fails, and a draw of 2 from five makes six bubbles, each with its life, its class and its offsets.
+  const {state, views, asked, advance, drain} = suit({pick: range => range === 100 ? 99 : range === 5 ? 2 : 0});
+  advance();
+  state.hooks.goAway(true);
+  assert.deepEqual(asked, [100, 5, ...Array.from({length: 6}, () => [300, 10, 41, 41]).flat()]);
+  assert.equal(views.length, 6);
+  // The suit's update has ended, and only the bubbles draw.
+  advance();
+  assert.equal(asked.slice(26).includes(100), false);
+  drain();
+  // Sent away without its burst, the suit draws nothing.
+  const quiet = suit();
+  quiet.state.hooks.goAway(false);
+  quiet.advance();
+  assert.deepEqual([quiet.asked, quiet.views.length, quiet.idle()], [[], 0, true]);
+});
+
+test("no more than 40 bubbles exist with the suit's, and a burst at the limit makes none", () => {
+  still();
+  // Every chance passes, a draw of 299 from 300 gives 399 updates, longer than these, and a draw of 4 from five a
+  // burst of eight.
+  const {state, views, asked, run, advance, drain} = suit({pick: range => range === 300 ? 299 : range === 5 ? 4 : 0});
+  run(40);
+  assert.equal(views.length, BUBBLE_LIMIT);
+  // At the limit the suit draws its chance and makes nothing, and its burst draws its count alone.
+  let before = asked.length;
+  advance();
+  assert.deepEqual([asked[before], asked.slice(before).includes(300), views.length], [100, false, BUBBLE_LIMIT]);
+  before = asked.length;
+  state.hooks.goAway(true);
+  assert.deepEqual([asked.slice(before), views.length], [[5], BUBBLE_LIMIT]);
+  drain();
+});
+
+test("the suit's bubbles lie in the room's bubble layer, where the pointer of the layer's document pops them", () => {
+  still();
+  const {root, heard} = layer();
+  const listeners = {};
+  root.ownerSVGElement = {getScreenCTM: () => ({inverse() {}}),
+                          createSVGPoint: () => ({matrixTransform() { return this; }})};
+  root.ownerDocument = {
+    addEventListener(type, fn, options) {
+      assert.deepEqual(options, {capture: true, passive: true});
+      listeners[type] = fn;
+    },
+  };
+  // The first update passes the chance, and the bubble, of class 0, starts on the point the suit is worn at.
+  const {state, body, advance, drain} = suit({pick: range => range === 41 ? 20 : 0});
+  delete body.bubbles;
+  delete body.cursor;
+  body.layer = root;
+  advance();
+  state.hooks.goAway(false);
+  assert.equal(root.children[4].attributes.transform, "translate(172 111)");
+  // A touch that ends leaves no point. A mouse's point stays after its button comes up, and the bubble under it pops
+  // at a draw below 75.
+  listeners.pointermove({isPrimary: true, pointerType: "touch", clientX: 300, clientY: 200});
+  listeners.pointerup({isPrimary: true, pointerType: "touch"});
+  advance();
+  assert.deepEqual(heard, []);
+  listeners.pointerdown({isPrimary: true, pointerType: "mouse", clientX: 300, clientY: 200});
+  listeners.pointerup({isPrimary: true, pointerType: "mouse"});
+  advance();
+  assert.deepEqual(heard, [["babyz-bubble-small-pop", true]]);
+  drain();
+});
+
+test("each bubble suit is worn once, whichever module is bound first", () => {
+  const listeners = {};
+  bindBubbleMachines({addEventListener(type, fn) { listeners[type] = fn; }, dispatchEvent() {}});
+  const timers = [];
+  const body = {clock: {setTimeout: fn => timers.push(fn)}, attach() {}};
+  listeners["babyz-bubble-suit-bind"]({detail: body});
+  listeners["babyz-bubble-suit-bind"]({detail: body});
   assert.equal(timers.length, 1);
 });
 

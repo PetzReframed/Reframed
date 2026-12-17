@@ -3831,6 +3831,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // BabyStateBathtub, which plays the bath until the hand lifts the baby out.
   const inTub = () => ["tubdrop", "bath"].includes(seat?.state);
   const diaperStatus = () => baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus);
+  // The bubble suit's own sprite, which blows bubbles from ball 70 into the room's bubble layer. The bubble module
+  // runs it on the body given here (web/babyz/bubbles.mjs wearBubbleSuit), and `suit` keeps its hooks until GoAway
+  // (slot +0x3d0). CreateBubbleSuit makes none for a baby that has one (VA 0x5cb3a7-0x5cb3be), and a page without the
+  // layer, or whose baby did not put the suit's garments on, has none (babyz/clothing.md#the-bath-on-the-pages).
+  let suit = null;
+  function wearSuit({suited}) {
+    const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
+    if (!suited || suit || !layer) return;
+    doc.dispatchEvent(new CustomEvent("babyz-bubble-suit-bind", {detail: {
+      clock, scene, layer, draw: range => (random() >> 2) % range, point: () => ballPoint("landingBall"),
+      hidden: () => Boolean(scene.closest?.("[hidden]")),
+      attach: hooks => {
+        suit = hooks;
+      },
+    }}));
+  }
+  function suitAway(burst) {
+    suit?.goAway(burst);
+    suit = null;
+  }
   function seatInTub(frameId) {
     // BabyStateHeld enters state 12 for a tub that GetChairNearby finds as for a high chair (0x53a976-0x53aacf). The
     // state's entry resets the queue without a transition, puts the baby in the tub (MoveAlpoInside, BathTub RVA
@@ -3881,6 +3901,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // each garment as a copy of the room's model of it (intercom.mjs tossGarment).
     const dirty = diaperStatus() === 1;
     const [x, y] = drawPoint(drawRect());
+    suitAway(false);
     const {removed} = clothes({all: true});
     let direction = rand2(-5, 5, random);
     for (const {name, kind} of removed) {
@@ -5690,6 +5711,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [left, top, right, bottom] = drawRect();
     if (x < left || x >= right || y < top || y >= bottom) return;
     const {done, kind} = clothes({put: garment});
+    // A garment of kinds 1 to 5 sends the bubble suit away with its burst, whether it goes on or not (Clot::DropOnChrz,
+    // VA 0x699373-0x6993e9).
+    if (kind >= 1 && kind <= 5) suitAway(true);
     if (!done) return;
     event.preventDefault();
     status.textContent = `${garment} put on.`;
@@ -5760,7 +5784,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // babyz/clothing.md#the-bath-on-the-pages).
     if (diaperStatus() === 2) {
       const {diapered, suited} = clothes();
-      if (fromTub) clothes({suit: true});
+      if (fromTub) wearSuit(clothes({suit: true}));
       else if (!suited && !diapered) {
         clothes({need: true});
         changeDiaper(0);
@@ -6058,6 +6082,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     letGo();
     look("fresh");
     Object.assign(baby.attention, {to: null, before: null});
+    // SwitchToNewEnvironment sends the bubble suit away without its burst as the baby arrives in the next room
+    // (VA 0x58e948-0x58e97e). The page does so as the baby leaves, and the baby keeps the suit's garments
+    // (babyz/clothing.md#the-bath-on-the-pages).
+    suitAway(false);
   }
   loadIllness();
   const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, restart, update: faceUpdate,

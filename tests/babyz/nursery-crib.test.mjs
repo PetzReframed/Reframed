@@ -174,9 +174,10 @@ const SCRUB_GROUPS = {
 // The page draws the baby's eyelids, as asks() tells. With `feels` the
 // baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every frame, so that
 // the baby turns, and answers each new turn with a move of the model origin by `shift`. `clothes` holds the clothes the
-// live drawing keeps, as createWardrobe gives them, and answers about them.
+// live drawing keeps, as createWardrobe gives them, and answers about them. `bubbles` is the room's bubble layer, into
+// which the bubble suit of a baby lifted out of the tub blows.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
-                  scrub = false, live = false, shift = null, feels = false, performance, clothes} = {}) {
+                  scrub = false, live = false, shift = null, feels = false, performance, clothes, bubbles} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -185,7 +186,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], setPointerCapture() {},
-    querySelector: selector => !closet && selector === "img[data-crib-front]" ? front : null,
+    querySelector: selector => !closet && selector === "img[data-crib-front]" ? front
+      : selector === ".toy-bubbles [data-bubble-layer]" ? bubbles ?? null : null,
     insertBefore(node, before) { remove(node); children.splice(children.indexOf(before), 0, node); },
     append(node) { remove(node); children.push(node); },
   };
@@ -1280,6 +1282,78 @@ test("the hand lifts the baby out of the tub in the bubble suit, which a lift fr
   assert.equal(baby.room.dataset.held, "true");
   assert.deepEqual(clothes.state().worn, ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]);
   assert.deepEqual([baby.diaper(), baby.kinds("diaper")], ["2", [{status: 2}]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the baby lifted out of the tub asks for the bubble suit's update, which a garment of kinds 1 to 5 bursts", () => {
+  // As in the first bath test, in the White Diaper and with the room's bubble layer. The suit's body draws from the
+  // page's generator: word 84 gives a draw of 21 from 100. After the lift the landing and Babble draw theirs.
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const bubbles = {};
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4, 84, ...DROP, 0, 0], bath: true,
+                                 clothes, bubbles}));
+  baby.ticks(22);
+  assert.deepEqual(baby.kinds("bubble-suit-bind"), []);
+  baby.press(500, 605);
+  const asked = baby.kinds("bubble-suit-bind");
+  assert.equal(asked.length, 1);
+  // The suit blows into the room's bubble layer from ball 70, 5 pixels below the baby's origin.
+  const [body] = asked;
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.transform()).slice(1).map(Number);
+  assert.equal(body.scene, baby.room.closest());
+  assert.equal(body.layer, bubbles);
+  assert.deepEqual([body.point(), body.hidden(), body.draw(100)], [[x, y + 5], false, 21]);
+  const gone = [];
+  body.attach({goAway: burst => gone.push(burst)});
+  baby.move(300, 590);
+  baby.release(300, 590);
+  baby.ticks(26);
+  assert.equal(baby.tick(), "planner-0");
+  // A shirt leaves the suit on. A diaper sends it away with its burst, and pants after it find no suit.
+  const [bx, by] = /^translate\((\S+) (\S+)\)$/.exec(baby.transform()).slice(1).map(Number);
+  assert.equal(baby.drop("Plaid Shirt", bx, by), true);
+  assert.deepEqual(gone, []);
+  assert.equal(baby.drop("Other Diaper", bx, by), true);
+  assert.deepEqual(gone, [true]);
+  assert.equal(baby.drop("Plain Pants", bx, by), true);
+  assert.deepEqual([gone, clothes.state().worn], [[true], ["Plaid Shirt", "Plain Pants"]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the tub sends the bubble suit away without its burst and tosses none of its garments", () => {
+  // As above, without the landing: let go above the tub again while the slosh of the first drop still plays, the baby
+  // sits at rand2(-50, 50) = 0 for word 200, and in its tenth update there the tub draws its first direction, word 20,
+  // and finds no garment to toss.
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4, 200, 20], bath: true, clothes,
+                                 bubbles: {}}));
+  baby.ticks(22);
+  baby.press(500, 605);
+  const gone = [];
+  baby.kinds("bubble-suit-bind")[0].attach({goAway: burst => gone.push(burst)});
+  baby.move(500, 450);
+  baby.release(500, 450);
+  assert.equal(baby.href(), "bath-drop-0");
+  baby.ticks(8);
+  assert.deepEqual(gone, []);
+  baby.tick();
+  assert.deepEqual([gone, clothes.state().worn, baby.kinds("garment-toss").length], [[false], [], 1]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a baby that leaves the room sends its bubble suit away without the burst", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4], bath: true, clothes, bubbles: {}}));
+  baby.ticks(22);
+  baby.press(500, 605);
+  const gone = [];
+  baby.kinds("bubble-suit-bind")[0].attach({goAway: burst => gone.push(burst)});
+  baby.binding.stop();
+  assert.deepEqual(gone, [false]);
+  // The baby keeps the suit's garments, and a second stop finds no suit.
+  baby.binding.stop();
+  assert.deepEqual([gone, clothes.state().worn],
+                   [[false], ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]]);
   assert.deepEqual(baby.words, []);
 });
 

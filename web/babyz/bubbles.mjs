@@ -2,7 +2,9 @@
 // Machine.toy and Sprite_Bubble of Babyz.exe (babyz/toys.md#the-bubble-machine). The movable toy module binds the
 // machine as it binds every carried toy and gives this module a body: the machine's frames and place and the room's
 // bubble layer (web/babyz/intercom.mjs). The page writes both modules into itself as they are, so neither imports
-// anything. Addresses below 0x10000000 are Babyz.exe's VAs, and the others the module's.
+// anything. The bubble suit, Sprite_BubbleSuit of Babyz.exe, blows bubbles too, on a body that entry playback gives
+// (wearBubbleSuit, babyz/clothing.md#the-bath-and-the-bubble-suit). Addresses below 0x10000000 are Babyz.exe's VAs, and
+// the others the module's.
 
 // Sprite_Bubble::AnyLeft allows a new bubble while fewer than 40 exist (VA 0x65ab55). It allows 10 when the shell's
 // field 0x68c is below 150, which is not traced, so the page allows 40.
@@ -52,11 +54,13 @@ export function smoothPolarOffset(bubble, speed, angle) {
   });
 }
 
-// The bubbles of one room. `body` is the body of the machine that made the room's first bubble: its clock, its draws,
-// the hand's point and the room's bubble layer.
+// The bubbles of one room. `body` is the body of the machine or the bubble suit that made the room's first bubble: its
+// clock, its draws, the hand's point and the room's bubble layer. The suit's body leaves the hand's point to the layer
+// (handPoint).
 function bubbleField(body) {
   const {clock, draw} = body;
   const make = body.bubbles ?? layerBubbles(body.layer);
+  const cursor = body.cursor ?? handPoint(body.layer);
   const bubbles = [];
   let timer = null;
   // Sprite_Bubble::RunUpdate (VA 0x65a31c). A bubble is no physical sprite (its constructor clears the byte that
@@ -73,7 +77,7 @@ function bubbleField(body) {
     bubble.view.place(bubble.at);
     if (!bubble.popped) {
       // A bubble whose updates are spent pops, and so does one under the hand's point, three times in four.
-      const spent = bubble.life-- === 0, at = body.cursor();
+      const spent = bubble.life-- === 0, at = cursor();
       const [left, top, right, bottom] = bubble.view.rect(bubble.at);
       const under = !spent && at && at[0] >= left && at[0] < right && at[1] >= top && at[1] < bottom;
       if (spent || (under && draw(100) < 75)) pop(bubble);
@@ -109,11 +113,12 @@ function bubbleField(body) {
   return {
     // Sprite_Bubble's constructor draws the updates the bubble lasts, 100 to 399, and InitBubble its size class
     // (VA 0x659d48, 0x659f2d). The speed that the machine then gives the bubble, 7 toward the left, is the sprite's
-    // own, which nothing reads for a sprite that is not physical (0x100015ae-0x100015e9).
-    add(at) {
-      const life = 100 + draw(300), size = bubbleClass(draw);
-      const bubble = {at: [...at], rest: [0, 0], speed: 0, angle: 0, life, size, popped: false, queue: [],
-                      view: make.bubble(size)};
+    // own, which nothing reads for a sprite that is not physical (0x100015ae-0x100015e9). The bubble suit moves the
+    // bubble from `at` by the offset it draws after those draws (wearBubbleSuit).
+    add(at, offset = () => [0, 0]) {
+      const life = 100 + draw(300), size = bubbleClass(draw), [dx, dy] = offset();
+      const bubble = {at: [at[0] + dx, at[1] + dy], rest: [0, 0], speed: 0, angle: 0, life, size, popped: false,
+                      queue: [], view: make.bubble(size)};
       bubble.view.place(bubble.at);
       bubble.view.show(bubble.view.used[0]);
       bubbles.push(bubble);
@@ -160,6 +165,33 @@ function layerBubbles(layer) {
   };
 }
 
+// The point of the hand in the bubble layer, read as the movable toy module reads it for a machine
+// (web/babyz/intercom.mjs): the pointer's, whether a button is down or not, and none once a touch ends.
+function handPoint(layer) {
+  const view = layer.ownerSVGElement;
+  let at = null;
+  const layerPoint = event => {
+    const matrix = view.getScreenCTM();
+    if (!matrix) return null;
+    const point = view.createSVGPoint();
+    point.x = event.clientX;
+    point.y = event.clientY;
+    const local = point.matrixTransform(matrix.inverse());
+    return [Math.floor(local.x), Math.floor(local.y)];
+  };
+  for (const type of ["pointermove", "pointerdown"]) {
+    layer.ownerDocument.addEventListener(type, event => {
+      if (event.isPrimary) at = layerPoint(event);
+    }, {capture: true, passive: true});
+  }
+  for (const type of ["pointerup", "pointercancel"]) {
+    layer.ownerDocument.addEventListener(type, event => {
+      if (event.isPrimary && event.pointerType !== "mouse") at = null;
+    }, {capture: true, passive: true});
+  }
+  return () => at;
+}
+
 // Sprite_BMachine_X1::RunUpdate (0x10001460). Whenever the machine has no frame to come it takes its UsedA group
 // again, makes a bubble when it lies in a room, in the hand or out of it but not in the baby's, and fewer than the
 // limit exist, and plays one of its two pumps. The hand's grab and release drop the frames the machine has left
@@ -197,19 +229,58 @@ export function blowBubbles(body) {
   clock.setTimeout(tick, 30);
 }
 
+// Sprite_BubbleSuit's own update (babyz/clothing.md#the-bath-and-the-bubble-suit). The suit draws nothing (Draw,
+// VA 0x65b683), and the baby's update makes ball 70's point its draw point (HandleBubbleSuit and Animate, VA 0x5cb7ed,
+// 0x65b199), which `body.point` gives. RunUpdate makes a bubble at percentChance(5) (VA 0x65b142-0x65b177) and counts
+// no time, so the suit stays until GoAway sends it away, which makes rand2(4, 8) bubbles when it is told to burst
+// (VA 0x65b61f-0x65b675).
+export function wearBubbleSuit(body) {
+  const {clock, draw} = body;
+  const rand2 = (low, high) => low + draw(high - low + 1);
+  let worn = true;
+  // CreateBubble (VA 0x65b3a3) makes a bubble while fewer than the limit exist and puts it rand2(-20, 20) pixels to
+  // the right of the suit's draw point and rand2(-20, 20) below it, drawn after the bubble's own draws
+  // (0x65b456-0x65b4a0). The speed it then draws is the bubble's own, which nothing reads for a sprite that is not
+  // physical (0x65b4a3-0x65b4d7).
+  function blow() {
+    if (count >= BUBBLE_LIMIT) return;
+    if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
+    fields.get(body.scene).add(body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
+  }
+  function tick() {
+    if (!worn) return;
+    clock.setTimeout(tick, 30);
+    if (draw(100) < 5) blow();
+  }
+  body.attach({
+    goAway(burst) {
+      worn = false;
+      if (burst) for (let left = rand2(4, 8); left > 0; left--) blow();
+    },
+  });
+  clock.setTimeout(tick, 30);
+}
+
 // The bubbles of a room, for the checks.
 export function roomBubbles(scene) {
   return fields.get(scene)?.bubbles ?? [];
 }
 
 // Each machine asks for its update when the movable toy module binds it, and this module asks once for the machines
-// bound before it. On the house page each room's copy of this module answers, and the first one blows.
+// bound before it. A bubble suit asks as entry playback puts it on, long after the page's modules ran. On the house
+// page each room's copy of this module answers, and the first one blows.
 export function bindBubbleMachines(doc) {
   doc.addEventListener("babyz-bubble-machine-bind", event => {
     const body = event.detail;
     if (body.blowing) return;
     body.blowing = true;
     blowBubbles(body);
+  });
+  doc.addEventListener("babyz-bubble-suit-bind", event => {
+    const body = event.detail;
+    if (body.blowing) return;
+    body.blowing = true;
+    wearBubbleSuit(body);
   });
   doc.dispatchEvent(new Event("babyz-bubble-machine-ready"));
 }
