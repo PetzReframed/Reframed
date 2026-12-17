@@ -1,7 +1,7 @@
 """Exercise Babyz pickup, landing, window persistence, save export, storage, backup, the camera, the closets, the
 Baby Book, File Manager, the Back Yard's balls, the Kitchen's Sponge, foods, Rag, Cracker Box and Cookie Jar, a treat
 from the hand, a spoonful from the Spoon, the baby's voice, a frame of the baby drawn live, its eyelids, the idle
-goal's crawl, the baby turned back into the room, the changing table and the diaper genie over HTTP."""
+goal's crawl, the baby turned back into the room, the changing table, the diaper genie and the mirror over HTTP."""
 
 import argparse
 from base64 import b64decode, b64encode
@@ -18,6 +18,7 @@ from tempfile import TemporaryDirectory
 from threading import Thread
 import time
 from types import SimpleNamespace
+from unittest import mock
 from zipfile import ZipFile
 
 from deploy.server import GameServer, babyz_compression, load_babyz_nursery, production_handler
@@ -29,6 +30,7 @@ from tools.babyz.care_fields import read_care_fields
 from tools.babyz.diaper_genie import genie_layer, genie_scripts
 from tools.babyz.entry_animation import BABBLE_ACTIONS, VOCAL_ACTIONS
 from tools.babyz.hosted_nursery import write_hosted_nursery
+from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (clip_sources, image_source, movable_toy_element, play_foley, save_copy_panel,
                                          saved_baby_identity, saved_body_parts, storage_panel)
 from tools.babyz.page_modules import CLOSET_MODULE, LIVE_MODULE, ROOM_MODULES, import_map, inline_module, module_script
@@ -2451,6 +2453,14 @@ CAMERA_PIXELS = """(canvas, [points, [width, height]]) => {
     ((top + y) * canvas.width + left + x) * 4 + 3)));
 }"""
 
+# A mirror's frame in that room, 4 by 8 at (32, 8), all glass but its last pixel, with the strip it reflects right
+# beside it here, at (28, 8). Points of the photo in its glass and what they show: the baby's two last columns, the toy,
+# which is above the baby, the room's image where nothing moves in the strip, and the frame.
+MIRROR_FRAME = {"left": 32, "top": 8, "width": 4, "height": 8, "stride": 4,
+                "pixels": bytes([253] * 3 + [9] + [253] * 28)}
+MIRROR_POINTS = ((11, 0, "baby"), (10, 0, "baby"), (9, 0, "right"), (11, 3, "baby"), (10, 4, "toy"), (9, 3, "toy"),
+                 (11, 7, "right"))
+
 
 def camera_expected(background):
     colors = [CAMERA_COLORS[name if background or name in ("baby", "toy") else "white"]
@@ -2459,13 +2469,14 @@ def camera_expected(background):
 
 
 @contextmanager
-def authored_house_server(book=False, local_files=False):
+def authored_house_server(book=False, local_files=False, mirror=False):
     """A room of the house page with the bar's camera and the storage panel, served through the production handler
     with the repository's web folder, whose /shared/ modules and JPEG XL codec the photos need. With `book` the page
     keeps a baby and carries the Baby Book's bitmaps as tools/babyz/baby_book.py writes them, here each a gray square.
-    With `local_files` it also carries the palette of File Manager, here the grays."""
+    With `local_files` it also carries the palette of File Manager, here the grays. With `mirror` the room has
+    MIRROR_FRAME."""
     root = Path(__file__).resolve().parents[2]
-    art = ""
+    art = glass = ""
     if book:
         square = image_source(png_image(2, 2, bytes(4), ["#c0c0c0"]))
         art = ('<div id="babyz-book-art" hidden>' + "".join(
@@ -2474,6 +2485,10 @@ def authored_house_server(book=False, local_files=False):
     if local_files:
         art += photo_palette(["#" + f"{index:02x}" * 3 for index in range(256)])
     width, height = CAMERA_ROOM
+    if mirror:
+        with mock.patch("tools.babyz.mirror.MIRROR_STRIP", 4):
+            glass, script = mirror_view(MIRROR_FRAME, width, height)
+        art += script
     backdrop = png_image(width, height, bytes(int(x >= width // 2) for _ in range(height) for x in range(width)),
                          [CAMERA_COLORS["left"], CAMERA_COLORS["right"]])
     toy = png_image(4, 4, bytes(16), [CAMERA_COLORS["toy"]])
@@ -2485,11 +2500,12 @@ def authored_house_server(book=False, local_files=False):
   body {{ margin: 0 }}
   .scene {{ position: relative; width: {2 * width}px; height: {2 * height}px }}
   .scene > img, .scene > svg {{ position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block;
-    image-rendering: pixelated; shape-rendering: crispEdges }}
+    image-rendering: pixelated; shape-rendering: crispEdges; pointer-events: none }}
+  .movable-toy image {{ pointer-events: all }}
   .house-controls {{ position: absolute; left: 0; top: {2 * height}px }}
 </style>
 <section class="house-room" data-room="Nursery"><div class="scene">
-  <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Nursery">
+  <img class="backdrop" width="{width}" height="{height}" src="{image_source(backdrop)}" alt="Nursery">{glass}
   <svg class="entry-centers" viewBox="0 0 {width} {height}">
     <g display="none"><rect width="{width}" height="{height}" fill="red"/></g>
     <use data-house-baby="" href="#camera-pose" transform="translate(24 8)"/></svg>
@@ -2590,6 +2606,65 @@ def check_camera(browser, url):
         assert not errors, errors
     finally:
         context.close()
+
+
+def check_mirror(browser, url):
+    """The mirror's glass shows the baby and the toys of the strip beside it, flipped and only where the frame leaves
+    glass, on the page and in a photo. It follows a toy that moves and a copy of one that joins the room
+    (babyz/rooms.md#the-mirror-on-the-pages)."""
+    from playwright.sync_api import expect
+
+    page = browser.new_page(viewport={"width": 640, "height": 720})
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+
+    def seen(points):
+        # A pixel of the photo lies at (24, 8) further in the room, which the page shows at twice its size.
+        shot = b64encode(page.locator(".scene").screenshot()).decode("ascii")
+        return page.evaluate("""async ([shot, points]) => {
+          const bytes = Uint8Array.from(atob(shot), letter => letter.charCodeAt(0));
+          const picture = await createImageBitmap(new Blob([bytes], {type: 'image/png'}));
+          const context = new OffscreenCanvas(picture.width, picture.height).getContext('2d');
+          context.drawImage(picture, 0, 0);
+          return points.map(([x, y]) =>
+            [...context.getImageData(2 * (x + 24) + 1, 2 * (y + 8) + 1, 1, 1).data.slice(0, 3)]);
+        }""", [shot, [point[:2] for point in points]])
+
+    def colors(points):
+        return [[int(CAMERA_COLORS[name][i:i + 2], 16) for i in (1, 3, 5)] for _, _, name in points]
+
+    try:
+        page.goto(url)
+        poll(page, lambda: seen(MIRROR_POINTS) == colors(MIRROR_POINTS), message="The glass does not show the strip")
+        # The photo with the background holds the glass as the page shows it.
+        page.evaluate("() => document.dispatchEvent(new CustomEvent('babyz-house-camera-press'))")
+        dialog = page.locator("#babyz-camera")
+        expect(dialog).to_be_visible()
+        dialog.get_by_role("checkbox", name="Include background in photo").check()
+        dialog.get_by_role("button", name="Take Another Photo").click()
+        poll(page, lambda: dialog.locator("canvas").evaluate(
+            CAMERA_PIXELS, [[point[:2] for point in MIRROR_POINTS], CAMERA_PHOTO]) == colors(MIRROR_POINTS),
+            message="The photo does not show the strip in the glass")
+        dialog.evaluate("dialog => dialog.close()")
+        # The toy leaves the strip, and a copy of it joins the room higher up in the strip.
+        names = page.evaluate("""() => {
+          const toy = document.getElementById('camera-toy'), drawing = toy.ownerSVGElement;
+          const copy = drawing.cloneNode(true);
+          copy.firstElementChild.id = 'camera-toy-1';
+          copy.firstElementChild.setAttribute('transform', 'translate(29 6)');
+          drawing.after(copy);
+          toy.setAttribute('transform', 'translate(2 2)');
+          return new Promise(done => setTimeout(() => done([drawing.id, copy.id])));
+        }""")
+        assert names[0] and names[1] and names[0] != names[1], names
+        moved = ((9, 3, "right"), (10, 4, "baby"), (9, 1, "toy"), (10, 1, "toy"), (11, 1, "baby"))
+        poll(page, lambda: seen(moved) == colors(moved), message="The glass does not follow the toys")
+        # The pointer finds the toy's copy in the strip, at (30, 9), and not its reflection at (33, 9).
+        assert page.evaluate("points => points.map(([x, y]) => document.elementFromPoint(x, y).localName)",
+                             [[2 * 30 + 1, 2 * 9 + 1], [2 * 33 + 1, 2 * 9 + 1]]) == ["image", "rect"]
+        assert not errors, errors
+    finally:
+        page.close()
 
 
 def check_book(browser, url):
@@ -3673,6 +3748,8 @@ def main():
     group.add_argument("--camera-only", action="store_true",
                        help="Take a photo of an authored room without and with the background, save it, find it in "
                             "the Picture Gallery and back it up")
+    group.add_argument("--mirror-only", action="store_true",
+                       help="See the baby and the toys in the glass of an authored room's mirror and in a photo of it")
     group.add_argument("--closets-only", action="store_true",
                        help="Scroll an authored closet, take a toy out, put toys back and reload")
     group.add_argument("--book-only", action="store_true",
@@ -3727,7 +3804,7 @@ def main():
                         or args.sponge_only or args.baby_voice_only or args.foods_reload_only
                         or args.changing_table_only or args.diaper_changing_only or args.rag_only
                         or args.cracker_box_only or args.cookie_jar_only or args.treat_only or args.live_baby_only
-                        or args.turn_back_only or args.walk_only or args.spoon_only)
+                        or args.turn_back_only or args.walk_only or args.spoon_only or args.mirror_only)
             if full or args.storage_only:
                 check_storage(browser, url)
             if args.save_only:
@@ -3772,6 +3849,9 @@ def main():
             if full or args.camera_only:
                 with authored_house_server() as house:
                     check_camera(browser, house)
+            if full or args.mirror_only:
+                with authored_house_server(mirror=True) as house:
+                    check_mirror(browser, house)
             if full or args.closets_only:
                 with authored_closet_server() as closets:
                     check_closets(browser, closets)

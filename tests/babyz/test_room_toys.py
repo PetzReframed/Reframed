@@ -591,6 +591,14 @@ class RoomToyTests(unittest.TestCase):
         tags = Tags(html).tags
         # The scene names the mirror's rectangle for a baby in new clothes.
         self.assertIn(' data-mirror="230,2,234,6"', html)
+        # The glass, the two middle columns of the frame's first three rows, lies under everything that moves. It shows
+        # the strip 215 pixels to the left flipped, so its pixel 231 shows pixel 17 of the room.
+        self.assertIn('<svg class="mirror" viewBox="0 0 240 48" aria-hidden="true"><clipPath id="mirror-glass">'
+                      '<path d="M231 2h2v3h-2v-2z"/></clipPath><g clip-path="url(#mirror-glass)"><g id="mirror-image" '
+                      'data-strip="15,19" transform="matrix(-1 0 0 1 249 0)"></g></g>'
+                      '<rect x="230" y="2" width="4" height="4" fill="none" pointer-events="all"/></svg>', html)
+        self.assertLess(html.index('class="mirror"'), html.index('class="diaper-genie"'))
+        self.assertIn("export function bindMirror", html)
         # The genie leaves the room's image and draws above it, below the toys and the baby, shut.
         self.assertNotIn("CHANGEROOM_DIAPER_GENIE", drawn)
         self.assertIn("CHANGEROOM_MEDCAB", drawn)

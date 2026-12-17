@@ -134,8 +134,8 @@ function imageMatrix(image, uses, resolve) {
   });
   return matrix;
 }
-// The clips around a picture of the drawing (the containers' contents): each clip's shapes and the matrix of the
-// element that refers to it.
+// The clips around a picture of the drawing, or around the use that draws it (the containers' contents and the mirror's
+// glass): each clip's shapes and the matrix of the element that refers to it.
 function clipsOf(doc, image, layer) {
   const clips = [];
   for (let node = image; node && node !== layer; node = node.parentNode) {
@@ -171,7 +171,7 @@ function photoShot(doc, scene, size, {background, kind, last}) {
       {drawing: drawingRun(doc, node, run.vectors, {visible, size})} :
       {image: run.image, matrix: toPhoto(imageMatrix(run.image, run.uses, resolve)),
         place: ["x", "y", "width", "height"].map(name => run.image[name].baseVal.value),
-        clips: (run.uses.length ? [] : clipsOf(doc, run.image, node))
+        clips: clipsOf(doc, run.uses[0] ?? run.image, node)
           .map(clip => ({shapes: clip.shapes, matrix: toPhoto(clip.matrix)}))}));
   return {subject: chosen.subject, count: babies.length, rect, steps};
 }

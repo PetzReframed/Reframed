@@ -1125,7 +1125,7 @@ p {{ margin:.4em 0 1em }}
 .movable-toy [data-clock-swing] {{ pointer-events:none }}
 .scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
-.scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
+.scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie, .scene .mirror {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .house-bar, .scene .house-nav {{ position:absolute }}
 .scene .house-nav {{ overflow:hidden }}

@@ -17,6 +17,7 @@ from tools.babyz.clothing import WHITE_DIAPER, read_garments, saved_clothes
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
+from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
@@ -176,6 +177,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if garments:
         genie_layer, genie_scripts = genie_view(module, colors, width, height, language)
         record_scripts += genie_scripts
+    # The mirror stays in the room's image, with a drawing above it for what moves in front of its glass.
+    mirror = next((layer for layer in layers if layer["name"] in MIRRORS), None)
+    mirror_layer = ""
+    if mirror:
+        mirror_layer, mirror_script = mirror_view(mirror["draws"][0][1][0], width, height)
+        record_scripts += mirror_script
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
@@ -188,7 +195,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
-        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([genie_layer] if genie_layer else []),
+        f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
+        *([genie_layer] if genie_layer else []),
         *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
@@ -275,8 +283,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         ground += f' data-wall="{walls}" data-wall-blockers="{blockers}"'
     # The Clothes Closet names its mirror's draw rectangle, which a baby in new clothes goes to look at
     # (babyz/clothing.md#the-reaction-on-the-pages).
-    ground += "".join(f' data-mirror="{",".join(map(str, layer["rect"]))}"' for layer in layers
-                      if layer["name"] in MIRRORS)
+    if mirror:
+        ground += f' data-mirror="{",".join(map(str, mirror["rect"]))}"'
     scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,

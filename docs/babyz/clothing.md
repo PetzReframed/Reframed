@@ -105,8 +105,8 @@ The Clothes Closet of the house page plays the reaction. A pose view holds it wh
 
 - **The start.** A garment that goes on the baby adds goal 25 in [entry playback](../../web/babyz/entry-playback.mjs), as `EventClothed` does, with drama variable 6 kept with the baby's state. On the floor the goal takes the place of what the baby does at the next update. On the changing table, whose goal has priority 100, it waits until the hand has lifted the baby off and set it down. A baby asleep or off the floor without that goal reacts by the same rules of `AddGoal`.
 - **The plan.** `PLANS[30]` plays each step of the table above. The sounds go through the baby's voice, emotion 4 shows on its face, and metascript 479 aims its eyes down at its clothes and tilts its head to one side and the other.
-- **The mirror.** The room's scene names the mirror's rectangle as `data-mirror`. The baby walks there at 50 percent, first to the point left of the mirror, with its eyes on it, and then up to it, and looks at itself while metascript 480 plays.
-- **What is left out.** Step 16's reward, as for the other plans. The mirror's glass shows the empty room, where the original shows what stands 215 pixels to its left, the baby with it ([prepared rooms](rooms.md#prepared-rooms)). `LocomoteToSprite1` goes to a point in the place of the location sprite, which the page does not keep.
+- **The mirror.** The room's scene names the mirror's rectangle as `data-mirror`. The baby walks there at 50 percent, first to the point left of the mirror, with its eyes on it, and then up to it, and looks at itself while metascript 480 plays. It stops as soon as it is within 200 of the mirror and turned toward it. The glass shows what stands 215 pixels to the left ([the mirror on the pages](rooms.md#the-mirror-on-the-pages)), so the baby that comes from the left sits where the glass shows it.
+- **What is left out.** Step 16's reward, as for the other plans. `LocomoteToSprite1` goes to a point in the place of the location sprite, which the page does not keep.
 
 ## The diaper
 
