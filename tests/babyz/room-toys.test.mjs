@@ -55,15 +55,16 @@ test("the Playroom's ball keeps where it was left under the Playroom's name and 
   ball.pointerdown({...HAND, clientX: 216, clientY: 244});
   ball.pointerup({...HAND, clientX: 208, clientY: 250});
   advance();
+  // The page is left while the ball still rolls, so the roll runs to its end first and the record keeps its rest.
   pagehide();
   // The ball is the Nursery's module: its pickup and drop, and the same roll on the same floor.
   assert.deepEqual(sounds, ["babyz-star-ball-pickup", "babyz-star-ball-drop"]);
   assert.deepEqual([...records.keys()], ["babyz:Playroom:toy:playroom-star-ball"]);
   assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toy:playroom-star-ball")),
-                   {rect: [72, 166, 108, 202], elasticity: 92, friction: 33});
+                   {rect: [58, 177, 94, 213], elasticity: 92, friction: 33});
   const reopened = ballToy("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"});
   bindNurseryToy(reopened, clockWith(keptIn(records), () => assert.fail("a kept ball drew its physics again")).clock);
-  assert.equal(reopened.transform, "translate(72 166)");
+  assert.equal(reopened.transform, "translate(58 177)");
 });
 
 test("the Playroom's Firetruck hangs from the ball's anchor and keeps the friction and bounce its module draws", () => {

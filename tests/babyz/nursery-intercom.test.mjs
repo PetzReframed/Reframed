@@ -50,16 +50,17 @@ test("Nursery reload restores the free toy rectangle and its physics without rep
   toy.pointerdown({...hand, clientX: 216, clientY: 244});
   toy.pointerup({...hand, clientX: 208, clientY: 250});
   advance();
+  // The page is left while the ball still rolls, so the roll runs to its end first and the record keeps its rest.
   pagehide();
-  assert.deepEqual(JSON.parse(records.get(key)), {rect: [72, 166, 108, 202], elasticity: 92, friction: 33});
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33});
   const reopened = starBallScene("5", () => assert.fail("restored toy rerolled its physics"), storage);
-  assert.equal(reopened.toy.transform, "translate(72 166)");
+  assert.equal(reopened.toy.transform, "translate(58 177)");
   assert.deepEqual(reopened.sounds, []);
   reopened.toy.pointerdown(hand);
   reopened.pagehide();
   reopened.toy.pointercancel(hand);
-  assert.equal(reopened.toy.transform, "translate(72 166)");
-  assert.deepEqual(JSON.parse(records.get(key)).rect, [72, 166, 108, 202]);
+  assert.equal(reopened.toy.transform, "translate(58 177)");
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [58, 177, 94, 213]);
   for (const corrupt of ["{", '{"rect":[-1,0,35,36]}', '{"rect":[0,0,1,1]}']) {
     records.set(key, corrupt);
     assert.equal(starBallScene("5", () => 0, storage).toy.transform, undefined);

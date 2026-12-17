@@ -918,7 +918,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     positionDirty = false;
   }
-  clock.addEventListener?.("pagehide", savePosition);
+  // A page that closes runs the toy's motion to its end at once, so the room keeps the place where the toy comes to
+  // rest, as the Kitchen keeps its toys', and not a place in the air.
+  clock.addEventListener?.("pagehide", () => {
+    for (let motion = pending.get("motion"); motion; motion = pending.get("motion")) {
+      clock.clearTimeout(motion.id);
+      pending.delete("motion");
+      motion.callback();
+    }
+    savePosition();
+  });
   function show(frame) {
     current.setAttribute("display", "none");
     frame.removeAttribute("display");
