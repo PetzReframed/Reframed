@@ -303,25 +303,27 @@ const PLAY_GROUPS = {"pick-247-": [6, "4,17"], "pick-17-4-": [1, "17,4"], "swat-
 const PICK = {groups: {247: "pick-247-"}, holdBall: 119, measureBall: 120};
 const SWAT = {group: "swat-422-", again: "swat-421-", block: {frame: 1, chance: 30, action: 109, count: 1}};
 const PLAY_PIVOTS = "0,0 0,0 0,0 0,-20 0,10";
-// The play with a held toy and its drop (tools/babyz/entry_animation.py hold_groups): the transitions from the
-// pick-up's end states to state 7 and between the states of the held toy's actions, one frame each here, the actions
-// the metascripts play, two frames each, the second frame of action 602 with cue 3, and the five drops, three frames
-// each, the second with cue 6 and the third with cue 3. The first frame of each action of several frames is marked as
-// read for the alignment only. The metascripts are smaller than the original's: 53 plays 52,
-// which plays action 36, and 289 plays 288, which plays actions 58 and 602.
+// The play with a held toy, its drop and its throw (tools/babyz/entry_animation.py hold_groups): the transitions from
+// the pick-up's end states to state 7 and between the states of the held toy's actions, one frame each here, the
+// actions the metascripts play and the throw's action 392, two frames each, the second frame of actions 602 and 392
+// with cue 3, and the five drops, three frames each, the second with cue 6 and the third with cue 3. The first frame of
+// each action of several frames is marked as read for the alignment only. The metascripts are smaller than the
+// original's: 53 plays 52, which plays action 36, 289 plays 288, which plays actions 58 and 602, and 65, which the
+// throw at the hand plays, plays action 1.
 const HOLD_GROUPS = {
   ...Object.fromEntries([[17, 7], [18, 7], [19, 7], [20, 7], [21, 7], [7, 9], [9, 7], [9, 12], [12, 9], [9, 14],
                          [14, 9], [7, 59], [59, 7], [7, 4], [9, 2]]
     .map(([start, end]) => [`hold-${start}-${end}-`, [1, `${start},${end}`]])),
   "hold-36-": [2, "9,9"], "hold-56-": [2, "12,12"], "hold-58-": [2, "14,14"], "hold-262-": [2, "7,7"],
-  "hold-591-": [2, "59,59"], "hold-602-": [2, "14,2"], "drop-69-": [3, "9,2"], "drop-37-": [3, "9,2"],
-  "drop-263-": [3, "9,2"], "drop-588-": [3, "7,4"], "drop-589-": [3, "7,4"]};
+  "hold-591-": [2, "59,59"], "hold-602-": [2, "14,2"], "hold-392-": [2, "9,2"], "drop-69-": [3, "9,2"],
+  "drop-37-": [3, "9,2"], "drop-263-": [3, "9,2"], "drop-588-": [3, "7,4"], "drop-589-": [3, "7,4"]};
 const HOLD = {drop: {actions: [69, 37, 263, 588, 589],
                      groups: {69: "drop-69-", 37: "drop-37-", 263: "drop-263-", 588: "drop-588-", 589: "drop-589-"}}};
 const HOLD_SCRIPTS = {53: [[["playAction2", 52, 1]]], 52: [[["playAction2", 36, 1]]],
-                      289: [[["playAction2", 288, 1]]], 288: [[["playAction2", 58, 1], ["playAction2", 602, 1]]]};
+                      289: [[["playAction2", 288, 1]]], 288: [[["playAction2", 58, 1], ["playAction2", 602, 1]]],
+                      65: [[["playAction2", 1, 1]]]};
 const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-262-", 591: "hold-591-",
-                     602: "hold-602-"};
+                     602: "hold-602-", 392: "hold-392-"};
 
 // A room 1024 by 768 with its floor at y 600, as in toy-offer.test.mjs. `sit` is the frame count of action 2 in state
 // 24, `toys` the movable toys shown in the room and `entry` the states the preparer gives the entry frames. With
@@ -339,9 +341,9 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // live, their first frames marked. With `walk` it also holds the walk toward a toy, drawn live, the first frame of each
 // script of action 432 marked, every frame carries the glue ball, at the model origin where nothing else places it, and
 // the walk's frames the paws, at the model origin too. With `play` it also holds the pick-up and the swat, drawn live,
-// the first frame of each of their actions marked. With `hold` it also holds the play with a held toy and its drop,
-// drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame shown.
-// `stored` gives the storage panel's care values.
+// the first frame of each of their actions marked. With `hold` it also holds the play with a held toy, its drop and
+// its throw, drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame
+// shown. `stored` gives the storage panel's care values.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
@@ -439,6 +441,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       }
     }
     nodes["hold-602-1"].dataset.cueMask = String(1 << 3);
+    nodes["hold-392-1"].dataset.cueMask = String(1 << 3);
   }
   if (walk) {
     for (const [prefix, [count]] of Object.entries(WALK_GROUPS)) {
@@ -1017,7 +1020,7 @@ const heldPlace = baby => {
   return `translate(${x} ${y - 20})`;
 };
 
-test("a baby that picked its toy up keeps it, plays its metascript with it in its hands and then puts it down", () => {
+test("a baby that picked its toy up keeps it, plays its metascript with it in its hands and then throws it", () => {
   const toy = movableToy(500, 690);
   const baby = holdingBaby(toy);
   // The pick-up's end starts plan 27, whose metascript 53 plays action 36 in state 9, behind the transitions from the
@@ -1028,17 +1031,69 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
   }
   assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[], []]);
   // The metascript's end ends the step. A percent of 50 does not play it again, and one below 75 moves the goal on to
-  // phase 3, for which the page starts the drop: the first of the five actions, action 69, from state 9. The frame
-  // with cue 6 uses the toy, and the one with cue 3 lets it go where it is.
-  assert.deepEqual(baby.update(), ["drop-69-1"]);
-  assert.deepEqual([baby.sent("toy-used"), baby.sent("toy-baby-drop")], [[{toy: "ball"}], []]);
-  assert.equal(toy.getAttribute("transform"), heldPlace(baby));
+  // phase 3, plan 41. Its percent of 50 throws at the cursor, but the pointer has not moved over the room: the plan
+  // has no target and starts the throw at once, action 392 from state 9 and then action 1. The frame with cue 3 lets
+  // the toy go where it is and gives it a velocity: rand2(96, 128) draws 113, positive at turn 0, and rand2(60, 100) a
+  // length of 69, which give 24 pixels left and 64 up. A last draw goes to the toy's count.
   const place = heldPlace(baby);
-  assert.deepEqual(baby.update(), ["drop-69-2"]);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
+  assert.equal(toy.getAttribute("transform"), place);
+  // Action 1 follows, and its end ends the step. A percent of 50 does not end the plan, and step 8 watches the toy with
+  // action 1, the sitting action of state 2, where action 392 ends.
+  assert.deepEqual(baby.updates(2), [["idle-2-0"], ["idle-2-0"]]);
+  // The watch's end ends the plan, which has no target, and the goal with it. The next goal starts.
+  baby.update();
+  assert.equal(baby.resumes()[0], "playWithSprite");
+  assert.ok(baby.resumes().length > 1, "no goal followed the throw");
+  assert.deepEqual([baby.sent("toy-baby-drop"), baby.sent("toy-used")], [[{toy: "ball"}], []]);
+});
+
+test("a baby that faces the player cannot turn with the toy, and goal 37 throws it before the next goal", () => {
+  const toy = movableToy(500, 690);
+  const baby = holdingBaby(toy);
+  baby.updates(3);
+  // The pointer lies left of the baby: phase 3 throws at the cursor at a percent of 50, and the page takes the hand's
+  // point for the cursor's. A baby at turn 0 turns to the left first, from 10 to 30, which state 33 refuses after its
+  // tired draw for a baby that holds a sprite and cannot crawl: the plan fails, rand2(2, 3) draws 2, not above phase 3,
+  // and the goal ends. The next goal, the babble, draws a percent of 50 as it goes into slot 0, and AddGoal adds goal
+  // 37 before it, which throws the toy at nothing in the same update, as above.
+  baby.pointer("pointermove", 400, 650);
+  assert.deepEqual(baby.update(), ["hold-392-1"]);
+  assert.deepEqual(baby.resumes(), ["playWithSprite", "throwSpriteAtSprite"]);
+  assert.deepEqual(baby.sent("toy-swat"), [{toy: "ball", dx: -24, dy: -64}]);
+  assert.deepEqual(baby.updates(2), [["idle-2-0"], ["idle-2-0"]]);
+  // Goal 37 ends with its plan, and the babble that waited behind it starts.
+  baby.update();
+  assert.deepEqual(baby.resumes().slice(-2), ["throwSpriteAtSprite", "babble"]);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+});
+
+test("a baby brings its toy to the hand within its reach and puts it down there, and the hand does not take it", () => {
+  const toy = movableToy(500, 690);
+  const baby = holdingBaby(toy);
+  // The pointer lies 76 pixels straight below the baby's chest. The goal draws the phase of a held toy, word 300, a 75,
+  // not below 75, and word 360, a 90, not below 90: phase 4, plan 2, which goes to the cursor, whose point the page
+  // takes from the hand. State 27 looks at it at a draw of 0, and state 33 finds it within the reach of 200 and the
+  // angle tolerance of 50 at once. Step 8 starts the drop with byte 0x760c clear, whose state draws from actions 37 and
+  // 588: word 0 gives action 37, from state 9, behind the transitions from the pick-up's end state 17 through state 7.
+  baby.pointer("pointermove", 507, 700);
+  baby.words.length = 0;
+  baby.words.push(300, 360, ...Array(200).fill(0));
+  assert.deepEqual(baby.updates(3), [["hold-17-7-0"], ["hold-7-9-0"], ["drop-37-1"]]);
+  assert.deepEqual([baby.sent("toy-used"), baby.sent("toy-baby-drop")], [[{toy: "ball"}], []]);
+  const place = heldPlace(baby);
+  assert.deepEqual(baby.update(), ["drop-37-2"]);
   assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
   assert.equal(toy.getAttribute("transform"), place);
   assert.deepEqual(baby.sent("toy-swat"), []);
+  // The drop's end ends the step, and step 36 watches the toy with action 1, the sitting action of state 2. The
+  // watch's end ends the plan and the goal.
+  assert.deepEqual(baby.update(), ["idle-2-0"]);
+  baby.update();
   assert.equal(baby.resumes()[0], "playWithSprite");
+  assert.ok(baby.resumes().length > 1, "no goal followed the bring");
 });
 
 test("a toy in the baby's hands is drawn between the parts of the baby and its own drawing only takes the hand", () => {

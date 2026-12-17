@@ -387,17 +387,40 @@ test("the pick-up's step ends the plan for a baby that holds the toy, and the go
   assert.deepEqual(view.words, []);
 });
 
-// A page that also plays with the toy the baby holds and puts it down (babyz/toys.md#playing-with-the-toy).
-function holdPage(options = {}) {
+// A page that also plays with the toy the baby holds, puts it down, throws it and brings it to the hand
+// (babyz/toys.md#playing-with-the-toy). The baby's draw point lies at x 500 and the baby at `turn`. `hand` is the
+// hand's point, none before the pointer has moved over the room, and `moves` whether the page starts the moves to a
+// point and to the cursor that the held toy's plans ask for.
+function holdPage({turn = 0, hand = null, moves = true, ...options} = {}) {
   const view = playPage({plays: true, ...options});
+  const move = name => (...args) => {
+    view.calls.push([name, ...args]);
+    return moves;
+  };
   return Object.assign(view, {
     heldSprite: () => view.toy.held ? view.toy : null,
     playsHeld: () => true,
-    drawPlayPoint: () => { view.calls.push(["drawPlayPoint"]); },
-    drop() {
-      view.calls.push(["drop"]);
+    drawPlayPoint() {
+      view.calls.push(["drawPlayPoint"]);
+      return [300, 650];
+    },
+    locomoteToPoint: move("locomoteToPoint"), locomoteToCursor: move("locomoteToCursor"),
+    locomoteToHand(options) {
+      view.calls.push(["locomoteToHand", options]);
+      return moves && Boolean(hand);
+    },
+    drop(...args) {
+      view.calls.push(["drop", ...args]);
       return view.toy.held;
     },
+    throwHeld(target) {
+      view.calls.push(["throwHeld", target]);
+      return view.toy.held;
+    },
+    watch: toy => { view.calls.push(["watch", toy === view.toy]); },
+    turn: () => turn,
+    handPoint: () => hand,
+    handLeft: () => hand[0] < 500,
   });
 }
 // The goal that plays with the toy, up to the pick-up's last step with the toy in the baby's hands.
@@ -426,18 +449,22 @@ test("a baby that holds the toy plays with it: plan 27 plays its metascript, aga
   }
   const view = holdPage();
   const goals = pickedUp(view);
-  // Word 100, a 25, is below 30: the plan draws a point of the room first.
+  // Word 100, a 25, is below 30: the plan draws a point of the room first and goes there with the turns from -64 to 64
+  // as its range. The move's end ends step 0, and step 4 plays the metascript.
   view.words.push(0, 100);
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["drawPlayPoint"], ["playScript", 53]]);
+  assert.deepEqual(view.calls, [["drawPlayPoint"], ["locomoteToPoint", [300, 650], {low: -64, high: 64}]]);
+  assert.deepEqual([goals.active().plan.step, goals.active().plan.point], [1, [300, 650]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(2), [["playScript", 53]]);
   // The plan runs on while the baby holds the toy.
   view.tick();
   goals.update();
-  assert.equal(view.calls.length, 2);
+  assert.equal(view.calls.length, 3);
   // The metascript ends the step: a percent below 30, word 0, plays it again within 15 seconds of 14 updates.
   view.words.push(0);
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls.slice(2), [["playScript", 53]]);
+  assert.deepEqual(view.calls.slice(3), [["playScript", 53]]);
   assert.equal(goals.active().plan.step, 5);
   // Past 15 seconds no draw is made: the plan succeeds. The goal draws a percent, word 300, a 75, not below 75, and
   // ends with the toy in the baby's hands.
@@ -449,38 +476,166 @@ test("a baby that holds the toy plays with it: plan 27 plays its metascript, aga
   assert.equal(goals.active().id, -1);
   assert.equal(view.toy.held, true);
   assert.deepEqual(view.words, []);
+  // A page that cannot make the move plays the metascript at once, and a move that fails fails the plan: rand2(2, 3),
+  // word 0, gives 2, not above phase 2, and the goal ends.
+  const still = holdPage({moves: false});
+  const standing = pickedUp(still);
+  still.words.push(0, 100);
+  standing.setPlanStepStatus(3);
+  assert.deepEqual(still.calls, [["drawPlayPoint"], ["locomoteToPoint", [300, 650], {low: -64, high: 64}],
+                                 ["playScript", 53]]);
+  assert.deepEqual(still.words, []);
+  const failing = holdPage();
+  const manager = pickedUp(failing);
+  failing.words.push(0, 100);
+  manager.setPlanStepStatus(3);
+  failing.words.push(0);
+  failing.calls.length = 0;
+  manager.setPlanStepStatus(4);
+  assert.deepEqual(failing.calls, [["generate"]]);
+  assert.deepEqual([manager.active().id, failing.words], [-1, []]);
 });
 
-test("after the play the goal goes on to phase 3 at 75 percent, where the page puts the toy down with plan 8", () => {
+test("after the play the goal goes on to phase 3 at 75 percent and throws the toy with plan 41", () => {
   const view = holdPage();
   const goals = pickedUp(view);
   view.words.push(0, 200);
   goals.setPlanStepStatus(3);
   // The metascript ends: word 200, a 50, does not play it again, and word 0 moves the goal on to phase 3, which draws
-  // a percent for what the baby throws at, word 0. The page selects plan 8, whose step 0 starts the drop.
+  // a percent for what the baby throws at, word 0, below 50: what FindABabyOrWallToThrowAt finds, nothing on a page of
+  // one baby. Plan 41 goes to step 4 at once, turns automatic talking and the automatic look off and throws the toy.
   view.words.push(200, 0, 0);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
-  assert.deepEqual(view.calls, [["drop"]]);
+  assert.deepEqual(view.calls, [["throwHeld", null]]);
   const {phase, plan} = goals.active();
-  assert.deepEqual([phase, plan.id, plan.step], [3, 8, 1]);
-  // The drop's state ends the step: the plan succeeds and the goal ends.
+  assert.deepEqual([phase, plan.id, plan.step, plan.target, plan.held, goals.free.talk, goals.free.look],
+                   [3, 41, 5, null, view.toy, false, 0]);
+  // The throw's state ends the step. Word 200, a 50, does not end a plan without a target in step 6, and step 8 watches
+  // the toy. The watch's end goes on to step 16, and the plan succeeds: the goal ends in phase 3.
   view.toy.held = false;
+  view.words.push(200);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", true]]);
   view.calls.length = 0;
   goals.setPlanStepStatus(3);
   assert.deepEqual(view.calls, [["generate"]]);
   assert.equal(goals.active().id, -1);
   assert.deepEqual(view.words, []);
-  // A goal that draws phase 3 or 4 for the held toy, word 320, an 80, and word 0 or word 360, a 90, puts it down too.
-  for (const [words, drawn] of [[[320, 0, 0], 3], [[320, 360], 4]]) {
-    const other = holdPage();
-    const manager = pickedUp(other);
-    other.words.push(...words);
-    manager.setPlanStepStatus(3);
-    assert.deepEqual(other.calls, [["drop"]]);
-    assert.deepEqual([manager.active().phase, manager.active().plan.id], [drawn, 8]);
-    assert.deepEqual(other.words, []);
+  // Word 0 in step 6, below 50, ends the plan without the watch. A goal that draws phase 3 for the held toy, word
+  // 320, an 80, and word 0, throws it in the same way.
+  const other = holdPage();
+  const manager = pickedUp(other);
+  other.words.push(320, 0, 0);
+  manager.setPlanStepStatus(3);
+  assert.deepEqual(other.calls, [["throwHeld", null]]);
+  other.toy.held = false;
+  other.words.push(0);
+  other.calls.length = 0;
+  manager.setPlanStepStatus(3);
+  assert.deepEqual(other.calls, [["generate"]]);
+  assert.deepEqual(other.words, []);
+});
+
+test("plan 41 throws at the hand at a percent of 50, at once for a baby turned toward it and else after a turn", () => {
+  // Word 200, a 50, takes the cursor as the target, whose point the page takes from the hand. A baby turned above 0,
+  // to the left, with the hand left of its draw point, or below 0 with the hand right of it, throws at once. At turn 0
+  // it first turns in place in locomotion mode 11, from 10 to 30 for a hand on its left and from -30 to -10 for one on
+  // its right.
+  for (const [turn, hand, calls] of [[20, [300, 650], [["throwHeld", "hand"]]],
+                                     [-20, [700, 650], [["throwHeld", "hand"]]],
+                                     [0, [300, 650], [["locomoteToCursor", 10, 30]]],
+                                     [0, [700, 650], [["locomoteToCursor", -30, -10]]],
+                                     [-20, [300, 650], [["locomoteToCursor", 10, 30]]]]) {
+    const view = holdPage({turn, hand});
+    const goals = pickedUp(view);
+    view.words.push(320, 0, 200);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, calls, `turn ${turn}, hand ${hand}`);
+    assert.deepEqual([goals.active().plan.id, goals.active().plan.target], [41, "hand"]);
   }
+  // The turn's end ends step 0, and step 4 throws. A target keeps step 6 from drawing and step 10 from ending the plan:
+  // step 12 plays metascript 65, and its end goes on to step 16, where the plan succeeds.
+  const view = holdPage({hand: [300, 650]});
+  const goals = pickedUp(view);
+  view.words.push(320, 0, 200);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["throwHeld", "hand"]]);
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", true]]);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(1), [["playScript", 65]]);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.deepEqual(view.words, []);
+  // Without the hand's point the percent of 50 takes no target. A turn that fails fails the plan: rand2(2, 3), word 4,
+  // gives 3, and the goal, whose phase 3 does not lie below it, ends.
+  const lost = holdPage();
+  const manager = pickedUp(lost);
+  lost.words.push(320, 0, 200);
+  manager.setPlanStepStatus(3);
+  assert.deepEqual(lost.calls, [["throwHeld", null]]);
+  const turning = holdPage({hand: [300, 650]});
+  const failed = pickedUp(turning);
+  turning.words.push(320, 0, 200);
+  failed.setPlanStepStatus(3);
+  turning.words.push(4);
+  turning.calls.length = 0;
+  failed.setPlanStepStatus(4);
+  assert.deepEqual(turning.calls, [["generate"]]);
+  assert.deepEqual([failed.active().id, turning.words], [-1, []]);
+});
+
+test("phase 4 brings the toy to the hand with plan 2, puts it down there and watches it", () => {
+  // The goal draws the phase of a held toy, word 320, an 80, and word 360, a 90: phase 4, plan 2, which turns automatic
+  // talking off, looks in mode 1 and goes to the cursor, whose point the page takes from the hand, with a reach of 200
+  // and an angle tolerance of 50.
+  const view = holdPage({hand: [520, 700]});
+  const goals = pickedUp(view);
+  view.words.push(320, 360);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["locomoteToHand", {reach: 200, tolerance: 50}]]);
+  const {phase, plan} = goals.active();
+  assert.deepEqual([phase, plan.id, plan.step, plan.target, plan.held, goals.free.talk, goals.free.look],
+                   [4, 2, 1, "hand", view.toy, false, 1]);
+  // The move's end ends step 0, and step 8 puts the toy down with byte 0x760c clear: the hand does not take it.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["drop", false]]);
+  // The drop's state ends the step, and step 36 watches the toy. The watch's end ends the plan and the goal.
+  view.toy.held = false;
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", true]]);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+  // A baby that no longer holds the toy on its way fails the plan, and so does a page without the hand's point at
+  // once. Phase 4 lies above every draw of rand2(2, 3), word 0, and the goal ends.
+  const dropped = holdPage({hand: [520, 700]});
+  const manager = pickedUp(dropped);
+  dropped.words.push(320, 360);
+  manager.setPlanStepStatus(3);
+  dropped.toy.held = false;
+  dropped.words.push(0);
+  dropped.calls.length = 0;
+  dropped.tick();
+  manager.update();
+  assert.deepEqual([dropped.calls, manager.active().id], [[["generate"]], -1]);
+  const handless = holdPage();
+  const other = pickedUp(handless);
+  handless.words.push(320, 360, 0);
+  other.setPlanStepStatus(3);
+  assert.deepEqual(handless.calls, [["locomoteToHand", {reach: 200, tolerance: 50}], ["generate"]]);
+  assert.deepEqual(handless.words, []);
 });
 
 test("a baby that loses the toy fails plan 27, and the goal ends or starts again with the walk", () => {
@@ -539,6 +694,71 @@ test("a goal that goes into slot 0 of a baby that holds a toy adds the drop befo
   goals.addGoal({id: 6, priority: 99});
   goals.update();
   assert.deepEqual(view.calls, [["started", "dropSprite"], ["drop"], ["letGo"], ["generate"]]);
+});
+
+test("from 25 percent the goal that goes before it is goal 37, which throws the held toy away with plan 41", () => {
+  const view = holdPage();
+  view.toy.held = true;
+  const goals = createGoalManager(view);
+  // Word 100, a 25, adds goal 37 at priority 99 with the held sprite.
+  view.words.push(100);
+  goals.addGoal({id: 14, priority: 75});
+  assert.deepEqual(goalsOf(goals), [[37, 99, 0], [14, 75, 0]]);
+  assert.equal(goals.active().sprite, view.toy);
+  // At status 0 it leaves byte 0x15c clear, takes phase 2 for the toy the baby holds and draws a percent for what it
+  // throws at, word 0, what FindABabyOrWallToThrowAt finds: nothing on a page of one baby. Plan 41 goes to step 4 at
+  // once and throws the toy.
+  view.words.push(0);
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
+  const {phase, ends, plan} = goals.active();
+  assert.deepEqual([phase, ends, plan.id, plan.step, plan.target], [2, false, 41, 5, null]);
+  // The throw's state ends the step, word 0, below 50, ends the plan in step 6, and the goal ends after its plan: the
+  // goal that waited starts.
+  view.toy.held = false;
+  view.words.push(0);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["started", "idle"], ["playScript", 10]]);
+  assert.deepEqual(goalsOf(goals), [[14, 75, 1]]);
+  assert.deepEqual(view.words, []);
+});
+
+test("goal 37 starts again after a failed plan, and for a toy the baby no longer holds it picks the toy up", () => {
+  const view = holdPage();
+  view.toy.held = true;
+  const goals = createGoalManager(view);
+  view.words.push(100, 0);
+  goals.addGoal({id: 0, priority: 75});
+  goals.update();
+  // The throw's state ends the step with status 4 for a baby that let the toy go before its cue, and the plan fails.
+  // The toy does not lie above the horizon and one plan has failed: the goal starts again at status 0. The baby holds
+  // nothing, so it takes phase 1 and plan 23, the pick-up, whose step 0 draws for byte 0x461c, word 40, a 10.
+  view.toy.held = false;
+  view.words.push(40);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"],
+                                ["locomoteToSprite", {reach: 100, tolerance: 32, area: 2, sit: false}]]);
+  const {id, status, phase, tries, plan} = goals.active();
+  assert.deepEqual([id, status, phase, tries, plan.id, plan.value, plan.step], [37, 1, 1, 1, 23, 0, 1]);
+  // The pick-up's end with the toy in the hands starts the goal again in phase 2, which throws it.
+  goals.setPlanStepStatus(3);
+  view.toy.held = true;
+  view.words.push(0);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["started", "throwSpriteAtSprite"], ["throwHeld", null]]);
+  assert.deepEqual([goals.active().phase, goals.active().plan.id], [2, 41]);
+  // A toy that lies above the horizon ends the goal after a failed plan, and the babble that waited starts with its
+  // phoneme, word 0.
+  view.toy.horizon = true;
+  view.words.push(0);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(4);
+  assert.deepEqual(view.calls, [["started", "babble"], ["playScript", 2]]);
+  assert.deepEqual(goalsOf(goals), [[0, 75, 1]]);
+  assert.deepEqual(view.words, []);
 });
 
 test("a pick-up that takes nothing fails its plan, and the goal starts again with the walk", () => {

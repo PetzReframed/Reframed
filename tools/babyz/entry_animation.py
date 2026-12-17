@@ -209,22 +209,27 @@ SWAT_BLOCK = ("startBlockChance1", "playLayeredAction3", "endBlock0")
 # The play with a toy in the hands and the drop that ends it (babyz/toys.md#playing-with-the-toy). BuildTransition
 # takes the baby from each end state of the pick-up to state 7, in which it sits with the toy, and on to the states of
 # the actions that plan 27's metascripts play: action 36 in state 9, 56 in state 12, 58 in state 14, 262 in state 7 and
-# 591 in state 59. Action 602 plays from state 14 to state 2 and lets the toy go at its cue 3. BabyStateDropSprite
-# pushes one of five actions (VA 0x55db47), three from state 9 to state 2 and two from state 7 to state 4, each with
-# cue 3 where the baby lets go, and two with cue 2 and cue 6 before it. Transitions 587 and 291 take a baby that lost
-# its toy from states 7 and 9 to the states of its next action. Transition 592 aims two fudgers that the page does not
-# draw. A page that holds the pick-up holds these groups too.
+# 591 in state 59. Action 602 plays from state 14 to state 2 and lets the toy go at its cue 3.
+# BabyStateThrowSpriteAtSprite pushes action 392, from state 9 to state 2, which throws the toy at its cue 3, and then
+# action 1 (VA 0x55f363-0x55f380, babyz/toys.md#throwing-the-toy). BabyStateDropSprite pushes one of five actions
+# (VA 0x55db47), three from state 9 to state 2 and two from state 7 to state 4, each with cue 3 where the baby lets go,
+# and two with cue 2 and cue 6 before it. Transitions 587 and 291 take a baby that lost its toy from states 7 and 9 to
+# the states of its next action. Transition 592 aims two fudgers that the page does not draw. A page that holds the
+# pick-up holds these groups too.
 HOLD_STATE = 7
 HOLD_CUES = (0, 2, 3, 6, 24)
-HOLD_ACTIONS = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-262-", 591: "hold-591-", 602: "hold-602-"}
-HOLD_STATES = {36: (9, 9), 56: (12, 12), 58: (14, 14), 262: (7, 7), 591: (59, 59), 602: (14, 2)}
+HOLD_ACTIONS = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-262-", 591: "hold-591-", 602: "hold-602-",
+                392: "hold-392-"}
+HOLD_STATES = {36: (9, 9), 56: (12, 12), 58: (14, 14), 262: (7, 7), 591: (59, 59), 602: (14, 2), 392: (9, 2)}
 HOLD_TRANSITIONS = ((7, 9), (9, 7), (9, 12), (12, 9), (9, 14), (14, 9), (7, 59), (59, 7), (7, 4), (9, 2))
 DROP_ACTIONS = {69: "drop-69-", 37: "drop-37-", 263: "drop-263-", 588: "drop-588-", 589: "drop-589-"}
 DROP_STATES = {69: (9, 2), 37: (9, 2), 263: (9, 2), 588: (7, 4), 589: (7, 4)}
 DROP_CUE = 3
 # Plan 27 plays metascript 53 for a toy smaller than size 75 and 289 otherwise (VA 0x54b145-0x54b172). They play
-# actions 52, 288 and 670, metascripts themselves, whose scripts push layered vocal actions 109 and 111.
-HOLD_METASCRIPTS = (53, 289, 52, 288, 670)
+# actions 52, 288 and 670, metascripts themselves, whose scripts push layered vocal actions 109 and 111. Plan 41 plays
+# metascript 65 after a throw at the cursor (VA 0x5792b1-0x5792bb), which plays metascript 114, whose fudgers aim the
+# eyelids, action 2 and the vocal metascript the follow-ups hold (VOCAL_METASCRIPT).
+HOLD_METASCRIPTS = (53, 289, 52, 288, 670, 65, 114)
 HOLD_VOCAL = (109, 111)
 # The baby's voice (babyz/autonomous-play.md#the-babys-voice). Each script of a vocal action plays one recording on the
 # baby's layer: actions 22 to 26, 111 and 112, which GetAGenericBabySound, GetACuriousSound, GetAGiggle,
@@ -723,7 +728,8 @@ def hold_groups(sources, master, pick_scripts):
     HOLD_TRANSITIONS, the actions of HOLD_ACTIONS and those of DROP_ACTIONS. With them the group of each action of
     HOLD_ACTIONS by action ID and what the page needs of the drop: its actions in the order BabyStateDropSprite draws
     them from and each one's group. Nothing when one of the groups stops before its end, an action plays between other
-    states than the stock ones, action 602 or a drop lacks cue 3, or the pick-up does not play."""
+    states than the stock ones, action 602, the throw's action 392 or a drop lacks cue 3, or the pick-up does not
+    play."""
     if not pick_scripts:
         return [], {}, {}
     rows = []
@@ -737,7 +743,7 @@ def hold_groups(sources, master, pick_scripts):
     rows += [(prefix, action_id, *HOLD_STATES[action_id]) for action_id, prefix in HOLD_ACTIONS.items()]
     rows += [(prefix, action_id, *DROP_STATES[action_id]) for action_id, prefix in DROP_ACTIONS.items()]
     groups = chair_frames(sources, master, rows, cues=HOLD_CUES, targets=True)
-    lets_go = {HOLD_ACTIONS[602], *DROP_ACTIONS.values()}
+    lets_go = {HOLD_ACTIONS[602], HOLD_ACTIONS[392], *DROP_ACTIONS.values()}
     for prefix, *_, frames in groups:
         if prefix in lets_go and not any(mask & 1 << DROP_CUE for _, mask, *_ in frames):
             return [], {}, {}

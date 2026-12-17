@@ -433,6 +433,8 @@ class InstalledEmotionTests(unittest.TestCase):
             (0x5733e1, 0, (), reached, 4, "toy", 75, 50, None, []),
             (0x57363a, 0, (49,), reached, 2, "toy", 75, 25, 2, [(2, 4)]),
             (0x57363a, 0, (50,), reached, 2, "toy", 75, 25, 3, [(3, 10)]),
+            # Step 12 of plan 41, after a throw at a target, for a plan whose flag at +0x2c is clear.
+            (0x579177, -0x14, (), {STACK + 0xc: plan}, 0, None, 75, 100, 3, []),
             # The tickling as it starts and as it ends, and BabyStateMayEndTickling.
             (0x5cce9f, 0, (), {}, 0, "player", 75, 25, None, [strength]),
             (0x5cd04f, 0, (), {}, 0, "player", 50, 25, 4, [(4, 10)]),

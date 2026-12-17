@@ -257,7 +257,8 @@ class InstalledCrawlTests(unittest.TestCase):
     def test_the_held_toy_s_actions_play_from_state_7_and_the_drops_let_go_at_cue_3(self):
         # BuildTransition takes the baby from each end state of the pick-up to state 7 and on to the states of the
         # actions plan 27's metascripts play: 36 in state 9, 56 in 12, 58 in 14, 262 in 7 and 591 in 59. Action 602
-        # plays from state 14 to 2. BabyStateDropSprite pushes action 69, 37, 263, 588 or 589.
+        # plays from state 14 to 2, and the throw's action 392 from state 9 to 2. BabyStateDropSprite pushes action 69,
+        # 37, 263, 588 or 589.
         sources, master = self.sources()
         groups, actions, drop = hold_groups(sources, master, pick_groups(sources, master)[1])
         self.assertEqual([(prefix, start, end, [frame for frame, *_ in frames][::len(frames) - 1], len(frames))
@@ -272,21 +273,24 @@ class InstalledCrawlTests(unittest.TestCase):
                           ("hold-9-2-", 9, 2, [4070, 4080], 11), ("hold-36-", 9, 9, [4236, 4254], 19),
                           ("hold-56-", 12, 12, [4318, 4338], 21), ("hold-58-", 14, 14, [4385, 4400], 16),
                           ("hold-262-", 7, 7, [1863, 1883], 21), ("hold-591-", 59, 59, [1829, 1838], 10),
-                          ("hold-602-", 14, 2, [4385, 4429], 35), ("drop-69-", 9, 2, [4141, 4174], 34),
+                          ("hold-602-", 14, 2, [4385, 4429], 35), ("hold-392-", 9, 2, [4115, 4138], 24),
+                          ("drop-69-", 9, 2, [4141, 4174], 34),
                           ("drop-37-", 9, 2, [4022, 4069], 48), ("drop-263-", 9, 2, [4081, 4114], 34),
                           ("drop-588-", 7, 4, [1748, 1767], 20), ("drop-589-", 7, 4, [1768, 1787], 20)])
         self.assertEqual(actions, {"36": "hold-36-", "56": "hold-56-", "58": "hold-58-", "262": "hold-262-",
-                                   "591": "hold-591-", "602": "hold-602-"})
+                                   "591": "hold-591-", "602": "hold-602-", "392": "hold-392-"})
         self.assertEqual(drop["actions"], [69, 37, 263, 588, 589])
         self.assertEqual([transition_action(master, start, 7) for start in (17, 20, 18, 21, 19)],
                          [248, 251, 254, 257, 260])
         self.assertEqual([transition_action(master, start, end) for start, end in HOLD_TRANSITIONS],
                          [265, 266, 40, 57, 55, 59, 586, 592, 587, 291])
-        # Cue 3, where the baby lets go, on action 602 and on each drop, and cues 2 and 6 on drops 69 and 263.
+        # Cue 3, where the baby lets go, on actions 602 and 392 and on each drop, and cues 2 and 6 on drops 69 and
+        # 263. Action 392 carries it before frame 4125, after its layered action 109, which the page leaves out.
         cues = {prefix: {cue: [index for index, (_, mask, *_) in enumerate(frames) if mask & 1 << cue]
                          for cue in (2, 6, 3)} for prefix, *_, frames in groups}
-        self.assertEqual({prefix: cues[prefix] for prefix in ("hold-602-", *drop["groups"].values())},
-                         {"hold-602-": {2: [], 6: [], 3: [10]}, "drop-69-": {2: [8], 6: [12], 3: [32]},
+        self.assertEqual({prefix: cues[prefix] for prefix in ("hold-602-", "hold-392-", *drop["groups"].values())},
+                         {"hold-602-": {2: [], 6: [], 3: [10]}, "hold-392-": {2: [], 6: [], 3: [10]},
+                          "drop-69-": {2: [8], 6: [12], 3: [32]},
                           "drop-37-": {2: [], 6: [], 3: [17]}, "drop-263-": {2: [11], 6: [15], 3: [32]},
                           "drop-588-": {2: [], 6: [], 3: [11]}, "drop-589-": {2: [], 6: [], 3: [9]}})
         # Plan 27 plays metascript 53 or 289, which play action 52 or 288 two to five times, or once or not at all
@@ -298,6 +302,16 @@ class InstalledCrawlTests(unittest.TestCase):
                                                ["playAction2", 670, ["rand2", 1, 3]],
                                                ["playAction2", inner, ["rand2", 0, 1]]]])
         self.assertEqual([len(scripts[action]) for action in ("52", "288", "670")], [5, 3, 1])
+        # Plan 41 plays metascript 65 after a throw at the cursor: metascript 114, whose fudgers aim the eyelids, a look
+        # at the player, the vocal metascript 66 or vocal action 25 and three plays of action 2.
+        throw = metascripts(sources, (65, 114))
+        self.assertEqual(throw["65"], [
+            [["playAction2", 114, 1], ["lookAtUser0"], ["playLayeredVocalAction3", 25, ["rand2", 0, 1], 0],
+             ["playAction2", 2, 1], ["playVocalAction2", 66, 1], ["playAction2", 2, 1], ["playAction2", 2, 1]],
+            [["playAction2", 114, 1], ["lookAtUser0"], ["playVocalAction2", 66, 1], ["playAction2", 2, 1],
+             ["playVocalAction2", 66, 1], ["playAction2", 2, 1], ["playAction2", 2, 1]]])
+        self.assertEqual(throw["114"], [[["setFudgerTarget2", 16, 28], ["setFudgerTarget2", 15, 28],
+                                         ["setFudgerTarget2", 18, 36], ["setFudgerTarget2", 17, 36]]])
         # BabySprite's slot 0x7c8 is DropSprite1 and its slot 0x17c UpdateShiftSprite, which places the held sprite in
         # every update.
         self.assertEqual([struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0] for slot in (0x7c8, 0x17c)],
@@ -306,19 +320,21 @@ class InstalledCrawlTests(unittest.TestCase):
     def test_the_nursery_holds_the_spins_and_marks_the_frames_the_queue_reads_for_the_alignment(self):
         groups = frames_of(self.prepared_view())
         scripts = json.loads(groups["baby-scripts"].get("data-scripts"))
-        # The play with a held toy: the drop's actions and groups, plan 27's metascripts and the actions they play. A
-        # baby in the held toy's states is lifted as one in state 3, with the frames of action 17.
+        # The play with a held toy: the drop's actions and groups, plan 27's metascripts and the actions they play, and
+        # the throw's action and metascript. A baby in the held toy's states is lifted as one in state 3, with the
+        # frames of action 17.
         self.assertEqual(scripts["hold"], {"drop": {"actions": [69, 37, 263, 588, 589],
                                                     "groups": {"69": "drop-69-", "37": "drop-37-", "263": "drop-263-",
                                                                "588": "drop-588-", "589": "drop-589-"}}})
-        self.assertLessEqual({"53", "289", "52", "288", "670"}, set(scripts["actions"]))
-        self.assertEqual([scripts["frames"][action] for action in ("36", "56", "58", "262", "591", "602")],
-                         ["hold-36-", "hold-56-", "hold-58-", "hold-262-", "hold-591-", "hold-602-"])
+        self.assertLessEqual({"53", "289", "52", "288", "670", "65", "114", "66"}, set(scripts["actions"]))
+        self.assertEqual([scripts["frames"][action] for action in ("36", "56", "58", "262", "591", "602", "392")],
+                         ["hold-36-", "hold-56-", "hold-58-", "hold-262-", "hold-591-", "hold-602-", "hold-392-"])
         self.assertEqual({groups[prefix + "0"].get("data-pickup-sequence")
                           for prefix in ("hold-7-9-", "hold-36-", "hold-602-", "drop-69-", "drop-588-")},
                          {groups["landing-0"].get("data-pickup-sequence")})
-        self.assertEqual([groups[name].get("data-cue-mask") for name in ("hold-602-10", "drop-69-12", "drop-69-32")],
-                         ["8", "64", "8"])
+        self.assertEqual([groups[name].get("data-cue-mask")
+                          for name in ("hold-602-10", "hold-392-10", "drop-69-12", "drop-69-32")],
+                         ["8", "8", "64", "8"])
         # The balls whose points the frames carry: the walk's belly, the spins' pivots and the pick-up's two balls.
         self.assertEqual(scripts["pivotBalls"], [4, 71, 72, 119, 120])
         self.assertEqual(scripts["pickUp"], {"groups": {"247": "pick-247-", "250": "pick-250-", "253": "pick-253-",
@@ -388,7 +404,7 @@ class InstalledCrawlTests(unittest.TestCase):
         prepared, form, numbers = self.live_view()
         # The page works out the glue ball, the paws, the spins' pivot balls, the belly the walk aims from and the two
         # balls of the pick-up. It carries each frame's records packed, 9 bytes for each of the 120 base balls.
-        self.assertEqual(len(form["frames"]), 2194)
+        self.assertEqual(len(form["frames"]), 2218)
         self.assertEqual({len(frame["frame"]) for frame in form["frames"].values()}, {12 * 120})
         self.assertEqual(form["ballPoints"], {"data-landing-ball": 70, "data-grab-center": 81, "data-head-ball": 63,
                                               "data-hand-ball": 91, "data-glue-ball": 10,
@@ -464,7 +480,7 @@ class InstalledCrawlTests(unittest.TestCase):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in reaction}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (3196, 2918))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (3220, 2942))
         self.compare_reaction(house, colors, {**options, "live": False}, reaction)
 
     def compare_reaction(self, house, colors, options, reaction):

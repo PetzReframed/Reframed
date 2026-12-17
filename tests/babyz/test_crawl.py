@@ -327,9 +327,9 @@ class PlayGroupTests(unittest.TestCase):
 def hold_master():
     """A master script with the pick-up (pick_master) and the play with a held toy as the original's holds it: the
     transition from each end state of the pick-up to state 7 and those between the states of the held toy's actions,
-    one frame each, the six actions the metascripts play, each showing two frames, action 602 with cue 3 between them,
-    and the five drops, which show a frame, cue 2, a frame, cue 6, a frame, cue 3 and their last frame. Transition
-    59 to 7 aims two fudgers first, and action 56 plays a layered action."""
+    one frame each, the six actions the metascripts play and the throw's action 392, each showing two frames, actions
+    602 and 392 with cue 3 between them, and the five drops, which show a frame, cue 2, a frame, cue 6, a frame, cue 3
+    and their last frame. Transition 59 to 7 aims two fudgers first, and actions 56 and 392 play a layered action."""
     master = pick_master()
     index, frame = len(master.scripts), 9000
 
@@ -344,8 +344,8 @@ def hold_master():
         add(700 + number, start, end, 1, *aims, ("frame", (frame + number,)))
     for action_id, (start, end) in HOLD_STATES.items():
         first = action_id * 10
-        layer = (("playLayeredAction3", (109, 1, 0)),) if action_id == 56 else ()
-        cue = (("cueCode1", (3,)),) if action_id == 602 else ()
+        layer = (("playLayeredAction3", (109, 1, 0)),) if action_id in (56, 392) else ()
+        cue = (("cueCode1", (3,)),) if action_id in (602, 392) else ()
         add(action_id, start, end, 0, ("frame", (first,)), *layer, *cue, ("frame", (first + 1,)))
     for action_id, (start, end) in DROP_STATES.items():
         first = action_id * 10
@@ -372,9 +372,9 @@ class HoldGroupTests(unittest.TestCase):
         # BabyStateDropSprite draws from the five drops in this order.
         self.assertEqual(drop, {"actions": [69, 37, 263, 588, 589],
                                 "groups": {str(action_id): prefix for action_id, prefix in DROP_ACTIONS.items()}})
-        # Cue 3 sets its bit on the last frame of action 602, and cues 2, 6 and 3 theirs on a drop's frames.
+        # Cue 3 sets its bit on the last frame of actions 602 and 392, and cues 2, 6 and 3 theirs on a drop's frames.
         masks = {prefix: [mask for _, mask, *_ in frames] for prefix, *_, frames in groups}
-        self.assertEqual(masks["hold-602-"], [0, 1 << 3])
+        self.assertEqual([masks["hold-602-"], masks["hold-392-"]], [[0, 1 << 3]] * 2)
         self.assertEqual(masks["hold-56-"], [0, 0])
         self.assertEqual([masks[prefix] for prefix in DROP_ACTIONS.values()], [[0, 1 << 2, 1 << 6, 1 << 3]] * 5)
 
@@ -391,8 +391,9 @@ class HoldGroupTests(unittest.TestCase):
         master = hold_master()
         master.actions[36] = Action(36, 4, 4, (0, 0, 0), master.actions[36].scripts)
         self.assertEqual(hold_groups([("BABY", master)], master, pick_scripts), ([], {}, {}))
-        # Action 602 or a drop lacks cue 3, or an action holds a command the page does not play.
-        for action_id, ops in ((602, (("sequence2", (1, 2)),)), (588, (("sequence2", (1, 2)),)),
+        # Action 602, the throw's action 392 or a drop lacks cue 3, or an action holds a command the page does not play.
+        for action_id, ops in ((602, (("sequence2", (1, 2)),)), (392, (("sequence2", (1, 2)),)),
+                               (588, (("sequence2", (1, 2)),)),
                                (262, (("frame", (1,)), ("lookForward0", ()), ("frame", (2,))))):
             master = hold_master()
             offset = master.actions[action_id].scripts[0]
