@@ -11,6 +11,7 @@ from pathlib import Path
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
 from tools.babyz.clothing import WHITE_DIAPER, read_garments, saved_clothes
@@ -21,7 +22,7 @@ from tools.babyz.mirror import mirror_view
 from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, held_audio, image_source, matching_saved_appearance,
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
-from tools.babyz.page_modules import ROOM_MODULES
+from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
@@ -47,6 +48,8 @@ CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or do
 # The Bubble Machine blows bubbles wherever it is, and a bubble pops under the pointer
 # (babyz/toys.md#the-bubble-machine).
 BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
+# Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
+BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly comes to the window and flutters outside it."
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
@@ -183,6 +186,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if mirror:
         mirror_layer, mirror_script = mirror_view(mirror["draws"][0][1][0], width, height)
         record_scripts += mirror_script
+    # The butterflies fly outside the window, behind the room's props (babyz/toys.md#the-flowers-and-the-butterflies).
+    butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
+    record_scripts += butterfly_script
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
@@ -195,6 +201,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # drawn above the toys, as in the Nursery.
     content = "\n".join([
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
+        *([butterfly_layer] if butterfly_layer else []),
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
         *([genie_layer] if genie_layer else []),
         *([closets] if closets else []),
@@ -264,6 +271,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     clock = "Cuckoo Clock" in {*dict(carried), *models}
     if clock:
         instructions += CLOCK_INSTRUCTIONS + (WALL_INSTRUCTIONS if room in WALLS else NO_WALL_INSTRUCTIONS)
+    if butterfly_layer:
+        instructions += BUTTERFLY_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:
@@ -300,7 +309,8 @@ document.addEventListener("babyz-held-cue-24", event => playFoley(heldSounds, ev
 document.addEventListener("babyz-held-scuffle", event => playFoley(heldSounds.scuffle ?? {{}}, event.detail));
 {toy_lines}
 </script>{record_scripts}"""
-    page = room_page(f"Babyz {room}", width, main, tail, ROOM_MODULES)
+    page = room_page(f"Babyz {room}", width, main, tail,
+                     (*ROOM_MODULES, BUTTERFLY_MODULE) if butterfly_layer else ROOM_MODULES)
     if hosted:
         write_hosted_nursery(page, output)
     else:

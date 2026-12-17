@@ -177,6 +177,8 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A new emotion erases the one before it](bugs/original/a-new-emotion-erases-the-one-before-it.md) | A baby that cries or laughs for a moment does not go back to what it felt before, because the loop that should move the older emotions down the list never runs. |
 | [A baby that grabbed a toy is never tickled again](bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md) | The reach's grab, a bite from the hand and the help to stand set a byte that stops the tickle from starting, and only making the baby clears it. The pages keep this. |
 | [The crawl meets fewer toys after a pillow or the Floor Piano](bugs/original/the-crawl-meets-fewer-toys-after-a-pillow-or-the-floor-piano.md) | The collisions cut the box of the paws to its lowest 25 rows for a pillow or the Floor Piano and keep the cut for every toy after it in the same update. The pages keep this. |
+| [A butterfly at a shut window never leaves](bugs/original/a-butterfly-at-a-shut-window-never-leaves.md) | A butterfly that comes to a shut window never rests on its sill, and only a resting butterfly leaves, so it flutters outside the window for good, though its update ends its life there one time in ten. The pages keep this. |
+| [The Flowers never call butterflies of their own](bugs/original/the-flowers-never-call-butterflies-of-their-own.md) | The bowl's update calls butterflies out of doors only below level 2, and its constructor sets level 2, which nothing lowers for the Flowers. |
 
 ### Port
 

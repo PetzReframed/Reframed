@@ -1,5 +1,6 @@
 """The prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom from authored resources (babyz/rooms.md)."""
 
+import json
 from pathlib import Path
 import re
 import struct
@@ -218,6 +219,58 @@ class RoomSceneTests(unittest.TestCase):
         self.assertIsNotNone(backdrop)
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
         self.assertNotIn("data:image/png", hosted)
+
+    def test_attic_page_flies_the_flowers_butterflies_behind_its_props(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
+        self.room("Attic", {"ATTIC_WINDOW": (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))},
+                  {("BMP", "ATTIC"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "ATTIC"): surface})
+        self.room("Back Yard", {"BACKYARD_DINO": (("Dino", (2, 2, 6, 6), 9),)},
+                  {("BMP", "BACKYARD"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "BACKYARD"): surface})
+
+        def page(room, name):
+            with patch("tools.babyz.room_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+                write_room_page(self.root, room, self.root / name)
+            return (self.root / name).read_text(encoding="utf-8")
+
+        sentence = "Once in a while a butterfly comes to the window and flutters outside it."
+        # Without Flowers.toy no butterfly comes.
+        bare = page("Attic", "attic-bare.html")
+        for text in ('class="butterflies"', "babyz/butterflies.mjs", sentence):
+            self.assertNotIn(text, bare)
+        # Each kind's filmstrip: a resting group, which a shut window never shows, then FlyA's two frames and FlyB's
+        # one, each frame in its own color.
+        films = {}
+        for kind, color in (("BFLY_O1", 40), ("BFLY_Y1", 50)):
+            films.update(filmstrip(kind, (("RestingA", (0, 0, 3, 5), color, 6), ("FlyA", (1, 2, 5, 6), color + 1, 2),
+                                          ("", (0, 2, 6, 6), color + 2, 4), ("FlyB", (0, 1, 8, 4), color + 3, 6))))
+        (self.toys / "Flowers.toy").write_bytes(resource_pe(films)[0])
+        html = page("Attic", "attic.html")
+        # The layer lies between the room's picture and its props, as wide as the room, and names the window's
+        # rectangle and the points on its sill.
+        layer = html.index('<svg class="butterflies" viewBox="0 0 16 8" aria-hidden="true"><g id="attic-butterflies" '
+                           'data-butterfly-layer="" data-room="Attic" data-window="395,18,631,180" '
+                           'data-sill="465,176 512,176 565,176">')
+        self.assertLess(html.index('<img class="backdrop"'), layer)
+        self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
+        models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
+        self.assertEqual([variety for variety, _ in models], ["0", "1"])
+        frame = re.compile(r'<image data-butterfly-frame="(\w+)" display="none" x="(\d+)" y="(\d+)" width="(\d+)" '
+                           r'height="(\d+)" href="([^"]+)"/>')
+        kinds = [frame.findall(images) for _, images in models]
+        for images in kinds:
+            # FlyA's frames, then FlyB's, each hidden at its own rectangle.
+            self.assertEqual([image[:5] for image in images],
+                             [("FlyA", "1", "2", "4", "4"), ("FlyA", "0", "2", "6", "4"), ("FlyB", "0", "1", "8", "3")])
+        # Each kind draws its own pictures.
+        self.assertTrue({image[5] for image in kinds[0]}.isdisjoint(image[5] for image in kinds[1]))
+        self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+        imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html)[1])["imports"]
+        self.assertLessEqual({"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"}, set(imports))
+        self.assertIn(sentence, html)
+        # The pages carry the butterflies only to the Attic's window.
+        back_yard = page("Back Yard", "back-yard.html")
+        self.assertNotIn('class="butterflies"', back_yard)
+        self.assertNotIn("babyz/butterflies.mjs", back_yard)
 
 
 if __name__ == "__main__":

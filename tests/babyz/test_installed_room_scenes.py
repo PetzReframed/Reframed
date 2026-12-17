@@ -1,5 +1,5 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
-(babyz/rooms.md)."""
+(babyz/rooms.md), and the butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies)."""
 
 from hashlib import sha256
 import json
@@ -15,8 +15,11 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
-from tools.babyz.nursery_preview import RESTING_3D_TOYS
-from tools.babyz.room_browser import write_room_page
+from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
+from tools.babyz.kitchen_fridge import frames_of
+from tools.babyz.nursery_browser import filmstrip_group
+from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
+from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
 from tools.babyz.room_inventory import saved_keys
 from tools.babyz.room_preview import MIRROR_STRIP, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module, write_preview
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
@@ -26,6 +29,7 @@ EXE = "Babyz.exe"
 ATTIC, BACK_YARD, CLOSET, FAMILY, PLAYROOM = (f"Resource/Area/{room}.env" for room in
                                               ("Attic", "Back Yard", "Clothes Closet", "Family Room", "Playroom"))
 TUB, PLAYER = "Resource/Toyz/BathTub.toy", "Resource/Toyz/Record Player.toy"
+FLOWERS = "Resource/Toyz/Flowers.toy"
 TOYS = {
     "BathTub": "6b1db303f9fe1a7715cea8f806d886155f597e74d704ea7efe6ac02d602dc9ac",
     "Beach Ball": "f0e1c07cf45dd89a268bb37c228c9e9ad048d29b0d3c9ad45b8fbc40db01c8b3",
@@ -37,6 +41,7 @@ TOYS = {
     "Drum": "40b3745f5b9736d185e7019ff67e8b9e717d9b4497bd45fb5e458d6b87eb9110",
     "Firetruck": "767a5c4fd809676d9f997545c6a1e311f8570c13d5615691a97d85fc66cdbdf7",
     "Floor Piano": "c70d4676094f765c11c5d408ec440886fd84aebcce2885816693b5fb45be24f4",
+    "Flowers": "1184c6b49abf4ca4f50eee59e27c51d4bb93230d9903eaafde7575d0fca159f5",
     "Plane": "ab1abab3427d2e3661c707af2a75d5cd45af1e6af758b43f863dd3ba0b36fdf8",
     "Rag": "2bd1af3e12d812ac3b0f30107035a548a088c95b1ec87ff2a08f4712c4f6e2f2",
     "Rattle": "211885fa454e8c55435f17bb6967e94bf1ff2087071074b7e1d32f9069f26291",
@@ -262,6 +267,156 @@ LAYERS = {
 # Where the baby enters, x 487 to 537: each room's horizon there.
 ENTRY_FLOORS = {"Attic": {408, 416, 424}, "Back Yard": {304}, "Clothes Closet": {360}, "Family Room": {368},
                 "Playroom": {336, 344}}
+# The butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies). Flowers.toy, by virtual
+# address at its image base 0x10000000.
+FLOWERS_CODE = (
+    # GetSprite builds the bowl, Sprite_Bowl_F1, for sprite 0 and a butterfly, Sprite_BFly_X1, for sprite 1: its jump
+    # table and the two constructors' calls.
+    (0x1000330c, "6e3200108d320010"), (0x10003280, "6a018bc8e867f9ffff"), (0x1000329f, "6a018bc8e878deffff"),
+    # The butterfly's constructor sets its main vtable, 0x10005684, and its Host part's, 0x1000564c at 0x3b50.
+    (0x100011b6, "c70684560010c786503b00004c560010"),
+    # It draws its kind, (rand() >> 2) % 2 at 0x4540, the updates it lives, 1680 + % 840 at 0x4544, and the updates
+    # it waits, 210 + % 210 at 0x4548.
+    (0x1000120e, "ffd5c1f802250100008079054883c8fe40898640450000ffd5c1f80299b948030000f7f981c290060000899644450000ffd5"
+                 "c1f80299b9d20000005df7f903d1899648450000"),
+    # InitToyResources loads BFly_Y1.flm for kind 1 and BFly_O1.flm for kind 0, then pushes FlyA or FlyB by
+    # (rand() >> 2) % 2 from the table at 0x1000b124.
+    (0x10001446, "6808b60010eb0568e0b50010ff1584540010"),
+    (0x10001464, "ff1578550010c1f802250100008079054883c8fe408b3c8524b100108bb6b44400008b1d80540010578bceffd36685c07c10"
+                 "6a00578bceffd3508bceff157c540010"),
+    # A new butterfly's InitToyExtraCode gives it the toy type 5, adjective 2, which DownloadArea::RunUpdate counts.
+    (0x10001544, "8b066a056a028bceff903c020000"),
+    # ChooseWindow: the window is (rand() >> 2) % the room's windows, at 0x4528, and the point % that window's points,
+    # at 0x452c, or the window is -1 in a room without one.
+    (0x10002960, "a1c45400105356578bf98b48108bb13c02000085f67e428b1d78550010ffd3c1f80299f7fe899728450000a1c45400108d"
+                 "14528b4810c1e2048b81380200008b74101885f67e12ffd3c1f80299f7fe89972c4500005f5e5bc3c78728450000ffffffff"
+                 "5f5e5bc3"),
+    # InitToyExtraCode gives a butterfly at a window the depth -55,000.
+    (0x10001809, "c786f84300002829ffff"),
+    # RunUpdate (this is the Host part, 0x3b50 into the sprite): while the wait at 0x4548 is above 0 it takes 1 from
+    # it, and otherwise goes to 0x100024a2.
+    (0x1000224c, "8b86f809000085c00f8e48020000488986f8090000"),
+    # A butterfly rests only near its point at a window whose record, 0x30 bytes in the Area's vector at 0x238, has
+    # byte 0x10 set: at a shut window it never rests.
+    (0x100022d1, "8b86d809000085c07c228b0dc45400108d1440c1e2048b4910c6442413018b81380200008a4c021084c97405c644241300"
+                 "8a44241284c00f84d70000008a44241384c00f85cb000000"),
+    # After Flutter (slot +0x3f4) its pull at 0x4560 grows by 0.1 while it is below 4.0, and it moves by the pull
+    # along the angle to its point, the float 0.0 when it is there.
+    (0x100023f9, "dd86100a0000dc1d005b0010dfe0f6c4017412dd86100a0000dc05305b0010dd9e100a0000"),
+    (0x1000243c, "d905f85a0010"),
+    # Near its point at a shut window, percentChance(10) ends its life.
+    (0x10002475, "8a44241284c074788a44241384c074708b45006a0a8bcdff909403000084c0745fc786f409000000000000"),
+    # Its wait spent, it waits 70 + (rand() >> 2) % 70 updates and loses its pull.
+    (0x100024a2, "ff1578550010c1f80299b946000000f7f98d86fc09000003d18996f8090000"),
+    (0x100024e9, "8996100a00008996140a0000"),
+    # The bowl's constructor sets the level at 0x4530 to 2 and byte 0x4534, and the bowl's own RunUpdate leaves out
+    # its butterfly branch at level 2 or more. The branch waits 420 + (rand() >> 2) % 840 updates, goes on only
+    # where the room's slot +0x40 answers 0, out of doors, and calls a butterfly while fewer than five sprites of
+    # toy type 5 are in the room.
+    (0x10002c97, "c7862845000064000000c7863045000002000000c7862c45000062000000c6863445000001"),
+    (0x10002ef1, "83bee0090000020f8d30020000"),
+    (0x10002f14, "8b2d78550010ffd5c1f80299b948030000f7f981c2a40100008996080a0000"),
+    (0x10002f33, "8b15c45400108b4a108b01ff504084c00f85e5010000"),
+    (0x10002f88, "6a05894c2420566a02"), (0x10002fc1, "83f8050f9cc3"),
+    # The bowl's InitToyExtraCode gives a new bowl the toy type 8, adjective 2.
+    (0x10002d9f, "8b0653576a086a02ff903c020000"),
+)
+# The module's routines that babyz/toys.md describes in full, each by its first address, its length and its
+# SHA-256: InitToyResources, the window part of InitToyExtraCode, RunUpdate, Flutter, TakeOff and GetSprite.
+FLOWERS_ROUTINES = (
+    (0x100013d0, 232, "e72dda531575df997d9f8af7b694e87f435456a7956e38c4cc071811bb50d658"),
+    (0x10001779, 308, "02925da8c9c0edaa7fba1167d563b10bb760cd576649b8842a95eae84a90c14a"),
+    (0x100019b0, 3375, "0e180f7cc9e0664b820a100b15be9e5cf5682af90057aaa206741bc8efb45938"),
+    (0x100026e0, 384, "32b5c01e405c2444df9613db8fa51be592d33ad6d3f241c709be4f01db513e85"),
+    (0x10002860, 208, "69e0c60be17c53707aaef1c8844fa84511c77107615d8ff2bad7e87a96689c14"),
+    (0x10003250, 188, "e981238ea87fb340c6b43b34d1aeabaeab5e6bd84f70a096344be6f64c95f743"),
+)
+# The module's doubles: the pull's limit and step, the distance that is near, the speeds' limits and the steps of the
+# wind and of a butterfly's own walk.
+FLOWERS_DOUBLES = {0x10005b00: 4.0, 0x10005b08: 15.0, 0x10005b18: 0.5, 0x10005b20: 3.0, 0x10005b28: -0.1,
+                   0x10005b30: 0.1, 0x10005b38: -0.2, 0x10005b40: 0.2}
+# The texts the module pushes, and its tables of group names: the resting, the flying and the bowl's away groups.
+FLOWERS_TEXT = {0x1000b5e0: r"\Art\Sprites\Toyz\Bowl_F1\BFly_O1.flm",
+                0x1000b608: r"\Art\Sprites\Toyz\Bowl_F1\BFly_Y1.flm"}
+FLOWERS_TABLES = {0x1000b11c: ("RestingA", "RestingB"), 0x1000b124: ("FlyA", "FlyB"), 0x1000b12c: ("AwayB", "AwayB")}
+# The butterfly's vtables: the main one's slots and the Host part's update.
+FLOWERS_VTABLES = {0x10005684: {0x3e4: 0x100013d0, 0x3e8: 0x100014e0, 0x3f4: 0x100026e0, 0x3f8: 0x10002860,
+                                0x3fc: 0x10002960, 0x400: 0x100029d0},
+                   0x1000564c: {0x8: 0x100019b0}}
+# Babyz.exe, by virtual address at its image base 0x400000.
+BUTTERFLY_EXE_CODE = (
+    # DownloadArea::RunUpdate looks on every 14th update of the game, once the update its last look chose, at 0xa4c,
+    # has passed, and chooses the next 14 * rand2(30, 200) updates later.
+    (0x689ce3, "a158487c008b807c06000099b90e000000f7f985d20f85a1030000"),
+    (0x689d04, "a158487c008b8a4c0a00003b887c0600000f8d8403000068c80000006a1ee83ef4e6ff83c4086bc00e8b1558487c008b8a7c06"
+               "000003c88b956cffffff898a4c0a0000"),
+    # It goes on out of doors, where slot +0x40 answers 0, or in a room with a window, a count at 0x23c above 0.
+    (0x689d55, "ff524025ff00000085c074218b856cffffff8b883c020000894db0837db0007f0cc78568ffffff00000000eb0ac78568ffffff"
+               "010000008a9568ffffff8855ec8b45ec25ff00000085c00f84fa020000"),
+    # An indoor room sends for no butterfly while the shell's right edge, 0x5c8 of the shell's globals, is at most
+    # 950.
+    (0x689da5, "8b0d58487c0081b9c8050000b60300007f1e8b956cffffff8b028b8d6cffffffff504025ff00000085c00f85ca020000"),
+    # Then five times in a hundred, while the room's sprites of toy type 5 are fewer than rand2(2, 3), it loads sprite
+    # 1 of \Resource\Toyz\Flowers.toy through XDownload::DLLNew and starts it in the room (InitToy(1, 0) and
+    # MoveAlpoToHere(-1)).
+    (0x689dd5, "ff152c846c00c1f80299b964000000f7f933c083fa050f9cc025ff00000085c00f84a4020000"),
+    (0x689eca, "6a056a006a028d4db4"), (0x689f05, "6a036a02e857f2e6ff83c40833c93bf00f9cc1"),
+    (0x68a04c, "6a006898b877006820b877006a006a0168c0e87a006a02e83a5de1ff"),
+    (0x68a07d, "6a006a018b55f08b028b4df0ff90c80300006aff8b4df051b910747c00e8d499f6ff"),
+    # DownloadArea::RealInitArea puts the next look 840 updates after the player's entry.
+    (0x68930a, "a158487c008b887c06000081c1480300008b95acfdffff898a4c0a0000"),
+    # rand2(a, b) is a + (rand() >> 2) % (b - a + 1), or a when b - a is not above 0.
+    (0x4f9165, "558bec83ec08568b450c2b450885c07f088b4d08894df8eb1b8b750c2b750883c601ff152c846c00c1f80299f7fe03550889"
+               "55f88b55f88955fc8b45fc5e8be55dc3"),
+    # PickFrom2(a, b) is b when (rand() >> 2) % 2 is 1, and a otherwise.
+    (0x4f8f5f, "558bec51ff152c846c00c1f802250100008079054883c8fe408945fc837dfc007408837dfc017407eb0a8b4508eb088b450c"
+               "eb038b45088be55dc3"),
+    # XSprite's constructor leaves the draw rectangle at 0x140 empty.
+    (0x4f37c6, "8b45c005400100008945d48b4dd4c701000000008b55d4c74204000000008b45d4c74008000000008b4dd4c7410c00000000"),
+    # Sprite_Bowl::AddInHostExtraCode sets a bowl's size to 100 and its level to 0 only while byte 0x4534 is clear.
+    (0x696905, "8b45f833c98a883445000085c9751a8b55f8c7822c450000640000008b45f8c7803045000000000000"),
+    # Sprite_Bowl's own constructor sets the level to 0, before the Flowers' constructor sets 2.
+    (0x6963d2, "8b45e8c7803045000000000000"),
+    # Host::save_contained_sprites keeps a toy's type, adjective 2, and Host::load_contained_sprites writes offset
+    # 0x4530 of a toy it loads only for the toy type 33.
+    (0x5e5995, "6a028b45e48b8da0feffff8b1481899504f8ffff8b8504f8ffff8b108b8d04f8ffffff923802000089857cfeffff8b857cfe"
+               "ffff898500f8ffff83bd00f8ffff217405e983000000c7857cfeffff21000000"),
+    (0x5e4f1d, "8b45cc8b88bc020000898d48feffff83bd48feffff1d0f84a001000083bd48feffff217405"),
+    (0x5e50ad, "8b55d08b45d8898230450000"),
+    # A press on a two-state prop whose index at 0x4508 names one of the room's windows writes its new state into
+    # byte 0x10 of that window's record.
+    (0x659089, "83b9b8090000007c488b1520747c008955d88b45d88b883c020000894df88b55d08b82b80900003b45f87d258b0d20747c00"
+               "894dd48b55d08b82b80900006bc0308b4dd48b91380200008a4dfc884c0210"),
+)
+# The routines of Babyz.exe that babyz/toys.md describes in full: DownloadArea::RunUpdate and RealInitArea,
+# AlpoSprite::UpdateFilmstripAndRect and SetDrawPoint, Filmstrip::Update and MoveFrameRect, and
+# AlpoSprite::SmoothPolarOffset.
+BUTTERFLY_EXE_ROUTINES = (
+    (0x689cb3, 1019, "ad4ed965e2c4be0a4e4c06152dd06d35c3689b27e3967c71d766a8f36f2e6245"),
+    (0x688fa0, 929, "ffaf95e269e76656f69d89055504267eb02d7859a0aca61c99fa3b73fe908cc5"),
+    (0x641db8, 318, "4e758043b7ec8c34c606c992087576df7dcd4e2150b39ab900c3770228623a8f"),
+    (0x641f9e, 418, "d2263d69e2ce49c5323557d25d181fcead18e0e4443640b0c2742bad89de3cd3"),
+    (0x4ab497, 1004, "4225d8e98df3452e41c4b99db7612478c87ea32a0607bfc6d615847408573a03"),
+    (0x4ab9be, 213, "abe77afa43d7eadee5abd461af846d57964eda6400224ca0e71664223859995f"),
+    (0x648fd4, 590, "cf07317ea6093e56eee65716de4715e438a6ac22745ad439d50e707271203709"),
+)
+# The Attic's module, by virtual address at its image base 0x10000000.
+ATTIC_WINDOW_CODE = (
+    # InitTempAlpo builds the window's record: its first rectangle, 395 to 631 by 18 to 180, the window shut (byte
+    # 0x10 clear), a second rectangle, 432 to 584 by 18 to 180, and the points of its sill, x 465, 512 and 565 at
+    # y 176. It appends the record to the Area's vector at 0x238 and gives the window sprite its index at 0x4508.
+    (0x10001737, "b912000000b8b4000000894c2414894c24348b4c2428c78424dc0000000100000041c644242000518d4c2428c74424148b"
+                 "010000c744241c7702000089442420c7442434b0010000c744243c4802000089442440bfd1010000bbb0000000"),
+    (0x100017c5, "bf00020000"), (0x100017fa, "bf35020000"), (0x10001888, "884710"), (0x100018aa, "898108450000"),
+)
+ATTIC_WINDOW_RECORD = (0x10001737, 377, "59e6a2bc62c78307eabf8da029d60fa971bb0819cb639c118ce175169daa3914")
+# Each kind's filmstrip: the first frame and the count of each group, and the rectangles of its first RestingA, FlyA
+# and FlyB frames.
+BUTTERFLY_FILM_GROUPS = {"RestingA": (0, 20), "RestingB": (20, 20), "FlyA": (40, 20), "FlyB": (60, 20)}
+BUTTERFLY_FILM_RECTS = {
+    "BFLY_O1": {"RestingA": (121, 64, 139, 97), "FlyA": (110, 71, 149, 99), "FlyB": (102, 80, 159, 94)},
+    "BFLY_Y1": {"RestingA": (120, 60, 140, 97), "FlyA": (108, 68, 152, 100), "FlyB": (99, 78, 164, 95)},
+}
 
 
 def text_at(pe: pefile.PE, address: int) -> str:
@@ -430,6 +585,130 @@ class InstalledRoomSceneTests(unittest.TestCase):
                         self.assertEqual(html.count(listeners[0]), 1)
         # The rooms with carried toys or models hold the reach, and with it the poop.
         self.assertTrue(poop)
+
+    def test_butterfly_code_of_the_flowers_module(self):
+        flowers = self.module(FLOWERS)
+        base = flowers.OPTIONAL_HEADER.ImageBase
+        for address, expected in FLOWERS_CODE:
+            self.assertEqual(flowers.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, size, digest in FLOWERS_ROUTINES:
+            self.assertEqual(sha256(flowers.get_data(address - base, size)).hexdigest(), digest, hex(address))
+        for address, value in FLOWERS_DOUBLES.items():
+            self.assertEqual(struct.unpack("<d", flowers.get_data(address - base, 8)), (value,), hex(address))
+        # The wind starts still: its speed, angle and update are zero.
+        self.assertEqual(flowers.get_data(0x1000b738 - base, 24), bytes(24))
+        self.assertEqual({address: text_at(flowers, address) for address in FLOWERS_TEXT}, FLOWERS_TEXT)
+        for address, names in FLOWERS_TABLES.items():
+            pointers = struct.unpack("<2I", flowers.get_data(address - base, 8))
+            self.assertEqual(tuple(text_at(flowers, pointer) for pointer in pointers), names, hex(address))
+        # The depth a butterfly at a window takes, below the props' -50,000.
+        self.assertEqual(struct.unpack("<i", flowers.get_data(0x1000180f - base, 4)), (-55000,))
+        for vtable, slots in FLOWERS_VTABLES.items():
+            for offset, target in slots.items():
+                self.assertEqual(struct.unpack("<I", flowers.get_data(vtable - base + offset, 4)), (target,),
+                                 f"{vtable:#x}+{offset:#x}")
+        # The calls the butterfly makes through Babyz.exe's imports.
+        imports = self.imports(FLOWERS)
+        for address, name in ((0x10005484, "?LoadFilmstrip@Filmstrip@@QAEXPBD@Z"),
+                              (0x10005480, "?GetCommentIndex@Filmstrip@@QBEFPBD@Z"),
+                              (0x1000547c, "?PushGroup@Filmstrip@@QAEXF_N@Z"), (0x10005578, "rand"),
+                              (0x100054c4, "?g_Oberon@@3VOberon@@A")):
+            self.assertEqual(imports[address], name)
+
+    def test_butterfly_code_of_babyz_exe(self):
+        exe = self.module(EXE)
+        base = exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in BUTTERFLY_EXE_CODE:
+            self.assertEqual(exe.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, size, digest in BUTTERFLY_EXE_ROUTINES:
+            self.assertEqual(sha256(exe.get_data(address - base, size)).hexdigest(), digest, hex(address))
+        # The module DLLNew loads, the update between looks, the shell's width and the entry's delay.
+        self.assertEqual(text_at(exe, 0x7ae8c0), r"\Resource\Toyz\Flowers.toy")
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689cf0 - base, 4)), (14,))
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689db1 - base, 4)), (950,))
+        self.assertEqual(struct.unpack("<i", exe.get_data(0x689317 - base, 4)), (840,))
+
+    def test_attic_window_and_update(self):
+        attic = self.module(ATTIC)
+        base = attic.OPTIONAL_HEADER.ImageBase
+        for address, expected in ATTIC_WINDOW_CODE:
+            self.assertEqual(attic.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        address, size, digest = ATTIC_WINDOW_RECORD
+        self.assertEqual(sha256(attic.get_data(address - base, size)).hexdigest(), digest)
+        # The record's numbers are the immediates of its instructions: top and bottom, the open byte, left and right,
+        # the second rectangle's left and right, and the sill's points.
+        code = attic.get_data(0x10001737 - base, 94)
+        values = [struct.unpack_from("<i", code, offset)[0] for offset in (1, 6, 48, 56, 68, 76, 85, 90)]
+        self.assertEqual(values, [18, 180, 395, 631, 432, 584, 465, 176])
+        self.assertEqual(code[34:39], bytes.fromhex("c644242000"))
+        points = [struct.unpack_from("<i", attic.get_data(address - base, 5), 1)[0]
+                  for address in (0x100017c5, 0x100017fa)]
+        (left, top, right, bottom), sill = BUTTERFLY_WINDOWS["Attic"]
+        self.assertEqual((left, top, right, bottom), (values[2], values[0], values[3], values[1]))
+        self.assertEqual(sill, tuple((x, values[7]) for x in (values[6], *points)))
+        # The Attic's RealInitArea calls DownloadArea's, and its Host vtable's update is a thunk to
+        # DownloadArea::RunUpdate.
+        imports = self.imports(ATTIC)
+        call = attic.get_data(0x10001322 - base, 6)
+        self.assertEqual(call[:2], b"\xff\x15")
+        self.assertEqual(imports[struct.unpack_from("<I", call, 2)[0]], "?RealInitArea@DownloadArea@@UAEXXZ")
+        target, = struct.unpack("<I", attic.get_data(0x100036d8 + 0x8 - base, 4))
+        thunk = attic.get_data(target - base, 6)
+        self.assertEqual(thunk[:2], b"\xff\x25")
+        self.assertEqual(imports[struct.unpack_from("<I", thunk, 2)[0]], "?RunUpdate@DownloadArea@@UAEXXZ")
+        # The shut window's frame is see-through, index 253, over x 435 to 588 and y 21 to 172 of the room, so a
+        # butterfly behind it shows through its panes.
+        frames = frames_of(PeFile(GAME / ATTIC), "ATTIC_WINDOW")
+        shut = frames[named_frame(frames, "ATTIC_WINDOW", "Window_State0")]
+        width, height = shut["width"], shut["height"]
+        clear = [(x + shut["left"], y + shut["top"]) for y in range(height) for x in range(width)
+                 if shut["pixels"][(height - 1 - y) * shut["stride"] + x] == 253]
+        self.assertEqual(len(clear), 21609)
+        self.assertEqual((min(x for x, _ in clear), max(x for x, _ in clear), min(y for _, y in clear),
+                          max(y for _, y in clear)), (435, 588, 21, 172))
+
+    def test_butterfly_filmstrips(self):
+        flowers = PeFile(GAME / FLOWERS)
+        for name in BUTTERFLY_KINDS:
+            with self.subTest(filmstrip=name):
+                frames = frames_of(flowers, name)
+                self.assertEqual(len(frames), 80)
+                self.assertEqual({group: (named_frame(frames, name, group),
+                                          len(filmstrip_group(frames, named_frame(frames, name, group))))
+                                  for group in BUTTERFLY_FILM_GROUPS}, BUTTERFLY_FILM_GROUPS)
+                for group, rect in BUTTERFLY_FILM_RECTS[name].items():
+                    frame = frames[named_frame(frames, name, group)]
+                    self.assertEqual((frame["left"], frame["top"], frame["right"], frame["bottom"]), rect, group)
+
+    def test_attic_pages_fly_the_butterflies_behind_the_props(self):
+        flowers = PeFile(GAME / FLOWERS)
+        pages = {}
+        with TemporaryDirectory() as temp:
+            for layout in ("larger", "smaller"):
+                page = Path(temp) / f"attic-{layout}.html"
+                write_room_page(GAME, "Attic", page, smaller_layout=layout == "smaller")
+                pages[layout] = page.read_text(encoding="utf-8")
+        for layout, html in pages.items():
+            with self.subTest(layout=layout):
+                self.assertEqual(html.count(' data-butterfly-layer=""'), 1)
+                layer = html.index('<svg class="butterflies" viewBox="0 0 1024 768" aria-hidden="true">'
+                                   '<g id="attic-butterflies" data-butterfly-layer="" data-room="Attic" '
+                                   'data-window="395,18,631,180" data-sill="465,176 512,176 565,176">')
+                self.assertLess(html.index('<img class="backdrop"'), layer)
+                self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
+                models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
+                self.assertEqual([variety for variety, _ in models], ["0", "1"])
+                for (_, images), name in zip(models, BUTTERFLY_KINDS):
+                    frames = frames_of(flowers, name)
+                    expected = [(group, frame["left"], frame["top"], frame["width"], frame["height"])
+                                for group in FLIGHT_GROUPS
+                                for frame in filmstrip_group(frames, named_frame(frames, name, group))]
+                    found = re.findall(r'<image data-butterfly-frame="(\w+)" display="none" x="(-?\d+)" y="(-?\d+)" '
+                                       r'width="(\d+)" height="(\d+)"', images)
+                    self.assertEqual([(group, *map(int, numbers)) for group, *numbers in found], expected, name)
+                    self.assertEqual(len(found), 40)
+                self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+                self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
 
 
 if __name__ == "__main__":
