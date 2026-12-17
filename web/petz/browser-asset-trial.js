@@ -76,18 +76,36 @@ export async function admitTrialPet(application,configuration){
  throw Error('Timed out waiting for the staged pet to enter the Playpen.');
 }
 
+export function prepareTrialPlaypen({world,heap},{actor,toy},background){
+ // This worker stays in one fixed Playpen. Keep its resize clip for every
+ // step so sprites stay inside the client instead of the 200px outer margin.
+ world.nativePlaypenResize=true;
+ const {left,top,right,bottom}=world.getShlGlobals().field2ac;
+ createNativeAlpoDrawPoint(actor,world).setDrawPoint({},Math.trunc((left+right)/2),Math.trunc((top+bottom)/2));
+ if(toy)createNativeAlpoDrawPoint(toy,world).setDrawPoint({},actor.execution.field148+44,actor.execution.field14c-5);
+ if(background){
+  // The Playpen wallpaper is a private 24-bit DIB. Fill it once so the
+  // normal redraws and captured frames use the preview's background.
+  const stage=world.global668e30,surface=stage.field4;
+  const pixels=heap.bytes(surface.field94),[red,green,blue]=background;
+  for(let y=0;y<surface.field18;y++){
+   for(let i=y*surface.field1c,end=i+surface.field14*3;i<end;i+=3){
+    pixels[i]=blue;pixels[i+1]=green;pixels[i+2]=red;
+   }
+  }
+  stage.flag10=1;
+ }
+}
+
 export async function setupAssetTrial(application,configuration){
  const admitted=await admitTrialPet(application,configuration);
  if(!admitted)return;
- const {actor,toy}=admitted,{world,heap}=application.owners;
+ const {world,heap}=application.owners;
  const shell=world.getShlGlobals();
  // The tip banner and full Case obscure the subject in the small preview.
  heap.bytes(shell,0x3f1,1)[0]=0;
  createNativeCaseSize(world).size(world.global66ab54,2);
- const offset=heap.bytes(shell,0x2bc,8),view=new DataView(offset.buffer,offset.byteOffset,8);
- const x=360-view.getInt32(0,true),y=245-view.getInt32(4,true);
- createNativeAlpoDrawPoint(actor,world).setDrawPoint({},x,y);
- if(toy)createNativeAlpoDrawPoint(toy,world).setDrawPoint({},actor.execution.field148+44,actor.execution.field14c-5);
+ prepareTrialPlaypen(application.owners,admitted,configuration.assetTrial.background);
  // Let presentation catch up with admission before the client requests a frame.
  const tick=application.snapshot().tick;
  for(let i=0;i<100;i++){

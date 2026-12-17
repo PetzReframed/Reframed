@@ -10,7 +10,7 @@ import { readLocalSavedPet } from "../../web/petz/browser-rehoming-pet-file.js";
 const role = TEST_PETS.femaleCat;
 const request = { breed: 2, sex: role.sex, age: role.age, name: ADOPTION_NAMES.adopted };
 
-function fixture(textureList = "") {
+function fixture(textureList = "", savedColors) {
   // Use the Adoption Center's 108 × 80, 24-bit portrait instead of the writer fixture's tiny indexed sample.
   const thumbnail = new Uint8Array(4 + 40 + 108 * 80 * 3), view = new DataView(thumbnail.buffer);
   view.setUint32(0, thumbnail.length - 4, true);
@@ -18,7 +18,7 @@ function fixture(textureList = "") {
   view.setInt32(8, 108, true); view.setInt32(12, 80, true);
   view.setUint16(16, 1, true); view.setUint16(18, 24, true);
   view.setUint32(24, 108 * 80 * 3, true);
-  const original = authoredCurrentSave(role, { breed: role.breed, age: role.age, thumbnail });
+  const original = authoredCurrentSave(role, { breed: role.breed, age: role.age, thumbnail, appearance: savedColors });
   const { appearance } = inspectPetAppearance(original);
   const source = replacePetLnz(original, ["adult", "juvenile"].map(stage => {
     const { offset, byteLength } = appearance[stage];
@@ -79,6 +79,46 @@ test("editing one stage keeps the source, other stage, identity, and portrait in
   assert.deepEqual(copy.subarray(edited.pictureOffset), before.subarray(original.pictureOffset));
 });
 
+test("a saved lid color masks both definitions until an eyelid edit, even with no painted balls", async () => {
+  const { call, staged } = fixture("[256 Eyelid Color]\r\n224 3\r\n", { field0: 1, field4: 105 });
+  const { assetId } = await call("pet_create", request);
+  const original = staged[assetId].bytes.slice();
+  const lids = async (id, stage) => (await call("pet_inspect", { assetId: id, stage })).eyelids;
+  const masked = { color: 224, colorGroup: 3, savedOverride: 105, effectiveColor: 105 };
+  assert.deepEqual(await lids(assetId, "adult"), masked);
+  const { assetId: single } = await call("pet_edit", { assetId, eyelids: { adult: { color: 224, colorGroup: -1 } } });
+  assert.deepEqual(await lids(single, "adult"), { color: 224, colorGroup: -1, savedOverride: null, effectiveColor: 224 });
+  assert.deepEqual(await lids(single, "juvenile"), { color: 105, colorGroup: 3, savedOverride: null, effectiveColor: 105 });
+  const { assetId: both } = await call("pet_edit", { assetId, eyelids: { adult: { color: 224 }, juvenile: { color: 159 } } });
+  assert.equal((await lids(both, "adult")).effectiveColor, 224);
+  assert.equal((await lids(both, "juvenile")).effectiveColor, 159);
+  const reread = setupAuthoredSave(staged[both].bytes);
+  try {
+    assert.equal(reread.read(false), true);
+    assert.equal(reread.info.field9c0.field4, -1);
+    assert.equal(reread.info.field9c0.field0, 1);
+  } finally { reread.retire(); }
+  const { assetId: group } = await call("pet_edit", { assetId, eyelids: { juvenile: { colorGroup: 7 } },
+    changes: [{ stage: "adult", ball: 0, field: "size", value: 12 }] });
+  assert.deepEqual(await lids(group, "juvenile"), { ...masked, colorGroup: 7 });
+  assert.deepEqual(staged[assetId].bytes, original);
+});
+
+test("eyelid editing respects suppressed colors, optional groups and palette bounds", async () => {
+  const { call, staged } = fixture("[256 Eyelid Color]\r\n159\r\n", { field0: 1, field1: 1, field4: 105 });
+  const { assetId } = await call("pet_create", request);
+  const info = await call("pet_inspect", { assetId });
+  assert.deepEqual(info.eyelids, { color: 159, colorGroup: null, savedOverride: null, effectiveColor: 159 });
+  for (const eyelids of [{}, { adult: {} }, { adult: { colorGroup: 1 } }, { adult: { color: 256 } },
+    { adult: { color: 9 } }, { juvenile: { unknown: 0 } }, { other: { color: 123 } }]) {
+    await assert.rejects(call("pet_edit", { assetId, eyelids }));
+  }
+  assert.equal(staged.length, 1);
+  const { assetId: id } = await call("pet_edit", { assetId, eyelids: { adult: { color: 224 } } });
+  assert.equal((await call("pet_inspect", { assetId: id })).eyelids.effectiveColor, 224);
+  assert.equal((await call("pet_inspect", { assetId: id, stage: "juvenile" })).eyelids.effectiveColor, 159);
+});
+
 test("invalid edits, unsupported files and checksum failures never reach staging", async () => {
   const { call, staged, calls } = fixture();
   await assert.rejects(call("pet_create", { ...request, name: "../" + role.name }));
@@ -107,6 +147,7 @@ test("preview requests the staged pet's species and animation through the game e
     requests.push(value);
     return { ready: true, refused: { code: "breed" } };
   };
+  await assert.rejects(renderPet(staged[id], { eyeClosure: 101 }), /closure/i);
   await assert.rejects(renderPet(staged[id], { width: 99999 }), /Width/);
   await assert.rejects(renderPet(staged[id], { animation: 3 }), error => error.code === "model.noResources");
   assert.deepEqual(requests, [{ breed: "breed", module: true, resources: [

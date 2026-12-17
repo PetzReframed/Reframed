@@ -1,14 +1,16 @@
 import { BROWSER_PET_EDITOR_AGES, BROWSER_PET_EDITOR_SEXES } from "../../web/petz/browser-pet-editor-options.js";
 import { readLocalSavedPet } from "../../web/petz/browser-rehoming-pet-file.js";
 import { localPetKind } from "../../web/petz/browser-local-pet-files.js";
+import { NATIVE_COLOR_GROUP_COUNT, nativeCircleColor, nativeDefinitionColor } from "../../web/petz/color-state.js";
 import { changeLnzNumbers, inspectLnzFields, overrideColorIndex } from "../../web/petz/editor/lnz-fields.js";
 import { createPreviewModels } from "../../web/petz/editor/preview-model.js";
 import { individualRenderer } from "../../web/petz/individual-model.js";
 import { nativeAdoptionNameAllows } from "../../web/petz/native-adoption-dialogs.js";
 import { nativeAnsiByte, nativeAnsiText } from "../../web/petz/native-ansi-text.js";
 import { NATIVE_ADOPTED_PET_NAME_MAX } from "../../web/petz/native-pet-save-path.js";
-import { inspectPetAppearance, inspectPetBehavior, PET_HEADER_BYTES, replacePetLnz } from "../../web/petz/pet-save.js";
+import { clearPetEyelidOverride, inspectPetAppearance, inspectPetBehavior, PET_HEADER_BYTES, replacePetLnz } from "../../web/petz/pet-save.js";
 import { readPaletteFile } from "../../web/shared/browser-palette-file.js";
+import { normalizePetzAngle } from "../../web/shared/native-arithmetic.js";
 import { ballVisibleAtFrame, projectModel } from "../../web/shared/renderer.js";
 
 const [minAge, maxAge] = BROWSER_PET_EDITOR_AGES;
@@ -25,15 +27,22 @@ const changes = {
   items: object({ stage, ball: integer(0, 65535), field: { type: "string", enum: fields }, value: integer(-128, 255) },
     ["stage", "ball", "field", "value"]),
 };
+const lidFields = {
+  ...object({ color: integer(0, 255), colorGroup: integer(-1, NATIVE_COLOR_GROUP_COUNT - 1) }), minProperties: 1,
+};
+const eyelidSchema = {
+  ...object({ adult: lidFields, juvenile: lidFields }), minProperties: 1,
+  description: "When recoloring a coat, check both stages. Both lids share one palette color per stage (0, 8, 9 and 255 are reserved). Setting color clears the shared saved override and preserves the other stage's visible color. Set colorGroup to -1 to detach from coat dyes or 0–14 to follow a group. Omitted groups stay unchanged.",
+};
 const tools = [
   { name: "pet_breeds", description: "List enabled Petz breeds and their creation indices in the running game.", inputSchema: object({}) },
   { name: "pet_create", description: "Generate a new .pet from a pet_breeds index in memory. The pet stays in staging.",
     inputSchema: object({ name, breed: integer(0, 65535), sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES },
       age: integer(minAge, maxAge) }, ["name", "breed", "sex", "age"]) },
-  { name: "pet_inspect", description: "Read staged pet details and editable ball fields for one life stage (default adult).",
+  { name: "pet_inspect", description: "Read pet details, balls and eyelids for one stage (default adult). Eyelids show the definition color and colorGroup, savedOverride and effectiveColor. A saved override can hide a coat recolor. Null means absent.",
     inputSchema: object({ assetId, stage, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
-  { name: "pet_edit", description: "Stage a separate copy with a new name, appearance changes, or both. Unlisted stages stay unchanged.",
-    inputSchema: object({ assetId, name, changes }, ["assetId"]) },
+  { name: "pet_edit", description: "Stage a separate copy with a new name, ball changes or eyelids. Set eyelids explicitly when recoloring the face. Unlisted stages keep their appearance.",
+    inputSchema: object({ assetId, name, changes, eyelids: eyelidSchema }, ["assetId"]) },
 ];
 
 function bounded(value, min, max, label) {
@@ -110,18 +119,34 @@ function describe(bytes, pet, { stage = "adult", offset = 0, limit = 64 }) {
   });
   const textures = (lnz.sections.get("texture list") ?? []).map((row, index) =>
     ({ index, name: textureName(row) }));
-  return { ...summary(pet, bytes), stage, offset, total: lnz.balls.length, textures, balls };
+  const [lid, group] = lnz.sections.get("256 eyelid color")?.[0]?.tokens ?? [];
+  const color = lid ? nativeDefinitionColor(lid.value) : null, savedOverride = pet.appearance.eyelidOverride;
+  const eyelids = { color, colorGroup: group?.value ?? null, savedOverride,
+    effectiveColor: nativeCircleColor(savedOverride ?? color) };
+  return { ...summary(pet, bytes), stage, offset, total: lnz.balls.length, textures, balls, eyelids };
 }
 
-function edited(bytes, pet, changes) {
-  if (!Array.isArray(changes) || !changes.length || changes.length > 256) throw new Error("Supply 1 to 256 changes.");
+function checkLidFields(value, schema) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || !Object.keys(value).length ||
+      Object.keys(value).some(key => !Object.hasOwn(schema.properties, key))) {
+    throw new Error("Supply adult or juvenile eyelids with a color, colorGroup or both.");
+  }
+}
+
+function edited(bytes, pet, { changes, eyelids: lids }) {
+  if (changes !== undefined && (!Array.isArray(changes) || !changes.length || changes.length > 256)) {
+    throw new Error("Supply 1 to 256 changes.");
+  }
   const replacements = new Map();
-  for (const { stage, ball, field, value } of changes) {
+  function forStage(stage) {
     if (!replacements.has(stage)) {
       const before = definition(bytes, pet, stage);
       replacements.set(stage, { stage, before, lnz: inspectLnzFields(before), edits: [] });
     }
-    const { lnz, edits } = replacements.get(stage);
+    return replacements.get(stage);
+  }
+  for (const { stage, ball, field, value } of changes ?? []) {
+    const { lnz, edits } = forStage(stage);
     bounded(ball, 0, lnz.balls.length - 1, "Ball");
     if (!fields.includes(field)) throw new Error("Choose color, outline, size or texture.");
     const token = lnz.ballToken(ball, field);
@@ -134,8 +159,42 @@ function edited(bytes, pet, changes) {
       edits.push({ token, value: overrideColorIndex(token.value) === value ? token.value : value });
     } else edits.push({ token, value });
   }
-  return replacePetLnz(bytes, [...replacements.values()].map(({ stage, before, edits }) =>
+  let clearOverride = false;
+  if (lids !== undefined) {
+    checkLidFields(lids, eyelidSchema);
+    for (const value of Object.values(lids)) checkLidFields(value, lidFields);
+    const saved = pet.appearance.eyelidOverride;
+    // A single saved color masks both definitions. Keep its drawn palette index on any unedited stage.
+    clearOverride = saved !== null && stages.some(stage => lids[stage]?.color !== undefined);
+    for (const stage of stages) {
+      const { color = clearOverride ? nativeCircleColor(saved) : undefined, colorGroup } = lids[stage] ?? {};
+      if (color === undefined && colorGroup === undefined) continue;
+      const { lnz, edits } = forStage(stage);
+      const [lid, group] = lnz.sections.get("256 eyelid color")?.[0]?.tokens ?? [];
+      if (!lid) throw new Error("No editable " + stage + " eyelid color in [256 Eyelid Color].");
+      if (color !== undefined) {
+        bounded(color, 0, 255, "Eyelid color");
+        if (nativeDefinitionColor(color) !== color) throw new Error("This eyelid palette index is reserved.");
+        if (nativeDefinitionColor(lid.value) !== color) edits.push({ token: lid, value: color });
+      }
+      if (colorGroup !== undefined) {
+        if (!group) throw new Error("No editable " + stage + " eyelid color group.");
+        bounded(colorGroup, -1, NATIVE_COLOR_GROUP_COUNT - 1, "Eyelid color group");
+        edits.push({ token: group, value: colorGroup });
+      }
+    }
+  }
+  const result = replacePetLnz(bytes, [...replacements.values()].map(({ stage, before, edits }) =>
     ({ stage, before, after: changeLnzNumbers(before, edits) })));
+  return clearOverride ? clearPetEyelidOverride(result) : result;
+}
+
+// The actor turns before projection, keeping markings and eyelids on the model. Petz calls the
+// screen-plane rotation (XY) pitch and the vertical turn (YZ) roll. The pen uses the camera axes.
+function penRotation(yaw, pitch, roll) {
+  const turn = (degrees, axis) => normalizePetzAngle(Math.round(bounded(degrees, -360, 360, axis) * 256 / 360));
+  const rotation = { yaw: turn(yaw, "Yaw"), pitch: turn(roll, "Roll"), roll: turn(pitch, "Pitch"), tilt: 0 };
+  return rotation.yaw || rotation.pitch || rotation.roll ? rotation : null;
 }
 
 function renderFrame(renderer, width, height, frame) {
@@ -165,12 +224,14 @@ export function createPetTools(context) {
     return provider;
   }
 
-  async function renderPet(asset, { width = 256, height = 256, animation = 0, frame = 0,
-    palette = null, texture = null, textureIndex = 0 } = {}) {
+  // Drafts are immutable. Keep only the last model and its decoded textures while turning it in the pen.
+  let preview = null;
+  function clearPreview(assetId) {
+    if (assetId === undefined || preview?.asset.assetId === assetId) preview = null;
+  }
+
+  async function preparePreview(asset, provider, animation, palette, texture, textureIndex) {
     const pet = inspect(asset);
-    bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
-    bounded(animation, 0, 65535, "Animation");
-    const provider = await editor();
     const { breeds } = await provider.preview();
     const matches = breeds.filter(b => b.species === pet.species && b.name.toLowerCase() === pet.breedName.toLowerCase());
     if (matches.length !== 1) throw new Error("The preview requires one installed breed matching this pet.");
@@ -202,9 +263,32 @@ export function createPetTools(context) {
     const { base, pixels, textureSources } = await models.load({ breed: matches[0], adult,
       juvenile: pet.appearance.juvenile.text, animation });
     if (texture && !textureSources.has(textureIndex)) throw new Error("This texture index is unused by the pet's appearance.");
-    const eyelids = { leftClosure: 20, rightClosure: 20, leftSlant: 10, rightSlant: 10 };
+    const saved = pet.appearance.eyelidOverride;
+    const eyes = saved === null ? base.eyes : { ...base.eyes, colorIndex: saved,
+      lidColor: base.palette[bounded(nativeCircleColor(saved), 0, base.palette.length - 1, "Saved eyelid color")] };
+    return { base: { ...base, eyes }, pixels, pet };
+  }
+
+  async function renderPet(asset, { width = 256, height = 256, animation = 0, frame = 0, eyeClosure = 20,
+    yaw = 0, pitch = 0, roll = 0, palette = null, texture = null, textureIndex = 0 } = {}) {
+    bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
+    bounded(animation, 0, 65535, "Animation");
+    bounded(eyeClosure, 0, 100, "Eye closure");
+    const actorRotation = penRotation(yaw, pitch, roll);
+    const provider = await editor();
+    if (!preview || preview.asset !== asset || preview.provider !== provider || preview.animation !== animation ||
+        preview.palette !== palette || preview.texture !== texture || preview.textureIndex !== textureIndex) {
+      const entry = { asset, provider, animation, palette, texture, textureIndex };
+      entry.ready = preparePreview(asset, provider, animation, palette, texture, textureIndex).catch(error => {
+        if (preview === entry) preview = null;
+        throw error;
+      });
+      preview = entry;
+    }
+    const { base, pixels, pet } = await preview.ready;
+    const eyelids = { leftClosure: eyeClosure, rightClosure: eyeClosure, leftSlant: 10, rightSlant: 10 };
     const renderer = individualRenderer({ ...base }, pixels, pet.biorhythms[8].value, pet.biorhythms[2].value, null,
-      { eyelids, furSeed: pet.lnzVariationSeed });
+      { eyelids, actorRotation, furSeed: pet.lnzVariationSeed });
     try {
       return { width, height, rgba: renderFrame(renderer, width, height, frame), ...summary(pet, asset.bytes) };
     } finally { renderer.dispose(); }
@@ -235,12 +319,13 @@ export function createPetTools(context) {
       if (typeof args.assetId !== "string" || !args.assetId) throw new Error("Choose a staged pet ID.");
       const asset = await context.get(args.assetId), pet = inspect(asset);
       if (tool === "pet_inspect") return describe(asset.bytes, pet, args);
-      if (args.name === undefined && args.changes === undefined) throw new Error("Provide a new name or appearance changes.");
-      bytes = args.changes === undefined ? asset.bytes : edited(asset.bytes, pet, args.changes);
+      const appearance = args.changes !== undefined || args.eyelids !== undefined;
+      if (args.name === undefined && !appearance) throw new Error("Provide a new name or appearance changes.");
+      bytes = appearance ? edited(asset.bytes, pet, args) : asset.bytes;
       if (args.name !== undefined) bytes = renamed(bytes, nameBytes(args.name));
     }
     const pet = inspect({ kind: "pet", bytes });
     return context.stage({ kind: "pet", name: pet.name + ".pet", bytes });
   }
-  return { tools, call, renderPet };
+  return { tools, call, renderPet, clearPreview };
 }

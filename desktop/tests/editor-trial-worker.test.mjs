@@ -60,6 +60,15 @@ test('each pen has private settings and writes only to a copy of its staged pet'
  assert.deepEqual(fresh.petStorage.mountFiles().map(f=>f.bytes),[bytes]);
 });
 
+test('a trial takes only a six-digit color for its private Playpen background',async()=>{
+ const settings=config();
+ settings.assetTrial.background='#9bC8bc';
+ const {uiConfiguration}=await prepareDesktopAssetTrial(settings);
+ assert.deepEqual(uiConfiguration.assetTrial.background,[155,200,188]);
+ settings.assetTrial.background='#9bc8bc00';
+ await assert.rejects(prepareDesktopAssetTrial(settings),/background color/);
+});
+
 test('a trial mounts its own palette and loose texture through the game readers',async()=>{
  const settings=config(),bytes=paletteBitmap(CHECK_PALETTE);
  settings.assetTrial.files=['palettes','textures'].map(folder=>({folder,name:'Coat.bmp',bytes}));

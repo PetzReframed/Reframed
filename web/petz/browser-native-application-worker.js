@@ -16,6 +16,7 @@ import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js
 import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
 import {showcaseOptions,showcasePetStore} from './desktop-showcase-storage.js';
+import {caseTextRgb} from './browser-case-text-color.js';
 import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
 import {browserStorageName} from '../shared/browser-storage-filename.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
@@ -69,13 +70,15 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   throw Error('An editor trial requires a staged desktop pet.');
  const bytes=new Uint8Array(pet.bytes),name=readLocalSavedPet(bytes).name+'.pet';
  if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
+ const background=caseTextRgb(assetTrial.background);
+ if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
  const trialFiles=await prepareTrialFiles(assetTrial.files);
  const now=nativeUnixTime(Date.now());
  const petStorage=await showcasePetStore({loadFiles:()=>[{path:'C:\\Petz\\Adopted Petz\\'+name,bytes,id:'trial',stat:{ctime:now,mtime:now}}]});
  const optionStorage=showcaseOptions({length:0,getItem:()=>null});
  // Keep the allowlist small. In particular, desktop resources, mods, local
  // files and custom breeds would open additional stores at startup.
- return {petStorage,optionStorage,trialFiles,uiConfiguration:{desktopBuild,desktopAssetEditor,assetTrial:{pet,toy:assetTrial.toy},assetOverrides,
+ return {petStorage,optionStorage,trialFiles,uiConfiguration:{desktopBuild,desktopAssetEditor,assetTrial:{pet,toy:assetTrial.toy,background},assetOverrides,
   skipPregame:true,assetDelivery:'rooms',assetBackground:false,frameInterpolation:'off',pigsBunnies:true,fps:20}};
 }
 

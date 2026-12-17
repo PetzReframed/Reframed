@@ -3,6 +3,11 @@ import {showcaseOptions} from '../../web/petz/desktop-showcase-storage.js';
 import {folders,overrideKind} from './editor-install.js';
 import {changedResources} from './editor-assets.js';
 
+export const PEN_SIZE=Object.freeze({width:640,height:400});
+// The game window wraps its client in a 2px border, a caption and a menu.
+const insets={left:2,top:48,right:2,bottom:2};
+const stage={width:PEN_SIZE.width+insets.left+insets.right,height:PEN_SIZE.height+insets.top+insets.bottom};
+
 // The second instance must never inherit the main window's configuration,
 // option storage, save databases, menu callbacks or audio output.
 export async function trialConfiguration(pet,toy,templates,support=[]){
@@ -32,11 +37,11 @@ export async function trialConfiguration(pet,toy,templates,support=[]){
 // Keep the game's screen size independent of the smaller editor preview.
 export function trialViewport(mode){
  if(mode==='room')return null;
- const {width,height}=mode==='playpen'?{width:720,height:480}:NATIVE_ROOM_STAGE;
+ const {width,height}=mode==='playpen'?stage:NATIVE_ROOM_STAGE;
  return {left:0,top:0,right:width,bottom:height};
 }
 
-export function createTrial({container,worker,templates,report,active}){
+export function createTrial({container,worker,templates,report,active,getBackground}){
  let current;
  function stop(){
   const trial=current;
@@ -51,14 +56,16 @@ export function createTrial({container,worker,templates,report,active}){
  }
  async function run(pet,toy,signal,support){
   const uiConfiguration=await trialConfiguration(pet,toy,templates,support);
+  uiConfiguration.assetTrial.background=getBackground();
   signal.throwIfAborted();
   stop();
   const frame=document.createElement('iframe');
   frame.title='Live Petz Test Pen';
   frame.inert=true;
-  frame.style.cssText='border:0;width:720px;height:480px;transform-origin:top left;display:block';
+  const {width,height}=PEN_SIZE;
+  frame.style.cssText=`border:0;width:${width}px;height:${height}px;transform-origin:top left;display:block`;
   const audio=new AudioContext(),abort=new AbortController();
-  const resize=new ResizeObserver(()=>{frame.style.transform='scale('+container.clientWidth/720+')';});
+  const resize=new ResizeObserver(([entry])=>{frame.style.transform='scale('+entry.contentRect.width/width+')';});
   const trial=current={frame,audio,abort,resize};
   function ended(reason){
    if(current!==trial)return;
@@ -71,9 +78,9 @@ export function createTrial({container,worker,templates,report,active}){
    container.replaceChildren(frame);
    active(true);resize.observe(container);
    const doc=frame.contentDocument;
-   doc.body.style.cssText='overflow:hidden;margin:0;background:#285b5f;font:12px Tahoma,Arial,sans-serif';
+   doc.body.style.cssText='overflow:hidden;margin:0;font:12px Tahoma,Arial,sans-serif';
    const containerRoot=doc.body.appendChild(doc.createElement('div'));
-   containerRoot.style.cssText='width:720px;height:480px;overflow:hidden;position:relative';
+   containerRoot.style.cssText=`position:relative;left:-${insets.left}px;top:-${insets.top}px;width:${stage.width}px;height:${stage.height}px`;
    const optionStorage=showcaseOptions({length:0,getItem:()=>null});
    report('Starting an isolated Playpen…');
    trial.timeout=setTimeout(()=>ended(Error('Trial startup timed out.')),60000);
@@ -101,15 +108,8 @@ export function createTrial({container,worker,templates,report,active}){
  function view(){
   const {frame,game}=current??{};
   if(!game)throw Error('Start a live trial first.');
-  const sources=Array.from(frame.contentDocument.querySelectorAll('canvas')).filter(canvas=>canvas.clientWidth&&canvas.clientHeight);
-  if(!sources.length)throw Error('The first game frame is not ready yet.');
-  const image=document.createElement('canvas');
-  image.width=720;image.height=480;
-  const ctx=image.getContext('2d');
-  for(const canvas of sources){
-   const r=canvas.getBoundingClientRect();
-   ctx.drawImage(canvas,r.left,r.top,r.width,r.height);
-  }
+  const image=frame.contentDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas');
+  if(image?.width!==PEN_SIZE.width||image.height!==PEN_SIZE.height)throw Error('The first game frame is not ready yet.');
   return {tick:game.currentTick(),data:image.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view};

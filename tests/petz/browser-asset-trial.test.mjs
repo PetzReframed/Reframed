@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {admitTrialPet,setupAssetTrial} from '../../web/petz/browser-asset-trial.js';
+import {admitTrialPet,prepareTrialPlaypen,setupAssetTrial} from '../../web/petz/browser-asset-trial.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
+import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
+import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
+import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {NATIVE_PLAYPEN_AREA_TABLES,NATIVE_PLAYPEN_COMMAND} from '../../web/petz/native-playpen-area-tables.js';
 import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
@@ -48,6 +53,34 @@ test('the Playpen setup is inert outside an isolated desktop asset trial',async(
   {desktopBuild:false,desktopAssetEditor:true,assetTrial:{}},{desktopBuild:true,assetTrial:{}}]){
   await setupAssetTrial(null,configuration);
  }
+});
+
+test('the trial centers its pet and keeps later steps and toy moves inside the visible client',()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const shell={field2ac:{left:0,top:0,right:640,bottom:400}};
+ const world={...heap.hostServices,getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell,global66ab54:null};
+ const area=createNativeAreaStorage(heap,world.allocateNativePetConstruction(0xaf4),'area');
+ area.field0=NATIVE_PLAYPEN_AREA_TABLES.root;
+ world.global66a820=area;
+ const sprite=(table,width,height)=>({execution:{field0:table,field3b64:area,flag3665:1,
+  field140:0,field144:0,field148:width,field14c:height}});
+ const actor=sprite(NATIVE_PET_CONSTRUCTION_VTABLES.root,128,144);
+ const toy=sprite(NATIVE_ALPO_CONSTRUCTION_VTABLES.root,32,32);
+ const bounds=({execution:s})=>[s.field140,s.field144,s.field148,s.field14c];
+ const data=world.allocateNativePetConstruction(8);
+ world.global668e30={field4:{field94:data,field14:1,field18:2,field1c:4}};
+ prepareTrialPlaypen({world,heap},{actor,toy},[12,34,56]);
+ assert.deepEqual([...heap.bytes(data)],[56,34,12,0,56,34,12,0]);
+ assert.equal(world.global668e30.flag10,1);
+ assert.deepEqual(bounds(actor),[256,128,384,272]);
+ assert.deepEqual(bounds(toy),[412,251,444,283]);
+ const petMove=createNativeAlpoDrawPoint(actor,world);
+ petMove.setDrawPoint({},-50,-50);
+ assert.deepEqual(bounds(actor),[0,0,128,144]);
+ petMove.setDrawRect({field0:645,field4:430,field8:773,fieldc:574});
+ assert.deepEqual(bounds(actor),[512,256,640,400]);
+ createNativeAlpoDrawPoint(toy,world).setDrawPoint({},750,-30);
+ assert.deepEqual(bounds(toy),[608,0,640,32]);
 });
 
 test('trial travels, admits the staged pet by its current Case command and waits for the door',async()=>{

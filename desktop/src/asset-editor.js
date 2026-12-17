@@ -1,4 +1,6 @@
-import {createTrial} from './editor-trial.js';
+import {createTrial,PEN_SIZE} from './editor-trial.js';
+import {penColorButton} from './editor-pen-color.js';
+import {penInput} from './editor-pen-input.js';
 import {editorConnection} from './editor-connection.js';
 import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
@@ -7,20 +9,22 @@ import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
 // No DOM capture: the only surface returned to the client is this pen.
 function testPen(canvas){
- canvas.width=640;
- canvas.height=400;
+ canvas.width=PEN_SIZE.width;
+ canvas.height=PEN_SIZE.height;
+ let background='#9bc8bc';
  const ctx=canvas.getContext('2d'),layers=new Map();
  function draw(){
   ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle='#faf3d9';ctx.fillRect(0,0,640,132);
-  ctx.fillStyle='#aa7a47';ctx.fillRect(0,132,640,8);
-  ctx.fillStyle='#9bc8bc';ctx.fillRect(0,140,640,260);
+  ctx.fillStyle=background;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
   for(const {image,x,y,width,height} of [...layers.values()].sort((a,b)=>a.y-b.y)){
    ctx.drawImage(image,x-width/2,y-height,width,height);
   }
  }
  draw();
  return {
+  get background(){return background;},
+  set background(color){background=color;draw();},
   place({assetId,x,y,size},{width,height,rgba}){
    const image=document.createElement('canvas');
    image.width=width;image.height=height;
@@ -50,7 +54,10 @@ main{display:grid;gap:10px;margin:10px;grid-template-columns:minmax(150px,1fr) m
 section{display:flex;flex-direction:column;gap:6px;min-width:0}
 section .bar{margin:0}section>select{flex:1;min-height:130px}
 section .bar select{max-width:45%}option{padding:3px}
-canvas{width:100%;border:2px inset #eee;image-rendering:pixelated;cursor:crosshair}
+canvas,.trial{box-sizing:content-box;width:calc(100% - 4px);aspect-ratio:8/5;border:2px inset #eee;overflow:hidden}
+canvas{image-rendering:pixelated;cursor:crosshair;touch-action:none}
+canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
+.hint{font-size:12px}
 .status,.help{padding:7px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
@@ -119,26 +126,34 @@ function openEditor(env,templates,installer){
  button(files,'Open Pet…',()=>choose.click());
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
- element(scene,'b','Test Pen');
+ const penTitle=bar(scene);
+ element(penTitle,'b','Test Pen');
+ element(penTitle,'span',undefined,'space');
+ const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
  const canvas=element(scene,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
  const pen=testPen(canvas);
- const live=element(scene,'div');
- live.style.cssText='width:100%;aspect-ratio:3/2;overflow:hidden';
+ const live=element(scene,'div',undefined,'trial');
  live.hidden=true;
  const actions=bar(scene);
- const run=button(actions,'Run in Game',()=>trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal));
+ const background=penColorButton(actions,pen.background,color=>{pen.background=color;});
+ const reset=button(actions,'Reset View',()=>input.reset());
+ const run=button(actions,'Run in Game',()=>{
+  input.cancel();
+  return trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal);
+ });
  const end=button(actions,'End Trial',()=>trial.stop());
  end.hidden=true;
- const trial=createTrial({container:live,worker:env.worker,templates,report,active(on){
+ const trial=createTrial({container:live,worker:env.worker,templates,report,getBackground:()=>pen.background,active(on){
   canvas.hidden=on;
+  background.disabled=reset.disabled=on;
+  hint.hidden=on||reset.hidden;
   live.hidden=end.hidden=!on;
   run.disabled=on;
  }});
- const view=button(actions,'Show in Pen',()=>workspace.place({assetId:list.value}));
  const play=button(actions,'Play Sound',playSound);
  const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
- button(actions,'Clear Pen',()=>{trial.stop();workspace.clear();});
+ button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
  const details=element(root,'div',undefined,'details');
  const active=element(details,'select');active.setAttribute('aria-label','Installed appearance');
  button(details,'Restore Original',()=>{
@@ -147,7 +162,7 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Ask the client to list its tools, create a draft and use pen_place. The client can inspect drafts you open here. Click in the pen to move a preview. Breed icons show the original portrait. Run in Game tests a pet in a separate, silent Playpen for up to five minutes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game tests a pet in a separate, silent Playpen for up to five minutes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
  const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
  status.setAttribute('role','status');
@@ -180,14 +195,29 @@ function openEditor(env,templates,installer){
  let credentials,playing,audioURL;
  const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
   if(event==='added')list.add(new Option(workspace.get(id).name+' ('+id.slice(6)+')',id));
-  if(event==='removed')list.querySelector('option[value="'+id+'"]')?.remove();
-  else list.value=id;
-  select();
+  if(event==='removed'){
+   const selected=list.value===id;
+   list.querySelector('option[value="'+id+'"]')?.remove();
+   if(selected)select(true);
+   return;
+  }
+  const changed=list.value!==id;
+  list.value=id;
+  if(event==='added'||changed)select(event!=='placed');
   if(event==='review')report('Review '+workspace.get(id).name+' and choose Install to keep it.');
-  else if(event==='placed')report('Showing '+workspace.get(id).name+' in the test pen.');
-  else if(event==='added')report('Created '+workspace.get(id).name+'. Select Show in Pen to preview it.');
+  else if(event==='added')report('Selected '+workspace.get(id).name+'.');
+  else if(event==='placed'&&changed)report('Showing '+workspace.get(id).name+' in the test pen.');
  }});
+ const input=penInput(canvas,{
+  selected:()=>workspace.list().find(item=>item.assetId===list.value),
+  place:workspace.place,fail
+ });
  const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
+  if(['pen_place','pen_run','pen_clear'].includes(args[0]))input.cancel();
+  if(args[0]==='pen_run'&&workspace.list().some(item=>item.kind==='pet'&&item.assetId===args[1]?.assetId)){
+   list.value=args[1].assetId;
+   select();
+  }
   report('Client requested '+args[0]+'.');
   try{return await workspace.invoke(...args);}
   catch(error){fail(error);throw error;}
@@ -225,12 +255,14 @@ function openEditor(env,templates,installer){
   if(audioURL)URL.revokeObjectURL(audioURL);
   playing=audioURL=null;
  }
- function select(){
+ function select(preview=false){
   silence();
+  if(preview){input.cancel();trial.stop();workspace.clear();}
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound';
-  keep.disabled=save.disabled=discard.disabled=view.disabled=!asset;
-  run.hidden=asset?.kind!=='pet';
-  view.hidden=sound;
+  keep.disabled=save.disabled=discard.disabled=!asset;
+  run.hidden=reset.hidden=hint.hidden=asset?.kind!=='pet';
+  canvas.classList.toggle('turn',!reset.hidden);
+  if(preview&&asset&&!sound)input.show({assetId:asset.assetId});
   play.hidden=tracks.hidden=!sound;
   tracks.replaceChildren();
   if(sound)for(const clip of readBrowserPetSoundFolder(asset.bytes))tracks.add(new Option(clip.name));
@@ -242,8 +274,7 @@ function openEditor(env,templates,installer){
   playing=new Audio(audioURL);
   return playing.play();
  }
- list.onchange=select;
- list.ondblclick=()=>{if(!view.hidden)view.click();};
+ list.onchange=()=>select(true);
  choose.onchange=async()=>{
   const file=choose.files[0];choose.value='';
   if(!file)return;
@@ -252,12 +283,9 @@ function openEditor(env,templates,installer){
    workspace.importPet(file.name,new Uint8Array(await file.arrayBuffer()));
   }catch(error){fail(error);}
  };
- canvas.onclick=event=>{
-  if(!list.value||view.hidden)return;
-  const r=canvas.getBoundingClientRect();
-  void workspace.place({assetId:list.value,x:Math.round((event.clientX-r.left)*640/r.width),y:Math.round((event.clientY-r.top)*400/r.height)}).catch(fail);
- };
  const dispose=()=>{
+  input.cancel();
+  workspace.clear();
   connected(null);
   void server.stop().catch(()=>{});
   silence();

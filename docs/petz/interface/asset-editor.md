@@ -17,7 +17,7 @@ Keep the token private. A client on another device cannot use the loopback addre
 
 > List the cat breeds. Make a female Calico and ask me what to name her. Show her in the test pen. Make a second draft with a different coat color and place both side by side. Try my choice in the live Playpen, then ask me before installing anything.
 
-**Show in Pen** displays a preview. Click in the pen to position a draft. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
+Select a draft to preview it. Drag a pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
 
 **Run in Game** starts a separate, silent game with a copy of one pet. This uses more memory than a preview. The client can include an edited starter toy marked `liveTrial` by `list_asset_templates`. It can also supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library. **End Trial** discards the private room and its temporary save. A trial ends automatically after five minutes.
 
@@ -47,8 +47,19 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 
 Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items. A sound pack accepts PCM WAV recordings in action order up to 640 KiB in total. The editor has no shell, general filesystem or network-fetch tools.
 
+### Recoloring a pet
+
+Inspect the adult and juvenile stages with `pet_inspect`. The `eyelids` entry reports the definition color, dye group, any saved color that takes precedence and the effective palette index. Recoloring the irises alone leaves the lids unchanged. For example, pass `"eyelids":{"adult":{"color":224},"juvenile":{"color":224}}` to `pet_edit` to give both stages navy lids. A change to one stage preserves the other stage's visible color. Use `colorGroup: -1` to detach the lids from a dye group.
+
+Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and the live Playpen both return 640 × 400 images.
+
 ## Implementation and checks
 
 The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
 
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies the desktop host responses and uses the real game workers. Rust tests exercise the actual loopback listener.
+
+## Bugs
+
+- [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
+- [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)

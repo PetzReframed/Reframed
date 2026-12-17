@@ -34,7 +34,9 @@ test('the client can test and request installation without writing a file',async
  assert.equal((await call('request_install',{assetId})).status,'Awaiting player approval');
  assert.deepEqual(events.at(-1),['review',assetId]);
  await assert.rejects(call('install',{assetId}),/Unknown tool/);
- await assert.rejects(call('pen_place',{assetId,x:1.1}),/range/);
+ for(const invalid of [{x:1.1},{eyeClosure:101},{roll:-361},{pitch:361},{yaw:2.5}]){
+  await assert.rejects(call('pen_place',{assetId,...invalid}),/range/);
+ }
  await assert.rejects(call('pen_place',{assetId,url:'file:'}),/Unexpected/);
  await call('discard_draft',{assetId});
  assert.equal(layers.size,0);
@@ -45,7 +47,7 @@ test('the client can test and request installation without writing a file',async
 test('initialization receives the native display before the Playpen uses the preview area',()=>{
  assert.deepEqual(trialViewport(),{left:0,top:0,right:1024,bottom:768});
  assert.equal(trialViewport('room'),null);
- assert.deepEqual(trialViewport('playpen'),{left:0,top:0,right:720,bottom:480});
+ assert.deepEqual(trialViewport('playpen'),{left:0,top:0,right:644,bottom:450});
 });
 
 test('only the player installer submits checked copies to the running game',async()=>{

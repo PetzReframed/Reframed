@@ -11,6 +11,10 @@
     {
       "type": "add",
       "message": "On desktop, open Tools > AI Asset Editor to connect a local MCP client. Try new pets and items in a separate pen, then choose what to keep."
+    },
+    {
+      "type": "fix",
+      "message": "The Test Pen follows your selection and keeps pets inside the visible area. Choose a solid background, drag to rotate a pet and check its eyelid colors during a blink."
     }
   ]
 }

@@ -133,8 +133,36 @@ async def check(page, origin, bundle, out):
     pet = await call('pet_create', breed=breed['index'], age=30, sex='female', name=name)
     assert pet['kind'] == 'pet' and pet['name'] == name + '.pet'
     draft = pet['assetId']
-    await call('pen_place', assetId=draft, picture=(640, 400))
-    assert await pen.evaluate('canvas => canvas.toDataURL()') != blank
+    async def changed(previous):
+        async with asyncio.timeout(15):
+            while (image := await pen.evaluate('canvas => canvas.toDataURL()')) == previous:
+                await asyncio.sleep(0.1)
+        return image
+
+    front = await changed(blank)
+    area = await pen.bounding_box()
+    x, y = area['x'] + area['width'] / 2, area['y'] + area['height'] / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + area['width'] / 4, y + area['height'] / 8, steps=4)
+    await page.mouse.up()
+    await changed(front)
+    await dialog.get_by_role('button', name='Reset View', exact=True).click()
+    await dialog.get_by_role('button', name='Background…', exact=True).click()
+    colors = page.get_by_role('dialog', name='Test Pen Background')
+    await colors.locator('.case-color-fields input[type=text]').fill('314B63')
+    await colors.locator('button.nd-default').click()
+    await colors.wait_for(state='detached')
+    assert await pen.evaluate("""canvas => [1, 136, 399].every(y =>
+        canvas.getContext('2d').getImageData(1, y, 1, 1).data.join() === '49,75,99,255')""")
+    edits = {stage: {'color': 224} for stage in ('adult', 'juvenile')}
+    edited = await call('pet_edit', assetId=draft, eyelids=edits)
+    draft = edited['assetId']
+    assert (await call('pet_inspect', assetId=draft))['eyelids']['effectiveColor'] == 224
+    await call('pen_place', assetId=draft, eyeClosure=100, picture=(640, 400))
+    closed = await pen.evaluate('canvas => canvas.toDataURL()')
+    await call('pen_place', assetId=draft, eyeClosure=0, picture=(640, 400))
+    assert await pen.evaluate('canvas => canvas.toDataURL()') != closed
     assert await page.evaluate(SAVED) == 0
 
     toys = (await call('list_asset_templates', kind='toy'))['templates']
@@ -157,7 +185,7 @@ async def check(page, origin, bundle, out):
     trial_pets = await secondary.evaluate(
         "async () => (await self.nativeApplicationRuntime.cheatOptions.snapshot()).pets.map(p => p.name)")
     assert trial_pets == [name], 'The trial must contain only the staged pet.'
-    watch = await call('pen_watch', picture=(720, 480))
+    watch = await call('pen_watch', picture=(640, 400))
     assert watch['tick'] > 0, watch
     if out:
         await dialog.screenshot(path=out / 'workbench.png')
