@@ -78,7 +78,7 @@ import {showcaseOptions} from './desktop-showcase-storage.js';
 import {desktopScreenSaverConfiguration,openDesktopScreenSaver} from './desktop-screen-saver.js';
 export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=null,language=null,locale='en',i18n=createBrowserI18n({locale}),introPictures=null}={}){
  const doc=root.ownerDocument,view=doc.defaultView;if(!doc||!view)throw Error('Game page requires a DOM owner.');
- uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopBuild:view.__REFRAMED_DESKTOP__===true,desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
+ uiConfiguration={...desktopScreenSaverConfiguration(uiConfiguration,view),desktopBuild:view.__REFRAMED_DESKTOP__===true,desktopAssetEditor:view.__REFRAMED_DESKTOP__===true&&view.__REFRAMED_DESKTOP_ASSET_EDITOR__===true,desktopScene:view.__REFRAMED_PETZ_DESKTOP_SCENE__===true};
  // On desktop the player decides whether to see Welcome at each launch.
  if(uiConfiguration.desktopBuild)uiConfiguration={...uiConfiguration,introAlways:true,skipPregame:false};
  const {t}=i18n,availability=createUiAvailability(uiConfiguration);
@@ -437,7 +437,27 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   if(answer?.opened)await optionsPanels?.close();
   return answer;
  }
+ // The desktop payload supplies the workbench. Neither the web release nor its worker imports it.
+ let editorLoad;
+ function desktopEditor(){
+  return editorLoad??=new Promise((resolve,reject)=>{
+   const script=doc.createElement('script');
+   script.type='module';script.src='/__desktop_editor/editor.js';
+   script.onerror=()=>reject(Error('Could not load the desktop asset editor.'));
+   script.onload=()=>resolve(view.__REFRAMED_ASSET_WORKBENCH__);
+   doc.head.appendChild(script);
+  }).then(async editor=>{
+   const [form,keep,files,host]=await Promise.all([import('../shared/browser-packet-form.js'),import('../shared/browser-picture-keep.js'),import('./browser-local-files-store.js'),import('./browser-native-application-host.js')]);
+   return editor({worker:host.createBrowserNativeApplicationWorker,application:()=>phase==='playing'&&!saving&&!importing?application:null,storage:optionStorage,files,configuration:uiConfiguration,
+    download:downloadFile,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
+  }).catch(reason=>{editorLoad=null;throw reason;});
+ }
  function requestOptions(kind){
+  if(kind==='asset-editor'){
+   if(uiConfiguration.desktopAssetEditor&&phase==='playing'&&!saving&&!importing&&browserPetEditorState(availability).allowed)
+    void desktopEditor().then(editor=>editor.open()).catch(reason=>recovered(reason,'Desktop editor'));
+   return;
+  }
   if(kind?.roomSet==='classic'||kind?.roomSet==='restored'){
    // Apply at a game update after General Options has finished its modal continuation.
    const owner=application;
@@ -602,6 +622,10 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    // A browser that lacks something every runtime needs is told what, before anything large is loaded.
    const capabilities=capabilityApi?.probe(view)??null;
    if(capabilities?.missing.required.length)throw Object.assign(Error(t('capability.unsupported',{names:capabilities.missing.required.join(', ')})),{name:'UnsupportedBrowser',unsupported:true});
+   if(runtimeConfiguration.desktopAssetEditor&&optionStorage?.getItem('petz.editor.overlays')){
+    try{runtimeConfiguration.assetOverrides=await (await desktopEditor()).overrides();}
+    catch(reason){recovered(reason,'Desktop appearance overrides');}
+   }
    noteStartStep('start');
    if(!restarting){audio=new view.AudioContext();audioUnlock=createBrowserAudioUnlock({audio,target:view});}
    // A press starts the sound; the browser reports it a moment later. Wait that moment (at most 400 ms) before asking for a

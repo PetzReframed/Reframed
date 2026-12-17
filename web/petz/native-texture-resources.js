@@ -119,7 +119,7 @@ const wordResourceNames = Object.freeze({
 });
 // Explicitly shared by breed and clothing acquisition. Separate registries
 // remain isolated: identical metadata alone never authorizes a foreign handle.
-export function createNativeResourceModuleRegistry() {
+export function createNativeResourceModuleRegistry(appearanceOverrides) {
   const modules = new Map(), records = new WeakMap(), leases = new Map();
   const state = {modules, records, profile:null};
   let loadedBytes = 0, loads = 0, releases = 0;
@@ -143,6 +143,17 @@ export function createNativeResourceModuleRegistry() {
     if (observer !== null) observer(value.resource);
     const source=value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
     if(value.appearanceBytes)return value.appearanceBytes;
+    // The desktop workbench verifies a fixed-size edit against the installed template.
+    // Apply it on read so module identity, stored bytes and existing leases stay intact.
+    if(appearanceOverrides instanceof Map){
+      const rows=appearanceOverrides.get(module.container);
+      const r=value.resource;
+      const edit=rows?.find(row=>row.type===r.type&&row.name===r.name&&String(row.language)===String(r.language));
+      if(edit&&edit.bytes instanceof Uint8Array&&edit.bytes.length===source.length&&['SPR','CLZ','LNZ'].includes(r.type)){
+        value.appearanceBytes=edit.bytes;
+        return edit.bytes;
+      }
+    }
     const corrected=correctNativeStockCatAppearance(module,value.resource,source);
     if(corrected!==source)value.appearanceBytes=corrected;
     return corrected;

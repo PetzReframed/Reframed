@@ -7,6 +7,10 @@
     {
       "type": "fix",
       "message": "The desktop game now keeps custom textures in their own folder, including textures installed with a pet from Rehome."
+    },
+    {
+      "type": "add",
+      "message": "On desktop, open Tools > AI Asset Editor to connect a local MCP client. Try new pets and items in a separate pen, then choose what to keep."
     }
   ]
 }

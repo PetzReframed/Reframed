@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {editorConnection} from '../src/editor-connection.js';
+import {createWorkspace} from '../src/editor-workspace.js';
+import {editorInstaller} from '../src/editor-install.js';
+import {trialConfiguration} from '../src/editor-trial.js';
+import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
+import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
+
+function fixture(){
+ const events=[],layers=new Map();
+ const pen={
+  clear:id=>id===undefined?layers.clear():layers.delete(id),image:()=>'/w==',
+  place:(params,image)=>layers.set(params.assetId,{...params,image})
+ };
+ const workspace=createWorkspace({templates:{},application:()=>null,pen,trial:{stop(){}},change:(event,id)=>events.push([event,id])});
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ return {workspace,layers,events,call};
+}
+const create=['create_texture',{name:'Stripe',colors:{a:'#dd3322',b:'#ffffff'},rows:['ab','ba']}];
+
+test('the client can test and request installation without writing a file',async()=>{
+ const {workspace,call,events,layers}=fixture();
+ assert.equal(new Set(workspace.tools.map(t=>t.name)).size,workspace.tools.length);
+ const {assetId}=await call(...create);
+ assert.ok(assetId);
+ const view=await workspace.invoke('pen_place',{assetId,x:84,y:240});
+ assert.equal(layers.get(assetId).x,84);
+ assert.equal(view.content[1].type,'image');
+ assert.equal(view.content[1].mimeType,'image/png');
+ assert.equal(view.content[1].data,'/w==');
+ assert.equal(view.content[0].text.includes('"bytes"'),false);
+ assert.match((await call('validate_asset',{assetId})).sha256,/^[0-9a-f]{64}$/);
+ assert.equal((await call('request_install',{assetId})).status,'Awaiting player approval');
+ assert.deepEqual(events.at(-1),['review',assetId]);
+ await assert.rejects(call('install',{assetId}),/Unknown tool/);
+ await assert.rejects(call('pen_place',{assetId,x:1.1}),/range/);
+ await assert.rejects(call('pen_place',{assetId,url:'file:'}),/Unexpected/);
+ await call('discard_draft',{assetId});
+ assert.equal(layers.size,0);
+ assert.deepEqual(await call('list_drafts'),[]);
+ await assert.rejects(call('request_install',{assetId}),/existing/);
+});
+
+test('only the player installer submits checked copies to the running game',async()=>{
+ const {workspace,call}=fixture();
+ const seen=[];
+ const game={
+  pets(action,{bytes}){seen.push(action);bytes.fill(0);return {ok:true,ready:true};},
+  sync:({name})=>{seen.push(name);return {applied:true};}
+ };
+ const files={
+  openBrowserLocalFilesStore:async()=>({
+   list:()=>[],close(){},put:({replace,bytes})=>{assert.equal(replace,false);assert.equal(bytes[0],66);}
+  }),setBrowserLocalFilesActive(){},setBrowserLocalBreedsActive(){}
+ };
+ const installer=editorInstaller({application:()=>({localFiles:game}),files});
+ const texture=await call(...create);
+ assert.deepEqual(seen,[]);
+ await installer.install(workspace.get(texture.assetId));
+ const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
+ const pet=workspace.importPet(name,bytes);
+ const configuration=trialConfiguration(workspace.get(pet.assetId),null,new Map());
+ assert.notEqual(configuration.assetTrial.pet.bytes,bytes);
+ configuration.assetTrial.pet.bytes.fill(0);
+ await installer.install(workspace.get(pet.assetId));
+ assert.deepEqual(seen,[texture.name,'import5']);
+ assert.equal(readLocalSavedPet(bytes).name+'.pet',name);
+ assert.equal(configuration.desktopBuild,true);
+ assert.equal(configuration.localFilesActive,undefined);
+});
+
+test('the private session remains separate from the token and tool replies',async()=>{
+ const {workspace}=fixture(),sent=[];
+ const reply=Promise.withResolvers(),late=Promise.withResolvers();
+ const request=async(url,options)=>{
+  const op=url.split('/').pop(),body=JSON.parse(options.body);
+  assert.equal(options.mode,'same-origin');
+  assert.equal(options.headers['X-Reframed-Editor'],'1');
+  sent.push(op);
+  if(op==='start'){
+   assert.deepEqual(body.tools,workspace.tools);
+   return Response.json({session:'private',url:'http://127.0.0.1:5555/mcp',token:'client'});
+  }
+  assert.equal(body.session,'private');
+  if(op==='next')return sent.length===2?Response.json({id:1,name:create[0],arguments:create[1]}):late.promise;
+  if(op==='reply')reply.resolve(body);
+  return Response.json({});
+ };
+ const server=editorConnection({tools:workspace.tools,invoke:workspace.invoke,disconnected:assert.fail,request});
+ const info=await server.start();
+ assert.equal(info.session,undefined);
+ assert.equal(info.token,'client');
+ await assert.rejects(server.start(),/already/);
+ const {id,result}=await reply.promise;
+ assert.equal(id,1);
+ assert.equal(JSON.parse(result.content[0].text).kind,'texture');
+ assert.doesNotMatch(JSON.stringify(result),/private|client/);
+ await server.stop();
+ late.resolve(Response.json({id:2,name:create[0],arguments:create[1]}));
+ assert.equal(sent.at(-1),'stop');
+ assert.equal(workspace.list().length,1);
+});
+
+test('closing the editor while starting or preparing a draft cancels publication',async()=>{
+ const response=Promise.withResolvers(),stops=[];
+ const server=editorConnection({request:async(url,{body})=>{
+  if(url.endsWith('/start'))return response.promise;
+  stops.push(JSON.parse(body));return Response.json({});
+ }});
+ const pending=server.start();
+ await server.stop();
+ response.resolve(Response.json({session:'pending'}));
+ assert.equal(await pending,null);
+ assert.deepEqual(stops,[{session:'pending'}]);
+ const {workspace}=fixture();
+ const abort=new AbortController();
+ abort.abort();
+ await assert.rejects(workspace.invoke(...create,abort.signal),/session ended/);
+ assert.equal(workspace.list().length,0);
+});

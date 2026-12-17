@@ -112,10 +112,11 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
  }catch(error){try{dispose();}catch{}throw error;}
 }
 
-export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
+export async function createBrowserNativeApplicationWorker({container,optionStorage,audioContext,onCloseRequest,onFailure,onRecoveredError=null,language=null,photoFormat=null,petAutosave=null,onAutosaveStatus=()=>{},onProgress=()=>{},onAssetStatus=()=>{},onSceneLoad=()=>{},onImportRequest=null,onPlayerFilesRequest=null,onPictureRequest=null,onOpenFileRequest=null,onFileDownload=null,onHelpRequest=null,onOptionsRequest=null,onHelpMenuRequest=null,onJukeboxRequest=null,onRehomeRequest=null,onRehomeConfirm=null,onVaseSendRequest=null,helpMenu=null,viewport,frameRate=null,rateOverlay=null,gpuDrawing=null,voiceFeedback=null,backupReminders=null,pigsBunnies=null,neglectOffline=null,neglectPutAway=null,catsEatMice=null,catsEatFish=null,growWhileAway=null,nameTags=null,skipIntro=null,widescreenPlayrooms=null,gameplay=null,rehome=null,uiConfiguration={},storageNamespace='petz-native.application.v1',signal,workerUrl=new URL('./browser-native-application-worker.js',import.meta.url)}={}){
  const view=container?.ownerDocument?.defaultView;
  if(!view||!browserNativeApplicationWorkerAvailable(view))throw Error('Worker Application requires a cross-origin isolated page with module workers and OffscreenCanvas.');
  if(!optionStorage?.getItem||!audioContext||typeof viewport!=='function')throw Error('Worker Application requires option storage, a caller-owned AudioContext and a viewport.');
+ signal?.throwIfAborted();
  const worker=new view.Worker(workerUrl,{type:'module'});
  let latest={state:'prepared'},nextCommand=1,terminated=false;const results=new Map();
  // said: the record of a Cheat Options refusal's sentence (browser-native-application-worker.js failure), which the
@@ -123,7 +124,10 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  const error=e=>Object.assign(Error(e.m),{name:e.n,stack:e.s||undefined},Number.isInteger(e.nativeCode)?{nativeCode:e.nativeCode}:{},e.said?{said:e.said}:{});
  function fail(reason){if(terminated)return;latest={...latest,state:'failed'};for(const {reject}of results.values())reject(reason);results.clear();if(typeof onFailure==='function')onFailure(reason);else view.reportError(reason);}
  let bridge=null,unsubscribeFrameRate=null,unsubscribeReminders=null,unsubscribeRehome=null,unsubscribeRehomeServer=null,remindersFromWorker=false;
+ const abort=()=>release(signal.reason);
+ signal?.addEventListener('abort',abort,{once:true});
  function release(reason=Error('Worker Application has ended.')){
+  signal?.removeEventListener('abort',abort);
   if(terminated)return;terminated=true;worker.onerror=null;worker.onmessage=null;
   for(const {reject}of results.values())reject(reason);results.clear();
   try{unsubscribeFrameRate?.();unsubscribeFrameRate=null;unsubscribeReminders?.();unsubscribeReminders=null;unsubscribeRehome?.();unsubscribeRehome=null;unsubscribeRehomeServer?.();unsubscribeRehomeServer=null;}
@@ -197,7 +201,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
-  start:()=>{void command('start').catch(fail);},
+  start:()=>{if(uiConfiguration.assetTrial&&uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor)return command('start');void command('start').catch(fail);},
   stop:()=>command('stop').catch(fail),
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.

@@ -1288,6 +1288,7 @@
   "menu.tools.title": "Tools",
   "menu.tools.breed": "Breed...",
   "menu.tools.editor": "Editor...",
+  "menu.tools.assetEditor": "AI Asset Editor...",
   "menu.scene.title": "Scene",
   "menu.scene.mouseHoles": "Mouse Holes Closed",
   "menu.scene.disableAnts": "Disable Ants",

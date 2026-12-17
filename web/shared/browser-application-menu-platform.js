@@ -212,7 +212,9 @@ export function createBrowserApplicationMenuPlatform(resources,{sendMessage,uiCo
   }
   function toolsRows(parent,anchor){
    for(const [shown,{id,parent:toolsMenu,text},state,kind,caption]of [[breedRow,BROWSER_BREED_COMMAND,()=>browserBreedState(policy,uiConfiguration),'breed','menu.tools.breed'],
-    [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor']]){
+    [editorRow,BROWSER_PET_EDITOR_COMMAND,()=>browserPetEditorState(policy),'editor','menu.tools.editor'],
+    [editorRow&&uiConfiguration?.desktopBuild&&uiConfiguration.desktopAssetEditor&&typeof optionsPanels.assetEditor==='function',
+     {id:61219,parent:'menu.tools',text:'AI Asset Editor...'},()=>browserPetEditorState(policy),'assetEditor','menu.tools.assetEditor']]){
     if(!shown||state().hidden)continue;
     const item=button({displayText:i18n.t(caption),id,flags:0},{key:menuControlKey(toolsMenu,text),allowed:state().allowed});item.dataset.portCommand=kind;
     item.addEventListener('click',()=>{if(item.disabled||!state().allowed)return;close();anchor.focus();optionsPanels[kind]();});parent.appendChild(item);

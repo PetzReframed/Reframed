@@ -24,6 +24,7 @@ on:
       - '.github/workflows/browser-tests.yml'
       - '.gitattributes'
       - 'deploy/**'
+      - 'desktop/src/**'
       - 'package*.json'
       - 'resources/**'
       - 'server/**'
@@ -257,6 +258,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             docs
+            desktop/src
             resources/petz
             resources/shared
             resources/restored-rooms
@@ -310,6 +312,12 @@ jobs:
             --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
             "${suites[@]}"
+      - name: Exercise the desktop bundle with isolated workers
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        run: |
+          node tools/shared/build_desktop_editor.mjs "$RUNNER_TEMP/payload"
+          timeout --kill-after=10s 7m python -u -m tests.petz.check_browser_asset_editor \
+            --bundle "$RUNNER_TEMP/payload/__desktop_editor/editor.js" --out "$RUNNER_TEMP/asset-editor"
       - name: Load the module worker over HTTP
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: python -m tests.petz.check_browser_native_worker_import

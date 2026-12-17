@@ -1,0 +1,154 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createAssetTools,changedResources,renderAsset} from '../src/editor-assets.js';
+import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
+
+function session(template,palette){
+ const staged=new Map();
+ const editor=createAssetTools({
+  palette,
+  templates:async kind=>template?.kind===kind?[{id:'base',name:template.name,bytes:template.bytes}]:[],
+  template:async()=>template.bytes,
+  async stage(asset){
+   const id='draft-'+staged.size;
+   staged.set(id,asset);
+   return {id,name:asset.name,bytes:asset.bytes};
+  },
+  get:async id=>staged.get(id)
+ });
+ return {...editor,staged};
+}
+
+test('palette colors retain their indices through File Manager and preview',async()=>{
+ await loadLocalBreedTools();
+ const {call,staged}=session(),colors=Array(256).fill('#010203');
+ colors[17]='#80B009';
+ const result=await call('create_palette',{name:'Mint',colors});
+ const asset=staged.get(result.id);
+ assert.deepEqual(result,{id:'draft-0',kind:'palette',name:'Mint.bmp',size:1334});
+ assert.equal(checkLocalFile('palettes',result.name,asset.bytes).info.palette,'Mint');
+ const {width,height,rgba}=renderAsset(asset);
+ assert.deepEqual([width,height],[16,16]);
+ assert.deepEqual([...rgba.slice(68,72)],[128,176,9,255]);
+ await assert.rejects(call('create_palette',{name:'../bad',colors}));
+ await assert.rejects(call('create_palette',{name:'Short',colors:colors.slice(1)}));
+ assert.equal(staged.size,1);
+});
+
+test('a palette edit copies all untouched game entries without returning the bitmap',async()=>{
+ const base=new Uint8Array(1024);
+ base.set([29,7,88,0],4);
+ const {call,staged}=session(null,async()=>base);
+ const result=await call('create_palette',{name:'Two',changes:[{index:2,color:'#3200A9'}]});
+ assert.ok(!('bytes' in result));
+ assert.deepEqual([...renderAsset(staged.get(result.id)).rgba.slice(4,12)],[88,7,29,255,50,0,169,255]);
+ assert.equal(base[8],0);
+});
+
+test('indexed texture rows keep orientation, stride and RGB channels',async()=>{
+ const {call,staged}=session(),colors={X:'#F80142',O:'#19FF03'};
+ const {id}=await call('create_texture',{name:'Pattern',rows:['XOO','OXO'],colors});
+ const {width,height,rgba}=renderAsset(staged.get(id));
+ assert.deepEqual([width,height],[3,2]);
+ assert.deepEqual([...rgba.slice(0,4)],[248,1,66,255]);
+ assert.deepEqual([...rgba.slice(12,16)],[25,255,3,255]);
+ assert.deepEqual(await call('inspect_asset',{kind:'texture',assetId:id}),
+  {kind:'texture',name:'Pattern.bmp',size:1086,installation:'File Manager',width:3,height:2,bits:8});
+ await assert.rejects(call('create_texture',{name:'Broken',rows:['X','XX'],colors}));
+ await assert.rejects(call('create_texture',{name:'Broken',rows:['?'],colors}));
+ await assert.rejects(call('inspect_asset',{kind:'texture',assetId:id,templateId:'base'}));
+ assert.equal(staged.size,1);
+});
+
+// A single resource in a data-only container. No code or original game data.
+function moduleFixture(type,data){
+ const bytes=new Uint8Array(640+data.length),d=new DataView(bytes.buffer);
+ const w=(at,value)=>d.setUint16(at,value,true),u=(at,value)=>d.setUint32(at,value,true);
+ w(0,0x5a4d);u(60,64);u(64,0x4550);w(68,0x14c);w(70,1);w(84,120);w(88,0x10b);
+ u(180,3);u(200,0x1000);u(204,128+data.length);
+ bytes.set(new TextEncoder().encode('.rsrc'),208);
+ u(216,128+data.length);u(220,0x1000);u(224,128+data.length);u(228,512);
+ w(524,1);u(528,0x80000058);u(532,0x80000018);
+ w(550,1);u(552,1);u(556,0x80000030);
+ w(574,1);u(576,1033);u(580,72);
+ u(584,0x1080);u(588,data.length);w(600,type.length);
+ for(let i=0;i<type.length;i++)w(602+2*i,type.charCodeAt(i));
+ bytes.set(data,640);
+ return bytes;
+}
+
+test('clothing edits include both species and keep all non-appearance bytes intact',async()=>{
+ const text='[Flat Clothing]\r\nShirt\r\nend\r\n#2.A\r\n18 35 -1 1 -1 1 0 0\r\n#1\r\n38 35 -1 1 -1 1 0 0\r\n##\r\nend\r\n';
+ const source=moduleFixture('CLZ',new TextEncoder().encode(text)),kind='clothes';
+ const {call,staged}=session({kind,name:'Sweater.clo',bytes:source});
+ assert.deepEqual((await call('list_asset_templates',{kind})).templates,[{id:'base',name:'Sweater.clo'}]);
+ const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:78}]});
+ const page=await call('inspect_asset',{kind,assetId:id,resource:'1',section:'flat clothing',start:1});
+ assert.deepEqual(page.rows,[{row:1,color:78,outline:-1,size:1}]);
+ const {id:second}=await call('edit_asset',{kind,assetId:id,changes:[{resource:'1',section:'flat clothing',row:1,field:'color',value:86}]});
+ const edited=staged.get(second);
+ assert.equal(edited.templateId,'base');
+ const palette=new Uint8Array(1024);
+ palette.set([192,171,8,0],78*4);
+ const key=renderAsset(edited,{palette,templateBytes:source});
+ assert.equal(key.source,'swatches');
+ assert.equal(key.frames,1);
+ assert.deepEqual(key.swatches,[{index:78,color:'#08abc0',changed:true},{index:86,color:'#000000',changed:true}]);
+ assert.deepEqual([...key.rgba.slice(0,4)],[8,171,192,255]);
+ assert.throws(()=>renderAsset(edited,{palette,frame:1}));
+ const [resource]=changedResources(edited,source);
+ assert.equal(resource.type,'CLZ');
+ assert.equal(new TextDecoder().decode(resource.bytes),text.replace('18 35','18 78').replace('38 35','38 86'));
+ assert.equal(new TextDecoder().decode(source.subarray(640)),text);
+ const unsafe={...edited,bytes:edited.bytes.slice()};
+ unsafe.bytes[2]=42;
+ assert.throws(()=>changedResources(unsafe,source));
+ unsafe.bytes.set(edited.bytes);unsafe.bytes[640+text.indexOf('18')]=50;
+ assert.throws(()=>changedResources(unsafe,source));
+ await assert.rejects(call('edit_asset',{kind,templateId:'base',changes:[{resource:'1',section:'flat clothing',row:1,field:'code',value:5}]}));
+ await assert.rejects(call('edit_asset',{kind,templateId:'missing',colors:[{from:35,to:78}]}));
+ assert.equal(staged.size,2);
+});
+
+test('recoloring a toy keeps sprite run headers, transparency and frame geometry',async()=>{
+ const spr=new Uint8Array(54),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
+ u(0,1);spr.set([1,65,0],8);u(11,8);u(15,1);d.setUint16(27,1,true);d.setUint16(29,2,true);
+ u(39,1);u(43,7);u(47,7);spr.set([129,1,35],51);
+ const kind='toy',bytes=moduleFixture('SPR',spr),{call,staged}=session({kind,name:'Ball.toy',bytes});
+ const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:55}]});
+ const output=staged.get(id),palette=new Uint8Array(1024);
+ palette.set([12,45,79,0],55*4);
+ assert.deepEqual([...renderAsset(output,{palette}).rgba],[0,0,0,0,79,45,12,255]);
+ assert.deepEqual(output.bytes.slice(0,-1),bytes.slice(0,-1));
+ assert.equal(bytes.at(-1),35);
+ output.bytes[output.bytes.length-3]=0;
+ assert.throws(()=>changedResources(output,bytes));
+});
+
+test('a toy exposes each visible frame and highlights just the staged colors',async()=>{
+ const spr=new Uint8Array(83),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
+ u(0,1);spr.set([1,65,0],8);u(11,8);u(15,2);
+ for(let frame=0;frame<2;frame++){
+  const record=19+24*frame,start=71+6*frame;
+  d.setUint16(record+8,1,true);d.setUint16(record+10,1,true);
+  u(record+12,6*frame);u(record+20,1);
+  u(start,6);spr.set([1,frame?35:55],start+4);
+ }
+ u(67,12);
+ const kind='toy',bytes=moduleFixture('SPR',spr),{call,staged}=session({kind,name:'Ball.toy',bytes});
+ const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:75}]});
+ const output=staged.get(id),palette=new Uint8Array(1024);
+ palette.set([0,128,242,0],55*4);
+ palette.set([224,16,0,0],75*4);
+ const first=renderAsset(output,{palette,templateBytes:bytes});
+ assert.equal(first.source,'sprite');
+ assert.equal(first.frames,2);
+ assert.equal(first.frame,0);
+ assert.deepEqual([...first.rgba],[242,128,0,255]);
+ assert.deepEqual(first.swatches,[{index:75,color:'#0010e0',changed:true},{index:55,color:'#f28000',changed:false}]);
+ const second=renderAsset(output,{palette,frame:1});
+ assert.equal(second.frame,1);
+ assert.deepEqual([...second.rgba],[0,16,224,255]);
+ assert.throws(()=>renderAsset(output,{palette,frame:2}));
+ assert.throws(()=>renderAsset(output,{palette,frame:-1}));
+});

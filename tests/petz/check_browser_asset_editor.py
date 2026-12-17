@@ -1,0 +1,177 @@
+"""Exercise the desktop bundle with the game's browser workers in an empty profile.
+
+Only the desktop host boundary is simulated. The normal Tools menu loads the
+built editor, registers its tools and polls for requests. All game packets,
+draft creation, drawing and the second worker come from the application.
+"""
+import argparse
+import asyncio
+import base64
+import json
+from pathlib import Path
+import struct
+import threading
+
+from playwright.async_api import async_playwright
+
+from server.petz.import_assets import load_project_assets
+from server.shared.server import PetzHTTPServer, handler_for
+from tests.petz.built_pets import names
+from tests.petz.native_application_context import WORKER_SCRIPT
+
+
+SAVED = """async () => {
+    const {openBrowserNativePetStorage} = await import('/petz/browser-native-pet-storage.js');
+    const store = await openBrowserNativePetStorage();
+    try { return (await store.loadFiles()).length; } finally { store.close(); }
+}"""
+
+
+async def check(page, origin, bundle, out):
+    calls, replies = asyncio.Queue(), asyncio.Queue()
+    tools, errors = set(), []
+    stopped = asyncio.Event()
+    session = 'test-session'
+
+    async def desktop(route):
+        request = route.request
+        endpoint = request.url.rsplit('/', 1)[-1]
+        if endpoint == 'editor.js' and request.method == 'GET':
+            await route.fulfill(path=bundle, content_type='text/javascript')
+            return
+        if request.method != 'POST' or request.headers.get('x-reframed-editor') != '1':
+            await route.fulfill(status=403)
+            return
+        data = request.post_data_json
+        answer = {}
+        if endpoint == 'start':
+            tools.update(tool['name'] for tool in data['tools'])
+            answer = {'session': session, 'token': 'test-token', 'url': origin + '/mcp'}
+        elif data.get('session') != session:
+            await route.fulfill(status=403)
+            return
+        elif endpoint == 'next':
+            answer = await calls.get()
+        elif endpoint == 'reply':
+            replies.put_nowait(data)
+        elif endpoint == 'stop':
+            stopped.set()
+            calls.put_nowait({})  # Release the outstanding long poll.
+        else:
+            await route.fulfill(status=404)
+            return
+        await route.fulfill(json=answer)
+
+    async def call(tool, *, picture=None, **arguments):
+        assert tool in tools, (tool, tools)
+        calls.put_nowait({'id': tool, 'name': tool, 'arguments': arguments})
+        try:
+            reply = await asyncio.wait_for(replies.get(), timeout=80)
+        except TimeoutError as error:
+            raise AssertionError((tool, errors, await dialog.get_by_role('status').inner_text())) from error
+        assert reply['id'] == tool
+        result = reply['result']
+        assert not result.get('isError'), (tool, result['content'][0]['text'])
+        content = result['content']
+        if picture:
+            image = next(part for part in content if part['type'] == 'image')
+            png = base64.b64decode(image['data'], validate=True)
+            assert image['mimeType'] == 'image/png' and png.startswith(b'\x89PNG\r\n\x1a\n')
+            assert struct.unpack_from('>II', png, 16) == picture
+            if out:
+                (out / (tool + '.png')).write_bytes(png)
+        return json.loads(content[0]['text'])
+
+    def workers():
+        return [w for w in page.workers if w.url.split('?')[0].endswith('/' + WORKER_SCRIPT)]
+
+    page.on('pageerror', lambda exc: errors.append(str(exc)))
+    await page.route(origin + '/__desktop_editor/**', desktop)
+    await page.add_init_script("""if (self === top) {
+        window.__REFRAMED_DESKTOP__ = true;
+        window.__REFRAMED_DESKTOP_ASSET_EDITOR__ = true;
+    }""")
+    await page.goto(origin + '/petz/', wait_until='domcontentloaded', timeout=60000)
+    await page.evaluate("async () => { window.entryModule = await import('/petz/app.js'); }")
+    welcome = page.locator('[data-native-dialog-id="2006"]')
+    await welcome.get_by_role('button', name='Play', exact=True).click(timeout=180000)
+    await page.wait_for_function("""() => {
+        const s = entryModule.applicationSession.snapshot();
+        if (s.phase === 'failed') throw Error(s.error);
+        return s.phase === 'playing' && s.application.tick >= 20;
+    }""", timeout=120000)
+    primary, = workers()
+    assert await page.evaluate(SAVED) == 0
+    await page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
+    await page.get_by_role('menuitem', name='AI Asset Editor...', exact=True).click()
+    dialog = page.locator('dialog[aria-label="AI Asset Editor"]')
+    pen = dialog.locator('canvas[aria-label="Test Pen"]')
+    blank = await pen.evaluate('canvas => canvas.toDataURL()')
+    await dialog.get_by_role('button', name='Start MCP', exact=True).click()
+    stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
+    await stop.wait_for()
+    breeds = (await call('pet_breeds'))['breeds']
+    breed = next(row for row in breeds if row['name'] == 'Calico')
+    name = names()['adopted']
+    pet = await call('pet_create', breed=breed['index'], age=30, sex='female', name=name)
+    assert pet['kind'] == 'pet' and pet['name'] == name + '.pet'
+    draft = pet['assetId']
+    await call('pen_place', assetId=draft, picture=(640, 400))
+    assert await pen.evaluate('canvas => canvas.toDataURL()') != blank
+    assert await page.evaluate(SAVED) == 0
+
+    trial = await call('pen_run', assetId=draft)
+    assert trial['ready'] and trial['pet'] == draft
+    frame = dialog.locator('iframe[data-trial-ready="true"]')
+    await frame.wait_for()
+    await frame.content_frame.locator('canvas:visible').first.wait_for()
+    secondary, = [worker for worker in workers() if worker != primary]
+    async with asyncio.timeout(30):
+        while not await secondary.evaluate('() => self.nativeApplicationRuntime.snapshot().tick >= 5'):
+            await asyncio.sleep(0.1)
+    trial_pets = await secondary.evaluate("() => self.nativeApplicationRuntime.cheatOptions.snapshot().pets.map(p => p.name)")
+    assert trial_pets == [name], 'The trial must contain only the staged pet.'
+    watch = await call('pen_watch', picture=(720, 480))
+    assert watch['tick'] > 0, watch
+    assert await page.evaluate(SAVED) == 0
+    await call('pen_end')
+    await frame.wait_for(state='detached')
+    await stop.click()
+    await asyncio.wait_for(stopped.wait(), timeout=10)
+    await dialog.get_by_role('button', name='Close', exact=True).last.click()
+    await dialog.wait_for(state='detached')
+    assert await page.evaluate(SAVED) == 0
+    assert await page.evaluate("entryModule.applicationSession.snapshot().phase") == 'playing'
+    assert not errors, errors
+    return {'tools': len(tools), 'breeds': len(breeds), 'trialTick': watch['tick'], 'savedPets': 0}
+
+
+async def run(args):
+    if args.out:
+        args.out.mkdir(exist_ok=True, parents=True)
+    base = handler_for(load_project_assets(), runtime_config={'hidden': [], 'disabled': [], 'skipPregame': False})
+
+    class Handler(base):
+        def log_message(self, *args):
+            pass
+
+    with PetzHTTPServer(('127.0.0.1', 0), Handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            async with async_playwright() as p:
+                browser = await p.chromium.launch(channel='msedge' if args.browser == 'msedge' else None)
+                try:
+                    page = await browser.new_page(viewport={'width': 1280, 'height': 920})
+                    return await check(page, f'http://127.0.0.1:{server.server_port}', args.bundle, args.out)
+                finally:
+                    await browser.close()
+        finally:
+            server.shutdown()
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--bundle', required=True, type=Path)
+    parser.add_argument('--out', type=Path)
+    parser.add_argument('--browser', choices=['chromium', 'msedge'], default='chromium')
+    print(json.dumps(asyncio.run(run(parser.parse_args()))), flush=True)

@@ -151,6 +151,7 @@ tests/petz/browser-adoption-dialog-gdi.test.mjs
 tests/petz/native-adoption-dialogs.test.mjs
 tests/petz/browser-adoption-name.test.mjs
 tests/petz/browser-app-bootstrap.test.mjs
+tests/petz/browser-asset-trial.test.mjs
 tests/petz/browser-application-client-input.test.mjs
 tests/petz/browser-application-client-keys.test.mjs
 tests/petz/browser-application-dialog-menu-routing.test.mjs

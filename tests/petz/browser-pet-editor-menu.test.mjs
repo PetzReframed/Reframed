@@ -20,6 +20,20 @@ function bar(uiConfiguration={},{tools=['breed','editor']}={}){
  return{sent,opened,header,toolRows,names:()=>root.children.filter(e=>e.tag==='button').map(e=>e.textContent)};
 }
 
+test('the asset editor needs the Petz desktop capability and a connected panel',()=>{
+ const options={tools:['editor','assetEditor']};
+ const rows=settings=>bar(settings,options).toolRows().map(row=>row.dataset.portCommand);
+ assert.deepEqual(rows({}),['editor']);
+ assert.deepEqual(rows({desktopBuild:true}),['editor']);
+ assert.deepEqual(rows({desktopAssetEditor:true}),['editor']);
+ const desktop={desktopBuild:true,desktopAssetEditor:true};
+ assert.deepEqual(bar(desktop).toolRows().map(row=>row.dataset.portCommand),['breed','editor']);
+ const made=bar(desktop,options),asset=made.toolRows()[1];
+ assert.equal(asset.textContent,'AI Asset Editor...');
+ asset.fire('click');
+ assert.deepEqual(made.opened,['assetEditor']);
+});
+
 test('Tools has Editor... under Breed...; the row asks the page for the chooser and sends the game nothing',()=>{
  assert.deepEqual(BROWSER_PET_EDITOR_COMMAND,{id:61209,text:'Editor...',parent:'menu.tools'});
  assert.deepEqual(browserPetEditorKeys(),['menu.tools','menu.tools.editor','command.61209']);
