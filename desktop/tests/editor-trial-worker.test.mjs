@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
+import {paletteBitmap,CHECK_PALETTE} from '../../tests/petz/custom-breed-fixture.mjs';
+import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
+import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
+import {prepareNativeCustomBreeds} from '../../web/petz/native-custom-breeds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
 // Load the worker entry without starting a browser, native game or database.
@@ -55,4 +59,32 @@ test('each pen has private settings and writes only to a copy of its staged pet'
  assert.equal(fresh.optionStorage.length,0);
  assert.equal(fresh.optionStorage.getItem('sound'),null);
  assert.deepEqual(fresh.petStorage.mountFiles().map(f=>f.bytes),[bytes]);
+});
+
+test('a trial mounts its own palette and loose texture through the game readers',async()=>{
+ const settings=config(),bytes=paletteBitmap(CHECK_PALETTE);
+ settings.assetTrial.files=['palettes','textures'].map(folder=>({folder,name:'Coat.bmp',bytes}));
+ const {trialFiles}=await prepareDesktopAssetTrial(settings);
+ bytes.fill(0);
+ const catalog=await prepareNativeCustomBreeds({payload:{breeds:[]},files:trialFiles.breeds});
+ assert.deepEqual(catalog.snapshot().failed,[]);
+ assert.equal(catalog.snapshot().palettes.length,1);
+ const world={},filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz\\Resource'],currentDirectory:'C:\\Petz'});
+ const runtime=createBrowserLocalFilesRuntime({filesystem,world,open:trialFiles.open});
+ await runtime.sync(trialFiles.textures[0]);
+ const path=world.localTexturePath('coat.bmp');
+ assert.equal(path,'C:\\Petz\\Resource\\Textures\\Coat.bmp');
+ assert.deepEqual(filesystem.fileBytes(path),paletteBitmap(CHECK_PALETTE));
+ const fresh=await prepareDesktopAssetTrial(config());
+ assert.equal(fresh.trialFiles.open().read(trialFiles.textures[0].key),undefined);
+ assert.equal(fresh.trialFiles.breeds.length,0);
+});
+
+test('a trial rejects unsupported, mismatched, unsafe and duplicate file entries',async()=>{
+ const settings=config(),file={folder:'textures',name:'Coat.bmp',bytes:paletteBitmap(CHECK_PALETTE)};
+ for(const files of [null,[null],[{...file,folder:'skinz'}],[{...file,folder:'catz',name:'Coat.cat'}],
+  [{...file,folder:'dogz',name:'Coat.dog'}],[{...file,name:'../Coat.bmp'}],[{...file,bytes:file.bytes.slice(1)}],
+  [file,{...file,name:'coat.bmp'}],Array(33).fill(file)]){
+  await assert.rejects(prepareDesktopAssetTrial({...settings,assetTrial:{...settings.assetTrial,files}}));
+ }
 });

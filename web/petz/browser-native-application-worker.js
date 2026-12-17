@@ -21,6 +21,32 @@ import {browserStorageName} from '../shared/browser-storage-filename.js';
 import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
 
+// File Manager verifies names and bytes. The trial's reader can only answer
+// requests for loose textures explicitly included in this run.
+async function prepareTrialFiles(files=[]){
+ if(!Array.isArray(files)||files.length>32)throw Error('Invalid Playpen file list.');
+ const breeds=[],textures=[],seen=new Set();
+ if(files.length){
+  const {checkLocalFile,loadLocalBreedTools}=await import('./browser-local-files-types.js');
+  const {localFileKey}=await import('../shared/browser-local-files-store-core.js');
+  await loadLocalBreedTools();
+  let total=0;
+  for(const file of files){
+   const {folder,name,bytes}=file??{};
+   if(!['catz','dogz','palettes','textures'].includes(folder)||typeof name!=='string'||
+      !(bytes instanceof Uint8Array)||(total+=bytes.length)>32*1024*1024)throw Error('Invalid Playpen support file.');
+   const key=localFileKey(folder,name);
+   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
+   seen.add(key);
+   const copy=new Uint8Array(bytes);
+   checkLocalFile(folder,name,copy);
+   if(folder==='textures')textures.push({folder,name,key,size:copy.length,bytes:copy});
+   else breeds.push({fileName:name,bytes:copy});
+  }
+ }
+ return {breeds,textures,open:()=>({read:key=>textures.find(file=>file.key===key)})};
+}
+
 // The desktop workbench gives a separate worker one staged pet. Start from
 // empty options and a private copy of that file, never the player's stores.
 export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,assetTrial,assetOverrides}){
@@ -29,12 +55,13 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
   throw Error('An editor trial requires a staged desktop pet.');
  const bytes=new Uint8Array(pet.bytes),name=readLocalSavedPet(bytes).name+'.pet';
  if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
+ const trialFiles=await prepareTrialFiles(assetTrial.files);
  const now=nativeUnixTime(Date.now());
  const petStorage=await showcasePetStore({loadFiles:()=>[{path:'C:\\Petz\\Adopted Petz\\'+name,bytes,id:'trial',stat:{ctime:now,mtime:now}}]});
  const optionStorage=showcaseOptions({length:0,getItem:()=>null});
  // Keep the allowlist small. In particular, desktop resources, mods, local
  // files and custom breeds would open additional stores at startup.
- return {petStorage,optionStorage,uiConfiguration:{desktopBuild,desktopAssetEditor,assetTrial,assetOverrides,
+ return {petStorage,optionStorage,trialFiles,uiConfiguration:{desktopBuild,desktopAssetEditor,assetTrial:{pet,toy:assetTrial.toy},assetOverrides,
   skipPregame:true,assetDelivery:'rooms',assetBackground:false,frameInterpolation:'off',pigsBunnies:true,fps:20}};
 }
 
@@ -132,7 +159,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  post({k:'progress',v:{stage:'prepare'}});
  const drawWorker=!trial&&typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({drawWorker,trialFiles:trial?.trialFiles,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,

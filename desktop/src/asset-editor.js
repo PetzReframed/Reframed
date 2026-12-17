@@ -69,7 +69,9 @@ function openEditor(env,templates,installer){
   if(cls)node.className=cls;
   parent.append(node);return node;
  }
- element(root,'style',styles);
+ const sheet=new CSSStyleSheet();
+ sheet.replaceSync(styles);
+ root.adoptedStyleSheets=[sheet];
  const report=message=>{status.textContent=message;};
  const fail=error=>report(error?.message||'Could not finish the operation.');
  function button(parent,label,action){
@@ -144,7 +146,7 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Ask the client to list its tools, create a draft and use pen_place. The client can inspect drafts you open here. Click in the pen to move a preview. Breed icons show the original portrait. Run in Game tests a stock-breed pet in a separate, silent Playpen for up to five minutes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Ask the client to list its tools, create a draft and use pen_place. The client can inspect drafts you open here. Click in the pen to move a preview. Breed icons show the original portrait. Run in Game tests a pet in a separate, silent Playpen for up to five minutes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
  const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
  status.setAttribute('role','status');

@@ -122,6 +122,7 @@ async def check(page, origin, bundle, out):
     await page.get_by_role('menuitem', name='AI Asset Editor...', exact=True).click()
     dialog = page.locator('dialog[aria-label="AI Asset Editor"]')
     pen = dialog.locator('canvas[aria-label="Test Pen"]')
+    assert await dialog.locator('main').evaluate("node => getComputedStyle(node).display") == 'grid'
     blank = await pen.evaluate('canvas => canvas.toDataURL()')
     await dialog.get_by_role('button', name='Start MCP', exact=True).click()
     stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
@@ -143,7 +144,8 @@ async def check(page, origin, bundle, out):
     toy = await call('edit_asset', kind='toy', templateId=template,
                      colors=[{'from': color, 'to': 86 if color == 85 else 85}])
     await call('pen_place', assetId=toy['assetId'], x=140, picture=(640, 400))
-    trial = await call('pen_run', assetId=draft, toyId=toy['assetId'])
+    pattern = await call('create_texture', name='Stripe', colors={'a': '#dd3322', 'b': '#ffffff'}, rows=['ab', 'ba'])
+    trial = await call('pen_run', assetId=draft, toyId=toy['assetId'], supportIds=[pattern['assetId']])
     assert trial['ready'] and trial['pet'] == draft and trial['toy'] == toy['assetId']
     frame = dialog.locator('iframe[data-trial-ready="true"]')
     await frame.wait_for()

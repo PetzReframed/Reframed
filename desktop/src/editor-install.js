@@ -2,7 +2,7 @@ import {nativeUnixTime} from '../../web/shared/browser-system-time.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {changedResources} from './editor-assets.js';
 
-const folders={palette:'palettes',texture:'textures',cat:'catz',dog:'dogz',sound:'sounds'};
+export const folders={palette:'palettes',texture:'textures',cat:'catz',dog:'dogz',sound:'sounds'};
 export const overrideKind=kind=>['toy','clothes','pig','bunny'].includes(kind);
 const key='petz.editor.overlays';
 

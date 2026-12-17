@@ -17,7 +17,9 @@ const penTools=[
  tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Items show sprites. Breed icons are static. Returns the resulting PNG.',{
   assetId,x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Start a live, isolated Playpen with a staged .pet and an optional edited starter toy. Uses a separate game instance for at most five minutes. The pet must use an installed stock breed.',{assetId,toyId:assetId},['assetId']),
+ tool('pen_run','Start a live, isolated Playpen with a staged .pet and an optional edited starter toy. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. The trial cannot see player files.',{
+  assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
+ },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
  tool('pen_end','End a live trial and discard its changes.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
@@ -78,7 +80,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(asset.kind==='sound')throw Error('Select this sound pack in the workbench and press Play.');
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
-  const options={x:320,y:352,size:asset.kind==='pet'?234:148,...previous,...args};
+  const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
   const {size,paletteId,textureId,textureIndex,frame,animation}=options;
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
@@ -112,7 +114,13 @@ export function createWorkspace({application,templates,pen,trial,change}){
    return {content:[text(await actions.call(name,args))]};
   }
   const {assetId:id}=args;
-  if(name==='pen_run')return {content:[text(await trial.run(get(id,'pet'),args.toyId===undefined?undefined:get(args.toyId,'toy'),signal))]};
+  if(name==='pen_run'){
+   const {toyId,supportIds=[]}=args;
+   if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
+    throw Error('Choose up to 16 distinct supporting drafts.');
+   const toy=toyId===undefined?undefined:get(toyId,'toy');
+   return {content:[text(await trial.run(get(id,'pet'),toy,signal,supportIds.map(value=>get(value))))]};
+  }
   if(name==='pen_watch'){
    const {tick,data}=trial.view();
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};

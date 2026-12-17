@@ -3,7 +3,7 @@ import test from 'node:test';
 import {editorConnection} from '../src/editor-connection.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
-import {trialConfiguration} from '../src/editor-trial.js';
+import {trialConfiguration,trialViewport} from '../src/editor-trial.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
@@ -42,6 +42,12 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
+test('initialization receives the native display before the Playpen uses the preview area',()=>{
+ assert.deepEqual(trialViewport(),{left:0,top:0,right:1024,bottom:768});
+ assert.equal(trialViewport('room'),null);
+ assert.deepEqual(trialViewport('playpen'),{left:0,top:0,right:720,bottom:480});
+});
+
 test('only the player installer submits checked copies to the running game',async()=>{
  const {workspace,call}=fixture();
  const seen=[];
@@ -61,7 +67,16 @@ test('only the player installer submits checked copies to the running game',asyn
  const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
  const pet=workspace.importPet(name.replace('.pet',' (1).pet'),bytes);
  assert.equal(pet.name,name);
- const configuration=trialConfiguration(workspace.get(pet.assetId),null,new Map());
+ const copy=workspace.get(pet.assetId),pattern=workspace.get(texture.assetId);
+ const configuration=await trialConfiguration(copy,null,{},[pattern]);
+ const [file]=configuration.assetTrial.files;
+ assert.equal(file.folder,'textures');
+ assert.equal(file.name,texture.name);
+ assert.deepEqual(file.bytes,pattern.bytes);
+ assert.notEqual(file.bytes.buffer,pattern.bytes.buffer);
+ await assert.rejects(trialConfiguration(copy,null,{},[copy]),/distinct breeds/);
+ await assert.rejects(trialConfiguration(copy,null,{},[pattern,pattern]),/distinct breeds/);
+ await assert.rejects(call('pen_run',{assetId:pet.assetId,supportIds:'invalid'}),/supporting drafts/);
  assert.notEqual(configuration.assetTrial.pet.bytes,bytes);
  configuration.assetTrial.pet.bytes.fill(0);
  await installer.install(workspace.get(pet.assetId));

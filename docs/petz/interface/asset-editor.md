@@ -19,7 +19,7 @@ Keep the token private. A client on another device cannot use the loopback addre
 
 **Show in Pen** displays a preview. Click in the pen to position a draft. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
 
-**Run in Game** starts a separate, silent game with a copy of one pet. This uses more memory than a preview. It supports pets whose breed is available in a clean game. The client can include an edited starter toy marked `liveTrial` by `list_asset_templates`. The pen cannot fit new clothing or load a player's custom breed library. **End Trial** discards the private room and its temporary save. A trial ends automatically after five minutes.
+**Run in Game** starts a separate, silent game with a copy of one pet. This uses more memory than a preview. The client can include an edited starter toy marked `liveTrial` by `list_asset_templates`. It can also supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library. **End Trial** discards the private room and its temporary save. A trial ends automatically after five minutes.
 
 **Export** downloads the selected file. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
 
