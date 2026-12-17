@@ -60,6 +60,17 @@ export function createEyes(rand15) {
   return eyes;
 }
 
+// The upper lid DrawEyeball draws on an eye, as drawnEyes takes the eye: the angle of its edge in 256ths of a turn and
+// its height in pixels. DrawEyeball keeps both with the eye's square for XBallz::DrawEyelashes (VA 0x48f5ef-0x48f77c).
+export function upperLid({half, left, up, across}, lids) {
+  const closure = left ? lids.leftClosure : lids.rightClosure;
+  const lid = slantedEyelid(eyelidDirection(up, across), Math.max(0, Math.min(100, closure)) || 1,
+    left ? lids.leftSlant : -lids.rightSlant,
+    (closed, amount) => nativeSignedRound(Math.fround(closed * (1 + Math.fround(amount / 128 / 5000)))));
+  return {edge: normalizePetzAngle(lid.angle) || 0,
+          height: Math.trunc(2 * half * Math.max(1, Math.min(100, lid.closure)) / 100)};
+}
+
 // What DrawEyeball draws on an eye after its ball and its paint balls, about the eye's center: where the iris goes, and
 // the pixels of each lid as runs [x, y, width], in the order the lids are drawn. `half` is the eye's half-width, `left`
 // whether it is the second ball of [Eyes], `up` and `across` the rows of the two eyes' average basis, `turn` the baby's
@@ -67,12 +78,7 @@ export function createEyes(rand15) {
 // half as high and turned against the upper one, and the lid at the side of an eye that turns away from the player take
 // the color of the head's ball.
 export function drawnEyes({half, left, up, across, turn, iris}, lids) {
-  const closure = left ? lids.leftClosure : lids.rightClosure;
-  const lid = slantedEyelid(eyelidDirection(up, across), Math.max(0, Math.min(100, closure)) || 1,
-    left ? lids.leftSlant : -lids.rightSlant,
-    (closed, amount) => nativeSignedRound(Math.fround(closed * (1 + Math.fround(amount / 128 / 5000)))));
-  const edge = normalizePetzAngle(lid.angle) || 0;
-  const height = Math.trunc(2 * half * Math.max(1, Math.min(100, lid.closure)) / 100);
+  const {edge, height} = upperLid({half, left, up, across}, lids);
   const halfEdge = Math.trunc(edge / 2);
   const lowerEdge = edge > 0 ? Math.max(110, 128 - halfEdge) : Math.min(-110, -128 - halfEdge);
   const runs = (rows, angle) => eyelidHeightRows(2 * half, rows, angle).flatMap(

@@ -2,17 +2,19 @@
 // doll from tools/babyz/doll_model.py, or a frame of the baby from tools/babyz/baby_model.py. The form holds one
 // frame's ball records after the pose routines and the added balls' attachment, the LNZ fields the renderer reads, the
 // textures and the palette. The module scales and turns the balls as GetCartesianCoordinates does, orders them as
-// XBallz::ZOrder does and draws the balls, their paint balls, the irises, the faces and the lines between them as
-// XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the shared rasterizers. The pages show the
-// drawing through web/babyz/live-models.mjs.
+// XBallz::ZOrder does and draws the balls, their paint balls, the irises, the faces, the lines between them and the
+// lashes of an appearance that has them as XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the
+// shared rasterizers. The pages show the drawing through web/babyz/live-models.mjs.
 import {NativeRandom} from "../shared/native-random.js";
+import {normalizePetzAngle} from "../shared/native-arithmetic.js";
 import {nativeBallSize, rasterNativeBall, rasterNativeClippedCircle, rgbColor} from "../shared/ball-surface.js";
 import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../shared/line-surface.js";
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
 import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
   from "../shared/renderer.js";
-import {nativeActorTilt, rawOrientationTrace, rotateHeadPoint, transformNativeActorPoint}
-  from "../shared/texture-orientation.js";
+import {nativeActorTilt, nativeAngleTrig, rawOrientationTrace, rotateHeadPoint, rotationBasis,
+        transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {upperLid} from "./eyes.mjs";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 const PARKED = 0x5000;
@@ -164,6 +166,17 @@ export function headTurns({head, headTurn}) {
   return index => balls.has(index) ? headTurn : null;
 }
 
+// The way the two eyes of a model look, which the eyelids and the lashes follow: the rows of the eyes' average basis
+// that give the up and the across direction, each component truncated as DrawEyeball truncates it (XBallz::CalcEyeDir,
+// VA 0x48e2a7), for the model's actor rotation `actor` (projectBallModel). Null for a model without two eyes.
+export function eyeBasis(model, actor) {
+  if (model.eyes?.length !== 2) return null;
+  const turnOf = headTurns(model);
+  const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor));
+  const average = row => bases[0][row].map((value, axis) => Math.trunc((value + bases[1][row][axis]) / 2) || 0);
+  return [average(1), average(0)];
+}
+
 // The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
 // yaw, `model.yaw` in 256ths of a turn, then by its roll and its after-tilt, and stored as signed shorts, each ball's
 // half-width, and the frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn
@@ -229,6 +242,95 @@ export function outlineEdges(drawn, width, height, under = null) {
   return edges;
 }
 
+// XDrawPort::XDrawLine (VA 0x4a5f7e): the pixels of a line one pixel wide, from its start to its end, both included.
+// It steps along the longer side, and along the rows when both are equal, and moves one pixel across whenever the
+// error, which starts at minus the longer side and grows by twice the shorter one, is 0 or more. The Cuckoo Clock's
+// module keeps the same walk for its hands (web/babyz/cuckoo-clock.mjs linePixels), as a page holds that module whole.
+function linePixels([x, y], [endX, endY]) {
+  const dx = Math.abs(endX - x), dy = Math.abs(endY - y);
+  const stepX = endX < x ? -1 : 1, stepY = endY < y ? -1 : 1;
+  const pixels = [];
+  if (dy < dx) {
+    for (let error = -dx; ; x += stepX) {
+      error += 2 * dy;
+      pixels.push([x, y]);
+      if (x === endX) break;
+      if (error >= 0) {
+        y += stepY;
+        error -= 2 * dx;
+      }
+    }
+  } else {
+    for (let error = -dy; ; y += stepY) {
+      error += 2 * dx;
+      pixels.push([x, y]);
+      if (y === endY) break;
+      if (error >= 0) {
+        x += stepX;
+        error -= 2 * dy;
+      }
+    }
+  }
+  return pixels;
+}
+
+// A point of a lash as XBallz::DrawEyelashes rounds it (VA 0x48fafa-0x48fb8d): to the nearer integer, a half toward
+// zero.
+function nearest(value) {
+  const whole = Math.trunc(value);
+  if (value > 0) return value - whole > 0.5 ? whole + 1 : whole;
+  return (whole - value > 0.5 ? whole - 1 : whole) || 0;
+}
+
+const sine = angle => nativeAngleTrig(angle)[1], cosine = angle => nativeAngleTrig(angle)[0];
+
+// The lashes XBallz::DrawEyelashes draws on an eye (VA 0x48fa56), as lines [[x, y], [endX, endY]] in the model's
+// coordinates. The first argument is the form's [Eyelash Info] (tools/babyz/baby_appearance.py baby_eyelashes) and
+// `left` whether the eye is the second ball of [Eyes], whose lashes take the lengths from the last. (x, y) is the eye's
+// center and `half` its half-width: the routine reads the eye's square, x ± half and y ± half, from what DrawEyeball
+// keeps of the upper lid, with the lid's angle a and height h (web/babyz/eyes.mjs upperLid). XDrawPort::XFillCircleEx
+// turns the angle of a lid it fills round to 128 - a in the block itself (VA 0x4a5ef4-0x4a5f08), and DrawEyeball keeps
+// the block after that fill (VA 0x48f5e3-0x48f6a1), so the routine reads 128 - a. `facing` is the turn of the baby
+// and of its head together. A point divided by 256 is truncated toward zero, and the products and quotients of the
+// floating-point steps are taken in the routine's order.
+export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edge: lid, height}, facing) {
+  // The turn, brought within half a turn either way, hides the left lashes outside -45 through 60 and the right ones
+  // outside -60 through 45 (VA 0x48fcd4-0x48fd45).
+  let turn = facing;
+  if (turn > 128) turn -= 256;
+  if (turn < -128) turn += 256;
+  if (left ? turn < -45 || turn > 60 : turn < -60 || turn > 45) return [];
+  // The lashes start on a line across the point `reach` from the square's middle, taken one pixel to the left, toward
+  // (sin a, -cos a) (VA 0x48fa80-0x48fcd1), the side where DrawEyeball has the lid's edge, half - h from the middle
+  // (VA 0x48f04b-0x48f3bc): 3 pixels past that edge, on the lid.
+  const edge = normalizePetzAngle(128 - lid);
+  const size = 2 * half, count = lengths.length, apart = Math.trunc(size * spacing / 200);
+  const reach = Math.trunc(size / 2) - height + 3;
+  const startX = x - 1 + Math.trunc(reach * sine(edge) / 256), startY = y + Math.trunc(reach * cosine(edge) / 256);
+  const along = normalizePetzAngle(edge + 64), back = normalizePetzAngle(edge - 127);
+  // A lash shortens toward a point beside its start as the lid closes, and turns over past it once the lid is about
+  // two thirds closed: to k percent, 128 - trunc(200 h / size) within -100 through 100 (VA 0x4900d5-0x490122).
+  const shown = Math.max(-100, Math.min(100, 100 - (Math.trunc(height * 200 / size) - 28)));
+  const lines = [];
+  for (let lash = 0; lash < count; lash++) {
+    // Even steps from one end of the line to the other, of the spread angle from -angle to angle and of the place
+    // from -apart to apart (VA 0x48fd6a-0x48fdc2).
+    const spread = Math.trunc(2 * angle * lash / (count - 1)) - angle;
+    const offset = -apart + 2 * apart * lash / (count - 1);
+    const fromX = startX - nearest(sine(along) * offset / 256), fromY = startY - nearest(cosine(along) * offset / 256);
+    const length = lengths[left ? count - 1 - lash : lash], turned = normalizePetzAngle(64 - edge + spread);
+    const toX = fromX + Math.trunc(length * cosine(turned) / 256);
+    const toY = fromY + Math.trunc(length * sine(turned) / 256);
+    // The routine reads the cosine table 64 entries on for the spread (VA 0x490050), an angle the form keeps within
+    // 64 either way.
+    const pull = length * cosine(spread + 64) / 256;
+    const pivotX = fromX - cosine(back) * pull / 256, pivotY = sine(back) * pull / 256 + fromY;
+    lines.push([[fromX, fromY], [nearest((toX - pivotX) * shown / 100 + pivotX),
+                                 nearest((toY - pivotY) * shown / 100 + pivotY)]]);
+  }
+  return lines;
+}
+
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
 // a circle laid over the pixels, shown only on the pixels of its `clip` mask, with a `ring` of that many pixels in
@@ -244,7 +346,10 @@ export function outlineEdges(drawn, width, height, under = null) {
 // parts it too: the sprite held at an omitted ball comes where that ball lies in the draw order (VA 0x48d4bd-0x48d4fe),
 // before everything that belongs to the next drawn ball. A ball the model lacks parts nothing. A model with `outline`
 // set, the form of a sprite whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take
-// palette color 244, and no iris shows on them.
+// palette color 244, and no iris shows on them. A model that carries `eyelashes`, its form's [Eyelash Info]
+// (eyelashLines), and `lids`, the lids' channels, is drawn with the lashes where DisplayBallzFrame draws them, in their
+// color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
+// over the lids that a page draws on an iris's pixels (web/babyz/live-models.mjs).
 export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
@@ -344,17 +449,72 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
   // The drawn balls that come before an omitted ball in whose place the picture parts.
   const before = inPlace && balls[overBall] && !drawn(overBall)
     ? new Set(order.slice(0, order.indexOf(overBall)).filter(index => drawn(index) && !irises.has(index))) : null;
-  for (const shape of sequence) {
-    if (before?.size === 0 && split === null && !(shape.kind === "line" && shape.line.drawAfter)) {
-      drawPinned();
-      part();
+  // The lashes of a form with [Eyelash Info], drawn when the model carries the lids' channels, `model.lids`
+  // (web/babyz/eyes.mjs createEyes), whose upper lids they follow: the left eye's, of the second ball of [Eyes], then
+  // the right eye's, each side with the balls its brow list marks, the number of balls the list names and how many of
+  // the marked ones the draw order has passed. XBallz::DisplayBallzFrame counts each marked ball it passes, drawn or
+  // not (VA 0x48d17c-0x48d1f4). It draws a side's lashes after the block of the drawn ball at which the count equals
+  // the list's, once the lines drawn after that ball are drawn (VA 0x48dcd2-0x48de1d), and a side not drawn by then
+  // after the last ball (VA 0x48de29-0x48dee1), all before the outline. A side whose eye is not drawn draws nothing.
+  const lashes = [];
+  if (model.eyelashes && model.lids && model.eyes?.length === 2) {
+    const [up, across] = eyeBasis(model, actor), facing = (model.yaw ?? 0) + (model.headTurn?.[0] ?? 0);
+    for (const left of [true, false]) {
+      const {eye} = model.eyes[left ? 1 : 0], brows = model.eyelashes.brows[left ? 0 : 1];
+      const lid = upperLid({half: halves[eye], left, up, across}, model.lids);
+      const lines = drawn(eye) ? eyelashLines(model.eyelashes, left, points[eye], halves[eye], lid, facing) : [];
+      lashes.push({marks: new Set(brows), named: brows.length, seen: 0, done: false, lines});
     }
+  }
+  // XDrawPort::XDrawLine draws nothing of a line with an end outside its port (VA 0x4a5f9a-0x4a6035). The sprite's
+  // port begins at the frame's top-left corner, and DisplayBallzFrame makes it at least 300 pixels wide and high once
+  // a frame is larger than the first one it drew there (VA 0x48cc5b, 0x48cca7, 0x48cf09). The picture shows the
+  // frame's part of it.
+  const portWidth = Math.max(300, width), portHeight = Math.max(300, height);
+  const inPort = ([px, py]) => px >= bounds[0] && py >= bounds[1] && px < bounds[0] + portWidth &&
+    py < bounds[1] + portHeight;
+  const drawLashes = side => {
+    const color = [...rgbColor(palette[model.eyelashes.color]), 255];
+    side.done = true;
+    for (const line of side.lines) {
+      if (!line.every(inPort)) continue;
+      for (const [px, py] of linePixels(...line)) {
+        const column = px - bounds[0], row = py - bounds[1];
+        if (column >= width || row >= height) continue;
+        data.set(color, (row * width + column) * 4);
+        owner[row * width + column] = drawing;
+      }
+    }
+    drawing++;
+  };
+  // Passes the draw order on to the drawn ball `index`, counting the marked balls, and draws each side whose count is
+  // reached.
+  let slot = 0;
+  const passLashes = index => {
+    while (slot < order.length) {
+      const passed = order[slot++];
+      for (const side of lashes) if (side.marks.has(passed)) side.seen++;
+      if (passed === index) break;
+    }
+    for (const side of lashes) if (!side.done && side.seen === side.named) drawLashes(side);
+  };
+  // The drawn ball whose block is still open: the lines drawn after it and its pinned lines, and then the lashes'
+  // check, close it.
+  let open = null;
+  const close = () => {
+    drawPinned();
+    if (open !== null && lashes.length) passLashes(open);
+    open = null;
+  };
+  for (const shape of sequence) {
+    const opens = !(shape.kind === "line" && shape.line.drawAfter);
+    if (opens) close();
+    if (before?.size === 0 && split === null && opens) part();
     if (shape.kind === "line") {
       drawPinned(shape.line.drawAfter ? shape.line.row : -1);
       drawLine(shape.line);
       continue;
     }
-    drawPinned();
     const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
     const source = ball.texture === null ? null : sources[ball.texture];
     let turn = [0, 0];
@@ -410,9 +570,11 @@ export function drawBallModel(model, depthOrder = null, overBall = null, inPlace
     if (index === overBall) part();
     before?.delete(index);
     pending = pinned[index];
+    open = index;
   }
-  drawPinned();
+  close();
   if (before && split === null) part();
+  for (const side of lashes) if (!side.done) drawLashes(side);
   let over = null;
   if (split !== null) {
     const pixels = new Uint8Array(width * height);

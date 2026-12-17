@@ -6,9 +6,10 @@ VA 0x460094-0x4600fd, 0x46040d-0x460448). The stock baby's appearance is CU. A s
 Linez::StreamOut wrote for it (VA 0x4ba42b). baby_sections answers the sections of either, and the other functions
 read from them what the prepared pictures (tools/babyz/pose_preview.py) and the frames the browser draws
 (tools/babyz/baby_model.py) both draw, so that a frame is the same picture on both sides: the textures, the paint
-balls and the added balls.
+balls and the added balls. baby_eyelashes reads the lashes, which only the browser draws, with the lids.
 """
 from contextlib import suppress
+import re
 
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, lnz_sections, move_specs, numbers, project_ball_specs)
@@ -23,6 +24,12 @@ HEAD_AREAS = {8, 11, 12, 14, 15, 16, 17, 18, 20}
 HEAD_LIMITS = ("head rotation limits", "head tilt limits")
 # The key balls the pages read: the head, the default glue ball, the neck, the belly and the after-tilt's facer.
 KEY_BALLS = (0, 1, 2, 9, 12)
+# What Linez keeps of [Eyelash Info]: 30 lengths, and a mark for each of 645 balls in each list of brows (Linez
+# +0x22a08 and +0x22a8c, +0x22d11).
+MAX_LASHES = 30
+BROW_MARKS = 645
+# An integer of a list row and the comma that may follow it, as Linez::ReallyLoadLinezFile reads them.
+LASH_ITEM = re.compile(r"\s*([-+]?\d+)\s*,?")
 
 
 def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None) -> dict[str, list[str]]:
@@ -40,6 +47,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     - [256 Eyelid Color], the palette index of the upper eyelids.
     - [Head Rotation Limits] and [Head Tilt Limits], how far the head turns and nods.
     - [Texture List] and [Paint Ballz] as baby_textures and baby_paints read them.
+    - [Eyelash Info] as baby_eyelashes reads it.
 
     The texture, added-ball and paint indices of a section count in the sections taken, as the game counts them in
     the sections it holds."""
@@ -93,6 +101,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
     take("polygons", lambda read: base_polygons(read, base, colors))
     take("texture list", lambda read: baby_textures(module, colors, read))
     take("paint ballz", lambda read: baby_paints(read, count, colors))
+    take("eyelash info", lambda read: baby_eyelashes(read, colors))
     return sections
 
 
@@ -168,3 +177,45 @@ def baby_paints(sections: dict, count: int, colors: list[str]) -> list[dict]:
     if not all(0 <= paint["fill"] < len(colors) for paint in paints):
         raise AssetError("Baby paint ball color exceeds the room palette")
     return [paint for paint in paints if paint["outline"] == -1 and 0 <= paint["diameterPercent"] <= 100]
+
+
+def baby_eyelashes(sections: dict, colors: list[str]) -> dict | None:
+    """The lashes of [Eyelash Info] as the browser draws them (babyz/live-drawing.md#the-lashes): `lengths`, the length
+    of each lash in pixels, `angle`, how far the outer lashes spread, in 256ths of a turn, `spacing`, how far apart
+    they lie in percent of the eye's width, `color`, a palette index, and `brows`, the balls that the draw order
+    passes before it draws the lashes of the second ball of [Eyes], and those before the lashes of the first. None
+    for an appearance without the section, without a lash or with a negative color, for which XBallz::DrawEyelashes
+    draws nothing (VA 0x48fa56, 0x48fa72).
+
+    Linez::ReallyLoadLinezFile reads the six rows in that order (VA 0x4bc096, the section at 0x4bead8). A list takes
+    integers, a comma after each passed over, up to -1 or to the first item that is not an integer. A single value
+    keeps -1 unless its row starts with an integer. The section is refused, and gives no lashes, where the game would
+    read or draw past its bounds or where its reading was not followed: with fewer than six rows, a single lash,
+    which divides by zero (VA 0x48fd7f), more lengths than the 30 the game keeps, a spread of more than 64 either
+    way, which reads past the cosine table (VA 0x490050), a color outside the palette, or a ball of a list outside
+    its 645 marks."""
+    rows = sections.get("eyelash info")
+    if rows is None:
+        return None
+    if len(rows) < 6:
+        raise AssetError("A baby's [Eyelash Info] needs six rows")
+
+    def items(row: str) -> list[int]:
+        values, at = [], 0
+        while (item := LASH_ITEM.match(row, at)) and int(item[1]) != -1:
+            values.append(int(item[1]))
+            at = item.end()
+        return values
+
+    def value(row: str) -> int:
+        item = re.match(r"\s*([-+]?\d+)", row)
+        return int(item[1]) if item else -1
+
+    lengths, angle, spacing, color, left, right = (
+        items(rows[0]), value(rows[1]), value(rows[2]), value(rows[3]), items(rows[4]), items(rows[5]))
+    if (len(lengths) == 1 or len(lengths) > MAX_LASHES or abs(angle) > 64 or color >= len(colors)
+            or not all(0 <= ball < BROW_MARKS for ball in left + right)):
+        raise AssetError("A baby's [Eyelash Info] cannot be drawn")
+    if color < 0 or not lengths:
+        return None
+    return {"lengths": lengths, "angle": angle, "spacing": spacing, "color": color, "brows": [left, right]}

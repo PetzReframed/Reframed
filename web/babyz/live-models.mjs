@@ -12,8 +12,8 @@
 // (babyz/live-drawing.md#the-eyelids).
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
-import {rotateRawOffset, rotationBasis} from "../shared/texture-orientation.js";
-import {afterTilt, drawBallModel, drawEye, headTurns, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
+import {rotateRawOffset} from "../shared/texture-orientation.js";
+import {afterTilt, drawBallModel, drawEye, eyeBasis, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
 import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {createLook} from "./look.mjs";
@@ -279,11 +279,8 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
     attributes[name] = [ball].flat().map(index => `${points[index][0] - cx},${points[index][1] - cy}`).join(" ");
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
   }
-  if (model.eyes?.length === 2) {
-    const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), headTurns(model)(eye), actor));
-    const average = row => bases[0][row].map((value, axis) => Math.trunc((value + bases[1][row][axis]) / 2) || 0);
-    attributes["data-eye-basis"] = `${average(1)} ${average(0)}`;
-  }
+  const basis = eyeBasis(model, actor);
+  if (basis) attributes["data-eye-basis"] = basis.join(" ");
   return attributes;
 }
 
@@ -392,11 +389,13 @@ function publishLayers(doc, form) {
 //
 // Where the pose view names the colors of the eyelids, #baby-eyes (tools/babyz/pose_preview.py entry_pose_view), the
 // module steps the baby's eyes every 30 milliseconds and draws the lids in the eyes' groups of the frame shown, live or
-// prepared, over the iris, which the upper lid pushes (babyz/live-drawing.md#the-eyelids). The playback asks for an
-// expression, or a script aims a lid, with babyz-baby-eyes. It asks for a look with babyz-baby-look, whose detail names
-// a look of web/babyz/look.mjs as `kind` with what that look takes. The head and the irises move toward their aims with
-// each frame the playback shows, before the frame is drawn, and the event of the frame answers the head's turn as
-// `head` (babyz/live-drawing.md#the-turn-of-the-head). The eyes are the one baby's, whatever room it is in.
+// prepared, over the iris, which the upper lid pushes (babyz/live-drawing.md#the-eyelids). A live frame of a form whose
+// appearance has lashes is drawn with them, and drawn again when the lids move (babyz/live-drawing.md#the-lashes),
+// whereas a prepared frame shows none. The playback asks for an expression, or a script aims a lid, with
+// babyz-baby-eyes. It asks for a look with babyz-baby-look, whose detail names a look of web/babyz/look.mjs as `kind`
+// with what that look takes. The head and the irises move toward their aims with each frame the playback shows, before
+// the frame is drawn, and the event of the frame answers the head's turn as `head`
+// (babyz/live-drawing.md#the-turn-of-the-head). The eyes are the one baby's, whatever room it is in.
 //
 // A live form that holds garments draws the baby in those it wears (clothing.mjs). babyz-baby-clothes asks about them
 // and changes them: its detail can `put` a garment on by its name, `take` off the one on a ball, with `table` on the
@@ -489,6 +488,18 @@ export function bindLiveModels(doc, clock = globalThis) {
         last.covers(x - half + pixel % picture.width, y - half + Math.trunc(pixel / picture.width)));
     }
   }
+  // The lids' channels a frame's lashes are drawn with: none for a form whose appearance has no lashes or a page that
+  // draws no lids.
+  const lashLids = () => form?.eyelashes && eyes ? Object.values(eyes.lids).join(" ") : "";
+  // Draws a live frame from what its record holds, its lashes with the lids as they are now, which the record keeps.
+  function paint(frame) {
+    const {group, number, turn, roll, layers, head, held} = frame, overBall = held ?? group.dataset.trayBall ?? null;
+    frame.lids = lashLids();
+    frame.picture = drawBabyFrame({...dressed, roll, lids: eyes?.lids}, number, depthOrder, turn,
+                                  overBall === null ? null : Number(overBall), layers, head, held !== null);
+    depthOrder = frame.picture.depthOrder;
+    group.innerHTML = markup(frame);
+  }
   function show(place) {
     const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
     const roll = Number(place.getAttribute("data-roll") ?? 0);
@@ -503,11 +514,7 @@ export function bindLiveModels(doc, clock = globalThis) {
     const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, dressing, held};
     if (number !== undefined) {
       write(group, turn, layers, head, roll);
-      const overBall = held ?? group.dataset.trayBall ?? null;
-      Object.assign(frame, {number, turn, roll, picture: drawBabyFrame({...dressed, roll}, number, depthOrder, turn,
-        overBall === null ? null : Number(overBall), layers, head, held !== null)});
-      depthOrder = frame.picture.depthOrder;
-      group.innerHTML = markup(frame);
+      paint(Object.assign(frame, {number, turn, roll}));
     }
     drawEyes(frame);
     shown.set(place, frame);
@@ -592,6 +599,8 @@ export function bindLiveModels(doc, clock = globalThis) {
     eyes.step();
     // The baby the player sees: on the house page this id goes with the player from room to room (house-travel.mjs).
     const frame = shown.get(doc.getElementById("room-entry-pose"));
+    // Lashes follow the lids, so a live frame with lashes is drawn again, as it was shown, when the lids have moved.
+    if (frame?.picture && frame.lids !== lashLids()) paint(frame);
     if (frame) drawEyes(frame);
     clock.setTimeout(step, 30);
   }, 30);

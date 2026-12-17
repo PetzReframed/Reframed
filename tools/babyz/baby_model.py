@@ -7,7 +7,8 @@ reads and the palette. It holds what the prepared picture of the same frame draw
 entry_pose_view), from the sections tools/babyz/baby_appearance.py reads for the stock baby or for a saved one: the
 textures, the paint balls and, of the added balls, those of group 0 that are untextured or show their texture and the
 tears, which the page shows while the baby's tears are up. The page places the added balls itself, from the base ball
-and the offset that the form names for each, and draws the eyelids over the frame (web/babyz/eyes.mjs). live_frames
+and the offset that the form names for each, and draws the eyelids over the frame (web/babyz/eyes.mjs) and the lashes
+of an appearance that has them, which the form then holds (babyz/live-drawing.md#the-lashes). live_frames
 converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
 number of base balls and each added ball's group for the depth order, the head that the page turns, and each frame's
 records by its number.
@@ -29,8 +30,8 @@ from pathlib import Path
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
-from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
-                                         shown_texture)
+from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
+                                         baby_textures, shown_texture)
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import AddedGarment, Garment
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
@@ -157,6 +158,9 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
     # The after-tilt's facer is key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
     # VA 0x486fa7). The renderer reads its frame angles from each frame.
     facer = _key_ball_references({}, sections, count, (12,), "after-tilt facer")[0]
+    # The lashes of an appearance with [Eyelash Info], which the page draws with the lids and the prepared pictures
+    # leave out with them.
+    lashes = baby_eyelashes(sections, colors)
     # The baby's ball state asks for the outline around its whole shape, whatever its appearance
     # (BabySprite::InitBabySprite, VA 0x5831d8 and 0x5831e5, babyz/live-drawing.md#the-outline-around-the-baby), as a
     # doll's does (tools/babyz/doll_model.py toy_model). The prepared pictures take it on every frame.
@@ -165,7 +169,8 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "drawSmallBalls": draw_small_balls(sections), "drawLinesBeforeBalls": bool(rows and numbers(before[0])[0]),
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
             "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
-            "tears": list(tears), "head": baby_head(sections, count), "outline": True}, frames
+            "tears": list(tears), "head": baby_head(sections, count), "outline": True,
+            **({"eyelashes": lashes} if lashes else {})}, frames
 
 
 def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], sections: dict | None = None) -> dict:

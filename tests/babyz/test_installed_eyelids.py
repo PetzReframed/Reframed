@@ -14,6 +14,7 @@ import unittest
 
 from server.petz.assets import PeFile, lnz_sections
 from tests.babyz.test_doll_drawing import NODE, ROOT
+from tools.babyz.baby_appearance import baby_eyelashes
 from tools.babyz.baby_model import house_form
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -174,6 +175,56 @@ class InstalledEyelidTests(unittest.TestCase):
         lashes = {resource.name for resource in self.module.resources
                   if resource.kind == "LNZ" and b"\n[Eyelash Info]" in self.module.get("LNZ", resource.name)}
         self.assertEqual(lashes, {"AG", "AGX", "BG", "BGX", "BRG", "BRGX", "WG", "WGX"})
+        # Each girl's lashes convert, so a saved girl's page draws them (babyz/live-drawing.md#the-lashes).
+        for name in sorted(lashes):
+            with self.subTest(name):
+                read = baby_eyelashes(lnz_sections(self.module.get("LNZ", name)), ["#000000"] * 256)
+                self.assertTrue(read and all(read["brows"]))
+
+    def test_the_lashes_follow_the_upper_lid_and_come_after_their_brows(self):
+        self.same([
+            # DrawEyeball keeps the upper lid's angle and height with the eye's square, in the block of the second ball
+            # of [Eyes] or in the first one's.
+            (0x48e50f, "mov", "edx, dword ptr [ecx + 0xac4]"), (0x48e529, "mov", "byte ptr [ebp - 0x4c], cl"),
+            (0x48f606, "add", "edx, 0xd950"), (0x48f6a1, "mov", "dword ptr [eax + 0x34], ecx"),
+            (0x48f6ad, "mov", "dword ptr [edx + 0x38], eax"), (0x48f6c7, "add", "eax, 0xd910"),
+            (0x48f761, "mov", "dword ptr [ecx + 0x34], edx"), (0x48f76d, "mov", "dword ptr [eax + 0x38], ecx"),
+            # It fills the upper lid from the block it then keeps, and reads the angle back after the fill, which
+            # XFillCircleEx turns round to 128 - a in the block for a lid.
+            (0x48f5e0, "mov", "dword ptr [ebp - 0xc], edx"), (0x48f5e3, "lea", "eax, [ebp - 0x40]"),
+            (0x48f5ea, "call", "0x4a5b8b"), (0x48f69e, "mov", "ecx, dword ptr [ebp - 0xc]"),
+            (0x4a5ef4, "mov", "ecx, 0x80"), (0x4a5ef9, "sub", "ecx, dword ptr [eax + 0x34]"),
+            (0x4a5efd, "call", "0x4f8c16"), (0x4a5f08, "mov", "dword ptr [edx + 0x34], eax"),
+            # DisplayBallzFrame counts each marked ball it passes. It draws a side's lashes after the lines drawn after
+            # the ball at which the count is complete, and a side not drawn by then after the last ball.
+            (0x48d1a2, "mov", "al, byte ptr [edx + 0x8c]"), (0x48d1d5, "mov", "dl, byte ptr [ecx + 0x311]"),
+            (0x48dcc1, "call", "0x48bbe4"), (0x48dcfc, "mov", "eax, dword ptr [ecx + 0x598]"),
+            (0x48dd02, "cmp", "eax, dword ptr [edx + 0x5a0]"), (0x48dd3e, "add", "ecx, 0xd950"),
+            (0x48dd4d, "call", "0x48fa56"), (0x48dd6f, "mov", "byte ptr [ecx + 0x5a8], 1"),
+            (0x48ddab, "mov", "edx, dword ptr [eax + 0x59c]"), (0x48ddb1, "cmp", "edx, dword ptr [ecx + 0x5a4]"),
+            (0x48ddec, "add", "eax, 0xd910"), (0x48ddfa, "call", "0x48fa56"),
+            (0x48de1d, "mov", "byte ptr [eax + 0x5a9], 1"), (0x48de6e, "call", "0x48fa56"),
+            (0x48dedc, "call", "0x48fa56"),
+            # DrawEyelashes: nothing without a color, the place of the lashes, the middle a pixel to the left, a half
+            # rounded toward zero, the reach from the lid's height and its sine and cosine, the turns that show each
+            # side, the steps of the spread, the angles of the line and of a lash, the cosine of the spread, the share
+            # of the lid's height and its limits, and the line.
+            (0x48fa72, "cmp", "dword ptr [ecx + 0x22a88], 0"), (0x48fac3, "mov", "ecx, 0xc8"),
+            (0x48fb0b, "test", "ah, 0x41"), (0x48fb93, "sub", "edx, 1"),
+            (0x48fc6d, "sub", "eax, dword ptr [ecx + 0x38]"), (0x48fc70, "add", "eax, 3"),
+            (0x48fc79, "imul", "eax, dword ptr [ecx*4 + 0x7c4e90]"),
+            (0x48fcac, "imul", "eax, dword ptr [ecx*4 + 0x7c5294]"),
+            (0x48fcd7, "mov", "eax, dword ptr [edx + 0x40]"), (0x48fce0, "mov", "edx, dword ptr [ecx + 0x54]"),
+            (0x48fd22, "cmp", "dword ptr [ebp - 0x10], -0x2d"), (0x48fd28, "cmp", "dword ptr [ebp - 0x10], 0x3c"),
+            (0x48fd3b, "cmp", "dword ptr [ebp - 0x10], -0x3c"), (0x48fd41, "cmp", "dword ptr [ebp - 0x10], 0x2d"),
+            (0x48fd7f, "idiv", "esi"), (0x48fdfb, "add", "ecx, 0x40"), (0x48ffe3, "lea", "ecx, [edx + eax + 0x40]"),
+            (0x490050, "imul", "ecx, dword ptr [eax*4 + 0x7c5394]"), (0x49007c, "sub", "eax, 0x7f"),
+            (0x4900e1, "imul", "eax, eax, 0xc8"), (0x4900fa, "sub", "ecx, 0x1c"), (0x490100, "mov", "edx, 0x64"),
+            (0x49010b, "cmp", "dword ptr [ebp - 0x64], -0x64"), (0x490118, "cmp", "dword ptr [ebp - 0x64], 0x64"),
+            (0x49012e, "fdiv", "qword ptr [0x6c9df0]"), (0x4902bd, "call", "0x4a5f7e")])
+        # The divisor of the middle, the tables' unit, the percent, the half that rounds and zero.
+        self.assertEqual([struct.unpack("<d", self.read(address, 8))[0]
+                          for address in (0x6caf10, 0x6c8a50, 0x6c9df0, 0x6cae98, 0x6c8bc8)], [2, 256, 100, 0.5, 0])
 
     @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
     def test_closed_lids_cover_both_eyes_of_every_live_frame(self):

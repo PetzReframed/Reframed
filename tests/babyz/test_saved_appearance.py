@@ -5,20 +5,22 @@ mode and irises with a ring. The cases check which of the text's sections tools/
 place of the stock ones, what the pages draw from them, and each frame the page draws live against the prepared
 picture of the same frame, unturned and turned (babyz/live-drawing.md#a-saved-appearance). No saved baby file is read.
 Run with `python -m unittest tests.babyz.test_saved_appearance`."""
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
-from server.petz.assets import PeFile, lnz_sections
+from server.petz.assets import AssetError, PeFile, lnz_sections
 from tests.babyz.test_baby_drawing import BALLS, COLORS, CU, HEAD, MASTER, prepared_frame, primitives, write_baby
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_face_layers import moves, write_layer_frames
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.baby_appearance import baby_attachments, baby_paints, baby_sections, baby_textures, shown_texture
+from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_paints, baby_sections, baby_textures,
+                                         shown_texture)
 from tools.babyz.baby_model import layer_frames
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -99,6 +101,11 @@ SAVED = b"""[Texture List]
 2, 3
 4, 5
 """
+# Lashes as an adoptable girl's appearance holds them, with values of their own (babyz/live-drawing.md#the-lashes):
+# three lengths, the spread of the outer ones, how far apart they lie, their color and the brows of each eye. LASHED
+# is what the live form holds of them.
+LASHES = b"[Eyelash Info]\n3, 7, 2\n20\n40\n60\n6, 7\n8, 9\n"
+LASHED = {"lengths": [3, 7, 2], "angle": 20, "spacing": 40, "color": 60, "brows": [[6, 7], [8, 9]]}
 # The six tear balls of a stock appearance, rows 12 to 17 of [Add Ball] in groups 4 and 5
 # (tools/babyz/pose_tears.py tear_balls), behind the authored CU's four added balls and eight more of group 1.
 TEARS = b"".join(b"1, 0, 0, 0, 108, 244, 0, 0, 0, -1, 0, 8, %d, -1\n" % group for group in (4, 4, 4, 5, 5, 5))
@@ -195,6 +202,41 @@ class SavedSectionTests(unittest.TestCase):
                      b"[Linez]\n0, 16, 0, -1, 244, 244, 100, 100, 1, 3\n"):
             with self.subTest(text=text):
                 self.assertEqual(baby_sections(self.module, COLORS, text), {**self.stock, **lnz_sections(text)})
+
+    def test_a_saved_eyelash_info_gives_the_lashes_the_page_draws_with_the_lids(self):
+        sections = baby_sections(self.module, COLORS, SAVED + LASHES)
+        self.assertEqual(sections, {**self.stock, **lnz_sections(SAVED + LASHES)})
+        self.assertEqual(sections["eyelash info"], ["3, 7, 2", "20", "40", "60", "6, 7", "8, 9"])
+        self.assertEqual(baby_eyelashes(sections, COLORS), LASHED)
+        self.assertIsNone(baby_eyelashes(self.stock, COLORS))
+
+        def read(*rows):
+            return baby_eyelashes({"eyelash info": list(rows)}, COLORS)
+
+        # A list ends at -1 or at its first item that is no integer, passing over a comma after each item, and a single
+        # value is the integer its row starts with (Linez::ReallyLoadLinezFile, VA 0x4bc096).
+        self.assertEqual(read("3 7 2 -1 9", "20 apart", "+40", "60", "6,7,", "8 , 9 x 10"), LASHED)
+        self.assertEqual(read("3, 7, 2.5, 4", "20", "40", "60", "6", "8")["lengths"], [3, 7, 2])
+        # Without a color or without a lash nothing is drawn.
+        for rows in (("3, 7, 2", "20", "40", "-1", "6", "8"), ("3, 7, 2", "20", "40", "none", "6", "8"),
+                     ("-1, 3, 7", "20", "40", "60", "6", "8")):
+            with self.subTest(rows=rows):
+                self.assertIsNone(read(*rows))
+        # The most the game keeps and draws.
+        self.assertEqual(read(", ".join(["3"] * 30), "-64", "40", "255", "0", "644"),
+                         {"lengths": [3] * 30, "angle": -64, "spacing": 40, "color": 255, "brows": [[0], [644]]})
+        self.assertEqual(read("3, 7", "64", "40", "60", "6", "8")["angle"], 64)
+        # Fewer than six rows, a single lash, more than 30 lengths, a spread beyond a quarter turn either way, a color
+        # outside the palette and a brow outside the 645 marks are refused, and the stock appearance stays.
+        for rows in (("3, 7", "20", "40", "60", "6"), ("5", "20", "40", "60", "6", "8"),
+                     (", ".join(["3"] * 31), "20", "40", "60", "6", "8"), ("3, 7", "65", "40", "60", "6", "8"),
+                     ("3, 7", "-65", "40", "60", "6", "8"), ("3, 7", "20", "40", "256", "6", "8"),
+                     ("3, 7", "20", "40", "60", "645", "8"), ("3, 7", "20", "40", "60", "6", "-2")):
+            with self.subTest(rows=rows):
+                with self.assertRaises(AssetError):
+                    read(*rows)
+                text = b"[Eyelash Info]\n" + "\n".join(rows).encode() + b"\n"
+                self.assertEqual(baby_sections(self.module, COLORS, text), self.stock)
 
     def test_the_balls_of_a_section_are_counted_in_the_sections_taken(self):
         # The stock baby has 13 base balls and four added ones. A saved [Add Ball] of five rows makes ball 17, which
@@ -298,6 +340,28 @@ class SavedBabyPageTests(unittest.TestCase):
                     self.assertEqual(entry_pose_view(root, COLORS, 0, 0, 0, live=live,
                                                      saved_appearance=b"[Ballz Info]\n45\n", **options), stock)
                     self.assertEqual('id="baby-live"' in stock, live)
+
+    def test_the_live_form_alone_carries_the_lashes_of_a_saved_appearance(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True, "live": True}
+            pages = [entry_pose_view(root, COLORS, 0, 0, 0, saved_appearance=text, **options)
+                     for text in (SAVED, SAVED + LASHES)]
+        start = '<script type="application/json" id="baby-live">'
+        forms, rests = [], []
+        for page in pages:
+            before, rest = page.split(start, 1)
+            data, after = rest.split("</script>", 1)
+            forms.append(json.loads(data))
+            rests.append((before, after))
+        # The prepared frames and the rest of the page are the same with the lashes, which come with the lids that only
+        # the page draws (babyz/live-drawing.md#the-lashes).
+        self.assertEqual(rests[1], rests[0])
+        plain, lashed = forms
+        self.assertNotIn("eyelashes", plain)
+        self.assertEqual(lashed.pop("eyelashes"), LASHED)
+        self.assertEqual(lashed, plain)
 
 
 @unittest.skipUnless(NODE, "Node.js draws the saved baby's live frames with web/babyz/live-models.mjs")

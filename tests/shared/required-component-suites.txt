@@ -86,6 +86,7 @@ tests/babyz/closets.test.mjs
 tests/babyz/medicine-cabinet.test.mjs
 tests/babyz/diaper-genie.test.mjs
 tests/babyz/mirror.test.mjs
+tests/babyz/eyelashes.test.mjs
 tests/babyz/draw-order.test.mjs
 tests/babyz/babyz-photos.test.mjs
 tests/babyz/babyz-camera.test.mjs
