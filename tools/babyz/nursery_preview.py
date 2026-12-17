@@ -34,6 +34,11 @@ RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTL
                    "Spoon": ("SPOON", "spoon", 0)}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
 DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
+# The toys whose ball state asks for the outline around the model: the dolls through Sprite_Doll::InitToyExtraCode
+# (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle and the Spoon through their modules' own (module VA 0x10001278
+# and 0x1000127e, 0x1000113d and 0x10001143). The Milk Bottle's module sets neither byte
+# (babyz/live-drawing.md#the-outline-around-the-baby).
+OUTLINED_TOYS = DOLLS | {"Rattle", "Spoon"}
 
 
 def first_fill_points(width: int, height: int) -> list[tuple[str, tuple[int, int]]]:
@@ -139,12 +144,11 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
                           left=line["leftColor"]["index"] if line["leftColor"] else -1,
                           right=line["rightColor"]["index"] if line["rightColor"] else -1)
                  for line in report["lines"]]
-        # Sprite_Doll::InitToyExtraCode sets both outline bytes of a doll's ball state (VA 0x69c6d5 and 0x69c6df), so
-        # a doll is drawn with the outline (babyz/live-drawing.md#the-outline-around-the-baby).
+        # A doll, the Rattle and the Spoon are drawn with the outline (OUTLINED_TOYS).
         poses.append({"bounds": tuple(frame["boundsLTRB"]),
                       "points": [tuple(point["restingXYZ"][:2]) for point in report["restingModelPose"]["points"]],
                       "shapes": room_shapes(balls, lines, report["drawLinesBeforeBalls"], colors, 0, 0,
-                                            paints=paints, materials=materials, outline=toy in DOLLS)})
+                                            paints=paints, materials=materials, outline=toy in OUTLINED_TOYS)})
     return poses
 
 
