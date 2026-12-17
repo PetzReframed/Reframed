@@ -415,7 +415,7 @@ mod tests {
         let response = rpc(&client(), &start, ping).send().await.unwrap();
         assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
         let stop = control("stop", json!({"session":start["session"]}));
-        editor(bridge.clone(), "stop", stop).await.unwrap();
+        assert_eq!(editor(bridge.clone(), "stop", stop).await.unwrap().0, json!({}));
         assert!(bridge.current.lock().await.is_none());
     }
 
