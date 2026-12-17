@@ -45,6 +45,26 @@ test('entering the Playpen applies the stage the page asks for at once: the work
  // In a room the page's notices change nothing.
  f.events.length=0;f.stage.changed();assert.equal(f.stage.apply(),false);f.stage.setPlaypen(false);assert.deepEqual(f.events,[]);
 });
+test('the hidden Test Pen temporarily borrows the client without changing the regular Playpen or room bounds',()=>{
+ for(const playpen of [true,false]){
+  const {world,shell,stage}=fixture();
+  if(playpen)stage.setPlaypen(true);
+  shell.field2ac={left:20,top:0,right:1000,bottom:645};
+  const viewport=stage.viewport(),before={...shell.field2ac};
+  const restore=stage.openTrial();
+  assert.deepEqual(stage.viewport(),{left:0,top:0,right:644,bottom:450});
+  assert.equal(world.nativeAssetTrial,true);
+  shell.field2ac.right=640;
+  stage.changed();
+  assert.equal(stage.apply(),false);
+  restore();
+  assert.equal(world.nativeAssetTrial,false);
+  assert.equal(stage.snapshot().mode,playpen?'playpen':'room');
+  assert.deepEqual(stage.viewport(),viewport);
+  assert.deepEqual(shell.field2ac,before);
+ }
+});
+
 test('a page larger than the room grows the screen, and the resizes asked for between two updates are applied once, at the next one',()=>{
  const f=fixture();
  f.stage.setPlaypen(true);

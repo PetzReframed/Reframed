@@ -201,7 +201,10 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
  return Object.freeze({
   runtime:'worker',
   initialize:()=>command('initialize'),
-  start:()=>{if(uiConfiguration.assetTrial&&uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor)return command('start');void command('start').catch(fail);},
+  start:()=>{void command('start').catch(fail);},
+  assetTrial:uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
+   run:value=>command('assetTrialRun',value),stop:()=>command('assetTrialStop')
+  }:null,
   stop:()=>command('stop').catch(fail),
   savePets:()=>command('savePets'),
   // Leave save: the page was hidden (true) or is shown again (false). Nothing waits for the answer; a worker that has ended is not asked.

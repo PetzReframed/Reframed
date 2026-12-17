@@ -3,17 +3,17 @@ import test from 'node:test';
 import {editorConnection} from '../src/editor-connection.js';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
-import {trialConfiguration,trialViewport} from '../src/editor-trial.js';
+import {createTrial,trialConfiguration} from '../src/editor-trial.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
-function fixture(){
+function fixture(trial={stop(){}}){
  const events=[],layers=new Map();
  const pen={
   clear:id=>id===undefined?layers.clear():layers.delete(id),image:()=>'/w==',
   place:(params,image)=>layers.set(params.assetId,{...params,image})
  };
- const workspace=createWorkspace({templates:{},application:()=>null,pen,trial:{stop(){}},change:(event,id)=>events.push([event,id])});
+ const workspace=createWorkspace({templates:{},application:()=>null,pen,trial,change:(event,id)=>events.push([event,id])});
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  return {workspace,layers,events,call};
 }
@@ -44,10 +44,43 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
-test('initialization receives the native display before the Playpen uses the preview area',()=>{
- assert.deepEqual(trialViewport(),{left:0,top:0,right:1024,bottom:768});
- assert.equal(trialViewport('room'),null);
- assert.deepEqual(trialViewport('playpen'),{left:0,top:0,right:644,bottom:450});
+test('the live pen copies only confirmed Playpen frames and waits for the room to return',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const source={width:640,height:400},frames=[],activity=[];
+ const ctx={drawImage(...args){frames.push(args);},clearRect(){}};
+ const page={requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
+ const canvas={dataset:{},getContext:()=>ctx,toDataURL:()=>'data:image/png;base64,/w==',
+  ownerDocument:{defaultView:page,querySelector:()=>source}};
+ const stopping=Promise.withResolvers(),restored=Promise.withResolvers();
+ let configuration,ready=false;
+ const game={
+  snapshot:()=>({assetTrial:ready}),currentTick:()=>27,
+  assetTrial:{
+   async run(value){configuration=value;ready=true;},
+   async stop(){stopping.resolve();await restored.promise;ready=false;}
+  }
+ };
+ const trial=createTrial({container:canvas,application:()=>game,templates:{},report(){},
+  active:on=>activity.push(on),getBackground:()=>'#314b63'});
+ const {workspace,call}=fixture(trial);
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ assert.deepEqual(await call('pen_run',{assetId}),{ready:true,pet:assetId});
+ assert.equal(configuration.assetTrial.background,'#314b63');
+ assert.deepEqual(configuration.assetTrial.pet.bytes,bytes);
+ assert.deepEqual(frames,[[source,0,0,640,400]]);
+ assert.deepEqual(await call('pen_watch'),{tick:27});
+ ready=false;
+ await assert.rejects(call('pen_watch'),/no longer available/);
+ assert.equal(frames.length,2);
+ let finished=false;
+ const end=call('pen_end').then(()=>{finished=true;});
+ await stopping.promise;
+ await assert.rejects(call('pen_watch'),/Start a live trial/);
+ assert.equal(finished,false);
+ assert.deepEqual(activity,[true]);
+ restored.resolve();
+ await end;
+ assert.deepEqual(activity,[true,false]);
 });
 
 test('only the player installer submits checked copies to the running game',async()=>{

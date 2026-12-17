@@ -1,15 +1,8 @@
-import {NATIVE_ROOM_STAGE} from '../../web/petz/browser-native-stage.js';
-import {showcaseOptions} from '../../web/petz/desktop-showcase-storage.js';
 import {folders,overrideKind} from './editor-install.js';
 import {changedResources} from './editor-assets.js';
 
 export const PEN_SIZE=Object.freeze({width:640,height:400});
-// The game window wraps its client in a 2px border, a caption and a menu.
-const insets={left:2,top:48,right:2,bottom:2};
-const stage={width:PEN_SIZE.width+insets.left+insets.right,height:PEN_SIZE.height+insets.top+insets.bottom};
 
-// The second instance must never inherit the main window's configuration,
-// option storage, save databases, menu callbacks or audio output.
 export async function trialConfiguration(pet,toy,templates,support=[]){
  const files=[],names=new Set(),assetOverrides=new Map();
  for(const asset of toy?[toy,...support]:support){
@@ -27,90 +20,87 @@ export async function trialConfiguration(pet,toy,templates,support=[]){
  }
  return {
   desktopBuild:true,desktopAssetEditor:true,assetOverrides,
-  assetTrial:{files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId},
-  assetDelivery:'rooms',assetBackground:false,frameInterpolation:'off',
-  skipPregame:true,pigsBunnies:true,fps:20
+  assetTrial:{files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId}
  };
 }
 
-// Startup checks the virtual display before the Playpen gets its work area.
-// Keep the game's screen size independent of the smaller editor preview.
-export function trialViewport(mode){
- if(mode==='room')return null;
- const {width,height}=mode==='playpen'?stage:NATIVE_ROOM_STAGE;
- return {left:0,top:0,right:width,bottom:height};
-}
-
-export function createTrial({container,worker,templates,report,active,getBackground}){
+// The game presents its client behind the editor's modal dialog. Only copy it
+// while the worker confirms the staged Playpen is on screen. Never capture
+// the window, its menus or the player's room.
+export function createTrial({container:canvas,application,templates,report,active,getBackground}){
+ const page=canvas.ownerDocument.defaultView,ctx=canvas.getContext('2d');
+ canvas.width=PEN_SIZE.width;
+ canvas.height=PEN_SIZE.height;
  let current;
- function stop(){
+ async function stop(){
   const trial=current;
   if(!trial)return;
-  current=null;
-  trial.abort.abort();
-  clearTimeout(trial.timeout);
-  trial.resize.disconnect();
-  trial.frame.remove();
-  void trial.audio.close().catch(()=>{});
-  active(false);
+  if(!trial.stopping){
+   trial.abort.abort();
+   clearTimeout(trial.timeout);
+   if(trial.frame!==undefined)page.cancelAnimationFrame(trial.frame);
+   delete canvas.dataset.trialReady;
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   trial.stopping=Promise.resolve().then(()=>trial.started&&trial.game.assetTrial.stop()).finally(()=>{
+    current=null;
+    active(false);
+   });
+  }
+  await trial.stopping;
+ }
+ function capture(trial){
+  const {game}=trial;
+  if(application()!==game||game.snapshot()?.assetTrial!==true)throw Error('The live Playpen is no longer available.');
+  const source=canvas.ownerDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas:not([data-name-tags])');
+  if(source?.width!==PEN_SIZE.width||source.height!==PEN_SIZE.height)throw Error('The Playpen frame is not ready.');
+  ctx.drawImage(source,0,0,canvas.width,canvas.height);
  }
  async function run(pet,toy,signal,support){
-  const uiConfiguration=await trialConfiguration(pet,toy,templates,support);
-  uiConfiguration.assetTrial.background=getBackground();
+  if(current)await stop();
   signal.throwIfAborted();
-  stop();
-  const frame=document.createElement('iframe');
-  frame.title='Live Petz Test Pen';
-  frame.inert=true;
-  const {width,height}=PEN_SIZE;
-  frame.style.cssText=`border:0;width:${width}px;height:${height}px;transform-origin:top left;display:block`;
-  const audio=new AudioContext(),abort=new AbortController();
-  const resize=new ResizeObserver(([entry])=>{frame.style.transform='scale('+entry.contentRect.width/width+')';});
-  const trial=current={frame,audio,abort,resize};
-  function ended(reason){
-   if(current!==trial)return;
-   stop();
-   report(reason?.message??'Trial ended.');
+  if(current)throw Error('Another trial is already starting.');
+  const game=application();
+  if(!game?.assetTrial)throw Error('Return to a running Petz room to start a trial.');
+  const trial=current={game,abort:new AbortController()};
+  const {signal:session}=trial.abort;
+  function ended(message){
+   if(session.aborted)return;
+   report(message);
+   void stop().catch(error=>report(error.message));
   }
-  signal.addEventListener('abort',()=>ended(),{once:true,signal:abort.signal});
+  function draw(){
+   if(session.aborted)return;
+   try{capture(trial);}
+   catch(error){ended(error.message);return;}
+   trial.frame=page.requestAnimationFrame(draw);
+  }
+  signal.addEventListener('abort',()=>ended('Trial cancelled.'),{once:true,signal:session});
   try{
-   frame.style.visibility='hidden';
-   container.replaceChildren(frame);
-   active(true);resize.observe(container);
-   const doc=frame.contentDocument;
-   doc.body.style.cssText='overflow:hidden;margin:0;font:12px Tahoma,Arial,sans-serif';
-   const containerRoot=doc.body.appendChild(doc.createElement('div'));
-   containerRoot.style.cssText=`position:relative;left:-${insets.left}px;top:-${insets.top}px;width:${stage.width}px;height:${stage.height}px`;
-   const optionStorage=showcaseOptions({length:0,getItem:()=>null});
-   report('Starting an isolated Playpen…');
-   trial.timeout=setTimeout(()=>ended(Error('Trial startup timed out.')),60000);
-   await audio.suspend();
-   abort.signal.throwIfAborted();
-   const instance=await worker({
-    container:containerRoot,signal:abort.signal,optionStorage,audioContext:audio,
-    storageNamespace:'petz.asset-trial',uiConfiguration,
-    viewport:trialViewport,onFailure:ended,onCloseRequest:()=>ended()
-   });
-   if(!await instance.initialize())throw Error('The test pen could not initialize.');
-   await instance.start();
-   abort.signal.throwIfAborted();
-   trial.game=instance;
-   frame.style.visibility='visible';
-   frame.dataset.trialReady='true';
+   active(true);
+   report('Opening the Test Pen…');
+   trial.timeout=setTimeout(()=>ended('Trial startup timed out.'),60000);
+   const configuration=await trialConfiguration(pet,toy,templates,support);
+   configuration.assetTrial.background=getBackground();
+   session.throwIfAborted();
+   trial.started=true;
+   await game.assetTrial.run(configuration);
+   session.throwIfAborted();
+   capture(trial);
+   canvas.dataset.trialReady='true';
+   trial.frame=page.requestAnimationFrame(draw);
    clearTimeout(trial.timeout);
-   trial.timeout=setTimeout(()=>ended(Error('Five-minute trial finished.')),300000);
-   report('Watching '+pet.name+' in a temporary Playpen. Changes here are discarded.');
+   trial.timeout=setTimeout(()=>ended('Five-minute trial finished.'),300000);
+   report('Watching '+pet.name+' in the Test Pen. Changes here are discarded.');
    return {ready:true,pet:pet.assetId,toy:toy?.assetId};
   }catch(error){
-   ended(error);throw error;
+   if(current===trial)await stop();
+   throw error;
   }
  }
  function view(){
-  const {frame,game}=current??{};
-  if(!game)throw Error('Start a live trial first.');
-  const image=frame.contentDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas');
-  if(image?.width!==PEN_SIZE.width||image.height!==PEN_SIZE.height)throw Error('The first game frame is not ready yet.');
-  return {tick:game.currentTick(),data:image.toDataURL('image/png').split(',')[1]};
+  if(!current||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
+  capture(current);
+  return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view};
 }

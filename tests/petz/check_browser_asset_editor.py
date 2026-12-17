@@ -2,7 +2,7 @@
 
 Only the desktop host boundary is simulated. The normal Tools menu loads the
 built editor, registers its tools and polls for requests. All game packets,
-draft creation, drawing and the second worker come from the application.
+draft creation, drawing and the live Playpen use the running application.
 """
 import argparse
 import asyncio
@@ -24,6 +24,23 @@ SAVED = """async () => {
     const {openBrowserNativePetStorage} = await import('/petz/browser-native-pet-storage.js');
     const store = await openBrowserNativePetStorage();
     try { return (await store.loadFiles()).length; } finally { store.close(); }
+}"""
+
+
+ROOM = """async () => {
+    const {isNativeBreedVtable} = await import('/petz/native-breed-startup-values.js');
+    const {world, manager} = self.nativeApplicationRuntime.owners;
+    const area = world.global66a820, box = world.global66ab54;
+    const text = b => String.fromCharCode(...b.subarray(0, b.indexOf(0)));
+    const rows = world.getNativePetRegistry().descriptorRows().slice(0, world.global66aa04);
+    const pets = [];
+    for (const actor of manager.actors.slice(0, manager.actorCount)) {
+        const sprite = actor?.execution;
+        if (!sprite || !isNativeBreedVtable(sprite.field0) || sprite.field3b58?.fieldc !== area) continue;
+        const row = rows.find(item => (item.field0 & 65535) === (sprite.field3694 & 65535));
+        if (row) pets.push({name: text(row.field2), temporary: !!(sprite.field39a8 & 0x200)});
+    }
+    return {area: text(area.field32a), pets, roster: rows.length, hasCase: !!box, caseHere: box?.execution?.field3b58?.fieldc === area};
 }"""
 
 
@@ -84,8 +101,11 @@ async def check(page, origin, bundle, out):
                 (out / (tool + '.png')).write_bytes(png)
         return json.loads(content[0]['text'])
 
+    started = []
+    page.on('worker', lambda worker: started.append(worker))
+
     def workers():
-        return [w for w in page.workers if w.url.split('?')[0].endswith('/' + WORKER_SCRIPT)]
+        return [w for w in started if w.url.split('?')[0].endswith('/' + WORKER_SCRIPT)]
 
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     await page.route(origin + '/__desktop_editor/**', desktop)
@@ -173,25 +193,53 @@ async def check(page, origin, bundle, out):
                      colors=[{'from': color, 'to': 86 if color == 85 else 85}])
     await call('pen_place', assetId=toy['assetId'], x=140, picture=(640, 400))
     pattern = await call('create_texture', name='Stripe', colors={'a': '#dd3322', 'b': '#ffffff'}, rows=['ab', 'ba'])
+    home = await primary.evaluate(ROOM)
+    await primary.evaluate("""() => {
+        const {world, manager} = self.nativeApplicationRuntime.owners;
+        self.originalRoom = {area: world.global66a820, box: world.global66ab54, count: manager.field38};
+    }""")
+    assert home['area'] != 'Test Pen' and not home['pets'], home
     trial = await call('pen_run', assetId=draft, toyId=toy['assetId'], supportIds=[pattern['assetId']])
     assert trial['ready'] and trial['pet'] == draft and trial['toy'] == toy['assetId']
-    frame = dialog.locator('iframe[data-trial-ready="true"]')
+    frame = dialog.locator('canvas[data-trial-ready="true"]')
     await frame.wait_for()
-    await frame.content_frame.locator('canvas:visible').first.wait_for()
-    secondary, = [worker for worker in workers() if worker != primary]
-    async with asyncio.timeout(30):
-        while not await secondary.evaluate('() => self.nativeApplicationRuntime.snapshot().tick >= 5'):
-            await asyncio.sleep(0.1)
-    trial_pets = await secondary.evaluate(
-        "async () => (await self.nativeApplicationRuntime.cheatOptions.snapshot()).pets.map(p => p.name)")
-    assert trial_pets == [name], 'The trial must contain only the staged pet.'
+    assert await dialog.locator('iframe').count() == 0
+    assert workers() == [primary]
+    assert await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial")
+    room = await primary.evaluate(ROOM)
+    assert room['area'] == 'Test Pen' and room['hasCase'] and not room['caseHere'], room
+    assert room['pets'] == [{'name': name, 'temporary': True}], room
+    assert await primary.evaluate("""() => {
+        const {world, manager} = self.nativeApplicationRuntime.owners;
+        const {area, box, count} = self.originalRoom;
+        return manager.field38 === count && world.global66a820 !== area &&
+            world.global66ab54 === box && box.execution.field3b64 === area;
+    }"""), 'The editor must leave the Case at home and keep the Test Pen out of Go To.'
+    assert await frame.evaluate("""canvas => {
+        if (canvas.width !== 640 || canvas.height !== 400) return false;
+        const pixels = canvas.getContext('2d').getImageData(0, 0, 640, 400).data;
+        let background = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+            if (pixels[i] === 49 && pixels[i+1] === 75 && pixels[i+2] === 99 && pixels[i+3] === 255) background++;
+        }
+        return background > 640 * 400 / 2 && background < 640 * 400;
+    }"""), 'Expected the chosen background and a visible subject in the live pen.'
     watch = await call('pen_watch', picture=(640, 400))
     assert watch['tick'] > 0, watch
     if out:
         await dialog.screenshot(path=out / 'workbench.png')
     assert await page.evaluate(SAVED) == 0
     await call('pen_end')
-    await frame.wait_for(state='detached')
+    await frame.wait_for(state='hidden')
+    assert await pen.is_visible()
+    assert workers() == [primary]
+    assert not await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial === true")
+    assert await primary.evaluate(ROOM) == home
+    assert await primary.evaluate("""() => {
+        const {world, manager} = self.nativeApplicationRuntime.owners;
+        const {area, box, count} = self.originalRoom;
+        return world.global66a820 === area && world.global66ab54 === box && manager.field38 === count;
+    }""")
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
     await dialog.get_by_role('button', name='Close', exact=True).last.click()

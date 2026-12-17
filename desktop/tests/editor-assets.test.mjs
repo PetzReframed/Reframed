@@ -156,17 +156,25 @@ test('a saved clothing appearance replays against the template and restores the 
  assert.ok(!('bytes' in entry));
  const overrides=await reopen().overrides();
  const [clothing]=overrides.get(templateId);
- function readGameResource(appearances){
-  const registry=createNativeResourceModuleRegistry(appearances),host=registry.hostServices;
+ function gameReader(appearances,trial){
+  const registry=createNativeResourceModuleRegistry(appearances,trial),host=registry.hostServices;
   const module={container:templateId,size:source.length,sha256:'test'};
   const {type,name,language}=clothing,bytes=source.slice(640);
   const metadata={container:templateId,type,name,language:String(language),size:bytes.length,offset:640,sha256:'original'};
   registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes}]}]);
-  const handle=host.loadResource(module,host.findResource(module,name,type));
-  try{return host.lockResource(handle);}finally{host.freeResource(handle);}
+  return ()=>{
+   const handle=host.loadResource(module,host.findResource(module,name,type));
+   try{return host.lockResource(handle);}finally{host.freeResource(handle);}
+  };
  }
- assert.deepEqual(readGameResource(overrides),clothing.bytes);
- assert.deepEqual(readGameResource(undefined),source.slice(640));
+ const trial=new Map(),read=gameReader(overrides,trial);
+ assert.deepEqual(read(),clothing.bytes);
+ const draft=source.slice(640);
+ trial.set(templateId,[{...clothing,bytes:draft}]);
+ assert.deepEqual(read(),draft);
+ trial.clear();
+ assert.deepEqual(read(),clothing.bytes);
+ assert.deepEqual(gameReader(undefined)(),draft);
  assert.equal(clothing.type,'CLZ');
  assert.equal(new TextDecoder().decode(clothing.bytes),text.replaceAll('35','78'));
  const stale={...entry,templateId:'old',sha256:'0'.repeat(64)};
@@ -183,7 +191,7 @@ test('a saved clothing appearance replays against the template and restores the 
  await assert.rejects(reopen().overrides(),/intact/);
  reopen().remove(templateId);
  assert.equal(saved.size,0);
- assert.deepEqual(readGameResource(await reopen().overrides()),source.slice(640));
+ assert.deepEqual(gameReader(await reopen().overrides())(),source.slice(640));
  assert.deepEqual(source,original);
 });
 

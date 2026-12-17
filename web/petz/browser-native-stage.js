@@ -82,6 +82,36 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   surfaces(before);
   onStage({mode:'room'});
  }
+ // The editor borrows the existing window, never the underlying room's
+ // placement or saved Playpen size. Resize only while its own Area is current.
+ function openTrial(){
+  const hwnd=gameWindow(),previous=mode,priorViewport=desktopViewport;
+  const wide=world.wideRoomActive?.(),cropped=world.nativeRoomViewportCropped;
+  const before={...shell().field2ac},x=shell().field2bc,y=shell().field2c0;
+  const buffer=world.global668e30.field8,offset=buffer?.fieldc;
+  mode='trial';
+  world.nativeRoomViewportCropped=false;
+  world.nativeAssetTrial=true;
+  if(buffer)buffer.fieldc=0;
+  // A 640 x 400 client plus the game's borders, caption and menu.
+  desktopViewport={left:0,top:0,right:644,bottom:450};
+  function restoreTrial(){
+   desktopViewport=priorViewport;
+   world.nativeAssetTrial=false;
+   if(buffer)buffer.fieldc=offset;
+   if(wide)windows.setWideRoom(hwnd,true);
+   else placement.setDesktopBounds(hwnd,priorViewport);
+   mode=previous;
+   Object.assign(shell().field2ac,before);
+   shell().field2bc=x;
+   shell().field2c0=y;
+   world.nativeRoomViewportCropped=cropped;
+   pending=true;
+  }
+  try{placement.setDesktopBounds(hwnd,desktopViewport);}
+  catch(error){restoreTrial();throw error;}
+  return restoreTrial;
+ }
  function apply(){
   if(!pending)return false;
   if(mode==='room'){
@@ -136,7 +166,7 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   // The work area: the stage of Desktop mode, the showcase or the Playpen, else the room's.
   viewport:()=>desktopViewport??roomViewport(),
   desktopViewport:()=>desktopViewport,
-  setDesktop,setPlaypen,apply,
+  setDesktop,setPlaypen,openTrial,apply,
   clientRectangle(rect){
    if(mode!=='room')return rect;
    roomClient={...rect};pending=true;return roomBounds(rect);

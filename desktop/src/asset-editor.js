@@ -7,7 +7,7 @@ import {createWorkspace} from './editor-workspace.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
-// No DOM capture: the only surface returned to the client is this pen.
+// The still preview has its own layers. A live trial draws into a separate canvas.
 function testPen(canvas){
  canvas.width=PEN_SIZE.width;
  canvas.height=PEN_SIZE.height;
@@ -54,8 +54,8 @@ main{display:grid;gap:10px;margin:10px;grid-template-columns:minmax(150px,1fr) m
 section{display:flex;flex-direction:column;gap:6px;min-width:0}
 section .bar{margin:0}section>select{flex:1;min-height:130px}
 section .bar select{max-width:45%}option{padding:3px}
-canvas,.trial{box-sizing:content-box;width:calc(100% - 4px);aspect-ratio:8/5;border:2px inset #eee;overflow:hidden}
-canvas{image-rendering:pixelated;cursor:crosshair;touch-action:none}
+canvas{box-sizing:content-box;width:calc(100% - 4px);aspect-ratio:8/5;border:2px inset #eee;overflow:hidden;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+canvas.trial{cursor:default}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
 .status,.help{padding:7px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
@@ -89,7 +89,11 @@ function openEditor(env,templates,installer){
  }
  const bar=parent=>element(parent,'div',undefined,'bar');
  const title=element(root,'header','AI Asset Editor');
- const close=()=>win.close();
+ const close=async()=>{
+  await trial.stop();
+  win.close();
+ };
+ win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
  button(title,'×',close).setAttribute('aria-label','Close');
  const toolbar=bar(root);
  const toggle=button(toolbar,'Start MCP',toggleMcp);
@@ -133,7 +137,8 @@ function openEditor(env,templates,installer){
  const canvas=element(scene,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
  const pen=testPen(canvas);
- const live=element(scene,'div',undefined,'trial');
+ const live=element(scene,'canvas',undefined,'trial');
+ live.setAttribute('aria-label','Live Petz Test Pen');
  live.hidden=true;
  const actions=bar(scene);
  const background=penColorButton(actions,pen.background,color=>{pen.background=color;});
@@ -142,9 +147,15 @@ function openEditor(env,templates,installer){
   input.cancel();
   return trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal);
  });
- const end=button(actions,'End Trial',()=>trial.stop());
+ const end=button(actions,'End Trial',async()=>{
+  await trial.stop();
+  report('Trial ended. Returned to the previous room.');
+ });
  end.hidden=true;
- const trial=createTrial({container:live,worker:env.worker,templates,report,getBackground:()=>pen.background,active(on){
+ const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
+  sidebar.inert=details.inert=on;
+  keep.disabled=save.disabled=on||!list.value;
+  clear.disabled=on;
   canvas.hidden=on;
   background.disabled=reset.disabled=on;
   hint.hidden=on||reset.hidden;
@@ -153,7 +164,7 @@ function openEditor(env,templates,installer){
  }});
  const play=button(actions,'Play Sound',playSound);
  const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
- button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
+ const clear=button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
  const details=element(root,'div',undefined,'details');
  const active=element(details,'select');active.setAttribute('aria-label','Installed appearance');
  button(details,'Restore Original',()=>{
@@ -162,7 +173,7 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game tests a pet in a separate, silent Playpen for up to five minutes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game opens a private Test Pen for up to five minutes. Your regular rooms and the Case stay separate. End Trial returns to the previous room and discards the trial changes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
  const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
  status.setAttribute('role','status');
@@ -181,6 +192,8 @@ function openEditor(env,templates,installer){
   const buttons=bar(prompt);
   button(buttons,'Install',async()=>{
    prompt.close();
+   await trial.stop();
+   if(!win.open)return;
    if(workspace.get(asset.assetId)!==asset)throw Error('Draft changed. Review it again.');
    report(await installer.install(asset));
    refresh();
@@ -221,10 +234,13 @@ function openEditor(env,templates,installer){
   report('Client requested '+args[0]+'.');
   try{return await workspace.invoke(...args);}
   catch(error){fail(error);throw error;}
- },disconnected(error){connected(null);fail(error);}});
+ },disconnected(error){
+  connected(null);
+  void trial.stop().catch(fail);
+  fail(error);
+ }});
  function connected(info){
   hideCopy();
-  if(!info)trial.stop();
   credentials=info;
   toggle.textContent=info?'Stop MCP':'Start MCP';
   address.value=info?.url??'';
@@ -235,7 +251,7 @@ function openEditor(env,templates,installer){
   try{
    if(credentials){
     connected(null);
-    await server.stop();
+    await Promise.all([server.stop(),trial.stop()]);
     report('MCP stopped. The previous token has expired.');
    }else{
     const info=await server.start();
@@ -257,10 +273,12 @@ function openEditor(env,templates,installer){
  }
  function select(preview=false){
   silence();
-  if(preview){input.cancel();trial.stop();workspace.clear();}
+  if(preview){input.cancel();void trial.stop().catch(fail);workspace.clear();}
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound';
-  keep.disabled=save.disabled=discard.disabled=!asset;
-  run.hidden=reset.hidden=hint.hidden=asset?.kind!=='pet';
+  keep.disabled=save.disabled=!live.hidden||!asset;
+  discard.disabled=!asset;
+  run.hidden=reset.hidden=asset?.kind!=='pet';
+  hint.hidden=reset.hidden||!live.hidden;
   canvas.classList.toggle('turn',!reset.hidden);
   if(preview&&asset&&!sound)input.show({assetId:asset.assetId});
   play.hidden=tracks.hidden=!sound;
@@ -287,6 +305,7 @@ function openEditor(env,templates,installer){
   input.cancel();
   workspace.clear();
   connected(null);
+  void trial.stop().catch(fail);
   void server.stop().catch(()=>{});
   silence();
   window.removeEventListener('pagehide',dispose);

@@ -359,7 +359,7 @@ export function createNativeWideRoom({world,heap,canvas,resizeWindow,notify,enab
    }
    if([name,name+'n',name+'r'].includes(resource))bitmaps.set(bitmap,{name,resource});
   },
-  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
-  wideRoomBackground:()=>{refreshWindow();return background;}
+  selectRoomBitmap:select,wideRoomActive:()=>Boolean(background&&!world.nativeAssetTrial),wideFamilyWindowActive:()=>Boolean(familyWindow),wideFamilyWindowNight:()=>Boolean(familyWindow&&key==='p4-familyroomn'),refreshWideFamilyWindow:refreshWindow,
+  wideRoomBackground:()=>{if(world.nativeAssetTrial)return null;refreshWindow();return background;}
  }};
 }

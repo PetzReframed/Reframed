@@ -447,8 +447,8 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
    script.onload=()=>resolve(view.__REFRAMED_ASSET_WORKBENCH__);
    doc.head.appendChild(script);
   }).then(async editor=>{
-   const [form,keep,files,host]=await Promise.all([import('../shared/browser-packet-form.js'),import('../shared/browser-picture-keep.js'),import('./browser-local-files-store.js'),import('./browser-native-application-host.js')]);
-   return editor({worker:host.createBrowserNativeApplicationWorker,application:()=>phase==='playing'&&!saving&&!importing?application:null,storage:optionStorage,files,configuration:uiConfiguration,
+   const [form,keep,files]=await Promise.all([import('../shared/browser-packet-form.js'),import('../shared/browser-picture-keep.js'),import('./browser-local-files-store.js')]);
+   return editor({application:()=>phase==='playing'&&!saving&&!importing?application:null,storage:optionStorage,files,configuration:uiConfiguration,
     download:downloadFile,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
   }).catch(reason=>{editorLoad=null;throw reason;});
  }

@@ -17,11 +17,11 @@ const penTools=[
  tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. Items show sprites. Breed icons are static. Returns the resulting PNG.',{
   assetId,x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Start a live, isolated Playpen with a staged .pet and an optional edited starter toy. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. The trial cannot see player files.',{
+ tool('pen_run','Show a staged .pet and an optional edited starter toy in a private Test Pen inside the running game. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. Use pen_watch to view the trial and pen_end to return to the previous room.',{
   assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
- tool('pen_end','End a live trial and discard its changes.'),
+ tool('pen_end','End a live trial, discard its changes and return to the previous room.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
  tool('discard_draft','Discard a staged copy. This cannot remove a file kept by the player.',{assetId},['assetId']),
@@ -79,6 +79,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
  async function place(args,signal=idle){
   const asset=get(args.assetId);
   if(asset.kind==='sound')throw Error('Select this sound pack in the workbench and press Play.');
+  await trial.stop();
+  abortIfClosed(signal);
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
@@ -91,7 +93,6 @@ export function createWorkspace({application,templates,pen,trial,change}){
       templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);
-  trial.stop();
   pen.place(options,image);
   positions.set(args.assetId,{...options,frames:image.frames,source:image.source,swatches:image.swatches?.filter(entry=>entry.changed)});
   change('placed',args.assetId);
@@ -106,6 +107,10 @@ export function createWorkspace({application,templates,pen,trial,change}){
    const prop=definition.properties[key];
    if(prop.type==='integer'&&(!Number.isSafeInteger(value)||value<prop.minimum||value>prop.maximum))throw Error('Out of range: '+key);
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
+  }
+  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds'].includes(name)){
+   await trial.stop();
+   abortIfClosed(signal);
   }
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
   if(group){
@@ -126,10 +131,9 @@ export function createWorkspace({application,templates,pen,trial,change}){
    const {tick,data}=trial.view();
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
-  if(name==='pen_end')trial.stop();
   if(name==='pen_place')await place(args,signal);
   if(name==='discard_draft')drop(id);
-  if(name==='pen_clear'){if(id!==undefined)get(id);trial.stop();clear(id);}
+  if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
   if(name==='validate_asset'||name==='request_install'){
    const details=await validate(get(id));
    abortIfClosed(signal);
@@ -143,7 +147,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
  return {tools,invoke,get,drop,place,clear,list,validate,importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the
-  // name in the save for both its roster and the isolated trial.
+  // name in the save for both its roster and the Test Pen.
   return stage({kind:'pet',name:readLocalSavedPet(bytes).name+'.pet',bytes});
  }};
 }

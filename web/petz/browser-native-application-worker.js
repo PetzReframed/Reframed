@@ -15,72 +15,6 @@ import {createBrowserPetAutosaveSettings} from './browser-pet-autosave-settings.
 import {createBrowserRateOverlaySetting} from '../shared/browser-rate-overlay.js';
 import {createBrowserGpuDrawingSetting,createBrowserVoiceFeedbackSetting,createBrowserBackupReminderSetting,createBrowserPigsBunniesSetting,createBrowserNeglectOfflineSetting,createBrowserNeglectPutAwaySetting,createBrowserCatsEatMiceSetting,createBrowserCatsEatFishSetting,createBrowserGrowWhileAwaySetting,createBrowserNameTagsSetting,createBrowserWidescreenPlayroomsSetting,createBrowserSkipIntroSetting} from './browser-general-options-extension.js';
 import {createBrowserGameplaySettings} from './browser-general-options-extension.js';
-import {showcaseOptions,showcasePetStore} from './desktop-showcase-storage.js';
-import {caseTextRgb} from './browser-case-text-color.js';
-import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
-import {browserStorageName} from '../shared/browser-storage-filename.js';
-import {nativeUnixTime} from '../shared/browser-system-time.js';
-import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
-
-// File Manager verifies names and bytes. The trial's reader can only answer
-// requests for loose textures explicitly included in this run.
-async function prepareTrialFiles(files=[]){
- if(!Array.isArray(files)||files.length>32)throw Error('Invalid Playpen file list.');
- const breeds=[],textures=[],seen=new Set();
- if(files.length){
-  const {checkLocalFile,loadLocalBreedTools}=await import('./browser-local-files-types.js');
-  const {localFileKey}=await import('../shared/browser-local-files-store-core.js');
-  await loadLocalBreedTools();
-  let total=0;
-  for(const file of files){
-   const {folder,name,bytes}=file??{};
-   if(!['catz','dogz','palettes','textures'].includes(folder)||typeof name!=='string'||
-      !(bytes instanceof Uint8Array)||(total+=bytes.length)>32*1024*1024)throw Error('Invalid Playpen support file.');
-   const key=localFileKey(folder,name);
-   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
-   seen.add(key);
-   const copy=new Uint8Array(bytes);
-   checkLocalFile(folder,name,copy);
-   if(folder==='textures')textures.push({folder,name,key,size:copy.length,bytes:copy});
-   else breeds.push({fileName:name,bytes:copy});
-  }
- }
- return {
-  open:()=>({read:key=>textures.find(file=>file.key===key)}),
-  async catalog(payload){
-   if(!breeds.length)return null;
-   const {prepareNativeCustomBreeds}=await import('./native-custom-breeds.js');
-   return prepareNativeCustomBreeds({payload,files:breeds});
-  },
-  async mount(catalog,runtime){
-   const failed=catalog?.snapshot().failed[0];
-   if(failed)throw Error('Could not load '+failed.fileName+' in the Playpen: '+failed.code);
-   for(const file of textures){
-    if(!(await (await runtime()).sync(file)).applied)throw Error('Could not mount '+file.name+' in the Playpen.');
-   }
-  }
- };
-}
-
-// The desktop workbench gives a separate worker one staged pet. Start from
-// empty options and a private copy of that file, never the player's stores.
-export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,assetTrial,assetOverrides}){
- const pet=assetTrial?.pet;
- if(desktopBuild!==true||desktopAssetEditor!==true||!(pet?.bytes instanceof Uint8Array)||pet.bytes.length>PET_INSPECTION_MAX_BYTES)
-  throw Error('An editor trial requires a staged desktop pet.');
- const bytes=new Uint8Array(pet.bytes),name=readLocalSavedPet(bytes).name+'.pet';
- if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
- const background=caseTextRgb(assetTrial.background);
- if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
- const trialFiles=await prepareTrialFiles(assetTrial.files);
- const now=nativeUnixTime(Date.now());
- const petStorage=await showcasePetStore({loadFiles:()=>[{path:'C:\\Petz\\Adopted Petz\\'+name,bytes,id:'trial',stat:{ctime:now,mtime:now}}]});
- const optionStorage=showcaseOptions({length:0,getItem:()=>null});
- // Keep the allowlist small. In particular, desktop resources, mods, local
- // files and custom breeds would open additional stores at startup.
- return {petStorage,optionStorage,trialFiles,uiConfiguration:{desktopBuild,desktopAssetEditor,assetTrial:{pet,toy:assetTrial.toy,background},assetOverrides,
-  skipPregame:true,assetDelivery:'rooms',assetBackground:false,frameInterpolation:'off',pigsBunnies:true,fps:20}};
-}
 
 let bridge=null,application=null,snapshotTimer=0,frameRate=null,backupReminders=null;
 const closeRequests=new Map();let nextCloseRequest=1;
@@ -125,16 +59,10 @@ function fatalRuntimeFailure(error){
 
 const importNativeApplication=()=>import('./browser-native-application.js');
 async function create({pictureSlots,buffer,roots,locale='en',saveData,photoFormat:photoPreference='png',photoOptions:photoStored=null,petAutosave:autosavePreferences,uiConfiguration,storageNamespace,helpMenu,frameRate:fps=60,rateOverlay:overlay=false,gpuDrawing:gpu=null,voiceFeedback:feedback=true,backupReminders:reminders=true,pigsBunnies:pigs=false,neglectOffline:protect=true,neglectPutAway:protectPutAway=true,catsEatMice:mice=false,catsEatFish:fish=false,growWhileAway:growAway=false,nameTags:tagsOn=false,skipIntro:skip=false,widescreenPlayrooms:wide=true,gameplay:gameplayValues=null,rehomeEnabled=true,rehomeDefault,rehomeServer}){
- const trial=uiConfiguration?.assetTrial===undefined?null:await prepareDesktopAssetTrial(uiConfiguration);
- if(trial){
-  uiConfiguration=trial.uiConfiguration;
-  trialSession={uiConfiguration,started:false};
-  skip=true;wide=false;pigs=true;fps=20;rehomeEnabled=false;rehomeServer=null;
- }
  if(uiConfiguration?.desktopResources===true){globalThis.__REFRAMED_DESKTOP_RESOURCES__=true;globalThis.__REFRAMED_DESKTOP__=true;}
  if(pictureSlots!==undefined)limitBrowserPictureCodecSlots(pictureSlots);
  bridge=connectBrowserWorkerPage({buffer,roots,post,packFrameTransfers:true});
- const {container,audioContext,viewport}=bridge,optionStorage=trial?.optionStorage??bridge.optionStorage;
+ const {container,audioContext,viewport}=bridge,optionStorage=bridge.optionStorage;
  // General Options' Presentation FPS changes the frame rate here; the page persists it and presents with it.
  frameRate=createBrowserFrameRateSetting({defaultFps:fps});frameRate.subscribe(value=>post({k:'frameRate',v:value}));
  // General Options' FPS / TPS overlay switch (port setting): the page persists it and shows the overlay.
@@ -169,22 +97,20 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
  const petAutosave=createBrowserPetAutosaveSettings();if(autosavePreferences)petAutosave.update(autosavePreferences);petAutosave.subscribe(value=>post({k:'petAutosave',v:value}));
  application=await withNativeApplicationAssets({delivery:uiConfiguration?.assetDelivery,onProgress:progress=>post({k:'progress',v:progress}),onStatus:status=>post({k:'assetStatus',v:{state:status.state,room:status.room,percent:status.percent}}),onRecoveredError:recovered},async loading=>{
  const [{createBrowserNativeApplication},{payload,assets},petStorage,playsceneStorage,photoStorage,uploadStorage]=await Promise.all([
-  importNativeApplication(),loading,...(trial?[trial.petStorage]:[openBrowserNativePetStorage(),
+  importNativeApplication(),loading,openBrowserNativePetStorage(),
    import('./browser-native-playscene-storage.js').then(m=>m.openBrowserNativePlaysceneStorage()),
    import('../shared/browser-native-photo-storage.js').then(m=>m.openBrowserNativePhotoStorage()),
-   import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())])]);
+   import('./browser-native-upload-storage.js').then(m=>m.openBrowserNativeUploadStorage())]);
  post({k:'progress',v:{stage:'prepare'}});
- const drawWorker=!trial&&typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
+ const drawWorker=typeof Worker==='function'&&typeof SharedArrayBuffer==='function'&&globalThis.navigator?.hardwareConcurrency>=4
   ?spawnBallzDrawWorker:null;
- return createBrowserNativeApplication({drawWorker,trialFiles:trial?.trialFiles,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
+ return createBrowserNativeApplication({drawWorker,saveData,language,photoFormat,petAutosave,onAutosaveStatus:status=>post({k:'autosaveStatus',v:status}),uiConfiguration,helpMenu,payload,payloadOwned:true,assets,container,optionStorage,audioContext,petStorage,playsceneStorage,photoStorage,uploadStorage,storageNamespace,frameRate,rateOverlay,gpuDrawing,voiceFeedback,backupReminders,pigsBunnies,neglectOffline,neglectPutAway,skipIntro,widescreenPlayrooms,gameplay,rehome,catsEatMice,catsEatFish,growWhileAway,nameTags,framePresenter:bridge.presenter({interpolation:uiConfiguration?.frameInterpolation,poseWorker:poseLink}),
   foregroundWindowIndex:bridge.foregroundWindowIndex,
   viewport:mode=>mode===undefined?viewport():viewport(mode),
   onFailure:reportRuntimeFailure,
   onRecoveredError:recovered,
   onCloseRequest:request=>{const id=nextCloseRequest++;closeRequests.set(id,request);post({k:'closeRequest',i:id});},
   onSceneLoad:load=>post({k:'sceneLoad',v:load}),
-  // Supplying onPictureRequest also mounts the player's picture library.
-  ...(trial?{}:{
   // File > Import From > Petz 5... (port): the page owns the file picker.
   onImportRequest:()=>post({k:'importPet'}),
   onPlayerFilesRequest:kind=>post({k:'playerFiles',v:kind}),
@@ -199,7 +125,7 @@ async function create({pictureSlots,buffer,roots,locale='en',saveData,photoForma
   onVaseSendRequest:value=>post({k:'vaseSend',v:value}),
   onRehomeConfirm:()=>new Promise((resolve,reject)=>{const id=nextPictureRequest++;pictureRequests.set(id,{resolve,reject});post({k:'rehomeConfirm',i:id});}),
   // WinHelpA (Help > Help...): the page owns the help viewer window.
-  onHelpRequest:request=>post({k:'help',v:request})})});
+  onHelpRequest:request=>post({k:'help',v:request})});
  });
  // Same inspection surface as the page's applicationSession.runtime (owners).
  self.nativeApplicationRuntime=application;
@@ -219,14 +145,9 @@ const commands={
  setFrameRate:fps=>frameRate.set(fps),
  setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
- start:async()=>{
-  application.start();
-  if(!trialSession||trialSession.started)return;
-  trialSession.started=true;
-  const {setupAssetTrial}=await import('./browser-asset-trial.js');
-  await setupAssetTrial(application,trialSession.uiConfiguration);
-  return {ready:true};
- },
+ start:()=>application.start(),
+ assetTrialRun:value=>application.assetTrial.run(value),
+ assetTrialStop:()=>application.assetTrial.stop(),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),
@@ -302,15 +223,12 @@ const commands={
  failCloseRequest:(id,error)=>{const request=closeRequests.get(id);closeRequests.delete(id);const failure=Object.assign(Error(error.m),{name:error.n});if(request)request.commands.fail(failure);else application.fail(failure);},
 };
 
-let trialSession=null;
-const trialCommands=new Set(['initialize','start','stop','close','failCloseRequest','stageChanged','setTouchArrow']);
 self.onmessage=async({data})=>{
  if(data.k==='posePort'){poseLink.attach(data.port);return;}
  if(data.k==='pictureResult'||data.k==='openFileResult'||data.k==='rehomeConfirmResult'){const pending=pictureRequests.get(data.i);if(!pending)return;pictureRequests.delete(data.i);if(data.e)pending.reject(Object.assign(Error(data.e.m),{name:data.e.n}));else pending.resolve(data.v);return;}
  if(data.w!==undefined){bridge.dispatch(data);return;}
  if(data.k!=='command')return;
  try{
-  if(trialSession&&!trialCommands.has(data.name))throw Error('Unavailable in the editor test pen.');
   const value=await commands[data.name](...data.args);bridge?.flush();publishSnapshot();
   if((data.name==='localFilesPlayscene'||data.name==='localFilesPets')&&data.args[0]==='read'&&value?.ok===true&&value.bytes instanceof Uint8Array){
    // Both file readers return a private fileBytes() snapshot. If a provider

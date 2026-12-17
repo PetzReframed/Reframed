@@ -1,4 +1,4 @@
-import {nativeRuntimeMemoryFor} from '../shared/native-runtime-memory.js';
+import {nativeRuntimeMemoryFor,nativeRuntimeOptionalOwner} from '../shared/native-runtime-memory.js';
 import {nativeLoadInfoRows,nativeLoadInfoStorage,createNativeBreedLoadInfo,copyNativeLoadInfoBytes} from './native-breed-load-info.js';
 import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeSavedGuid} from './native-saved-guid.js';
@@ -146,10 +146,26 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
  // that fails ('load'); a pet expecting or keeping a newborn litter in its file ('family'), which the screen saver's
  // load leaves in the Case; a picture not written ('picture'). Init draws the loaded pet's own random numbers and its
  // LnZ loading reseeds the C runtime stream, as for any pet that is loaded.
- async function trial(bytes,belongs=null){
+ // The Test Pen keeps the same unsaved actor in the scene until close. Init already registered it.
+ async function trial(bytes,belongs=null,interactive=false){
+  if(typeof drive!=='function')refuse('storage');
   let at=0;try{at=inspectPetAppearance(bytes,{needs:'report'}).pictureOffset;}catch{refuse('load');} //saved needs outside 0 to 100 are the game's to load, as the editor opens them
   const heap=nativeRuntimeMemoryFor(world.global66a598),registry=world.getNativePetRegistry();
-  let copy=null,row=-1,pet=null,file=null,failure=null;
+  let copy=null,row=-1,pet=null,file=null,failure=null,closing=null;
+  async function retire(){
+   // A pet that does not leave keeps its row and copy. It still refers to them.
+   if(!nil(pet)&&nativeRuntimeOptionalOwner(heap,pet)){
+    await leave(pet);
+    if(nativeRuntimeOptionalOwner(heap,pet))refuse('load');
+   }
+   if(row>=0){
+    // A live trial can outlast a roster change. Never erase a different pet's row.
+    const rows=registry.infoRows();
+    for(let i=0;i<world.global66aa14;i++)if(rows[i].fieldc===copy){createNativePetzProfile(world).erase(i);break;}
+   }
+   if(!nil(copy)&&nativeRuntimeOptionalOwner(heap,copy))createNativePetzInfoDestruction(world).invoke(copy,copy.field0,0,1);
+  }
+  const close=()=>closing??=retire();
   try{
    const raw=heap.registerStackStorage(new Uint8Array(0x430)),descriptor=nativeLoadInfoStorage(heap.bytes(raw,0,0x430));
    try{
@@ -162,19 +178,25 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
     if(!nil(copy.field5bb90)||copy.flag5bbb2||[0,1,2,3].some(slot=>!nil(memory.readPointer(copy,0x5bc10+slot*16))))refuse('family');
     belongs?.(descriptor);
     descriptor.field0=freeId();
-    copyNativeLoadInfoBytes(registry.appendDescriptor(),descriptor,0x430);registry.assignInfo(registry.appendInfo(),copy);row=(world.global66aa04|0)-1;
+    const index=world.global66aa04|0;
+    try{
+     copyNativeLoadInfoBytes(registry.appendDescriptor(),descriptor,0x430);
+     const entry=registry.appendInfo();row=index;registry.assignInfo(entry,copy);
+    }catch(error){
+     if(row<0)world.global66aa04=index;
+     else{createNativePetzProfile(world).erase(row);row=-1;}
+     throw error;
+    }
    }finally{heap.releaseStackStorage(raw);}
    pet=createNativeWorldAdmissionRealization(world).loadUnsaved(row);
    if(nil(pet))refuse('load');
+   if(interactive)return{actor:pet,close};
    picture(pet);
    const owner=pet.execution.field4b64,output=createNativePetSaveOutput();
    if(!createNativePetSaveBitmap(Object.assign(Object.create(world),nativePetSaveOutputHostServices)).write(nativeRuntimeMemoryFor(owner).readPointer(owner,0x1404),output))refuse('picture');
    const shot=output.copyBytes();file=new Uint8Array(at+shot.length);file.set(bytes.subarray(0,at));file.set(shot,at);
   }catch(error){failure=error;}
-  // A pet that does not leave keeps its row and copy: it still refers to them.
-  if(!nil(pet))await leave(pet);
-  if(row>=0)createNativePetzProfile(world).erase(row);
-  if(!nil(copy))createNativePetzInfoDestruction(world).invoke(copy,copy.field0,0,1);
+  await close();
   if(failure){if(Number.isInteger(failure?.nativeCode))refuse('load');throw failure;} //a native error has unwound itself (the breed did not load, or Init failed)
   return file;
  }
@@ -263,7 +285,7 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   if(typeof drive!=='function')refuse('storage');
   return{bytes:await trial(bytes,descriptor=>{if(rosterIndex(descriptor)<0)refuse('gone');})};
  }
- return Object.freeze({breeds,make,adopt,replace});
+ return Object.freeze({breeds,make,adopt,replace,openTrial:bytes=>trial(bytes,null,true)});
 }
 
 // Tools > Editor: what the editor's preview reads of a breed (editor/preview-model.js), from the resource packets the

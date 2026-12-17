@@ -6,7 +6,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 | Page | Contents |
 | --- | --- |
-| [AI Asset Editor](asset-editor.md) | Desktop workbench for an MCP client and a test pen for the player. |
+| [AI Asset Editor](asset-editor.md) | Connect a local MCP client on desktop, preview drafts and try a pet in a private Test Pen. |
 | [Browser storage design](browser-storage-design.md) | How local data, breed dependencies and backups fit together. |
 | [Browser pet storage](file-storage.md) | Where the game keeps pets, pictures, sounds, playscenes and breed files in the browser, how saving works, and the files Back Up makes for the original Petz 5 and for Petz 4. |
 | [The Help menu and Petz Profile](help-and-profile.md) | The Help menu's topics and windows, and the Petz Profile window and command. |

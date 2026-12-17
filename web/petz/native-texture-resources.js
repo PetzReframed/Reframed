@@ -119,7 +119,7 @@ const wordResourceNames = Object.freeze({
 });
 // Explicitly shared by breed and clothing acquisition. Separate registries
 // remain isolated: identical metadata alone never authorizes a foreign handle.
-export function createNativeResourceModuleRegistry(appearanceOverrides) {
+export function createNativeResourceModuleRegistry(appearanceOverrides,trialOverrides) {
   const modules = new Map(), records = new WeakMap(), leases = new Map();
   const state = {modules, records, profile:null};
   let loadedBytes = 0, loads = 0, releases = 0;
@@ -139,20 +139,24 @@ export function createNativeResourceModuleRegistry(appearanceOverrides) {
   // A deferred row (a scene packet not fetched yet) has metadata only.
   // Port addition (native-asset-store.js, shadow mode only): told of each row a native call reads.
   let observer = null;
+  function appearance(rows,resource,source){
+    if(!rows||!['SPR','CLZ','LNZ'].includes(resource.type))return;
+    const edit=rows.find(row=>row.type===resource.type&&row.name===resource.name&&String(row.language)===String(resource.language));
+    if(edit?.bytes instanceof Uint8Array&&edit.bytes.length===source.length)return edit.bytes;
+  }
   const loaded = (module,value) => {
     if (observer !== null) observer(value.resource);
     const source=value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
+    // Trial bytes take precedence even for a previously drawn toy. Never
+    // cache them on a module shared with the player's room.
+    if(trialOverrides?.size){
+      const trial=appearance(trialOverrides.get(module.container),value.resource,source);
+      if(trial)return trial;
+    }
     if(value.appearanceBytes)return value.appearanceBytes;
-    // The desktop workbench verifies a fixed-size edit against the installed template.
-    // Apply it on read so module identity, stored bytes and existing leases stay intact.
     if(appearanceOverrides instanceof Map){
-      const rows=appearanceOverrides.get(module.container);
-      const r=value.resource;
-      const edit=rows?.find(row=>row.type===r.type&&row.name===r.name&&String(row.language)===String(r.language));
-      if(edit&&edit.bytes instanceof Uint8Array&&edit.bytes.length===source.length&&['SPR','CLZ','LNZ'].includes(r.type)){
-        value.appearanceBytes=edit.bytes;
-        return edit.bytes;
-      }
+      const installed=appearance(appearanceOverrides.get(module.container),value.resource,source);
+      if(installed)return value.appearanceBytes=installed;
     }
     const corrected=correctNativeStockCatAppearance(module,value.resource,source);
     if(corrected!==source)value.appearanceBytes=corrected;

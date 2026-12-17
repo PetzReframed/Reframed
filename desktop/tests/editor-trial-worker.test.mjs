@@ -1,23 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
-import {paletteBitmap,CHECK_PALETTE} from '../../tests/petz/custom-breed-fixture.mjs';
+import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from '../../tests/petz/custom-breed-fixture.mjs';
+import {gameFile,gameFilesAvailable} from '../../tests/petz/game-files.mjs';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
-import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
+import {prepareDesktopAssetTrial} from '../../web/petz/browser-asset-trial-files.js';
+import {prepareNativeCustomBreeds} from '../../web/petz/native-custom-breeds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
-// Load the worker entry without starting a browser, native game or database.
-async function worker(){
- const previous=globalThis.self;
- try{
-  globalThis.self={addEventListener(){}};
-  return await import('../../web/petz/browser-native-application-worker.js');
- }finally{
-  if(previous===undefined)delete globalThis.self;
-  else globalThis.self=previous;
- }
+async function resources(){
+ const world={},fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz\\Resource'],currentDirectory:'C:\\Petz'});
+ const customBreeds=await prepareNativeCustomBreeds({payload:{breeds:[]}});
+ return {world,fs,customBreeds,prepareLocalResource(folder,name,file){
+  assert.equal(folder,'palettes');
+  customBreeds.setPalette(name,file);
+ }};
 }
-const {prepareDesktopAssetTrial}=await worker();
 function config(){
  const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
  return {desktopBuild:true,desktopAssetEditor:true,assetTrial:{pet:{name,bytes},toy:'Toyz/Tennis Ball.toy'}};
@@ -35,59 +33,91 @@ test('a trial requires both desktop flags and a matching staged pet file',async(
  await assert.rejects(prepareDesktopAssetTrial(settings),/pet file/i);
 });
 
-test('each pen has private settings and writes only to a copy of its staged pet',async()=>{
+test('the pen takes a private copy of the pet and only the selected trial inputs',async()=>{
  const settings={...config(),assetOverrides:new Map(),desktopResources:true,localFilesActive:true,
   customBreedsActive:true,modsActive:true,mods:{enabled:true},desktopSaverMode:'showcase'};
- const {uiConfiguration,optionStorage,petStorage}=await prepareDesktopAssetTrial(settings);
- for(const key of ['desktopResources','localFilesActive','customBreedsActive','modsActive','mods','desktopSaverMode']){
-  assert.equal(Object.hasOwn(uiConfiguration,key),false);
- }
- assert.equal(uiConfiguration.assetOverrides,settings.assetOverrides);
- assert.equal(uiConfiguration.assetTrial.toy,settings.assetTrial.toy);
- assert.equal(uiConfiguration.assetBackground,false);
- assert.equal(uiConfiguration.skipPregame,true);
- const {name,bytes}=settings.assetTrial.pet;
- const [mounted]=petStorage.mountFiles();
- assert.equal(mounted.path,'C:\\Petz\\Adopted Petz\\'+name);
- assert.deepEqual(mounted.bytes,bytes);
- assert.notEqual(mounted.bytes.buffer,bytes.buffer);
- optionStorage.setItem('sound','off');
- petStorage.commit({name,bytes:Uint8Array.of(42),stat:mounted.stat});
- assert.deepEqual(petStorage.mountFiles()[0].bytes,Uint8Array.of(42));
- const fresh=await prepareDesktopAssetTrial(settings);
- assert.equal(fresh.optionStorage.length,0);
- assert.equal(fresh.optionStorage.getItem('sound'),null);
- assert.deepEqual(fresh.petStorage.mountFiles().map(f=>f.bytes),[bytes]);
+ const trial=await prepareDesktopAssetTrial(settings);
+ assert.deepEqual(Object.keys(trial).sort(),['assetOverrides','background','mount','pet','toy']);
+ assert.equal(trial.assetOverrides,settings.assetOverrides);
+ assert.equal(trial.toy,settings.assetTrial.toy);
+ assert.deepEqual(trial.pet,settings.assetTrial.pet);
+ assert.notEqual(trial.pet.bytes.buffer,settings.assetTrial.pet.bytes.buffer);
+ const cleanup=await trial.mount({prepareLocalResource:assert.fail});
+ await cleanup();
 });
 
 test('a trial takes only a six-digit color for its private Playpen background',async()=>{
  const settings=config();
  settings.assetTrial.background='#9bC8bc';
- const {uiConfiguration}=await prepareDesktopAssetTrial(settings);
- assert.deepEqual(uiConfiguration.assetTrial.background,[155,200,188]);
+ const {background}=await prepareDesktopAssetTrial(settings);
+ assert.deepEqual(background,[155,200,188]);
  settings.assetTrial.background='#9bc8bc00';
  await assert.rejects(prepareDesktopAssetTrial(settings),/background color/);
 });
 
-test('a trial mounts its own palette and loose texture through the game readers',async()=>{
+test('a trial temporarily mounts its palette and loose texture alongside existing textures',async()=>{
  const settings=config(),bytes=paletteBitmap(CHECK_PALETTE);
  settings.assetTrial.files=['palettes','textures'].map(folder=>({folder,name:'Coat.bmp',bytes}));
- const {trialFiles}=await prepareDesktopAssetTrial(settings);
+ const trial=await prepareDesktopAssetTrial(settings),context=await resources(),{fs,world,customBreeds}=context;
+ const previous=world.localTexturePath=()=>'existing';
  bytes.fill(0);
- const catalog=await trialFiles.catalog({breeds:[]});
- assert.deepEqual(catalog.snapshot().failed,[]);
- assert.equal(catalog.snapshot().palettes.length,1);
- const world={},filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz\\Resource'],currentDirectory:'C:\\Petz'});
- const runtime=createBrowserLocalFilesRuntime({filesystem,world,open:trialFiles.open});
- await trialFiles.mount(catalog,()=>runtime);
- const path=world.localTexturePath('coat.bmp');
+ const cleanup=await trial.mount(context);
+ assert.deepEqual(customBreeds.snapshot().palettes,['Coat']);
+ const path=world.localTexturePath('Resource/Textures/coat.bmp');
  assert.equal(path,'C:\\Petz\\Resource\\Textures\\Coat.bmp');
- assert.deepEqual(filesystem.fileBytes(path),paletteBitmap(CHECK_PALETTE));
- const fresh=await prepareDesktopAssetTrial(config());
- assert.equal(await fresh.trialFiles.catalog({breeds:[]}),null);
- await fresh.trialFiles.mount(null,assert.fail);
- await assert.rejects(trialFiles.mount(catalog,()=>({sync:async()=>({applied:false})})),/Could not mount/);
- await assert.rejects(trialFiles.mount({snapshot:()=>({failed:[{fileName:'Coat.bmp',code:'load'}]})},assert.fail),/Could not load/);
+ assert.equal(world.localTexturePath(new TextEncoder().encode('coat.BMP\0')),path);
+ assert.equal(world.localTexturePath('other.bmp'),'existing');
+ assert.deepEqual(fs.fileBytes(path),paletteBitmap(CHECK_PALETTE));
+ await cleanup();await cleanup();
+ assert.equal(world.localTexturePath,previous);
+ assert.equal(fs.fileExists(path),false);
+ assert.deepEqual(customBreeds.snapshot().palettes,[]);
+});
+
+test('a failed installation rolls back earlier files and leaves installed resources intact',async()=>{
+ const settings=config(),bytes=paletteBitmap(CHECK_PALETTE),name='Coat.bmp';
+ const context=await resources(),{fs,world,customBreeds}=context;
+ const directory='C:\\Petz\\Resource\\Textures',path=directory+'\\'+name;
+ fs.createDirectory(directory);fs.mountFile({path,bytes});
+ customBreeds.setPalette(name,{bytes});
+ const existing=customBreeds.palette('Coat');
+ settings.assetTrial.files=['textures','palettes'].map(folder=>({folder,name,bytes}));
+ const matching=await prepareDesktopAssetTrial(settings),cleanup=await matching.mount(context);
+ await cleanup();
+ const changed=bytes.slice();changed[54]^=1;
+ for(const folder of ['textures','palettes']){
+  settings.assetTrial.files=[{folder:'textures',name:'Draft.bmp',bytes},{folder,name,bytes:changed}];
+  const trial=await prepareDesktopAssetTrial(settings);
+  await assert.rejects(trial.mount(context),/installed file/);
+  assert.equal(world.localTexturePath,undefined);
+  assert.deepEqual(fs.listFileNames(directory),[name]);
+  assert.deepEqual(fs.fileBytes(path),bytes);
+  assert.equal(customBreeds.palette('Coat'),existing);
+ }
+});
+
+test('a failed palette binding also undoes the in-memory palette change',async()=>{
+ const settings=config(),context=await resources();
+ settings.assetTrial.files=[{folder:'palettes',name:'Coat.bmp',bytes:paletteBitmap(CHECK_PALETTE)}];
+ const trial=await prepareDesktopAssetTrial(settings);
+ await assert.rejects(trial.mount({...context,prepareLocalResource(folder,name,file){
+  context.prepareLocalResource(folder,name,file);
+  if(file)throw Error('Binding failed');
+ }}),/Binding failed/);
+ assert.deepEqual(context.customBreeds.snapshot().palettes,[]);
+});
+
+test('the pen installs a staged breed after its palette and undoes them in reverse order',{skip:!gameFilesAvailable},async()=>{
+ const settings=config(),context=await resources(),events=[];
+ const bytes=makeHexedBreed(gameFile('Resource/Catz/Calico.cat'),{parentName:'Calico',name:'Hexcat',id:21001});
+ settings.assetTrial.files=[{folder:'catz',name:'Hexcat.cat',bytes},{folder:'palettes',name:'Coat.bmp',bytes:paletteBitmap(CHECK_PALETTE)}];
+ const trial=await prepareDesktopAssetTrial(settings);
+ const cleanup=await trial.mount({...context,prepareLocalResource(folder,name,file){
+  events.push([folder,name,!!file]);
+  if(folder==='catz'&&file)assert.deepEqual(file.bytes,bytes);
+ }});
+ await cleanup();
+ assert.deepEqual(events,[['palettes','Coat.bmp',true],['catz','Hexcat.cat',true],['catz','Hexcat.cat',false],['palettes','Coat.bmp',false]]);
 });
 
 test('a trial rejects unsupported, mismatched, unsafe and duplicate file entries',async()=>{

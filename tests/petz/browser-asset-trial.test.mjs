@@ -1,58 +1,102 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {admitTrialPet,prepareTrialPlaypen,setupAssetTrial} from '../../web/petz/browser-asset-trial.js';
+import {createBrowserAssetTrial,prepareTrialPlaypen} from '../../web/petz/browser-asset-trial.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
 import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-construction.js';
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
-import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
-import {NATIVE_PLAYPEN_AREA_TABLES,NATIVE_PLAYPEN_COMMAND} from '../../web/petz/native-playpen-area-tables.js';
-import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
-import {TEST_PETS} from './test-pets.js';
+import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
+import {createNativePlaypenArea} from '../../web/petz/native-playpen-area.js';
+import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
+import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
+import {visitor} from './rehoming-install-fixture.mjs';
+import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
 function fixture(){
- const pet=TEST_PETS.femaleCat,bytes=authoredCurrentSave(pet);
- const configuration={desktopBuild:true,desktopAssetEditor:true,assetTrial:{pet:{name:pet.name+'.pet',bytes}}};
- const playpen={field0:NATIVE_PLAYPEN_AREA_TABLES.root},shell={field540:{}};
- const row={field0:3051,field320:bytes.slice(0x320,0x330)};
- const door={execution:{field3c60:1}};
- const box={field0:NATIVE_CASE_TABLES.root,field3dc4:door,field3d98:{fieldc:null},field3da8:{fieldc:null}};
- const world={global66a820:{},global66aa04:1,global66ab54:{execution:box},
-  getShlGlobals:()=>shell,getNativePetRegistry:()=>({descriptorRows:()=>[row]})};
- const commands=[];
- const messages={hostServices:{postMessageA(hwnd,message,id,param){
-  assert.equal(hwnd,shell.field540);
-  assert.equal(message,0x111);
-  assert.equal(param,0);
-  commands.push(id);
-  if(id===NATIVE_PLAYPEN_COMMAND)world.global66a820=playpen;
-  else{
-   assert.equal(world.global66a820,playpen);
-   assert.equal(box.field3dc0,0);
-   assert.equal(id,row.field0);
-   box.field3d98.fieldc={execution:{field3694:id,field3b58:{fieldc:playpen},field3d04:13}};
-  }
-  return true;
- }}};
- let tick=0;
- const application={owners:{world,manager:{field14:{get fieldc(){return world.global66a820;}}},messages},snapshot(){
-  const pet=box.field3d98.fieldc?.execution;
-  if(pet&&tick>=3){
-   pet.field3d04=0;
-   pet.flag32a0=tick<4;
-   if(tick>=5)door.execution.field3c60=0;
-  }
-  return {state:'initialized',phase:2,tick:++tick,stack:{frames:0}};
- }};
- return {application,configuration,world,commands,row,box};
+ const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
+ const configuration={desktopBuild:true,desktopAssetEditor:true,assetTrial:{pet:{name,bytes}}};
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const shell=heap.registerStaticStorage(new Uint8Array(0x500)),pixels=heap.registerStaticStorage(new Uint8Array(4));
+ heap.bytes(shell,0x3f1,1)[0]=1;
+ shell.field370=77;
+ shell.field4fc=3;
+ const manager={field4:{fieldc:null},field14:{fieldc:null}};
+ const world={...heap.hostServices,global66a810:manager,get global66a820(){return manager.field4.fieldc;},
+  global668e30:{field4:{field14:1,field18:1,field1c:4,field94:pixels}},
+  getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),
+  assignWorldSceneReference(ref,area){ref.fieldc=area;},initializeNativeSurfacePlatform43d970(){},
+  getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100}),getReservedAlpoInitializationIds:()=>({entries:[],count:0}),
+  resolveReferenceLinkHead:(actor,offset)=>actor.execution['field'+offset.toString(16)],
+  getPettingScene:()=>null,readNativeHostOption(){},writeNativeHostOption:assert.fail};
+ const area=createNativePlaypenArea(world).construct(world.allocateNativePetConstruction(0xaf4));
+ area.flag8=1;area.field10c=3;
+ manager.field4.fieldc=area;manager.field14.fieldc=area;
+ const cursor=world.global66a338=createNativePetUtilitySprites(null,world).construct(world.allocateNativePetConstruction(0x3c6c),1);
+ createNativeSceneMembership(world).add(area,cursor,-1);
+ const events=[],trialOverrides=new Map();
+ const context={world,heap,manager,trialOverrides,
+  canStart:()=>true,snapshot:()=>({state:'initialized',phase:2,tick:2,stack:{frames:0}}),
+  stage:{openTrial(){
+   assert.notEqual(world.global66a820,area);
+   assert.equal(world.global66a820.field0,NATIVE_PLAYPEN_AREA_TABLES.root);
+   assert.equal(cursor.execution.field3b64,world.global66a820);
+   events.push('resize');
+   return ()=>events.push('restore');
+  }},atRest:operation=>operation(),
+  mount:async()=>{events.push('mounted');return ()=>{events.push('unmounted');};},
+  openPet:async()=>{throw Error('Draft load failed');}};
+ return {configuration,context,shell,events,area};
 }
 
-test('the Playpen setup is inert outside an isolated desktop asset trial',async()=>{
- for(const configuration of [{desktopBuild:true,desktopAssetEditor:true},
-  {desktopBuild:false,desktopAssetEditor:true,assetTrial:{}},{desktopBuild:true,assetTrial:{}}]){
-  await setupAssetTrial(null,configuration);
+test('the trial refuses invalid toys and unavailable games before changing the room',async()=>{
+ const {context,configuration,events}=fixture();
+ const trial=createBrowserAssetTrial(context);
+ for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy']){
+  configuration.assetTrial.toy=toy;
+  await assert.rejects(trial.run(configuration),/supported starter toy/);
  }
+ delete configuration.assetTrial.toy;
+ context.canStart=()=>false;
+ await assert.rejects(createBrowserAssetTrial(context).run(configuration),/running room/);
+ assert.deepEqual(events,[]);
+ assert.equal(trial.active,false);
+});
+
+test('a failed draft restores the running Playpen, UI and temporary resources',async()=>{
+ const {context,configuration,shell,events,area}=fixture();
+ const {heap,trialOverrides}=context;
+ configuration.assetOverrides=new Map([['Toyz/Tennis Ball.toy',[]]]);
+ const trial=createBrowserAssetTrial(context);
+ await assert.rejects(trial.run(configuration),/Draft load failed/);
+ await trial.stop();
+ assert.deepEqual(events,['resize','mounted','restore','unmounted']);
+ assert.equal(context.world.global66a820,area);
+ assert.equal(context.manager.field14.fieldc,area);
+ assert.equal(context.world.global66a338.execution.field3b64,area);
+ assert.equal(trialOverrides.size,0);
+ assert.equal(trial.active,false);
+ assert.equal(shell.field370,77);
+ assert.equal(heap.bytes(shell,0x3f1,1)[0],1);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
+
+test('ending a pending trial waits for rollback and cannot publish a frame',async()=>{
+ const {context,configuration,events}=fixture();
+ const mounted=Promise.withResolvers(),resume=Promise.withResolvers();
+ context.mount=async()=>{mounted.resolve();await resume.promise;return ()=>events.push('unmounted');};
+ const trial=createBrowserAssetTrial(context);
+ const running=trial.run(configuration);
+ await mounted.promise;
+ const first=trial.stop(),second=trial.stop();
+ assert.equal(first,second);
+ assert.equal(trial.ready,false);
+ await assert.rejects(trial.run(configuration),/already running/);
+ resume.resolve();
+ await assert.rejects(running,/interrupted/);
+ await first;
+ assert.equal(trial.active,false);
+ assert.deepEqual(events,['resize','restore','unmounted']);
 });
 
 test('the trial centers its pet and keeps later steps and toy moves inside the visible client',()=>{
@@ -81,44 +125,4 @@ test('the trial centers its pet and keeps later steps and toy moves inside the v
  assert.deepEqual(bounds(actor),[512,256,640,400]);
  createNativeAlpoDrawPoint(toy,world).setDrawPoint({},750,-30);
  assert.deepEqual(bounds(toy),[608,0,640,32]);
-});
-
-test('trial travels, admits the staged pet by its current Case command and waits for the door',async()=>{
- const {application,configuration,commands,row,box}=fixture();
- const {actor}=await admitTrialPet(application,configuration);
- assert.equal(actor,box.field3d98.fieldc);
- assert.equal(actor.execution.flag32a0,false);
- assert.equal(box.field3dc4.execution.field3c60,0);
- assert.deepEqual(commands,[NATIVE_PLAYPEN_COMMAND,row.field0]);
- assert.equal(box.field3d98.fieldc.execution.field3d04,0);
-});
-
-test('trial refuses a different registered pet even if it is the only row',async()=>{
- const {application,configuration,commands,row}=fixture();
- row.field320[0]^=1;
- await assert.rejects(setupAssetTrial(application,configuration),/not registered/);
- assert.deepEqual(commands,[NATIVE_PLAYPEN_COMMAND]);
-});
-
-test('trial rejects arbitrary paths and toys that cannot return to the Case before travelling',async()=>{
- const {application,configuration,commands}=fixture();
- for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy']){
-  configuration.assetTrial.toy=toy;
-  await assert.rejects(setupAssetTrial(application,configuration),/supported starter toy/);
- }
- assert.deepEqual(commands,[]);
-});
-
-test('trial loads the starter toy after admission and reports a missing module',async()=>{
- const {application,configuration,world,commands,row,box}=fixture();
- configuration.assetTrial.toy='Toyz/Tennis Ball.toy';
- const loads=[];
- world.loadNativeHostToyDownload=(...args)=>{
-  assert.equal(box.field3d98.fieldc.execution.field3d04,0);
-  loads.push(args);
-  return null;
- };
- await assert.rejects(setupAssetTrial(application,configuration),/Could not load the selected toy/);
- assert.deepEqual(commands,[NATIVE_PLAYPEN_COMMAND,row.field0]);
- assert.deepEqual(loads,[[2,'\\Resource\\Toyz\\Tennis Ball.toy',0]]);
 });

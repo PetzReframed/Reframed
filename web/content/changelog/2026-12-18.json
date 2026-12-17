@@ -1,0 +1,8 @@
+{
+  "changes": [
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor now opens a hidden Test Pen inside the running game. Your Case, pets and toys stay in their room. Choose End Trial to return."
+    }
+  ]
+}
