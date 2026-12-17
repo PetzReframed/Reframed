@@ -367,6 +367,32 @@ def turning_toy_frames(game_dir: Path, width: int, height: int, colors: list[str
     return images, point
 
 
+def dropper_frames(game_dir: Path, colors: list[str]) -> list[str]:
+    """The Medicine Dropper's two frames, each centred on the point of the element and drawn unturned, as the page
+    draws the Spoon: Full while it holds its dose and Empty once a baby has taken it. Sprite_Dropper::SetMedicine gives
+    balls 0 and 1 palette index 68 with the dose and 63 without it (VA 0x6255dc). Each frame carries the point of ball
+    4, by which PutToyInHand holds the dropper (field 0x452c, 4 from the constructor at VA 0x6243fc, VA 0x67c125), and
+    of ball 0, its tip, from which GetToyDistFromChrzMouth measures (field 0x4528, 0 from the constructor at VA
+    0x6243ef, VA 0x67c53b, babyz/toys.md#the-medicine-dropper). The Dropper model's 16 frames hold the same ball
+    positions, and the page draws the first."""
+    images = []
+    for group, fill in (("Full", 68), ("Empty", 63)):
+        [pose] = posed_3d_toys(game_dir, colors, "Medicine Dropper", (0,), fills={0: fill, 1: fill},
+                               skeleton_frame=0)
+        left, top, right, bottom = pose["bounds"]
+        w, h = right - left, bottom - top
+        pixels = [None] * (w * h)
+        draw_shapes(pixels, w, h, pose["shapes"], colors, (-left, -top))
+        src = image_source(sprite_png({"width": w, "height": h, "indices": pixels}, colors))
+        x, y = -(w // 2), -(h // 2)
+        (hx, hy), (tx, ty) = pose["points"][4], pose["points"][0]
+        visible = "" if group == "Full" else ' display="none"'
+        images.append(f'<image data-toy-frame="{group}" data-hold="{x + hx - left},{y + hy - top}" '
+                      f'data-tip="{x + tx - left},{y + ty - top}" x="{x}" y="{y}" width="{w}" height="{h}" '
+                      f'href="{src}"{visible}/>')
+    return images
+
+
 def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str], toy_name: str, placement=None,
                      instance: str = "", center: tuple[int, int] | None = None, room: str = "Nursery", *,
                      hidden: bool = False, garment: str | None = None) -> str:
@@ -396,6 +422,14 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
         images, (dx, dy) = turning_toy_frames(game_dir, width, height, colors, toy_name, center,
                                               placement.rect if placement is not None else None)
         return movable_toy_element(width, height, toy_name, toy_id, instance, room, settings, dx, dy, images, hidden)
+    if toy_name == "Medicine Dropper":
+        # The dropper can suckle (GetIsSuckleable, module RVA 0x14d0), its medicine, adjective 16, is 100 (module RVA
+        # 0x1120-0x126c), it holds its dose, byte 0x4570 (VA 0x62443a), and it is not saveable, byte 0x3de0
+        # (VA 0x6243ce, babyz/toys.md#the-medicine-dropper).
+        settings += ' data-suckle="" data-medicine="100" data-dose="1" data-unsaved=""'
+        images = dropper_frames(game_dir, colors)
+        return movable_toy_element(width, height, toy_name, "medicine-dropper", instance, room, settings, *center,
+                                   images, hidden)
     # The Floor Piano also shows a frame for each of its keys (babyz/toys.md#the-floor-piano), and the Drum the frames
     # of a beat (babyz/toys.md#the-drum).
     toys = {"Intercom": ("intercom", "INTERCOM_X1", (465, 271), ("OnResting", "OnGrabbed", "OnDropped")),
@@ -426,10 +460,11 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # under it (babyz/toys.md#the-thermometer).
             "Thermometer": ("thermometer", "THERMOMETER_X1", None,
                             ("RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8)))),
-            # The Medicine Bottle shows its CapOn groups while it holds its dropper, which the pages do not take out
-            # (babyz/toys.md#the-medicine-bottle).
+            # The Medicine Bottle shows its CapOn groups while it holds its dropper and its CapOff groups once a press
+            # has taken the dropper out (babyz/toys.md#the-medicine-bottle).
             "Medicine Bottle": ("medicine-bottle", "MEDBOTTLE_X1", None,
-                                ("RestingCapOn", "GrabbedCapOn", "DroppedCapOn")),
+                                ("RestingCapOn", "GrabbedCapOn", "DroppedCapOn", "RestingCapOff", "GrabbedCapOff",
+                                 "DroppedCapOff")),
             "Cracker Box": ("cracker-box", "CRACKER_BOX_X1", None, ("RestingA", "GrabbedA", "DroppedA")),
             **{f"Cracker {n}": (f"cracker-{n}", f"CRACKER_X{n}", None, ("RestingA", "GrabbedA", "DroppedA"))
                for n in range(1, 5)},
@@ -840,6 +875,18 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         calls += [("medicine-bottle-pickup", 'playFoley(toySounds.flavor13, "pickup")'),
                   ("medicine-bottle-drop", 'playFoley(toySounds.flavor13, "contact")'),
                   ("medicine-bottle-contact", 'playFoley(toySounds.flavor13, "contact")')]
+    if "Medicine Dropper" in names:
+        # The dropper's own foley plays one of its three contacts, droppercontact1 to 3, for a pickup, a slow drop and
+        # a contact, one of slots 3 and 4, dropperin1 and 2, for type 5 and one of slots 5 and 6, dropperout1 and 2,
+        # for type 7 (module RVA 0x1270, jump table at RVA 0x1344, babyz/toys.md#the-medicine-dropper).
+        dropper = PeFile(resources / "Toyz/Medicine Dropper.toy")
+        sounds["dropper"] = sound_bank(dropper, dropper, language, "SOUNDS_DROPPER_X1",
+                                       {"contact": range(3), "in": (3, 4), "out": (5, 6)})
+        calls += [("medicine-dropper-pickup", 'playFoley(toySounds.dropper, "contact")'),
+                  ("medicine-dropper-drop", 'playFoley(toySounds.dropper, "contact")'),
+                  ("medicine-dropper-contact", 'playFoley(toySounds.dropper, "contact")'),
+                  ("medicine-dropper-in", 'playFoley(toySounds.dropper, "in")'),
+                  ("medicine-dropper-out", 'playFoley(toySounds.dropper, "out")')]
     if "Thermometer" in names:
         kind = "thermometer"
         # The Thermometer keeps AlpoSprite::PlayFoleySound with its flavor 8: the plastic pickup, and the plastic drop

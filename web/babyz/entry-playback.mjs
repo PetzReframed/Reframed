@@ -404,14 +404,29 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
   // a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff (0x54a191), one whose tests fail. Otherwise
   // it answers the player at priority 25 with the weight of a baby whose attitudes all lie at the middle value, 52
-  // (0x54a664). The page takes that answer into the draw only.
-  if (!(sprite.noisy > 0) && !crying && ok()) found.push({name: "playWithSprite", weight: 52, sprite});
+  // (0x54a664). It answers event 20, whose second sprite is the cursor, at priority 98 with half that weight, 26
+  // (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14). The page takes either answer into the draw only.
+  if (!(sprite.noisy > 0) && !crying && ok()) {
+    found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52, sprite});
+  }
   // BabyGoalPoop (24) answers as in the search of context 3.
   if (poop && !crying && inset) found.push({name: "poop", weight: 500});
   // BabyGoalReactToMusic (27) asks AmIOKToDoStuff (0x54c76c) and answers event 17 or 13 about a sprite of toy type 47
   // with weight 500 at priority 99 (BabyGoalReactToMusic::Filter, VA 0x54c61d, 0x54c782-0x54c808, 0x54c9e8).
   if (ok() && (event === 13 || event === 17) && sprite.type === 47) {
     found.push({name: "reactToMusic", weight: 500, sprite});
+  }
+  // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
+  // cursor as its second sprite (attend), for a baby that does not cry (FilterCryingForIt, 0x54d90c) as far inside the
+  // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
+  // Medicine Dropper, in no strong container (0x54db13). The tests of the baby's feelings pass for a baby without a
+  // personality: IFeelOKAbout answers yes about any sprite (slot +0x8d0, VA 0x560a68, 0x54db79, 0x54ddf8), and
+  // IFeelFinickyAbout no about the cursor while trait 5 lies below 51 (slot +0x8d4, VA 0x560a9d, 0x54de22), which a
+  // personality without goal attitudes gives 50 as it gives trait 0 (TRAIT_ZERO). It answers at priority 99 (0x54e238)
+  // with 500 and a third of the two attitudes at the middle value, 534, without a draw (BabyGoalSuckleSprite::Filter,
+  // VA 0x54d85f, 0x54e23e-0x54e2d8).
+  if (event === 20 && !crying && inset && sprite.dataset?.suckle !== undefined) {
+    found.push({name: "suckleSprite", weight: 534, sprite});
   }
   return found;
 }
@@ -432,9 +447,9 @@ export function drawGoal(todo, rand15) {
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
-                  reactToMusic: 27, sleep: 32, throwSpriteAtSprite: 37};
+                  reactToMusic: 27, sleep: 32, suckleSprite: 34, throwSpriteAtSprite: 37};
 const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
-                 26: 29, 27: 7, 32: 35};
+                 26: 29, 27: 7, 32: 35, 34: 37};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -468,6 +483,10 @@ function faceUserFirst(goals, plan, page) {
   }
   goals.setupGoToStep(plan, 4);
 }
+// The walk of the suckle plan's step 0 (PLANS[37]): ResetLocomoteVariables0 leaves a reach of 100 and screen area 1
+// (VA 0x52d84a), and the plan sets the angle tolerance, field 0x4614, to 64 and the range of turns, fields 0x460c and
+// 0x4610, to -64 to 64 (0x57646a-0x576487).
+const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
 
 // The plans' steps that the page plays. A plan counts 4 x step + phase, the phase 0 when a step starts, 1 while it
 // runs, 2 when it succeeded and 3 when it failed. `start` is true in the Execute that finds the plan's status 0. The
@@ -875,6 +894,50 @@ const PLANS = {
       if (page.reachFails(goal.sprite, plan.seconds)) goals.planFailure();
     }
   },
+  // BabyPlanSuckleSprite (0x5762d3, jump table at 0x576ba5, babyz/illness.md#the-medicine-on-the-pages), the plan of
+  // goal 34. Its first Execute sends a sprite whose medicine adjective, 16, is above 0 to step 36 for a baby whose
+  // value 3 is 0 or whose value 4 is above 50 (0x576342-0x5763c8). Step 0 lets the baby's sprite go (DetachSprites(-1,
+  // 666), 0x576447-0x576456), resets the locomotion variables, sets the angle tolerance to 64 and the range of turns
+  // to -64 to 64 and calls LocomoteToSprite1 with the sprite (0x57645c-0x5764a6). Step 4 turns the automatic look off
+  // and watches the sprite with WaitAndWatchSprite2 and action 2 (0x5764b1-0x5764d8). While it plays, step 5 fails the
+  // plan once the cursor no longer holds the sprite (IsSpriteBeingHeldByCursor1, slot +0x438, 0x5764e3-0x57651b),
+  // goes back to step 0 once the step has run 5 seconds while the sprite lies out of the walk's reach, which the test
+  // doubles (IsLocomotionTargetReached(sprite, 1), 0x576557-0x5765a1), and goes on to step 8 once the sprite's
+  // measuring ball lies closer than 20 to the suckle ball (GetToyDistFromChrzMouth, 0x5765dd-0x5765fe) while the
+  // script state is 24 (field 0x36c4, 0x576607-0x57668a). Step 6 watches again (0x5766cb-0x5766e5). Step 8 sets the
+  // step a resumed plan starts from to step 0 and calls SuckleSprite1 (slot +0x82c, 0x576721-0x57675e), whose state 46
+  // ends the step (suckleSprite). Step 12 rewards the baby, which the page leaves out as for the other plans, and
+  // succeeds (0x576769-0x5767c0). Step 36, the refusal, asks for sound PickFrom4(6, 21, 1, 8) and plays action 347
+  // with the sprite through PlayScript3 (0x5767fc-0x576844), and step 38 goes on to step 12 (0x57684f-0x576869). The
+  // page leaves out the goal's byte 0x15d, which steps 0 and 8 set and clear, step 5's test of another baby in state
+  // 46, as it has one baby, and the running phase's test of a sprite in a container (0x576943-0x576996), as its toys
+  // lie in none.
+  37(goals, plan, page, goal, start) {
+    const sprite = goal.sprite;
+    if (start && Number(sprite.dataset.medicine) > 0 && (page.brain(3) === 0 || page.brain(4) > 50)) {
+      goals.setupGoToStep(plan, 36);
+      return;
+    }
+    if (plan.step === 0) {
+      page.letGo();
+      if (!page.locomoteToSprite(sprite, SUCKLE_WALK)) goals.planFailure();
+    } else if (plan.step === 4) {
+      goals.free.look = 0;
+      page.watch(sprite, 2);
+    } else if (plan.step === 5) {
+      if (!page.inHand(sprite)) goals.planFailure();
+      else if (plan.stepSeconds >= 5 && !page.reached(sprite, SUCKLE_WALK)) goals.setupGoToStep(plan, 0);
+      else if (page.mouthDistance(sprite) < 20 && page.scriptState() === 24) goals.setupGoToStep(plan, 8);
+    } else if (plan.step === 6) goals.setupGoToStep(plan, 4);
+    else if (plan.step === 8) {
+      plan.resume = 0;
+      if (!page.suckleSprite(sprite)) goals.planFailure();
+    } else if (plan.step === 12) goals.planSuccess();
+    else if (plan.step === 36) {
+      page.requestSound(refusalSound(page.random));
+      page.playScript(347);
+    } else if (plan.step === 38) goals.setupGoToStep(plan, 12);
+  },
   // BabyPlanReactToClothing (0x573d0a, jump table at 0x5749b1, babyz/clothing.md#the-reaction-on-the-pages). Its first
   // Execute marks drama variable 6 (0x573d76) and takes one of the area's sprites of toy type 26 at random, the
   // Clothes Closet's mirror. Each Execute turns automatic talking off and sets the look mode to 1 (0x5740bd, 0x5740cd).
@@ -1111,8 +1174,9 @@ export function createGoalManager(page) {
     if (!(goal.id in PLAN_OF)) return;
     if (goal.status === 3 || goal.status === 4) goal.status = 5;
     if (goal.status !== 0) return;
-    // BabyGoalReactToMusic::Execute leaves the byte clear (0x54ca89-0x54cabe).
-    goal.ends = goal.id !== 27;
+    // BabyGoalReactToMusic::Execute leaves the byte clear (0x54ca89-0x54cabe), and BabyGoalSuckleSprite::Execute sets
+    // byte 0x15d in its place (0x54e318).
+    goal.ends = ![27, 34].includes(goal.id);
     goal.plan.id = PLAN_OF[goal.id];
     // BabyGoalIdle stores action 10 for its plan (0x546fb9), and BabyGoalCry deletes every goal after it
     // (DeleteAllGoalsBeyondIndex(0, false), 0x5443b4).
@@ -1570,7 +1634,7 @@ function genericBabySound(random) {
 }
 
 function refusalSound(random) {
-  // The cry plan and state 23 both ask for PickFrom4(6, 21, 1, 8) (0x56a08a, 0x59f7a3).
+  // The cry plan, state 23 and the suckle plan's refusal ask for PickFrom4(6, 21, 1, 8) (0x56a08a, 0x59f7a3, 0x576806).
   return [108, 112, 118, 109][(random() >> 2) % 4];
 }
 
@@ -1739,10 +1803,11 @@ function firstEmotions(random) {
 
 // What the baby noticed by itself (SocialAwareness at 0x47dc, whose Init is VA 0x5c0eb8): the updates counted, how long
 // something noticed stays out of notice, how long the glance lasts, the update each thing was noticed in, what the
-// baby glances at, the player or a toy, what it followed with its look before, and whether the hand just let it go
-// (byte 0x51e4).
+// baby glances at, the player or a toy, what it followed with its look before, whether the hand just let it go
+// (byte 0x51e4), and the toy in the hand that the glance last sent an event about with the update it did (fields 0x984
+// and 0x974).
 const freshAttention = () => ({
-  clock: 0, wait: 70, span: 0, noticed: new Map(), to: null, before: null, dropped: false,
+  clock: 0, wait: 70, span: 0, noticed: new Map(), to: null, before: null, dropped: false, held: null, heldAt: 0,
 });
 
 export function createBabyState(doc, random, shown) {
@@ -1927,10 +1992,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    // A baby that leaves the floor leaves the tickle's state and the play at an instrument too (leaveTickle,
-    // leaveMusic).
+    // A baby that leaves the floor leaves the tickle's state, the play at an instrument and the suckle's state too
+    // (leaveTickle, leaveMusic, leaveSuckleSprite).
     leaveTickle();
     leaveMusic();
+    leaveSuckleSprite();
     if (seat?.state === "suckle") {
       // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
       // bottle's foley.
@@ -2240,6 +2306,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
     bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
     playMusic,
+    // The suckle (PLANS[37], babyz/illness.md#the-medicine-on-the-pages): brain values 3 and 4, whether the hand holds
+    // the sprite, IsLocomotionTargetReached with its second argument set, GetToyDistFromChrzMouth and SuckleSprite1.
+    brain: number => brain(number),
+    inHand: toy => scene.dataset?.heldToy === toy.id,
+    reached: (toy, move) => targetReached({...move, toy}, drawPoint(heldRect(toy)), true),
+    mouthDistance: toy => suckleDistances(toy).toy,
+    suckleSprite,
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
@@ -2359,6 +2432,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     askEyes(EYE_LAYERS[eyes], eyes === 24 ? 100 : tiredLevel());
     setAnimLayer(baby.face, mouth);
   }
+  // The toy in the hand that the glance of this update sent event 20 about (attend, heldToyEvent).
+  let heldEvent = null;
   function attend() {
     // HandleSocialAwareness (slot +0x790, VA 0x57f421), which runs in each of the baby's updates before its goals and
     // its state. While the baby glances at something the routine returns until the glance has lasted its drawn span,
@@ -2367,6 +2442,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // unnoticed until the drawn wait has passed, counted from that update.
     const {attention} = baby;
     attention.clock++;
+    heldEvent = null;
     if (!drawsLids) return;
     const {clock: tick, dropped, to} = attention;
     attention.dropped = false;
@@ -2401,6 +2477,15 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const toys = all ? shownToys() : baby.ticks % 5 === 0 && carried ? [carried] : [];
       found = toys.find(
         toy => inView(toy) && (!all || dropped || unnoticed(toy)) && near(drawPoint(heldRect(toy)), 150));
+      // The routine sends the toy it found to the baby as an event with the cursor as the second sprite (slot +0x410,
+      // 0x57fef9-0x57ff15): event 19 for the toys of the 42nd update, 21 in the update after the hand let the baby go,
+      // and 20 for the toy in the hand. For the toy in the hand it keeps the toy and the update, and sends nothing
+      // about that toy again for 70 updates (fields 0x984 and 0x974, 0x57fea5-0x57fef3, 0x57ff36). The page sends
+      // event 20 alone, about a toy that can suckle, the Medicine Dropper (heldToyEvent).
+      if (found && found === carried && !(attention.held === carried && tick - attention.heldAt < 70)) {
+        Object.assign(attention, {held: carried, heldAt: tick});
+        if (!all && carried.dataset.suckle !== undefined) heldEvent = carried;
+      }
     }
     if (found && goals.free.look === 2) divert(found);
   }
@@ -2777,6 +2862,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [hx, hy] = toy.dataset.holdBall.split(",").map(Number);
     const length = ([ax, ay]) => Math.trunc(Math.hypot(ax - x - sx, ay - y - sy));
     return {hand: length(hand), toy: length([hand[0] + nx - hx, hand[1] + ny - hy])};
+  }
+  function suckleDistances(toy) {
+    // The same lengths for the Medicine Dropper, which the hand holds at its ball 4 and which measures from its tip,
+    // ball 0 (fields 0x452c and 0x4528): the page takes both points from the frame the dropper shows.
+    const [x, y] = translation();
+    const [sx, sy] = pairOf(shownId(), "suckleBall");
+    const [tx, ty] = toyTranslation(toy);
+    const frame = Array.from(toy.querySelectorAll("[data-toy-frame]"))
+      .find(image => image.getAttribute("display") !== "none");
+    const length = name => {
+      const [ax, ay] = frame.getAttribute(name).split(",").map(Number);
+      return Math.trunc(Math.hypot(tx + ax - x - sx, ty + ay - y - sy));
+    };
+    return {hand: length("data-hold"), toy: length("data-tip")};
   }
   // A standalone room may lack the Kitchen's fullness line or the Nursery's energy line. The storage panel
   // carries the missing values so that every room starts from the same baby (babyz/storage.md).
@@ -3750,16 +3849,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pop();
     align();
   }
-  function wantBottleAgain() {
+  function wantBottleAgain(concept = BOTTLE_CONCEPT) {
     // The exit of state 46 frees the baby to talk and to look around (0x58afbe, 0x58afce). A baby below fullness 10, or
-    // below 30 at a percentChance(30), wants the bottle again and cries for it: SetWhatICurrentlyWant (slot +0x608,
-    // 0x52fbd0) with strength 100 and SetCryingStage(0, the bottle's concept) (0x58b0cd-0x58b186). The want, field
-    // 0x74cc, is read by the seek for a wanted sprite, by plan 29 for a sprite of the wanted concept and by
-    // HandleBiorhythms, which forgets it, and none of them plays on the page, so the page keeps no want
-    // (babyz/feeding.md#the-bottle-and-the-cry).
+    // below 30 at a percentChance(30), wants the sprite again and cries for it: SetWhatICurrentlyWant (slot +0x608,
+    // 0x52fbd0) with strength 100 and SetCryingStage(0, the sprite's concept, slot +0x240), 108 for the bottle and -1
+    // for the dropper (0x58b0cd-0x58b186). The want, field 0x74cc, is read by the seek for a wanted sprite, by plan 29
+    // for a sprite of the wanted concept and by HandleBiorhythms, which forgets it, and none of them plays on the page,
+    // so the page keeps no want (babyz/feeding.md#the-bottle-and-the-cry).
     Object.assign(goals.free, {look: 2, talk: true});
     const level = fullness();
-    if ((level < 10 || (level < 30 && percentChance(30))) && voice) setCryingStage(0, BOTTLE_CONCEPT);
+    if ((level < 10 || (level < 30 && percentChance(30))) && voice) setCryingStage(0, concept);
   }
   function leaveSuckle() {
     // Plan 15 goes back to its first step (0x56db9c). After the exit's want and cry the bottle plays foley 5 and shows
@@ -4449,6 +4548,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // asleep at once, keeps action 575 and pushes 485 (VA 0x564a0f-0x564a4f, 0x564bd8-0x564c26). It gets emotion 11 of
     // strength 100, which the state's exit takes away.
     leaveTickle();
+    leaveSuckleSprite();
     droppedAsleep = false;
     Object.assign(seat, {state: "sleep", asleep: true, sleepy: true, action: 575, emotion: feel(11, 100)});
     push("crib-sleep-tummy-");
@@ -4658,8 +4758,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveMusic();
     seat.play = null;
     rotation.target = null;
-    // A state that starts ends the tickle too (leaveTickle).
+    // A state that starts ends the tickle and the suckle too (leaveTickle, leaveSuckleSprite).
     leaveTickle();
+    leaveSuckleSprite();
   }
   function locomoteToCursor(low = -30, high = 30) {
     // Step 0 of a plan whose baby is turned 60 units or more away (faceUserFirst), or of the throw (PLANS[41]):
@@ -4674,6 +4775,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
+    leaveSuckleSprite();
     keepRest();
     if (!carried && (baby.diaper?.status ?? 0) === 1) random();
     random();
@@ -4843,6 +4945,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
+    leaveSuckleSprite();
     keepRest();
     const dirty = (baby.diaper?.status ?? 0) === 1;
     if ((sit || (dirty && !carried && percentChance(50))) && !dirty && screenArea(drawPoint(drawRect())) === 1) {
@@ -4906,18 +5009,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (rect[3] < horizon) y = horizon + 30;
     return [x, y];
   }
-  function targetReached(move, target) {
+  function targetReached(move, target, doubled = false) {
     // BabySprite::IsLocomotionTargetReached (VA 0x563a63) measures from universal ball 15, which MapFromUBall's table
     // gives as ball 10, the chest and default glue ball (VA 0x794694), to the target, rounded. A reach from 1 to 100,
     // field 0x4608, shrinks with the turn: divided by the turn's distance from 64 either way over 64, times 6 for a
     // turn of 70 or more either way, plus 1, and truncated, so the baby must come nearest when it faces away from the
-    // player. A target above the horizon also needs a turn of 64 or more either way, and any other one a turn in the
-    // move's range, fields 0x460c and 0x4610, which ResetLocomoteVariables0 sets to -128 and 128, every turn, and plan
-    // 27 to -64 and 64 (VA 0x563ae9, 0x563b1c, 0x563e34-0x563e9d). The baby's turn must then lie within the tolerance,
-    // field 0x4614, of the angle from the chest to the toy's draw point, an angle of 0x7fff counting as 0.
+    // player. A caller that sets the second argument, as the suckle plan does (`doubled`), gets twice the reach and no
+    // shrink instead (0x563d22, 0x563dd1-0x563de3). A target above the horizon also needs a turn of 64 or more either
+    // way, and any other one a turn in the move's range, fields 0x460c and 0x4610, which ResetLocomoteVariables0 sets
+    // to -128 and 128, every turn, and plans 27 and 37 to -64 and 64 (VA 0x563ae9, 0x563b1c, 0x563e34-0x563e9d). The
+    // baby's turn must then lie within the tolerance, field 0x4614, of the angle from the chest to the toy's draw
+    // point, an angle of 0x7fff counting as 0.
     const chest = ballPoint("glueBall");
     const facing = Math.abs(turn);
-    const reach = move.reach > 0 && move.reach < 101
+    const reach = doubled ? 2 * move.reach : move.reach > 0 && move.reach < 101
       ? Math.trunc(move.reach / ((facing >= 70 ? 6 : 1) * Math.abs(facing - 64) / 64 + 1)) : move.reach;
     if (Math.round(Math.hypot(target[0] - chest[0], target[1] - chest[1])) > reach) return false;
     if (target[1] < floorAt(target[0]) ? facing < 64 : turn < move.low || turn > move.high) return false;
@@ -4986,17 +5091,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return [x + bx, y + by];
   }
   function testOffer(toy) {
-    // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 (0x5566e3-0x556710).
-    // The page's baby has no want, eating goal or custom listening context, and its movable toys are neither edible
-    // nor a spoon or a bottle, so of the tests that leave the offer as it is percentChance(75) remains (0x556a39), and
-    // a crying baby's (0x556954). A crying baby keeps the offer when the toy is not what it cries for, which a cry
-    // about no concept never names, and does not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the
-    // comfort test out, with its draws and the toys' Comforting adjective, so its crying baby always keeps the offer.
-    // Otherwise every goal is deleted for goal 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for
-    // a toy of size 100, which the page does not play and leaves the goals as they are, and the offer is cleared
-    // (0x556b8d-0x556e6d).
-    if (goals.active().id === 26 || !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
-    if ((random() >> 2) % 100 < 75 || voice?.cry) return;
+    // The test goes on for a toy in front of the baby's face while the active goal is not goal 26 and its priority lies
+    // below 99 (0x5566e3-0x55673e). The page's baby has no want, eating goal or custom listening context, and its
+    // movable toys are neither edible nor a spoon or a bottle, so of the tests that leave the offer as it is
+    // percentChance(75) remains (0x556a39), a crying baby's (0x556954) and that of a toy of type 35 or one that can
+    // suckle, the Medicine Dropper, which waits for the suckle goal (0x5568a1-0x556922, 0x556b0d-0x556b18). A crying
+    // baby keeps the offer when the toy is not what it cries for, which a cry about no concept never names, and does
+    // not comfort it (IsThisSpriteComforting, 0x52fc6e). The page leaves the comfort test out, with its draws and the
+    // toys' Comforting adjective, so its crying baby always keeps the offer. Otherwise every goal is deleted for goal
+    // 26 at priority 99 with the toy (0x556be6-0x556ce5), or for goal 23 for a toy of size 100, which the page does not
+    // play and leaves the goals as they are, and the offer is cleared (0x556b8d-0x556e6d).
+    const active = goals.active();
+    if (active.id === 26 || active.priority >= 99 ||
+        !inFrontOfFace(ballPoint("headBall"), drawPoint(heldRect(toy)), faceTurn())) return;
+    if ((random() >> 2) % 100 < 75 || voice?.cry || toy.dataset.suckle !== undefined) return;
     seat.offered = null;
     if (Number(toy.dataset.toySize) === 100) return;
     goals.deleteAll(-1);
@@ -5396,17 +5504,16 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onFeeding?.("toy-baby-drop", {toy: toy.id});
     onFeeding?.("toy-swat", {toy: toy.id, dx, dy});
   }
-  function watchSprite(sprite) {
-    // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with a sprite that is not the cursor, the thrown or brought toy or
-    // the Record Player, and the sitting action of the script state (corePose): the baby's head tracks the sprite
-    // (SetHeadTracking, slot +0x13c, 0x52d5d7), which the page shows as its look at the toy (lookAt) or at the Record
-    // Player's draw point, the action goes to field 0x5420 and the sprite becomes the interactor (0x52d5dd-0x52d749).
-    // It keeps the rest of the shown action (ResetStack(0, 5)) and enters state 31, whose entry pushes that action
-    // (0x52d74c-0x52d763, 0x539739), and the state ends the plan's step with status 3 when the action has played
-    // (playScript). For the cursor the baby looks at the player instead at a percentChance(90) (0x52d58a-0x52d5b3),
-    // and the pages' plans watch toys and the Record Player alone. The Record Player, which the page does not show as
-    // a toy, carries its drawn rectangle.
-    const action = corePose();
+  function watchSprite(sprite, action = corePose()) {
+    // WaitAndWatchSprite2 (slot +0x840, VA 0x52d57e) with a sprite that is not the cursor, the thrown or brought toy,
+    // the Medicine Dropper or the Record Player, and an action, the sitting action of the script state (corePose) or
+    // the suckle plan's action 2: the baby's head tracks the sprite (SetHeadTracking, slot +0x13c, 0x52d5d7), which the
+    // page shows as its look at the toy (lookAt) or at the Record Player's draw point, the action goes to field 0x5420
+    // and the sprite becomes the interactor (0x52d5dd-0x52d749). It keeps the rest of the shown action (ResetStack(0,
+    // 5)) and enters state 31, whose entry pushes that action (0x52d74c-0x52d763, 0x539739), and the state ends the
+    // plan's step with status 3 when the action has played (playScript). For the cursor the baby looks at the player
+    // instead at a percentChance(90) (0x52d58a-0x52d5b3), and the pages' plans watch toys and the Record Player alone.
+    // The Record Player, which the page does not show as a toy, carries its drawn rectangle.
     if (sprite.rect) {
       const point = drawPoint(sprite.rect);
       look("follow", {at: () => point});
@@ -5571,6 +5678,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       lookUpdate();
       return;
     }
+    // State 46, the suckle of the sprite in the hand (suckleSpriteUpdate).
+    if (seat.suckle) {
+      suckleSpriteUpdate();
+      return;
+    }
     // State 31's update (BabyStateMetascript, 0x5396d3) turns a baby that crawls out of the room back into it
     // (animateOnscreen), pops, and ends the plan's step with status 3 when a pop finds the script at its end
     // (0x539b89-0x539b9f).
@@ -5595,6 +5707,70 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     reachPop(reach);
+  }
+  function suckleSprite(toy) {
+    // SuckleSprite1 (slot +0x82c, VA 0x52d1c9) with the sprite in the hand, which becomes the interactor: it keeps the
+    // rest of the shown action (ResetStack(0, 5)) and enters state 46, BabyStateSuckleSprite (VA 0x58acc3). Its entry
+    // pushes action 62, which the page plays behind the transitions from state 24 to its state 16 (0x58ae9f), turns
+    // the automatic look off (0x58aeca), looks at the cursor's sprite, the player (0x58aee0), and ends a cry
+    // (0x58af9e), as in the high chair (seated). Its first update runs in the same call (suckleSpriteUpdate). The page
+    // leaves out the torso's turn toward the cursor (SetTorsoTracking(1, cursor, 400), 0x58aeba) and the fields that
+    // tie the sprite to the baby, and draws the dropper unturned in the hand. It answers false where it cannot play
+    // the suckle.
+    if (seat?.state !== "floor" || !sucklesHeld) return false;
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    goals.free.look = 0;
+    seat.suckle = {toy, action: "suckle-a-"};
+    look("user");
+    push("suckle-a-");
+    if (voice) setCryingStage(-1);
+    suckleSpriteUpdate();
+    return true;
+  }
+  function suckleSpriteUpdate() {
+    // Each update of state 46 takes the baby's freedom to talk (0x58acf9) and ends the state with status 4 unless the
+    // cursor holds the sprite with the hand within 100 of the suckle ball (0x58b2c1-0x58b33f), as in the high chair
+    // (suckle). At a completed action the dropper, whose medicine adjective is 100, skips the meal, the full test and
+    // the eyes (0x58b390-0x58b3a8, 0x58b4e4). While it holds its dose, GetMedicine (slot +0x448) of a sprite of toy
+    // type 35, it raises value 4 by 25 to at most 100 and is emptied (SetMedicine(false), slot +0x444), and the state
+    // ends with status 3 at 100 (0x58b3c9-0x58b4dc). Otherwise the next action follows (nextSuckleAction), pushed and
+    // popped in the same update (0x58b657-0x58b6f6), so a dose that leaves value 4 below 100 keeps the baby at the
+    // empty dropper (babyz/bugs/original/a-dose-of-medicine-never-ends-the-suckle.md).
+    goals.free.talk = false;
+    const {toy} = seat.suckle;
+    if (scene.dataset?.heldToy !== toy.id || suckleDistances(toy).hand > 100) {
+      leaveSuckleSprite();
+      goals.setPlanStepStatus(4);
+      return;
+    }
+    if (!popFloor()) return;
+    if (toy.dataset.dose === "1") {
+      const level = Math.min(100, brain(4) + 25);
+      setCare({medicine: level});
+      onFeeding?.("suckle-sprite-dose", {toy: toy.id});
+      if (level === 100) {
+        leaveSuckleSprite();
+        goals.setPlanStepStatus(3);
+        return;
+      }
+    }
+    seat.suckle.action = nextSuckleAction(seat.suckle.action, random);
+    push(seat.suckle.action);
+    popFloor();
+  }
+  function leaveSuckleSprite() {
+    // The exit of state 46 (0x58afbe-0x58b1d5): the freedom to talk and to look around, the want and the cry of a
+    // hungry baby for the sprite's concept, the dropper's -1 (wantBottleAgain), and the sprite's foley type 5, which
+    // the dropper plays (web/babyz/intercom.mjs). The original runs the exit as the next state starts, after the plan
+    // took the state's status, and the page before, as the walk's end does (walkOn).
+    const suckle = seat?.suckle;
+    if (!suckle) return;
+    seat.suckle = null;
+    wantBottleAgain(-1);
+    onFeeding?.("suckle-sprite-end", {toy: suckle.toy.id});
   }
   // The tickle (babyz/autonomous-play.md#tickling), where the pose view holds the groups of its actions 686, 683 and
   // 689 with the follow-up's action 46 and the poop's action 64: the baby's answer to the Rag, the Towel, the Blue
@@ -5907,13 +6083,37 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function searchAndAdd(todo) {
     // The goal a search draws goes in at its filter's priority: the one the music's filter gives, 99 for the cry, the
-    // poop and the reaction to music, and 75 for the others, with the toy its filter found. The play with the Record
-    // Player, which the search of an event may draw, is left out (searchEventGoals).
+    // poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found. The play with
+    // the Record Player and the play with the toy in the hand, at priority 98, which the search of an event may draw,
+    // are left out (searchEventGoals).
     const goal = drawGoal(todo, random);
-    if (!goal || (goal.name === "playWithSprite" && !toyThere(goal.sprite))) return;
+    if (!goal || (goal.name === "playWithSprite" &&
+                  (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
     goals.addGoal({id: GOAL_IDS[goal.name],
-                   priority: goal.priority ?? (["cry", "poop", "reactToMusic"].includes(goal.name) ? 99 : 75),
+                   priority: goal.priority ??
+                     (["cry", "poop", "reactToMusic", "suckleSprite"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null});
+  }
+  // The suckle of the sprite in the hand on the floor (babyz/illness.md#the-medicine-on-the-pages), where the pose view
+  // holds the refusal's metascript 347 and the page draws the walk, the high chair's suckle actions 62 and 651, and the
+  // transitions from state 24 to state 16 and back, live.
+  const sucklesHeld = walksLive && Boolean(scripts?.actions["347"]) &&
+    ["suckle-a-", "suckle-b-", "music-3-16-", "music-16-3-"].every(liveGroup) &&
+    ["reach-24-3-", "crib-24-3-"].some(liveGroup);
+  function heldToyEvent() {
+    // BabySprite::HandleEvents (VA 0x53012b), which RunUpdate calls after HandleBiorhythms (0x58816a), takes the event
+    // the glance sent about the toy in the hand (attend). For event 20 it keeps the rest of the shown action of an
+    // active goal 19, the pause, or 17, the look around at the toys, which alone of the two plays on the pages
+    // (ResetStack(0, 5), 0x5304df-0x53053d), and searches the goals of context 0 with the event (0x531036-0x531062,
+    // searchEventGoals). The page takes fields 0x4788, 0x46b8 and 0x4744, whose tests come first, as clear, and leaves
+    // out the rest of the routine's work for the event before the search (0x530543-0x531030), GotPlayedWith among it,
+    // which the cursor as the event's second sprite calls (slot +0x8cc). It plays the search on the floor, where the
+    // suckle plays.
+    const toy = heldEvent;
+    heldEvent = null;
+    if (!toy || seat?.state !== "floor" || !sucklesHeld) return;
+    if (goals.active().id === 17) keepRest();
+    searchAndAdd(eventGoalsHere(20, toy));
   }
   function poopDue() {
     // BabyGoalPoop::Filter (0x54bafc) needs the poop countdown run out, the active goal's byte 0x15f clear, which the
@@ -6145,10 +6345,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const behind = fallingTears.filter(tear => tear.hidden && tear.next >= 0);
     fallTears(fallingTears.filter(tear => !tear.hidden));
     attend();
-    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms (calls at VA 0x588098, 0x58812e,
-    // 0x58814c).
+    // HandleTickling comes after HandleMiscEnvironment and before HandleBiorhythms, and HandleEvents after it (calls at
+    // VA 0x588098, 0x58812e, 0x58814c, 0x58816a).
     tickling();
     biorhythms();
+    heldToyEvent();
     if (baby.emotions) stepEmotions(baby.emotions);
     goals.update();
     if (seat.state === "drop") {

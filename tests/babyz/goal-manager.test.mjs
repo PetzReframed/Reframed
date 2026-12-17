@@ -1349,3 +1349,134 @@ test("the search of an event answers the Floor Piano's and the Drum's events wit
   }
   assert.deepEqual(search(17, piano, {energy: 15}), [["playMusic", 517, 98, 37]]);
 });
+
+test("the search of event 20 about the Medicine Dropper in the hand answers goal 34 at 534 after goal 23", () => {
+  // The glance sends event 20 about the sprite in the hand. Goal 23 answers it with half its weight, 26, and goal 34
+  // a sprite that can suckle, the Medicine Dropper, at 534 for a baby that does not cry as far inside the room as for
+  // Babble. Another event about the dropper gives goal 23's full weight and no suckle.
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300];
+  const dropper = {dataset: {suckle: "", medicine: "100"}}, ball = {dataset: {}};
+  const found = goals => goals.map(({name, weight, sprite}) => [name, weight, sprite]);
+  assert.deepEqual(found(searchEventGoals(20, dropper, inside, shell)),
+                   [["playWithSprite", 26, dropper], ["suckleSprite", 534, dropper]]);
+  assert.deepEqual(found(searchEventGoals(20, ball, inside, shell)), [["playWithSprite", 26, ball]]);
+  assert.deepEqual(found(searchEventGoals(17, dropper, inside, shell)), [["playWithSprite", 52, dropper]]);
+  // Near the shell's edge only goal 23 answers, and a crying baby takes neither.
+  assert.deepEqual(found(searchEventGoals(20, dropper, [50, 200, 150, 300], shell)), [["playWithSprite", 26, dropper]]);
+  assert.deepEqual(found(searchEventGoals(20, dropper, inside, shell, true, false, () => false)), []);
+});
+
+// The page of the suckle (babyz/illness.md#the-medicine-on-the-pages): the Medicine Dropper in the hand as the goal's
+// sprite, whose medicine adjective is 100, the baby's brain values 3 and 4, whether the hand still holds the dropper,
+// whether the baby reaches it, the distance of its tip from the suckle ball, the script state, and a walk to the
+// dropper that the page can or cannot start.
+function sucklePage({sick = 40, medicine = 0, walks = true, words = []} = {}) {
+  const view = page({words});
+  const record = name => (...args) => { view.calls.push([name, ...args]); };
+  const dropper = {dataset: {suckle: "", medicine: "100"}};
+  return Object.assign(view, {
+    dropper, held: true, near: true, mouth: 30, state: 0,
+    brain: number => ({3: sick, 4: medicine})[number],
+    letGo: record("letGo"), watch: record("watch"), requestSound: record("requestSound"),
+    inHand: sprite => sprite === dropper && view.held,
+    reached: () => view.near,
+    mouthDistance: () => view.mouth,
+    scriptState: () => view.state,
+    locomoteToSprite(sprite, move) {
+      view.calls.push(["locomoteToSprite", sprite, move]);
+      return walks;
+    },
+    suckleSprite(sprite) {
+      view.calls.push(["suckleSprite", sprite]);
+      return true;
+    },
+  });
+}
+// Goal 34 about the page's dropper, added at priority 99 as its filter answers, and its first update.
+function suckle(view) {
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 34, priority: 99, sprite: view.dropper});
+  goals.update();
+  return goals;
+}
+// Step 0's walk: a reach of 100, an angle tolerance of 64, screen area 1 and the turns from -64 to 64.
+const SUCKLE_WALK = {reach: 100, tolerance: 64, area: 1, sit: false, low: -64, high: 64};
+
+test("an ill baby walks to the dropper in the hand, watches it and suckles it once its tip is at the mouth", () => {
+  const view = sucklePage();
+  const goals = suckle(view);
+  // Goal 34 leaves byte 0x15c clear. Plan 37's step 0 lets go of what the baby holds and walks to the dropper.
+  assert.deepEqual(view.calls, [["started", "suckleSprite"], ["letGo"],
+                                ["locomoteToSprite", view.dropper, SUCKLE_WALK]]);
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 37, 1]);
+  // The walk's end starts step 4, which turns the automatic look off and watches the dropper with action 2.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["watch", view.dropper, 2]]);
+  assert.deepEqual([goals.free.look, goals.active().plan.step], [0, 5]);
+  // A tip 19 from the suckle ball out of script state 24 starts nothing, and nor does one 20 from it in that state.
+  view.calls.length = 0;
+  for (const [mouth, state] of [[19, 0], [20, 24]]) {
+    Object.assign(view, {mouth, state});
+    goals.update();
+  }
+  assert.deepEqual(view.calls, []);
+  // At 19 in state 24 step 8 sets the step a resumed plan starts from to step 0 and starts the suckle.
+  Object.assign(view, {mouth: 19, state: 24});
+  goals.update();
+  assert.deepEqual(view.calls, [["suckleSprite", view.dropper]]);
+  assert.deepEqual([goals.active().plan.step, goals.active().plan.resume], [9, 0]);
+  // The suckle that ends with status 3 goes on to step 12, which succeeds, and the next goal is drawn.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+});
+
+test("a well baby or one with more than 50 of medicine turns the dropper down with a sound and action 347", () => {
+  // The first Execute sends a sprite with medicine to step 36 for value 3 at 0 or value 4 above 50. Word 4, a 1, asks
+  // for sound 112 of PickFrom4(6, 21, 1, 8), and when action 347 ends step 38 goes on to step 12, which succeeds.
+  for (const options of [{sick: 0}, {medicine: 51}]) {
+    const view = sucklePage({...options, words: [4]});
+    const goals = suckle(view);
+    assert.deepEqual(view.calls, [["started", "suckleSprite"], ["requestSound", 112], ["playScript", 347]]);
+    assert.equal(goals.active().plan.step, 37);
+    view.calls.length = 0;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [["generate"]]);
+    assert.deepEqual(view.words, []);
+  }
+  // Value 4 at 50 lets the ill baby walk to the dropper, and a sprite without medicine lets a well baby walk to it.
+  for (const [options, medicine] of [[{medicine: 50}, "100"], [{sick: 0}, "0"]]) {
+    const view = sucklePage(options);
+    view.dropper.dataset.medicine = medicine;
+    suckle(view);
+    assert.deepEqual(view.calls.slice(1), [["letGo"], ["locomoteToSprite", view.dropper, SUCKLE_WALK]]);
+  }
+});
+
+test("the suckle plan walks again to a dropper out of reach after 5 seconds and fails once the hand lets it go", () => {
+  // A walk that cannot start fails the plan, and the next goal is drawn.
+  const blocked = sucklePage({walks: false});
+  suckle(blocked);
+  assert.deepEqual(blocked.calls.slice(2), [["locomoteToSprite", blocked.dropper, SUCKLE_WALK], ["generate"]]);
+  // Out of reach the watch goes on until its step has run 5 seconds of 14 updates, and then step 0 walks again.
+  const view = sucklePage();
+  const goals = suckle(view);
+  goals.setPlanStepStatus(3);
+  view.near = false;
+  view.calls.length = 0;
+  view.tick(69);
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  view.tick();
+  goals.update();
+  assert.deepEqual(view.calls, [["letGo"], ["locomoteToSprite", view.dropper, SUCKLE_WALK]]);
+  // A dropper that the hand no longer holds fails the plan, and the next goal is drawn.
+  goals.setPlanStepStatus(3);
+  view.held = false;
+  view.calls.length = 0;
+  goals.update();
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+});

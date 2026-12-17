@@ -788,9 +788,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Thermometer's own grab shows its Off group, and its release and rest DroppedA and RestingA. Its update reads
   // the illness of a baby whose head it is held over (thermometerTick).
   const thermometer = kind === "thermometer";
-  // The Medicine Bottle's own grab, release and rest show its CapOn groups while it holds its dropper. A press on
-  // its upper part takes the dropper out, which the pages do not carry (babyz/toys.md#the-medicine-bottle).
+  // The Medicine Bottle's own grab, release and rest show its CapOn groups while it holds its dropper and its CapOff
+  // groups once a press on its upper part has given the hand the dropper (babyz/toys.md#the-medicine-bottle).
   const bottle = kind === "medicine-bottle";
+  // The Medicine Dropper is a Sprite_Dropper, a 3D toy with ToySprite3D's grab, AlpoSprite's physics and a release of
+  // its own, which puts it back into a bottle. The page draws it unturned, with a frame for its dose and one without
+  // (babyz/toys.md#the-medicine-dropper).
+  const dropper = kind === "medicine-dropper";
   // The Cracker Box is a Sprite_TBox, a toy that keeps a treat inside, with ToySprite's grab, release and rest and its
   // own hold anchor and foley. A treat is a Sprite_Trea of the box's module with ToySprite's slots but for its hold
   // anchor (babyz/toys.md#the-cracker-box-and-the-cookie-jar).
@@ -864,12 +868,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
   // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA"
+    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA" : dropper ? "Full"
       : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
-  let grabbed = frames(thermometer ? "Off" : toySprite ? "Grabbed" + suffix : "OnGrabbed");
-  let dropped = frames(toySprite ? "Dropped" + suffix : "OnDropped");
+  let grabbed = dropper ? [rest] : frames(thermometer ? "Off" : toySprite ? "Grabbed" + suffix : "OnGrabbed");
+  let dropped = dropper ? [] : frames(toySprite ? "Dropped" + suffix : "OnDropped");
   // The car's resting, grabbed and dropped frames are those of the heading it faces.
   function face(next) {
     heading = next;
@@ -885,6 +889,28 @@ export function bindNurseryToy(toy, clock = globalThis) {
     physical = falls;
     [rest] = frames(falls ? "RestingA" : "HangingA");
     dropped = frames(falls ? "DroppedA" : "MountedA");
+  }
+  // The bottle's byte 0x4528, whether it holds its dropper, which its constructor sets (Medicine Bottle RVA 0x1120).
+  // Its SetUsed shows RestingCapOn or RestingCapOff by it and plays the bottle's foley type 1, and its grab and release
+  // show the groups of the cap (Medicine Bottle RVA 0x18f0, babyz/toys.md#the-medicine-bottle). The record keeps no
+  // cap, as the bottle's saved data does not, so a reload shows the bottle with its dropper.
+  let capOn = true;
+  function cap(on) {
+    capOn = on;
+    const group = on ? "CapOn" : "CapOff";
+    [rest] = frames("Resting" + group);
+    grabbed = frames("Grabbed" + group);
+    dropped = frames("Dropped" + group);
+    show(rest);
+    toy.dispatchEvent(new Event("babyz-medicine-bottle-drop", {bubbles: true}));
+  }
+  // The dropper shows Full while it holds its dose, byte 0x4570, and Empty once a baby has taken it
+  // (Sprite_Dropper::SetMedicine, VA 0x6255dc).
+  function dose(full) {
+    toy.dataset.dose = full ? "1" : "0";
+    [rest] = frames(full ? "Full" : "Empty");
+    grabbed = [rest];
+    show(rest);
   }
   // The rectangles of the room's region row 3, its walls, and the draw rectangles of the room's toys that the page
   // draws in its image, which no clock hangs over (tools/babyz/room_browser.py).
@@ -981,9 +1007,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // 0x1339-0x1356, babyz/toys.md#the-rag). A new Red Toy Car draws it as the Duo Ball does (Red Toy Car RVA
   // 0x14d8-0x14ed). The offer test reads it from the element.
   // A new seed draws it as the Rag does (Tulip, Daisy and Rose Seeds RVA 0x128a-0x12ac).
-  // A new block draws it as the Duo Ball does (Sprite_Block_X1::InitToyExtraCode, VA 0x6164cb).
+  // A new block draws it as the Duo Ball does (Sprite_Block_X1::InitToyExtraCode, VA 0x6164cb), and a new Medicine
+  // Dropper as 55 + (rand() >> 2) % 11 (Medicine Dropper RVA 0x1120-0x126c).
   let drawnSize = null;
-  const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40, block: 35}[kind];
+  const lowestSize = seed ? 10 : {"duo-ball": 35, rag: 10, "toy-car": 35, "blue-brush": 40, block: 35,
+                                  "medicine-dropper": 55}[kind];
   if (lowestSize !== undefined && toy.dataset.toySize === undefined && toy.id.includes("-closet-")) {
     const size = validRect ? saved.size : null;
     drawnSize = Number.isInteger(size) && size >= lowestSize && size <= lowestSize + 10 ? size : lowestSize + draw(11);
@@ -1042,6 +1070,17 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (kept || !toy.id.includes("-closet-")) return {friction: kept ? stored.friction : 30, elasticity: -1};
       for (const range of [0x70, 0x380, 0x46, 11]) draw(range);
       return {friction: 30 + draw(5), elasticity: -1};
+    }
+    // The Medicine Dropper's initializer draws its size, then adjective 9 as 55 to 65, sets friction 40, and draws
+    // adjectives 11 and 19 as 90 to 100, adjective 20 as 75 to 85, the bounce as 75 to 85 and adjective 14 as 90 to
+    // 100 (Medicine Dropper RVA 0x1120-0x126c). A copy is a new dropper, and the hidden model of the copies draws
+    // nothing.
+    if (dropper) {
+      if (!toy.id.includes("-closet-")) return {friction: 40, elasticity: 75};
+      for (const range of [11, 11, 11, 11]) draw(range);
+      const bounce = 75 + draw(11);
+      draw(11);
+      return {friction: 40, elasticity: bounce};
     }
     // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the Drum's does
     // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
@@ -1123,9 +1162,12 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // A kept seed counts its updates where it lies, so its record follows it from there.
   if (sown && validRect) lastFreePosition = translation();
   function savePosition() {
-    if (away || !positionDirty || !lastFreePosition) return;
-    // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading.
-    const {left, top, right, bottom} = frameBounds(rest);
+    // The Medicine Dropper's constructor makes it not saveable, byte 0x3de0 (VA 0x6243ce), so the room keeps no record
+    // of it.
+    if (away || !positionDirty || !lastFreePosition || toy.dataset?.unsaved !== undefined) return;
+    // Reload shows the resting artwork, which may extend beyond the last dropped frame. A car's is that of its heading,
+    // and a bottle's that of its cap, which comes back with a reload.
+    const {left, top, right, bottom} = frameBounds(bottle ? preparedRest : rest);
     const x = Math.max(-left, Math.min(width - right, lastFreePosition[0]));
     const y = Math.max(-top, Math.min(height - bottom, lastFreePosition[1]));
     const record = {rect: [x + left, y + top, x + right, y + bottom]};
@@ -1235,9 +1277,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     return [Math.floor(local.x), Math.floor(local.y)];
   }
   function holdPoint(frame) {
-    // ToySprite3D::PutToyInHand holds the Rattle by ball 0, which each frame places (VA 0x67c125), and an added garment
-    // has no such ball and hangs from its middle.
-    if (turning) return frame.getAttribute("data-hold").split(",").map(Number);
+    // ToySprite3D::PutToyInHand holds the toy by the ball at field 0x452c, which each frame places (VA 0x67c125): the
+    // Rattle by ball 0 and the Medicine Dropper by ball 4 (VA 0x6243fc). An added garment has no such ball and hangs
+    // from its middle.
+    if (turning || dropper) return frame.getAttribute("data-hold").split(",").map(Number);
     // AlpoSprite's default GetHoldMagic is (128,90); Intercom overrides it with (300,300), and so do Sprite_Drum
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
     // the Rubber Ducky's (module RVA 0x1410), the Sponge's and the Rag's (module RVA 0x11f0), the Cracker Box's and
@@ -1477,6 +1520,30 @@ export function bindNurseryToy(toy, clock = globalThis) {
       if (left < r && top + Math.trunc((bottom - top) / 4) < b && l < right && t + Math.trunc((b - t) / 2) < bottom) {
         onto.push({toy, press: pressPillow});
       }
+    });
+  }
+  // Sprite_Dropper::RunClicksDropped takes the first sprite of toy type 34, a Medicine Bottle, whose byte 0x3dac is
+  // clear and whose draw rectangle overlaps the dropper's, edges apart. It sets that byte and calls the bottle's
+  // SetUsed, which puts the cap back on (cap, VA 0x6246e6, babyz/toys.md#the-medicine-dropper).
+  if (bottle) {
+    scene.addEventListener("babyz-dropper-return", event => {
+      const [l, t, r, b] = event.detail.rect;
+      if (capOn || event.defaultPrevented || away || svg.getAttribute("display") === "none") return;
+      const [left, top, right, bottom] = drawRect();
+      if (left < r && top < b && l < right && t < bottom) {
+        event.preventDefault();
+        event.detail.back = () => cap(true);
+      }
+    });
+  }
+  // A baby that takes the dropper's dose empties it (SetMedicine(false), BabyStateSuckleSprite, VA 0x58b3c9-0x58b4dc),
+  // and the exit of its suckle plays the dropper's foley type 5 (VA 0x58b1c3-0x58b1d5, web/babyz/entry-playback.mjs).
+  if (dropper) {
+    toy.ownerDocument.addEventListener("babyz-suckle-sprite-dose", event => {
+      if (event.detail?.toy === toy.id) dose(false);
+    });
+    toy.ownerDocument.addEventListener("babyz-suckle-sprite-end", event => {
+      if (event.detail?.toy === toy.id) toy.dispatchEvent(new Event("babyz-medicine-dropper-in", {bubbles: true}));
     });
   }
   // Sprite_Block_Bucket_X1::GetDropTest answers 2 for a block whose rectangle overlaps the bucket's (VA 0x615b7d), and
@@ -1766,10 +1833,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     growSoon();
   }
   growSoon();
-  function pick(id, sequence = null) {
+  function pick(id, sequence = null, sound = "pickup") {
     // A press that plays the Floor Piano's keys keeps the hand busy, so the keyboard cannot take the piano until the
     // press ends (babyz/bugs/port/a-keyboard-lift-left-the-floor-pianos-keys-playing.md). `sequence` are the frames the
-    // hand shows, the grabbed ones but for a toy a closet gives.
+    // hand shows, the grabbed ones but for a toy a closet gives, and `sound` the foley the toy plays.
     if (pointer !== null || keysPointer !== null || scene.dataset.heldToy ||
         scene.querySelector('[data-held="true"]')) return false;
     // Sprite_Seed::RunAlways lets the hand take a live plant only in bloom (SetGrabable, slot +0x298,
@@ -1819,7 +1886,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (can) pourTimer = clock.setTimeout(pourTick, 30);
     if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
     plushFoley();
-    toy.dispatchEvent(new Event("babyz-" + foley + "-pickup", {bubbles: true}));
+    toy.dispatchEvent(new Event("babyz-" + foley + "-" + sound, {bubbles: true}));
     return true;
   }
   function release(id, cancel, slow = false) {
@@ -1998,15 +2065,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
         return;
       }
     }
-    if (bottle) {
+    if (bottle && capOn) {
       // Sprite_MedBottle_X1::RunClicks answers a new press on a bottle that holds its dropper, anywhere in its draw
-      // rectangle but the bottom 40 rows, while the hand holds nothing: it makes a Medicine Dropper in the hand, and
-      // the bottle stays where it is (Medicine Bottle RVA 0x12c0-0x14c7). The pages do not carry the dropper, so such
-      // a press takes nothing, and the hand takes the bottle by its bottom 40 rows
-      // (babyz/toys.md#the-medicine-bottle).
+      // rectangle but the bottom 40 rows, while the hand holds nothing. It makes a new Medicine Dropper and gives it to
+      // the hand, clears the bottle's bytes 0x4528 and 0x3dac and calls the bottle's SetUsed with the dropper (cap),
+      // and the bottle stays where it is (Medicine Bottle RVA 0x12c0-0x14c7). Any other press goes to
+      // AlpoSprite::RunClicks, which gives the hand the bottle: by its bottom 40 rows while it holds its dropper, and
+      // anywhere once it does not (babyz/toys.md#the-medicine-bottle).
       const at = handPoint(event);
       const [left, top, right, bottom] = drawRect();
-      if (!at || within(at, [left, top, right, bottom - 40])) return;
+      if (!at || within(at, [left, top, right, bottom - 40])) {
+        if (at && pointer === null && !scene.dataset.heldToy && !scene.querySelector('[data-held="true"]') &&
+            takeFromCloset(toy.ownerDocument, {toy: "medicine-dropper", pointer: event}, clock)) cap(false);
+        return;
+      }
     }
     if (box || seedBox || bucket) {
       // Host::RunClicks runs the treat inside before the box (VA 0x5e3873), and Sprite_TBox::FixRects gives the last
@@ -2129,6 +2201,20 @@ export function bindNurseryToy(toy, clock = globalThis) {
       putAway();
       return;
     }
+    // The dropper's own release goes into a Medicine Bottle without its dropper whose draw rectangle its own overlaps,
+    // edges apart: it plays its foley type 7, goes, and the bottle takes it back (Sprite_Dropper::RunClicksDropped,
+    // VA 0x6246e6). Otherwise it is let go as ToySprite3D's toys are (VA 0x67af23).
+    const intoBottle = new CustomEvent("babyz-dropper-return",
+                                       {bubbles: true, cancelable: true, detail: {rect: [left, top, right, bottom]}});
+    if (dropper) toy.dispatchEvent(intoBottle);
+    if (intoBottle.defaultPrevented) {
+      toy.dispatchEvent(new Event("babyz-medicine-dropper-out", {bubbles: true}));
+      away = true;
+      release(event.pointerId, false);
+      putAway();
+      intoBottle.detail.back();
+      return;
+    }
     if (cuckoo) hangOrFall(dx, dy);
     if (tray && slow && placed) {
       // Keep the resting rectangle for a reload. The drop animation follows the tray through show().
@@ -2182,7 +2268,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const press = event.detail;
     // Sprite_Pill::RemInHostExtraCode pushes TakeOutA and then GrabbedA for a pillow the hand takes out of a closet
     // (VA 0x6a5b1a-0x6a5b95), and a picture frame shows MountedA once, keeping its last frame, as a Cuckoo Clock does.
-    if (!pick(press.pointerId, pictureFrame || cuckoo ? mounted : [...takeOut, ...grabbed])) return;
+    // The Medicine Bottle gives the hand its dropper with the dropper's foley type 5 in place of a pickup (Medicine
+    // Bottle RVA 0x1433-0x1441).
+    const sequence = pictureFrame || cuckoo ? mounted : [...takeOut, ...grabbed];
+    if (!pick(press.pointerId, sequence, dropper ? "in" : "pickup")) return;
     toy.setPointerCapture(press.pointerId);
     if (press.pointerType !== "mouse") handId = null;
     move(press);
@@ -2653,7 +2742,8 @@ function keptCopy(doc, model, clock, above) {
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
   const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above);
   const [room, entry] = toyEntry(toy);
-  changeMembership(room, clock, kept => kept.copies.push(entry));
+  // A toy that is not saveable, the Medicine Dropper, goes with the visit (savePosition).
+  if (toy.dataset.unsaved === undefined) changeMembership(room, clock, kept => kept.copies.push(entry));
   return toy;
 }
 

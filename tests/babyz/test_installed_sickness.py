@@ -31,10 +31,13 @@ NEGLECT = [(0x539cb1, "mov", "dword ptr [edx + 0x46f8], 0"), (0x55a633, "cmp", "
 # The baby's routines that answer event 20 and run the suckle plan, by slot: ResetStack, GotPlayedWith, DetachSprites,
 # ResetLocomoteVariables0, LocomoteToSprite1, SetFreeToAutoLook, WaitAndWatchSprite2, IsSpriteBeingHeldByCursor1,
 # IsLocomotionTargetReached, GetOtherSuitableChrz, GetBabyCurrentState1, SuckleSprite1, HandleRewarded,
-# RequestBabyVocalization, PlayScript3 and IsSpriteInContainer1 (babyz/illness.md#the-medicine).
+# RequestBabyVocalization, PlayScript3 and IsSpriteInContainer1 (babyz/illness.md#the-medicine), then HandleEvents,
+# and FilterCryingForIt, IsSpriteInStrongContainer1, IFeelOKAbout and IFeelFinickyAbout, which the suckle goal's
+# filter asks (babyz/illness.md#the-medicine-on-the-pages).
 SUCKLE_SLOTS = {0x98: 0x59129f, 0x8cc: 0x560c66, 0x4a8: 0x5d8114, 0x858: 0x52d84a, 0x7ec: 0x52c36c, 0x514: 0x5db136,
                 0x840: 0x52d57e, 0x438: 0x5d60c9, 0x6b4: 0x563a63, 0x50c: 0x5dacb0, 0x848: 0x52dc1a, 0x82c: 0x52d1c9,
-                0x8dc: 0x5cf0e8, 0x5b8: 0x434d05, 0x814: 0x52cdf1, 0x460: 0x5d6528}
+                0x8dc: 0x5cf0e8, 0x5b8: 0x434d05, 0x814: 0x52cdf1, 0x460: 0x5d6528, 0x8a0: 0x53012b, 0x588: 0x551748,
+                0x464: 0x5d6646, 0x8d0: 0x560a68, 0x8d4: 0x560a9d}
 # The case of plan 37 for each step value that has its own, from the index at 0x576bc9 into the jump table at
 # 0x576ba5. Every other value up to 38 takes the common part at 0x5768d2.
 SUCKLE_STEPS = {0: 0x576429, 4: 0x5764b1, 5: 0x5764e3, 6: 0x5766cb, 8: 0x576721, 12: 0x576769, 36: 0x5767fc,
@@ -388,6 +391,77 @@ class InstalledSicknessTests(unittest.TestCase):
         self.assertEqual(sorted(row for row in self.naming(0x4570) if row[2].startswith("byte ptr [")), DOSE_WRITES)
         self.assertEqual(sorted(self.naming(0x82c)), [(0x56db91, "call", "dword ptr [edx + 0x82c]"),
                                                       (0x57675e, "call", "dword ptr [edx + 0x82c]")])
+
+    def test_the_events_are_handled_after_the_biorhythms_and_before_the_goals(self):
+        # RunUpdate calls HandleBiorhythms, HandleEvents and the goal manager's UpdateGoals (slot +0x14, VA 0x5ab1f2).
+        self.same([(0x58814c, "call", "dword ptr [edx + 0x694]"), (0x58816a, "call", "dword ptr [edx + 0x8a0]"),
+                   (0x5881a7, "call", "dword ptr [edx + 0x14]")])
+        self.assertEqual(struct.unpack("<I", self.read(0x6c9b30 + 0x14, 4))[0], 0x5ab1f2)
+
+    def test_goal_23_answers_the_cursors_event_20_at_priority_98_with_half_its_weight(self):
+        self.same([
+            # In context 0 an event other than 20, 5, 6, 21 and 4 takes priority 25, and event 20 takes 98 when its
+            # second sprite is the cursor and 75 otherwise.
+            (0x54a640, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54a646, "cmp", "dword ptr [ebp + 0x10], 0x14"),
+            (0x54a664, "mov", "dword ptr [ebp - 0x1d8], 0x19"), (0x54a678, "cmp", "edx, dword ptr [0x7c71a0]"),
+            (0x54a68a, "and", "eax, 0x17"), (0x54a68d, "add", "eax, 0x4b"),
+            # A second sprite other than none and the empty sprite must be the cursor, and the weight is then halved.
+            (0x54a71a, "cmp", "edx, dword ptr [0x7c8c10]"), (0x54a976, "cmp", "edx, dword ptr [0x7c71a0]"),
+            (0x54ac14, "fmul", "qword ptr [0x6cae98]")])
+        self.assertEqual(struct.unpack("<d", self.read(0x6cae98, 8)), (0.5,))
+
+    def test_the_suckle_goal_refuses_a_crying_baby_and_a_sprite_in_a_strong_container(self):
+        self.same([
+            # FilterCryingForIt, then IsSpriteInStrongContainer1 and IFeelOKAbout about the sprite, then a second sprite
+            # that must be the cursor, IFeelOKAbout about it and IFeelFinickyAbout, which must answer no.
+            (0x54d90c, "call", "dword ptr [edx + 0x588]"), (0x54db13, "call", "dword ptr [edx + 0x464]"),
+            (0x54db79, "call", "dword ptr [edx + 0x8d0]"), (0x54ddc4, "cmp", "edx, dword ptr [0x7c71a0]"),
+            (0x54ddf8, "call", "dword ptr [edx + 0x8d0]"), (0x54de05, "je", "0x54de31"),
+            (0x54de22, "call", "dword ptr [edx + 0x8d4]"), (0x54de2f, "je", "0x54de38"),
+            # The weight starts at 500, and Execute sets byte 0x15d with plan 37.
+            (0x54e254, "mov", "dword ptr [ebp - 0x14], 0x1f4"), (0x54e318, "mov", "byte ptr [edx + 0x15d], 1"),
+            # IFeelOKAbout answers yes about any sprite.
+            (0x560a82, "mov", "al, 1"), (0x560a86, "mov", "byte ptr [ebp - 4], 0"), (0x560a96, "inc", "eax"),
+            # IFeelFinickyAbout answers no while GetTraitValue2(5) is at most 50.
+            (0x560ab3, "push", "5"), (0x560ac1, "call", "dword ptr [edx + 0x4fc]"), (0x560ac9, "cmp", "eax, 0x32"),
+            (0x560acc, "setg", "cl"), (0x560adf, "xor", "al, al")])
+
+    def test_the_offer_test_skips_goal_26_a_priority_of_99_and_a_sprite_to_suckle(self):
+        # HandleMiscEnvironment (VA 0x5564a8) offers nothing while the active goal is 26 or its priority is 99 or more,
+        # draws percentChance(75) for the offer and does not offer a sprite of toy type 35 or one that can suckle (slot
+        # +0x350).
+        self.same([(0x556713, "cmp", "dword ptr [eax + 4], 0x1a"), (0x55673a, "cmp", "dword ptr [eax + 0x38], 0x63"),
+                   (0x55673e, "jge", "0x556e7c"), (0x5568a1, "cmp", "eax, 0x23"),
+                   (0x5568d2, "call", "dword ptr [edx + 0x350]"), (0x556a29, "push", "0x4b"),
+                   (0x556a39, "call", "dword ptr [edx + 0x394]"), (0x556b0d, "mov", "ecx, dword ptr [ebp - 0x30]"),
+                   (0x556b18, "jne", "0x556b4c")])
+
+    def test_a_set_second_argument_doubles_the_reach_without_the_shrink(self):
+        # IsLocomotionTargetReached shrinks a reach from 1 to 100 only while its second argument is clear, and doubles
+        # the reach while it is set, as plan 37's step 5 sets it.
+        self.same([(0x563d18, "cmp", "dword ptr [ebp - 0x2c], 0x64"), (0x563d22, "mov", "ecx, dword ptr [ebp + 0xc]"),
+                   (0x563d2d, "jne", "0x563dd1"), (0x563ddc, "je", "0x563de6"), (0x563de1, "shl", "eax, 1")])
+
+    def test_state_46_turns_talk_and_look_off_and_its_exit_makes_a_hungry_baby_cry(self):
+        self.same([
+            # Every update turns automatic talking off, and the entry tracks the torso, turns the automatic look off,
+            # looks at the cursor and stops the crying.
+            (0x58acf9, "call", "dword ptr [edx + 0x524]"), (0x58aeba, "call", "dword ptr [edx + 0x14c]"),
+            (0x58aeca, "call", "dword ptr [edx + 0x514]"), (0x58aee0, "call", "dword ptr [edx + 0x7f4]"),
+            (0x58af9e, "call", "dword ptr [edx + 0x878]"),
+            # The exit frees both again. Below fullness 10, or below 30 at a percent draw below 30, the baby wants the
+            # sprite's concept (slot +0x240) and cries for it, SetWhatICurrentlyWant and SetCryingStage(0, concept).
+            (0x58afbe, "call", "dword ptr [edx + 0x524]"), (0x58afce, "call", "dword ptr [edx + 0x514]"),
+            (0x58b0bf, "push", "1"), (0x58b0cd, "call", "dword ptr [eax + 0x84c]"),
+            (0x58b0d6, "cmp", "dword ptr [ebp - 0x18], 0xa"), (0x58b0dc, "cmp", "dword ptr [ebp - 0x18], 0x1e"),
+            (0x58b0f9, "cmp", "edx, 0x1e"), (0x58b137, "call", "dword ptr [edx + 0x240]"),
+            (0x58b146, "call", "dword ptr [edx + 0x608]"), (0x58b17c, "push", "0"),
+            (0x58b186, "call", "dword ptr [edx + 0x878]")])
+        # SetFreeToAutoTalk, SetFreeToAutoLook, LookAtSprite1, SetCryingStage and SetWhatICurrentlyWant.
+        for slot, address in {0x524: 0x5db168, 0x514: 0x5db136, 0x7f4: 0x52c47d, 0x878: 0x52ec68,
+                              0x608: 0x52fbd0}.items():
+            with self.subTest(slot=hex(slot)):
+                self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
 
     def test_the_thermometer_reads_the_brain_value_it_asks_for(self):
         # GetBabyBiorhythm2 (VA 0x52dc30), which the Thermometer's update asks for value 5, answers the brain value of

@@ -1868,6 +1868,29 @@ test("past the plan's first 3 seconds the poop dirties the diaper and plays meta
   assert.deepEqual(baby.words, []);
 });
 
+test("a toy held before the face of a baby that poops is never tested, as the poop's priority is 99", () => {
+  // The poop of the test above, with a ball in the hand 30 pixels below ball 63 from the update that draws the poop.
+  // The offer test skips an active goal of priority 99 or more (0x55673a-0x55673e) and makes no draw, where its draw
+  // would leave the offer at a 75 percent chance and otherwise delete the poop for the reach
+  // (babyz/bugs/port/a-toy-held-to-the-babys-face-broke-off-its-poop-or-its-dance.md).
+  const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4],
+                         now: () => 1_234_000_000});
+  for (const node of Object.values(baby.nodes)) if (node.dataset?.hitBalls) node.dataset.headBall = "0,-10";
+  baby.nodes.ball = movableToy(500, 320);
+  baby.entered();
+  baby.words.push(1804, 0, 0);
+  baby.updates(50);
+  assert.deepEqual(baby.resumes(), ["poop"]);
+  baby.handTakes("ball");
+  baby.words.push(200, 0, 200, 0);
+  baby.updates(51);
+  baby.words.push(0, 4);
+  baby.updates(48);
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.diapers(), []);
+});
+
 test("a diaper dirty for more than 15 minutes starts a cry about it, which says no word, and the cry stops later", () => {
   // Action 2's 400 frames keep the entry's goal 8. The diaper got dirty 16 minutes before the first update.
   let time = (1_000_000 + 16 * 60) * 1000;

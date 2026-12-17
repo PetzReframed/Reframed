@@ -108,7 +108,7 @@ State 46 starts and ends a cry, the crying stage of [autonomous play](autonomous
 - `HandleBiorhythms`, which forgets the want after 9 seconds at `percentChance(max(25, (100 - strength) / 2))`
 - the reach state, whose grab test reads it only while field `0x540c` is 0
 
-**On the pages.** The suckle state's entry ends a cry, and its exit starts one about concept 108 by the rules above, whether the bottle leaves the mouth or the hand lifts the baby out (`wantBottleAgain` in [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs)). The baby voices that cry in the high chair, as the voice runs there ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)). A cry about a concept says the concept's word at a `percentChance(20)`, and the page's baby knows no word, so it says none and the cry goes on, as it does for the dirty diaper's concept 33. The page keeps no want, because nothing that reads it plays.
+**On the pages.** The suckle state's entry ends a cry, and its exit starts one about concept 108 by the rules above, whether the bottle leaves the mouth or the hand lifts the baby out (`wantBottleAgain` in [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs)). The baby voices that cry in the high chair, as the voice runs there ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)). On the floor the exit of the Medicine Dropper's suckle starts that cry for a hungry baby by the same rules, about the dropper's concept, −1, which names nothing ([the medicine on the pages](illness.md#the-medicine-on-the-pages)). A cry about a concept says the concept's word at a `percentChance(20)`, and the page's baby knows no word, so it says none and the cry goes on, as it does for the dirty diaper's concept 33. The page keeps no want, because nothing that reads it plays.
 
 **The hand and the bottle.** The `AlpoSprite` constructor turns on the direct hold-point path of every sprite (`0x63f4c8`). For a held sprite, `RunUpdateGrabbed` moves the sprite's hold point to the hand (`0x6412c4–0x64130f`). The Milk Bottle's hold point is its ball 0 while its shift ball is −1, as the script sprite sets it (`Sprite_Milk::GetHoldPoint`, VA `0x6a0001–0x6a005e`, `0x4cf5ca`). Its grabbed and resting Z turns are both 64 (`Sprite_Milk::GetGrabbedZ` and `GetRestingZ`, VA `0x649e70–0x649e8f`).
 
@@ -306,6 +306,7 @@ The page has these limits.
 - The page draws the chair's tray over the seated baby's belly and under the rest of the baby by drawing the tray and a part of the baby a second time. A baby that the hand lifts out of the chair keeps the outlines of its two parts, where the original copies such a frame whole ([the outline around the baby](live-drawing.md#the-outline-around-the-baby)). A frame without the belly ball keeps the tray below the baby ([the prepared Kitchen](kitchen.md#the-prepared-kitchen)).
 - Distances are computed in double precision, where the original truncates a single-precision length.
 - The browser applies the elapsed-time energy rule on load, with the rules of the illness and the chicken pox ([loading](illness.md#loading)). The other [load rules](#care-fields-in-the-save) remain open.
+- State 46 plays on the floor for the Medicine Dropper alone, on the house page, through event 20 and plan 37 with the high chair's suckle actions ([the medicine on the pages](illness.md#the-medicine-on-the-pages)). A baby on the floor does not suckle the Milk Bottle, which can suckle too: the page sends the glance's event 20 only about the dropper, and the bottle's suckle on the floor, with its meal, its hidden ball 3 and its turn toward the mouth, is not played.
 
 ### The spoon in the browser
 
@@ -379,6 +380,7 @@ The playable feeding of issue #35 needs, in this order:
 2. The brows, the eyes and the emotion of a disliked food ([the layers on the pages](live-drawing.md#the-layers-on-the-pages)), and the Spoon's depth during a bite and its resting angles. The spoon loop itself is described under [the spoon in the browser](#the-spoon-in-the-browser).
 3. The choice of a learned food word and the effect of a dislike. The sound choices for a fresh baby are described under [the voice during hand feeding](#the-voice-during-hand-feeding).
 4. The return to play after the spoon states, through plan 15's steps 40, 44 and 48 and the [planner hand-off](autonomous-play.md#after-a-completed-landing).
+5. The Milk Bottle's suckle on the floor, which goes through event 20 and plan 37 as the Medicine Dropper's does ([the medicine on the pages](illness.md#the-medicine-on-the-pages)). It needs the bottle marked as a toy that can suckle on the Kitchen's page, its turn toward the mouth of a baby on the floor, its hidden ball 3 and the meal of state 46 there.
 
 ## Bugs
 

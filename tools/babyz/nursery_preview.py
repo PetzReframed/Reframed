@@ -31,14 +31,17 @@ RESTING_3D_TOYS = {"Milk Bottle": ("MILK", "milk-bottle", 64), "Rattle": ("RATTL
                    "Big Teddy Bear": ("BIGWHITETEDDY", "big-teddy-bear", 0),
                    # The Spoon draws each resting turn at random (the shared GetRestingX, Y and Z of Sprite_Spoon,
                    # VA 0x58b810 and 0x58b890), and the page draws it unturned.
-                   "Spoon": ("SPOON", "spoon", 0)}
+                   "Spoon": ("SPOON", "spoon", 0),
+                   # The Medicine Dropper's GetRestingX, Y and Z are that shared code too, and its InitToyExtraCode
+                   # loads the model Dropper (module RVA 0x1123-0x1131, babyz/toys.md#the-medicine-dropper).
+                   "Medicine Dropper": ("DROPPER", "medicine-dropper", 0)}
 # These share the Sprite_Doll class with its DOLL skeleton and script.
 DOLLS = {"Panda Bear", "Pink Rag Doll", "Brown Rag Doll", "Teddy Bear", "Big Teddy Bear"}
 # The toys whose ball state asks for the outline around the model: the dolls through Sprite_Doll::InitToyExtraCode
-# (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle and the Spoon through their modules' own (module VA 0x10001278
-# and 0x1000127e, 0x1000113d and 0x10001143). The Milk Bottle's module sets neither byte
-# (babyz/live-drawing.md#the-outline-around-the-baby).
-OUTLINED_TOYS = DOLLS | {"Rattle", "Spoon"}
+# (Babyz.exe VA 0x69c6d5 and 0x69c6df), and the Rattle, the Spoon and the Medicine Dropper through their modules' own
+# (module VA 0x10001278 and 0x1000127e, 0x1000113d and 0x10001143, 0x10001139 and 0x1000113f). The Milk Bottle's
+# module sets neither byte (babyz/live-drawing.md#the-outline-around-the-baby).
+OUTLINED_TOYS = DOLLS | {"Rattle", "Spoon", "Medicine Dropper"}
 
 
 def first_fill_points(width: int, height: int) -> list[tuple[str, tuple[int, int]]]:
@@ -88,11 +91,12 @@ def resting_2d_toy(game_dir: Path, toy: str, center: tuple[int, int]) -> tuple[d
 
 
 def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tuple[int, ...] = (),
-                  groups: tuple[int, ...] = (0,), fills: dict[int, int] | None = None) -> list[dict]:
+                  groups: tuple[int, ...] = (0,), fills: dict[int, int] | None = None,
+                  skeleton_frame: int | None = None) -> list[dict]:
     """Draw a single-pose 3D toy at each of `rolls`, in engine units of 256 a turn, without the `hidden` balls, with
-    the added balls of `groups` and the palette index `fills` gives a ball instead of its own. Each drawing holds its
-    frame `bounds` and every ball's position in `points`, both relative to the model origin, and its `shapes` drawn
-    around that origin."""
+    the added balls of `groups` and the palette index `fills` gives a ball instead of its own, in `skeleton_frame` or
+    the model's single base pose. Each drawing holds its frame `bounds` and every ball's position in `points`, both
+    relative to the model origin, and its `shapes` drawn around that origin."""
     model = RESTING_3D_TOYS[toy][0]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes() if toy in DOLLS else None
@@ -102,7 +106,7 @@ def posed_3d_toys(game_dir: Path, colors: list[str], toy: str, rolls, hidden: tu
         if toy in DOLLS:
             report = doll_materials(module, executable, colors, model, toy, roll)
         else:
-            report = toy_materials(module, colors, model, toy, roll, groups=groups)
+            report = toy_materials(module, colors, model, toy, roll, groups=groups, frame=skeleton_frame)
         frame = report["restingFrame"]
         textures = []
         for texture in report["textures"]:

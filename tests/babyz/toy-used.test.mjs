@@ -23,7 +23,8 @@ function heldToy(kind, groups, draws = []) {
     clearTimeout(fn) { timers.delete(fn); },
   };
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
+                 querySelectorAll: () => [], addEventListener() {}};
   const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
     getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key] ?? null,
     setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },

@@ -20,7 +20,7 @@ from tools.babyz.closet import CLOSETS, closet_buttons, closet_entries, door_clo
 from tools.babyz.kitchen_fridge import bounds, frames_of
 from tools.babyz.nursery_preview import named_frame
 from tools.babyz.room_browser import (BOTTLE_INSTRUCTIONS, BRUSH_INSTRUCTIONS, CABINET_INSTRUCTIONS,
-                                      write_room_page)
+                                      DROPPER_INSTRUCTIONS, write_room_page)
 from tools.babyz.room_inventory import catalogue, sound_paths
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -373,11 +373,13 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
             html = page.read_text(encoding="utf-8")
         start = html.index('id="medicine-cabinet"')
         cabinet = html[html.rindex("<svg", 0, start):html.index("</svg>", start)]
-        # The cabinet starts shut, with its regions, its three slots, its limit and the toys it takes back.
+        # The cabinet starts shut, with its regions, its three slots, its limit and the toys it takes back, the
+        # Medicine Dropper among them, whose flags 0x1004001 share the cabinet's category 0x4000.
         for attribute in ('data-door-closet="" data-open="false"', 'data-opening="37,249,290,327"',
                           'data-closing="37,249,73,327;254,249,290,327"',
                           'data-slots="71,255,128,308;128,254,185,307;185,253,242,305"', 'data-columns="1"',
-                          'data-limit="5"', 'data-keeps="blue-brush,ducky,medicine-bottle,rag,thermometer,towel"',
+                          'data-limit="5"',
+                          'data-keeps="blue-brush,ducky,medicine-bottle,medicine-dropper,rag,thermometer,towel"',
                           'data-drop="37,249,290,327"'):
             with self.subTest(attribute=attribute):
                 self.assertIn(attribute, cabinet)
@@ -386,26 +388,36 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         # Its slots give the hand each toy the page carries.
         self.assertLessEqual({"towel", "thermometer", "medicine-bottle", "blue-brush"},
                              set(re.findall(r'data-takes="([^"]+)"', cabinet)))
-        # The page carries each toy with the groups the hand shows.
+        # The page carries each toy with the groups the hand shows, and the hidden model of the bottle's dropper.
         groups = {"towel": ["RestingA", "GrabbedA", "DroppedA", "Scrubbing"],
                   "blue-brush": ["RestingA", "GrabbedA", "DroppedA", "UsedA"],
                   "thermometer": ["RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8))],
-                  "medicine-bottle": ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn"]}
+                  "medicine-bottle": ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn", "RestingCapOff",
+                                      "GrabbedCapOff", "DroppedCapOff"],
+                  "medicine-dropper": ["Full", "Empty"]}
         for kind, expected in groups.items():
             with self.subTest(kind=kind):
                 at = html.index(f'data-toy-kind="{kind}"')
                 element = html[at:html.index("</svg>", at)]
                 self.assertEqual(list(dict.fromkeys(re.findall(r'data-toy-frame="([^"]+)"', element))), expected)
+        # The dropper can suckle, holds its dose and medicine 100, and is not saveable.
+        at = html.index('data-toy-kind="medicine-dropper"')
+        self.assertIn('data-suckle="" data-medicine="100" data-dose="1" data-unsaved=""',
+                      html[at:html.index(">", at)])
         sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual((sounds["towel"]["own"], sounds["towel"]["wipe"], sounds["blueBrush"]["stroke"]),
                          ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], [0, 1, 2, 3]))
         self.assertEqual(len(sounds["flavor13"]["pickup"]), 3)
         self.assertEqual(sounds["thermometer"]["beep"], [0])
+        # The dropper's contacts, its foley type 5, in, and its type 7, out (Medicine Dropper RVA 0x1270).
+        self.assertEqual((sounds["dropper"]["contact"], sounds["dropper"]["in"], sounds["dropper"]["out"]),
+                         ([0, 1, 2], [3, 4], [5, 6]))
         for event in ("towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
-                      "medicine-bottle-pickup", "closet-door-open", "closet-door-close"):
+                      "medicine-bottle-pickup", "medicine-dropper-in", "medicine-dropper-out", "closet-door-open",
+                      "closet-door-close"):
             with self.subTest(event=event):
                 self.assertIn(f'"babyz-{event}"', html)
-        for text in (CABINET_INSTRUCTIONS, BRUSH_INSTRUCTIONS, BOTTLE_INSTRUCTIONS):
+        for text in (CABINET_INSTRUCTIONS, BRUSH_INSTRUCTIONS, BOTTLE_INSTRUCTIONS, DROPPER_INSTRUCTIONS):
             self.assertIn(text.strip(), html)
 
 

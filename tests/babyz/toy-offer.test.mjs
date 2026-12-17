@@ -221,6 +221,19 @@ test("a toy of size 100 passes the test but starts no reach", () => {
   assert.deepEqual(baby.words, []);
 });
 
+test("a toy that can suckle passes the chance but starts no reach and stays offered", () => {
+  // The ball of the first test made one that can suckle, as the Medicine Dropper is. Word 300 draws 75, which would
+  // start the reach, and the test leaves the offer for the suckle goal (0x5568a1-0x556922, 0x556b0d-0x556b18), so
+  // update 28 tests it again with the same draw, each time before Babble's draw
+  // (babyz/illness.md#the-medicine-on-the-pages).
+  const baby = floorBaby({words: [0, 0, ...talk(20), 300, TALK, ...talk(6), 300, TALK]});
+  baby.toy.dataset.suckle = "";
+  baby.land();
+  baby.hold();
+  assert.deepEqual(baby.updates(28), [["planner-1"], ...sitting(27)]);
+  assert.deepEqual([baby.words, baby.kinds("toy-fumble")], [[], []]);
+});
+
 test("letting go of the ball ends the reach in the next update", () => {
   const baby = floorBaby({words: [0, 0, ...talk(20), 300, 0, 0, ...talk(5)]});
   baby.land();

@@ -101,7 +101,8 @@ ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "
                 "Clothes Closet": ("clothes-closet", "bottom-clothes-closet", "socks-closet", "medicine-cabinet",
                                    "diaper-closet", "misc-closet")}
 # The toys the pages carry, by module, and the kind of the room's toy that a closet copies for the hand
-# (web/babyz/intercom.mjs).
+# (web/babyz/intercom.mjs). No closet lists the Medicine Dropper, which the Medicine Bottle gives the hand, and the
+# medicine cabinet takes it back (babyz/toys.md#the-medicine-dropper).
 TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle": "rattle",
              "Floor Piano": "floor-piano", "Drum": "drum", "Train": "train", "Plane": "plane",
              "Rubber Duo Ball": "duo-ball", "Dogz Plush": "dogz-plush", "Catz Plush": "catz-plush",
@@ -110,7 +111,8 @@ TOY_KINDS = {"Rubber Star Ball": "star-ball", "Firetruck": "firetruck", "Rattle"
              "Yellow Picture Frame": "yellow-picture-frame", "Red Picture Frame": "red-picture-frame",
              "Blue Picture Frame": "blue-picture-frame", "Red Toy Car": "toy-car", "Rubber Ducky": "ducky",
              "Towel": "towel", "Blue Brush": "blue-brush", "Thermometer": "thermometer",
-             "Medicine Bottle": "medicine-bottle", "Watering Can": "watering-can", "Tulip Seeds": "tulip-seeds",
+             "Medicine Bottle": "medicine-bottle", "Medicine Dropper": "medicine-dropper",
+             "Watering Can": "watering-can", "Tulip Seeds": "tulip-seeds",
              "Daisy Seeds": "daisy-seeds", "Rose Seeds": "rose-seeds", "Bubble Machine": "bubble-machine",
              "Block Bucket": "block-bucket", "Cuckoo Clock": "cuckoo-clock", "Flowers": "flowers"}
 # The folders of the shared toy list, which the original fills from the toy and clothing modules.

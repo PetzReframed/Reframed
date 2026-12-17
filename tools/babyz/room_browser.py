@@ -26,7 +26,7 @@ from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, he
                                          play_foley, room_page, room_toys, saved_baby_identity, saved_baby_portrait,
                                          saved_body_and_portraits, script_sounds, storage_panel)
 from tools.babyz.page_modules import BUTTERFLY_MODULE, ROOM_MODULES
-from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
+from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view, holds_frames
 from tools.babyz.record_player import needleless_player, records_view
 from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
 
@@ -73,6 +73,12 @@ CABINET_INSTRUCTIONS = (" Press the medicine cabinet to open it, and press its l
 WIPE_INSTRUCTIONS = " Hold {} over the baby to give the baby a wipe."
 BRUSH_INSTRUCTIONS = " Hold the blue brush over the top of the baby's head to brush its hair."
 BOTTLE_INSTRUCTIONS = " Press the lower half of the medicine bottle to carry it."
+# A press on the bottle's top takes its dropper out, and the dropper let go over the bottle goes back in
+# (babyz/toys.md#the-medicine-dropper). A sick baby on the floor suckles the dropper from the hand where the pose view
+# holds the suckle (babyz/illness.md#the-medicine-on-the-pages).
+DROPPER_INSTRUCTIONS = (" Press the top of the medicine bottle to take out its dropper, and let the dropper go over "
+                        "the bottle to put it back.")
+MEDICINE_INSTRUCTIONS = " Hold the dropper near a sick baby on the floor to give it its medicine."
 CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a toy slowly over the closet to put it "
                            "back.")
 # A toy let go gently over a pillow presses the pillow down (babyz/toys.md#the-white-and-blue-pillow).
@@ -159,6 +165,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
     models = [toy for toy in held if toy not in dict(carried)]
+    # The Medicine Bottle gives the hand copies of the hidden model of its Medicine Dropper, which the medicine cabinet
+    # takes back (babyz/toys.md#the-medicine-dropper).
+    droppers = (["Medicine Dropper"] if "Medicine Bottle" in {*dict(carried), *models}
+                and (game_dir / "Resource/Toyz/Medicine Dropper.toy").is_file() else [])
     # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
     # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
     # never come into the hand (babyz/clothing.md#the-bath-on-the-pages).
@@ -173,7 +183,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     toy_layer = toy_data = toy_lines = ""
     if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks, garments)
+                                                   models + seeds + blocks + droppers, garments)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -183,7 +193,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             needleless_player(game_dir, colors, layers, room, larger, width, height))
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
-    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models], garments)
+    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models, *droppers],
+                           garments)
     # A closet behind doors shows its shut and its open frame itself, so it leaves the room's image.
     doors = door_closets(room, module) if closets else []
     if closets:
@@ -289,6 +300,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += BRUSH_INSTRUCTIONS
     if "Medicine Bottle" in {*dict(carried), *models}:
         instructions += BOTTLE_INSTRUCTIONS
+    if droppers:
+        instructions += DROPPER_INSTRUCTIONS
+        if holds_frames(pose_view, "suckle-a-"):
+            instructions += MEDICINE_INSTRUCTIONS
     if set(PILLOWS) & {*dict(carried), *models}:
         instructions += PILLOW_INSTRUCTIONS
     if "Red Toy Car" in {*dict(carried), *models}:
