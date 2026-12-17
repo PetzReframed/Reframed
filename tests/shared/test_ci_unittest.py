@@ -1,4 +1,4 @@
-"""The source job reports install-dependent skips without changing unittest outcomes."""
+"""The source job reports failures and install-dependent skips without changing outcomes."""
 import os
 from pathlib import Path
 import subprocess
@@ -17,6 +17,10 @@ class SummaryTests(unittest.TestCase):
                 " @unittest.skip('missing <fixture>')\n"
                 " def test_skip(self): pass\n"
                 " def test_failure(self): self.fail('broken fixture')\n"
+                " def test_error(self):\n"
+                "  with self.subTest(label='<case>'): raise ValueError('bad input')\n"
+                " @unittest.expectedFailure\n"
+                " def test_unexpected_success(self): pass\n"
                 "class Missing(unittest.TestCase):\n"
                 " @classmethod\n"
                 " def setUpClass(cls): raise unittest.SkipTest('missing <fixture>')\n"
@@ -31,6 +35,12 @@ class SummaryTests(unittest.TestCase):
             self.assertIn("broken fixture", run.stderr)
             text = summary.read_text(encoding="utf-8")
             self.assertTrue(text.startswith("Existing results\n"))
+            self.assertIn("Python test failures (3)", text)
+            self.assertIn("FAIL fixture_cases.Cases.test_failure", text)
+            self.assertIn("ERROR fixture_cases.Cases.test_error", text)
+            self.assertIn("&lt;case&gt;", text)
+            self.assertIn("UNEXPECTED SUCCESS fixture_cases.Cases.test_unexpected_success", text)
+            self.assertNotIn("broken fixture", text)
             self.assertIn("missing &lt;fixture&gt; (2)", text)
             self.assertIn("fixture_cases.Cases.test_skip", text)
             self.assertIn("setUpClass (fixture_cases.Missing)", text)

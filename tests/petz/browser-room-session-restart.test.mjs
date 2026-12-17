@@ -1,11 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {registerHooks} from 'node:module';
-import {readFileSync} from 'node:fs';
+import {dom} from './browser-application-dom-fixture.mjs';
 import {BROWSER_ROOM_SET_KEY,createBrowserGeneralOptionsExtension} from '../../web/petz/browser-general-options-extension.js';
 
-const fixture=readFileSync(new URL('./ui-availability.test.mjs',import.meta.url),'utf8');
-const dom=Function(fixture.slice(fixture.indexOf('function dom(view={}){'),fixture.indexOf('// Every button'))+';return dom;')();
 const replacements=new Map(Object.entries({
  './browser-mod-boot.js':`import {createBrowserModBoot as create} from ${JSON.stringify(new URL('../../web/petz/browser-mod-boot.js',import.meta.url).href)};
  export function createBrowserModBoot(options){const boot=create(options);return {...boot,

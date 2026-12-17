@@ -164,7 +164,7 @@ function page(uiConfiguration,{pets=[],listed=[],preview=null,timers=null,player
  return{doc,api,calls,fetched,kind,buttons,overlay,all:()=>all(overlay()),choice:name=>buttons().find(b=>b.dataset.rehomingChoice===name),texts:()=>all(overlay()).filter(n=>n.tag==='p').map(n=>n.textContent),settle:()=>new Promise(r=>setImmediate(r))};
 }
 const SHARING={rehoming:{enabled:true,visitSeconds:60}};
-test('a custom breed is reviewed before claiming, checked before installation and live before the visit',async()=>{
+test('a custom breed is reviewed before claiming, checked before installation and live before the visit',async t=>{
  const pet={id:'a'.repeat(24),name:FIRST,breed:'Custom',species:'cat',files:true};
  const file={folder:'catz',name:'Custom.cat',bytes:3,sha256:'0'.repeat(64)},files=[file];
  const claim={pet:Buffer.from(buildPet({breed:pet.breed})).toString('base64'),claim:'claimed',files:[{...file,data:'AQID'}]};
@@ -184,39 +184,51 @@ test('a custom breed is reviewed before claiming, checked before installation an
  const review=async()=>{
   const f=pageFor();await f.api.open('adopt');
   f.all().find(n=>n.attributes.role==='option').fire('click');
-  f.buttons().find(b=>b.textContent==='rehome.review').fire('click');await f.settle();
-  assert.equal(f.kind(),'review-files');
+  f.buttons().find(b=>b.textContent==='rehome.review').fire('click');
+  await t.waitFor(()=>assert.equal(f.kind(),'review-files'));
   assert.ok(f.all().some(n=>n.textContent.includes(file.name)));
   return f;
  };
  const cancel=await review();
- cancel.buttons().find(b=>b.textContent==='rehome.cancel').fire('click');await cancel.settle();
+ cancel.buttons().find(b=>b.textContent==='rehome.cancel').fire('click');
+ await t.waitFor(()=>assert.ok(cancel.all().some(n=>n.attributes.role==='option')));
  assert.deepEqual(requests,[]);assert.deepEqual(actions,[]);
  const changed=await review();
  claim.files[0].data='AQI=';
- changed.buttons().find(b=>b.textContent==='rehome.install').fire('click');await changed.settle();
+ changed.buttons().find(b=>b.textContent==='rehome.install').fire('click');
+ await t.waitFor(()=>assert.ok(changed.texts().includes('rehome.error.files-changed')));
  assert.deepEqual(requests.splice(0),[['claim',{files:true}],['release',{claim:'claimed'}]]);
  assert.deepEqual(actions,[]);
  claim.files[0].data='AQID';
  const accepted=await review();
- accepted.buttons().find(b=>b.textContent==='rehome.install').fire('click');await accepted.settle();
+ accepted.buttons().find(b=>b.textContent==='rehome.install').fire('click');
+ await t.waitFor(()=>assert.ok(accepted.api.visiting()));
  assert.deepEqual(requests,[['claim',{files:true}]]);
  assert.deepEqual(actions,['validate','install','visit']);assert.ok(accepted.api.visiting());
 });
 
-test('an offer shows each attached file before it sends the pet',async()=>{
+test('an offer shows each attached file before it sends the pet',async t=>{
  const model=buildPet(),pet={name:FIRST,breed:'Calico',id:'pet',reason:null};
  const file={folder:'textures',name:'Coat.bmp',bytes:Uint8Array.of(1,2,3)};
- const requests=[];
- const f=page(SHARING,{pets:[pet],attachments:{collect:async()=>[file]},
+ const requests=[],files=Promise.withResolvers();
+ let collecting=false;
+ const f=page(SHARING,{pets:[pet],attachments:{collect:()=>{collecting=true;return files.promise;}},
   handlers:{file:async()=>({data:Buffer.from(model).toString('base64')}),surrender:async()=>true},
   post:(path,body)=>{requests.push(body);return{};}});
  await f.api.open('rehome');
  f.all().find(n=>n.attributes.role==='option').fire('click');
  f.all().find(n=>n.dataset.rehomingShare).checked=true;
- f.buttons().find(b=>b.textContent==='rehome.next').fire('click');await f.settle();
+ const confirm=()=>f.buttons().find(b=>b.textContent.startsWith('rehome.yes')&&!b.disabled);
+ f.buttons().find(b=>b.textContent==='rehome.next').fire('click');
+ // Portrait hashing can span several event-loop turns. Hold the file list until the dialog asks for it.
+ await t.waitFor(()=>assert.ok(collecting));
+ assert.equal(confirm(),undefined);assert.deepEqual(requests,[]);
+ files.resolve([file]);
+ await t.waitFor(()=>assert.ok(confirm()));
  assert.ok(f.all().some(n=>n.textContent.includes(file.name)));assert.deepEqual(requests,[]);
- f.buttons().find(b=>b.textContent.startsWith('rehome.yes')).fire('click');await f.settle();
+ confirm().fire('click');
+ await t.waitFor(()=>assert.equal(f.kind(),'done'));
+ assert.equal(requests.length,1);
  assert.deepEqual(requests[0].files,[{folder:file.folder,name:file.name,data:'AQID'}]);
 });
 

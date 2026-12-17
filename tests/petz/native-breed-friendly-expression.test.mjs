@@ -1,6 +1,6 @@
 import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {authoredChildBinding, originalBreedBinding} from './admitted-breed-fixture.mjs';
+import {authoredChildBinding, breedFilesAvailable, originalBreedBinding} from './admitted-breed-fixture.mjs';
 import {prepareNativePetzInfoStorage, nativePetzInfoTraits} from '../../web/petz/native-petz-info-storage.js';
 import {createNativeBreedFriendlyExpression, NATIVE_BREED_FRIENDLY_EVIDENCE} from '../../web/petz/native-breed-friendly-expression.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
@@ -10,7 +10,7 @@ import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 const offsets = ['0x6e8','0x630','0x858','0x7a0'];
 
 for (const [source,bind] of [['authored breed children',authoredChildBinding],['original breed files',originalBreedBinding]]) {
-  describe(source,{skip:bind===originalBreedBinding&&!process.env.PETZ_GAME_DIR},()=>{
+  describe(source,{skip:bind===originalBreedBinding&&!breedFilesAvailable},()=>{
     async function setup(name) {
       const heap = createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
       const world = {...heap.hostServices};

@@ -2,6 +2,7 @@
 // the colour of a shade (1030:817b). Each against a second writing of the decompiled statements; the shade's floating
 // point worked out the x87's way (64-bit significands, rounded to nearest, cut by __ftol) in whole numbers. The first
 // tests make their own inputs; the last ones read the asset tree (resources/oddballz/) and are skipped without it.
+import {openStockOddballzPictures} from './oddballz-stock-pictures-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -407,11 +408,11 @@ test('the tree: Walret\'s order and shades over its standing animation, as the s
   if(k===0)assert.deepEqual([[...ours.order.subarray(0,8)],[...ours.shade.subarray(0,8)]],[[67,44,45,41,0,43,46,1],[5,4,0,2,-6,-6,-2,-6]]);
  }
 });
-const hairBmp=path.join(root,'build/resources/oddballz/installed/art/textures/HAIR10.BMP');
-test('the tree: Walret\'s standing animation drawn frame by frame as the statements written out again draw it; frame 0 pinned',{skip:reason||(!fs.existsSync(hairBmp)&&'no rebuilt HAIR10.BMP (python -m tools.oddballz.assets build)')},async()=>{
+test('the tree: Walret\'s standing animation drawn frame by frame as the statements written out again draw it; frame 0 pinned',{skip:reason},async()=>{
  const {createOddballzSpanTables}=await import('../../web/oddballz/raster.js'),{readOddballzTexture}=await import('../../web/oddballz/texture.js'),{readOddballzPalette,oddballzColourLookup}=await import('../../web/oddballz/art.js');
  const {model,ballz,frames}=walret(),rgb=readOddballzPalette(fs.readFileSync(path.join(tree,'common/base/text/PAL.out'))),colours=oddballzColourLookup(rgb);
- const hair=readOddballzTexture(fs.readFileSync(hairBmp),rgb,colours),scene={tables:createOddballzSpanTables(),index:colours.index,textures:n=>model.textureList[n].name.toLowerCase()==='\\art\\textures\\hair10.bmp'?hair:null};
+ const pictures=await openStockOddballzPictures();
+ const hair=readOddballzTexture(pictures.bitmap('art/textures/HAIR10.BMP'),rgb,colours),scene={tables:createOddballzSpanTables(),index:colours.index,textures:n=>model.textureList[n].name.toLowerCase()==='\\art\\textures\\hair10.bmp'?hair:null};
  assert.deepEqual([model.textureList[1],model.linez.length-1,model.pupilColour,[...model.textures.subarray(0,6)]],[{name:'\\art\\textures\\hair10.bmp',flag:1},114,0xf4,[1,1,1,1,-1,-1]]);
  const ours=createOddballzDrawState(),hand=createOddballzDrawState();let first=null;
  for(const [k,frame] of frames.entries()){

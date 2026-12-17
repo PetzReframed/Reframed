@@ -11,7 +11,9 @@ import {nativeLoadInfoStorage,copyNativeLoadInfoBytes} from '../../web/petz/nati
 import nodeTest from 'node:test';
 import assert from 'node:assert/strict';
 const NEEDS_GAME='Set PETZ_GAME_DIR for original evidence';
-const test=(name,run)=>nodeTest(name,async context=>{
+// Only the comparison cases need the simulated household and installed resources.
+const compareOriginal=process.env.PETZ_VERIFY_RETAIL==='1'||!!process.env.PETZ_GAME_DIR;
+const test=(name,run)=>compareOriginal&&nodeTest(name,async context=>{
  try{
   const prerequisite=await loadOriginal();
   if(prerequisite){context.skip(prerequisite);return;}
@@ -242,15 +244,25 @@ function registryScan(bytes,filename,path,installBitmap){
  return{originalBytes:bytes,f,h,surface,namespace,file,registry,text,cwd:()=>cwd,searchLive:()=>searchLive};
 }
 import {createNativeContentSwitch} from '../../web/petz/native-content-switch.js';
-nodeTest('the startup pet switch skips a saved file before opening it and survives live offer changes',()=>{
+nodeTest('the roster skips a disabled pet before opening its file and loads it after it is enabled',t=>{
+ const directory=fs.mkdtempSync(join(tmpdir(),'registry-switch-')),path=join(directory,FILE);
+ t.after(()=>{if(fs.existsSync(path))fs.unlinkSync(path);fs.rmdirSync(directory);});
  const bytes=authoredCurrentSave(TEST_PETS.maleCat,{id:3197});
- const {f,file,registry,searchLive}=registryScan(bytes,FILE,null,installAuthoredBitmapPlatform);
+ fs.writeFileSync(path,bytes);
+ const {f,file,registry,searchLive,surface}=registryScan(bytes,FILE,path,installAuthoredBitmapPlatform);
  f.world.nativeContentSwitch=createNativeContentSwitch(f.world,{off:['petz\\'+FILE.toLowerCase()]});
- f.world.nativeContentSwitch.set([]);
- createNativePetRegistryLoading(f.world,registry).load();
+ const scanner=createNativePetRegistryLoading(f.world,registry);
+ scanner.load();
  assert.equal(registry.descriptors.field4,0);assert.equal(registry.infos.field4,0);
  assert.deepEqual(file.events,[]);assert.equal(searchLive(),false);
+ f.world.nativeContentSwitch.set([]);
+ scanner.load();
+ assert.equal(registry.descriptors.field4,1);assert.equal(registry.infos.field4,1);
+ assert.equal(registry.descriptorRows()[0].field0,3197);
+ assert.deepEqual(file.events,['open','stat','close']);assert.equal(searchLive(),false);
+ const info=registry.infoRows()[0].fieldc;
  registry.destroyInfos();registry.destroyDescriptors();
+ retireSaveInfo(f,info,surface,1);
 });
 const originalRegistryScan=()=>registryScan(original(),FILE,livedPath,installOriginalBitmapPlatform);
 
