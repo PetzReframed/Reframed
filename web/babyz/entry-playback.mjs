@@ -1510,10 +1510,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The rotation fudger at field 0x1d0 (aimFudger): its aim target, null while it does not aim (mode 0, Fudger::Reset,
   // VA 0x4ae49d, or a drift of 0, SetDriftTarget, VA 0x4ae644, which both keep the velocity), and `on` while the shown
   // action's script or the baby's state has switched the aim on (enableFudgeAim1(0), the baby's byte 0x204 clear).
-  const rotation = {target: null, velocity: 0, top: 10, step: 10 / 3, on: false};
+  // `drift` is the tub's drift while the fudger drifts (bathCues), null otherwise.
+  const rotation = {target: null, velocity: 0, top: 10, step: 10 / 3, on: false, drift: null};
   function aimTurn(target) {
     // The update of a state that aims the baby's body: it switches the aim on and takes SetAimRate(400) (VA 0x4ae5f2).
-    Object.assign(rotation, {target, top: 4, step: 4 / 3, on: true});
+    // Its SetAimTarget puts the fudger back in aim mode, which ends a drift (VA 0x4ae505).
+    Object.assign(rotation, {target, top: 4, step: 4 / 3, on: true, drift: null});
   }
   // The roll fudger at field 0x288 (aimFudger), which leans the baby in the picture's plane: UpdateFudgers keeps its
   // value in the ball state's roll (VA 0x4e5b6b), and the place shows it as its data-roll. InitBabySprite gives it
@@ -2262,7 +2264,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0 (animateOnscreen) and nothing moves. The place names the layers the frame is shown with before that
     // (showLayers). The tears' balls come and go with a frame, as UpdateFudgers sets them in the pop of one
     // (0x4e6f16-0x4e7023).
-    if (rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
+    // A drift, which only the tub sets (bathCues), adds itself to the turn in each update whether the aim is on or
+    // not (Fudger::DoFudgeModeDrift, VA 0x4aedf2, as InternalUpdate calls it in mode 3, VA 0x4af28d).
+    if (rotation.target === null && rotation.drift && inTub()) turn = normalizeTurn(turn + rotation.drift);
+    else if (rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
     if (turn && doc.getElementById(id).dataset.liveFrame === undefined) turn = 0;
     stepLean();
     if (voice) voice.tears.shown = voice.tears.due;
@@ -3331,6 +3336,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // the tub's sit point, which the scene names where the pose view holds them.
   const bathActions = JSON.parse(doc.getElementById("bath-actions")?.dataset.actions ?? "null");
   const tubSeat = bathActions && scene.dataset?.bathtub?.split(",").map(Number);
+  // The tub's slosh: the number of frames of its front's SloshSmall, SloshInMid and SloshBig groups, which the slosh
+  // states 0, 1 and 2 play, and the update that started the slosh that plays, or null.
+  const sloshFrames = (scene.dataset?.bathtubSlosh ?? "").split(",").filter(Boolean).map(Number);
+  const slosh = {started: null, state: 0};
+  function startSlosh(low, high) {
+    // Each start keeps the slosh state rand2(low, high) when no slosh plays and restarts the count (BathTub RVA
+    // 0x2350-0x2363, 0x20b7-0x20d7). Draw, which Oberon::Run calls once after each update, shows the frame of the count
+    // and counts on, and stops the slosh once the count passes the group's number of frames (RVA 0x3034-0x305b). So a
+    // slosh started in one update still plays in as many updates after it as its group has frames.
+    if (slosh.started !== null && baby.ticks - slosh.started <= sloshFrames[slosh.state]) return;
+    slosh.started = baby.ticks;
+    slosh.state = rand2(low, high, random);
+  }
   const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map(ledge => {
     const [left, top, right, bottom, x, y, sitTurn] = ledge.split(",").map(Number);
     return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal};
@@ -3736,6 +3754,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat = {state: "tubdrop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null, chews: 0,
             layer: null, count: 1,
             glide: descentPositions(translation(), [tubSeat[0] - release[0], tubSeat[1] - release[1]], 18)};
+    // MoveAlpoInside starts a slosh of state rand2(1, 2) for a sprite that GetIsAlpo answers for, as the baby
+    // (BathTub RVA 0x22dd-0x22e6, 0x2343-0x2363).
+    startSlosh(1, 2);
     aimTurn(rand2(-50, 50, random));
     look("user");
     pushBath(435);
@@ -3835,16 +3856,41 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Each update of state 2 counts itself and pops, and at a completed action the baby plays its action
     // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). After each pop ball 70 lies on the tub's sit point
     // (VA 0x5ca02f-0x5ca107). The scrubbing and the tickle (CheckForScrubbingOrTickling, slot +0x714,
-    // VA 0x5c949c-0x5c94d6), which make metascript 501 the action (VA 0x5c9bb9-0x5c9c13), and the cues of the splashes,
-    // which play the tub's sounds and turn the baby in the water, are left out.
+    // VA 0x5c949c-0x5c94d6), which make metascript 501 the action (VA 0x5c9bb9-0x5c9c13), are left out.
     seat.count++;
-    if (pop()) {
+    const done = pop();
+    bathCues();
+    if (done) {
       completedInBath();
       pushBath(seat.action);
       pop();
     }
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
+  }
+  function bathCues() {
+    // After the pop (VA 0x5c94fc-0x5c9663). At cue 7 the tub plays a water sound, slot 4 + (rand() >> 2) % 5 of its
+    // list (PlayWaterMoveSound, BathTub RVA 0x20f0), and at a 75 percent chance the baby drifts: a drift of
+    // rand2(-3, -1) for a turn above 64, rand2(1, 3) below -64 and rand2(-3, 3) otherwise, for rand2(10, 20) updates.
+    // The count goes down in every update and sets the drift to 0 as it ends. At cue 6 the tub splashes at a 50 percent
+    // chance, slot 2 + (rand() >> 2) % 2, and starts a slosh of state rand2(0, 1) (PlaySplashSound, RVA 0x2080), and
+    // otherwise plays a hand splash, slot (rand() >> 2) % 2 (PlayHandSplashSound, RVA 0x2040). The tub's rand, an
+    // import of MSVCRT, draws from the page's generator as the game's does.
+    if (seat.cues & (1 << 7)) {
+      onFeeding?.("bathtub-sound", {sound: "water", index: (random() >> 2) % 5});
+      if (percentChance(75)) {
+        const drift = turn > 64 ? rand2(-3, -1, random) : turn < -64 ? rand2(1, 3, random) : rand2(-3, 3, random);
+        Object.assign(rotation, {target: null, drift});
+        seat.drifting = rand2(10, 20, random);
+      }
+    }
+    if (seat.drifting > 0 && --seat.drifting === 0) rotation.drift = 0;
+    if (seat.cues & (1 << 6)) {
+      if (percentChance(50)) {
+        onFeeding?.("bathtub-sound", {sound: "splash", index: (random() >> 2) % 2});
+        startSlosh(0, 1);
+      } else onFeeding?.("bathtub-sound", {sound: "hand", index: (random() >> 2) % 2});
+    }
   }
   function staysBehind() {
     // A baby in its crib stays behind when the player leaves (BabyStateInCrib, VA 0x5c8056). The Nursery stops running,

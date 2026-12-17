@@ -4,6 +4,7 @@ Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_ba
 addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
 Clothes Closet's module and the baby scripts.
 """
+import json
 import os
 from pathlib import Path
 import struct
@@ -14,7 +15,7 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
-from tools.babyz.bathtub import SEAT_DROP, bathtub_view
+from tools.babyz.bathtub import SEAT_DROP, SLOSH, SOUNDS, bathtub_view
 from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, CHAIR_GROUPS, CRIB_GROUPS,
                                          REACH_GROUPS, metascripts, table_groups, transition_action)
 from tools.babyz.room_inventory import coff_symbols
@@ -30,6 +31,7 @@ NEW_STATE = "?NewState@BabySprite@@QAEXW4BabyState@@@Z"
 RAND2 = "?rand2@@YAHHH@Z"
 IS_CUED = "?IsCued@ScriptSprite@@QBE_NW4CueType@@@Z"
 PICK_FROM_3 = "?PickFrom3@@YAHHHH@Z"
+SET_DRIFT = "?SetDriftTarget@Fudger@@QAEXJ@Z"
 SHELL = "?g_ShlGlobals@@3PAVCShlGlobals@@A"
 BABY_TABLE = "??_7BabySprite@@6BXSound@@@"
 # The routines the page cites and those the cited code calls.
@@ -44,6 +46,7 @@ EXPORTS = {
     "?CheckForScrubbingOrTickling@BabySprite@@UAE_N_N@Z": 0x5cb095,
     "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
     NEW_STATE: 0x5885da, RAND2: 0x4f9165, IS_CUED: 0x4d4774, PICK_FROM_3: 0x4f8f9a, SHELL: 0x7c4858,
+    SET_DRIFT: 0x4ae644,
 }
 # The baby's slots that the cited code calls.
 SLOTS = {
@@ -56,6 +59,7 @@ SLOTS = {
     0x5f8: "?CreateBubbleSuit@BabySprite@@UAEXXZ", 0x714: "?CheckForScrubbingOrTickling@BabySprite@@UAE_N_N@Z",
     0x7b8: "?Bathtub1@BabySprite@@UAEXPAVAlpoSprite@@@Z", 0x8e8: "?PushScript@BabySprite@@UAEXH@Z",
     0xa14: "?ForceADiaperOnIfNeeded@BabySprite@@UAEXXZ",
+    0x47c: "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
 }
 CODE = (
     # BabyStateHeld lets a baby go into the sprite that GetChairNearby (slot +0x4e0) finds when its toy type,
@@ -109,6 +113,19 @@ CODE = (
     # Cue 7 turns the baby in the water and cue 6 splashes.
     (0x5c94fc, "6a078b4dc4e86eb2f0ff"),
     (0x5c9616, "6a068b4dc4e854b1f0ff"),
+    # At cue 7 the tub plays a sound of moving water (its slot +0x41c). At a 75 percent chance the baby's turn (slot
+    # +0x47c) picks a drift, rand2(-3, -1) above 64, rand2(1, 3) below -64 and rand2(-3, 3) otherwise, which
+    # SetDriftTarget gives the rotation fudger at field 0x1d0, and field 0x7614 counts rand2(10, 20) updates.
+    (0x5c9513, "8b4dec8b118b4decff921c040000ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff00000085c00f84890000"
+               "00c745bc000000008b4dc4518b55c48b028b4dc4ff907c0400008945c0837dc0407e116aff6afde8f3fbf2ff83c4088945bc"
+               "eb26837dc0c07d116a036a01e8dcfbf2ff83c4088945bceb0f6a036afde8cbfbf2ff83c4088945bc8b4dbc5133d269d2b800"
+               "00008b45c48d8c10d0010000e88950eeff6a146a0ae8a1fbf2ff83c4088b4dc4898114760000"),
+    # Each update counts field 0x7614 down and sets a drift of 0 as it reaches 0.
+    (0x5c95d0, "8b55c483ba14760000007e3a8b45c48b881476000083e9018b55c4898a147600008b45c483b8147600000075196a0033c969"
+               "c9b80000008b55c48d8c0ad0010000e82e50eeff"),
+    # At cue 6 the tub splashes (slot +0x418) at a 50 percent chance and otherwise plays a hand splash (slot +0x414).
+    (0x5c9629, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc025ff00000085c074108b4dec8b118b4decff9218040000eb0e"
+               "8b45ec8b108b4decff9214040000"),
     # At a completed action, bit 0 of the pop's flags, a baby that is not scrubbed ...
     (0x5c9669, "8b45f083e00185c00f84b80900008b4dd081e1ff00000085c90f8415010000"),
     # ... and looks at no floating toy looks at a 50 percent chance, 90 with a sprite it looks at in field 0x7658: at
@@ -146,32 +163,61 @@ CODE = (
                "118b4da8ff92d0030000"),
 )
 CALLS = {0x53aacf: NEW_STATE, 0x52bbb9: NEW_STATE, 0x5c9427: RAND2, 0x5c9501: IS_CUED, 0x5c961b: IS_CUED,
-         0x5c9d53: RAND2, 0x5c9d67: RAND2, 0x5c9fe0: PICK_FROM_3}
+         0x5c9d53: RAND2, 0x5c9d67: RAND2, 0x5c9fe0: PICK_FROM_3, 0x5c956d: RAND2, 0x5c9584: RAND2, 0x5c9595: RAND2,
+         0x5c95b6: SET_DRIFT, 0x5c95bf: RAND2, 0x5c9611: SET_DRIFT}
 # The shell whose frame counter the wish to get out notes, and the import slot of the rand calls.
 SHELL_LOAD, RAND_SLOT = 0x5c9c77, 0x6c842c
 # GetNearestActionForCorePose(1) lifts a baby in state 42 with action 442 and in states 3, 24 and 25 with action 17:
 # the byte table at 0x59450a picks the case, and the case table at 0x5944d2 its code.
 LIFTS = {42: 442, 3: 17, 24: 17, 25: 17}
 
-# The tub's routines and tables by the module's own symbols. The baby's states call its sit point, its sit turn and
-# its drawing through the table (slots +0x400, +0x404 and +0x84), and MoveAlpoInside through its Host part (slot
-# +0x18).
+# The tub's routines and tables by the module's own symbols. The baby's states call its sit point, its sit turn, its
+# drawing and its sounds through the table (slots +0x400, +0x404, +0x84, +0x414, +0x418 and +0x41c), and
+# MoveAlpoInside through its Host part (slot +0x18).
 TUB_TABLE, TUB_HOST = "??_7Sprite_BathTub_X1@@6BXSound@@@", "??_7Sprite_BathTub_X1@@6BHost@@@"
 TUB_SYMBOLS = {
     "?GetSitAlignAngle@Sprite_BathTub_X1@@UAEHXZ": 0x16f0,
     "?MoveAlpoInside@Sprite_BathTub_X1@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x22c0,
     "?GetSitAlignPoint@Sprite_BathTub_X1@@UAE?AU?$XTPoint@H@@XZ": 0x2b40,
     "?Draw@Sprite_BathTub_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x2ef0,
+    "?PlayHandSplashSound@Sprite_BathTub_X1@@UAEXXZ": 0x2040, "?PlaySplashSound@Sprite_BathTub_X1@@UAEXXZ": 0x2080,
+    "?PlayWaterMoveSound@Sprite_BathTub_X1@@UAEXXZ": 0x20f0,
     TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c,
 }
 TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
+             (TUB_TABLE, 0x414): 0x2040, (TUB_TABLE, 0x418): 0x2080, (TUB_TABLE, 0x41c): 0x20f0,
              (TUB_HOST, 0x18): 0x22c0}
 TUB_CODE = (
     # GetSitAlignAngle draws rand2(-50, 50) ...
     (0x16f0, "6a326aceff156c54001083c408c3"),
     # ... and GetSitAlignPoint gives the draw point (slot +0x40) 10 pixels lower.
     (0x2b40, "8b0183ec088d54240052ff50408b108b48048b44240c83c10a891089480483c408c20400"),
+    # PlayHandSplashSound plays slot (rand() >> 2) % 2 of the tub's list (slot +0x380) ...
+    (0x2040, "83ec1456576a008bf16a006a648b3e6a00ff1558550010c1f802250100008079054883c8fe40508d44241c508bceff9780"
+             "0300005f5e83c414c3"),
+    # ... PlaySplashSound slot 2 + (rand() >> 2) % 2 and, with no slosh, field 0x458c at -1, starts one of state
+    # rand2(0, 1), field 0x4590 ...
+    (0x2080, "83ec1456576a008bf16a006a648b3e6a00ff1558550010c1f802250100008079054883c8fe4083c0028bce508d44241c50ff"
+             "978003000083be8c450000ff751d6a016a00c7868c45000000000000ff156c54001083c4088986904500005f5e83c414c3"),
+    # ... and PlayWaterMoveSound slot 4 + (rand() >> 2) % 5.
+    (0x20f0, "83ec1456576a008bf16a006a648b3e6a00ff1558550010c1f80299b905000000f7f98bce83c204528d54241c52ff97800300"
+             "005f5e83c414c3"),
+    # MoveAlpoInside, for a sprite that answers its slot +0x1c, as the baby's GetIsAlpo does, starts a slosh of state
+    # rand2(1, 2) when none plays (fields 0xa3c and 0xa40 of the Host part).
+    (0x22dd, "8bcf8b07ff501c84c00f8482000000"),
+    (0x232e, "8a86580a000084c0750b8d8eb0c4ffffe8edfaffff83be3c0a0000ff0f854d0200006a026a0189ae3c0a0000ff156c540010"
+             "83c4088986400a0000"),
+    # Draw shows SloshInMid in state 1, SloshBig in state 2 and SloshSmall otherwise, the group's frame at the count,
+    # and stops the slosh once the count passes the group's GetCommentCount.
+    (0x2fb0, "8b869045000083f80175238b8e284500008b2d845400106870b60010ffd58bbe284500006870b600100fbfd8eb4983f80275"
+             "238b8e284500008b2d845400106864b60010ffd58bbe284500006864b600100fbfd8eb218b8e284500008b2d845400106"
+             "8e4b50010ffd58bbe2845000068e4b500100fbfd88bcfffd5508bcfff15245000108b8e8c4500008bd385c9895424787c19"
+             "03d9413bc8898e8c4500007e0cc7868c450000ffffffff8bda"),
 )
+TUB_STRINGS = {0xb670: "SloshInMid", 0xb664: "SloshBig", 0xb5e4: "SloshSmall"}
+# The frames of SloshSmall, SloshInMid and SloshBig.
+SLOSH_FRAMES = (22, 24, 21)
+TUB_RAND = 0x10005558
 TUB_RAND2 = 0x1000546c
 # The tub's sit point in the Clothes Closet's larger and smaller layouts.
 SEATS = {True: (500, 610), False: (402, 475)}
@@ -261,20 +307,36 @@ class InstalledBathTests(unittest.TestCase):
         for rva, expected in TUB_CODE:
             self.assertEqual(tub.get_data(rva, len(expected) // 2).hex(), expected, f"{rva:#x}")
         self.assertIn(f"83c1{SEAT_DROP:02x}", dict(TUB_CODE)[0x2b40])
-        imports = {item.address: item.name.decode() for entry in tub.DIRECTORY_ENTRY_IMPORT
+        imports = {item.address: (entry.dll.decode(), item.name.decode()) for entry in tub.DIRECTORY_ENTRY_IMPORT
                    for item in entry.imports if item.name}
-        self.assertEqual(imports[TUB_RAND2], RAND2)
-        # The prepared scene names the sit point, and the page draws the front again, where the pose view holds the
-        # bath's frames.
+        self.assertEqual(imports[TUB_RAND2], (EXE, RAND2))
+        for rva, name in TUB_STRINGS.items():
+            self.assertEqual(tub.get_data(rva, len(name) + 1), name.encode() + b"\0", f"{rva:#x}")
+        # The tub's rand and the game's are the one generator of MSVCRT.
+        self.assertEqual(imports[TUB_RAND], ("MSVCRT.dll", "rand"))
+        libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
+                     for item in entry.imports}
+        self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
+        # The prepared scene names the sit point and the slosh groups' lengths, the page draws the front again and
+        # plays the tub's list, where the pose view holds the bath's frames.
         module = room_module(GAME, CLOSET)
         width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[CLOSET].backdrop))
+        language = next(r.language for r in module.resources if (r.kind, r.name) == ("BMP", ROOMS[CLOSET].backdrop))
+        self.assertEqual(SLOSH, tuple(TUB_STRINGS[rva] for rva in (0xb5e4, 0xb670, 0xb664)))
         for larger, seat in SEATS.items():
             with self.subTest(larger=larger):
                 layers = room_layers(GAME, CLOSET, module, colors, width, height, larger)
-                self.assertEqual(bathtub_view(GAME, colors, layers, "", width, height), ("", ""))
-                attribute, layer = bathtub_view(GAME, colors, layers, '"bath-499-0-0"', width, height)
-                self.assertEqual(attribute, ' data-bathtub="{},{}"'.format(*seat))
+                self.assertEqual(bathtub_view(GAME, colors, layers, "", width, height, language), ("", "", ""))
+                attribute, layer, scripts = bathtub_view(GAME, colors, layers, '"bath-499-0-0"', width, height,
+                                                         language)
+                self.assertEqual(attribute, ' data-bathtub="{},{}" data-bathtub-slosh="{},{},{}"'.format(
+                    *seat, *SLOSH_FRAMES))
                 self.assertIn('<defs><g id="bathtub-front"', layer)
+                bank = json.loads(scripts.split('id="bathtub-audio">')[1].split("</script>")[0])
+                self.assertEqual({sound: bank[sound] for sound in SOUNDS},
+                                 {"hand": [0, 1], "splash": [2, 3], "water": [4, 5, 6, 7, 8]})
+                self.assertEqual(len(bank["clips"]), 9)
+                self.assertIn('addEventListener("babyz-bathtub-sound"', scripts)
 
     def test_the_bath_actions_and_groups(self):
         library = PeFile(GAME / LIBRARY)

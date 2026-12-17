@@ -237,11 +237,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                                     table=room == "Clothes Closet", live=True, worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose front the page draws over a baby
-    # in it (babyz/clothing.md#the-bath-on-the-pages).
+    # in it and whose sounds the bath plays (babyz/clothing.md#the-bath-on-the-pages).
     table = table_attribute(room, pose_view)
-    bathtub, tub_front = bathtub_view(game_dir, colors, layers, pose_view, width, height)
+    bathtub, tub_front, tub_scripts = bathtub_view(game_dir, colors, layers, pose_view, width, height, language)
     if tub_front:
         content += "\n" + tub_front
+    record_scripts += tub_scripts
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
