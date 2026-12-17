@@ -383,7 +383,7 @@ The Back Yard's sound list, `SOUNDS_AREA_BACKYARD`, appends 36 outdoor recording
 - **Attic.** Opening the window, so a butterfly never rests on its sill, comes in or leaves ([the Flowers and the butterflies](toys.md#the-flowers-and-the-butterflies)). The Flowers' bowl.
 - **Back Yard and Family Room.** Their tall ledges. A baby let go over one takes the ordinary drop ([pickup and landing](poses-and-saves.md#pickup-and-landing)). The Clothes Closet's changing table is played ([the changing table on the pages](clothing.md#the-changing-table-on-the-pages)).
 - **Back Yard.** The bunny, which `RunUpdate` can create after the room is entered ([the bunny](toys.md#the-bunny)) and the butterflies that `DownloadArea::RunUpdate` sends for out of doors.
-- **Clothes Closet.** The Intercom of the medicine cabinet, the Medicine Bottle's dropper and what the baby does when it is wiped or brushed ([the medicine cabinet](#the-medicine-cabinet)).
+- **Clothes Closet.** The Intercom of the medicine cabinet and the Medicine Bottle's dropper ([the medicine cabinet](#the-medicine-cabinet)).
 - **Family Room.** In the room's picture the clock shows neither its hands nor its pendulum. The room's page draws both ([the Cuckoo Clock](toys.md#the-cuckoo-clock)). Without `--songs`, the records of the record cabinet, which depend on the installed songs ([the prepared Family Room](songs.md#the-prepared-family-room)). The sofa filmstrip, whose user is not established.
 
 ## Travel
