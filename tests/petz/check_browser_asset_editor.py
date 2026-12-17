@@ -152,10 +152,13 @@ async def check(page, origin, bundle, out):
     async with asyncio.timeout(30):
         while not await secondary.evaluate('() => self.nativeApplicationRuntime.snapshot().tick >= 5'):
             await asyncio.sleep(0.1)
-    trial_pets = await secondary.evaluate("() => self.nativeApplicationRuntime.cheatOptions.snapshot().pets.map(p => p.name)")
+    trial_pets = await secondary.evaluate(
+        "async () => (await self.nativeApplicationRuntime.cheatOptions.snapshot()).pets.map(p => p.name)")
     assert trial_pets == [name], 'The trial must contain only the staged pet.'
     watch = await call('pen_watch', picture=(720, 480))
     assert watch['tick'] > 0, watch
+    if out:
+        await dialog.screenshot(path=out / 'workbench.png')
     assert await page.evaluate(SAVED) == 0
     await call('pen_end')
     await frame.wait_for(state='detached')
@@ -187,6 +190,8 @@ async def run(args):
                     page = await browser.new_page(viewport={'width': 1280, 'height': 920})
                     return await check(page, f'http://127.0.0.1:{server.server_port}', args.bundle, args.out)
                 except Exception:
+                    if args.out:
+                        await page.screenshot(path=args.out / 'failed.png')
                     print(await page.evaluate("""() => {
                         const s = window.entryModule?.applicationSession?.snapshot();
                         const editor = document.querySelector('dialog[aria-label="AI Asset Editor"] > div')?.shadowRoot;
