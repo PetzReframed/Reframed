@@ -422,9 +422,10 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The Blue Brush's UsedA group plays while the hand brushes the top of the baby's head with it
             # (babyz/toys.md#the-blue-brush).
             "Blue Brush": ("blue-brush", "BRUS_D1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
-            # The hand shows the Thermometer's Off group. Its On groups show a reading of the baby's illness, which
-            # the pages do not play (babyz/toys.md#the-thermometer).
-            "Thermometer": ("thermometer", "THERMOMETER_X1", None, ("RestingA", "Off", "DroppedA")),
+            # The hand shows the Thermometer's Off group, and its On groups while it reads the illness of the baby
+            # under it (babyz/toys.md#the-thermometer).
+            "Thermometer": ("thermometer", "THERMOMETER_X1", None,
+                            ("RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8)))),
             # The Medicine Bottle shows its CapOn groups while it holds its dropper, which the pages do not take out
             # (babyz/toys.md#the-medicine-bottle).
             "Medicine Bottle": ("medicine-bottle", "MEDBOTTLE_X1", None,
@@ -828,14 +829,19 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
     if "Thermometer" in names:
         kind = "thermometer"
         # The Thermometer keeps AlpoSprite::PlayFoleySound with its flavor 8: the plastic pickup, and the plastic drop
-        # for a slow drop and a contact (babyz/toys.md#the-thermometer).
+        # for a slow drop and a contact. Each step of its reading plays sound 0 of its own list, the beep
+        # (Thermometer RVA 0x165d, babyz/toys.md#the-thermometer).
+        thermometer = PeFile(resources / "Toyz/Thermometer.toy")
+        sounds["thermometer"] = sound_bank(thermometer, thermometer, language, "SOUNDS_THERMOMETER_X1",
+                                          {"beep": range(1)})
         sounds.setdefault("plasticPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                                       {"pickup": PLASTIC_PICKUP}) if shared else {})
         sounds.setdefault("plastic", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
                                                 {"contact": PLASTIC_DROP}) if shared else {})
         calls += [(f"{kind}-pickup", 'playFoley(toySounds.plasticPickup, "pickup")'),
                   (f"{kind}-drop", 'playFoley(toySounds.plastic, "contact")'),
-                  (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")')]
+                  (f"{kind}-contact", 'playFoley(toySounds.plastic, "contact")'),
+                  (f"{kind}-beep", 'playFoley(toySounds.thermometer, "beep")')]
     if "Cracker Box" in names:
         # One of the box's two pickups for a pickup, and one of its four drops for a slow drop, a contact and the next
         # treat it makes. The Kitchen's grounds are quiet, so the ground's contact before a drop plays nothing

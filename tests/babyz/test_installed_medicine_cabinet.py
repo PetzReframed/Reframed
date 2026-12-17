@@ -40,6 +40,38 @@ BOTTLE_CODE = (
 )
 BOTTLE_STRINGS = {0x843c: "\\Resource\\Toyz\\Medicine Dropper.toy", 0x8474: "GrabbedCapOff", 0x8484: "GrabbedCapOn",
                   0x8494: "RestingCapOff", 0x84a4: "RestingCapOn", 0x84b4: "DroppedCapOff", 0x84c4: "DroppedCapOn"}
+# The Thermometer's update and its test of the baby's head, by RVA (babyz/toys.md#the-thermometer).
+THERMOMETER_CODE = (
+    # RunUpdate runs ToySprite::RunUpdate first.
+    (0x1456, "ff1578340010"),
+    # It counts (0x9d8), and while its step (0x9dc) is below the reading (0x9e0) it climbs once the count is 4.
+    (0x145c, "8bbed80900004789bed80900008b86dc0900008b96e00900008bcf3bc20f8de401000083f9040f8cdb010000"),
+    # Each step pushes its On group and plays sound 0 of its list (slot +0x380).
+    (0x1654, "6a6453538d54244c52ff9080030000"),
+    # It walks the room's characters, ChrzMatch 8.
+    (0x16bb, "a140340010538d4c24286a088b40108d542420515250"),
+    # Over the head, step 0 takes step 1 once the count passes 15.
+    (0x1814, "756483bed80900000f7e5b"),
+    # Step 1 reads GetBabyBiorhythm2(baby, 5) (slot +0x84c) once the count passes 15: divided by 30, plus 4, within 4
+    # to 7.
+    (0x1883, "83bed80900000f0f8e9f0000008b4424186a058b0ca8518b11ff924c0800008bc8b889888888f7e903d1c1fa048bc2c1e81f"
+             "8d44020483f8048986e00900007d0ac786e0090000040000008b8ee0090000b8070000003bc87e068986e0090000"
+             "899ed8090000"),
+    # Off the head with no reading it starts over.
+    (0x18eb, "399ee00900007d3c899ed80900008d86e409000089bedc090000"),
+    # Out of the hand it starts over.
+    (0x1942, "83c8ff899ed80900008986dc0900008986e0090000"),
+    # IsMonitoringTopOfHead: the point of universal ball 11 (slots +0x154, +0x16c), 20 rows up, and the draw
+    # rectangles (slot +0x38), compared edges apart.
+    (0x19fb, "8b3e6a0b8bceff9754010000508d442414508bceff976c0100008b088b16894c24188bce8b7804ff52388b2883c7ec8b48"
+             "04894c241c8bcb8b70088b500c8b0389542424ff503839307d2a3978047d253968087e208b4c241c8b500c3bd17e15"),
+)
+# The step that each case of RunUpdate's jump table (RVA 0x19c8) pushes, by the RVA of its group's name.
+THERMOMETER_STEPS = {0x14ae: (0x851c, "On2"), 0x14f6: (0x8518, "On3"), 0x153e: (0x8514, "On4"),
+                     0x1589: (0x8510, "On5"), 0x15d4: (0x850c, "On6"), 0x1619: (0x8508, "On7")}
+# The Thermometer's main table (RVA 0x35b4) and what its slots import.
+THERMOMETER_SLOTS = {0x28c: "?GetGrabbing@AlpoSprite@@UBEPAV1@XZ",
+                     0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z"}
 # Each toy's own sound list.
 SOUND_LISTS = {
     "Towel": ("SOUNDS_TOWEL_X1", [*(f"toweldrop{n}.wav" for n in range(1, 6)),
@@ -60,6 +92,30 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
     def code(module: PeFile, rva: int, size: int) -> bytes:
         offset = module.rva_offset(rva, size)
         return module.data[offset:offset + size]
+
+    def test_thermometer_reading(self):
+        import pefile
+        path = self.game / "Resource/Toyz/Thermometer.toy"
+        module = PeFile(path)
+        for rva, expected in THERMOMETER_CODE:
+            self.assertEqual(self.code(module, rva, len(expected) // 2).hex(), expected, f"{rva:#x}")
+        base = 0x10000000
+        cases = [struct.unpack_from("<I", self.code(module, 0x19c8 + 4 * step, 4))[0] - base for step in range(6)]
+        self.assertEqual(cases, list(THERMOMETER_STEPS))
+        for case, (name_rva, name) in THERMOMETER_STEPS.items():
+            # mov edi, [esi + 0x964], the filmstrip, mov ebp, GetCommentIndex, and push the group's name.
+            self.assertEqual(self.code(module, case, 17).hex(),
+                             "8bbe640900008b2d74340010" + "68" + struct.pack("<I", base + name_rva).hex(), name)
+            self.assertEqual(self.code(module, name_rva, len(name) + 1), name.encode() + b"\0")
+        self.assertEqual(self.code(module, 0x8504, 4), b"On1\0")
+        pe = pefile.PE(str(path))
+        imports = {item.address: item.name.decode() for entry in pe.DIRECTORY_ENTRY_IMPORT for item in entry.imports
+                   if item.name}
+        for slot, name in THERMOMETER_SLOTS.items():
+            thunk = struct.unpack_from("<I", self.code(module, 0x35b4 + slot, 4))[0] - base
+            jump = self.code(module, thunk, 6)
+            self.assertEqual(jump[:2].hex(), "ff25", f"{slot:#x}")
+            self.assertEqual(imports[struct.unpack_from("<I", jump, 2)[0]], name)
 
     def test_frames_door_regions_buttons_and_catalogue(self):
         closet = CLOSETS["medicine-cabinet"]
@@ -132,7 +188,7 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         # The page carries each toy with the groups the hand shows.
         groups = {"towel": ["RestingA", "GrabbedA", "DroppedA", "Scrubbing"],
                   "blue-brush": ["RestingA", "GrabbedA", "DroppedA", "UsedA"],
-                  "thermometer": ["RestingA", "Off", "DroppedA"],
+                  "thermometer": ["RestingA", "Off", "DroppedA", *(f"On{step}" for step in range(1, 8))],
                   "medicine-bottle": ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn"]}
         for kind, expected in groups.items():
             with self.subTest(kind=kind):
@@ -143,8 +199,9 @@ class InstalledMedicineCabinetTests(unittest.TestCase):
         self.assertEqual((sounds["towel"]["own"], sounds["towel"]["wipe"], sounds["blueBrush"]["stroke"]),
                          ([0, 1, 2, 3, 4], [5, 6, 7, 8, 9, 10], [0, 1, 2, 3]))
         self.assertEqual(len(sounds["flavor13"]["pickup"]), 3)
-        for event in ("towel-scrub", "blue-brush-stroke", "thermometer-pickup", "medicine-bottle-pickup",
-                      "closet-door-open", "closet-door-close"):
+        self.assertEqual(sounds["thermometer"]["beep"], [0])
+        for event in ("towel-scrub", "blue-brush-stroke", "thermometer-pickup", "thermometer-beep",
+                      "medicine-bottle-pickup", "closet-door-open", "closet-door-close"):
             with self.subTest(event=event):
                 self.assertIn(f'"babyz-{event}"', html)
         for text in (CABINET_INSTRUCTIONS, BRUSH_INSTRUCTIONS, BOTTLE_INSTRUCTIONS):

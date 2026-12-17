@@ -786,7 +786,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // strokes the top of a baby's head in the hand (babyz/toys.md#the-blue-brush).
   const brush = kind === "blue-brush";
   // The Thermometer's own grab shows its Off group, and its release and rest DroppedA and RestingA. Its update reads
-  // the illness of a baby under it, which the pages do not play yet (babyz/toys.md#the-thermometer).
+  // the illness of a baby whose head it is held over (thermometerTick).
   const thermometer = kind === "thermometer";
   // The Medicine Bottle's own grab, release and rest show its CapOn groups while it holds its dropper. A press on
   // its upper part takes the dropper out, which the pages do not carry (babyz/toys.md#the-medicine-bottle).
@@ -1629,6 +1629,44 @@ export function bindNurseryToy(toy, clock = globalThis) {
     if (pourQueue.length) show(pourQueue.shift());
     pourTimer = clock.setTimeout(pourTick, 30);
   }
+  // Sprite_Thermometer_X1::RunUpdate while the hand holds the Thermometer (Thermometer RVA 0x1410-0x1990,
+  // babyz/toys.md#the-thermometer). ToySprite::RunUpdate shows the next frame first. The update counts (field 0x9d8),
+  // and while its step (0x9dc) is below the reading (0x9e0) it climbs one step every 4 updates and pushes that step's
+  // On group with sound 0 of its list, the beep (PlaySoundIndex, slot +0x380, RVA 0x1479-0x165d). Then it walks the
+  // room's babies (RVA 0x16a3-0x193a). Over the top of a baby's head, the brush's test (IsMonitoringTopOfHead,
+  // RVA 0x19e0), it starts at step 0, takes step 1, On1 with the beep, once the count passes 15 and then the reading
+  // once it passes 15 again: GetBabyBiorhythm2(baby, 5), the illness (slot +0x84c), divided by 30, plus 4, within 4
+  // to 7 (RVA 0x17f4-0x18e3). Off the head before the reading, it starts over (RVA 0x18eb-0x192c). Out of the hand it
+  // starts over too (RVA 0x1942-0x1983), which the release does. The page's one baby is the room's.
+  let thermometerTimer = null, thermometerQueue = [], reading = {count: 0, step: -1, value: -1};
+  function thermometerStep() {
+    thermometerQueue = frames("On" + reading.step);
+    toy.dispatchEvent(new Event("babyz-thermometer-beep", {bubbles: true}));
+  }
+  function thermometerTick() {
+    thermometerTimer = null;
+    if (thermometerQueue.length) show(thermometerQueue.shift());
+    reading.count++;
+    if (reading.step < reading.value && reading.count >= 4) {
+      Object.assign(reading, {step: reading.step + 1, count: 0});
+      thermometerStep();
+    }
+    const head = babyRect() && babyHeadRect(), [left, top, right, bottom] = drawRect();
+    if (head && left < head[2] && top < head[3] && right > head[0] && bottom > head[1]) {
+      if (reading.step < 0) Object.assign(reading, {step: 0, count: 0});
+      else if (reading.step === 0 && reading.count > 15) {
+        Object.assign(reading, {step: 1, count: 0});
+        thermometerStep();
+      } else if (reading.step === 1 && reading.count > 15) {
+        // A baby that the page does not keep is a new one, whose illness is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
+        const page = toy.ownerDocument;
+        const values = page.getElementById("baby-energy") ?? page.getElementById("babyz-storage");
+        const value = Math.trunc(Number(values?.dataset.brain5 ?? 0) / 30) + 4;
+        Object.assign(reading, {value: Math.min(7, Math.max(4, value)), count: 0});
+      }
+    } else if (babyRect() && reading.value < 0) reading = {count: 0, step: -1, value: -1};
+    thermometerTimer = clock.setTimeout(thermometerTick, 30);
+  }
   // Sprite_Seed::RunAlways (VA 0x6a89ae, babyz/toys.md#the-seed-boxes-and-their-seeds). A seed that lies in a room, out
   // of the hand, counts its wait down, and at 0 it sprouts once its draw point lies in the room's region row 2: it
   // becomes a live plant at stage 5, waits again and pushes the group of that stage. A live plant counts down the same
@@ -1735,6 +1773,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     } else lift(0, sequence ?? grabbed);
     if (rag || brush) scrubTimer = clock.setTimeout(scrubTick, 30);
     if (can) pourTimer = clock.setTimeout(pourTick, 30);
+    if (thermometer) thermometerTimer = clock.setTimeout(thermometerTick, 30);
     plushFoley();
     toy.dispatchEvent(new Event("babyz-" + foley + "-pickup", {bubbles: true}));
     return true;
@@ -1751,6 +1790,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pourTimer = null;
     pourQueue = [];
     endPour();
+    if (thermometerTimer !== null) clock.clearTimeout(thermometerTimer);
+    thermometerTimer = null;
+    thermometerQueue = [];
+    reading = {count: 0, step: -1, value: -1};
     pointer = null;
     heldAt = null;
     delete scene.dataset.heldToy;
