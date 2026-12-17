@@ -1,5 +1,5 @@
 // The butterflies at the Attic's window (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
-// the room looks on every 14th update once 840 have passed since the player entered, and sends for a butterfly with
+// the room looks on every 14th update once 840 have passed since the page started, and sends for a butterfly with
 // its draws. A new butterfly starts on the window's edge, shows its first frame about its draw point and is kept
 // inside the window. It flutters with the wind toward its point on the sill, keeps still once its wait is spent, waits
 // while the house page hides its room, and is a copy of its kind's model in the room's layer.
@@ -47,10 +47,10 @@ function room({pick = () => 0, width = 1024, sill = SILL} = {}) {
   return {butterflies, views, state, update, run};
 }
 
-test("the room looks on every 14th update from the 840th after the entry and lets in 2 or 3 butterflies", () => {
+test("the room looks on every 14th update from the 840th after the start and lets in 2 or 3 butterflies", () => {
   const {butterflies, views, update, run} = room();
-  // The first update is the player's entry, which puts the first look 840 updates later: the 854th update is the
-  // first 14th one after it.
+  // The page's start stands for the game's, whose loading of the room chooses the 840th update for the first look:
+  // the 854th update is the first 14th one after it.
   assert.deepEqual(run(853), []);
   // The look draws the next look, 30 times 14 updates later, its 5 in a hundred and the 2 or 3 butterflies the room
   // lets in. The new butterfly draws its kind, its wait, FlyA, its point, the window's left edge and its height.
@@ -119,24 +119,25 @@ test("a butterfly whose wait is spent keeps still for an update, waits 70 to 139
   assert.deepEqual([fly.wait, fly.pull], [69, 0.1]);
 });
 
-test("a hidden room keeps its butterflies as they are, and the player's entry puts off the next look", () => {
+test("a hidden room keeps its butterflies as they are and makes no look, and a look due meanwhile comes later", () => {
   const {views, state, update, run} = room();
   state.hidden = true;
   assert.deepEqual(run(900), []);
-  // Entered on the 901st update, the room looks first on the 1750th, the first 14th one 840 updates later.
+  // Entered on the 901st update, the room looks on the 910th, the first 14th update since its look came due.
   state.hidden = false;
-  assert.deepEqual(run(849), []);
+  assert.deepEqual(run(9), []);
   assert.deepEqual(update(), [171, 100, 2, 2, 210, 2, 3, 2, 163]);
   update();
   assert.equal(views[0].drawn.length, 1);
   state.hidden = true;
   assert.deepEqual(run(30), []);
   assert.equal(views[0].drawn.length, 1);
-  // Entered again on the 1782nd update, the room skips the look due after the 2170th and looks on the 2632nd.
+  // Entered again on the 942nd update, the butterfly goes on and the room keeps the look it chose for after the 1330th
+  // update: it looks on the 1344th.
   state.hidden = false;
   assert.deepEqual(update(), [2, 2, 2, 2]);
   assert.equal(views[0].drawn.length, 2);
-  assert.ok(!run(2631 - 1782).includes(171));
+  assert.ok(!run(1343 - 942).includes(171));
   assert.ok(update().includes(171));
 });
 

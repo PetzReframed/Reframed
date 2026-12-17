@@ -9,9 +9,10 @@
 import {smoothPolarOffset, wander, wrapAngle} from "./bubbles.mjs";
 
 // DownloadArea::RunUpdate (VA 0x689cb3) looks on every 14th update of the game once the update its last look chose
-// has passed (0x689ce3-0x689d04). DownloadArea::RealInitArea, which runs whenever the player enters the room, chooses
-// the update 840 later (VA 0x688fa0, 0x68930a).
-const EVERY = 14, ENTERED = 840;
+// has passed (0x689ce3-0x689d04). DownloadArea::RealInitArea chooses the update 840 later (VA 0x688fa0, 0x68930a). It
+// runs once, as the game loads the room's module when it starts (DownloadArea::DoInitDownload, VA 0x689405-0x689419),
+// and not when the player enters the room. The page's start stands for the game's.
+const EVERY = 14, LOADED = 840;
 // An indoor room whose shell is no wider than 950 pixels sends for no butterfly (0x689dab). The pages take the room's
 // width for the shell's.
 const NARROW = 950;
@@ -57,7 +58,7 @@ function show(fly, frame) {
 export function flyButterflies(room, clock = globalThis) {
   const {draw, sill} = room, [windowLeft, windowTop, windowRight, windowBottom] = room.window;
   const butterflies = [];
-  let tick = 0, next = 0, away = true;
+  let tick = 0, next = LOADED;
 
   // Sprite_BFly_X1's constructor draws the kind and the updates the butterfly waits, 210 to 419
   // (0x1000120e-0x10001254). InitToyResources loads the kind's filmstrip and asks for FlyA or FlyB
@@ -132,12 +133,10 @@ export function flyButterflies(room, clock = globalThis) {
   function step() {
     clock.setTimeout(step, 30);
     tick++;
-    // A room that the house page hides keeps its butterflies as they are, and the player's entry puts off the next
-    // look again.
-    const hidden = room.hidden();
-    if (!hidden && away) next = tick + ENTERED;
-    away = hidden;
-    if (hidden) return;
+    // A room that the house page hides keeps its butterflies as they are and makes no look, as the original runs only
+    // the room the player is in (Oberon::Run, VA 0x5f3287). The count of updates goes on, as the game's does, so a look
+    // that came due meanwhile comes at the first 14th update after the player comes back.
+    if (room.hidden()) return;
     for (const fly of butterflies) update(fly);
     look();
   }
