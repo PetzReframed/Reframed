@@ -93,26 +93,26 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         const removed=await fetch(resource,{method:'DELETE',headers:condition});
         if(!removed.ok)throw Error('Desktop resource removal failed: HTTP '+removed.status);
       }
-      const menuButton = selector => {
-        const button = [...document.querySelectorAll(selector)].find(node => !node.disabled && node.getClientRects().length);
-        if (!button) throw Error('Desktop menu control unavailable: ' + selector);
-        return button;
-      };
+      async function waitFor(read, message) {
+        const end = performance.now() + 15000;
+        while (performance.now() < end) {
+          const value = read();
+          if (value) return value;
+          await new Promise(resolve => setTimeout(resolve, 50));
+        }
+        throw Error(message);
+      }
+      // A click can return while the game worker is still building its menu.
+      // Open each heading once and wait for the actual command to appear.
+      const menuButton = selector => waitFor(
+        () => [...document.querySelectorAll(selector)].find(node => !node.disabled && node.getClientRects().length),
+        'Desktop menu control unavailable: ' + selector);
       const menubar = petz ? '[role="menubar"]:not([role="dialog"] *)' : '#oddballz-menubar';
       if (petz) {
         // Exercise the packaged bundle and the WebView's real, same-origin
         // Start and Stop requests. Never print a session credential.
-        menuButton(menubar + ' button[data-ui-control="menu.tools"]').click();
-        menuButton(menubar + ' button[data-port-command="assetEditor"]').click();
-        async function waitFor(read, message) {
-          const end = performance.now() + 15000;
-          while (performance.now() < end) {
-            const value = read();
-            if (value) return value;
-            await new Promise(resolve => setTimeout(resolve, 50));
-          }
-          throw Error(message);
-        }
+        (await menuButton(menubar + ' button[data-ui-control="menu.tools"]')).click();
+        (await menuButton(menubar + ' button[data-port-command="assetEditor"]')).click();
         const dialog = await waitFor(() => document.querySelector('dialog[open][aria-label="AI Asset Editor"]'),
           'Packaged editor did not open');
         const root = dialog.firstElementChild.shadowRoot;
@@ -128,8 +128,8 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         dialog.close();
         await waitFor(() => !dialog.isConnected, 'Packaged editor remained open');
       }
-      menuButton(menubar + ' button[data-ui-control="menu.file"]').click();
-      let finish = menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
+      (await menuButton(menubar + ' button[data-ui-control="menu.file"]')).click();
+      let finish = await menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
       if (petz) {
         // Native 405240 yields a Yes/No MessageBox. Only IDYES resumes shutdown.
         const dialog = 'dialog[open][role="alertdialog"][data-native-error-dialog]';

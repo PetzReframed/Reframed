@@ -6,7 +6,7 @@ import {runInNewContext} from 'node:vm';
 const smoke = readFileSync(new URL('../../desktop/src/smoke.js', import.meta.url), 'utf8');
 
 async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
-  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null} = {}) {
+  bounds = {left: 0, top: 0, width: 1024, height: 742}, loadingUntil = 0, clientSize = null, menus = null} = {}) {
   let start, failure, polls = 0, measured = false;
   const window = {isSecureContext: true, addEventListener(_, callback) { start = callback; }};
   window.top = window;
@@ -21,19 +21,20 @@ async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
       measured = true;
       return bounds;
     }};
-    return null;
-  }};
+    return menus?.querySelector(selector) ?? null;
+  }, querySelectorAll: menus?.querySelectorAll};
   const fixtureGame = {get applicationSession() {
     return polls ? {snapshot: () => ({phase: 'playing', application: {tick: polls}})} : null;
   }};
-  async function fetch(path) {
+  async function fetch(path, options) {
     if (path === '/api/runtime-config') return {ok: true, json: () => ({rehoming: {enabled: true}})};
     if (path.endsWith('/manifest.json')) return {json: () => ({bytes: {files: [{file: 'asset.bin', size: 16}]}})};
     if (path.endsWith('/asset.bin')) return {status: 206, headers: {get: () => 'bytes 0-15/16'}, arrayBuffer: () => new ArrayBuffer(16)};
+    if (menus) return menus.fetch(path, options);
     throw Error('Reached desktop resources check');
   }
   runInNewContext(smoke.replace('await import(script.src)', 'fixtureGame'), {
-    window, document, location, fixtureGame, URL, fetch, innerWidth: viewport[0], innerHeight: viewport[1],
+    window, document, location, fixtureGame, URL, fetch, crypto, TextEncoder, performance, innerWidth: viewport[0], innerHeight: viewport[1],
     setTimeout(resolve) { if (++polls > 6) throw Error('Unexpected wait'); resolve(); },
   });
   await start();
@@ -42,6 +43,46 @@ async function runStartup(bootstrapError, {wide = false, viewport = [1024, 742],
 
 test('installed Petz checks the frame after delayed mount and advancing gameplay', async () => {
   assert.deepEqual(await runStartup(), {failure: 'Error: Reached desktop resources check', measured: true, polls: 2});
+});
+
+for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits for worker commands in ' + delayed, async () => {
+  const clicks = [], address = {value: ''};
+  let wave, editor, confirmation, pending;
+  const toggle = {click() { address.value = address.value ? '' : 'http://127.0.0.1:12345/mcp'; }};
+  const root = {querySelector(selector) {
+    if (selector === '[data-mcp-toggle]') return toggle;
+    if (selector === '[role="status"]') return {textContent: 'MCP stopped.'};
+    return address;
+  }};
+  const button = (name, action) => ({textContent: name, getClientRects: () => [{}],
+    click() { clicks.push(name); action?.(); }});
+  const menus = {
+    async fetch(path, options) {
+      if (options?.method === 'PUT') wave = options.body;
+      return {ok: true, json: () => ({path, file: {id: 'wave'}}), arrayBuffer: () => wave.buffer};
+    },
+    querySelector(selector) {
+      if (selector.includes('AI Asset Editor')) return editor;
+      if (selector.includes('data-native-error-dialog')) return confirmation;
+    },
+    querySelectorAll(selector) {
+      if (selector.includes('menu.tools') || selector.includes('menu.file')) {
+        return [button(selector.includes('menu.tools') ? 'Tools' : 'File', () => { pending = selector.includes(delayed); })];
+      }
+      // The panel is absent on the first lookup. Reopening the heading
+      // would discard the panel the worker is about to finish.
+      if (pending) { pending = false; return []; }
+      if (selector.includes('assetEditor')) return [button('Editor', () => {
+        editor = {firstElementChild: {shadowRoot: root}, isConnected: true, close() { this.isConnected = false; }};
+      })];
+      if (selector.includes('20003')) return [button('Exit', () => { confirmation = {}; })];
+      if (selector.includes('nd-msg-buttons')) return [button('Yes'), button('No')];
+      return [];
+    },
+  };
+  const {failure} = await runStartup(undefined, {menus});
+  assert.equal(failure, undefined);
+  assert.deepEqual(clicks, ['Tools', 'Editor', 'File', 'Exit', 'Yes']);
 });
 
 test('a bootstrap failure before mount reports the game error', async () => {
