@@ -343,11 +343,12 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // the walk's frames the paws, at the model origin too. With `play` it also holds the pick-up and the swat, drawn live,
 // the first frame of each of their actions marked. With `hold` it also holds the play with a held toy, its drop and
 // its throw, drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame
-// shown. `stored` gives the storage panel's care values.
+// shown. `stored` gives the storage panel's care values. With `music` it holds metascript 382, the dance, here
+// action 2.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null} = {}) {
+                   stored = null, music = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -389,7 +390,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
-              ...(clothes ? CLOTHES_SCRIPTS : {})},
+              ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
@@ -870,6 +871,32 @@ test("a baby next to the toy it wants ends its walk at once, and the page ends t
   assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
   assert.deepEqual([baby.turn(), baby.at()], ["0", "translate(500 650)"]);
   assert.deepEqual(baby.words, []);
+});
+
+test("the Record Player's event 17 deletes the baby's goals and draws the reaction to music from context 0", () => {
+  // A page that holds the walk and the dance, where the babble runs after the entry. The player sends itself as the
+  // event's sprite (web/babyz/records.mjs), its drawn rectangle 40 pixels square about (500, 690). The babble's
+  // priority 75 lies below 100 and the baby is awake, so its goals go. AmIOKToDoStuff draws nothing for a new baby's
+  // energy and fullness of 50 and brain value 3 of 0, and the search makes one draw.
+  const player = {type: 47, rect: [480, 670, 520, 710], playing: () => true, style: () => 1};
+  const music = word => {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, music: true, entry: "24,24",
+                           words: Array(10).fill(0)});
+    baby.moveTo(500, 650);
+    baby.entered();
+    baby.words.length = 0;
+    baby.words.push(word);
+    baby.binding.pushed({event: 17, at: [500, 690], sprite: player});
+    assert.deepEqual(baby.words, []);
+    baby.words.push(...Array(200).fill(0));
+    baby.update();
+    return baby.resumes();
+  };
+  // Word 400, a 100 of the 553, takes goal 27, whose plan starts in the next update.
+  assert.deepEqual(music(400), ["babble", "reactToMusic"]);
+  // Word 0 takes goal 23's answer, the play with the player, which the page leaves out: the baby has no goal left,
+  // and the next update draws one from context 3, the babble again.
+  assert.deepEqual(music(0), ["babble", "babble"]);
 });
 
 // A movable toy the page can move, of a size from 0 to 100.

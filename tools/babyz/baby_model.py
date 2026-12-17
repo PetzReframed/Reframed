@@ -340,7 +340,7 @@ def house_form(game_dir: Path) -> dict:
     colors = indexed_bitmap(PeFile(game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0, include_held=True,
                             include_chair=True, include_crib=True, include_reach=True, include_table=True,
-                            include_crawl=True, include_tickle=True)
+                            include_crawl=True, include_tickle=True, include_music=True)
     return packed_form(live_frames(module, colors, candidate_poses(entry["candidates"][0])))
 
 

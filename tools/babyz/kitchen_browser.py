@@ -90,7 +90,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     chair = chair_rect if bottle_point else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
-                                table=crib, live=True, crawl=crib, worn=worn)
+                                table=crib, live=True, crawl=crib, music=crib, worn=worn)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""

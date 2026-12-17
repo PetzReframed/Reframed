@@ -270,6 +270,18 @@ test("an event 13 or 17 that a sprite sends turns the baby's look to the sprite'
   assert.equal(toys.state.follows, toys.toy("piano"));
 });
 
+test("a page without the dance only looks at the Record Player that sends its events, and searches no goal", () => {
+  // The player sends itself as the event's sprite (web/babyz/records.mjs). Without the walk and metascript 382 the
+  // page neither deletes the baby's goals nor draws one for the event, so the word stays.
+  const baby = room();
+  baby.land();
+  const player = {type: 47, rect: [280, 180, 320, 220], playing: () => true, style: () => 1};
+  baby.words.push(YES);
+  baby.binding.pushed({event: 17, at: [300, 200], sprite: player});
+  assert.deepEqual(baby.looks(), [["follow", [300, 200]]]);
+  assert.deepEqual(baby.words, [YES]);
+});
+
 test("the baby of the room the player is in hears the events sent to every character", () => {
   const listeners = {}, heard = [];
   const doc = {getElementById: () => null, addEventListener: (type, listener) => { listeners[type] = listener; }};

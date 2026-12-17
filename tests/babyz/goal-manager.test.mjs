@@ -2,7 +2,7 @@
 // UpdateGoals and the plans' steps, on a page that records what the plans ask of it (babyz/autonomous-play.md).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createGoalManager} from "../../web/babyz/entry-playback.mjs";
+import {createGoalManager, searchEventGoals} from "../../web/babyz/entry-playback.mjs";
 
 // The page the manager drives: its shell count of updates, the goals its draw adds in turn, the words its generator
 // gives, and the calls the plans make.
@@ -995,4 +995,201 @@ test("after a tickle a goal whose byte 0x15c is set is deleted, and any other st
   const idle = createGoalManager(empty);
   idle.afterTickling();
   assert.deepEqual(empty.calls, [["generate"]]);
+});
+
+// The page of the reaction to music (babyz/autonomous-play.md#reacting-to-music): the Record Player as the goal's
+// sprite, its draw point (650, 450), with the music style of the record on it and whether its song plays, the baby's
+// energy and a walk to the player that the page can or cannot start.
+function musicPage({style = 1, walks = true, crying = false, energy = 80, words = []} = {}) {
+  const view = page({words});
+  const record = name => (...args) => { view.calls.push([name, ...args]); };
+  const player = {type: 47, rect: [600, 400, 700, 500], playing: () => view.playing, style: () => style};
+  return Object.assign(view, {
+    player, playing: true, crying: () => crying, energy: () => energy,
+    requestSound: record("requestSound"), setEnergy: record("setEnergy"), watch: record("watch"),
+    unfeel: record("unfeel"),
+    feel(emotion, strength, options) {
+      view.calls.push(["feel", emotion, strength, options]);
+      return `feeling ${strength}`;
+    },
+    goToSprite(sprite) {
+      view.calls.push(["goToSprite", sprite]);
+      return walks;
+    },
+  });
+}
+// Goal 27 about the page's player, added at priority 99 as its filter answers, and its first update.
+function reactToMusic(view) {
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 27, priority: 99, sprite: view.player});
+  goals.update();
+  return goals;
+}
+
+test("the reaction to music walks to the Record Player, dances, sings along and watches it when the song ends", () => {
+  const view = musicPage();
+  const goals = reactToMusic(view);
+  // Goal 27 leaves byte 0x15c clear. Its plan turns automatic talking off, sets the look mode to 1 and goes to the
+  // player.
+  assert.deepEqual(view.calls, [["started", "reactToMusic"], ["goToSprite", view.player]]);
+  assert.deepEqual(goals.free, {look: 1, talk: false});
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [false, 7, 1]);
+  // On the way word 20, a 5, asks for no sound, and word 16, a 4, asks once for sound 111 at word 8 and gives the baby
+  // emotion 0 about the player for 3 seconds.
+  view.calls.length = 0;
+  view.words.push(20, 16, 8);
+  goals.update();
+  goals.update();
+  goals.update();
+  assert.deepEqual(view.calls, [["requestSound", 111], ["feel", 0, 100, {seconds: 3, about: view.player}]]);
+  assert.deepEqual(view.words, []);
+  // At the player the record's style 1 makes the baby dance: metascript 382 at the player's draw point.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  // While it dances, word 4, a 1, passes the chance of 2 to sing and word 0 picks sound 24. Word 4 then replaces the
+  // emotion with one that stays, of strength 50 for word 160, and word 0 sets the singing along.
+  view.calls.length = 0;
+  view.words.push(4, 0, 4, 160, 0);
+  goals.update();
+  assert.deepEqual(view.calls, [["requestSound", 24], ["unfeel", "feeling 100"],
+                                ["feel", 0, 50, {about: view.player}]]);
+  // Singing along raises the chance to 6: word 20, a 5, sings sound 25 for words 80 and 0, a 20 and a 0, and word 8,
+  // a 2, keeps the emotion.
+  view.calls.length = 0;
+  view.words.push(20, 80, 0, 8);
+  goals.update();
+  assert.deepEqual(view.calls, [["requestSound", 25]]);
+  // The dance plays again when it ends.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playScript", 382, [650, 450]]]);
+  // A song that no longer plays sends the plan to its watch in the next update whose shell count 14 divides. Word 396,
+  // a 99, sings nothing and keeps the emotion.
+  view.playing = false;
+  view.calls.length = 0;
+  view.tick(13);
+  view.words.push(396, 396);
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  view.tick();
+  view.words.push(396, 396);
+  goals.update();
+  assert.deepEqual(view.calls, [["watch", view.player]]);
+  // The watch draws nothing, and when it ends the plan succeeds: its CleanUp takes the emotion away and draws two
+  // percents, and the next goal is drawn.
+  view.calls.length = 0;
+  goals.update();
+  view.words.push(0, 0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["unfeel", "feeling 50"], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("a lullaby makes the baby listen, and sleepy at percent draws that depend on its energy", () => {
+  // Below energy 50 a percent draw below 50 sets the energy to 10, and else one below 10, and from energy 50 only one
+  // below 10: words 196 and 36 are a 49 and a 9. Step 44 then draws its percent, word 400, and plays metascript 387,
+  // and a resumed plan would start again at step 0.
+  const cases = [[40, [196], true], [40, [200, 36], true], [40, [200, 40], false], [50, [36], true],
+                 [50, [40], false]];
+  for (const [energy, words, sleepy] of cases) {
+    const view = musicPage({style: 2, energy});
+    const goals = reactToMusic(view);
+    view.calls.length = 0;
+    view.words.push(...words, 400);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [...(sleepy ? [["setEnergy", 10]] : []), ["playScript", 387, [650, 450]]],
+                     String(words));
+    assert.deepEqual([goals.active().plan.step, goals.active().plan.resume], [45, 0]);
+    assert.deepEqual(view.words, []);
+  }
+  // While it listens the baby sings at a chance of 1: word 0 sings sound 379 for words 396, 396 and 396. Word 4 gives
+  // it emotion 10 at strength 10, word 0, and the draw for singing along, word 0, does not set it for a lullaby.
+  const view = musicPage({style: 2, energy: 50, words: [40, 400]});
+  const goals = reactToMusic(view);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  view.words.push(0, 396, 396, 396, 4, 0, 0);
+  goals.update();
+  assert.deepEqual(view.calls, [["requestSound", 379], ["unfeel", null], ["feel", 10, 10, {about: view.player}]]);
+  assert.equal(goals.active().plan.along, false);
+  assert.deepEqual(view.words, []);
+});
+
+test("a crying baby and a player without a record listen, and a crying baby plays metascript 65 at 20 percent", () => {
+  // Word 76, a 19, takes metascript 65 for a crying baby, and word 80, a 20, metascript 387. A record to dance to does
+  // not make a crying baby dance. A player without a record has no music style, and its baby listens. When the
+  // metascript ends, step 46 plays the step again with a new draw.
+  const cases = [[{crying: true}, 76, 65], [{crying: true}, 80, 387], [{style: null}, 76, 387]];
+  for (const [options, word, script] of cases) {
+    const view = musicPage(options);
+    const goals = reactToMusic(view);
+    for (let i = 0; i < 2; i++) {
+      view.calls.length = 0;
+      view.words.push(word);
+      goals.setPlanStepStatus(3);
+      assert.deepEqual(view.calls, [["playScript", script, [650, 450]]]);
+    }
+    assert.deepEqual(view.words, []);
+  }
+});
+
+test("a blocked walk fails the reaction to music, and a song that ends on the way sends the baby to its watch", () => {
+  // The failed plan's CleanUp takes away no emotion and draws its two percents, and the next goal is drawn.
+  const blocked = musicPage({walks: false, words: [0, 0]});
+  const goals = reactToMusic(blocked);
+  assert.deepEqual(blocked.calls, [["started", "reactToMusic"], ["goToSprite", blocked.player], ["unfeel", null],
+                                   ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(blocked.words, []);
+  // On the way word 396, a 99, asks for no sound, and the update whose shell count 14 divides finds the song ended.
+  const view = musicPage();
+  const walking = reactToMusic(view);
+  view.playing = false;
+  view.tick(14);
+  view.calls.length = 0;
+  view.words.push(396);
+  walking.update();
+  assert.deepEqual(view.calls, [["watch", view.player]]);
+  assert.deepEqual(view.words, []);
+});
+
+test("the search of an event answers the Record Player's events 17 and 13 with goal 27 after AmIOKToDoStuff", () => {
+  // Of the filters that answer context 0, those of goals 4, 20, 21, 23 and 27 ask AmIOKToDoStuff in that order, but
+  // goal 23's not for a crying baby, which it refuses first. Goal 23 answers the player at weight 52, and goal 27 event
+  // 17 or 13 about a sprite of toy type 47 at weight 500. Each answer shows its sprite's toy type.
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300], player = {type: 47}, asked = [];
+  const cry = () => {
+    asked.push("cry");
+    return true;
+  };
+  const ok = answer => () => {
+    asked.push("ok");
+    return answer;
+  };
+  const found = goals => goals.map(({name, weight, sprite}) => sprite ? [name, weight, sprite.type] : [name, weight]);
+  const both = [["playWithSprite", 52, 47], ["reactToMusic", 500, 47]];
+  const cases = [[17, player, true, both], [13, player, true, both], [5, player, true, [["playWithSprite", 52, 47]]],
+                 [17, {type: 46}, true, [["playWithSprite", 52, 46]]], [17, player, false, []]];
+  for (const [event, sprite, answer, goals] of cases) {
+    asked.length = 0;
+    assert.deepEqual(found(searchEventGoals(event, sprite, inside, shell, false, false, cry, ok(answer))), goals);
+    assert.deepEqual(asked, Array(5).fill("ok"));
+  }
+  // A crying baby: the cry's filter runs after goal 4's test and answers first, and the poop is not answered. Near the
+  // shell's edge the cry is not asked.
+  asked.length = 0;
+  assert.deepEqual(found(searchEventGoals(17, player, inside, shell, true, true, cry, ok(true))),
+                   [["cry", 500], ["reactToMusic", 500, 47]]);
+  assert.deepEqual(asked, ["ok", "cry", "ok", "ok", "ok"]);
+  asked.length = 0;
+  assert.deepEqual(found(searchEventGoals(17, player, [50, 200, 150, 300], shell, true, true, cry, ok(true))),
+                   [["reactToMusic", 500, 47]]);
+  assert.deepEqual(asked, Array(4).fill("ok"));
+  // The poop answers between goals 23 and 27, and the cry is not asked of a baby that does not cry.
+  asked.length = 0;
+  assert.deepEqual(found(searchEventGoals(17, player, inside, shell, false, true, cry, ok(true))),
+                   [["playWithSprite", 52, 47], ["poop", 500], ["reactToMusic", 500, 47]]);
+  assert.deepEqual(asked, Array(5).fill("ok"));
 });

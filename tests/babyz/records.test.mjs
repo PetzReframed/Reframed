@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindToyMotion} from "../../web/babyz/intercom.mjs";
-import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, rarestColor} from "../../web/babyz/records.mjs";
+import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, musicStyle, rarestColor} from "../../web/babyz/records.mjs";
 
 test("a new song takes the rarest colour, and a draw picks among equally rare ones", () => {
   assert.equal(rarestColor([], 3, 0), 0);
@@ -96,7 +96,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
                                {textContent: JSON.stringify(data)});
   const doc = new FakeNode("document", {children: [scene, source]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
-  const pending = new Set(), audios = [], saves = [], events = [], pushes = [];
+  const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   class Audio {
     constructor(src) { Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
     play() { this.paused = false; return Promise.resolve(); }
@@ -118,7 +118,10 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   for (const type of ["pickup", "drop", "scratch", "cabinet"]) {
     doc.addEventListener(`babyz-record-${type}`, () => events.push(type));
   }
-  doc.addEventListener("babyz-event-to-all", event => pushes.push([event.detail.event, event.detail.at]));
+  doc.addEventListener("babyz-event-to-all", event => {
+    pushes.push([event.detail.event, event.detail.at]);
+    sprites.push(event.detail.sprite);
+  });
   bindRecords(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -129,7 +132,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     return event;
   };
   return {
-    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events, pushes,
+    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
     press: (point, time) => pointer("pointerdown", point, time),
     pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
     rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
@@ -299,6 +302,30 @@ test("the player sends event 17 as a song starts and event 13 every 98th update 
   room.rightPress([100, 200]);
   room.update(98);
   assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
+});
+
+test("the player sends itself with its events: toy type 47, its rectangle, its song and the record's style", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.update(98);
+  // Events 17 and 13 carry the same player, which the baby's music goal keeps as its sprite.
+  const [started, playing] = room.sprites;
+  assert.equal(started, playing);
+  assert.deepEqual([started.type, started.rect, started.playing(), started.style()],
+                   [47, [40, 150, 120, 210], true, 0]);
+  // GetPlaying answers false once the song has ended, and a player without a record has no style.
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  assert.equal(started.playing(), false);
+  room.press([55, 163], 5000);
+  assert.deepEqual([started.playing(), started.style()], [false, null]);
+});
+
+test("a song's music style is 1 for a song to sing along to, 2 for a lullaby and 0 for any other", () => {
+  // GetMusicStyle compares the file names with strcmp, so another case is another song.
+  assert.deepEqual(["Row Row.mid", "Good Fellow.mid", "Brahms.mid", "Twinkle.mid", "Bingo.mid", "brahms.mid"]
+    .map(musicStyle), [1, 1, 2, 2, 0, 0]);
 });
 
 test("a player that holds a record takes no other, and a fast release throws a record without the drop", () => {

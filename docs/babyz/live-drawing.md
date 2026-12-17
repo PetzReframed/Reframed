@@ -339,6 +339,8 @@ A mouth "when tired" comes at a chance of twice the tired level in percent, draw
 | The tickle has ended | 0 about the player | 25, at priority 50 | `rand2(4, 10)` seconds | `0x5cd04f–0x5cd0c3` |
 | The first and second no at a 90 percent chance, any no at 10 | 7 | 25 | `rand2(3, 5)` seconds | `0x5cf8ff–0x5cf96c` |
 | Any other no, at a 25 percent chance | 2 about the player | 25 | For a while | `0x5cfaaf–0x5cfb59` |
+| The baby goes to the Record Player, once at a 5 percent chance | 0 about the player | 100 | 3 seconds | `0x56a76a–0x56a89c` |
+| It dances or listens, at a 2 percent chance in each update | 10 about the player after a lullaby, else 0 | `rand2(10, 100)` | Until the next one or the end of the plan | `0x56b5e5–0x56b6d6`, `0x56ba43` |
 
 "For a while" is `rand2(2, 4)` seconds at a 50 percent chance and otherwise `rand2(3, 10)`.
 
@@ -346,12 +348,12 @@ A mouth "when tired" comes at a chance of twice the tired level in percent, draw
 
 - **The baby's list.** The playback keeps the list with the baby's state (`createBabyState`), so on the house page it goes with the baby from room to room. `addEmotion`, `removeEmotion` and `stepEmotions` are the three routines of the list, `expressionOf` and `expressionLayers` those of the expression. The original's routines and the page's answer alike on one run of random emotions ([checks](#checks)). A baby that arrives in a room feels nothing, as `ResetCharacter` leaves it, and one that starts again feels what a new baby does.
 - **In an update.** The page works the expression out before the layers step, in each update of the baby: during the entry, on the floor, in the hand, in a fall and a landing, in the high chair, in the crib, on the table, in the tub and asleep. The list steps after the energy and the fullness and before the goals.
-- **The end of a plan.** A plan of a goal that ends or that another goal displaces takes its emotion away, as `CleanUp` of plans 28, 29 and 30 does (`0x57323b`, `0x573c6f`, `0x5749e6`). A goal that is only deleted leaves the emotion to the baby, so a baby lifted while it reaches keeps emotion 4 until another one takes its place.
+- **The end of a plan.** A plan of a goal that ends or that another goal displaces takes its emotion away, as `CleanUp` of plans 7, 28, 29 and 30 does (`0x56ba43`, `0x57323b`, `0x573c6f`, `0x5749e6`). A goal that is only deleted leaves the emotion to the baby, so a baby lifted while it reaches keeps emotion 4 until another one takes its place.
 - **The pages that keep none.** A page that shows neither the face nor the eyelids keeps no emotions and makes no draw for an expression. The draws that belong to the emotions alone are left out there with them.
 
 The pages leave these parts out:
 
-- **The emotions of what they do not play.** The plans for the picture book, the blocks, the dance and the songs, the reaction to a no, the wish for a sprite, plan 14, the food fight, the food blob in the high chair, the couch, the pillow, grandma and the first steps give emotions of their own. So do a toy that the hand tugs at (`0x55b439`), a toy taken from the hand, which the pages' baby always fumbles (`0x55eaf3`, [the offer test](toys.md#the-offer-test)), a fussing walk in a dirty diaper (`0x561338`), a pause (`0x547a18`), the reach from the high chair (`0x56deb9`) and step 8 of the reach (`0x57394b`).
+- **The emotions of what they do not play.** The plans for the picture book, the blocks, the dance with another baby (`0x56b195`), the reaction to a no, the wish for a sprite, plan 14, the food fight, the food blob in the high chair, the couch, the pillow, grandma and the first steps give emotions of their own. So do a toy that the hand tugs at (`0x55b439`), a toy taken from the hand, which the pages' baby always fumbles (`0x55eaf3`, [the offer test](toys.md#the-offer-test)), a fussing walk in a dirty diaper (`0x561338`), a pause (`0x547a18`), the reach from the high chair (`0x56deb9`) and step 8 of the reach (`0x57394b`).
 - **A disliked food.** It gives the baby emotion 2 before it eats (`0x59fb9f`), and so does food that the baby throws or spits out (`0x5a0f55`). The high chair also gives emotion 2, of strength 50, where field `0x51c8` is set (`0x5c61f1`), which the pages never do.
 
 ## The eyelids
@@ -635,9 +637,9 @@ A frame takes 1,440 characters in the page, where the shapes of a prepared one t
 | The Kitchen's | 1,060 | 1,165 | 1.59 MB | 0.64 MB |
 | The Nursery's without the crawl | 1,290 | 1,334 | 1.93 MB | 0.78 MB |
 | The playable Nursery's | 2,218 | 2,323 | 3.29 MB | 1.33 MB |
-| The house page's | 2,942 | 3,220 | 4.35 MB | 1.75 MB |
+| The house page's | 3,187 | 3,465 | 4.71 MB | 1.90 MB |
 
-Of each form 25.4 KB, 2.5 KB with gzip, are the fields that the frames share. The list of the house page's groups takes 233 KB more and its layers 181.3 KB ([the layers on the pages](#the-layers-on-the-pages)).
+Of each form 25.7 KB, 2.7 KB with gzip, are the fields that the frames share. The list of the house page's groups takes 233 KB more and its layers 181.3 KB ([the layers on the pages](#the-layers-on-the-pages)).
 
 **The packed frames.** `packed_form` in [`baby_model.py`](../../tools/babyz/baby_model.py) writes each frame's records as one text: for each base ball, in ball order, its position as three signed 16-bit little-endian words and its frame angles as three signed bytes, 9 bytes a ball, in base64. The preparer refuses a value that does not fit. `unpackFrame` in [`live-models.mjs`](../../web/babyz/live-models.mjs) reads a frame back into its records the first time the page draws it and keeps them, so the page unpacks only the frames it shows. As lists of numbers a frame took about 2.7 KB, which compresses better. The added balls are the same in every frame, so the form gives their places once ([the converted frame](#the-converted-frame)).
 
@@ -657,7 +659,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 
 - **A gaze target.** A pose view prepared with a gaze target ([irises](poses-and-saves.md#pickup-and-landing)) keeps its prepared frames. The looks that the pages play, and those that they leave out, are under [the turn of the head](#the-turn-of-the-head). The turns are under [fresh entry](autonomous-play.md#fresh-entry), [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [turning back into the room](autonomous-play.md#turning-back-into-the-room) and [turning in place](autonomous-play.md#turning-in-place).
 - **The teeth and ball 122.** They need the levels of groups 1 to 3 in each frame, which fudgers `0x34` to `0x36` give ([added balls](#added-balls)).
-- **Frames of other actions.** The house page carries 2,942 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
+- **Frames of other actions.** The house page carries 3,187 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
 
 ## Checks
 
@@ -740,3 +742,4 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 | [The baby's eyes never closed](bugs/port/the-babys-eyes-never-closed.md) | The pages drew the baby's eyes without lids, so it never blinked and slept, cried and yawned with round open eyes. |
 | [The irises showed past their eyes](bugs/port/the-irises-showed-past-their-eyes.md) | On the house page an iris showed past the edge of its eye and over a hand or hair before it. |
 | [The tears grew with their level](bugs/port/the-tears-grew-with-their-level.md) | A crying baby's tears grew to large drops, and they lay over its picture only on the floor and only while it faced the player. |
+| [The plans' emotions never reached the baby](bugs/port/the-plans-emotions-never-reached-the-baby.md) | The poop, the reach for an offered toy and the reaction to new clothes gave the baby none of their emotions, and the reaction to clothes skipped the draw of its emotion's strength. |

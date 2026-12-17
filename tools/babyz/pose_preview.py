@@ -197,7 +197,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     head_turn: tuple[int, int, int] = (0, 0, 0), interactive: bool = False,
                     saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
                     reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False,
-                    worn: Sequence[str] = (WHITE_DIAPER,)) -> str:
+                    music: bool = False, worn: Sequence[str] = (WHITE_DIAPER,)) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
     # The appearance the baby is drawn from: the stock baby's, or the saved baby's own for each section of
@@ -230,7 +230,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                             # As the crawl, the tickle joins a pose view asked to draw live only where it draws the
                             # baby live: as prepared shapes its frames would add about fourteen times as much to the
                             # page (babyz/live-drawing.md#the-size-of-the-pages).
-                            include_tickle=reach and (drawn_live or not live))
+                            include_tickle=reach and (drawn_live or not live),
+                            # The reaction to music joins the walk, which only a pose view with the crawl holds.
+                            include_music=music)
     candidate = entry["candidates"][variant]
     reference_frames, lids = [], ""
     if room_pose:

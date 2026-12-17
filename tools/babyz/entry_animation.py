@@ -162,8 +162,9 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
 # GetNearestActionForCorePose(1) lifts a baby in script state 10 or 29 with action 54, as in state 2, one in state 5
 # with action 18, as in state 4 (case table at VA 0x59450a, VA 0x594337), and one in state 3 or 13 with action 17.
 # The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
-# to clothes take action 54, as state 2 does, and action 17, as state 3 does.
-LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4}
+# to clothes take action 54, as state 2 does, and action 17, as state 3 does. State 22 of the dance takes action 54, as
+# state 2 does, and state 61 action 290, as state 23 does (VA 0x594381).
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4, 22: 2, 61: 23}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -373,6 +374,30 @@ HAND_BITE = ("hand-bite", 344)
 # poop's groups play, and it giggles with the layered actions 21, 22, 24 and 26 (VA 0x5cd3c9-0x5cd41a).
 TICKLE_ACTIONS = {686: 69, 683: 67, 689: 70}
 TICKLE_GIGGLES = (21, 22, 24, 26)
+# The reaction to music (babyz/autonomous-play.md#reacting-to-music). BabyPlanDanceSingOrListen plays metascript 382,
+# the dance, and 387, the listening, or 65 for a crying baby (VA 0x56ac78, 0x56b408). 382 plays 378 or 381, each of
+# whose scripts plays one move again and again with 380, which looks about, and 12 or 13. The moves are actions 43, 60,
+# 600, 46, 64, 603, 375 and 614 and the transitions of MUSIC_MOVES, before each of which BuildTransition takes the baby
+# into its start state. 387 and 65 sit with actions 3 and 2, and 65 plays the vocal metascript 66 and action 114, which
+# aims fudgers as 12 and 13 do. Besides the groups of the sitting actions, the follow-ups, the poop, the crawl and the
+# bath, the page needs action 60 in state 10, 600 in state 2, 603 in state 3 and 614 in state 61, the transitions from
+# states 2, 3, 3 and 23 to states 22, 16, 55 and 61 and back, and the groups of follow-up 696, which play actions 43 and
+# 375 and the transitions between state 2 and states 10 and 29. Transition 267, from state 2 to 22, carries cue 7,
+# which the page reads only in the tub (entry-playback.mjs bathCues). The plan asks for the vocal actions 23, 24, 25,
+# 109 and 111, which the voice and the poop hold, and for action 379 (RequestBabyVocalization, VA 0x434cc7).
+MUSIC_METASCRIPTS = (382, 378, 381, 380, 387, 65, 114)
+MUSIC_CUES = (0, 7, 24)
+MUSIC_GROUPS = (
+    ("music-60-", 60, 10, 10), *((f"music-600-{i}-", 600, 2, 2, i) for i in range(4)),
+    *((f"music-603-{i}-", 603, 3, 3, i) for i in range(2)), ("music-2-22-", None, 2, 22),
+    ("music-22-2-", None, 22, 2), ("music-3-16-", None, 3, 16), ("music-16-3-", None, 16, 3),
+    ("music-3-55-", None, 3, 55), ("music-55-3-", None, 55, 3), ("music-23-61-", None, 23, 61),
+    *((f"music-614-{i}-", 614, 61, 61, i) for i in range(2)), ("music-61-23-", None, 61, 23),
+)
+MUSIC_FOLLOW_UP = 696
+MUSIC_MOVES = {16: "idle-5-4-", 44: "follow-10-2-", 47: "follow-13-3-", 63: "music-16-3-", 269: "music-22-2-",
+               295: "bath-25-3-", 370: "follow-29-2-", 543: "music-55-3-"}
+MUSIC_VOCAL = (379,)
 # The baby's animation layers (babyz/live-drawing.md#the-layers). BabySprite::SetAnimLayer keeps the script a layer
 # type asks for in one of two tokens: types 0 to 6 belong to the brows, which play on layered slot 2, and types 7 to
 # 18 to the mouth, on slot 1 (VA 0x404692, its index bytes at 0x4047e8, the slots at VA 0x5852e7 and 0x585396).
@@ -922,7 +947,7 @@ def follow_up_groups(sources, master, follow_up):
 def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_type: int,
                     *, pose_variant: int | None = None, include_held: bool = False, include_chair: bool = False,
                     include_crib: bool = False, include_reach: bool = False, include_table: bool = False,
-                    include_crawl: bool = False, include_tickle: bool = False) -> dict:
+                    include_crawl: bool = False, include_tickle: bool = False, include_music: bool = False) -> dict:
     child_name = {2: "SH", 3: "CR"}.get(load_type, "CU")
     action_id = {1: 1, 2: 3}.get(adopted_index, 2)
     specs = command_table(executable)
@@ -1260,6 +1285,26 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                             if swats:
                                                 candidate["scripts"]["swat"] = swat_scripts
                                                 idle = idle + swats
+                                            # The reaction to music joins the walk where the page asks for it, the
+                                            # follow-up plays action 46, the poop action 64 and the bath its
+                                            # transition from state 25 to 3, when its groups, those of follow-up 696,
+                                            # its metascripts and action 379 are all there
+                                            # (babyz/autonomous-play.md#reacting-to-music).
+                                            music, music_actions = (
+                                                table_groups(sources, master, {}, MUSIC_GROUPS, cues=MUSIC_CUES)
+                                                if include_music and "46" in variants and "64" in sitting
+                                                and "bath-25-3-" in candidate.get("bathGroups", {}) else ([], {}))
+                                            moves, move_actions = (follow_up_groups(sources, master, MUSIC_FOLLOW_UP)
+                                                                   if music else ([], {}))
+                                            music_scripts = metascripts(sources, MUSIC_METASCRIPTS) if moves else {}
+                                            music_vocal = vocal_actions(sources, MUSIC_VOCAL) if music_scripts else {}
+                                            if music_vocal:
+                                                scripts.update(music_scripts)
+                                                vocal.update(music_vocal)
+                                                variants.update(music_actions, **move_actions)
+                                                sitting.update({str(action): prefix
+                                                                for action, prefix in MUSIC_MOVES.items()})
+                                                idle = idle + music + moves
                                 candidate["idleGroups"] = {}
                                 six = candidate["stateSixPickup"]
                                 # A frame in state 23 or 26 is lifted with the crib's lift from state 23 where the

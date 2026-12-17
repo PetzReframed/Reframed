@@ -392,3 +392,16 @@ test("the reach's grab sets the byte that keeps the baby from being tickled", ()
   baby.updates(6);
   assert.deepEqual([baby.kinds("baby-voice"), baby.state.touchedAt], [[], -Infinity]);
 });
+
+test("the reach for an offered toy gives the baby emotion 4 at strength 50 for as long as the reach", () => {
+  // The goals' page hands the plans the baby's AddEmotion, so plan 29's step 0 gives the emotion on the page
+  // (babyz/bugs/port/the-plans-emotions-never-reached-the-baby.md). The reach starts as in the test before.
+  const baby = tickleBaby({feels: true});
+  baby.land();
+  baby.word = 300;
+  baby.toy("star-ball").transform = "translate(482 592)";
+  baby.hold("star-ball", 500, 610);
+  baby.updates(28);
+  assert.deepEqual(baby.state.emotions.filter(({emotion}) => emotion === 4).map(({strength, updates}) =>
+    [strength, updates]), [[50, null]]);
+});

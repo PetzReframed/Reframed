@@ -19,6 +19,13 @@ export function gentle(hand, previous) {
   return Math.hypot(hand[0] - previous[0], hand[1] - previous[1]) < 30;
 }
 
+// Sprite_Record_X1::GetMusicStyle (VA 0x63bfcf-0x63c13b) compares the record's song file with strcmp: 1 for the songs
+// to sing along to, 2 for the lullabies and 0 for any other (babyz/songs.md#what-the-baby-hears).
+const SING_ALONG = ["Itsy Bitsy.mid", "London Bridge.mid", "Mary Had.mid", "Minuet G.mid", "Old MacDonald.mid",
+                    "Pop Goes.mid", "Row Row.mid", "Good Fellow.mid"];
+const LULLABIES = ["Brahms.mid", "Hush.mid", "Rockabye.mid", "Twinkle.mid"];
+export const musicStyle = file => SING_ALONG.includes(file) ? 1 : LULLABIES.includes(file) ? 2 : 0;
+
 // FUN_00674a3e: the colour that the fewest entries of the table have, and among equally rare colours the one that a
 // draw of rand() picks, (draw >> 2) % their number.
 export function rarestColor(colors, count, draw) {
@@ -79,7 +86,7 @@ export function bindRecords(doc, clock = globalThis) {
   const byFile = new Map(nodes.map(node => [files[Number(node.dataset.record)], node]));
   const records = table.map(([file, color]) => {
     const node = byFile.get(file);
-    return {banner: data.songs[files.indexOf(file)].banner, audio: node.dataset.audio, color, node,
+    return {file, banner: data.songs[files.indexOf(file)].banner, audio: node.dataset.audio, color, node,
             use: node.querySelector("use"), title: node.querySelector("title"), where: "cabinet", frame: null,
             at: [0, 0], timer: null};
   });
@@ -170,10 +177,14 @@ export function bindRecords(doc, clock = globalThis) {
   const playing = () => Boolean(audio) && !audio.paused && !audio.ended;
   // The player sends events about itself to every character with the empty sprite as the second sprite, which entry
   // playback gives the baby of the room the player is in (web/babyz/entry-playback.mjs pushed). Its draw point is the
-  // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0).
+  // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0). The event carries the player as its sprite,
+  // for the baby's music goal: its adjective 2, toy type 47, its drawn rectangle, whether its song plays (GetPlaying,
+  // slot +0x3f4, VA 0x639f25) and the music style of the record on it, null without one (GetRecordOnPlayer, slot
+  // +0x3f0, VA 0x554cd0, and the record's GetMusicStyle, slot +0x3f0).
   const playerPoint = [Math.trunc((player[0] + player[2]) / 2), Math.trunc((player[1] + player[3]) / 2)];
-  const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
-                                                                                detail: {event, at: playerPoint}}));
+  const sprite = {type: 47, rect: player, playing, style: () => onTurntable ? musicStyle(onTurntable.file) : null};
+  const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, at: playerPoint, sprite}}));
   // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
   // count divides by 98 (VA 0x639b14-0x639b4e). Only the room the player is in runs its update (Oberon::Run,
   // VA 0x5f3287). The page counts its updates from the song's start.
