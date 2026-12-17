@@ -263,14 +263,38 @@ for(const creature of downloads){
   release(stage,fire,'Fire');
   assert.ok(eventsSince(cat,heard).includes(141),`${name}: putting Fire back is event 141, heard ${JSON.stringify(eventsSince(cat,heard))}; ${describeStage(stage)}`);
   assert.ok(fire.holder===w.shelf&&fire.shown===0,`${name}: Fire is back on the Shelf; ${describeStage(stage)}`);
+  assert.ok(snow.holder===limbo&&!eventsSince(cat,heard).includes(147),`${name}: returning Fire does not launch Snow`);
   let back='none (the table has no row)';
   if(backRow.ids.length)back=assertResponse(stage,mark,141,backRow.ids,'Fire put back').packet[2];
   else{
    const found=selection(log,mark,141);
    assert.ok(found&&found.packet[2]===-1&&!found.won,`${name}: row 141 has no response, so none may run; ${entryText(found?.entry)}`);
   }
+  // Jester's row 141 can answer with 198 (play with the source). A swat
+  // through the open Shelf (1170:06cc) knocks Fire loose and DroppedA1 fires.
+  if(back===198){
+   assert.deepEqual([cat.gs.state,cat.targetType],[15,22],describeStage(stage));
+   let swatted=false;
+   for(let tick=0;tick<1800&&!fire.field7e3b;tick++){
+    swatted||=cat.gs.state===15&&cat.sm.state===54&&cat.targetType===22;
+    step();
+   }
+   assert.ok(swatted&&w.shelf.field7e39&&fire.field7e3b&&fire.holder===w.shelf,describeStage(stage));
+   assert.ok(!eventsSince(cat,heard).includes(147),`${name}: no launch before the knock-off`);
+   step();
+   assert.deepEqual([fire.holder,fire.held,fire.shown],[null,0,1],describeStage(stage));
+  }
   const {updates,path}=finish(stage,'Fire put back');
-  assert.ok(fire.holder===w.shelf&&snow.holder===limbo&&snow.field7fc5===0,`${name}: Fire stays put away and never shot; ${describeStage(stage)}`);
+  const shots=eventsSince(cat,heard).filter(id=>id>=147&&id<=150);
+  if(back===198){
+   assert.deepEqual(shots,[147,150],`${name}: the knocked-off Fire shoots once and misses; ${describeStage(stage)}`);
+   assertResponse(stage,mark,150,eventRow(bank,150).ids,'the Snow miss');
+   assert.equal(fire.holder,null,describeStage(stage));
+  }else{
+   assert.deepEqual(shots,[],`${name}: Fire stays put away and never shoots`);
+   assert.ok(fire.holder===w.shelf,describeStage(stage));
+  }
+  assert.ok(snow.holder===limbo&&snow.field7fc5===0,describeStage(stage));
   assertValid(stage,'after Fire');
   t.diagnostic(`${name} Fire: event 140 -> response ${lifted.packet[2]} of ${JSON.stringify(liftRow.ids)} (${lifted.how}, Fear ${fear} before); `+
    `event 141 -> response ${back}; ordinary play after ${updates} updates (${path.join(' ')})`);
