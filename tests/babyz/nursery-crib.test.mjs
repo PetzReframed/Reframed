@@ -965,10 +965,14 @@ test("a reload puts the kept baby's energy and brain value 3 on the Nursery's en
     bindBabyzStorage(doc, {getStorage: () => storage, getSession: () => memoryStorage()});
     return {nodes, listeners};
   }
-  // The sleep keeps its energy through a babyz-care-fields event, and the next visit starts from it.
+  // The sleep keeps its energy through a babyz-care-fields event, and the next visit starts from it. The first visit
+  // comes long after the authored save, so its load also wore the medicine off, ended the illness the authored baby
+  // had not caught and took the chicken pox's level to 50 (storage-page.mjs restedIllness), and brain values 4 to 6
+  // go with brain value 3.
   page().listeners["babyz-care-fields"]({detail: {energy: 22}});
   const again = page();
-  assert.deepEqual({...again.nodes["baby-energy"].dataset}, {energy: "22", brain3: "3"});
+  assert.deepEqual({...again.nodes["baby-energy"].dataset}, {energy: "22", brain3: "3", brain4: "0", brain5: "0",
+    brain6: "50"});
   assert.equal(again.nodes["baby-energy"].textContent, "Energy: 22");
 });
 

@@ -171,12 +171,34 @@ def baby_paints(sections: dict, count: int, colors: list[str]) -> list[dict]:
     """The paint balls of [Paint Ballz] that the pages draw on a baby of `count` balls, in the section's order, as
     tools/babyz/ball_raster.py paint_list reads them. XBallz::DrawPaintBallz passes over a paint ball of a negative
     size (VA 0x48b894): an adoptable baby holds seventeen, the spots that BabySprite::SetChickenPoxLevel switches on
-    by the level of its chicken pox (VA 0x597c16), which the pages do not show. The pages also leave out the paint
-    balls that neither side draws: with an outline mode, or wider than their ball."""
+    by the level of its chicken pox (VA 0x597c16), which baby_spots reads and the page shows by the level. The pages
+    also leave out the paint balls that neither side draws: with an outline mode, or wider than their ball."""
     paints = paint_list(sections.get("paint ballz", []), count, "Baby")
     if not all(0 <= paint["fill"] < len(colors) for paint in paints):
         raise AssetError("Baby paint ball color exceeds the room palette")
     return [paint for paint in paints if paint["outline"] == -1 and 0 <= paint["diameterPercent"] <= 100]
+
+
+def baby_spots(sections: dict, count: int, colors: list[str]) -> list[dict | None]:
+    """The spots of the chicken pox on a baby of `count` balls (babyz/illness.md#the-spots): the paint balls of a
+    negative size that BabySprite::SetChickenPoxLevel finds, in the order of [Paint Ballz] up to the first one of size
+    0, which ends its search (VA 0x597dd4-0x597e4f), and seventeen at most, as it keeps seventeen sizes
+    (0x597e51-0x597fab). Each is the paint ball as baby_paints reads it, at the size it shows at, with `at`, the
+    number of the paint balls baby_paints answers that come before it, or None for one that neither side draws."""
+    paints = paint_list(sections.get("paint ballz", []), count, "Baby")
+    if not all(0 <= paint["fill"] < len(colors) for paint in paints):
+        raise AssetError("Baby paint ball color exceeds the room palette")
+    spots, at = [], 0
+    for paint in paints:
+        size = paint["diameterPercent"]
+        if size == 0:
+            break
+        drawn = paint["outline"] == -1 and abs(size) <= 100
+        if size < 0:
+            spots.append({**paint, "diameterPercent": -size, "at": at} if drawn else None)
+        elif drawn:
+            at += 1
+    return spots[:17]
 
 
 def baby_eyelashes(sections: dict, colors: list[str]) -> dict | None:

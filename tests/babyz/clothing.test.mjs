@@ -263,10 +263,10 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
     assert.equal(shown.attributes["data-hit-balls"], liveFrameAttributes(dressed, number, {})["data-hit-balls"]);
   };
   check("entry-reference-0", 10, []);
-  assert.deepEqual(ask({}), {state: {worn: [], diaper: "White Diaper", socks: ""}, balls: [], diapered: false,
-                             suited: false});
+  assert.deepEqual(ask({}), {state: {worn: [], diaper: "White Diaper", socks: ""}, kinds: [], balls: [],
+                             diapered: false, suited: false});
   const put = ask({put: "Shirt"});
-  assert.deepEqual([put.done, put.kind, put.state.worn, put.balls], [true, 6, ["Shirt"], [1]]);
+  assert.deepEqual([put.done, put.kind, put.state.worn, put.kinds, put.balls], [true, 6, ["Shirt"], [6], [1]]);
   check("entry-reference-0", 10, ["Shirt"]);
   assert.equal(ask({put: "Shirt"}).done, false);
   // Another frame shows the garment too, in the size it adds to the frame's own.

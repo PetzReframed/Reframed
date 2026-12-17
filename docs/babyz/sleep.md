@@ -94,7 +94,7 @@ A press on a baby in its crib or asleep on the floor starts state 24, `BabyState
 
 **The held sleep level.** The entry sets the level at `0x4730` to 100 for a baby lifted asleep from state 43 or 26, which sleeps on in the hand, and to 0 for any other, and the shake count at `0x7628` to 0 (`0x53a328–0x53a388`, `0x53a3f8`).
 
-**Each update** the shake count runs down to 0 (`0x53a711–0x53a7cc`). At 0, for a baby that does not cry (its crying stage at `0x5490` is −1) and whose brain value 3 is below 20 (`GetBabyBiorhythm2(3)`), the test runs at once below level 50 and at a 10 percent chance otherwise. A hand that moved more than 100 pixels since the last update, the length rounded, then wakes a baby at level 100, asks for vocalization 18 or 19, and starts the count at 35 (`0x53a894–0x53a960`).
+**Each update** the shake count runs down to 0 (`0x53a711–0x53a7cc`). At 0, for a baby that does not cry (its crying stage at `0x5490` is −1) and whose brain value 3, the sickness ([the sickness](illness.md#the-sickness)), is below 20 (`GetBabyBiorhythm2(3)`), the test runs at once below level 50 and at a 10 percent chance otherwise. A hand that moved more than 100 pixels since the last update, the length rounded, then wakes a baby at level 100, asks for vocalization 18 or 19, and starts the count at 35 (`0x53a894–0x53a960`).
 
 **At a completed action** the state pushes the next held action (`0x53b840–0x53b951`):
 
@@ -161,7 +161,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - The vocalizations that the states ask for (cue 9, the shake's and the held baby's, the cry of action 630), `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. The frames, the scripts' own sound slots and, where the pose view holds the baby's voice, the voice of `HandleVocalization` play: in the crib and in sleep on the floor an awake baby is free to talk and one asleep is not, and the hand keeps the freedom of its held sleep level for the landing ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
 - The sleep goal's own search, `BabyGoalSleep::Filter` (VA `0x54cdad`): the page adds goal 32 only where `BabyStateDropped` adds it.
-- The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration.
+- The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration and the rules of [the illness](illness.md#loading).
 - Outside action 628 the page's baby cries only after a heard no on the floor, about a dirty diaper or when the bottle leaves it hungry ([crying on the pages](autonomous-play.md#crying-on-the-pages)), and the shake test and the rise read that cry's stage. Its last cry counts only from the crib's entry, where the original keeps `0x51b0` from any state.
 - The page counts the shell's updates, which the test by 14, the time of a cry and the cursor's looks read, from the drop into the crib, where the original counts them from the start of the game.
 - State 14's first update moves the baby by the hand's last movement, which the page does not do.

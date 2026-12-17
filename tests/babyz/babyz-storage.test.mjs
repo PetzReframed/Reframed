@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
-import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzRoomStateKey, decodeBabySave,
-  encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {bindBabyzStorage, restedIllness} from "../../web/babyz/storage-page.mjs";
+import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzIllnessKey, babyzRoomStateKey,
+  decodeBabySave, encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage}
+  from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
@@ -37,6 +38,15 @@ test("a care-field copy changes only those fields and both checksums", () => {
   assert.deepEqual(readCareFields(again).brains.slice(0, 3), [98, 0, 53]);
   assert.deepEqual(editCareFields(save, {}), save);
   assert.equal(readCareFields(save).fullness, 47);
+});
+
+// The illness's values (babyz/illness.md): the sickness, the medicine, the illness and the chicken pox's level.
+test("a care-field copy writes brain values 3 to 6 by the illness's names and keeps them from 0 to 100", () => {
+  const copy = editCareFields(authoredBaby(), {sickness: 40, medicine: 25, illness: 30, chickenPox: 51});
+  assert.deepEqual(readCareFields(copy).brains, [99, 47, 50, 40, 25, 30, 51, 7, 12]);
+  for (const changes of [{sickness: 101}, {medicine: -1}, {illness: 0.5}, {chickenPox: "50"}, {neglect: 1}]) {
+    assert.throws(() => editCareFields(copy, changes), Error, JSON.stringify(changes));
+  }
 });
 
 test("a care-field copy refuses values the game does not keep and saves it cannot read", () => {
@@ -113,7 +123,8 @@ function roomPage(room, save, id) {
     feed: detail => listeners["babyz-care-fields"]({detail}),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
     diaper: status => listeners["babyz-diaper"]({detail: {status}}),
-    clothes: detail => listeners["babyz-clothes"]({detail})};
+    clothes: detail => listeners["babyz-clothes"]({detail}),
+    illness: detail => listeners["babyz-illness"]({detail})};
 }
 
 function bound(page, storage, options = {}) {
@@ -146,7 +157,10 @@ test("a load restores energy strictly after three hours from the last care or ro
   assert.deepEqual(keptFields(), before);
   time++;
   assert.equal(open("Nursery").nodes["baby-energy"].dataset.energy, "100");
-  assert.deepEqual(keptFields(), {...before, energy: 100, brains: [100, ...before.brains.slice(1)], savedTime: time});
+  // The same load wears the medicine off, makes the authored baby well, as it has not caught the illness, with
+  // fullness 50, and takes the chicken pox's level 6 to 50 (restedIllness), all without a draw.
+  assert.deepEqual(keptFields(), {...before, energy: 100, fullness: 50, brains: [100, 50, 50, 3, 0, 0, 50, 7, 12],
+    savedTime: time});
 });
 
 // The Kitchen's care line (meals.mjs) starts from the kept baby, so that a meal after a reload adds to the last one.
@@ -167,11 +181,13 @@ test("a room without visible care lines reads both saved values and downloads th
   const storage = memoryStorage(), downloads = [];
   const open = () => bound(roomPage("Playroom", save, id), storage, {download: file => downloads.push(file)});
   const page = open();
-  assert.deepEqual(page.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "47", energy: "99", brain3: "3"});
+  assert.deepEqual(page.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "47", energy: "99", brain3: "3",
+    brain4: "4", brain5: "5", brain6: "6"});
   page.feed({energy: 98, fullness: 46});
   page.feed({fullness: 50, fatness: 51, lastMealTime: 1_000_000_000});
   const reload = open();
-  assert.deepEqual(reload.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "50", energy: "98", brain3: "3"});
+  assert.deepEqual(reload.nodes["babyz-storage"].dataset, {room: "Playroom", fullness: "50", energy: "98", brain3: "3",
+    brain4: "4", brain5: "5", brain6: "6"});
   const before = [...storage.values];
   assert.equal(reload.nodes["babyz-download-baby"].disabled, false);
   reload.nodes["babyz-download-baby"].click();
@@ -241,6 +257,95 @@ test("the baby's clothes are kept and start the next load's", async () => {
   assert.equal(babyzRoomStateKey(babyzClothesKey(id)), true);
   storage.setItem(babyzClothesKey(id), "{");
   assert.deepEqual(open().nodes["baby-live"].dataset, {});
+});
+
+// The illness (entry-playback.mjs, babyz/illness.md#on-the-pages) is kept beside the save, and the next load puts it
+// on the line of the brain values.
+test("the baby's illness is kept and starts the next load's", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage(), spots = "01000000000000100";
+  const open = (own = save) => {
+    const page = roomPage("Nursery", own, id);
+    page.nodes["baby-energy"] = {dataset: {}};
+    return bound(page, storage);
+  };
+  const first = open();
+  assert.deepEqual(first.nodes["baby-energy"].dataset, {energy: "99", brain3: "3", brain4: "4", brain5: "5",
+    brain6: "6"});
+  first.illness({sick: true, spots});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: true, spots});
+  assert.deepEqual(open().nodes["baby-energy"].dataset, {energy: "99", brain3: "3", brain4: "4", brain5: "5",
+    brain6: "6", sick: "1", spots});
+  // A baby whose spots are not set up yet keeps none. A record the page would not send, and the event of a page
+  // without a baby of its own, change nothing.
+  first.illness({sick: false, spots: null});
+  assert.deepEqual(open().nodes["baby-energy"].dataset, {energy: "99", brain3: "3", brain4: "4", brain5: "5",
+    brain6: "6", sick: "0"});
+  for (const detail of [{sick: 1, spots: null}, {sick: true, spots: "0101"}, {sick: true}, null]) first.illness(detail);
+  open(null).illness({sick: true, spots});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: false, spots: null});
+  assert.equal(babyzRoomStateKey(babyzIllnessKey(id)), true);
+  storage.setItem(babyzIllnessKey(id), "{");
+  assert.equal(open().nodes["baby-energy"].dataset.sick, undefined);
+});
+
+// rand() words for restedIllness: 0 passes every percentChance and 396, whose (396 >> 2) % 100 is 99, fails all.
+const draws = words => () => {
+  assert.ok(words.length, "a draw more than the test gives");
+  return words.shift();
+};
+
+test("a load after three hours away makes a hungry or dirty baby ill at 25 percent and any well baby at 1", () => {
+  const well = {fullness: 47, brains: [99, 47, 50, 3, 4, 0, 0, 7, 12]}, healthy = {sick: false, spots: null};
+  const hungry = {...well, fullness: 9};
+  // The hunger's draw passes and the draw at 1 percent does not: the baby has caught the illness.
+  let words = [0, 396];
+  assert.deepEqual(restedIllness(hungry, healthy, false, draws(words)),
+    {changes: {medicine: 0, illness: 1}, illness: {sick: true, spots: null}});
+  assert.deepEqual(words, []);
+  // A dirty diaper draws when the hunger's draw fails, and a fed baby with a clean diaper draws at 1 percent alone.
+  words = [396, 0, 396];
+  assert.equal(restedIllness(hungry, healthy, true, draws(words)).changes.illness, 1);
+  assert.deepEqual(words, []);
+  words = [0];
+  assert.equal(restedIllness(well, healthy, false, draws(words)).illness.sick, true);
+  words = [396];
+  assert.deepEqual(restedIllness(well, healthy, false, draws(words)), {changes: {medicine: 0}, illness: healthy});
+  assert.deepEqual(words, []);
+});
+
+test("a load after three hours away ends the illness, mostly, and moves the chicken pox on", () => {
+  const ill = level => ({fullness: 20, brains: [99, 20, 50, 60, 25, level, 0, 7, 12]});
+  // An ill baby that has not caught the illness is well again, and one that has gets over it at 95 percent. Either
+  // gets fullness 50.
+  assert.deepEqual(restedIllness(ill(60), {sick: false, spots: null}, false, draws([])).changes,
+    {medicine: 0, illness: 0, fullness: 50});
+  assert.deepEqual(restedIllness(ill(60), {sick: true, spots: null}, false, draws([0])),
+    {changes: {medicine: 0, fullness: 50}, illness: {sick: false, spots: null}});
+  assert.equal(restedIllness(ill(60), {sick: true, spots: null}, false, draws([396])).illness.sick, true);
+  // The chicken pox starts at 1 percent on a baby whose spots are set up, goes up to 50, past 50 at 95 percent and on
+  // to 100 at 75 percent, else by 25. The baby here is ill without having caught it, which draws nothing.
+  const pox = (level, words, spots = "0".repeat(17)) =>
+    restedIllness({fullness: 50, brains: [99, 50, 50, 0, 0, 1, level, 7, 12]}, {sick: false, spots}, false,
+                  draws(words)).changes.chickenPox;
+  assert.deepEqual([pox(0, [], null), pox(0, [0]), pox(0, [396]), pox(1, []), pox(49, []), pox(50, [0]),
+                    pox(50, [396]), pox(51, [0]), pox(51, [396]), pox(90, [396]), pox(100, [396])],
+                   [undefined, 1, undefined, 50, 50, 51, undefined, 100, 76, 100, 100]);
+});
+
+test("the page keeps what a load after three hours away does to the illness", async () => {
+  const save = authoredBaby({brains: [99, 47, 50, 3, 4, 0, 0, 7, 12], saved: 1_000_000_000 - 180 * 60 - 1});
+  const id = await sha256(save), storage = memoryStorage([[babyzDiaperKey(id), "1"]]);
+  // The dirty diaper's draw passes and the draw at 1 percent fails: the baby has caught the illness.
+  const words = [0, 396];
+  const page = roomPage("Nursery", save, id);
+  page.nodes["baby-energy"] = {dataset: {}};
+  bound(page, storage, {random: draws(words)});
+  assert.deepEqual(words, []);
+  assert.deepEqual(readCareFields(readKeptBaby(storage, id).save).brains, [100, 47, 50, 3, 0, 1, 0, 7, 12]);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzIllnessKey(id))), {sick: true, spots: null});
+  assert.deepEqual({...page.nodes["baby-energy"].dataset}, {energy: "100", brain3: "3", brain4: "0", brain5: "1",
+    brain6: "0", sick: "1"});
 });
 
 test("the first visit keeps the prepared baby, a reload and the other room use the kept one", async () => {

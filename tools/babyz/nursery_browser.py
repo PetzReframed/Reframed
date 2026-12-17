@@ -422,8 +422,8 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The Blue Brush's UsedA group plays while the hand brushes the top of the baby's head with it
             # (babyz/toys.md#the-blue-brush).
             "Blue Brush": ("blue-brush", "BRUS_D1", None, ("RestingA", "GrabbedA", "DroppedA", "UsedA")),
-            # The hand shows the Thermometer's Off group. Its On groups show a reading of the baby's health, which
-            # the pages do not have (babyz/toys.md#the-thermometer).
+            # The hand shows the Thermometer's Off group. Its On groups show a reading of the baby's illness, which
+            # the pages do not play (babyz/toys.md#the-thermometer).
             "Thermometer": ("thermometer", "THERMOMETER_X1", None, ("RestingA", "Off", "DroppedA")),
             # The Medicine Bottle shows its CapOn groups while it holds its dropper, which the pages do not take out
             # (babyz/toys.md#the-medicine-bottle).

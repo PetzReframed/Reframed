@@ -430,6 +430,33 @@ test("a frame shown at a turn is drawn there at once, with its data, and answers
                    liveFrameAttributes(baby, 11, {"data-landing-ball": 1})["data-hit-balls"]);
 });
 
+// The spots of the chicken pox (babyz/illness.md#the-spots), which tools/babyz/baby_model.py keeps in the form with the
+// place among the paint balls where each is drawn, or null for one that is not drawn.
+test("the spots the last babyz-illness event names are drawn among the paint balls where the form places them", () => {
+  const paint = (ball, size, fill) => ({ball, size, direction: [0, 0, -1], project: false, fill, fuzz: 0,
+                                        texture: null});
+  const baby = form({groups: [["crawl-0", 10, {}]], paintBalls: [paint(0, 30, 120), paint(1, 30, 130)],
+                     spots: [{...paint(1, 40, 200), at: 1}, null, {...paint(0, 50, 210), at: 2}]});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  const markup = picture => pictureMarkup(picture, {clipId: "live-eye-crawl-0"});
+  place.attributes.href = "#crawl-0";
+  listeners["babyz-baby-frame"]({detail: {place}});
+  const plain = drawBabyFrame(baby, 10);
+  assert.equal(elements["crawl-0"].innerHTML, markup(plain));
+  // Spots 0 and 2 show, each where its `at` puts it among the paint balls. Spot 1 is not drawn.
+  listeners["babyz-illness"]({detail: {sick: true, spots: "111" + "0".repeat(14)}});
+  const spotted = drawBabyFrame({...baby, paintBalls: [paint(0, 30, 120), paint(1, 40, 200), paint(1, 30, 130),
+                                                       paint(0, 50, 210)]}, 10, plain.depthOrder);
+  assert.notEqual(markup(spotted), markup(plain));
+  assert.equal(elements["crawl-0"].innerHTML, markup(spotted));
+  // The level falls and they are hidden again.
+  listeners["babyz-illness"]({detail: {sick: false, spots: "0".repeat(17)}});
+  assert.equal(elements["crawl-0"].innerHTML, markup(drawBabyFrame(baby, 10, spotted.depthOrder)));
+});
+
 test("a look turns the head with each frame shown, about the neck, and the frame's data with it", () => {
   // Ball 0 is the neck and ball 1 the head, 20 units above it and in front of it.
   const frames = {10: {frame: [[0, 0, 0, 0, 0, 0], [0, -20, -8, 0, 0, 0]]},

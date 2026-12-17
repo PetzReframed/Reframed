@@ -373,6 +373,19 @@ function publishLayers(doc, form) {
   parent.append(face);
 }
 
+// The baby's form with the spots of the chicken pox that `shown` names, a "1" for each of form.spots that shows, among
+// its paint balls where the original's list holds them: each spot's `at` counts the paint balls before it
+// (tools/babyz/baby_model.py, babyz/illness.md#the-spots).
+function spottedForm(form, shown) {
+  if (!form.spots || !shown.includes("1")) return form;
+  const paintBalls = form.paintBalls.slice();
+  for (let spot = form.spots.length - 1; spot >= 0; spot--) {
+    const {at, ...paint} = form.spots[spot] ?? {};
+    if (shown[spot] === "1" && at !== undefined) paintBalls.splice(at, 0, paint);
+  }
+  return {...form, paintBalls};
+}
+
 // Draws the page's dolls, makes the live frames' groups the pose view leaves out and follows the places that show the
 // baby, a room page's #room-entry-pose and the house page's rooms: when one is given a frame the page draws live, the
 // frame is drawn there on the depth order the baby's last drawing left, in whatever room that was, at the turn of the
@@ -401,10 +414,12 @@ function publishLayers(doc, form) {
 // and changes them: its detail can `put` a garment on by its name, `take` off the one on a ball, with `table` on the
 // changing table, put on a diaper the baby `need`s, take `all` off, as the tub does, or put the bubble `suit` on. The
 // event answers `done`, whether that changed the clothes, with the garment's `kind` and the name of the one `taken`,
-// the garments `removed`, each with its `name` and `kind`, and always `state`, the `balls` the clothes restyle or bring
-// and whether the baby is `diapered` and `suited`. A baby the page does not draw live answers nothing. The baby starts
-// in the clothes the storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after
-// each change.
+// the garments `removed`, each with its `name` and `kind`, and always `state`, the `kinds` of the garments worn, the
+// `balls` the clothes restyle or bring and whether the baby is `diapered` and `suited`. A baby the page does not draw
+// live answers nothing. The baby starts in the clothes the storage put on #baby-live (storage-page.mjs), and a
+// babyz-clothes event tells it the state after each change.
+// A live form whose appearance holds the spots of the chicken pox draws those that the last babyz-illness event, detail
+// {sick, spots}, names (spottedForm, babyz/illness.md#the-spots).
 // babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
 // the movable toys that the page draws them.
 export function bindLiveModels(doc, clock = globalThis) {
@@ -442,7 +457,8 @@ export function bindLiveModels(doc, clock = globalThis) {
     // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
     wardrobe.need();
   }
-  let dressed = form && dressedForm(form, wardrobe?.state().worn), dressing = 0;
+  let spots = "";
+  let dressed = form && dressedForm(spottedForm(form, spots), wardrobe?.state().worn), dressing = 0;
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
@@ -581,8 +597,9 @@ export function bindLiveModels(doc, clock = globalThis) {
       if (suit) detail.done = wardrobe.suit();
       Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered(),
                              suited: wardrobe.suited()});
+      detail.kinds = detail.state.worn.map(name => form.clothing.garments[name].kind);
       if (String(detail.state.worn) === before) return;
-      dressed = dressedForm(form, detail.state.worn);
+      dressed = dressedForm(spottedForm(form, spots), detail.state.worn);
       dressing++;
       // XBallz::ClothesAddBallzChanged starts the depth order afresh with the new number of balls (VA 0x48480a).
       depthOrder = null;
@@ -593,6 +610,15 @@ export function bindLiveModels(doc, clock = globalThis) {
       detail.frame = toyFrame(doc, {...garmentModel(form, detail.garment), roll: detail.roll});
     });
     doc.dispatchEvent(new Event("babyz-garments-ready"));
+  }
+  if (form?.spots) {
+    doc.addEventListener("babyz-illness", ({detail}) => {
+      if ((detail.spots ?? "") === spots) return;
+      spots = detail.spots ?? "";
+      dressed = dressedForm(spottedForm(form, spots), wardrobe?.state().worn);
+      dressing++;
+      for (const place of Array.from(shown.keys())) show(place);
+    });
   }
   gaze?.addEventListener("change", () => {
     for (const frame of shown.values()) {

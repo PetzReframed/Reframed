@@ -786,7 +786,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // strokes the top of a baby's head in the hand (babyz/toys.md#the-blue-brush).
   const brush = kind === "blue-brush";
   // The Thermometer's own grab shows its Off group, and its release and rest DroppedA and RestingA. Its update reads
-  // the baby's health over the baby's head, which the pages do not have (babyz/toys.md#the-thermometer).
+  // the illness of a baby under it, which the pages do not play yet (babyz/toys.md#the-thermometer).
   const thermometer = kind === "thermometer";
   // The Medicine Bottle's own grab, release and rest show its CapOn groups while it holds its dropper. A press on
   // its upper part takes the dropper out, which the pages do not carry (babyz/toys.md#the-medicine-bottle).

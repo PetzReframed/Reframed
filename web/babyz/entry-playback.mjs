@@ -302,6 +302,38 @@ export function ageCribList(list, ticks, now, rand15) {
   if (minutes > rand2(low, high, rand15)) Object.assign(list, {status: chance(crying) ? 3 : other, next: ticks + 50});
 }
 
+// Brain values 3 to 6 by the names that the page's babyz-care-fields events give them (web/babyz/care-fields.mjs).
+const ILLNESS_BRAINS = {sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
+
+export function chickenPoxSpots(level, spots, kinds, rand15) {
+  // BabySprite::SetChickenPoxLevel (slot +0xa1c, VA 0x597c16) for a chicken pox `level` (babyz/illness.md#the-spots).
+  // `spots` holds a "1" for each of the baby's seventeen spots that shows and a "0" for each that does not, or is null
+  // before they are set up, and `kinds` holds the kinds of the garments the baby wears. Returns the spots, or null
+  // where the routine returns before it keeps the level. The set-up runs while fewer than 17 sizes are kept and starts
+  // with every spot hidden (0x597cee-0x597fab). It returns without one over a garment of any kind from 2 to 20
+  // (Clothing::IsBeingWorn, VA 0x440afb, 0x597d4c-0x597dcd), and until the baby's second load, while the load count
+  // at PetzInfo + 0x9547c is below 2 (0x597d13), which the page does not count.
+  if (!spots) {
+    if (kinds.some(kind => kind >= 2 && kind <= 20)) return null;
+    spots = "0".repeat(17);
+  }
+  // A jumper, kind 3, keeps the spots as they are (0x597fb0-0x598023).
+  if (kinds.includes(3)) return null;
+  // trunc(trunc(2 * 3 * near / 4) * 17 / 100) spots show, `near` being the level's distance from 0 or 100: none up
+  // to 3 and 12 at 50 (0x597c40-0x597c68, 0x59809d-0x5980ab).
+  const near = level > 50 ? 100 - level : level;
+  const target = Math.trunc(Math.trunc(6 * near / 4) * 17 / 100);
+  const flags = [...spots], shown = flags.filter(flag => flag === "1").length;
+  // PoxToggle (slot +0xa20, VA 0x598431) shows or hides one spot at a time, of those it can change in their order the
+  // one at (rand() >> 2) modulo their number (0x5980dc, 0x5981be).
+  const to = target > shown ? "1" : "0";
+  for (let left = Math.abs(target - shown); left > 0; left--) {
+    const free = flags.flatMap((flag, spot) => flag === to ? [] : [spot]);
+    flags[free[(rand15() >> 2) % free.length]] = to;
+  }
+  return flags.join("");
+}
+
 // The registered goals (RegisterDefaultGoals, Babyz.exe 0x5a516a) whose filters read only what the page
 // has, in registry order: BabyGoalBabble (0), BabyGoalIdle (14) and BabyGoalLookAroundAtToys (17).
 // The other filters are left out of the sum (babyz/autonomous-play.md), but for BabyGoalCry (5) and BabyGoalPoop (24)
@@ -2373,6 +2405,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const brain3 = () => Number(rest?.brain3 ?? 0);
   // GetTiredLevel (slot +0x9d8, VA 0x59872f): the larger of four times what the energy lacks to 25 and brain value 3.
   const tiredLevel = () => Math.max(4 * Math.max(0, 25 - energy()), brain3());
+  // Brain values 4 to 6 go with brain value 3 (babyz/illness.md#on-the-pages).
+  const brain = number => Number(rest?.["brain" + number] ?? 0);
   function setCare(changes) {
     if (changes.energy !== undefined && rest) {
       rest.energy = String(changes.energy);
@@ -2382,10 +2416,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       food.fullness = String(changes.fullness);
       if (careLine) careLine.textContent = `Fullness: ${changes.fullness}`;
     }
+    for (const [name, number] of Object.entries(ILLNESS_BRAINS)) {
+      if (changes[name] !== undefined && rest) rest["brain" + number] = String(changes[name]);
+    }
     onFeeding?.("care-fields", changes);
   }
   function driftCare() {
-    // XBrain::Update (VA 0x49339d-0x49340b). Both type 2 brains start with deadline 0, centre 0 and rate 30.
+    // XBrain::Update (VA 0x49339d-0x49340b). The type 2 brains, energy, fullness and the medicine, start with deadline
+    // 0, centre 0 and rate 30 (LoadBabyBiorhythms, 0x58bfab-0x58c0f6, 0x58c1fc-0x58c29d).
     // Check the monotonic clock on the baby's updates. A late update still takes just one step.
     const units = Math.floor((clock.performance?.now() ?? 0) / 17);
     if (units <= baby.careDeadline) return;
@@ -2393,7 +2431,60 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const changes = {};
     if (rest && energy() > 0) changes.energy = energy() - 1;
     if (food && fullness() > 0) changes.fullness = fullness() - 1;
+    if (rest && brain(4) > 0) changes.medicine = brain(4) - 1;
     if (Object.keys(changes).length) setCare(changes);
+  }
+  // The illness and the chicken pox (babyz/illness.md#on-the-pages). Beside brain values 3 to 6, the sickness, the
+  // medicine, the illness and the chicken pox's level, the baby keeps whether it has caught the illness, the byte at
+  // PetzInfo + 0x95480, and which of its spots show (chickenPoxSpots), the sizes at PetzInfo + 0x95464. The storage
+  // keeps both and puts them on the line of the values (storage-page.mjs), and babyz-illness, detail {sick, spots},
+  // tells it and the live drawing of each change (live-models.mjs).
+  function loadIllness() {
+    // The page takes them up as it binds the baby. InitBabySprite then applies the level (0x585d21-0x585d6f), which
+    // the page does for a baby with a level or a spot that shows. For any other baby the call can only set the spots
+    // up, which the next pass of the biorhythms' block does (handleSickness).
+    if (baby.illness) return;
+    baby.illness = {sick: rest?.sick === "1", spots: /^[01]{17}$/.test(rest?.spots ?? "") ? rest.spots : null};
+    if (brain(6) === 0 && !baby.illness.spots?.includes("1")) return;
+    poxLevel(brain(6));
+    onFeeding?.("illness", {...baby.illness});
+  }
+  function poxLevel(level) {
+    // SetChickenPoxLevel over the garments the baby wears, which live-models.mjs answers. A page that does not draw
+    // the baby live knows only whether it wears its diaper. Answers whether the level is kept.
+    const worn = clothes();
+    const spots = chickenPoxSpots(level, baby.illness.spots, worn.kinds ?? (worn.diapered ? [1] : []), random);
+    if (spots === null) return false;
+    baby.illness.spots = spots;
+    return true;
+  }
+  function handleSickness() {
+    // HandleSickness (slot +0x9dc, VA 0x55ae2a), which the biorhythms' block calls first (0x55a5c0). The illness,
+    // value 5, counts up by 1 to 100 while the baby has caught it and down by 1 to 0 once it has not
+    // (0x55aeb3-0x55af1c). In the original it also starts when baby field 0x46f8, 0x46f0 or 0x46f4 is above 25,200
+    // (0x55ae63-0x55aeac), which none of them ever is (babyz/bugs/original/the-baby-never-falls-ill-while-it-plays.md),
+    // and the page leaves that test out.
+    const before = JSON.stringify(baby.illness), changes = {};
+    let ill = brain(5);
+    if (ill > 0) {
+      ill += baby.illness.sick && ill < 100 ? 1 : -1;
+      changes.illness = ill;
+    }
+    // The chicken pox's level goes up by 1 unless it is 0, 50 or 100 (0x55af4f-0x55af67), and the spots follow it
+    // (0x55af76).
+    let pox = brain(6);
+    if (pox !== 0 && pox !== 50 && pox !== 100) pox++;
+    if (poxLevel(pox) && pox !== brain(6)) changes.chickenPox = pox;
+    // The sickness, value 3, is the larger of the illness and twice the level's distance from 0 or 100, less half the
+    // medicine, value 4, and at least 0 (0x55af7c-0x55b074). The energy then stays at most 100 less the tired level,
+    // which is at least the sickness (GetTiredLevel, 0x55b09e-0x55b0f2).
+    let unwell = Math.max(Math.abs(ill), 2 * (pox > 50 ? 100 - pox : pox));
+    if (brain(4) > 0) unwell = Math.max(0, unwell - Math.trunc(brain(4) / 2));
+    if (unwell !== brain3()) changes.sickness = unwell;
+    const tired = Math.max(4 * Math.max(0, 25 - energy()), unwell);
+    if (energy() > 100 - tired) changes.energy = 100 - tired;
+    if (Object.keys(changes).length) setCare(changes);
+    if (JSON.stringify(baby.illness) !== before) onFeeding?.("illness", {...baby.illness});
   }
   // The spoon (babyz/feeding.md#spoon-and-hand-feeding). Its element keeps its balls and draw rectangle relative to
   // its translation, and data-food while it carries a portion.
@@ -5221,6 +5312,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     diaper.block = 140;
+    handleSickness();
     // The page runs the block's diaper and search on the floor, where it plays cries and plans' scripts. The block's
     // hunger, wants, other babies, the shortening of the countdown and its other draws are left out.
     if (seat.state === "floor") diaperAndSearch(diaper);
@@ -5963,6 +6055,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     look("fresh");
     Object.assign(baby.attention, {to: null, before: null});
   }
+  loadIllness();
   const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, restart, update: faceUpdate,
                    hear: hearWord, blink: blinked};
   return binding;

@@ -19,8 +19,8 @@ from tests.babyz.test_face_layers import moves, write_layer_frames
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
 from tests.babyz.test_nursery_props import bitmap
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_paints, baby_sections, baby_textures,
-                                         shown_texture)
+from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_paints, baby_sections, baby_spots,
+                                         baby_textures, shown_texture)
 from tools.babyz.baby_model import layer_frames
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -294,6 +294,25 @@ class SavedSectionTests(unittest.TestCase):
                           for paint in baby_paints(sections, count + 4, COLORS)],
                          [(1, 40, 80, 1, True), (1, 30, 90, -1, False), (0, 35, 100, -1, True), (13, 50, 70, 0, True),
                           (1, 20, 120, -1, False), (10, 60, 75, 0, True)])
+        # The one of a negative size is a spot of the chicken pox, at its size, which the page draws after the three
+        # paint balls drawn before it while the level shows it (babyz/illness.md#the-spots).
+        self.assertEqual([(spot["ball"], spot["diameterPercent"], spot["fill"], spot["texture"], spot["at"])
+                          for spot in baby_spots(sections, count + 4, COLORS)], [(1, 20, 110, -1, 3)])
+
+    def test_the_spots_are_the_paint_balls_of_a_negative_size_up_to_one_of_size_0_and_seventeen_at_most(self):
+        # SetChickenPoxLevel's search ends at a paint ball of size 0. A spot that neither side draws, with an outline
+        # mode or wider than its ball, keeps its place as None, and a paint ball that is not drawn counts for no `at`.
+        rows = ["1, 40, 0, 0, -1, 80, -1, 0, -1, 0, -1", "1, -20, 0, 0, -1, 110, -1, 0, 1, 0, -1",
+                "1, 150, 0, 0, -1, 90, -1, 0, -1, 0, -1", "0, -30, 0, 0, -1, 120, -1, 0, -1, 0, -1",
+                "0, -130, 0, 0, -1, 120, -1, 0, -1, 0, -1", "0, 0, 0, 0, -1, 120, -1, 0, -1, 0, -1",
+                "0, -30, 0, 0, -1, 120, -1, 0, -1, 0, -1"]
+        spots = baby_spots({"paint ballz": rows}, len(BALLS), COLORS)
+        self.assertEqual([spot and (spot["ball"], spot["diameterPercent"], spot["at"]) for spot in spots],
+                         [None, (0, 30, 1), None])
+        # The routine keeps seventeen sizes, so an eighteenth spot is left out. The stock appearance holds none.
+        many = baby_spots({"paint ballz": ["1, -10, 0, 0, -1, 80, -1, 0, -1, 0, -1"] * 18}, len(BALLS), COLORS)
+        self.assertEqual((len(many), many[-1]["at"]), (17, 0))
+        self.assertEqual(baby_spots(self.stock, len(BALLS), COLORS), [])
 
 
 class SavedLayerTests(unittest.TestCase):
@@ -360,6 +379,9 @@ class SavedBabyPageTests(unittest.TestCase):
         self.assertEqual(rests[1], rests[0])
         plain, lashed = forms
         self.assertNotIn("eyelashes", plain)
+        # The spot of the chicken pox goes with the paint balls' fields and its place among them.
+        self.assertEqual([(spot["ball"], spot["size"], spot["fill"], spot["fuzz"], spot["texture"], spot["project"],
+                           spot["at"]) for spot in plain["spots"]], [(1, 20, 110, 0, None, True, 3)])
         self.assertEqual(lashed.pop("eyelashes"), LASHED)
         self.assertEqual(lashed, plain)
 

@@ -272,6 +272,20 @@ test("energy and fullness drift together only after the deadline, once even afte
   assert.equal(changes().length, 4);
 });
 
+// The medicine, brain value 4, is a type 2 brain with the same centre, rate and first deadline (babyz/illness.md).
+test("the medicine wears off by 1 at the deadlines of energy and fullness, and the storage keeps it", () => {
+  const baby = kitchenBaby({words: [0], fullness: 3, stored: {energy: "2", brain4: "1"}});
+  const changes = () => baby.events.filter(([type]) => type === "care-fields").map(([, detail]) => detail);
+  baby.carry(150, 60);
+  baby.tick(16);
+  assert.deepEqual(changes(), []);
+  baby.tick(17);
+  assert.deepEqual(changes(), [{energy: 1, fullness: 2, medicine: 0}]);
+  assert.equal(baby.nodes["babyz-storage"].dataset.brain4, "0");
+  baby.tick(1802 * 17);
+  assert.deepEqual(changes().at(-1), {energy: 0, fullness: 1});
+});
+
 test("the baby's deadline follows it to another place in the house", () => {
   const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   const stored = {energy: "36", fullness: "50"};

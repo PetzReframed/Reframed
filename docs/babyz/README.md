@@ -10,6 +10,7 @@ The Babyz tools prepare the Nursery, the Kitchen and the house's other five room
 - [Travel between the Babyz rooms](travel.md) covers the button bar and the house, what leaving and arriving do to the baby and the rooms, the start room, and the house page that puts the seven rooms together.
 - [Feeding: high chairs, bottles, spoons and care fields](feeding.md) traces how the baby is seated and fed, what a meal changes and where the care fields are saved.
 - [Sleep and the Nursery's crib](sleep.md) traces how the baby is put to bed, falls asleep and wakes, what sleep changes in its energy, how the hand holds a sleeping baby, how it sleeps on the floor and how a baby in its crib stays behind when the player leaves.
+- [Illness and the chicken pox](illness.md) traces how the baby falls ill and once in its life catches the chicken pox, how its spots come out and fade, what a sick baby does differently and what the medicine does, and how the prepared pages play it.
 - [Toys: the hand, the offer and the baby's play](toys.md) traces how the hand carries the Nursery's and the Playroom's toys, what the baby does when the hand holds a toy out to it, what the game saves of a toy, which toys the prepared pages carry, and what each toy of the closets is and whether the pages can carry it.
 - [The dolls' models](doll-models.md) traces where the original keeps the dolls' ball-and-line models, how it loads and draws them, how they compare with the baby's and Petz 5's models, and how the port draws a resting doll live with the ball rasterizers it shares with Petz 5.
 - [The baby drawn live](live-drawing.md) covers the frames of a fresh Nursery baby converted for the browser, how the shared ball rasterizers draw its faces and irises, the original's rules for the order of the balls and for the added balls, the layers that move its mouth and brows and show its chews and its voice, its eyelids and its blink, what a saved baby's own appearance adds, a crying baby's tears, how the pages draw every frame live, and what the drawing leaves out.
@@ -48,6 +49,18 @@ The playable Nursery and the house page put the baby to bed in the Nursery's cri
 - On the house page, `python -m tools.babyz.house_browser local/house.html`, a baby left in its crib stays in the Nursery when the player goes to another room, and its status can change while the player is away.
 
 The rules behind it, and what the pages leave out, are described in [Sleep and the Nursery's crib](sleep.md#the-prepared-pages).
+
+## When the baby falls ill
+
+A baby that the browser keeps, on a page prepared with `--saved-baby`, can fall ill and can catch the chicken pox once in its life, as in the original game:
+
+- It can fall ill when you come back after more than three hours away. A hungry baby, or one with a dirty diaper, falls ill about one time in four, and any other baby one time in a hundred.
+- While it is ill it gets iller as it plays. After another absence of more than three hours it usually starts to get better, and it is well again after a while of play.
+- The chicken pox can start when you come back after more than three hours away, one time in a hundred. Its spots come out over about three and a half minutes of play, stay until your next long absence and then fade. The spots show on babies adopted in the original game, whose looks hold them.
+- A sick baby is tired. Its eyelids droop, it yawns more and plays less, and its energy stays low, so it sleeps longer in its crib. A shake does not wake it when it sleeps in your hand.
+- The pages have no medicine yet, so the baby gets better on its own.
+
+The rules behind it, and what the pages leave out, are described in [Illness and the chicken pox](illness.md#on-the-pages).
 
 ## Prepare and open the Kitchen
 
@@ -186,6 +199,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [Quick presses on the fireplace switch queue the fire's frames without limit](bugs/original/quick-presses-on-the-fireplace-switch-queue-the-fires-frames-without-limit.md) | Every press adds the fire's lighting or going out after the frames it still has to show, so quick presses leave the fire lighting and going out after the last press, and nothing keeps the queue within its 256 entries. The pages keep the delay. |
 | [The goal for the distant dog's barks never runs](bugs/original/the-goal-for-the-distant-dogs-barks-never-runs.md) | The Back Yard registers a goal for the dog that barks far away, but its filter answers no event and its action does nothing, so the barks only turn a baby's head. |
 | [Confirming the General Options turns the area sounds off](bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md) | The dialog's OK saves the Play Area Sounds setting from a check box that Babyz's dialog does not have, so it always turns the setting off, and the Back Yard's outdoor recordings and the Kitchen's refrigerator hum stay silent from then on. |
+| [The baby never falls ill while it plays](bugs/original/the-baby-never-falls-ill-while-it-plays.md) | The illness starts in play only when one of three fields of the baby passes 25,200, and nothing sets them above 1, so a baby falls ill only as it loads. |
 
 ### Port
 

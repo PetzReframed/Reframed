@@ -3,8 +3,8 @@
 // the reach and the idle goal's groups (babyz/autonomous-play.md#metascripts).
 import assert from "node:assert/strict";
 import test from "node:test";
-import {aimFudger, bindBabyPicking, createBabyState, normalizeTurn, resolveRand, runMetascript, searchGoals,
-  setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
+import {aimFudger, bindBabyPicking, chickenPoxSpots, createBabyState, normalizeTurn, resolveRand, runMetascript,
+  searchGoals, setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
 import {lookList} from "./looks-fixture.mjs";
 
 const draws = words => () => {
@@ -1778,6 +1778,87 @@ test("a diaper dirty for more than 15 minutes starts a cry about it, which says 
   time = (1_000_000 + 60) * 1000;
   baby.update();
   assert.deepEqual(baby.stages(), [0, -1]);
+});
+
+// The chicken pox (babyz/illness.md#the-spots): which of the baby's seventeen spots show, a "1" for each.
+test("the chicken pox shows trunc(trunc(6 x the level's distance from 0 or 100 / 4) x 17 / 100) spots", () => {
+  const none = "0".repeat(17);
+  // The set-up starts with every spot hidden. Level 3 shows none, as trunc(18 / 4) x 17 is below 100.
+  assert.equal(chickenPoxSpots(3, null, [], draws([])), none);
+  // Level 4 shows 1: of the 17 hidden spots, word 8 takes the one at (8 >> 2) modulo 17, spot 2.
+  assert.equal(chickenPoxSpots(4, null, [], draws([8])), "00100000000000000");
+  // Level 10 shows 2. Each draw takes a spot among those still hidden, in their order: spot 1 of 17, then the spot at
+  // 1 of the other 16, spot 2.
+  assert.equal(chickenPoxSpots(10, null, [], draws([4, 4])), "01100000000000000");
+  // 50 shows 12, and a level past 50 shows as many as the level as far below 100: 12 at 51, 10 at 60 and none at 97.
+  const twelve = "11111111111100000";
+  assert.equal(chickenPoxSpots(50, twelve, [], draws([])), twelve);
+  assert.equal(chickenPoxSpots(51, twelve, [], draws([])), twelve);
+  // Going down, each draw takes a spot among those that show: the one at 4 of 12, spot 4, and the one at 0 of 11.
+  assert.equal(chickenPoxSpots(60, twelve, [], draws([16, 0])), "01110111111100000");
+  assert.equal(chickenPoxSpots(97, "01100000000000000", [], draws([4, 0])), none);
+});
+
+test("the chicken pox sets no spots up over a garment but the diaper, and a jumper keeps them as they are", () => {
+  // A garment of kinds 2 to 20, here a shirt (kind 6) or a garment of the bubble suit (18), stops the set-up, and the
+  // routine returns before it keeps the level. The diaper (kind 1) does not.
+  assert.equal(chickenPoxSpots(4, null, [6], draws([])), null);
+  assert.equal(chickenPoxSpots(4, null, [18], draws([])), null);
+  assert.equal(chickenPoxSpots(4, null, [1], draws([0])), "10000000000000000");
+  // Once set up, the spots follow the level under any garment but a jumper (kind 3).
+  assert.equal(chickenPoxSpots(4, "0".repeat(17), [6], draws([0])), "10000000000000000");
+  assert.equal(chickenPoxSpots(4, "0".repeat(17), [1, 3], draws([])), null);
+  assert.equal(chickenPoxSpots(4, null, [3], draws([])), null);
+});
+
+// The biorhythms' block (HandleSickness) on a page with the poop: the stored brain values and the illness kept.
+function sickBaby(stored) {
+  const state = poopState({status: 0, time: 0, countdown: 100_000, block: 0});
+  return idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0], stored});
+}
+
+test("the biorhythms' block makes an ill baby iller, moves its chicken pox on and caps its energy", () => {
+  const baby = sickBaby({energy: "70", brain3: "0", brain4: "10", brain5: "30", brain6: "23", sick: "1",
+                         spots: "11111000000000000"});
+  // The page takes the illness up as it binds the baby and applies level 23, which shows the five spots kept.
+  assert.deepEqual(baby.sent("illness"), [{sick: true, spots: "11111000000000000"}]);
+  baby.entered();
+  // The first update's block: the illness, which the baby has caught, counts up to 31, and the level to 24, which shows
+  // 6 spots: word 8 takes the hidden spot at 2 of 12, spot 7. The sickness is the larger of 31 and twice 24, less half
+  // the medicine, 43, and the energy drops to 100 less it. No hiccups (word 4).
+  baby.words.push(8, 4);
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.sent("care-fields"), [{illness: 31, chickenPox: 24, sickness: 43, energy: 57}]);
+  assert.deepEqual(baby.sent("illness").at(-1), {sick: true, spots: "11111001000000000"});
+  assert.deepEqual(baby.nodes["babyz-storage"].dataset, {energy: "57", brain3: "43", brain4: "10", brain5: "31",
+    brain6: "24", sick: "1", spots: "11111000000000000"});
+});
+
+test("the biorhythms' block sets a healthy baby's spots up without a draw and gives it no sickness", () => {
+  const baby = sickBaby({energy: "70", brain3: "3"});
+  // A baby without a level or a spot that shows sends nothing as it binds.
+  assert.deepEqual(baby.sent("illness"), []);
+  baby.entered();
+  baby.words.push(4);
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.sent("care-fields"), [{sickness: 0}]);
+  assert.deepEqual(baby.sent("illness"), [{sick: false, spots: "0".repeat(17)}]);
+  // An illness the baby has not caught counts down, and the level stays at 100, where it adds no sickness.
+  const ill = sickBaby({energy: "90", brain3: "0", brain5: "20", brain6: "100", spots: "0".repeat(17)});
+  ill.entered();
+  ill.words.push(4);
+  ill.update();
+  assert.deepEqual(ill.words, []);
+  assert.deepEqual(ill.sent("care-fields"), [{illness: 19, sickness: 19, energy: 81}]);
+  // The level stays at 50 too, where twice its distance from 0 makes the sickness 100, which leaves no energy.
+  const peak = sickBaby({energy: "90", brain3: "0", brain6: "50", spots: "11111111111100000"});
+  peak.entered();
+  peak.words.push(4);
+  peak.update();
+  assert.deepEqual(peak.words, []);
+  assert.deepEqual(peak.sent("care-fields"), [{sickness: 100, energy: 0}]);
 });
 
 test("drama variable 1's urgency counts its occurrences in the last period, and its list loses the second oldest", () => {

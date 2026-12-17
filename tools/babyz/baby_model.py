@@ -8,7 +8,8 @@ entry_pose_view), from the sections tools/babyz/baby_appearance.py reads for the
 textures, the paint balls and, of the added balls, those of group 0 that are untextured or show their texture and the
 tears, which the page shows while the baby's tears are up. The page places the added balls itself, from the base ball
 and the offset that the form names for each, and draws the eyelids over the frame (web/babyz/eyes.mjs) and the lashes
-of an appearance that has them, which the form then holds (babyz/live-drawing.md#the-lashes). live_frames
+of an appearance that has them, which the form then holds (babyz/live-drawing.md#the-lashes), and the spots of the
+chicken pox of an appearance that has them, which the page shows by the level (babyz/illness.md#the-spots). live_frames
 converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
 number of base balls and each added ball's group for the depth order, the head that the page turns, and each frame's
 records by its number.
@@ -31,7 +32,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
 from tools.babyz.baby_appearance import (baby_attachments, baby_eyelashes, baby_head, baby_paints, baby_sections,
-                                         baby_textures, shown_texture)
+                                         baby_spots, baby_textures, shown_texture)
 from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import AddedGarment, Garment
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
@@ -141,10 +142,15 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         if line is not None:
             lines.append({**line, "mode": row.mode})
     # A paint ball keeps what the renderer reads, as a doll's does (tools/babyz/doll_model.py toy_model).
-    paints = [{"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
-               "project": paint["project"], "fill": paint["fill"], "fuzz": paint["fuzz"],
-               "texture": texture(paint["texture"], paint["fill"])}
-              for paint in baby_paints(sections, count + len(added), colors)]
+    def painted(paint: dict) -> dict:
+        return {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
+                "project": paint["project"], "fill": paint["fill"], "fuzz": paint["fuzz"],
+                "texture": texture(paint["texture"], paint["fill"])}
+
+    paints = [painted(paint) for paint in baby_paints(sections, count + len(added), colors)]
+    # The spots of the chicken pox, which the page draws among the paint balls where `at` places each, while the level
+    # shows it (web/babyz/live-models.mjs spottedForm). A spot that neither side draws stays None.
+    spots = [spot and {**painted(spot), "at": spot["at"]} for spot in baby_spots(sections, count + len(added), colors)]
     # A face keeps its corners and its palette index. base_polygons refuses a face material the prepared pictures do
     # not draw and leaves out a face with an added ball for a corner, as they do.
     base_polygons(sections, count, colors)
@@ -170,7 +176,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
             "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
             "tears": list(tears), "head": baby_head(sections, count), "outline": True,
-            **({"eyelashes": lashes} if lashes else {})}, frames
+            **({"eyelashes": lashes} if lashes else {}), **({"spots": spots} if spots else {})}, frames
 
 
 def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], sections: dict | None = None) -> dict:

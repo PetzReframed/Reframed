@@ -9,8 +9,9 @@ const LAST_MEAL_TIME = 0x470; // POD field 0x40: BabySprite::BabyJustAteSomethin
 const SAVED_TIME = 0x480; // POD field 0x50: BabySprite::SavePetzInfo stores time() (0x59119f).
 const BRAINS = 0xde8;
 const BRAIN_COUNT = 9;
-// Energy, fullness and fatness, which locomotion and a meal change; age (value 8) is read only.
-const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2};
+// Energy, fullness and fatness, which locomotion and a meal change, and values 3 to 6, which the illness changes
+// (babyz/illness.md); value 7 and the age (value 8) are read only.
+const WRITABLE_BRAINS = {energy: 0, fullness: 1, fatness: 2, sickness: 3, medicine: 4, illness: 5, chickenPox: 6};
 
 function checkedBody(bytes) {
   const {bodyEnd} = readBabySaveParts(bytes);
@@ -26,8 +27,8 @@ export function readCareFields(bytes) {
     lastMealTime: view.getInt32(LAST_MEAL_TIME, true), savedTime: view.getInt32(SAVED_TIME, true)};
 }
 
-// A copy with the given fields ({energy, fullness, fatness, lastMealTime, savedTime}, each optional) and both checksums
-// updated; every other byte is kept.
+// A copy with the given fields ({energy, fullness, fatness, sickness, medicine, illness, chickenPox, lastMealTime,
+// savedTime}, each optional) and both checksums updated; every other byte is kept.
 export function editCareFields(bytes, changes) {
   const bodyEnd = checkedBody(bytes);
   const copy = new Uint8Array(bytes);

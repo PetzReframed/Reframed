@@ -576,7 +576,9 @@ def check_kitchen(browser, url):
           // Word 0 feeds fatness at the Milk Bottle's chance and keeps action 62.
           Math.random = () => 0;
         }""")
-        expect(care).to_have_text("Fullness: 47")
+        # The load, long after the kept save, restored the energy to 100 and, as the kept baby is ill without having
+        # caught the illness, made it well with fullness 50 (storage-page.mjs restedIllness).
+        expect(care).to_have_text("Fullness: 50")
         # The baby's draw point (150, 60) lies within the seat's region, so the release seats it.
         page.mouse.move(60, 110)
         page.mouse.down()
@@ -587,8 +589,8 @@ def check_kitchen(browser, url):
         expect(pose).to_have_attribute("transform", "translate(150 60)")
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#chair-drop-1")
-        # The first update passes the initial deadline. Energy was restored to 100 on load.
-        expect(care).to_have_text("Fullness: 46")
+        # The first update passes the initial deadline.
+        expect(care).to_have_text("Fullness: 49")
         expect(page.locator("#babyz-storage")).to_have_attribute("data-energy", "99")
         # The update that finds action 435 finished starts action 433 with ball 70 on the seat.
         page.clock.run_for(30)
@@ -615,10 +617,11 @@ def check_kitchen(browser, url):
         # The first completed action is a meal, which the page shows and hands to the storage.
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#suckle-a-0")
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 53")
         meal_time = int((start + timedelta(minutes=1)).timestamp())
         kept = [detail for kind, detail in page.evaluate("window.feeding") if kind == "babyz-care-fields"]
-        assert kept == [{"energy": 99, "fullness": 46}, {"fullness": 50, "fatness": 51, "lastMealTime": meal_time}], kept
+        assert kept == [{"energy": 99, "fullness": 49},
+                        {"fullness": 53, "fatness": 51, "lastMealTime": meal_time}], kept
         # Taken away, the bottle ends the suckle state: the rest of action 62, the transition, then action 433.
         page.mouse.move(300, 150)
         page.clock.run_for(30)
@@ -648,7 +651,7 @@ def check_kitchen(browser, url):
         record = json.loads(page.evaluate("key => localStorage.getItem(key)", key))
         assert record["room"] == "Kitchen"
         page.reload()
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 53")
         expect(care).to_have_attribute("data-fatness", "51")
         expect(care).to_have_attribute("data-last-meal-time", str(meal_time))
         with page.expect_download() as pending:
@@ -660,7 +663,7 @@ def check_kitchen(browser, url):
         assert saved_baby_identity(played) == saved_baby_identity(original)
         assert saved_body_parts(played)[1] == saved_body_parts(original)[1]
         fields = read_care_fields(played)
-        assert fields.brains == (99, 50, 51, 3, 4, 5, 6, 7, 12), fields
+        assert fields.brains == (99, 53, 51, 3, 0, 0, 50, 7, 12), fields
         assert fields.last_meal_time == fields.saved_time == meal_time, fields
         assert not errors, errors
     finally:
@@ -829,7 +832,8 @@ def check_treat(browser, url):
         def heard(kind):
             return [detail for each, detail in page.evaluate("window.feeding") if each == kind]
 
-        expect(care).to_have_text("Fullness: 47")
+        # The rested load made the kept baby well with fullness 50 (storage-page.mjs restedIllness).
+        expect(care).to_have_text("Fullness: 50")
         # Released with its draw point in the seat's region, the baby is seated as in check_kitchen.
         page.mouse.move(60, 110)
         page.mouse.down()
@@ -857,7 +861,7 @@ def check_treat(browser, url):
         # The last chew swallows the Food Blob, which took the cracker's flavor.
         assert updates(40, lambda: heard("babyz-meal")), "no meal followed the bite"
         assert heard("babyz-meal") == [{"flavor": -1}], page.evaluate("window.feeding")
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 53")
         page.mouse.up()
         assert not errors, errors
     finally:
@@ -917,7 +921,8 @@ def check_spoon(browser, url):
             page.clock.run_for(30)
             page.mouse.up()
 
-        expect(care).to_have_text("Fullness: 47")
+        # The rested load made the kept baby well with fullness 50 (storage-page.mjs restedIllness).
+        expect(care).to_have_text("Fullness: 50")
         # Released with its draw point in the seat's region, the baby is seated as in check_kitchen.
         page.mouse.move(60, 110)
         page.mouse.down()
@@ -977,7 +982,7 @@ def check_spoon(browser, url):
         # The last chew swallows the spoonful, a meal of flavor 13.
         assert updates(40, lambda: heard("babyz-meal")), "no meal followed the bite"
         assert heard("babyz-meal") == [{"flavor": 13}], page.evaluate("window.feeding")
-        expect(care).to_have_text("Fullness: 50")
+        expect(care).to_have_text("Fullness: 53")
         # 28 updates after its dip the Spoon dips again: empty, it takes the jar's second and last portion, and 28
         # updates later, full, it is emptied. The jar has no third portion to give.
         page.mouse.move(127, 101)
@@ -2384,13 +2389,15 @@ def check_storage(browser, url):
         room, rested = kept()
         assert room == "Nursery"
         initial = read_care_fields(rested)
-        assert initial.brains == (100, 47, 50, 3, 4, 5, 6, 7, 12)
+        # The rested load also wore the medicine off, made the baby well with fullness 50 and took the chicken pox's
+        # level to 50 (storage-page.mjs restedIllness).
+        assert initial.brains == (100, 50, 50, 3, 0, 0, 50, 7, 12)
         assert initial.saved_time > read_care_fields(save).saved_time + 180 * 60
         # A meal changes fullness and meal time, and the page stamps the save.
         feed({"fullness": 60, "lastMealTime": 1_200_000_000})
         fed = kept()[1]
         fields = read_care_fields(fed)
-        assert (fields.brains, fields.last_meal_time) == ((100, 60, 50, 3, 4, 5, 6, 7, 12), 1_200_000_000), fields
+        assert (fields.brains, fields.last_meal_time) == ((100, 60, 50, 3, 0, 0, 50, 7, 12), 1_200_000_000), fields
         assert fields.saved_time >= initial.saved_time
         assert saved_baby_identity(fed) == saved_baby_identity(save)
         left.press("Space")
