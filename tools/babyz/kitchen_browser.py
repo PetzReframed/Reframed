@@ -49,7 +49,7 @@ def tray_view(layer: dict, colors: list[str], width: int, height: int) -> str:
         attributes = f'data-chair-frame="{index}" transform="translate({dx} {dy})"'
         images.append(frame_image(frame, colors, attributes + (' display="none"' if index < 11 else "")))
     # The frames are defined once and drawn through <use>: here, below the baby's place, for the empty chair, and by
-    # the playback again after the baby while the chair holds it (web/babyz/entry-playback.mjs drawTray,
+    # the playback again after the baby while the chair holds it (web/babyz/entry-playback.mjs drawParts,
     # babyz/kitchen.md#the-prepared-kitchen). The group carries its rendering to both places. Defined in <defs>, it
     # is not one of the layer's own groups, which the camera photographs as sprites (web/babyz/camera.mjs).
     return (f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'

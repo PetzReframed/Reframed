@@ -2,8 +2,7 @@
 // strip of the screen 215 pixels to its left, flipped left to right (Clothes Closet RVA 0x1455-0x14ea), and Oberon::Run
 // takes that strip each time the room is drawn (VA 0x5f3347-0x5f33e5). The room's image holds the strip without what
 // moves. The scene's drawings show over it in #mirror-image (tools/babyz/mirror.py) through <use> elements, which
-// follow a drawing's changes by themselves. Their order is the scene's, which changes when a toy or the baby is picked
-// up, a toy is copied or one is put away.
+// follow a drawing's changes by themselves. Their order is the one the scene draws them in (web/babyz/draw-order.mjs).
 const SVG = "http://www.w3.org/2000/svg", NAMED = "mirrored-";
 
 export function bindMirror(doc) {
@@ -19,7 +18,7 @@ export function bindMirror(doc) {
   let named = 0, order = "";
   function reflect() {
     const drawings = Array.from(scene.children).filter(node => node.localName === "svg" && node !== glass &&
-      near(node));
+      near(node)).sort((a, b) => a.style.zIndex - b.style.zIndex);
     for (const drawing of uses.keys()) if (!drawings.includes(drawing)) uses.delete(drawing);
     for (const drawing of drawings) {
       if (uses.has(drawing)) continue;
@@ -36,6 +35,7 @@ export function bindMirror(doc) {
   }
   reflect();
   new MutationObserver(reflect).observe(scene, {childList: true});
+  scene.addEventListener("babyz-draw-order-changed", reflect);
 }
 
 if (typeof document !== "undefined") bindMirror(document);

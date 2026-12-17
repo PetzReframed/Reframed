@@ -1,0 +1,106 @@
+// The order in which a room draws its toys and the baby (babyz/rooms.md#the-draw-order-on-the-pages). Oberon::Run
+// sorts the room's sprites in every update and draws them from the first to the last (Host::FixZOrder, VA 0x5e6015).
+// The page leaves the drawings where they are in the document, so that the hand keeps its hold and the focus its
+// place, and gives each one a level, its z-index inside the scene. The room's pictures, its props and the closets have
+// none and lie below.
+
+// A sprite that the cursor grabs takes the offset 10,000 (AlpoSprite::SetGrabbing, VA 0x642b58). A clock on the wall
+// has -40,000 (Sprite_Cloc::RunClicksDropped, VA 0x697b97), and so have the Floor Piano and the two pillows while
+// nothing holds them (babyz/toys.md#the-floor-piano, babyz/toys.md#the-white-and-blue-pillow). The other toys have 0.
+const HELD = 10000, LOW = -40000;
+const FLAT = new Set(["floor-piano", "white-pillow", "blue-pillow"]);
+const ON_WALL = /^(Hanging|Bird|Mounted)A$/;
+
+// One sort of Host::FixZOrder over `sprites`, the list the last sort left, the first drawn first. A sprite has `rect`,
+// its drawn rectangle, `key`, that rectangle's bottom with the sprite's offset and its height above the ground, and
+// `now`, the mark of a sprite the cursor has just grabbed (byte 0x4404). Two neighbours trade places only when the
+// later one's key is the smaller one, and the sort looks at them only while their rectangles do not overlap or one of
+// them has the mark. So a toy let go over another one stays above it. A `full` sort looks at all of them, as the one
+// on entering a room does (Area::RealGoToArea, VA 0x687a8a).
+export function sortSprites(sprites, full = false) {
+  const apart = ([left, top, right, bottom], [l, t, r, b]) => left >= r || l >= right || top >= b || t >= bottom;
+  for (let pass = 0; pass < sprites.length; pass++) {
+    for (let i = 1; i < sprites.length; i++) {
+      const [before, after] = [sprites[i - 1], sprites[i]];
+      if (after.key < before.key && (full || before.now || after.now || apart(before.rect, after.rect))) {
+        [sprites[i - 1], sprites[i]] = [after, before];
+      }
+    }
+  }
+  return sprites;
+}
+
+// The frame that a toy's filmstrip shows, or the rectangle of a bottle, which has no filmstrip.
+const shownFrame = toy => toy.querySelector(":is([data-toy-frame], [data-food-frame]):not([display=none])") ??
+  toy.querySelector(":scope > rect");
+// A toy's drawn rectangle in its room.
+function drawnRect(toy) {
+  if (toy.dataset.hitRect) return toy.dataset.hitRect.split(",").map(Number);
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).slice(1).map(Number);
+  if (toy.dataset.drawRect) return toy.dataset.drawRect.split(",").map((side, i) => Number(side) + (i % 2 ? y : x));
+  const frame = shownFrame(toy);
+  if (!frame) return null;
+  const [left, top, width, height] = ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
+  return [x + left, y + top, x + left + width, y + top + height];
+}
+
+export function bindDrawOrder(doc, clock = globalThis) {
+  const scenes = Array.from(doc.querySelectorAll(".scene"));
+  // The room in view, the drawings of its sprites in the order drawn, and the offset of each in the last update.
+  let scene = null, order = [], offsets = new Map();
+  // A toy as the sort needs it. The cursor marks a toy as it grabs it, and a clock marks itself as it comes to hang.
+  function toySprite(view, toy) {
+    const rect = drawnRect(toy), kind = toy.dataset.toyKind;
+    if (!rect) return null;
+    const held = scene.dataset.heldToy === toy.id || toy.dataset.held;
+    const hangs = kind === "cuckoo-clock" && ON_WALL.test(shownFrame(toy).dataset.toyFrame);
+    const offset = held ? HELD : hangs || FLAT.has(kind) ? LOW : 0;
+    const now = (held || hangs) && offset !== offsets.get(view);
+    offsets.set(view, offset);
+    // A toy in the air sorts by the ground below it (AlpoSprite::GetAddH, VA 0x644962).
+    return {view, rect, now, key: rect[3] + offset + (held ? 0 : Number(toy.dataset.fall ?? 0))};
+  }
+  function babySprite(view, {rect, offset}) {
+    const now = offset > HELD && offset !== offsets.get(view);
+    offsets.set(view, offset);
+    return {view, rect, now, key: rect[3] + offset};
+  }
+  function update() {
+    const shown = scenes.find(node => !node.closest("[hidden]"));
+    if (shown !== scene) [scene, order, offsets] = [shown, [], new Map()];
+    if (!scene) return;
+    // The baby's playback answers with the baby's rectangle and offset and the toy it holds. It gives no rectangle
+    // while the crib or the high chair holds the baby, which is then drawn where the document has it, below the toys.
+    const baby = {};
+    scene.dispatchEvent(new CustomEvent("babyz-draw-order", {detail: baby}));
+    const sprites = new Map(), views = Array.from(scene.querySelectorAll(":scope > svg"));
+    for (const view of views) {
+      const toy = view.firstElementChild;
+      let sprite = null;
+      if (view.matches(".entry-centers")) sprite = baby.rect && babySprite(view, baby);
+      else if (view.matches(".movable-toy, .nursery-prop") && toy?.id && toy !== baby.holds &&
+               [view, toy].every(node => node.getAttribute("display") !== "none")) sprite = toySprite(view, toy);
+      if (sprite) sprites.set(view, sprite);
+    }
+    // A sprite that joins the room comes last (Host::AddAlpo, VA 0x5e669c).
+    const kept = order.filter(view => sprites.has(view));
+    const joined = views.filter(view => sprites.has(view) && !kept.includes(view));
+    order = sortSprites([...kept, ...joined].map(view => sprites.get(view)), !order.length).map(({view}) => view);
+    // A toy in the baby's hands is drawn with the baby, and the bubbles, whose offset is 20,000, lie over the toys.
+    const drawn = order.flatMap(view => view.matches(".entry-centers") && baby.holds
+      ? [view, baby.holds.ownerSVGElement] : [view]);
+    drawn.push(...views.filter(view => view.matches(".toy-bubbles")));
+    let changed = false;
+    for (const view of views) {
+      const level = String(drawn.indexOf(view) + 1 || "");
+      if (view.style.zIndex === level) continue;
+      view.style.zIndex = level;
+      changed = true;
+    }
+    if (changed) scene.dispatchEvent(new CustomEvent("babyz-draw-order-changed"));
+  }
+  update();
+  clock.setInterval(update, 30);
+}
+
+if (typeof document !== "undefined") bindDrawOrder(document);

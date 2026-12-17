@@ -177,6 +177,22 @@ test("gentle and stationary releases above the Nursery floor retain their drop s
   }
 });
 
+test("a toy in the air names its height above the floor below it, and one at rest none", () => {
+  // The floor lies at row 130 under the toy, whose frame ends 36 rows below its place. The hand lets it go at row 20,
+  // and gravity adds 6.5 pixels an update to its fall, before the projection that brings it nearer. The room's draw
+  // order adds the height to the toy's bottom edge (web/babyz/draw-order.mjs).
+  const {toy, hand, advance, timers} = starBallScene("5");
+  toy.pointerdown({...hand, clientY: 110});
+  toy.pointerup({...hand, clientY: 110});
+  const heights = [];
+  while (timers.size) {
+    advance();
+    heights.push(toy.dataset.fall);
+  }
+  assert.deepEqual(heights.slice(0, 3), ["68", "56", "38"]);
+  assert.equal(heights.at(-1), undefined);
+});
+
 test("canceling a second Nursery grab resumes the interrupted throw and its contact sound", () => {
   for (const cancel of ["pointercancel", "lostpointercapture"]) {
     const placement = {friction: "99", elasticity: "90"};

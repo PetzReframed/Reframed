@@ -240,10 +240,12 @@ export function outlineEdges(drawn, width, height, under = null) {
 // ball, its paint balls, its iris and the faces it completes: `pixels`, a mask of the pixels last drawn then, and
 // `eyes`, the eyes drawn then. XBallz::DisplayBallzFrame draws the sprite a ball state names for a ball at that point,
 // before the lines drawn after the ball (VA 0x48dbf4-0x48dc37): the high chair of a seated baby, which draws its tray
-// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null. A model with `outline` set, the form of a sprite
-// whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take palette color 244, and no
-// iris shows on them.
-export function drawBallModel(model, depthOrder = null, overBall = null) {
+// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null. With `inPlace` a ball that the picture leaves out
+// parts it too: the sprite held at an omitted ball comes where that ball lies in the draw order (VA 0x48d4bd-0x48d4fe),
+// before everything that belongs to the next drawn ball. A ball the model lacks parts nothing. A model with `outline`
+// set, the form of a sprite whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take
+// palette color 244, and no iris shows on them.
+export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
   const {actor, points, halves, bounds} = projectBallModel(model), turnOf = headTurns(model);
@@ -256,6 +258,10 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
   // The number of drawings made when `overBall` and what comes with it were drawn, and a mask of the pixels drawn by
   // then: null until then.
   let split = null, under = null;
+  const part = () => {
+    split = drawing;
+    under = owner.map(last => last >= 0);
+  };
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
     const source = surface.data;
@@ -335,7 +341,14 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
     while (pending.length && pending[0].row > row) drawLine(pending.shift());
   };
   const shownIrises = [];
+  // The drawn balls that come before an omitted ball in whose place the picture parts.
+  const before = inPlace && balls[overBall] && !drawn(overBall)
+    ? new Set(order.slice(0, order.indexOf(overBall)).filter(index => drawn(index) && !irises.has(index))) : null;
   for (const shape of sequence) {
+    if (before?.size === 0 && split === null && !(shape.kind === "line" && shape.line.drawAfter)) {
+      drawPinned();
+      part();
+    }
     if (shape.kind === "line") {
       drawPinned(shape.line.drawAfter ? shape.line.row : -1);
       drawLine(shape.line);
@@ -394,13 +407,12 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
         y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
       if (surface) put(surface, 0, 0);
     }
-    if (index === overBall) {
-      split = drawing;
-      under = owner.map(last => last >= 0);
-    }
+    if (index === overBall) part();
+    before?.delete(index);
     pending = pinned[index];
   }
   drawPinned();
+  if (before && split === null) part();
   let over = null;
   if (split !== null) {
     const pixels = new Uint8Array(width * height);

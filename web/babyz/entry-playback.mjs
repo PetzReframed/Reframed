@@ -1439,7 +1439,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const scene = roomPose.closest(".scene");
   const frameBalls = new Map();
   const floors = roomPose.dataset.roomFloors?.split(",").map(Number);
-  let heldPointer = null;
+  let heldPointer = null, lifted = false;
   let lastPointer = null;
   let heldTimer = null;
   let heldControls = [];
@@ -1543,7 +1543,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     seat = null;
     tieToCrib(false);
-    drawTray();
+    drawParts();
     showLayers();
   }
   function floorAt(x) {
@@ -2855,7 +2855,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     pop();
     // MoveAlpoInside puts the baby in the chair as state 12 starts (0x5c3dfa-0x5c3e09), so the first frame of the drop
     // is drawn around the tray already.
-    drawTray();
+    drawParts();
     descentTimer = clock.setTimeout(seatUpdate, 30);
     return true;
   }
@@ -4301,7 +4301,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     if (play.count >= 0 && play.count === play.at + 1 && there && Number(play.toy.dataset.toySize) !== 100) {
       letGo();
-      carried = play.toy;
+      carry(play.toy);
       onFeeding?.("toy-baby-hold", {toy: carried.id});
       carryToy();
       if (percentChance(50)) {
@@ -4329,7 +4329,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // Rattle's (babyz/toys.md#playing-with-the-toy). The baby lets go of the toy off the floor, as BabyStateHeld's
     // entry detaches it (VA 0x539c4c), and no longer holds a toy that the hand took or that left the room.
     if (!carried) return;
-    if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carried = null;
+    if (!toyThere(carried) || scene.dataset?.heldToy === carried.id) carry(null);
     else if (seat?.state !== "floor") letGo();
     else {
       const point = pivotAt(shownId(), pick.holdBall);
@@ -4350,8 +4350,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (babyz/toys.md#reaching-for-the-toy). The toy's own module then lets it fall.
     if (!carried) return;
     const toy = carried;
-    carried = null;
+    carry(null);
     onFeeding?.("toy-baby-drop", {toy: toy.id});
+  }
+  function carry(toy) {
+    // The baby's drawing parts at the ball that holds the toy (data-held-ball, web/babyz/live-models.mjs), and the toy
+    // shows between the parts (drawParts). Its own drawing then only takes the hand.
+    carried?.ownerSVGElement?.removeAttribute("opacity");
+    carried = toy;
+    if (toy) roomPose.dataset.heldBall = String(pick.holdBall);
+    else {
+      delete roomPose.dataset.heldBall;
+      drawParts();
+    }
   }
   // The play with a held toy and its drop (babyz/toys.md#playing-with-the-toy), where the pose view holds their
   // groups and metascripts and the page draws the groups live: the drop's actions in the order BabyStateDropSprite
@@ -4964,7 +4975,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
     if (!seat) {
-      drawTray();
+      drawParts();
       showLayers();
       return;
     }
@@ -4973,7 +4984,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     vocalization();
     // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
     fallTears(behind.filter(tear => tear.start !== baby.ticks));
-    drawTray();
+    drawParts();
     showLayers();
     descentTimer = clock.setTimeout(seatUpdate, 30);
   }
@@ -4985,28 +4996,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // tray, which gives the original's picture. The chair holds the baby from the release that seats it
   // (MoveAlpoInside, VA 0x62d004) to the press that lifts it out (Oberon::MoveAlpoToHere, called at VA 0x539f95).
   // At any other time, and for a frame without the group, the tray stays below the baby alone, as the empty chair
-  // draws it.
-  let trayShown = null;
+  // draws it. A toy in the baby's hands shows in the same way, at the ball that holds it (VA 0x48dbb0-0x48dbf1,
+  // 0x48d4bd-0x48d4fe, babyz/toys.md#playing-with-the-toy), with the group "<frame>-over-toy".
+  const partUses = new Map();
   const inChair = () => ["drop", "seated", "handfed", "suckle"].includes(seat?.state);
-  function drawTray() {
-    const over = inChair() && roomPose.getAttribute("display") !== "none" && doc.getElementById("chair-tray-frames")
-      ? doc.getElementById(shownId() + "-over-tray") : null;
-    if (!over) {
-      for (const use of trayShown ?? []) use.setAttribute("display", "none");
-      return;
+  function drawPart(name, id) {
+    if (!id || roomPose.getAttribute("display") === "none") {
+      for (const use of partUses.get(name) ?? []) use.setAttribute("display", "none");
+      return false;
     }
-    if (!trayShown) {
-      trayShown = ["data-baby-tray", "data-baby-over-tray"].map(name => {
+    if (!partUses.has(name)) {
+      partUses.set(name, [`data-baby-${name}`, `data-baby-over-${name}`].map(attribute => {
         const use = doc.createElementNS(roomPose.namespaceURI, "use");
-        use.setAttribute(name, "");
+        use.setAttribute(attribute, "");
         return use;
-      });
-      trayShown[0].setAttribute("href", "#chair-tray-frames");
-      roomPose.after(...trayShown);
+      }));
+      roomPose.after(...partUses.get(name));
     }
-    trayShown[1].setAttribute("href", "#" + over.id);
-    trayShown[1].setAttribute("transform", roomPose.getAttribute("transform"));
-    for (const use of trayShown) use.removeAttribute("display");
+    const [held, rest] = partUses.get(name);
+    held.setAttribute("href", "#" + id);
+    rest.setAttribute("href", `#${shownId()}-over-${name}`);
+    rest.setAttribute("transform", roomPose.getAttribute("transform"));
+    for (const use of [held, rest]) use.removeAttribute("display");
+    return true;
+  }
+  function drawParts() {
+    const tray = inChair() && doc.getElementById("chair-tray-frames") && doc.getElementById(`${shownId()}-over-tray`);
+    drawPart("tray", tray ? "chair-tray-frames" : null);
+    // The live drawing parts a frame for the toy by the time the page draws it, after this update for a toy just taken.
+    const live = carried && doc.getElementById(shownId()).dataset.liveFrame !== undefined;
+    const own = carried?.ownerSVGElement;
+    if (drawPart("toy", live ? carried.id : null)) own?.setAttribute("opacity", "0");
+    else own?.removeAttribute("opacity");
   }
   function descend(start, target, updates, releaseBall, frameAt, asleep) {
     const positions = descentPositions(start, target, updates);
@@ -5099,6 +5120,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     heldSleep.emotion = null;
     askEyes("normal");
   }
+  // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
+  // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib and the high chair draw the baby they
+  // hold, so there it takes no part.
+  scene.addEventListener("babyz-draw-order", ({detail}) => {
+    if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair()) return;
+    const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
+    Object.assign(detail, {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried});
+  });
   // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
   // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
   // babyz/clothing.md#putting-clothes-on). A diaper makes the baby's diaper clean (VA 0x699504).
@@ -5192,6 +5221,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       feel(0, rand2(25, 75, random), {seconds, about: "player"});
     }
     heldPointer = event.pointerId;
+    lifted = true;
     roomPose.dataset.held = "true";
     status.textContent = "Holding baby.";
     onHold?.();

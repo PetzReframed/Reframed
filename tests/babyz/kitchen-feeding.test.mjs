@@ -216,6 +216,12 @@ function kitchenBaby({words = [], fullness, stored, state, chair = false, live =
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
   baby.release = (x, y) => handlers.pointerup(event(x, y));
+  // What the baby answers the room's draw order (web/babyz/draw-order.mjs).
+  baby.drawn = () => {
+    const detail = {};
+    handlers["babyz-draw-order"]({detail});
+    return detail;
+  };
   baby.carry = (x, y) => { baby.press(60, 90); handlers.pointermove(event(x, y)); baby.release(x, y); };
   baby.tick = (time = elapsed) => {
     elapsed = time;
@@ -369,6 +375,21 @@ test("the tray is drawn again after a baby the chair holds, under the part of ea
   assert.deepEqual(hidden(), ["none", "none"]);
   assert.equal(baby.tick(), "chair-lift-1");
   assert.deepEqual(hidden(), ["none", "none"]);
+});
+
+test("the baby answers the room's draw order with its rectangle and offset, and in the high chair with neither", () => {
+  const baby = kitchenBaby({words: [0]});
+  // The baby's ball has a radius of 12 about its place, and the rectangle is five pixels larger. A baby that nobody
+  // has lifted has the offset 50.
+  const drawn = (offset, x, y) => ({rect: [x - 17, y - 17, x + 17, y + 17], offset, holds: null});
+  assert.deepEqual(baby.drawn(), drawn(50, 60, 90));
+  baby.press(60, 90);
+  assert.deepEqual(baby.drawn(), drawn(20000, 60, 90));
+  baby.release(60, 90);
+  // The chair draws the baby it holds.
+  const seated = kitchenBaby({words: [0]});
+  seated.carry(150, 60);
+  assert.deepEqual(seated.drawn(), {});
 });
 
 test("a page without the tray's frames draws no tray after the baby", () => {

@@ -1137,7 +1137,7 @@ p {{ margin:.4em 0 1em }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
 .scene .fridge-contents, .scene .closet-contents, .scene .diaper-genie, .scene .mirror {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .entry-centers {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}
-.scene .house-bar, .scene .house-nav {{ position:absolute }}
+.scene .house-bar, .scene .house-nav {{ position:absolute; z-index:999 }}
 .scene .house-nav {{ overflow:hidden }}
 .scene:has([data-held="true"]) {{ cursor:grabbing }}
 .scene:has(#room-entry-pose[data-entry-floors]) {{ touch-action:none }}

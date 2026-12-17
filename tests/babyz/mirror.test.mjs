@@ -1,14 +1,20 @@
 // The glass of the Clothes Closet's mirror (web/babyz/mirror.mjs, babyz/rooms.md#the-mirror-on-the-pages) on a model of
-// the scene: a <use> of each drawing that can reach the strip, x 721 to 791, in the scene's order.
+// the scene: a <use> of each drawing that can reach the strip, x 721 to 791, in the order the scene draws them.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindMirror} from "../../web/babyz/mirror.mjs";
 
-const drawing = (id, drop) => ({localName: "svg", id, dataset: drop ? {drop} : {}});
+const drawing = (id, drop) => ({localName: "svg", id, dataset: drop ? {drop} : {}, style: {zIndex: ""}});
 
-// The scene with its mirror and `drawings` after it. `changed` runs the module's answer to a change of the scene.
+// The scene with its mirror and `drawings` after it. `changed` runs the module's answer to a change of the scene, and
+// `ordered` its answer to a new draw order.
 function closet(drawings) {
-  const scene = {}, image = {dataset: {strip: "721,791"}, children: [], replaced: 0,
+  let ordered = null;
+  const scene = {addEventListener(type, answer) {
+    assert.equal(type, "babyz-draw-order-changed");
+    ordered = answer;
+  }};
+  const image = {dataset: {strip: "721,791"}, children: [], replaced: 0,
     replaceChildren(...children) { this.children = children; this.replaced++; }};
   const glass = {...drawing(""), parentNode: scene};
   image.ownerSVGElement = glass;
@@ -24,7 +30,7 @@ function closet(drawings) {
       setAttribute(name, value) { this[name] = value; }})});
   } finally { globalThis.MutationObserver = before; }
   const shown = () => image.children.map(use => use.href);
-  return {scene, glass, image, shown, changed: () => changed()};
+  return {scene, glass, image, shown, changed: () => changed(), ordered: () => ordered()};
 }
 
 test("the glass shows the drawings that can reach the strip, and no closet away from it", () => {
@@ -37,16 +43,19 @@ test("the glass shows the drawings that can reach the strip, and no closet away 
 
 test("the glass keeps the scene's order, and a toy's copy gets a name of its own", () => {
   const toy = drawing(""), baby = drawing("");
-  const {scene, image, shown, changed} = closet([toy, baby]);
+  const {scene, image, shown, changed, ordered} = closet([toy, baby]);
   const [first, second] = image.children;
   // A copy of the toy joins before it, with the toy's name until the module answers.
   const copy = drawing(toy.id);
   scene.children = [...scene.children.slice(0, 2), copy, toy, baby];
   changed();
   assert.deepEqual([copy.id, shown()], ["mirrored-2", ["#mirrored-2", "#mirrored-0", "#mirrored-1"]]);
-  // The baby is picked up and drawn above the toys' drawings, and the copy goes.
-  scene.children = [...scene.children.slice(0, 2), baby, toy];
+  // The copy goes, and the toy is picked up and drawn over the baby.
+  scene.children = [...scene.children.slice(0, 2), toy, baby];
   changed();
+  assert.deepEqual(image.children, [first, second]);
+  [toy.style.zIndex, baby.style.zIndex] = ["10", "9"];
+  ordered();
   assert.deepEqual(image.children, [second, first]);
   // A change that leaves the order as it was leaves the glass alone.
   const {replaced} = image;

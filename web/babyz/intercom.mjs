@@ -199,6 +199,9 @@ export function onWall([left, top, right, bottom], walls) {
   return covered >= (right - left) * (bottom - top);
 }
 
+// A toy's place in the room's draw order (web/babyz/draw-order.mjs).
+const drawLevel = toy => Number(toy.ownerSVGElement.style.zIndex);
+
 // A room's floor, which the preparer writes on one element of the room's scene from the room's surface map: the horizon
 // under each column, the rows of materials and the size of a cell (babyz/nursery.md#first-entry-toy-placement).
 function roomFloor(scene) {
@@ -229,6 +232,7 @@ function materialAt(materials, cell, x, y) {
 // A toy that the motion does not move keeps its place: no update is to come and rest() is not called.
 export function startMotion(body, origin, dx, dy) {
   const {toy, scene, horizons, materials, cell, width, height} = body;
+  if (toy.dataset) delete toy.dataset.fall;
   if (!horizons?.length || !(cell > 0)) return;
   const rebound = Math.max(0, body.elasticity) / 100;
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
@@ -346,6 +350,7 @@ export function startMotion(body, origin, dx, dy) {
     // The page marks it when the toy meets the floor.
     if (contactSound) body.bounced?.();
     if (contactSound && vy < 15) {
+      if (toy.dataset) delete toy.dataset.fall;
       x = screenX;
       y = screenY;
       const [cx, cy] = screenCenter(x, y, rect);
@@ -375,6 +380,9 @@ export function startMotion(body, origin, dx, dy) {
     screenX = Math.max(-left, Math.min(width - right, projectedX));
     screenY = Math.max(-top, Math.min(height - bottom, projectedY));
     body.place([screenX, screenY]);
+    // The room orders a toy in the air by the ground below it (AlpoSprite::GetAddH, VA 0x644962,
+    // web/babyz/draw-order.mjs).
+    if (toy.dataset) toy.dataset.fall = String(Math.max(0, floor - y - bottom));
     if (!tossed) bump(false);
     if (contactSound) {
       history.pop();
@@ -385,6 +393,7 @@ export function startMotion(body, origin, dx, dy) {
       body.roll?.(vx, vy);
       body.next(step);
     } else {
+      if (toy.dataset) delete toy.dataset.fall;
       body.roll?.(0, 0);
       stacker()?.landed();
       body.rest();
@@ -1730,8 +1739,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       toy.dispatchEvent(new CustomEvent("babyz-pillow-drop",
                                         {bubbles: true, detail: {toy, rect: [left, top, right, bottom], onto}}));
     }
-    const order = onto.length ? Array.from(scene.querySelectorAll(".movable-toy [role=button]")) : [];
-    const pillowBelow = onto.sort((a, b) => order.indexOf(a.toy) - order.indexOf(b.toy)).at(-1);
+    const pillowBelow = onto.sort((a, b) => drawLevel(a.toy) - drawLevel(b.toy)).at(-1);
     pillowBelow?.press();
     if (!intoBox.defaultPrevented && !stacked && !pillowBelow && slow && placed &&
         scene.querySelector(".closet-contents[data-keeps]")) {

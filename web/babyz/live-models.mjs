@@ -131,7 +131,7 @@ function colorPaths({width, height, data}, left, top, shown) {
 // the prepared pictures' gaze control puts it. With overId, a picture that carries `over` ends with a group of that id:
 // the colors and irises of what the picture draws after its ball, which follow those of the rest. Drawn whole, the
 // markup gives the same picture, and a page draws the group again over what the original draws after that ball, the
-// high chair's tray (web/babyz/entry-playback.mjs drawTray).
+// high chair's tray (web/babyz/entry-playback.mjs drawParts).
 export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", lookAtUser = false, overId = null} = {}) {
   const {bounds, width, height} = picture, left = bounds[0] + dx, top = bounds[1] + dy;
   const over = overId === null ? null : picture.over ?? null;
@@ -239,12 +239,13 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
 }
 
 // One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
-// it left, or on a fresh baby's, turned by `yaw`. With `overBall` the picture carries what it draws after that ball
-// (drawBallModel). With `layers` the frame is drawn with those layers added, and with `headTurn` with its head turned
-// (babyFrameModel).
-export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall = null, layers = "", headTurn = null) {
+// it left, or on a fresh baby's, turned by `yaw`. With `overBall` the picture carries what it draws after that ball,
+// and with `inPlace` also for a ball it leaves out (drawBallModel). With `layers` the frame is drawn with those layers
+// added, and with `headTurn` with its head turned (babyFrameModel).
+export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall = null, layers = "", headTurn = null,
+                              inPlace = false) {
   const model = babyFrameModel(form, number, yaw, layers, headTurn);
-  return drawBallModel(model, depthOrder ?? babyDepthOrder(form), overBall);
+  return drawBallModel(model, depthOrder ?? babyDepthOrder(form), overBall, inPlace);
 }
 
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
@@ -411,10 +412,11 @@ export function bindLiveModels(doc, clock = globalThis) {
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
-  // frame, as a prepared chair frame does, which the playback draws again over the tray.
-  const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
-                                                            lookAtUser: Boolean(gaze?.checked),
-                                                            overId: `${id}-over-tray`});
+  // frame, as a prepared chair frame does, which the playback draws again over the tray. In the same way the place
+  // names the ball at which the baby holds a toy (data-held-ball), and the group follows the toy.
+  const markup = ({id, picture, held}) => pictureMarkup(picture, {
+    dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
+    overId: `${id}-over-${held === null ? "tray" : "toy"}`});
   function write(group, turn, layers, head) {
     // The data of a live group from its frame's balls at a turn of the baby and of its head, with the layers its place
     // names.
@@ -462,18 +464,19 @@ export function bindLiveModels(doc, clock = globalThis) {
   function show(place) {
     const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
+    const held = place.getAttribute("data-held-ball");
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
     const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
     if (last?.id === id && last.turn === turn && last.layers === layers && String(last.head) === String(head) &&
-        last.dressing === dressing) {
+        last.dressing === dressing && last.held === held) {
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, layers, head, dressing};
+    const frame = {id, group, picture: null, turn: 0, layers, head, dressing, held};
     if (number !== undefined) {
       write(group, turn, layers, head);
-      const trayBall = group.dataset.trayBall === undefined ? null : Number(group.dataset.trayBall);
-      Object.assign(frame, {number, turn,
-                            picture: drawBabyFrame(dressed, number, depthOrder, turn, trayBall, layers, head)});
+      const overBall = held ?? group.dataset.trayBall ?? null;
+      Object.assign(frame, {number, turn, picture: drawBabyFrame(
+        dressed, number, depthOrder, turn, overBall === null ? null : Number(overBall), layers, head, held !== null)});
       depthOrder = frame.picture.depthOrder;
       group.innerHTML = markup(frame);
     }
@@ -517,7 +520,7 @@ export function bindLiveModels(doc, clock = globalThis) {
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.
   const observer = new MutationObserver(records => records.forEach(record => show(record.target)));
   for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
-    observer.observe(place, {attributeFilter: ["href", "data-layers"]});
+    observer.observe(place, {attributeFilter: ["href", "data-layers", "data-held-ball"]});
     show(place);
   }
   if (wardrobe) {

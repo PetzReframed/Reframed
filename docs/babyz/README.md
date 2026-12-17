@@ -203,3 +203,4 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The baby's eyes never closed](bugs/port/the-babys-eyes-never-closed.md) | The pages drew the baby's eyes without lids, so it never blinked and slept, cried and yawned with round open eyes. |
 | [The irises showed past their eyes](bugs/port/the-irises-showed-past-their-eyes.md) | On the house page an iris showed past the edge of its eye and over a hand or hair before it. |
 | [The tears grew with their level](bugs/port/the-tears-grew-with-their-level.md) | A crying baby's tears grew to large drops, and they lay over its picture only on the floor and only while it faced the player. |
+| [Toys and the baby were drawn in a fixed order](bugs/port/toys-and-the-baby-were-drawn-in-a-fixed-order.md) | The baby covered every toy of the room, the one in the hand and those nearer to the player among them, and a toy from a closet covered the baby wherever it lay. |

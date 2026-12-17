@@ -373,7 +373,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     },
     removeAttribute: name => attributes.delete(name),
     before: use => layer.splice(0, layer.length, ...beside(use, 0)),
-    after: use => layer.splice(0, layer.length, ...beside(use, 1)),
+    after: (...uses) => uses.reverse().forEach(use => layer.splice(0, layer.length, ...beside(use, 1))),
     getScreenCTM: () => ({inverse: () => {
       const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(attributes.get("transform")).map(Number);
       return {left: x, top: y};
@@ -508,17 +508,15 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                  assert.equal(event.detail.place, room);
                  hearLook(event);
                }} : {}),
-               ...(falling ? {
-                 dispatchEvent(event) {
-                   if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
-                 },
-                 createElementNS(namespace, name) {
-                   const given = new Map([["name", name]]);
-                   return {getAttribute: key => given.get(key) ?? null,
-                           setAttribute: (key, value) => given.set(key, String(value)),
-                           removeAttribute: key => given.delete(key)};
-                 },
-               } : {})};
+               createElementNS(namespace, name) {
+                 const given = new Map([["name", name]]);
+                 return {getAttribute: key => given.get(key) ?? null,
+                         setAttribute: (key, value) => given.set(key, String(value)),
+                         removeAttribute: key => given.delete(key)};
+               },
+               ...(falling ? {dispatchEvent(event) {
+                 if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
+               }} : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
                                   (type, detail) => events.push([type, detail]), state);
@@ -588,8 +586,16 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     // Whether the baby's place names the tears among its layers, for the frame it shows.
     tears: () => (room.dataset.layers ?? "").split(" ").includes("tears"),
     // The falling tears that show, from the back to the front, with "baby" for the baby: each one's drawing and place.
+    // A toy in the baby's hands and the part of the baby before it show in the same way.
     falling: () => layer.filter(item => item === room || item.getAttribute("display") === null).map(item =>
       item === room ? "baby" : `${item.getAttribute("href")} ${item.getAttribute("transform")}`),
+    // The ball at which the baby's place parts its drawing, and what the baby answers the room's draw order.
+    heldBall: () => room.dataset.heldBall,
+    drawn() {
+      const detail = {};
+      handlers["babyz-draw-order"]({detail});
+      return detail;
+    },
   };
   return baby;
 }
@@ -1015,6 +1021,30 @@ test("a baby that picked its toy up keeps it, plays its metascript with it in it
   assert.equal(toy.getAttribute("transform"), place);
   assert.deepEqual(baby.sent("toy-swat"), []);
   assert.equal(baby.resumes()[0], "playWithSprite");
+});
+
+test("a toy in the baby's hands is drawn between the parts of the baby and its own drawing only takes the hand", () => {
+  const toy = movableToy(500, 690), own = new Map();
+  toy.ownerSVGElement = {setAttribute: (name, value) => own.set(name, value),
+                         removeAttribute: name => own.delete(name)};
+  const baby = holdingBaby(toy);
+  // The place names ball 119, at which the live drawing parts the frame (web/babyz/live-models.mjs).
+  const parts = frame => ["baby", "#ball null", `#${frame}-over-toy ${baby.at()}`];
+  assert.deepEqual([baby.heldBall(), baby.falling(), own.get("opacity")], ["119", parts("pick-247-5"), "0"]);
+  // The room draws the toy with the baby (web/babyz/draw-order.mjs).
+  assert.deepEqual([baby.drawn().offset, baby.drawn().holds], [50, toy]);
+  baby.updates(3);
+  assert.deepEqual(baby.falling(), parts("hold-36-1"));
+  // The frame whose cue lets the toy go draws the baby whole, and the toy draws itself again.
+  baby.updates(2);
+  assert.deepEqual(baby.sent("toy-baby-drop"), [{toy: "ball"}]);
+  assert.deepEqual([baby.heldBall(), baby.falling(), own.has("opacity")], [undefined, ["baby"], false]);
+  assert.equal(baby.drawn().holds, null);
+  // So does a baby that the hand lifts with its toy.
+  const other = movableToy(500, 690), lifted = holdingBaby(other);
+  lifted.pointer("pointerdown", 507, 624);
+  assert.deepEqual([lifted.heldBall(), lifted.falling()], [undefined, ["baby"]]);
+  assert.deepEqual([lifted.drawn().offset, lifted.drawn().holds], [20000, null]);
 });
 
 test("cue 3 of a metascript's action throws the held toy up and to a side, and the plan fails without it", () => {

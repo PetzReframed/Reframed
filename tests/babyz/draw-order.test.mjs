@@ -1,0 +1,156 @@
+// The order in which a room draws its toys and the baby (web/babyz/draw-order.mjs,
+// babyz/rooms.md#the-draw-order-on-the-pages), on a model of the scene and with the updates run by hand.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindDrawOrder, sortSprites} from "../../web/babyz/draw-order.mjs";
+
+const sprite = (name, rect, {key = rect[3], now = false} = {}) => ({name, rect, key, now});
+const names = sprites => sprites.map(({name}) => name);
+
+test("the sort puts the sprite with the higher bottom edge first and keeps the list's order of equal ones", () => {
+  const sprites = [sprite("low", [0, 0, 10, 90]), sprite("first", [20, 0, 30, 50]), sprite("second", [40, 0, 50, 50]),
+                   sprite("high", [60, 0, 70, 10])];
+  assert.deepEqual(names(sortSprites(sprites)), ["high", "first", "second", "low"]);
+});
+
+test("two sprites that overlap keep their order until one of them is grabbed or the room is entered", () => {
+  const over = () => [sprite("low", [0, 0, 10, 90]), sprite("high", [5, 0, 15, 50])];
+  assert.deepEqual(names(sortSprites(over())), ["low", "high"]);
+  assert.deepEqual(names(sortSprites(over(), true)), ["high", "low"]);
+  const grabbed = over();
+  grabbed[0].now = true;
+  assert.deepEqual(names(sortSprites(grabbed)), ["high", "low"]);
+  // Rectangles that share only an edge do not overlap.
+  const beside = [sprite("low", [0, 0, 10, 90]), sprite("high", [10, 0, 20, 50])];
+  assert.deepEqual(names(sortSprites(beside)), ["high", "low"]);
+});
+
+// A drawing of the scene: its class, and the toy it holds, whose frame is 20 pixels wide and 10 high.
+function drawing(name, {kind = "movable-toy", id = name, at = [0, 0], toyKind, frame = "RestingA"} = {}) {
+  const view = {style: {}, name, shown: true, matches: selector => selector.split(", ").includes("." + kind),
+                getAttribute: () => view.shown ? null : "none", firstElementChild: null};
+  if (kind !== "movable-toy") return view;
+  const size = {x: "0", y: "0", width: "20", height: "10"};
+  view.firstElementChild = {id, dataset: {toyKind}, ownerSVGElement: view, at,
+    getAttribute: attribute => attribute === "transform" ? `translate(${view.firstElementChild.at.join(" ")})` : null,
+    querySelector: () => ({dataset: {toyFrame: frame}, getAttribute: key => size[key]})};
+  return view;
+}
+
+// A room with its drawings and the baby's answer. `update` runs one update and gives the drawings with a level, the
+// first drawn first.
+function room(views, baby = {}) {
+  const changes = [];
+  const scene = {dataset: {}, hidden: false, views, baby, closest: () => scene.hidden ? scene : null,
+    querySelectorAll: () => scene.views,
+    dispatchEvent(event) {
+      if (event.type === "babyz-draw-order") Object.assign(event.detail, scene.baby);
+      else changes.push(event.type);
+    }};
+  return {scene, changes};
+}
+function page(...scenes) {
+  let run = null;
+  bindDrawOrder({querySelectorAll: () => scenes}, {setInterval(update, time) {
+    assert.equal(time, 30);
+    run = update;
+  }});
+  return () => run();
+}
+const order = scene => scene.views.filter(view => view.style.zIndex)
+  .sort((a, b) => a.style.zIndex - b.style.zIndex).map(view => view.name);
+
+test("the baby is drawn over the toys behind it and under the toys before it", () => {
+  const near = drawing("near", {at: [0, 200]}), far = drawing("far", {at: [0, 20]});
+  const {scene, changes} = room([near, far, drawing("baby", {kind: "entry-centers"})],
+                                {rect: [0, 0, 50, 100], offset: 50});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["far", "baby", "near"]);
+  assert.equal(changes.length, 1);
+  // An update that changes nothing writes nothing and tells nobody.
+  update();
+  assert.equal(changes.length, 1);
+  // The offset of 50 keeps a toy that ends less than 50 rows below the baby under it.
+  near.firstElementChild.at = [100, 135];
+  update();
+  assert.deepEqual(order(scene), ["far", "near", "baby"]);
+});
+
+test("a toy in the hand is drawn over the baby, and stays there after its release until the two are apart", () => {
+  const toy = drawing("toy", {at: [10, 20]});
+  const {scene} = room([toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["toy", "baby"]);
+  scene.dataset.heldToy = "toy";
+  update();
+  assert.deepEqual(order(scene), ["baby", "toy"]);
+  delete scene.dataset.heldToy;
+  update();
+  assert.deepEqual(order(scene), ["baby", "toy"]);
+  toy.firstElementChild.at = [80, 20];
+  update();
+  assert.deepEqual(order(scene), ["toy", "baby"]);
+});
+
+test("a baby in the hand is drawn over every toy", () => {
+  const {scene} = room([drawing("toy", {at: [10, 300]}), drawing("baby", {kind: "entry-centers"})],
+                       {rect: [0, 250, 50, 350], offset: 50});
+  const update = page(scene);
+  scene.views[0].firstElementChild.at = [10, 600];
+  update();
+  assert.deepEqual(order(scene), ["baby", "toy"]);
+  scene.baby = {rect: [0, 550, 50, 650], offset: 20000};
+  update();
+  assert.deepEqual(order(scene), ["toy", "baby"]);
+});
+
+test("a falling toy is ordered by the ground below it", () => {
+  const toy = drawing("toy", {at: [100, 20]});
+  const {scene} = room([toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});
+  const update = page(scene);
+  toy.firstElementChild.dataset.fall = "300";
+  update();
+  assert.deepEqual(order(scene), ["baby", "toy"]);
+});
+
+test("a toy in the baby's hands is drawn with the baby, and the bubbles over every toy", () => {
+  const held = drawing("held", {at: [0, 500]}), bubbles = drawing("bubbles", {kind: "toy-bubbles"});
+  const {scene} = room([held, bubbles, drawing("near", {at: [0, 200]}), drawing("baby", {kind: "entry-centers"})],
+                       {rect: [0, 0, 50, 100], offset: 50, holds: held.firstElementChild});
+  page(scene);
+  assert.deepEqual(order(scene), ["baby", "held", "near", "bubbles"]);
+});
+
+test("the Floor Piano, the pillows and a clock on the wall lie below the other toys, and the hand raises them", () => {
+  const piano = drawing("piano", {toyKind: "floor-piano", at: [0, 500]});
+  const clock = drawing("clock", {toyKind: "cuckoo-clock", at: [100, 400], frame: "HangingA"});
+  const {scene} = room([drawing("ball", {at: [200, 10]}), piano, clock]);
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["clock", "piano", "ball"]);
+  scene.dataset.heldToy = "piano";
+  update();
+  assert.deepEqual(order(scene), ["clock", "ball", "piano"]);
+});
+
+test("a hidden toy, a closet and a baby that the crib or the chair holds have no level", () => {
+  const toy = drawing("toy"), closet = drawing("closet", {kind: "closet-contents"});
+  const {scene} = room([closet, toy, drawing("baby", {kind: "entry-centers"})], {rect: [0, 0, 50, 100], offset: 50});
+  const update = page(scene);
+  assert.deepEqual(order(scene), ["toy", "baby"]);
+  scene.baby = {};
+  toy.shown = false;
+  update();
+  assert.deepEqual(order(scene), []);
+});
+
+test("a room that the player enters is sorted anew", () => {
+  const before = room([drawing("other")]).scene;
+  const low = drawing("low", {at: [0, 5]}), high = drawing("high", {at: [5, 0]});
+  const {scene} = room([low, high]);
+  scene.hidden = true;
+  const update = page(before, scene);
+  assert.deepEqual([order(before), order(scene)], [["other"], []]);
+  [before.hidden, scene.hidden] = [true, false];
+  update();
+  assert.deepEqual(order(scene), ["high", "low"]);
+});

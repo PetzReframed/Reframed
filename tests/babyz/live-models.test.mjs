@@ -276,7 +276,7 @@ test("the page draws its dolls and each live frame a place shows, carrying the b
   globalThis.MutationObserver = class {
     constructor(callback) { this.callback = callback; observers.push(this); }
     observe(target, options) {
-      assert.deepEqual([target, options], [place, {attributeFilter: ["href", "data-layers"]}]);
+      assert.deepEqual([target, options], [place, {attributeFilter: ["href", "data-layers", "data-held-ball"]}]);
     }
   };
   try {
@@ -470,6 +470,16 @@ test("a high chair frame's drawing ends with what it draws after the tray's ball
   // At a quarter turn ball 1 comes in front of ball 0 and is drawn last, so nothing follows it.
   assert.equal(show("#chair-sit-0", 64), markup("chair-sit-0", drawBabyFrame(baby, 10, planner.depthOrder, 64, 1)));
   assert.match(elements["chair-sit-0"].innerHTML, /^(<path fill="#\w+" d="[^"]+"\/>)+<g id="chair-sit-0-over-tray"><\/g>$/);
+  // A baby that holds a toy names the ball that holds it in place of the tray's, and the group follows the toy.
+  place.attributes["data-held-ball"] = "0";
+  const order = drawBabyFrame(baby, 10, planner.depthOrder, 64, 1).depthOrder;
+  const holding = drawBabyFrame(baby, 10, order, 0, 0, "", null, true);
+  assert.equal(show("#planner-0"), pictureMarkup(holding, {dx: -3, dy: 2, clipId: "live-eye-planner-0",
+                                                           overId: "planner-0-over-toy"}));
+  assert.match(elements["planner-0"].innerHTML, /<g id="planner-0-over-toy">/);
+  // Without the toy the same frame is drawn whole again.
+  delete place.attributes["data-held-ball"];
+  assert.ok(!show("#planner-0").includes("<g"));
 });
 
 // A page that draws the baby's eyelids: an entry frame and a frame the hand holds, both prepared, each with the groups

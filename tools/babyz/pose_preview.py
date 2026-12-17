@@ -19,7 +19,7 @@ from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
                                         entry_animation)
-from tools.babyz.page_modules import LIVE_MODULE, module_script
+from tools.babyz.page_modules import LIVE_MODULE, WEB, inline_module, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
                                     tear_balls, turned_head)
@@ -368,7 +368,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if chair_group in candidate.get("chairGroups", {}):
                 # The ball the chair's tray is drawn after. The frame's drawing keeps what follows that ball in a
                 # group of its own, which the page draws again over the tray while the chair holds the baby
-                # (web/babyz/entry-playback.mjs drawTray).
+                # (web/babyz/entry-playback.mjs drawParts).
                 fixed["data-tray-ball"] = str(TRAY_BALL)
         elif pose_id.startswith(("held-still-", "held-moving-", "landing-")) and candidate.get("stateSixPickup"):
             fixed["data-pickup-sequence"] = candidate["stateSixPickup"]
@@ -641,6 +641,9 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         # The module also draws the eyelids of a baby whose frames stay prepared.
         live_data += module_script(LIVE_MODULE)
     playback = (Path(__file__).resolve().parents[2] / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
+    # A room also orders the baby among its toys (babyz/rooms.md#the-draw-order-on-the-pages).
+    room_scripts = (BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER + inline_module(WEB / "babyz/draw-order.mjs")
+                    if room_pose and interactive else "")
     gaze_control = ('<label><input id="pose-gaze" type="checkbox"> Look at me</label>'
                     if interactive and room_pose and eyes and not look_at_user else "")
     return f"""<section aria-labelledby="baby-pose-heading"><h2 id="baby-pose-heading">Baby entry pose</h2>
@@ -649,4 +652,4 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
 <div><label>Frame <input id="pose-frame" type="range" min="0" max="{len(layers)-1}" value="0"></label>
 <output for="pose-frame" id="pose-number">{first}</output>
 <button type="button" id="pose-play">Play entry</button>{gaze_control}</div>{reference_defs}{live_data}</section>
-<script type="module">{playback}</script>{BABY_VOICE_LISTENER + SCRIPT_SOUND_LISTENER if room_pose and interactive else ""}"""
+<script type="module">{playback}</script>{room_scripts}"""

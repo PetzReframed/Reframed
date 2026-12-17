@@ -130,6 +130,28 @@ test("a picture carries what it draws after a ball, the ball's iris and the face
   for (const other of [3, 6]) assert.equal(drawBallModel(model, null, other).over, null);
 });
 
+test("a picture can part where a ball it leaves out lies, before all that belongs to the next drawn ball", () => {
+  // Ball 2 is left out. It lies between ball 0 and ball 1, as the ball between the baby's hands that holds a toy does
+  // (babyz/toys.md#playing-with-the-toy). One line of ball 1 is drawn before that ball and one after it.
+  const model = depth => baby({
+    frame: [at(0, 0), at(30, 0, -2), at(0, 0, depth), at(60, 0, -3)],
+    balls: [ball(), ball({fill: 50}), ball({shown: false}), ball({fill: 60})],
+    lines: [line(0, 1, 120, 1), line(1, 3, 130, 0)]});
+  const parted = depth => {
+    const picture = drawBallModel(model(depth), null, 2, true), drawn = pixels(picture);
+    return [[-5, 5], [35, 5], [15, -1], [45, -1], [65, 5]].map(([x, y]) =>
+      [drawn.get(`${x},${y}`), picture.over.pixels[(y - picture.bounds[1]) * picture.width + x - picture.bounds[0]]]);
+  };
+  assert.deepEqual(parted(-1), [[40, 0], [50, 1], [120, 1], [130, 1], [60, 1]]);
+  // Behind every ball the whole picture follows it, and before every ball nothing does.
+  assert.deepEqual(parted(5).map(([, after]) => after), [1, 1, 1, 1, 1]);
+  assert.deepEqual(parted(-9).map(([, after]) => after), [0, 0, 0, 0, 0]);
+  // A ball that is drawn parts the picture after itself with and without the request.
+  assert.deepEqual(drawBallModel(model(-1), null, 1, true).over, drawBallModel(model(-1), null, 1).over);
+  // A ball the model lacks parts nothing.
+  assert.equal(drawBallModel(model(-1), null, 9, true).over, null);
+});
+
 // A drawing written as rows of cells: a mask of the cells that hold one of `kinds`.
 function cells(drawing, kinds) {
   const rows = drawing.split(/\s+/);

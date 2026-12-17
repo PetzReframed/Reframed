@@ -161,7 +161,8 @@ function photoShot(doc, scene, size, {background, kind, last}) {
     .filter(node => visible(node.ownerSVGElement) && visible(node) && node.getBoundingClientRect().width > 0)
     .map(node => ({node, rect: covered(toRoom(node))}));
   const {rect, joined} = photoRect(chosen.babies.map(node => covered(toRoom(node))), sprites);
-  const keep = background ? null : [...chosen.babies, ...joined.map(sprite => sprite.node)];
+  const keep = background ? null : [...chosen.babies, ...joined.map(sprite => sprite.node),
+                                    ...scene.querySelectorAll("use[data-baby-toy], use[data-baby-over-toy]")];
   const layers = photoLayers(scene, visible).filter(node => !keep || (node.localName === "svg" &&
     keep.some(kept => node.contains(kept))));
   const resolve = usedBy(doc), place = keepPlace(keep), shown = displayedIn(view);
