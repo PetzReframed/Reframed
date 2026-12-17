@@ -203,11 +203,76 @@ export function onWall([left, top, right, bottom], walls) {
 const drawLevel = toy => Number(toy.ownerSVGElement.style.zIndex);
 
 // A room's floor, which the preparer writes on one element of the room's scene from the room's surface map: the horizon
-// under each column, the rows of materials and the size of a cell (babyz/nursery.md#first-entry-toy-placement).
+// under each column, the rows of materials and the size of a cell (babyz/nursery.md#first-entry-toy-placement), and
+// the room's short ledges, each as [left, top, right, bottom] (babyz/nursery.md#what-a-falling-toy-meets).
 function roomFloor(scene) {
   const surface = scene.querySelector("[data-room-floors]")?.dataset;
   return {horizons: surface?.roomFloors?.split(",").map(Number), materials: surface?.roomMaterials?.split(","),
-          cell: Number(surface?.floorCell)};
+          cell: Number(surface?.floorCell),
+          ledges: (surface?.roomLedges ?? "").split(";").filter(Boolean).map(ledge => ledge.split(",").map(Number))};
+}
+
+// AlpoSprite::IsLevitatingOverCase (VA 0x6449f7): whether a toy drawn at `rect` falls in front of `under`, the case
+// that caseUnder finds, in a room `height` high. It does while the two overlap, the case's bottom lies 10 or more below
+// the toy's and the toy's bottom lies at least the toy's height above the room's bottom.
+export function overCase(under, [left, top, right, bottom], height) {
+  if (!under) return false;
+  const [l, t, r, b] = under;
+  return l < right && t < bottom && left < r && top < b && b >= bottom + 10 && 2 * bottom - top <= height;
+}
+
+// A sprite's drawn rectangle in its room, as the draw order finds it (web/babyz/draw-order.mjs).
+function shownRect(toy) {
+  if (toy.dataset.hitRect) return toy.dataset.hitRect.split(",").map(Number);
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform"))?.slice(1).map(Number) ?? [];
+  if (x === undefined) return null;
+  if (toy.dataset.drawRect) return toy.dataset.drawRect.split(",").map((side, i) => Number(side) + (i % 2 ? y : x));
+  const frame = toy.querySelector(":is([data-toy-frame], [data-food-frame]):not([display=none])") ??
+    toy.querySelector(":scope > rect");
+  if (!frame) return null;
+  const [left, top, width, height] = ["x", "y", "width", "height"].map(name => Number(frame.getAttribute(name)));
+  return [x + left, y + top, x + left + width, y + top + height];
+}
+
+// The case under a toy that moves (AlpoSprite::DoDefaultPhysics, VA 0x644e3c-0x645151,
+// babyz/nursery.md#what-a-falling-toy-meets): the union of the drawn rectangles of the room's sprites that the room
+// draws before the toy, that move slower than 1 and that `rect`, the toy's drawn rectangle, overlaps. The original
+// leaves out the hand's sprite and the sprite it holds, props, a rooted plant, the pillows and the Red Toy Car, whose
+// GetSpeed answers 10 whatever its speed (Red Toy Car VA 0x100012b0). On the pages these are the high chair, which
+// sorts before every toy, the baby while neither the crib nor the high chair holds it, and the toys drawn before this
+// one that nothing holds and no tray carries. The answer is null when there is none.
+function caseUnder(toy, scene, [left, top, right, bottom]) {
+  const level = view => Number(view?.style?.zIndex) || 0;
+  const own = level(toy.ownerSVGElement);
+  if (!own) return null;
+  const rects = [];
+  if (scene.dataset?.chairRect) rects.push(scene.dataset.chairRect.split(",").map(Number));
+  // The baby's playback answers the draw order's question with the baby's rectangle and the toy it holds.
+  const baby = {};
+  scene.dispatchEvent?.(new CustomEvent("babyz-draw-order", {detail: baby}));
+  const babyLevel = level(scene.querySelector?.(":scope > svg.entry-centers"));
+  if (baby.rect && babyLevel && babyLevel < own) rects.push(baby.rect);
+  // GetRooted (slot +0x334) answers yes for a live plant only (Sprite_Seed).
+  const rooted = other => /-seed$/.test(other.dataset.toyKind ?? "") &&
+    Array.from(other.querySelectorAll?.("[data-toy-frame]") ?? []).some(frame =>
+      frame.getAttribute("display") !== "none" && /^(Used|Bloom)[ABC][A-F]$/.test(frame.dataset.toyFrame));
+  for (const view of scene.querySelectorAll?.(":scope > svg") ?? []) {
+    const other = view.firstElementChild, at = level(view);
+    if (!view.matches?.(".movable-toy, .nursery-prop") || !other?.id || other === toy || other === baby.holds ||
+        !at || at >= own || [view, other].some(node => node.getAttribute("display") === "none")) continue;
+    const {dataset} = other;
+    if (dataset.moving !== undefined || dataset.held || scene.dataset?.heldToy === other.id ||
+        dataset.chairSlot !== undefined || /-pillow$|^toy-car$/.test(dataset.toyKind ?? "") || rooted(other)) continue;
+    const drawn = shownRect(other);
+    if (drawn) rects.push(drawn);
+  }
+  let union = null;
+  for (const [l, t, r, b] of rects) {
+    if (!(left < r && top < b && l < right && t < bottom) || (!l && !t && !r && !b)) continue;
+    union = union ? [Math.min(union[0], l), Math.min(union[1], t), Math.max(union[2], r), Math.max(union[3], b)]
+      : [l, t, r, b];
+  }
+  return union;
 }
 
 function materialAt(materials, cell, x, y) {
@@ -218,25 +283,34 @@ function materialAt(materials, cell, x, y) {
 // AlpoSprite::DoDefaultPhysics for a toy that nothing holds (VA 0x644b0c, babyz/nursery.md#first-entry-toy-placement,
 // babyz/toys.md#the-hand-and-a-toy): the flight, the rebound, the landing roll, the floor travel and the playpen
 // clipping, one update every 30 ms, from the place `origin` with the velocity (dx, dy) of the hand's last move or of a
-// push. `body` is the toy as the motion needs it:
+// push. The toy also lands on the room's short ledges and falls in front of the case, the still sprites drawn before
+// it (babyz/nursery.md#what-a-falling-toy-meets). `body` is the toy as the motion needs it:
 // - toy and scene, the toy's element and the scene of its room, and width and height, the room's size,
-// - horizons, materials and cell, the room's floor (roomFloor),
+// - horizons, materials, cell and ledges, the room's floor (roomFloor), and landsOnLedges, false for a toy that no
+//   ledge holds,
 // - elasticity, the bounce adjective, and friction(), the friction adjective in each update of the floor travel,
 // - bounds(), the rectangle of the frame the toy shows about its place, as {left, top, right, bottom},
 // - position(), its place, or nothing while it has none, drawRect(), its drawn rectangle in the room, and
 //   place([x, y]), which moves it,
-// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, and next(update), which runs
-//   `update` at the next update,
+// - contact(), which plays a floor contact, rest(), which the motion calls when it ends, next(update), which runs
+//   `update` at the next update, and draw(range), which draws as (rand() >> 2) % range,
 // - stacker(), a block's rules, if any, roll(vx, vy), a ball's frames, moved(speed) and bounced(), which tell a 3D toy
 //   its speed after an update and that it met the floor. A body may leave these four out.
-// A toy that the motion does not move keeps its place: no update is to come and rest() is not called.
+// A toy that the motion does not move keeps its place: no update is to come and rest() is not called. While an update
+// is to come and the toy moves at 1 or faster, it carries data-moving, which keeps it out of the other toys' case.
 export function startMotion(body, origin, dx, dy) {
   const {toy, scene, horizons, materials, cell, width, height} = body;
-  if (toy.dataset) delete toy.dataset.fall;
+  if (toy.dataset) {
+    delete toy.dataset.fall;
+    delete toy.dataset.moving;
+  }
   if (!horizons?.length || !(cell > 0)) return;
   const rebound = Math.max(0, body.elasticity) / 100;
   const gravity = 6.5 * Number(toy.dataset?.gravity ?? 50) / 50;
   const floorOffset = Number(toy.dataset?.floorOffset ?? 0);
+  // The physics look for a ledge only for a sprite whose flag 0x3dd5 is set, which the pillow's constructor clears
+  // (VA 0x645741, 0x64642f, Sprite_Pill VA 0x6a5758).
+  const ledges = body.landsOnLedges === false ? [] : body.ledges ?? [];
   const stacker = () => body.stacker?.();
   function horizon(x, {left, right}) {
     const column = value => Math.max(0, Math.min(horizons.length - 1, Math.floor(value / cell)));
@@ -254,6 +328,59 @@ export function startMotion(body, origin, dx, dy) {
   const scale = Math.min(1, 200 / Math.hypot(dx, dy));
   let vx = dx * scale;
   let vy = dy * scale;
+  // The case of the other toys leaves out a sprite that moves at 1 or faster (GetSpeed, VA 0x411190).
+  function next(update) {
+    if (toy.dataset && Math.hypot(vx, vy) >= 1) toy.dataset.moving = "";
+    else if (toy.dataset) delete toy.dataset.moving;
+    body.next(update);
+  }
+  function rest() {
+    if (toy.dataset) delete toy.dataset.moving;
+    body.rest();
+  }
+  // The drawn place, the depth toward the viewer and its step in each update, whether the toy falls in front of the
+  // case (state 3), the ledge it lies on (state 2) and whether it met the floor or a ledge in the last update and in
+  // the one before.
+  let screenX = x, screenY = y, depth = 0, depthStep = 1, levitating = false, onLedge = null;
+  let contactSound = false, streak = false;
+  const roomCenterX = Math.trunc(width / 2);
+  function screenCenter(x, y, rect) {
+    return [Math.trunc(x + (rect.left + rect.right) / 2), Math.trunc(y + (rect.top + rect.bottom) / 2)];
+  }
+  const initialRect = body.bounds();
+  const history = Array(5).fill(screenCenter(screenX, screenY, initialRect));
+  // The case under the toy drawn at (atX, atY) while the toy falls in front of it (AlpoSprite::IsLevitatingOverCase,
+  // VA 0x6449f7), or null. Only a toy that meets the floor (materials) has one on the pages.
+  function caseInFront(atX, atY, {left, top, right, bottom}) {
+    if (!materials) return null;
+    const drawn = [atX + left, atY + top, atX + right, atY + bottom];
+    const under = caseUnder(toy, scene, drawn);
+    return overCase(under, drawn, height) ? under : null;
+  }
+  // The logical place of a toy drawn `depth` toward the viewer from it (VA 0x645b05-0x645bfc).
+  function deepen({left, right}) {
+    const ratio = depth * 2.7 / 450;
+    const frameCenterX = Math.trunc((left + right) / 2);
+    x = Math.trunc((x + frameCenterX + roomCenterX * ratio) / (1 + ratio)) - frameCenterX;
+    y -= Math.trunc(depth * 2.7);
+  }
+  // A toy let go on the floor in front of the case falls in front of it (state 3): the depth that its height above the
+  // floor and a third of its way down to the case's bottom give raises its logical place, and the depth grows as it
+  // falls (VA 0x645990-0x645caa).
+  function fallInFront(under, rect, floor) {
+    levitating = true;
+    depthStep = 1;
+    depth = Math.trunc((y + rect.bottom - floor) / 2.7) + Math.trunc((under[3] - (y + rect.bottom)) / 3);
+    deepen(rect);
+    vx *= 0.4;
+  }
+  // The contact of the last update plays as the next one starts (field 0x442a, VA 0x6453d9-0x645402). The page plays
+  // it once while the toy meets the floor or a ledge in one update after another.
+  function contactPlays() {
+    if (contactSound && !streak) body.contact();
+    streak = contactSound;
+    contactSound = false;
+  }
   function startRoll(immediate) {
     let remainderX = 0, remainderY = 0;
     function roll() {
@@ -285,8 +412,20 @@ export function startMotion(body, origin, dx, dy) {
       body.place([x, y]);
       if (Math.hypot(vx, vy) < 1) {
         body.roll?.(0, 0);
+        // A toy that stops on the floor in front of the case is let go again where it lies and falls in front of it
+        // in the same update (VA 0x648983-0x6489aa, 0x6453d9-0x6455af).
+        const under = y + bottom > horizon(x, rect) && caseInFront(x, y, rect);
+        if (under) {
+          [screenX, screenY] = [x, y];
+          vx = vy = 0;
+          contactSound = streak = false;
+          history.fill(screenCenter(x, y, rect));
+          fallInFront(under, rect, horizon(x, rect));
+          step();
+          return;
+        }
         stacker()?.landed();
-        body.rest();
+        rest();
         return;
       }
       bump(true);
@@ -296,43 +435,37 @@ export function startMotion(body, origin, dx, dy) {
       if (stacker()?.settle(Math.hypot(vx, vy))) vx = vy = 0;
       body.moved?.(Math.hypot(vx, vy));
       body.roll?.(vx, vy);
-      body.next(roll);
+      next(roll);
     }
     if (immediate) roll();
-    else body.next(roll);
+    else next(roll);
   }
-  let screenX = x, screenY = y, depth = 0, depthStep = 1, tossed = false;
-  const initialRect = body.bounds();
-  const {bottom} = initialRect;
-  const roomCenterX = Math.trunc(width / 2);
-  const initialFloor = horizon(x, initialRect);
-  if (y + bottom >= initialFloor) {
-    if (!materials) return;
-    if (dy >= 0) {
-      if (dx || dy) startRoll(false);
+  // State 2 moves a toy along the ledge it lies on by its speed across, keeps its bottom on the ledge's bottom and
+  // slows it by half the friction factor in each update (VA 0x646121-0x646231). Nothing ends the ledge at its sides.
+  function slide() {
+    contactPlays();
+    const rect = body.bounds();
+    const kept = body.position();
+    if (kept) [x, y] = kept;
+    x = Math.max(-rect.left, Math.min(width - rect.right, x + Math.trunc(vx)));
+    y = Math.max(-rect.top, Math.min(height - rect.bottom, onLedge[3] - rect.bottom));
+    body.place([x, y]);
+    if (Math.hypot(vx, vy) < 1) {
+      body.roll?.(0, 0);
+      stacker()?.landed();
+      rest();
       return;
     }
-    vx *= 0.4;
-    if (Math.hypot(vx, vy) < 2) {
-      startRoll(false);
-      return;
-    }
-    depth = Math.trunc((y + bottom - initialFloor) / 2.7);
-    depthStep = -1;
-    // A toy tossed from the ground knocks no block until it lands (state 3, Sprite_Block_X1::RunUpdate).
-    tossed = true;
-    const ratio = depth * 2.7 / 450;
-    const frameCenterX = Math.trunc((initialRect.left + initialRect.right) / 2);
-    x = Math.trunc((x + frameCenterX + roomCenterX * ratio) / (1 + ratio)) - frameCenterX;
-    y -= Math.trunc(depth * 2.7);
+    bump(false);
+    const drag = ((100 - body.friction()) | 0) / 100 * 0.5;
+    vx *= drag;
+    vy *= drag;
+    body.moved?.(Math.hypot(vx, vy));
+    body.roll?.(vx, vy);
+    next(slide);
   }
-  let contactSound = false;
-  function screenCenter(x, y, rect) {
-    return [Math.trunc(x + (rect.left + rect.right) / 2), Math.trunc(y + (rect.top + rect.bottom) / 2)];
-  }
-  const history = Array(5).fill(screenCenter(screenX, screenY, initialRect));
   function step() {
-    if (contactSound) body.contact();
+    contactPlays();
     const rect = body.bounds();
     const {left, top, right, bottom} = rect;
     // A filmstrip change can clip the displayed rectangle between physics ticks.
@@ -345,11 +478,30 @@ export function startMotion(body, origin, dx, dy) {
       depth = 0;
       depthStep = 1;
     }
+    // The first ledge whose top the toy lies above, past either end by a third of its width at most, and whether its
+    // drawn rectangle lies above that top too (VA 0x64642f-0x6465a1).
+    const third = Math.trunc((right - left) / 3);
+    const ledge = ledges.find(([l, t, r]) => x + left > l - third && x + right < r + third && y + bottom <= t);
+    const aboveLedge = ledge && screenY + bottom <= ledge[1];
+    // The case is the one under the toy as the update starts (VA 0x644e3c-0x645151).
+    let under;
+    const inFront = () => (under ??= caseInFront(screenX, screenY, rect) ?? false);
     contactSound = materials && y + bottom >= floor && vy >= 0;
     // AlpoSprite::DoDefaultPhysics marks a toy that bounces, and nothing clears the mark (VA 0x647140, 0x647bf8).
     // The page marks it when the toy meets the floor.
     if (contactSound) body.bounced?.();
     if (contactSound && vy < 15) {
+      // A toy that meets the floor softly in front of the case falls in front of it from its drawn place, in the same
+      // update (VA 0x6467a9-0x646b23).
+      if (!levitating && inFront()) {
+        levitating = true;
+        [x, y] = [screenX, screenY];
+        depth = Math.trunc((y + bottom - floor) / 2.7) + Math.trunc((under[3] - (y + top)) / 4);
+        deepen(rect);
+        step();
+        return;
+      }
+      levitating = false;
       if (toy.dataset) delete toy.dataset.fall;
       x = screenX;
       y = screenY;
@@ -359,7 +511,9 @@ export function startMotion(body, origin, dx, dy) {
       startRoll(true);
       return;
     }
-    if (contactSound) {
+    // A hard contact bounces the toy unless it falls in front of the case (VA 0x6470d5-0x647140).
+    const bounced = contactSound && !inFront();
+    if (bounced) {
       // AlpoSprite::DoDefaultPhysics lets a block set its own velocity at a bounce (FixBounce, slot +0x2ac,
       // VA 0x644b0c, 0x619efe).
       if (stacker()) [vx, vy] = stacker().bounce();
@@ -374,33 +528,88 @@ export function startMotion(body, origin, dx, dy) {
     body.moved?.(Math.hypot(vx, vy));
     const nextX = x + Math.trunc(vx), nextY = y + Math.trunc(vy);
     x = nextX;
-    y = nextY + bottom >= floor ? floor + 1 - bottom : nextY;
+    // The floor holds the toy unless it falls in front of the case (VA 0x6475a7-0x647653).
+    y = !levitating && nextY + bottom >= floor ? floor + 1 - bottom : nextY;
     const shiftX = Math.trunc(depth * (x + frameCenterX - roomCenterX) / 450);
-    const projectedX = x + Math.trunc(shiftX * 2.7), projectedY = y + Math.trunc(depth * 2.7);
+    const projectedX = x + Math.trunc(shiftX * 2.7);
+    let projectedY = y + Math.trunc(depth * 2.7);
+    // A toy drawn down onto the top of the ledge below it bounces up at 0.7 of its speed, drawn a little above the
+    // ledge's bottom, and stays on the ledge when that leaves it slower than 12 (VA 0x6479fa-0x647d06).
+    const middle = Math.trunc((2 * projectedX + left + right) / 2);
+    if (aboveLedge && materials && projectedY + bottom >= ledge[1] && middle > ledge[0] && middle < ledge[2] &&
+        !inFront()) {
+      vx *= 0.7;
+      vy *= -0.7;
+      const low = Math.max(ledge[3], ledge[1] + 4);
+      projectedY += low - (projectedY + bottom) - body.draw(Math.trunc((low - ledge[1]) / 4));
+      contactSound = true;
+      body.bounced?.();
+      if (Math.hypot(vx, vy) < 12) {
+        onLedge = [ledge[0], ledge[1], ledge[2], low];
+        levitating = false;
+        depth = depthStep = 0;
+        [x, y] = [projectedX, projectedY];
+      }
+    }
     screenX = Math.max(-left, Math.min(width - right, projectedX));
     screenY = Math.max(-top, Math.min(height - bottom, projectedY));
     body.place([screenX, screenY]);
-    // The room orders a toy in the air by the ground below it (AlpoSprite::GetAddH, VA 0x644962,
-    // web/babyz/draw-order.mjs).
-    if (toy.dataset) toy.dataset.fall = String(Math.max(0, floor - y - bottom));
-    if (!tossed) bump(false);
-    if (contactSound) {
+    // The room orders a toy in the air by the ground below it and one on a ledge by its own bottom
+    // (AlpoSprite::GetAddH, VA 0x644962, web/babyz/draw-order.mjs).
+    if (toy.dataset && onLedge) delete toy.dataset.fall;
+    else if (toy.dataset) toy.dataset.fall = String(Math.max(0, floor - y - bottom));
+    // A toy that falls in front of the case knocks no block (state 3, Sprite_Block_X1::RunUpdate).
+    if (!levitating) bump(false);
+    if (bounced) {
       history.pop();
       history.unshift(screenCenter(screenX, screenY, rect));
     }
     // ClipToPlaypen confines the drawn rectangle without cancelling the airborne update.
-    if (materials || nextY + bottom < floor) {
+    if (onLedge) {
       body.roll?.(vx, vy);
-      body.next(step);
+      next(slide);
+    } else if (materials || nextY + bottom < floor) {
+      body.roll?.(vx, vy);
+      next(step);
     } else {
       if (toy.dataset) delete toy.dataset.fall;
       body.roll?.(0, 0);
       stacker()?.landed();
-      body.rest();
+      rest();
       if (contactSound) body.next(() => body.contact());
     }
   }
-  body.next(step);
+  const {left, right, bottom} = initialRect;
+  const initialFloor = horizon(x, initialRect);
+  if (y + bottom >= initialFloor) {
+    if (!materials) return;
+    const under = caseInFront(x, y, initialRect);
+    if (under) fallInFront(under, initialRect, initialFloor);
+    else {
+      if (dy >= 0) {
+        if (dx || dy) startRoll(false);
+        return;
+      }
+      vx *= 0.4;
+      if (Math.hypot(vx, vy) < 2) {
+        startRoll(false);
+        return;
+      }
+      depth = Math.trunc((y + bottom - initialFloor) / 2.7);
+      depthStep = -1;
+      deepen(initialRect);
+    }
+  } else if (Math.hypot(vx, vy) < 15 && caseInFront(x, y, initialRect)) {
+    // A toy let go slowly in the air in front of the case falls in front of it (VA 0x6456f3-0x64571a).
+    levitating = true;
+  } else if (Math.hypot(vx, vy) < 100) {
+    // A toy let go in the air slower than 100 lies on the first ledge that its bottom is near, 27 above the ledge's
+    // top to 15 below its bottom, past either end by a quarter of its width at most (VA 0x645741-0x64593d).
+    const quarter = Math.trunc((right - left) / 4);
+    onLedge = ledges.find(([l, t, r, b]) => x + left > l - quarter && x + right < r + quarter &&
+      y + bottom < b + 15 && y + bottom > t - 27) ?? null;
+  }
+  next(onLedge ? slide : step);
 }
 
 // The three rotations of a 3D toy, {rotationYZ, yaw, roll} from `rotation`, as ToySprite3D's Toss and Rest move them
@@ -512,7 +721,7 @@ export function bindToyMotion(doc, clock = globalThis) {
       },
     };
     startMotion({
-      ...tossed, ...detail, ...roomFloor(scene), position, next,
+      ...tossed, ...detail, ...roomFloor(scene), position, next, draw,
       place: ([x, y]) => toy.setAttribute("transform", `translate(${x} ${y})`),
       drawRect() {
         const [x, y] = position(), {left, top, right, bottom} = detail.bounds();
@@ -527,6 +736,7 @@ export function bindToyMotion(doc, clock = globalThis) {
     detail.stop = () => {
       clock.clearTimeout(timer);
       moving.delete(run);
+      delete toy.dataset?.moving;
     };
     detail.resume = () => next(waiting);
   });
@@ -705,7 +915,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const mounted = pictureFrame || cuckoo ? frames("MountedA") : [];
   // A ball rolls through its groups UsedA to UsedH (babyz/toys.md#the-roll-of-the-balls).
   const rolls = ball ? Array.from("ABCDEFGH", letter => frames("Used" + letter)) : [];
-  const {horizons, materials, cell} = roomFloor(scene);
+  const {horizons, materials, cell, ledges} = roomFloor(scene);
   // Each room keeps its own toys, the Nursery's when the toy names no other room (babyz/toys.md#saved-effects).
   const [room, entry] = toyEntry(toy);
   const storageKey = "babyz:" + room + ":toy:" + entry;
@@ -1039,8 +1249,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   // The toy as the motion needs it (startMotion). The Rattle's update reads the speed and the bounce the motion tells.
   const motionBody = {
-    toy, scene, horizons, materials, cell, width, height, elasticity, drawRect, place,
-    friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
+    toy, scene, horizons, materials, cell, ledges, landsOnLedges: !pillow, width, height, elasticity, drawRect, place,
+    draw, friction: () => friction, stacker: () => stacker, bounds: () => frameBounds(current),
     position: () => lastFreePosition, rest: savePosition, next: update => nextTick("motion", update),
     roll: ball ? rollFrame : undefined,
     moved(pace) {
@@ -1492,6 +1702,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       positionDirty = true;
     }
     for (const {id} of pending.values()) clock.clearTimeout(id);
+    delete toy.dataset?.moving;
     previousFrame = current;
     previous = toy.getAttribute("transform");
     if (tray) {

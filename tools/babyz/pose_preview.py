@@ -126,6 +126,19 @@ def entry_point(position, scale: int, turn: tuple[tuple[int, int], tuple[int, in
     return c_int16(x).value, c_int16(y).value, c_int16(z).value
 
 
+# The short ledges each room's RealInitArea appends to the Area's ledge list at offset 0x784, in that order, as
+# (left, top, right, bottom) (babyz/rooms.md#ledges-and-adjacency-regions). AlpoSprite::DoDefaultPhysics lands a
+# falling toy on them (VA 0x645741-0x64593d, 0x64642f-0x6465a1, 0x6479fa-0x647d06,
+# babyz/nursery.md#what-a-falling-toy-meets). The Nursery, the Playroom and the Back Yard append none.
+SHORT_LEDGES = {
+    "Attic": ((158, 90, 313, 110), (433, 161, 580, 181), (818, 225, 867, 245)),
+    "Clothes Closet": ((56, 203, 218, 223),),
+    "Family Room": ((444, 246, 634, 266), (637, 254, 827, 274), (146, 266, 251, 286), (81, 279, 188, 299),
+                    (26, 300, 126, 320), (0, 323, 62, 343)),
+    "Kitchen": ((712, 54, 832, 74), (641, 164, 704, 184), (295, 170, 437, 190)),
+}
+
+
 def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int, adopted_count: int,
                          *, room_pose: bool = False, play_nursery: bool = False, room_name: str = "Nursery") -> str:
     """Possible draw-point centers in the unscrolled, full-backdrop shell rectangle."""
@@ -156,8 +169,10 @@ def entry_center_overlay(room: PeFile, width: int, height: int, entry_index: int
         floors = ",".join(str(horizon_at(x)) for x in columns)
         room_floors = ",".join(str(horizon_at(x)) for x in range(0, width, cell))
         materials = ",".join(surface["materials"])
+        ledges = ";".join(",".join(map(str, ledge)) for ledge in SHORT_LEDGES.get(room_name, ()))
         placement = (f'data-first-x="{columns.start}" data-entry-floors="{floors}" '
-                     f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" ')
+                     f'data-floor-cell="{cell}" data-room-floors="{room_floors}" data-room-materials="{materials}" '
+                     + (f'data-room-ledges="{ledges}" ' if ledges else ""))
     else:
         for floor, positions in groupby(columns, horizon_at):
             span = list(positions)

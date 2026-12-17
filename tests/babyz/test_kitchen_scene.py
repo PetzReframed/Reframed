@@ -275,8 +275,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn("High Chair", names)
         self.assertNotIn("Milk Bottle", names)
         # The chair's RestingA lies at (573, 401)-(593, 441), so its draw point is (583, 421) and the seat 50 above it.
+        # A toy that falls over that rectangle falls in front of the chair.
         self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
-                      'data-chair-tray="543,421,593,481">', html)
+                      'data-chair-tray="543,421,593,481" data-chair-rect="573,401,593,441">', html)
+        # The room's floor names the Kitchen's three short ledges in the order the room appends them.
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
+                         "712,54,832,74;641,164,704,184;295,170,437,190")
         # The moving tray draws just once, separately from the static chair. Its lower right stays at (589, 452).
         chair = next(layer for layer in drawn.call_args.args[3] if layer["name"] == "High Chair")
         self.assertEqual(len(chair["draws"]), 1)

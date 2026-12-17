@@ -86,7 +86,8 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     toys = [layer for layer in after if layer["name"] not in MAGNET_FILMSTRIPS]
     fridge = fridge_view(game_dir, room, colors, width, height, language, layers[index])
     bottle_point = dict(first_fill_points(larger)).get("Milk Bottle")
-    chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle_point else None
+    chair_rect = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None)
+    chair = chair_rect if bottle_point else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
                                 table=crib, live=True, crawl=crib, worn=worn)
@@ -150,8 +151,11 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
+    # The high chair sorts before every toy (its offset is -50,000), so a toy that falls over it falls in front of it
+    # (AlpoSprite::DoDefaultPhysics, VA 0x644e3c-0x645151, babyz/nursery.md#what-a-falling-toy-meets).
+    case = f' data-chair-rect="{",".join(map(str, chair_rect))}"' if chair_rect else ""
     # The care line starts from the saved baby's fields when the page is prepared with one.
-    scene = f'<div class="scene" data-room="Kitchen"{feeding}>{content}</div>'
+    scene = f'<div class="scene" data-room="Kitchen"{feeding}{case}>{content}</div>'
     below = care_output(save) if feeding else ""
     scripts = (f'{feeding_scripts(game_dir, language, spoon=bool(closet)) if feeding else ""}{fridge_scripts(fridge["sounds"])}'
                f'{closet_script(game_dir, room, language) if closet else ""}')

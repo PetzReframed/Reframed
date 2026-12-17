@@ -331,9 +331,13 @@ class InstalledKitchenTests(unittest.TestCase):
         horizon = decode_surface_map(self.room.get("SRF", "KITCHEN"))["horizon"]
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], ",".join(map(str, horizon)))
         # The high chair's seat lies 50 above its draw point (583, 421), and the page holds the chair's actions,
-        # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md).
+        # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md). A toy that falls
+        # over the chair's RestingA falls in front of the chair.
         self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
-                      'data-chair-tray="471,304,666,364">', html)
+                      'data-chair-tray="471,304,666,364" data-chair-rect="501,284,666,559">', html)
+        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends (test_installed_rooms).
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
+                         "712,54,832,74;641,164,704,184;295,170,437,190")
         self.assertEqual(html.count("<image data-chair-frame="), 12)
         self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",

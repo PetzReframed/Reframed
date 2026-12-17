@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import PeFile
-from tests.babyz.test_installed_rooms import ENTRY_TOYS, FIRST_FILL
+from tests.babyz.test_installed_rooms import ENTRY_TOYS, FIRST_FILL, LEDGE_LIST, LEDGES
 from tests.babyz.test_kitchen_scene import filmstrip, module
 from tests.babyz.test_nursery_props import DOLL, bitmap, doll_skeleton
 from tests.petz.fixtures.resource_pe import resource_pe
@@ -17,6 +17,7 @@ from tests.shared.scp_fixture import END, START, descriptors, fixture as script_
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.kitchen_preview import draw_layers
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, resting_3d_toy
+from tools.babyz.pose_preview import SHORT_LEDGES
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, toy_layer
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
@@ -78,6 +79,12 @@ class RoomSceneTests(unittest.TestCase):
         # The entry toys follow the first fill, at the point of the chosen layout.
         self.assertEqual(first_fill_points("Clothes Closet", False)[-1], ("BathTub", (402, 465)))
         self.assertEqual(first_fill_points("Family Room", True)[-1], ("Record Player", (629, 490)))
+
+    def test_pages_carry_the_short_ledges_each_room_appends(self):
+        # The installed comparison checks LEDGES against each room's RealInitArea. The rooms without a short ledge,
+        # the Back Yard among them, carry none.
+        ledges = {room: tuple(row[1] for row in rows if row[0] == LEDGE_LIST) for room, rows in LEDGES.items()}
+        self.assertEqual(SHORT_LEDGES, {room: rows for room, rows in ledges.items() if rows})
 
     def test_family_room_props_draw_at_rest_by_bottom_then_creation(self):
         room = self.room("Family Room", FAMILY_ROOM)
@@ -215,6 +222,8 @@ class RoomSceneTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "-17")
         self.assertEqual(re.search(r'data-entry-floors="([^"]+)"', html)[1], ",".join(["6"] * 25 + ["2"] * 26))
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], "6,2")
+        # The Back Yard has no short ledge for a falling toy to land on.
+        self.assertNotIn("data-room-ledges", html)
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Back Yard audio:", error)', html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
@@ -238,6 +247,9 @@ class RoomSceneTests(unittest.TestCase):
         sentence = "Once in a while a butterfly comes to the window and flutters outside it."
         # Without Flowers.toy no butterfly comes.
         bare = page("Attic", "attic-bare.html")
+        # The room's floor names the Attic's three short ledges, on which a falling toy lands.
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', bare)[1],
+                         "158,90,313,110;433,161,580,181;818,225,867,245")
         for text in ('class="butterflies"', "babyz/butterflies.mjs", sentence):
             self.assertNotIn(text, bare)
         # Each kind's filmstrip: a resting group, which a shut window never shows, then FlyA's two frames and FlyB's

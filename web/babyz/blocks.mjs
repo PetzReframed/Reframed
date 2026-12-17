@@ -336,12 +336,12 @@ function moveInside(host, block) {
 }
 
 // Sprite_Block_X1::RunUpdate's bump (VA 0x6168d0). Each block of a structure answers a sprite of the room that moves
-// at 1 or faster, out of the hand and not in a toss from the ground, whose draw rectangle overlaps the block's
-// rectangle: a sprite rolling on the ground moves a block that stands on the structure's floor line, and a sprite in
-// the air one that stands above it. The block takes 50 to 74 hundredths of the sprite's speed along the sprite's
-// heading and leaves the structure, a block above the floor line falling to that line, and the blocks the structure
-// then lets fall take their part of that speed. `detail` names the moving toy, its draw rectangle, its velocity and
-// whether it rolls on the ground.
+// at 1 or faster, out of the hand and not falling in front of the sprites behind it (state 3), whose draw rectangle
+// overlaps the block's rectangle: a sprite rolling on the ground moves a block that stands on the structure's floor
+// line, and a sprite in the air one that stands above it. The block takes 50 to 74 hundredths of the sprite's speed
+// along the sprite's heading and leaves the structure, a block above the floor line falling to that line, and the
+// blocks the structure then lets fall take their part of that speed. `detail` names the moving toy, its draw
+// rectangle, its velocity and whether it rolls on the ground.
 export function bumpBlocks(scene, {toy, rect: hit, vx, vy, rolling}) {
   const speed = Math.hypot(vx, vy);
   if (speed < 1) return;

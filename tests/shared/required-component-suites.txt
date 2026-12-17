@@ -72,6 +72,7 @@ tests/babyz/rattle.test.mjs
 tests/babyz/floor-piano.test.mjs
 tests/babyz/drum.test.mjs
 tests/babyz/ball-roll.test.mjs
+tests/babyz/falling-toy.test.mjs
 tests/babyz/toy-used.test.mjs
 tests/babyz/pillows.test.mjs
 tests/babyz/picture-frames.test.mjs
