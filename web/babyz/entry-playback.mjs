@@ -3815,23 +3815,26 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     seat.wait = rand2(60, 120, random);
   }
   function pushBath(action) {
-    // The bath's actions by their groups, and its metascripts 500 and 629, whose actions play by the same groups
-    // (expand). An action or a metascript of several scripts takes one through ScriptRand, which the page draws from
-    // its generator.
+    // The bath's actions by their groups, and its metascripts 500, 629 and 501, whose actions play by the same groups
+    // or, for 501's actions 64 and 46 in state 13, by the poop's and the follow-up's (expand). An action or a
+    // metascript of several scripts takes one through ScriptRand, which the page draws from its generator.
     const groups = actions[action] ?? bathActions[action];
     const script = groups.length > 1 ? (random() >> 2) % groups.length : 0;
     if (actions[action]) seat.queue.push(metascript(action, script));
     else push(groups[script]);
   }
-  function completedInBath() {
-    // At a completed action the baby looks at each toy that floats in the tub at a 10 percent chance, which the pages
-    // do not have. Otherwise, at a 50 percent chance, it looks at the player at 70 percent and else at a random point
-    // (VA 0x5c9663-0x5c9b5c). It wants out once its wait has passed, counted at 14 updates a second, or within 30
-    // seconds of its last crying (VA 0x5c9b5f-0x5c9bb2). Then its action becomes metascript 629 at a 75 percent chance,
+  function completedInBath(scrubbed) {
+    // At a completed action a scrubbed baby looks at the player. Any other looks at each toy that floats in the tub at
+    // a 10 percent chance, which the pages do not have, and otherwise, at a 50 percent chance, at the player at 70
+    // percent and else at a random point (VA 0x5c9663-0x5c9b5c). It wants out once its wait has passed, counted at 14
+    // updates a second, or within 30 seconds of its last crying (VA 0x5c9b5f-0x5c9bb2). A scrubbed baby then takes
+    // metascript 501 as its action, and one that plays 501 unscrubbed takes 500 again (VA 0x5c9bb9-0x5c9c0e). Then
+    // its action becomes metascript 629 at a 75 percent chance,
     // which turns its automatic talking off and notes the frame, and 629 ends at a 20 percent chance with 500, which
     // turns the talking on again (VA 0x5c9c13-0x5c9cd9). Its emotion changes as on the changing table, and a baby that
     // does not cry and gets one asks for a sound of type PickFrom3(11, 5, 18) (VA 0x5c9cd9-0x5c9ff1, clothesSound).
-    if (percentChance(50)) {
+    if (scrubbed) look("user");
+    else if (percentChance(50)) {
       if (percentChance(70)) look("user");
       else lookAtRandomPoint();
     }
@@ -3839,6 +3842,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                            (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
       seat.wantsOut = true;
     }
+    if (scrubbed) seat.action = 501;
+    else if (seat.action === 501) seat.action = 500;
     if (seat.wantsOut) {
       if (seat.action !== 629) {
         if (percentChance(75)) {
@@ -3854,19 +3859,38 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function inBath() {
     // Each update of state 2 counts itself and pops, and at a completed action the baby plays its action
-    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). After each pop ball 70 lies on the tub's sit point
-    // (VA 0x5ca02f-0x5ca107). The scrubbing and the tickle (CheckForScrubbingOrTickling, slot +0x714,
-    // VA 0x5c949c-0x5c94d6), which make metascript 501 the action (VA 0x5c9bb9-0x5c9c13), are left out.
+    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). Before the pop it asks whether the baby is scrubbed (scrubbedInTub),
+    // and an answer while the action is metascript 500 keeps the rest of the shown action and drops what follows
+    // (ResetStack(0, 5), VA 0x5c949c-0x5c94d6). After each pop ball 70 lies on the tub's sit point
+    // (VA 0x5ca02f-0x5ca107).
     seat.count++;
+    const scrubbed = scrubbedInTub();
+    if (scrubbed && seat.action === 500) resetStack();
     const done = pop();
     bathCues();
     if (done) {
-      completedInBath();
+      completedInBath(scrubbed);
       pushBath(seat.action);
       pop();
     }
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
+  }
+  function scrubbedInTub() {
+    // CheckForScrubbingOrTickling(false) (slot +0x714, VA 0x5cb095), where the page holds metascript 501: the hand
+    // holds the Blue Brush, the Rag or the Towel, toy types 9, 44 and 56, and its draw rectangle overlaps the baby's,
+    // edges apart, or it holds the Watering Can, type 58, which pours on the baby (its slot +0x3f0), or a ball is
+    // being pet (petBall). UpdateTicklingCursor, which follows a pet ball (slot +0x74c), does nothing while the hand
+    // holds one of those toys. The original also answers for an empty hand that pets a ball, whose press lifts the
+    // baby on the page, and turns the cursor back to neutral for a hand that holds nothing.
+    if (!actions[501]) return false;
+    const toy = doc.getElementById(scene.dataset?.heldToy ?? "");
+    const kind = toy?.dataset.toyKind;
+    if (["blue-brush", "rag", "towel"].includes(kind)) {
+      const [left, top, right, bottom] = drawRect(), [toyLeft, toyTop, toyRight, toyBottom] = heldRect(toy);
+      if (toyLeft < right && toyTop < bottom && left < toyRight && top < toyBottom) return true;
+    }
+    return (kind === "watering-can" && canOnBaby) || petBall() !== -1;
   }
   function bathCues() {
     // After the pop (VA 0x5c94fc-0x5c9663). At cue 7 the tub plays a water sound, slot 4 + (rand() >> 2) % 5 of its
@@ -4877,8 +4901,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   function tickling() {
     // HandleTickling (slot +0x69c, VA 0x55b5e3), in each update while goal processing is on. The page runs it on the
-    // floor: the states of the crib, the high chair and the changing table ask CheckForScrubbingOrTickling instead
-    // (VA 0x5cb095), which the page leaves out. The tug count at 0x7458 and bytes 0x51e0 to 0x51e2 are taken as clear.
+    // floor: the states of the crib, the high chair, the changing table and the tub ask CheckForScrubbingOrTickling
+    // instead (VA 0x5cb095), which the page asks in the tub only (scrubbedInTub). The tug count at 0x7458 and bytes
+    // 0x51e0 to 0x51e2 are taken as clear.
     //
     // A baby that is not tickled, whose bytes 0x536c and 0x51e5 are clear, starts when a ball is being pet
     // (petBall), no goal has priority 100, and the toy allows it: the brush only while it brushes the top of the head,

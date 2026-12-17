@@ -335,6 +335,10 @@ TABLE_CRY_GROUPS = (
 # crib, the high chair or the reach already plays is left out for it. Action 499 carries cues 6 and 7, at which the tub
 # splashes and the baby drifts in the water (VA 0x5c94fc-0x5c9663), besides cues 0 and 24.
 BATH_METASCRIPTS = (500, 629)
+# At a completed action a scrubbed baby plays metascript 501 (VA 0x5c9bb9-0x5c9c0e). Each of its scripts looks at the
+# player, sends cue 7, plays action 66, whose two scripts push the vocal actions 23 and 24, up to once and then action
+# 64 or 46 in state 13.
+BATH_SCRUB_METASCRIPTS = (501, 66)
 BATH_CUES = (0, 6, 7, 24)
 BATH_GROUPS = (
     ("bath-drop-", 435, 6, 42), ("bath-42-3-", None, 42, 3), *((f"bath-499-{i}-", 499, 3, 3, i) for i in range(5)),
@@ -1179,6 +1183,11 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                     bath_scripts = metascripts(sources, BATH_METASCRIPTS) if bath else {}
                                     if bath_scripts:
                                         scripts.update(bath_scripts)
+                                        # The scrub joins the bath where the follow-up plays action 46 and the poop
+                                        # action 64, whose groups and transitions to state 13 and back it plays, and
+                                        # the voice holds the vocal actions 23 and 24.
+                                        if "46" in variants and "64" in sitting and {"23", "24"} <= set(vocal):
+                                            scripts.update(metascripts(sources, BATH_SCRUB_METASCRIPTS))
                                         candidate["bathActions"] = bath_actions
                                         candidate["bathGroups"] = {}
                                         six, lift = candidate["stateSixPickup"], bath_actions["442"][0]

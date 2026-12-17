@@ -16,8 +16,9 @@ from server.petz.assets import PeFile
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
 from tools.babyz.bathtub import SEAT_DROP, SLOSH, SOUNDS, bathtub_view
-from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, CHAIR_GROUPS, CRIB_GROUPS,
-                                         REACH_GROUPS, metascripts, table_groups, transition_action)
+from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, BATH_SCRUB_METASCRIPTS,
+                                         CHAIR_GROUPS, CRIB_GROUPS, REACH_GROUPS, metascripts, table_groups,
+                                         transition_action)
 from tools.babyz.room_inventory import coff_symbols
 from tools.babyz.room_preview import ROOMS, room_layers, room_module
 
@@ -60,6 +61,7 @@ SLOTS = {
     0x7b8: "?Bathtub1@BabySprite@@UAEXPAVAlpoSprite@@@Z", 0x8e8: "?PushScript@BabySprite@@UAEXH@Z",
     0xa14: "?ForceADiaperOnIfNeeded@BabySprite@@UAEXXZ",
     0x47c: "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
+    0x720: "?WhichBallBeingPet@BabySprite@@UAEHXZ", 0x154: "?MapFromUBall@BabySprite@@UAEHW4UBall@@@Z",
 }
 CODE = (
     # BabyStateHeld lets a baby go into the sprite that GetChairNearby (slot +0x4e0) finds when its toy type,
@@ -126,7 +128,9 @@ CODE = (
     # At cue 6 the tub splashes (slot +0x418) at a 50 percent chance and otherwise plays a hand splash (slot +0x414).
     (0x5c9629, "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc025ff00000085c074108b4dec8b118b4decff9218040000eb0e"
                "8b45ec8b108b4decff9214040000"),
-    # At a completed action, bit 0 of the pop's flags, a baby that is not scrubbed ...
+    # At a completed action, bit 0 of the pop's flags, a scrubbed baby looks at the player ...
+    (0x5c9677, "8b4dd081e1ff00000085c90f84150100008b55c48b028b4dc4ff90f4000000"),
+    # ... and one that is not scrubbed ...
     (0x5c9669, "8b45f083e00185c00f84b80900008b4dd081e1ff00000085c90f8415010000"),
     # ... and looks at no floating toy looks at a 50 percent chance, 90 with a sprite it looks at in field 0x7658: at
     # the player (slot +0xf4) at 70 percent and else at a random point (slot +0xfc).
@@ -137,6 +141,21 @@ CODE = (
     # GetSecondsSinceFrame (slot +0x44c) gives less than 30.
     (0x5c9b5c, "8b4dc433d28a916875000085d20f85a40000008b45c48b88187600006bc90e8b55c4398a647500007f298b45c483b8b05100"
                "00007e278b4dc48b91b0510000528b45c48b108b4dc4ff924c04000083f81e7d0a8b45c4c6806875000001"),
+    # A scrubbed baby takes metascript 501 as its action, and one that plays 501 unscrubbed takes 500 again and, while
+    # the hand, field 0x7c8574, holds nothing, turns the cursor back to neutral.
+    (0x5c9bb9, "8b4dd081e1ff00000085c9740f8b55c4c78220540000f5010000eb3e8b45c481b820540000f5010000752f8b4dc4c7812054"
+               "0000f40100008b1574857c008995ecfeffff83bdecfeffff00750d6a008b0d10ef7b00e805f3ecff"),
+    # CheckForScrubbingOrTickling answers true when the hand's sprite overlaps the baby's rectangle, edges apart, and
+    # its toy type, adjective 2, is 9, 44 or 56, or when it is 58 and its slot +0x3f0 answers for the baby ...
+    (0x5cb107, "a174857c008945d08b4dd0894dfc837dfc000f84e30000008b55fc8b028b4dfcff50388945cc8b4dcc8b113b55f47d2a8b45"
+               "cc8b48043b4df87d1f8b55cc8b42083b45ec7e148b4dcc8b510c3b55f07e09c745bc00000000eb07c745bc0100000033c083"
+               "7dbc000f94c025ff00000085c074466a028b4dfc8b118b4dfcff923802000083f809742a6a028b45fc8b108b4dfcff923802"
+               "000083f82c74156a028b45fc8b108b4dfcff923802000083f8387507b001e9be0100006a028b45fc8b108b4dfcff92380200"
+               "0083f83a75288b45c0508b4dfc894db88b55b88b028b4db8ff90f003000025ff00000085c07407b001e981010000e9820000"
+               "00"),
+    # ... and otherwise when WhichBallBeingPet (slot +0x720) gives another ball than universal ball 0
+    # (MapFromUBall(0), slot +0x154), which it gives when no ball is pet.
+    (0x5cb284, "8b4dc08b118b4dc0ff92200700008bf06a008b45c08b108b4dc0ff92540100003bf00f84bd000000"),
     # Then it takes metascript 629, action 0x275, at a 75 percent chance, turns its automatic talking off and notes the
     # shell's frame counter, field 0x67c, in field 0x51b0. In 629 it takes 500 at a 20 percent chance and talks again.
     (0x5c9c13, "8b45c433c98a886875000085c90f84b30000008b55c481ba20540000750200007456ff152c846c00c1f80299b964000000f7"
@@ -256,6 +275,14 @@ SHARED = {"crib": ({"bath-3-24-", "bath-24-3-"}, "bath-drop-", "bath-lift-"),
           "chair": ({"bath-drop-", "bath-lift-"}, "chair-drop-", "chair-lift-"),
           "reach": ({"bath-24-3-"}, "bath-drop-", "bath-lift-")}
 TRANSITIONS = {(42, 3): 498, (3, 24): 286, (24, 3): 287, (3, 25): 293, (25, 3): 295}
+# Metascript 501, which a scrubbed baby plays, and action 66, of two scripts that each push one vocal action.
+SCRUB_TURN = [["lookAtUser0"], ["cueCode1", 7], ["playAction2", 66, ["rand2", 0, 1]]]
+SCRUB = {"501": [[*SCRUB_TURN, ["playAction2", 64, 1]], [*SCRUB_TURN, ["playAction2", 46, 1]],
+                 [*SCRUB_TURN, ["playAction2", 46, 1]]],
+         "66": [[["playLayeredVocalAction3", 23, 1, 0]], [["playLayeredVocalAction3", 24, 1, 0]]]}
+# The actions that metascript 501 plays in state 13, and the transitions to state 13 and back.
+SCRUB_ACTIONS = {64: (13, 13, 1), 46: (13, 13, 2)}
+SCRUB_TRANSITIONS = {(3, 13): 45, (13, 3): 47}
 
 
 @unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
@@ -348,6 +375,12 @@ class InstalledBathTests(unittest.TestCase):
                 action = master.actions[number]
                 self.assertEqual((action.start_state, action.end_state, len(action.scripts)), (start, end, count))
         self.assertEqual(metascripts(sources, BATH_METASCRIPTS), SCRIPTS)
+        self.assertEqual(metascripts(sources, BATH_SCRUB_METASCRIPTS), SCRUB)
+        for number, (start, end, count) in SCRUB_ACTIONS.items():
+            action = master.actions[number]
+            self.assertEqual((action.start_state, action.end_state, len(action.scripts)), (start, end, count))
+        for (start, end), action in SCRUB_TRANSITIONS.items():
+            self.assertEqual(transition_action(master, start, end), action)
         for (start, end), action in TRANSITIONS.items():
             self.assertEqual(transition_action(master, start, end), action)
         # Action 499 sends cues 6 and 7 besides 0 and 24. Without them its groups would stop before their end, and the
