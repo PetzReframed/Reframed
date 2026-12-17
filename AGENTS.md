@@ -133,7 +133,10 @@ that produced it.
 - A test never writes a pet's name. It refers to its pets by role; the one
   fixture that builds them gives each its name, and every name, file name and
   path a test expects is taken from the pet it built, never typed again.
-- Do not commit, push or rewrite history unless the maintainer asks for it.
+- Commit and push verified work to the active feature or pull request branch
+  without asking again, unless directed otherwise. Include only changes for
+  the current task. Ask before merging, pushing directly to the default branch,
+  force-pushing or rewriting history.
 
 ## Artwork generation and visual acceptance
 

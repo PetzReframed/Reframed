@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { breedResource } from './custom-breed-fixture.mjs';
+import { gameFiles, gameFilesAvailable } from './game-files.mjs';
 import { createNativeRuntimeMemory } from '../../web/shared/native-runtime-memory.js';
 import { createNativeFilmstripLoading, initializeNativeFilmstripCache, getNativeFilmstripCache } from '../../web/petz/native-filmstrip-loading.js';
 import { createNativeTextureBitmap } from '../../web/petz/native-texture-bitmap.js';
@@ -132,21 +134,40 @@ test('native allocation unwind destroys XMemory and stack; ordinary host errors 
     assert.equal(f.memory.stackDiagnostics().frames, native ? 0 : 1);
   }
 });
-test('all eight installed Bunny/Pig icons load through real cache and constructed actor tails', { skip: !process.env.PETZ_GAME_DIR }, async () => {
-  const result = spawnSync('.venv/Scripts/python.exe', ['-c',
-    "import json,base64,os; from pathlib import Path; from server.petz.assets import PeFile; out=[];root=Path(os.environ['PETZ_GAME_DIR'])/'Resource'\nfor kind,name,stem in [('Catz','Bunny.cat','NewBreed'),('Dogz','Pig.dog','pg')]:\n p=PeFile(root/kind/name)\n for prefix in ['CaseIcon_','AdptIcon_']:\n  for sex in ['F','M']:\n   key=prefix+stem+sex; out.append([key,base64.b64encode(p.get('SPR',key.upper())).decode()])\nheaders={name:base64.b64encode(PeFile(root/path).get('BHD',name)).decode() for name,path in [('CAT','Catz 5 Rez.dll'),('BN','Catz/Bunny.cat')]}\nprint(json.dumps({'sprites':out,'headers':headers}))"],
-  { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
-  assert.equal(result.status, 0, result.stderr);
-  const payload = JSON.parse(result.stdout), resources = payload.sprites;
-  for (const [name, encoded] of resources) {
-    const f = fixture(new Uint8Array(Buffer.from(encoded, 'base64'))), strip = f.construct();
+test('all eight Bunny/Pig icons load through real cache and constructed actor tails', {
+  skip: !process.env.PETZ_GAME_DIR && !gameFilesAvailable && 'Set PETZ_GAME_DIR or provide the tracked Petz assets and PETZ_TEST_PYTHON.',
+}, async () => {
+  const paths = ['Resource/Catz/Bunny.cat', 'Resource/Dogz/Pig.dog'];
+  const [bunnyBytes, pigBytes] = process.env.PETZ_GAME_DIR
+    ? paths.map(path => new Uint8Array(readFileSync(join(process.env.PETZ_GAME_DIR, path))))
+    : gameFiles(...paths);
+  function resource(bytes, type, name) {
+    const { offset, size } = breedResource(bytes, type, name);
+    return bytes.subarray(offset, offset + size);
+  }
+  // The tracked tree already separates this header from the species DLL and its pictures.
+  const CAT = process.env.PETZ_GAME_DIR
+    ? readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', 'Catz 5 Rez.dll')).subarray(11241920, 11241920 + 67334)
+    : readFileSync(new URL('../../resources/petz/species/catz/animations/CAT.bhd', import.meta.url));
+  const headers = { CAT, BN: resource(bunnyBytes, 'BHD', 'BN') };
+  assert.equal(createHash('sha256').update(headers.CAT).digest('hex'), '59425249ccc52aec792bfd83725dff541cc9f5279250b8f9262e45b39bcc4a67');
+  const resources = [];
+  for (const [bytes, stem] of [[bunnyBytes, 'NewBreed'], [pigBytes, 'pg']]) {
+    for (const prefix of ['CaseIcon_', 'AdptIcon_']) for (const sex of ['F', 'M']) {
+      const name = prefix + stem + sex;
+      resources.push([name, resource(bytes, 'SPR', name)]);
+    }
+  }
+  const data = new Map();
+  for (const [name, bytes] of resources) {
+    data.set(name.toUpperCase(), bytes);
+    const f = fixture(bytes), strip = f.construct();
     assert.equal(f.api.load(strip, name + '.spr'), true, name);
     assert.ok(strip.field148.field88 > 0, name);
     assert.ok(strip.field148.field84[0].field1c > 0, name);
     assert.equal(strip.fieldc, 1); assert.equal(f.memory.stackDiagnostics().frames, 0);
   }
-  const f = fixture(packet()), data = new Map(resources.map(([name, encoded]) => [name.toUpperCase(), new Uint8Array(Buffer.from(encoded, 'base64'))]));
-  const headers = Object.fromEntries(Object.entries(payload.headers).map(([name, encoded]) => [name, new Uint8Array(Buffer.from(encoded, 'base64'))]));
+  const f = fixture(packet());
   Object.assign(f.world, { nextRandom: () => 0, nextUnixTime: () => 123, nextMilliseconds: () => 1234,
     getNativeNullSprite: () => null, resolveReferenceLinkHead: (actor, offset) => actor.execution[`field${offset.toString(16)}`],
     getNativeBreedInitializationStackBytes: n => new Uint8Array(n).fill(0xa5),
@@ -154,9 +175,8 @@ test('all eight installed Bunny/Pig icons load through real cache and constructe
     findResource(_, name, type) { const bytes = type.toLowerCase() === 'bhd' ? headers[name.toUpperCase()] : data.get(name.toUpperCase()); assert.ok(bytes); return { bytes }; },
   });
   initializeNativeBehaviorRegistries(f.world);
-  for (const name of ['Bunny.cat', 'Pig.dog']) {
-    const module = {}, pig = name.endsWith('.dog');
-    const bytes = new Uint8Array(readFileSync(join(process.env.PETZ_GAME_DIR, 'Resource', pig ? 'Dogz' : 'Catz', name)));
+  for (const [bytes, pig] of [[bunnyBytes, false], [pigBytes, true]]) {
+    const module = {};
     const factory = await createNativeBreedConstruction(module, bytes, f.memory, f.world);
     Object.assign(f.world, factory.hostServices);
     const actor = factory.getSprite(new Uint8Array(0x430), null);

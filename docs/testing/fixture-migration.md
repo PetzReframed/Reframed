@@ -86,9 +86,9 @@ Petz fixed-resource export indexes each module's resource directory once by type
 
 The workflow review tracks PR feedback time and build time separately. Compare job queue time, dependency installation, test execution and artifact transfers on equivalent hosted runs. The container job reports separate step durations for each game's asset build, runtime export and each game's compression. Audit path filters against the files each check consumes, including changes to shared helpers. Check cancellations on superseded PR revisions and preserve required gates for the current revision. Measure cache hits and transfer time before adding caches for large artifacts. Desktop packaging, Docker publication and release announcements must continue to depend on their acceptance checks.
 
-The Mods upgrade browser check runs when its recovery panel, IndexedDB storage, saved references, archive worker or shared browser modules change. The source job follows relative JavaScript imports from the panel, services, worker and pack fixture to check the PR path filters. It runs without a game installation.
+The [browser workflow](../../.github/workflows/browser-tests.yml) checks Mods recovery alongside file transfers, sound, controls, storage and gameplay in one asset-free checkout. The source checks follow the probes' imports and verify that every dependency is available.
 
-The Oddballz authored-fixture gate groups its named checks by test file so Node loads each suite once. The reporter requires a passing case for every listed pattern and rejects skipped or unfinished matches. A passing case in the same file cannot cover a missing pattern. Every case in the authored hatching suite must run, including interactions added after the named regression list was written. The hosted runtime of the grouped gate remains to be measured.
+Put suites that build their inputs in [required component suites](../../tests/shared/required-component-suites.txt). CI runs the whole file and rejects skipped or unfinished cases. Use [component suites](../../tests/shared/component-suites.txt) for modules that also compare with installed resources. Keep title filters only for required cases within mixed modules.
 
 Run `python -m tools.shared.test_migration_inventory` to see which Python modules and Node test files the source job selects in full or in part. Use `--area petz --list not-direct` to list candidates for review. The command counts current worktree files and selectors, including individual cases selected from mixed modules. Other jobs and indirect selections can cover files listed as `not-direct`. Review those paths and individual skips before counting missing coverage. Use `--list browser` to see the workflow and job that directly invoke each Python browser probe. An empty job column means the inventory found no direct invocation. Workflow path filters, conditions and indirect invocations still need review.
 
@@ -159,7 +159,7 @@ Tests of installation import, retail byte identity and actual retail artwork nee
 - **Adoption, Rename and Editor name limits**. The authored naming dialog accepts 234 bytes after trimming trailing spaces and keeps the dialog open, focuses the edit and shows a shorter-name prompt for 235 bytes. The Editor refuses the same overlength input before the trial load and uses the shared bound on its name field. Native storage rejects new oversized names and retains the earlier filename range when reading backups. The storage fixture restores an oversized legacy entry, rewrites it using its expected content ID, and renames it under the current limit while preserving its ordinal.
 - **Older long-named pet saves**. The authored Profile check passed with a 240-byte adopted filename. The browser's saved-pet reader reopens its exact 261-byte path through native roster startup. The same Profile rejects a newly entered 235-byte name before any write, keeps the original bytes after a cancelled quota retry, and successfully renames the pet under the new limit. A fresh roster retains the pet's owner data and identity.
 - **Long pet menu labels**. The authored Case and Profile menu check passed with two combined name and breed labels that share their first 255 bytes. Both menu entry points pass the full label to browser menu storage with the original item ID, icon and flags. Each Profile command selects the correct title, full breed and comment. The roster bytes stay intact.
-- **Browser backup and restore**. The [Petz file backup workflow](../../.github/workflows/petz-file-backup.yml)
+- **Browser backup and restore**. The [browser workflow](../../.github/workflows/browser-tests.yml)
   requires 13 file-library cases and 15 file-library archive cases in Chromium. Run
   `python -m tests.petz.check_browser_file_backup` with Playwright Chromium installed. The checks import, read,
   delete and reopen authored saves and breeds through real IndexedDB connections. They preserve same-name variants
@@ -206,7 +206,7 @@ Tests of installation import, retail byte identity and actual retail artwork nee
 
 The required Python fixture inventory lives in `tests/petz/authored_fixtures.py`. Run `python -m tests.petz.authored_fixtures` to execute the PR selection. Each named selector must find tests and all must run successfully. The import audit includes those same selectors. During Python execution the runner also denies file opens under the project resource trees and supplied Petz installation paths. A test that catches the denial still fails the gate. Child tools run in the hosted sparse checkout.
 
-The install-free source gate runs the Oddballz fixtures with `bash tests/oddballz/authored-fixtures-ci.sh`. Each selector must report a passing test. A missing or skipped selector fails the job.
+The source job runs complete generated Oddballz suites, including hatching. The remaining mixed suites use `bash tests/oddballz/authored-fixtures-ci.sh` to require each selected fixture and report failures across files.
 
 The Oddballz playpen CI selection exercises repeated palette remapping with an authored four-by-three bitmap. The fixture checks every output pixel and counts exactly two remapping lookups across three rows, including a third palette index that keeps its colour. The separate PLAIN comparison still verifies the shipped picture when its resources are available.
 
@@ -340,7 +340,7 @@ Three current-format header checks run both against a save generated by the nati
 
 The authored body-checksum case preserves the saved history timestamp and leaves the thumbnail unread after rejection. A separate case writes an intact authored `.pet` to a temporary folder and loads it through the native file wrapper. It checks the read-only handle closes, the returned timestamp matches the file, the file bytes survive the load, and retiring the pet releases its thumbnail.
 
-The source workflow requires all 31 selected authored save tests to pass. They cover these file and roster behaviors:
+The source workflow runs every generated save test. Set `PETZ_GAME_DIR` for the additional original installation comparisons. The generated cases cover the following file and roster behavior.
 
 - A native exception releases the pending save vector and stack frame. A host exception preserves the suspended allocations. Both paths propagate the original exception.
 - After a write fails, retry saves the latest pet data under the same Windows-1252 filename. Cancelling after a writer takes ownership of the buffer leaves that buffer readable, preserves the original input and releases the coordinator's temporary storage.

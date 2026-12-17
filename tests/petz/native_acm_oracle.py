@@ -1,10 +1,14 @@
-import ctypes as c,struct,json,base64,pefile,os,sys
+import ctypes as c,struct,json,base64,os,sys
 from pathlib import Path
-p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/('Resource/'+(sys.argv[2] if len(sys.argv)>2 else 'Catz 5 Snd.dll'))))
-for t in p.DIRECTORY_ENTRY_RESOURCE.entries:
- for n in t.directory.entries:
-  if str(n.name)==(sys.argv[3] if len(sys.argv)>3 else 'KPLAY1'):
-   d=n.directory.entries[0].data.struct;raw=p.get_data(d.OffsetToData,d.Size)
+if sys.argv[2:]==['-']:
+ raw=sys.stdin.buffer.read()
+else:
+ import pefile
+ p=pefile.PE(str(Path(os.environ['PETZ_GAME_DIR'])/('Resource/'+(sys.argv[2] if len(sys.argv)>2 else 'Catz 5 Snd.dll'))))
+ for t in p.DIRECTORY_ENTRY_RESOURCE.entries:
+  for n in t.directory.entries:
+   if str(n.name)==(sys.argv[3] if len(sys.argv)>3 else 'KPLAY1'):
+    d=n.directory.entries[0].data.struct;raw=p.get_data(d.OffsetToData,d.Size)
 a=12
 while a+8<=len(raw):
  tag,size=struct.unpack_from('<4sI',raw,a);a+=8

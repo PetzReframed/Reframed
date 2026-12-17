@@ -26,12 +26,19 @@ test('actual Shell retirement empties initialized cache before registered CRT ex
 });
 
 import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
+import {gameFiles,gameFilesAvailable} from './game-files.mjs';
 import {createNativeShellMenuBitmap} from '../../web/petz/native-shell-menu-bitmap.js';import {createBrowserShellBitmapPlatform} from '../../web/petz/browser-shell-bitmap-platform.js';import {createBrowserSurfacePlatform} from '../../web/petz/browser-surface-platform.js';import {createNativeResourceModuleRegistry,registerNativeResourceModules,retainNativeResourceModule} from '../../web/petz/native-texture-resources.js';
 function bridge(source,f,media,surface,metrics){const a=source.indexOf('const menuWorld='),b=source.indexOf('   menus=createBrowserMenuPlatform()',a);assert.ok(a>=0&&b>a);new Function('world','heap','surface','media','source','createBrowserShellBitmapPlatform','createNativeShellMenuBitmap',source.slice(a,b))(f.world,f.heap,surface,media,{metrics},createBrowserShellBitmapPlatform,createNativeShellMenuBitmap);}
 const savedWorldSource=readFileSync(new URL('./native-saved-pet-world-fixture.js',import.meta.url),'utf8');
-for(const name of['Dogz/Pig.dog','Catz/Bunny.cat'])test('actual Case cache uses saved-world scoped metrics and module pixels: '+name,{skip:!process.env.PETZ_GAME_DIR},()=>{
+const breeds=['Dogz/Pig.dog','Catz/Bunny.cat'];
+let tracked;
+for(const [index,name] of breeds.entries())test('actual Case cache uses saved-world scoped metrics and module pixels: '+name,{
+ skip:!process.env.PETZ_GAME_DIR&&!gameFilesAvailable&&'Set PETZ_GAME_DIR or provide the tracked Petz assets and PETZ_TEST_PYTHON.',
+},()=>{
  const f=fixture(),surface=createBrowserSurfacePlatform(f.heap),window={},registry=createNativeResourceModuleRegistry();surface.bindWindow(window,{canvas:{width:100,height:100},createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}});surface.setDesktopWindow(window);
- const bytes=readFileSync(process.env.PETZ_GAME_DIR+'/Resource/'+name),[module]=registerNativeResourceModules(registry,[{module:{container:name,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')},resources:[]}]);retainNativeResourceModule(registry,module);
+ const bytes=process.env.PETZ_GAME_DIR?readFileSync(process.env.PETZ_GAME_DIR+'/Resource/'+name)
+  :(tracked??=gameFiles(...breeds.map(file=>'Resource/'+file)))[index];
+ const [module]=registerNativeResourceModules(registry,[{module:{container:name,size:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex')},resources:[]}]);retainNativeResourceModule(registry,module);
  Object.assign(f.world,surface.hostServices,registry.hostServices);const loads=[],metricsSeen=[],media={module:{exe:true},hostServices:{findResource(){throw Error('Breed bitmap incorrectly sent to EXE media');}}},metrics=new Proxy({71:16,72:16},{get(o,k){metricsSeen.push(Number(k));return o[k];}});
  delete f.world.loadNativeShellMenuBitmap4d6bf0;f.world.loadNativeCaseIconModule479470=()=>{loads.push(module);return module;};f.world.freeLibrary=m=>{assert.equal(m,module);loads.pop();};f.world.loadStringA=()=>0;
  const baseMetrics=f.world.getSystemMetrics,baseBitmap=f.world.loadBitmapA;bridge(savedWorldSource,f,media,surface,metrics);

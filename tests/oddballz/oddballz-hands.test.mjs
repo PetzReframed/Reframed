@@ -353,11 +353,11 @@ async function playpenFrom(stage){
  // sets that owner up. Silent output and a fixed tick, as in the world tests.
  const {loadOddballzShelfWaves,createOddballzShelfSound}=await import('../../web/oddballz/shelf-sound.js'),waves=await loadOddballzShelfWaves(bundle);
  if(waves)scene.createShelfSound=random=>createOddballzShelfSound(waves,{running:false,playWave:()=>1},random,()=>100);
- return{scene,playpen:createOddballzPlaypen(scene,stage,{readLocalTime:()=>new Date(2026,10,18,12,5)}),close:()=>keeper.close?.()};
+ return{scene,trayGreeting:bundle.manifest.stageContents===1,playpen:createOddballzPlaypen(scene,stage,{readLocalTime:()=>new Date(2026,10,18,12,5)}),close:()=>keeper.close?.()};
 }
 test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and hatching, the hand as it goes; then another egg back through the funnel',{skip:reason,timeout:300000},async()=>{
  const {oddballzCrateRects}=await import('../../web/oddballz/egg.js'),{oddballzSurfaceRgba}=await import('../../web/oddballz/playpen.js');
- const {scene,playpen,close}=await playpenFrom({width:1280,height:757});
+ const {scene,playpen,close,trayGreeting}=await playpenFrom({width:1280,height:757});
  try{
   const w=playpen.world,p=playpen.pointer,rects=oddballzCrateRects(w.crate,w.place),slot=rects.slots[6],log=[];
   const step=()=>{playpen.update();log.push({u:w.updates,gs:w.cat.gs.state,st:w.cat.sm.state,cursor:playpen.cursor,egg:w.egg.player?.current??-1,held:w.egg.held,shown:w.cat.shown,holder:w.egg.holder});};
@@ -365,7 +365,11 @@ test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and
   assert.deepEqual([w.place,rects.crate,slot],[{x:922,y:440},{left:934,top:521,right:1063,bottom:660},{left:1000,top:571,right:1028,bottom:608}]);
   // The egg lies hidden in the shelf with the crate's rectangle (1150:4b86); the creature in its egg (global state egg, inEgg).
   assert.deepEqual([w.egg.holder,w.egg.shown,w.egg.rect,w.cat.gs.state,w.cat.sm.state,w.cat.shown],[w.shelf,0,rects.crate,0x1c,0x54,0]);
-  p.moveTo(1014,589);step();step();p.leftDown();step();
+  p.moveTo(1014,589);step();
+  // The full bundle supplies tray voices. Honker in slot one greets the player even with silent output.
+  assert.equal(w.crate.trayVoicesAvailable,trayGreeting);
+  if(trayGreeting)assert.deepEqual([w.cat.field9259,w.cat.field925b],[1,10]);
+  step();p.leftDown();step();
   // Taken (1130:0ed6 then 1158:024a/0608): slot 7's egg, out of the crate, GrabbedA centred on the slot; the hand closes.
   assert.deepEqual([w.egg.code,w.crate.out,w.egg.holder,w.egg.held,w.egg.player.current,w.egg.rect],['WA',[{tray:1,slot:6}],null,1,1,{left:995,top:564,right:1033,bottom:614}]);
   assert.deepEqual(w.cat.heard,[['event',0x25]]);
@@ -397,7 +401,7 @@ test('the tree\'s bundle: Walret\'s egg taken out, carried, let go, wobbling and
   assert.deepEqual([w.cat.gs.state,w.cat.sm.state,w.cat.targetType,w.cat.field94c7,w.cat.out,w.cat.inEgg,w.egg.holder,w.crate.out],[9,32,5,0,1,0,w.shelf,[{tray:1,slot:6}]]);
   // The first moment after hatching: action 0x3fc (1020) for a creature of age 0, without transitions.
   assert.ok(w.cat.being.sprite.history.includes(0x3fc));assert.ok(w.cat.being.sprite.history.includes(0x98));
-  const expectedTick=expectedWalretHatch();
+  const expectedTick=expectedWalretHatch(3,24,{trayGreeting});
   assert.deepEqual([hatch,w.updates,after.length],[expectedTick,expectedTick+13,13]);
   const expected=expectedWalretPixels(scene,w.cat.being),{surface}=playpen.draw();
   assert.equal(sha(oddballzSurfaceRgba(surface,scene.rgb)),sha(expected),'full post-hatch stage RGBA');

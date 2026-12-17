@@ -1,10 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {spawnSync} from 'node:child_process';
+import {loadShip,shipSource} from './south-seas-ship-fixture.mjs';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeTextureBitmapStorage} from '../../web/petz/native-texture-bitmap.js';
 import {createNativeHeapRecordViews} from '../../web/petz/native-actor-storage.js';
 import {nativeStackStorage} from '../../web/petz/native-stack-storage.js';
-import {createNativeFilmstripLoading,initializeNativeFilmstripCache} from '../../web/petz/native-filmstrip-loading.js';
 import {createNativeFilmstripFrames} from '../../web/petz/native-filmstrip-frames.js';
 import {createNativeFilmstripPlayback} from '../../web/petz/native-filmstrip-playback.js';
 import {createNativeSouthSeasProps} from '../../web/petz/native-south-seas-props.js';
@@ -60,10 +59,8 @@ test('The turn keeps the length of any waiting group and ends on its last frame'
   assert.deepEqual(fixed.rows.map(r=>[r.state,r.queued]),original.rows.map(r=>[r.state,r.queued]),`a group of ${count}`);assert.deepEqual(fixed.asked,original.asked);}
 });
 // The original strip: the same turn over its own frames, each drawn where its own rectangle puts it.
-test('The original PirateShip strip waits on frames 51..60 and turns back to 55',{skip:!process.env.PETZ_GAME_DIR},()=>{
- const result=spawnSync('.venv/Scripts/python.exe',['-c',"import os,base64;from pathlib import Path;from server.petz.assets import PeFile;print(base64.b64encode(PeFile(Path(os.environ['PETZ_GAME_DIR'])/'Resource'/'Area'/'South Seas.env').get('SPR','PIRATESHIP')).decode())"],{encoding:'utf8',maxBuffer:16*1024*1024});assert.equal(result.status,0,result.stderr);
- const bytes=new Uint8Array(Buffer.from(result.stdout.trim(),'base64')),heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),resource={},world={...heap.hostServices,getShlGlobals:()=>({flag18:0,field38:'',field518:resource,field528:[],field52c:0,field51c:[],field520:0}),getRawMemoryErrorState:()=>({}),updateInitGasGuage(){},getNativeFilmstripStackBytes:n=>new Uint8Array(n).fill(0xa5),findResource:()=>({bytes}),sizeofResource:(_m,r)=>r.bytes.length,loadResource:(_m,r)=>r,lockResource:r=>r.bytes,freeResource(){},nextRandom:()=>assert.fail('the strip must not consume CRT draws')};
- initializeNativeFilmstripCache(world,heap);const films=createNativeFilmstripLoading(world),film=films.construct(world.allocateNativePetConstruction(0x150),null);assert.equal(films.load(film,'PirateShip.spr'),true);
+test('The original PirateShip strip waits on frames 51..60 and turns back to 55',shipSource,()=>{
+ const {world,film}=loadShip();
  const frames=createNativeFilmstripFrames(world),fixed=run({world,film},[0,0,1],2*(51+10+20+8)),turn=[59,58,57,56,55,56,57,58,59,60];
  assert.deepEqual(shown(fixed.rows),[...range(0,51),...range(51,10),...turn,...turn,...range(61,8)]);assert.deepEqual(fixed.asked,[121,141,161]);
  // Frames 0..15 are blank; from the first drawn frame on the ship stands at one fixed offset from its frame's own rectangle.

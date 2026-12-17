@@ -456,6 +456,9 @@ test('an older playpen scene keeps its six owners and a press at the same Jar ar
  const scene=sceneFixture();delete scene.stageContents;
  const game=createOddballzPlaypen(scene,stage);
  assert.deepEqual(game.world.list.map(o=>o.type),[14,8,5,4,2,1]);assert.equal(game.world.secondarySprites.length,0);
- pressJar(game);assert.equal(game.world.held,0);assert.equal(game.world.egg.held,0);
+ publishShelfStrip(game);
+ pressJar(game);
+ assert.ok(game.pointer.y>game.world.shelf.clampRect.bottom);
+ assert.equal(game.world.held,0);assert.equal(game.world.shelf.held,0);assert.equal(game.world.egg.held,0);
  assert.ok(game.draw().surface.pixels.every(p=>p===212));
 });
