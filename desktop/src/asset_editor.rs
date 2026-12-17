@@ -27,7 +27,8 @@ const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 struct Bridge {
     origin: String,
     current: Mutex<Option<Session>>,
-    readers: Semaphore,
+    client_readers: Semaphore,
+    page_readers: Semaphore,
 }
 
 struct Session {
@@ -81,8 +82,8 @@ fn local_host(request: &Request, authority: &str) -> bool {
         && request.headers().get_all("sec-fetch-site").iter().all(|v| v == "same-origin")
 }
 
-async fn body(bridge: &Bridge, request: Request, limit: usize) -> Result<Value, StatusCode> {
-    let _reader = bridge.readers.try_acquire().map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
+async fn body(readers: &Semaphore, request: Request, limit: usize) -> Result<Value, StatusCode> {
+    let _reader = readers.try_acquire().map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
     let mime = request.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok())
         .and_then(|v| v.split(';').next()).unwrap_or("").trim();
     if !mime.eq_ignore_ascii_case("application/json") { return Err(StatusCode::UNSUPPORTED_MEDIA_TYPE); }
@@ -103,6 +104,14 @@ fn valid_tools(tools: &Value) -> bool {
 }
 
 impl Bridge {
+    fn new(origin: &str) -> Self {
+        // Uploads from a client must never prevent the player from stopping it.
+        Self {
+            origin: origin.to_owned(), current: Mutex::new(None),
+            client_readers: Semaphore::new(4), page_readers: Semaphore::new(4),
+        }
+    }
+
     async fn start(self: &Arc<Self>, tools: Value) -> Result<Value, StatusCode> {
         if !valid_tools(&tools) { return Err(StatusCode::BAD_REQUEST); }
         let mut current = self.current.lock().await;
@@ -162,7 +171,7 @@ async fn editor(bridge: Arc<Bridge>, command: &str, request: Request)
         "start" => MAX_REQUEST, "reply" => MAX_REPLY, "next" | "pending" | "stop" => 256,
         _ => return Err(StatusCode::NOT_FOUND),
     };
-    let mut input = body(&bridge, request, limit).await?;
+    let mut input = body(&bridge.page_readers, request, limit).await?;
     if command == "start" {
         let tools = input.get_mut("tools").ok_or(StatusCode::BAD_REQUEST)?.take();
         return bridge.start(tools).await.map(Json);
@@ -223,7 +232,7 @@ async fn mcp(State(endpoint): State<Endpoint>, request: Request) -> Response {
         && !VERSIONS.iter().any(|version| matches_header(headers, "mcp-protocol-version", version)) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let message = match body(&endpoint.bridge, request, MAX_REQUEST).await {
+    let message = match body(&endpoint.bridge.client_readers, request, MAX_REQUEST).await {
         Ok(value) => value,
         Err(status) => return status.into_response(),
     };
@@ -281,7 +290,7 @@ async fn mcp(State(endpoint): State<Endpoint>, request: Request) -> Response {
 }
 
 pub fn serve(mut routes: Router, origin: &str) -> Router {
-    let bridge = Arc::new(Bridge { origin: origin.to_owned(), current: Mutex::new(None), readers: Semaphore::new(4) });
+    let bridge = Arc::new(Bridge::new(origin));
     // Keep editor.js and its imports on the desktop payload's static file service.
     for command in ["start", "next", "pending", "reply", "stop"] {
         let bridge = bridge.clone();
@@ -395,6 +404,19 @@ mod tests {
         assert_eq!(stale.send().await.unwrap().status(), StatusCode::UNAUTHORIZED);
         assert_eq!(routes.clone().oneshot(control("stop", page)).await.unwrap().status(), StatusCode::GONE);
         send(&routes, "stop", json!({"session":fresh["session"]})).await;
+    }
+
+    #[tokio::test]
+    async fn desktop_asset_editor_can_stop_while_client_readers_are_busy() {
+        let bridge = Arc::new(Bridge::new(LOCAL));
+        let start = bridge.start(tools()["tools"].take()).await.unwrap();
+        let _busy = bridge.client_readers.try_acquire_many(4).unwrap();
+        let ping = json!({"jsonrpc":"2.0","method":"ping","id":1});
+        let response = rpc(&client(), &start, ping).send().await.unwrap();
+        assert_eq!(response.status(), StatusCode::TOO_MANY_REQUESTS);
+        let stop = control("stop", json!({"session":start["session"]}));
+        editor(bridge.clone(), "stop", stop).await.unwrap();
+        assert!(bridge.current.lock().await.is_none());
     }
 
     #[tokio::test]
