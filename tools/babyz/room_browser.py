@@ -16,6 +16,7 @@ from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
 from tools.babyz.clothing import WHITE_DIAPER, read_garments, saved_clothes
 from tools.babyz.diaper_genie import GENIE, genie_view
+from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
 from tools.babyz.mirror import mirror_view
@@ -53,6 +54,9 @@ BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly comes to the window and f
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
+# The switch on the wall lights the Family Room's fire and puts it out (babyz/rooms.md#the-fireplace).
+FIRE_INSTRUCTIONS = (" Press the switch on the wall left of the fireplace to light the fire, and press it again to put "
+                     "it out.")
 CLOSET_INSTRUCTIONS = " Press the arrows beside a closet to see more of what it holds."
 # The medicine cabinet's doors open at a press and shut at a press on their left or right edge
 # (babyz/rooms.md#the-medicine-cabinet).
@@ -189,10 +193,16 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The butterflies fly outside the window, behind the room's props (babyz/toys.md#the-flowers-and-the-butterflies).
     butterfly_layer, butterfly_script = butterfly_view(game_dir, room, colors, width, height)
     record_scripts += butterfly_script
+    # The fire burns and goes out at its switch, so it leaves the room's image and draws above it with the switch.
+    # No other prop of the room reaches either (babyz/rooms.md#the-fireplace).
+    fire_layer = ""
+    if any(layer["name"] == FIRE for layer in layers):
+        fire_layer, fire_scripts = fireplace_view(module, colors, width, height, language)
+        record_scripts += fire_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
-              and layer["name"] not in doors]
+              and layer["name"] not in doors and layer["name"] != FIRE]
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -204,6 +214,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         *([butterfly_layer] if butterfly_layer else []),
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
         *([genie_layer] if genie_layer else []),
+        *([fire_layer] if fire_layer else []),
         *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
@@ -240,6 +251,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                              "it.")
     if record_layer:
         instructions += RECORD_INSTRUCTIONS
+    if fire_layer:
+        instructions += FIRE_INSTRUCTIONS
     # The arrows move a closet that holds more than it shows.
     if any(int(limit) > 1 for limit in re.findall(r'data-limit="(-?\d+)"', closets)):
         instructions += CLOSET_INSTRUCTIONS

@@ -83,6 +83,7 @@ tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
 tests/babyz/garden.test.mjs
 tests/babyz/records.test.mjs
+tests/babyz/fireplace.test.mjs
 tests/babyz/closets.test.mjs
 tests/babyz/medicine-cabinet.test.mjs
 tests/babyz/diaper-genie.test.mjs

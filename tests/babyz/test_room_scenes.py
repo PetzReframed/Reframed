@@ -23,11 +23,14 @@ from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 # Family Room props, each in its own color, with a decoy frame where the drawn frame is not the first. Rectangle
-# bottoms: the mask 6, the window and the fire 8.
+# bottoms: the mask 6, the window and the fire 8. The fire has a frame for each of its groups, and the fireplace switch
+# its one frame, which the room's image leaves out.
 FAMILY_ROOM = {
     "RECORD_CLOSET_MASK": (("Mask", (10, 0, 12, 6), 11),),
     "FAMILYROOM_WIND": (("Window_State1", (0, 0, 4, 8), 1), ("Window_State0", (1, 1, 5, 9), 12)),
-    "FAMILYROOM_FIRE": (("FireA", (20, 2, 30, 8), 2), ("FireNormal", (20, 4, 30, 8), 13)),
+    "FAMILYROOM_FIRE": (("FireA", (20, 2, 30, 8), 2), ("FireB", (20, 2, 30, 8), 3), ("FireOn", (20, 3, 30, 8), 4),
+                        ("FireOff", (20, 3, 30, 8), 5), ("FireNormal", (20, 4, 30, 8), 13)),
+    "FAMILYROOM_FIREPLACE_KEY": (("Key_State1", (14, 1, 17, 4), 14),),
 }
 
 

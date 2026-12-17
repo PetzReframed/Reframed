@@ -77,6 +77,8 @@ The Family Room plays its records when its page is prepared with the songs rende
 
 In the larger layout the Family Room's Cuckoo Clock hangs on the wall. It shows your computer's time, its pendulum swings and ticks, and its cuckoo comes out every quarter of an hour, once for each hour on the hour. Press it and drag to carry it. Hold it still high on the wall, toward the right of the room and clear of the baby and the toys, and let go to hang it again. Anywhere else it falls. The Attic's closet gives a clock too, which has no wall to hang on there ([the Cuckoo Clock](toys.md#the-cuckoo-clock)).
 
+Press the switch on the wall to the left of the Family Room's fireplace to light the fire. It flares up and burns with a soft hiss and a crackle now and then. Press the switch again to put the fire out. If you press it many times quickly, the fire goes on lighting and going out for a while after you stop, as in the original game ([the fireplace](rooms.md#the-fireplace)).
+
 ## Prepare and open the house
 
 The house tool puts the seven rooms on one page, each as its own page prepares it, with one baby. Set `BABYZ_GAME_DIR` to the installation directory, or pass `--game-dir`, and choose a new output path in an existing local directory:
@@ -179,6 +181,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [The crawl meets fewer toys after a pillow or the Floor Piano](bugs/original/the-crawl-meets-fewer-toys-after-a-pillow-or-the-floor-piano.md) | The collisions cut the box of the paws to its lowest 25 rows for a pillow or the Floor Piano and keep the cut for every toy after it in the same update. The pages keep this. |
 | [A butterfly at a shut window never leaves](bugs/original/a-butterfly-at-a-shut-window-never-leaves.md) | A butterfly that comes to a shut window never rests on its sill, and only a resting butterfly leaves, so it flutters outside the window for good, though its update ends its life there one time in ten. The pages keep this. |
 | [The Flowers never call butterflies of their own](bugs/original/the-flowers-never-call-butterflies-of-their-own.md) | The bowl's update calls butterflies out of doors only below level 2, and its constructor sets level 2, which nothing lowers for the Flowers. |
+| [Quick presses on the fireplace switch queue the fire's frames without limit](bugs/original/quick-presses-on-the-fireplace-switch-queue-the-fires-frames-without-limit.md) | Every press adds the fire's lighting or going out after the frames it still has to show, so quick presses leave the fire lighting and going out after the last press, and nothing keeps the queue within its 256 entries. The pages keep the delay. |
 
 ### Port
 
