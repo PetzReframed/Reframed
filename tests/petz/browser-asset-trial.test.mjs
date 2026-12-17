@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {setupAssetTrial} from '../../web/petz/browser-asset-trial.js';
+import {admitTrialPet,setupAssetTrial} from '../../web/petz/browser-asset-trial.js';
 import {NATIVE_CASE_TABLES} from '../../web/petz/native-case-construction.js';
 import {NATIVE_PLAYPEN_AREA_TABLES,NATIVE_PLAYPEN_COMMAND} from '../../web/petz/native-playpen-area-tables.js';
 import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
@@ -11,7 +11,8 @@ function fixture(){
  const configuration={desktopBuild:true,desktopAssetEditor:true,assetTrial:{pet:{name:pet.name+'.pet',bytes}}};
  const playpen={field0:NATIVE_PLAYPEN_AREA_TABLES.root},shell={field540:{}};
  const row={field0:3051,field320:bytes.slice(0x320,0x330)};
- const box={field0:NATIVE_CASE_TABLES.root,field3d98:{fieldc:null},field3da8:{fieldc:null}};
+ const door={execution:{field3c60:1}};
+ const box={field0:NATIVE_CASE_TABLES.root,field3dc4:door,field3d98:{fieldc:null},field3da8:{fieldc:null}};
  const world={global66a820:{},global66aa04:1,global66ab54:{execution:box},
   getShlGlobals:()=>shell,getNativePetRegistry:()=>({descriptorRows:()=>[row]})};
  const commands=[];
@@ -32,7 +33,11 @@ function fixture(){
  let tick=0;
  const application={owners:{world,manager:{field14:{get fieldc(){return world.global66a820;}}},messages},snapshot(){
   const pet=box.field3d98.fieldc?.execution;
-  if(pet&&tick>=3)pet.field3d04=0;
+  if(pet&&tick>=3){
+   pet.field3d04=0;
+   pet.flag32a0=tick<4;
+   if(tick>=5)door.execution.field3c60=0;
+  }
   return {state:'initialized',phase:2,tick:++tick,stack:{frames:0}};
  }};
  return {application,configuration,world,commands,row,box};
@@ -47,7 +52,10 @@ test('the Playpen setup is inert outside an isolated desktop asset trial',async(
 
 test('trial travels, admits the staged pet by its current Case command and waits for the door',async()=>{
  const {application,configuration,commands,row,box}=fixture();
- await setupAssetTrial(application,configuration);
+ const {actor}=await admitTrialPet(application,configuration);
+ assert.equal(actor,box.field3d98.fieldc);
+ assert.equal(actor.execution.flag32a0,false);
+ assert.equal(box.field3dc4.execution.field3c60,0);
  assert.deepEqual(commands,[NATIVE_PLAYPEN_COMMAND,row.field0]);
  assert.equal(box.field3d98.fieldc.execution.field3d04,0);
 });

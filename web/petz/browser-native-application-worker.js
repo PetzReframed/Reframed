@@ -44,7 +44,21 @@ async function prepareTrialFiles(files=[]){
    else breeds.push({fileName:name,bytes:copy});
   }
  }
- return {breeds,textures,open:()=>({read:key=>textures.find(file=>file.key===key)})};
+ return {
+  open:()=>({read:key=>textures.find(file=>file.key===key)}),
+  async catalog(payload){
+   if(!breeds.length)return null;
+   const {prepareNativeCustomBreeds}=await import('./native-custom-breeds.js');
+   return prepareNativeCustomBreeds({payload,files:breeds});
+  },
+  async mount(catalog,runtime){
+   const failed=catalog?.snapshot().failed[0];
+   if(failed)throw Error('Could not load '+failed.fileName+' in the Playpen: '+failed.code);
+   for(const file of textures){
+    if(!(await (await runtime()).sync(file)).applied)throw Error('Could not mount '+file.name+' in the Playpen.');
+   }
+  }
+ };
 }
 
 // The desktop workbench gives a separate worker one staged pet. Start from

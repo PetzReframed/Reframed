@@ -67,6 +67,7 @@ export function createTrial({container,worker,templates,report,active}){
   }
   signal.addEventListener('abort',()=>ended(),{once:true,signal:abort.signal});
   try{
+   frame.style.visibility='hidden';
    container.replaceChildren(frame);
    active(true);resize.observe(container);
    const doc=frame.contentDocument;
@@ -87,6 +88,7 @@ export function createTrial({container,worker,templates,report,active}){
    await instance.start();
    abort.signal.throwIfAborted();
    trial.game=instance;
+   frame.style.visibility='visible';
    frame.dataset.trialReady='true';
    clearTimeout(trial.timeout);
    trial.timeout=setTimeout(()=>ended(Error('Five-minute trial finished.')),300000);

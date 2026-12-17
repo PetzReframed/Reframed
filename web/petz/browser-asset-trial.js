@@ -1,4 +1,5 @@
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
+import {createNativeCaseSize} from './native-case-size.js';
 import {isNativeCaseTable} from './native-case-construction.js';
 import {isNativePlaypenAreaTable,NATIVE_PLAYPEN_COMMAND} from './native-playpen-area-tables.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
@@ -18,17 +19,17 @@ function starterToy(name){
  return '\\Resource\\'+row.container.replaceAll('/','\\');
 }
 
-function placeToy(world,path,pet){
+function spawnToy(world,path){
  const spawner=createNativeToySpawn(world),toy=spawner.spawn(path);
  if(!toy)throw Error('Could not load the selected toy in the Playpen.');
  spawner.toyVirtual(toy,toy.execution.field0,0x2d8,1,0);
  createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1);
- createNativeAlpoDrawPoint(toy,world).setDrawPoint({},((pet.field140+pet.field148)>>1)+50,pet.field14c-5);
+ return toy;
 }
 
 // Called once after the isolated worker starts. Let the running loop handle
 // travel and the Case door just as it does for Go To and Pick a Pet.
-export async function setupAssetTrial(application,configuration){
+export async function admitTrialPet(application,configuration){
  if(configuration?.desktopBuild!==true||configuration.desktopAssetEditor!==true||!configuration.assetTrial)return;
  const {pet,toy}=configuration.assetTrial,path=starterToy(toy);
  if(!(pet?.bytes instanceof Uint8Array)||pet.bytes.length<0x330)throw Error('A staged pet is required for the Playpen.');
@@ -69,9 +70,29 @@ export async function setupAssetTrial(application,configuration){
    continue;
   }
   const s=actor.execution;
-  if(s.field3b58?.fieldc!==area||[13,14,15,16].includes(s.field3d04))continue;
-  if(path)placeToy(world,path,s);
-  return;
+  if(s.field3b58?.fieldc!==area||[13,14,15,16].includes(s.field3d04)||s.flag32a0||box.field3dc4.execution.field3c60)continue;
+  return {actor,toy:path?spawnToy(world,path):null};
  }
  throw Error('Timed out waiting for the staged pet to enter the Playpen.');
+}
+
+export async function setupAssetTrial(application,configuration){
+ const admitted=await admitTrialPet(application,configuration);
+ if(!admitted)return;
+ const {actor,toy}=admitted,{world,heap}=application.owners;
+ const shell=world.getShlGlobals();
+ // The tip banner and full Case obscure the subject in the small preview.
+ heap.bytes(shell,0x3f1,1)[0]=0;
+ createNativeCaseSize(world).size(world.global66ab54,2);
+ const offset=heap.bytes(shell,0x2bc,8),view=new DataView(offset.buffer,offset.byteOffset,8);
+ const x=360-view.getInt32(0,true),y=245-view.getInt32(4,true);
+ createNativeAlpoDrawPoint(actor,world).setDrawPoint({},x,y);
+ if(toy)createNativeAlpoDrawPoint(toy,world).setDrawPoint({},actor.execution.field148+44,actor.execution.field14c-5);
+ // Let presentation catch up with admission before the client requests a frame.
+ const tick=application.snapshot().tick;
+ for(let i=0;i<100;i++){
+  await new Promise(resolve=>setTimeout(resolve,50));
+  if(application.snapshot().tick>=tick+4)return;
+ }
+ throw Error('The Playpen stopped after admission.');
 }

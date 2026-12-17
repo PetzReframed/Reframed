@@ -4,7 +4,6 @@ import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {paletteBitmap,CHECK_PALETTE} from '../../tests/petz/custom-breed-fixture.mjs';
 import {createBrowserRuntimeFilesystem} from '../../web/petz/browser-runtime-filesystem.js';
 import {createBrowserLocalFilesRuntime} from '../../web/petz/browser-local-files-runtime.js';
-import {prepareNativeCustomBreeds} from '../../web/petz/native-custom-breeds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
 // Load the worker entry without starting a browser, native game or database.
@@ -66,18 +65,20 @@ test('a trial mounts its own palette and loose texture through the game readers'
  settings.assetTrial.files=['palettes','textures'].map(folder=>({folder,name:'Coat.bmp',bytes}));
  const {trialFiles}=await prepareDesktopAssetTrial(settings);
  bytes.fill(0);
- const catalog=await prepareNativeCustomBreeds({payload:{breeds:[]},files:trialFiles.breeds});
+ const catalog=await trialFiles.catalog({breeds:[]});
  assert.deepEqual(catalog.snapshot().failed,[]);
  assert.equal(catalog.snapshot().palettes.length,1);
  const world={},filesystem=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz\\Resource'],currentDirectory:'C:\\Petz'});
  const runtime=createBrowserLocalFilesRuntime({filesystem,world,open:trialFiles.open});
- await runtime.sync(trialFiles.textures[0]);
+ await trialFiles.mount(catalog,()=>runtime);
  const path=world.localTexturePath('coat.bmp');
  assert.equal(path,'C:\\Petz\\Resource\\Textures\\Coat.bmp');
  assert.deepEqual(filesystem.fileBytes(path),paletteBitmap(CHECK_PALETTE));
  const fresh=await prepareDesktopAssetTrial(config());
- assert.equal(fresh.trialFiles.open().read(trialFiles.textures[0].key),undefined);
- assert.equal(fresh.trialFiles.breeds.length,0);
+ assert.equal(await fresh.trialFiles.catalog({breeds:[]}),null);
+ await fresh.trialFiles.mount(null,assert.fail);
+ await assert.rejects(trialFiles.mount(catalog,()=>({sync:async()=>({applied:false})})),/Could not mount/);
+ await assert.rejects(trialFiles.mount({snapshot:()=>({failed:[{fileName:'Coat.bmp',code:'load'}]})},assert.fail),/Could not load/);
 });
 
 test('a trial rejects unsupported, mismatched, unsafe and duplicate file entries',async()=>{

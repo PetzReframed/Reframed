@@ -99,6 +99,35 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         return button;
       };
       const menubar = petz ? '[role="menubar"]:not([role="dialog"] *)' : '#oddballz-menubar';
+      if (petz) {
+        // Exercise the packaged bundle and the WebView's real, same-origin
+        // Start and Stop requests. Never print a session credential.
+        menuButton(menubar + ' button[data-ui-control="menu.tools"]').click();
+        menuButton(menubar + ' button[data-port-command="assetEditor"]').click();
+        async function waitFor(read, message) {
+          const end = performance.now() + 15000;
+          while (performance.now() < end) {
+            const value = read();
+            if (value) return value;
+            await new Promise(resolve => setTimeout(resolve, 50));
+          }
+          throw Error(message);
+        }
+        const dialog = await waitFor(() => document.querySelector('dialog[open][aria-label="AI Asset Editor"]'),
+          'Packaged editor did not open');
+        const root = dialog.firstElementChild.shadowRoot;
+        const toggle = root.querySelector('[data-mcp-toggle]');
+        const url = root.querySelector('input[aria-label="MCP URL"]');
+        toggle.click();
+        await waitFor(() => !toggle.disabled, 'Packaged editor did not finish starting');
+        if (!/^http:\/\/127\.0\.0\.1:\d+\/mcp$/.test(url.value)) throw Error('Editor did not start on loopback');
+        toggle.click();
+        await waitFor(() => !toggle.disabled, 'Packaged editor did not finish stopping');
+        if (url.value || !root.querySelector('[role="status"]').textContent.startsWith('MCP stopped.'))
+          throw Error('Packaged editor did not stop');
+        dialog.close();
+        await waitFor(() => !dialog.isConnected, 'Packaged editor remained open');
+      }
       menuButton(menubar + ' button[data-ui-control="menu.file"]').click();
       let finish = menuButton(menubar + ' button[data-ui-command="' + (petz ? 20003 : 109) + '"]');
       if (petz) {

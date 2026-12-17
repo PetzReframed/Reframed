@@ -160,7 +160,7 @@ fn main() {
         let routes = resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?;
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
-        let editor_enabled = game == "petz" && !smoke;
+        let editor_enabled = game == "petz" && !overlay_smoke && !saver_probe;
         #[cfg(windows)]
         let editor_enabled = editor_enabled && saver.is_none();
         let routes = if editor_enabled { asset_editor::serve(routes, &origin) } else { routes };

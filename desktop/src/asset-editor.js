@@ -86,6 +86,7 @@ function openEditor(env,templates,installer){
  button(title,'×',close).setAttribute('aria-label','Close');
  const toolbar=bar(root);
  const toggle=button(toolbar,'Start MCP',toggleMcp);
+ toggle.dataset.mcpToggle='';
  const address=element(toolbar,'input');
  address.readOnly=true;address.placeholder='Server stopped';address.setAttribute('aria-label','MCP URL');
  const manual=element(root,'textarea');
