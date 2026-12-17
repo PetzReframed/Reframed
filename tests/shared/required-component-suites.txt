@@ -82,6 +82,7 @@ tests/babyz/butterflies.test.mjs
 tests/babyz/block-bucket.test.mjs
 tests/babyz/blocks.test.mjs
 tests/babyz/cuckoo-clock.test.mjs
+tests/babyz/flowers.test.mjs
 tests/babyz/garden.test.mjs
 tests/babyz/records.test.mjs
 tests/babyz/fireplace.test.mjs

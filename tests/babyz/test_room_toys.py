@@ -1104,6 +1104,66 @@ class RoomToyTests(unittest.TestCase):
                         html.index(f'<script type="module">{rules}</script>'))
         self.assertEqual(html.count("export function bindBlocks"), 1)
 
+    def test_attic_closet_gives_the_bowl_of_flowers_from_a_hidden_model_with_flavor_12_sounds(self):
+        # The Attic with its window and its closet, and Flowers.toy: the bowl's catalogue record, which holds the
+        # Attic's category, beside the butterfly's, which no closet takes, the bowl's away frame and its filmstrip,
+        # whose GrabbedA has three frames, the butterflies' filmstrips and the bowl's own sound list, which names no
+        # recording. The filmstrip also names DroppedA and RestingA, which no routine of the bowl pushes.
+        (self.root / "Resource/Area/Attic.env").write_bytes(resource_pe({
+            ("BMP", "ATTIC"): bitmap(64, 48, [bytes(64)] * 48),
+            ("SRF", "ATTIC"): surface_map({"cellSize": 8, "materials": ["0" * 8], "horizon": [30] * 8,
+                                           "lowest": [0] * 8}),
+            **filmstrip("ATTIC_WINDOW", (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))),
+            **filmstrip("ATTIC_CLOSET", (("EntireArea", (0, 0, 40, 40), 4),))})[0])
+        flowers = {(10, 1003): catalogue(("Sprite_Bowl_F1", 10008, 0x40083), ("Sprite_BFly_X1", 10009, 1)),
+                   (6, 63): string_block("Bowl_F1"), ("TXT", "SOUNDS_BOWL_F1"): b"Sounds root path=.\r\n",
+                   **filmstrip("BOWL_F1_AWAY", (("AwayA", (0, 0, 4, 6), 90),)),
+                   **filmstrip("BOWL_F1", (("GrabbedA", (0, 0, 8, 10), 70, 2), ("", (0, 0, 9, 10), 71),
+                                           ("", (1, 0, 9, 10), 72, 4), ("DroppedA", (0, 0, 8, 10), 73, 6),
+                                           ("RestingA", (0, 1, 8, 11), 74, 6)))}
+        for kind, color in (("BFLY_O1", 40), ("BFLY_Y1", 50)):
+            flowers.update(filmstrip(kind, (("FlyA", (1, 2, 5, 6), color, 6), ("FlyB", (0, 1, 8, 4), color + 1, 6))))
+        (self.toys / "Flowers.toy").write_bytes(resource_pe(flowers)[0])
+        # The global list's wooden drops of slots 32 to 34 and wooden pickups of slots 45 to 47.
+        rows = (["Sounds root path=."] + ["unused.wav"] * 32 + [f"wood{n}.wav" for n in (1, 2, 3)]
+                + ["unused.wav"] * 10 + [f"take{n}.wav" for n in (1, 2, 3)])
+        (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe({
+            ("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            **{("WAV", f"WOOD{n}"): pcm_clip(bytes([n, 11])) for n in (1, 2, 3)},
+            **{("WAV", f"TAKE{n}"): pcm_clip(bytes([n, 12])) for n in (1, 2, 3)}})[0])
+        html, _ = self.page("Attic")
+        tags = Tags(html).tags
+        # The model is hidden, keeps the Attic's name and the size the bowl's InitToyExtraCode gives it.
+        index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
+                                 if tag[1].get("data-toy-kind") == "flowers")
+        self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-toy-size"]),
+                         ("attic-flowers", "Flowers", "Attic", "100"))
+        self.assertEqual((tags[index - 1][0], tags[index - 1][1]["class"], tags[index - 1][1].get("display")),
+                         ("svg", "movable-toy", "none"))
+        self.assertEqual(html.count('data-toy-kind="flowers"'), 1)
+        # It holds GrabbedA alone, each frame at its own rectangle and the first shown: a new bowl rests on that frame,
+        # and the bowl's update shows the group in the hand (web/babyz/intercom.mjs).
+        start = html.index('id="attic-flowers"')
+        images = [attrs for tag, attrs in Tags(html[start:html.index("</svg>", start)]).tags if tag == "image"]
+        self.assertEqual([(image["data-toy-frame"], image["x"], image["y"], image["width"], image["height"],
+                           image.get("display")) for image in images],
+                         [("GrabbedA", "0", "0", "8", "10", None), ("GrabbedA", "0", "0", "9", "10", "none"),
+                          ("GrabbedA", "1", "0", "8", "10", "none")])
+        # The closet's slot gives the hand a bowl, and the closet takes one back.
+        self.assertIn('data-closet-item="flowers" data-slot="0" data-entry="0" data-takes="flowers"', html)
+        self.assertIn('data-keeps="flowers" data-drop="0,0,40,40"', html)
+        self.assertIn("Drag the bowl of flowers out of the closet to take one. Release a toy slowly over the closet to "
+                      "put it back.", html)
+        # Flavor 12's wooden pickups, and its wooden drops for a slow drop and a contact.
+        sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual(set(sounds), {"wood", "woodPickup"})
+        self.assertEqual((sounds["woodPickup"]["pickup"], sounds["wood"]["contact"]), ([0, 1, 2], [0, 1, 2]))
+        self.assertEqual([len(sounds[bank]["clips"]) for bank in ("wood", "woodPickup")], [3, 3])
+        for event, call in (("pickup", 'toySounds.woodPickup, "pickup"'), ("drop", 'toySounds.wood, "contact"'),
+                            ("contact", 'toySounds.wood, "contact"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-flowers-{event}", () => playFoley({call}));', html)
+
     def back_yard(self, materials: str) -> None:
         """The Back Yard's backdrop, its surface map of one row of `materials` and its Dino."""
         (self.root / "Resource/Area/Back Yard.env").write_bytes(resource_pe({

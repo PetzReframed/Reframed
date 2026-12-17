@@ -44,7 +44,8 @@ CLOSET_ONLY = {"Dogz Plush": "the Dogz plush", "Catz Plush": "the Catz plush",
                "Blue Picture Frame": "the blue picture frame", "Red Toy Car": "the red toy car",
                "Thermometer": "the thermometer", "Medicine Bottle": "the medicine bottle",
                "Daisy Seeds": "the box of daisy seeds", "Rose Seeds": "the box of rose seeds",
-               "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket"}
+               "Bubble Machine": "the bubble machine", "Block Bucket": "the block bucket",
+               "Flowers": "the bowl of flowers"}
 # The Red Toy Car drives by itself, and the arrow keys drive it (babyz/toys.md#the-red-toy-car).
 CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or down arrow key to drive it forward or "
                     "back, and the left or right arrow key to turn it.")

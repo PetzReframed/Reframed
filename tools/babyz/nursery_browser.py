@@ -277,7 +277,7 @@ NEW_TOY_SIZES ={"Firetruck": 100, "Floor Piano": 100, "Drum": 100, "Train": 100,
                 "Blue Pillow": 100, "Yellow Picture Frame": 100, "Red Picture Frame": 100, "Blue Picture Frame": 100,
                 "Towel": 100, "Thermometer": 100, "Medicine Bottle": 100, "Watering Can": 100, "Tulip Seeds": 100,
                 "Daisy Seeds": 100, "Rose Seeds": 100, "Bubble Machine": 100,
-                "Block Bucket": 100, "Cuckoo Clock": 100}
+                "Block Bucket": 100, "Cuckoo Clock": 100, "Flowers": 100}
 # Sprite_Cloc::FixRects takes the clock's face from the frame 14 places after the one it shows, or after HangingA for
 # a later frame (VA 0x6980d3), and DrawFace draws the hands in palette index 0xf4 (VA 0x6983ae). The module draws a
 # frame of TimeA, its pendulum, below a clock that hangs (Cuckoo Clock RVA 0x1670, babyz/toys.md#the-cuckoo-clock).
@@ -459,6 +459,9 @@ def movable_toy_view(game_dir: Path, width: int, height: int, colors: list[str],
             # The cuckoo comes out with BirdA (babyz/toys.md#the-cuckoo-clock).
             "Cuckoo Clock": ("cuckoo-clock", "CLOC_C1", None,
                              ("HangingA", "GrabbedA", "DroppedA", "RestingA", "MountedA", "BirdA")),
+            # The Flowers' bowl shows only GrabbedA: a new bowl its first frame, and the hand all of them over and over.
+            # No routine of the bowl pushes another group (babyz/toys.md#the-flowers-and-the-butterflies).
+            "Flowers": ("flowers", "BOWL_F1", None, ("GrabbedA",)),
             # The Red Toy Car shows each group for the heading it faces, SW first, as its constructor sets it, and its
             # own update drives it through its Driving, Beeping and Turning groups (babyz/toys.md#the-red-toy-car).
             # The Bubble Machine's update shows UsedA again and again (babyz/toys.md#the-bubble-machine).
@@ -753,6 +756,17 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         calls += [(f"{kind}-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
                   (f"{kind}-drop", 'playFoley(toySounds.wood, "contact")'),
                   (f"{kind}-contact", 'playFoley(toySounds.wood, "contact")')]
+    if "Flowers" in names:
+        # The Flowers' bowl keeps AlpoSprite::PlayFoleySound with its flavor 12, and its own list names no recording:
+        # the wooden pickup, and the wooden drop for a slow drop and a contact (Flowers RVA 0x2dbd,
+        # babyz/toys.md#the-flowers-and-the-butterflies).
+        sounds.setdefault("woodPickup", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                                   {"pickup": WOOD_PICKUP}) if shared else {})
+        sounds.setdefault("wood", sound_bank(PeFile(listing), PeFile(waves), language, "SOUNDS_GLOBAL",
+                                             {"contact": WOOD_DROP}) if shared else {})
+        calls += [("flowers-pickup", 'playFoley(toySounds.woodPickup, "pickup")'),
+                  ("flowers-drop", 'playFoley(toySounds.wood, "contact")'),
+                  ("flowers-contact", 'playFoley(toySounds.wood, "contact")')]
     if "Cuckoo Clock" in names:
         # The clock's own foley plays one of its three hooks for foley type 5, when it is hung, and its cuckoo for type
         # 7, and passes the rest to AlpoSprite::PlayFoleySound with its flavor 12: the wooden pickup, and the wooden

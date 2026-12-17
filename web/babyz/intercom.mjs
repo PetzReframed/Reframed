@@ -838,11 +838,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // The Bubble Machine is a ToySprite with ToySprite's grab, release and rest and AlpoSprite's hold anchor. Its own
   // update blows bubbles, which web/babyz/bubbles.mjs runs (babyz/toys.md#the-bubble-machine).
   const machine = kind === "bubble-machine";
+  // The Flowers' bowl is a Sprite_Bowl_F1, with AlpoSprite's hold anchor and foley. Sprite_Bowl's grab, release, rest
+  // and use name groups that its filmstrip does not hold, so only its own update changes its frame: it pushes GrabbedA
+  // whenever no frame is to come while the hand holds the bowl (babyz/toys.md#the-flowers-and-the-butterflies).
+  const bowl = kind === "flowers";
   // A seed that a box gives the hand is a new seed. The hidden model of those copies is no seed of the room.
   const sown = seed && toy.id.includes("-closet-");
   const toySprite = ball || kind === "firetruck" || piano || drum || trainOrPlane || ducky || plush || sponge || rag ||
     box || treat || garment || pillow || pictureFrame || car || brush || thermometer || bottle || can || seedBox ||
-    seed || machine || bucket || block || cuckoo;
+    seed || machine || bucket || block || cuckoo || bowl;
   // The car's groups end in the name of its heading, 1, SW, as its constructor sets it (Red Toy Car RVA 0x11f3).
   let heading = 1;
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
@@ -858,8 +862,10 @@ export function bindNurseryToy(toy, clock = globalThis) {
   }
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
+  // A new bowl shows its filmstrip's first frame, the first of GrabbedA (ToySprite::InitToyResources, VA 0x6792f2).
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
-    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : toySprite ? "Resting" + suffix : "OnResting");
+    : frames(block ? "StackNeutral" : cuckoo ? "HangingA" : bowl ? "GrabbedA"
+      : toySprite ? "Resting" + suffix : "OnResting");
   // A copy that a closet gives the hand starts on this frame, whatever frame the toy shows by then (copyToy).
   rest.setAttribute("data-toy-rest", "");
   let grabbed = frames(thermometer ? "Off" : toySprite ? "Grabbed" + suffix : "OnGrabbed");
@@ -1026,6 +1032,16 @@ export function bindNurseryToy(toy, clock = globalThis) {
       const kept = Number.isInteger(stored.friction) && stored.friction >= 28 && stored.friction <= 38;
       const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 15 && stored.elasticity <= 25;
       return {friction: kept ? stored.friction : 28 + draw(11), elasticity: keep ? stored.elasticity : 15 + draw(11)};
+    }
+    // A new bowl's constructors draw (rand() >> 2) % 0x70, % 0x380 and % 0x46, which only the butterfly branch of its
+    // update reads, and its initializer draws adjective 9, 55 to 65, and then the friction, 30 to 34. It sets no
+    // bounce, so AlpoSprite's -1 stays and the bowl does not rebound (VA 0x6963f6, Flowers RVA 0x2cbc-0x2cf5,
+    // 0x2ddf-0x2e11). The hidden model of the closet's copies is no bowl of the room and draws nothing.
+    if (bowl) {
+      const kept = Number.isInteger(stored.friction) && stored.friction >= 30 && stored.friction <= 34;
+      if (kept || !toy.id.includes("-closet-")) return {friction: kept ? stored.friction : 30, elasticity: -1};
+      for (const range of [0x70, 0x380, 0x46, 11]) draw(range);
+      return {friction: 30 + draw(5), elasticity: -1};
     }
     // The Intercom's initializer draws friction 60 to 64 and elasticity 50 to 60 (babyz/nursery.md), as the Drum's does
     // (Drum RVA 0x1817-0x18c5) and the Train's and the Plane's (RVA 0x1329-0x13dc), and the Firetruck's 28 to 32 and 15
@@ -1374,11 +1390,13 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // ToySprite::RunClicksGrabbed pushes the grabbed group, which shows its frames once, one in each update, and keeps
     // the last (VA 0x679cce, Filmstrip::Update VA 0x4ab497). A pillow's update pushes the group again in the update
     // after its last frame while the hand holds it, so it sways in the hand (Sprite_Pill::RunUpdate, VA
-    // 0x6a58a2-0x6a5953).
+    // 0x6a58a2-0x6a5953). The Flowers' update pushes GrabbedA for the bowl the same way (Flowers RVA 0x2e76-0x2ee6).
+    // The bowl's grab drops the frames to come and names no group of its filmstrip (VA 0x696572, 0x679d24), so the
+    // bowl's update pushes GrabbedA in the update of the grab, which runs the clicks first (Oberon::Run, VA 0x5f3287).
     liftTimer = null;
     show(sequence[index]);
     if (index + 1 < sequence.length) liftTimer = clock.setTimeout(() => lift(index + 1, sequence), 30);
-    else if (pillow) liftTimer = clock.setTimeout(() => lift(0), 30);
+    else if (pillow || bowl) liftTimer = clock.setTimeout(() => lift(0), 30);
   }
   const within = ([x, y], [left, top, right, bottom]) => x >= left && x < right && y >= top && y < bottom;
   function drawRect() {
@@ -1859,8 +1877,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     }
     function advance(index) {
       // The Rattle has no dropped frames: it keeps the roll the hand left it at and turns from there. A block has
-      // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows.
-      show(dropped[index] ?? (turning || block ? current : rest));
+      // neither a dropped nor a resting group, so ToySprite's release keeps the frame it shows. Neither has the bowl:
+      // it keeps the frame the hand left it on (Sprite_Bowl::RunClicksDropped, VA 0x696598).
+      show(dropped[index] ?? (turning || block || bowl ? current : rest));
       if (lastFreePosition && (!tray || toy.dataset.chairSlot === undefined)) {
         const [x, y] = lastFreePosition;
         const {left, top, right, bottom} = frameBounds(current);
@@ -2330,6 +2349,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
     if (brush || block || piano || bottle) return;
     if (pillow) return pressPillow();
+    // Sprite_Bowl::SetUsed pushes no group of the bowl's filmstrip and plays foley type 1 at any speed, in a room too
+    // (VA 0x6965cf-0x6966b2).
+    if (bowl) return slowDrop();
     if (ball) {
       if (!queue.length && !pending.has("filmstrip")) {
         queue = [...rolls[0], ...frames("RestingA")];
