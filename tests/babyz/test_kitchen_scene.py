@@ -547,8 +547,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.write_toys()
         (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
         surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
+        # The right cabinet door's list holds four recordings for opening and three for shutting, then two rows
+        # without one, as the installed list does.
+        rows = ["Sounds root path=.", *(f"c{slot}.wav" for slot in range(7)), "none.wav", "none.wav"]
         self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
-                   **RIGHT_CABINET})
+                   **RIGHT_CABINET, ("TXT", "SOUNDS_AREA_KITCHEN_CABINET"): "\r\n".join(rows).encode(),
+                   **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 8])) for slot in range(7)}})
         page = self.root / "kitchen.html"
         pose = '<section><g id="chair-drop-0"></g><g id="layered-bite" data-frames="0"></g></section>'
         carried = '<svg class="movable-toy" id="spoon-view"></svg>'
@@ -577,6 +581,13 @@ class KitchenSceneTests(unittest.TestCase):
         # The authored installation has no recordings, so the sound of a slot filling again has none to play.
         self.assertIn('<script type="application/json" id="closet-audio">{}</script>', html)
         self.assertIn('document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));',
+                      html)
+        # The door plays a sound of the first four slots of its list as it opens and of the next three as it shuts.
+        door = json.loads(re.search(r'id="kitchen-door-audio">(.*?)</script>', html)[1])
+        self.assertEqual((len(door["clips"]), door["open"], door["close"]), (7, [0, 1, 2, 3], [4, 5, 6]))
+        self.assertIn('doorScene.addEventListener("babyz-closet-door-open", () => playFoley(doorSounds, "open"));',
+                      html)
+        self.assertIn('doorScene.addEventListener("babyz-closet-door-close", () => playFoley(doorSounds, "close"));',
                       html)
         # The refrigerator restores all copies on startup. Both listeners must already be bound.
         restore = html.index("bindKitchenFridge(document)")

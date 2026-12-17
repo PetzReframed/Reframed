@@ -348,9 +348,11 @@ if (!document.documentElement.hasAttribute("data-closet-sounds")) {{
 
 
 # Area_ClothesCloset builds the medicine cabinet's doors with the room's window sound list (Clothes Closet RVA 0x1d00,
-# string at RVA 0xf7a4), the diaper genie's. Sprite_Bi_State_Alpo::PlayFoleySound plays slot (rand() >> 2) % 4 of it
-# as the doors open, foley type 0, and 4 + (rand() >> 2) % 3 as they shut, type 1 (VA 0x659ab3).
-DOOR_SOUND_LISTS = {"Clothes Closet": "SOUNDS_AREA_CLOTHESCLOSET_WINDOW"}
+# string at RVA 0xf7a4), the diaper genie's. Area_Kitchen::InitTempAlpo binds the right cabinet door, the food
+# closet's, to the Kitchen's cabinet list (Kitchen RVA 0x6218-0x6245). Sprite_Bi_State_Alpo::PlayFoleySound, slot
+# +0x384 of both doors, plays slot (rand() >> 2) % 4 of the list as the doors open, foley type 0, and
+# 4 + (rand() >> 2) % 3 as they shut, type 1 (VA 0x659ab3).
+DOOR_SOUND_LISTS = {"Clothes Closet": "SOUNDS_AREA_CLOTHESCLOSET_WINDOW", "Kitchen": "SOUNDS_AREA_KITCHEN_CABINET"}
 
 
 def door_sounds(room_name: str, room: PeFile, language: str) -> str:

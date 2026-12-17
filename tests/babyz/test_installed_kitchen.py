@@ -31,6 +31,15 @@ FINGERPRINTS = {
 CODE = (
     # The right cabinet, freezer, refrigerator, middle and left cabinet doors' Draw routines return at once.
     *((KITCHEN_MODULE, address, "c21000") for address in (0x10001500, 0x10001c00, 0x10002180, 0x100026e0, 0x10002b10)),
+    # Area_Right_Cabinet::RunClicks plays the door's foley type 1 as it shuts and type 0 as it opens (slot +0x384).
+    (KITCHEN_MODULE, 0x1000175f, "8b066aff6a018bceff9084030000"),
+    (KITCHEN_MODULE, 0x1000183e, "8b066aff6a008bceff9084030000"),
+    # InitTempAlpo initializes the right cabinet door with Kitchen_R_Cab.flm and the cabinet sound list, and binds it to
+    # the list.
+    (KITCHEN_MODULE, 0x10006218, "68003a0110684c3901105168e8030000ffd78b8d700a000083c40450ff96c80300008b8d700a0000"
+                                 "68003a0110ff15d4940010"),
+    (KITCHEN_MODULE, 0x10013a00, "5c4172745c537072697465735c417265615c4b69746368656e5c536f756e64735f417265615f4b6974"
+                                 "6368656e5f436162696e65742e74787400"),
     # Kitchen_Microwave's constructor shuts the door: ebx is 0.
     (KITCHEN_MODULE, 0x10002ede, "33db"), (KITCHEN_MODULE, 0x10002fc6, "889e38470000"),
     # Init gives the depth offset -50,000, then jumps to MWave_Entire and takes its bounds as the draw rectangle.
@@ -195,7 +204,8 @@ EXE_VTABLES = {
 KITCHEN_VTABLES = {
     0x1000b5f0: {0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
     0x10009814: {0x84: DRAW.format("Sprite_Window"), 0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z"},
-    0x10009c58: {0x84: 0x10001500}, 0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
+    0x10009c58: {0x84: 0x10001500, 0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z"},
+    0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
     0x1000a924: {0x84: 0x100026e0}, 0x1000ad68: {0x84: 0x10002b10},
     0x1000b1ac: {0x84: 0x10003b10, 0x3c8: 0x10003380},
 }
@@ -373,6 +383,10 @@ class InstalledKitchenTests(unittest.TestCase):
                          [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
                           (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
         self.assertEqual(len(items), 18)
+        # The right cabinet door opens with one of env_cabintetopen00, 01, 08 and 09 and shuts with one of
+        # env_cabinetclose00, 02 and 13.
+        door = json.loads(re.search(r'id="kitchen-door-audio">(.*?)</script>', html)[1])
+        self.assertEqual((len(door["clips"]), door["open"], door["close"]), (7, [0, 1, 2, 3], [4, 5, 6]))
         # The Spoon's, Milk Bottle's, Sponge's, Rag's, the two treat boxes' and the six foods' flags hold the closet's
         # category: a gentle release over EntireArea puts them back. The slots give them, and the foods the refrigerator
         # does not hold, the Sponge, the Rag and the Cookie Jar come as hidden models.

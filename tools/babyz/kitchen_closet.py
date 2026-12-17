@@ -6,7 +6,7 @@ from pathlib import Path
 
 from server.petz.assets import PeFile
 from tools.babyz.closet import (CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_items, closet_keeps,
-                                closet_sounds)
+                                closet_sounds, door_sounds)
 # The voice words read a module's strings through this module.
 from tools.babyz.closet import module_string  # noqa: F401
 from tools.babyz.closet import slot_rects as closet_slots
@@ -85,6 +85,8 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
             f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>')
 
 
-def closet_script(game_dir: Path, language: str) -> str:
-    """The closets' sounds and the food closet's module. It follows the page's script, whose playFoley it uses."""
-    return closet_sounds(game_dir, language) + inline_module(WEB / "kitchen-closet.mjs")
+def closet_script(game_dir: Path, room: PeFile, language: str) -> str:
+    """The closets' sounds, the right cabinet door's and the food closet's module. It follows the page's script,
+    whose playFoley it uses."""
+    return closet_sounds(game_dir, language) + door_sounds("Kitchen", room, language) + inline_module(
+        WEB / "kitchen-closet.mjs")

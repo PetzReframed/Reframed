@@ -224,21 +224,28 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   };
 }
 
-test("a press on the shut food closet opens it, and its strips shut it", () => {
+test("a press on the shut food closet opens it, and its strips shut it, each with the door's sound", () => {
   const k = kitchen();
+  const sounds = [];
+  for (const type of ["babyz-closet-door-open", "babyz-closet-door-close"]) {
+    k.scene.addEventListener(type, () => sounds.push(type));
+  }
   k.press([520, 110]);
   assert.equal(k.closet.dataset.open, "true");
   assert.deepEqual([k.shut.hidden, k.opened.hidden, k.contents.getAttribute("display")], [true, false, null]);
+  assert.deepEqual(sounds, ["babyz-closet-door-open"]);
   // Open, a press between the strips outside the slots does nothing, one on a strip shuts the door.
   k.press([470, 100]);
   assert.equal(k.closet.dataset.open, "true");
   k.press([500, 50]);
   assert.equal(k.closet.dataset.open, "false");
   assert.deepEqual([k.shut.hidden, k.opened.hidden, k.contents.getAttribute("display")], [false, true, "none"]);
+  assert.deepEqual(sounds, ["babyz-closet-door-open", "babyz-closet-door-close"]);
   // A press while something is held leaves the door alone.
   k.scene.dataset.heldToy = "milk-bottle";
   k.press([520, 110]);
   assert.equal(k.closet.dataset.open, "false");
+  assert.equal(sounds.length, 2);
 });
 
 test("the hand takes a new, empty Spoon from its slot, which stays empty for 14 updates", () => {
