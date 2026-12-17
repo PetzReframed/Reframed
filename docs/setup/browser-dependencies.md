@@ -115,8 +115,8 @@ the project's own encoder is never taken in its place (only a test asks for it, 
 tree needs only Node.js: the build and `verify` decode the tree's `.flac` files with the project's decoder through
 `tools/petz/sound_flac.mjs`. The streams hold the encoder's vendor string, so the tree's files are those of FLAC
 1.5.0; another version writes other bytes for the same sound (still decoded to the same samples).
-One workflow runs it: the Babyz workflow installs Ubuntu's `flac` package, another version, for the recordings of the
-authored pages it prepares, which hold no tree file ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)).
+The [browser test workflow](../../.github/workflows/browser-tests.yml) installs Ubuntu's `flac` package for
+recordings on the authored Babyz pages. These pages use no asset tree files ([the pages' sounds](../babyz/README.md#sounds-of-the-prepared-pages)).
 `tools/petz/sound_flac_reference.mjs` also uses it: it checks the project's decoder against the
 reference encoder's streams, the project's encoder with `flac -t`, and the tree's `.flac` files against the streams
 this program writes

@@ -8,7 +8,7 @@ from tools.shared.test_migration_inventory import ROOT, inventory, source_select
 class MigrationInventoryTests(unittest.TestCase):
     def test_full_component_suites_run_once_across_the_source_job_lists(self):
         paths = []
-        for name in ('tests/petz/game-build-components.txt', 'tests/shared/required-component-suites.txt'):
+        for name in ('tests/shared/component-suites.txt', 'tests/shared/required-component-suites.txt'):
             paths.extend((ROOT / name).read_text().splitlines())
         authored = (ROOT / 'tests/oddballz/authored-fixtures-ci.sh').read_text().splitlines()
         paths.extend(line.split()[1] for line in authored if line.startswith('check_whole_file '))
@@ -19,51 +19,45 @@ class MigrationInventoryTests(unittest.TestCase):
                 self.assertTrue((ROOT / path).is_file())
                 self.assertIn('', selected[path])
 
-    def test_required_reporter_self_test_runs_without_game_resources(self):
-        suite = 'tests/petz/required-node-test.test.mjs'
-        self.assertIn(suite, (ROOT / 'tests/shared/required-component-suites.txt').read_text().splitlines())
-        workflow = (ROOT / '.github/workflows/oddballz-playpen.yml').read_text()
-        self.assertNotIn(f"      - '{suite}'", workflow)
-        self.assertIn("      - 'tools/shared/required-node-test.mjs'", workflow)
-        self.assertNotIn(suite, (ROOT / 'tests/oddballz/oddballz-playpen-ci.sh').read_text())
-
-    def test_chooser_route_tests_run_in_source_only(self):
-        suite = 'tests/shared/test_game_chooser.py'
-        self.assertIn('', source_selections(ROOT)[suite])
-        workflow = (ROOT / '.github/workflows/oddballz-playpen.yml').read_text()
-        self.assertNotIn(f"      - '{suite}'", workflow)
-        retail = (ROOT / 'tests/oddballz/oddballz-playpen-ci.sh').read_text()
-        self.assertNotIn('tests.shared.test_game_chooser', retail)
-
-    def test_oddballz_browser_exclusions_have_source_coverage(self):
-        workflow = (ROOT / '.github/workflows/oddballz-playpen.yml').read_text()
+    def test_source_covers_the_browser_and_shared_components(self):
         source = source_selections(ROOT)
-        retail = (ROOT / 'tests/oddballz/oddballz-playpen-ci.sh').read_text()
-        exclusions = [line.strip().removeprefix("- '!").removesuffix("'") for line in workflow.splitlines()
-                      if line.strip().startswith("- '!tests/oddballz/") and line.endswith(".test.mjs'")]
-        self.assertIn('tests/oddballz/oddballz-authored-hatching.test.mjs', exclusions)
-        for pattern in exclusions:
-            matches = [file.relative_to(ROOT).as_posix() for file in ROOT.glob(pattern)]
-            self.assertTrue(matches, pattern)
-            for path in matches:
-                with self.subTest(path=path):
-                    self.assertIn('', source[path])
-                    self.assertNotIn(path, retail)
-                    self.assertNotIn(path, workflow.partition('jobs:')[2])
-
-    def test_babyz_unit_suites_are_covered_when_only_the_hosted_browser_files_trigger_chromium(self):
-        selected = source_selections(ROOT)
-        workflow = (ROOT / '.github/workflows/babyz-nursery.yml').read_text(encoding='utf-8')
-        browser_test = 'tests/babyz/test_hosted_nursery.py'
-        self.assertIn(f"      - '{browser_test}'", workflow)
-        self.assertIn('run: python -m unittest tests.babyz.test_hosted_nursery', workflow)
-        self.assertNotIn('node --test tests/babyz/', workflow)
-        for pattern in ('test_*.py', '*.test.mjs'):
-            for path in (ROOT / 'tests/babyz').glob(pattern):
+        # These comparisons need a Windows oracle, the complete artwork tree or a speech model.
+        comparisons = {'browser-windows-font-platform.test.mjs', 'browser-acm-platform.test.mjs',
+                       'browser-picture-jxl-assets.test.mjs', 'browser-voice-engine.test.mjs'}
+        for pattern in ('tests/shared/*.test.mjs', 'tests/petz/browser-*.test.mjs'):
+            for path in ROOT.glob(pattern):
+                if path.name.endswith('-original.test.mjs') or path.name in comparisons:
+                    continue
                 relative = path.relative_to(ROOT).as_posix()
-                if relative != browser_test:
+                with self.subTest(path=relative):
+                    self.assertIn('', source[relative], 'Register the whole file in a shared component suite')
+
+    def test_generated_fixtures_do_not_depend_on_retail_or_named_selections(self):
+        required = (ROOT / 'tests/shared/required-component-suites.txt').read_text().splitlines()
+        for suite in ('tests/petz/required-node-test.test.mjs', 'tests/petz/native-pet-save-deserialization.test.mjs',
+                      'tests/petz/browser-rehoming.test.mjs', 'tests/oddballz/oddballz-authored-hatching.test.mjs'):
+            self.assertIn(suite, required)
+        mixed = (ROOT / 'tests/oddballz/authored-fixtures-ci.sh').read_text(encoding='utf-8')
+        for suite in required:
+            self.assertNotIn(suite, mixed)
+        retail = (ROOT / 'tests/oddballz/oddballz-playpen-ci.sh').read_text(encoding='utf-8')
+        self.assertNotIn('tests/petz/required-node-test.test.mjs', retail)
+        self.assertNotIn('tests.shared.test_game_chooser', retail)
+        self.assertIn('', source_selections(ROOT)['tests/shared/test_game_chooser.py'])
+
+    def test_shared_and_babyz_modules_run_in_source_or_their_asset_job(self):
+        selected = source_selections(ROOT)
+        browser = (ROOT / '.github/workflows/browser-tests.yml').read_text(encoding='utf-8')
+        image = (ROOT / '.github/workflows/game-container.yml').read_text(encoding='utf-8')
+        self.assertIn('python -m unittest tests.babyz.test_hosted_nursery', browser)
+        self.assertIn(' -m unittest tests.shared.test_help_resources', image)
+        self.assertNotIn('node --test tests/babyz/', browser)
+        for pattern in ('tests/shared/test_*.py', 'tests/babyz/test_*.py', 'tests/babyz/*.test.mjs'):
+            for path in ROOT.glob(pattern):
+                relative = path.relative_to(ROOT).as_posix()
+                if relative not in ('tests/babyz/test_hosted_nursery.py', 'tests/shared/test_help_resources.py'):
                     with self.subTest(path=relative):
-                        self.assertIn('', selected.get(relative, set()))
+                        self.assertIn('', selected[relative])
 
     def test_source_manifest_required_selections_and_separate_browser_probe(self):
         with TemporaryDirectory() as directory:

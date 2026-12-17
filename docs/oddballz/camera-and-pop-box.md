@@ -101,10 +101,10 @@ in 140 (still 14 packets).
 - `deploy/check_oddballz_image.py` requires the six rows in the image's manifest. The rows' `source` still names the
   program resource and its module path (`bitmaps/<number>.jxl`), which did not change with the move.
 - `.github/workflows/game-runtime-private.yml` checks `resources/shared` out beside `resources/oddballz` for this and
-  nothing of `resources/petz` (its Petz 5 game comes from the approved asset directory); `game-container.yml` and the
-  pack-room job of `mods-upgrade.yml`, which build the Petz 5 tree, check out `resources/shared` with `resources/petz`.
-  The hosted `oddballz-playpen.yml` checks `resources/shared` out too, and a pull request that changes it starts that
-  workflow, so its browser check builds the bundle with the pictures.
+  nothing of `resources/petz` (its Petz 5 game comes from the approved asset directory). `game-container.yml` and the
+  `petz` and `pack-room` jobs of the [browser tests](../../.github/workflows/browser-tests.yml) check out
+  `resources/shared` with `resources/petz`. Changes to `resources/shared` in a ready pull request select both
+  `petz` and `oddballz`, so the Oddballz browser check builds its bundle with the shared pictures.
 - The runtime export (`server/petz/runtime_assets.py`) copies whatever the bundle's manifest lists; it needed no change.
 
 **The Postcards window.** Petz 5's Postcards is the original program's dialog 225 run by its ported procedure `417010`

@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   source:
+    name: Unit tests and engine package
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -116,23 +117,23 @@ jobs:
         if: *unit_checks
         env: *test_environment
         run: python -m tools.shared.ci_unittest tests.petz.test_server.ServerTests.test_native_startup_import_dependencies_are_served tests.petz.test_server.ServerTests.test_keybind_settings_module_is_served tests.petz.test_species_table
-      - name: Shared test infrastructure and Babyz
+      - name: Test infrastructure and game services
         if: *unit_checks
         env: *test_environment
-        run: python -m tools.shared.ci_unittest tests.oddballz.test_authored_playpen_routes tests.shared.test_migration_inventory tests.shared.test_ci_unittest deploy.test_check_oddballz_image tests.babyz.test_installed_nursery_props tests.babyz.test_installed_rooms tests.babyz.test_installed_feeding tests.babyz.test_installed_kitchen tests.babyz.test_installed_room_scenes tests.babyz.test_goal_planner tests.babyz.test_installed_fridge tests.babyz.test_installed_spoon tests.babyz.test_installed_travel tests.babyz.test_installed_crib tests.babyz.test_installed_toys tests.babyz.test_installed_closet_toys tests.babyz.test_installed_media tests.babyz.test_installed_clothing tests.babyz.test_installed_diaper_changing tests.babyz.test_installed_closets tests.babyz.test_installed_medicine_cabinet tests.babyz.test_installed_pillows tests.babyz.test_installed_picture_frames tests.babyz.test_installed_toy_car tests.babyz.test_installed_bubble_machine tests.babyz.test_installed_block_bucket tests.babyz.test_installed_blocks tests.babyz.test_installed_garden tests.babyz.test_installed_goal_manager tests.babyz.test_installed_locomotion tests.babyz.test_installed_sound_bank_format tests.babyz.test_installed_doll_drawing tests.babyz.test_installed_baby_drawing tests.babyz.test_installed_live_baby tests.babyz.test_installed_cry_causes tests.babyz.test_installed_crawl tests.babyz.test_installed_tickling tests.babyz.test_installed_cuckoo_clock tests.babyz.test_installed_toy_used tests.shared.test_browser_launch_guard
+        run: python -m tools.shared.ci_unittest tests.oddballz.test_authored_playpen_routes tests.shared.test_migration_inventory tests.shared.test_ci_unittest deploy.test_check_oddballz_image tests.babyz.test_installed_nursery_props tests.babyz.test_installed_rooms tests.babyz.test_installed_feeding tests.babyz.test_installed_kitchen tests.babyz.test_installed_room_scenes tests.babyz.test_goal_planner tests.babyz.test_installed_fridge tests.babyz.test_installed_spoon tests.babyz.test_installed_travel tests.babyz.test_installed_crib tests.babyz.test_installed_toys tests.babyz.test_installed_closet_toys tests.babyz.test_installed_media tests.babyz.test_installed_clothing tests.babyz.test_installed_diaper_changing tests.babyz.test_installed_closets tests.babyz.test_installed_medicine_cabinet tests.babyz.test_installed_pillows tests.babyz.test_installed_picture_frames tests.babyz.test_installed_toy_car tests.babyz.test_installed_bubble_machine tests.babyz.test_installed_block_bucket tests.babyz.test_installed_blocks tests.babyz.test_installed_garden tests.babyz.test_installed_goal_manager tests.babyz.test_installed_locomotion tests.babyz.test_installed_sound_bank_format tests.babyz.test_installed_doll_drawing tests.babyz.test_installed_baby_drawing tests.babyz.test_installed_live_baby tests.babyz.test_installed_cry_causes tests.babyz.test_installed_crawl tests.babyz.test_installed_tickling tests.babyz.test_installed_cuckoo_clock tests.babyz.test_installed_toy_used tests.shared.test_browser_launch_guard tests.petz.test_mods_config
       - name: Authored Python fixtures
         if: *unit_checks
         env: *test_environment
         run: python -m tests.petz.authored_fixtures
-      - name: Authored Oddballz fixtures
+      - name: Required cases in mixed asset suites
         if: *unit_checks
         env: *test_environment
         run: bash tests/oddballz/authored-fixtures-ci.sh
-      - name: Node components
+      - name: Component tests with optional asset comparisons
         if: *unit_checks
         env: *test_environment
         run: |
-          mapfile -t component_tests < tests/petz/game-build-components.txt
+          mapfile -t component_tests < tests/shared/component-suites.txt
           (( ${#component_tests[@]} > 0 ))
           node --test --test-concurrency=2 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tools/shared/node-component-skips.mjs --test-reporter-destination="$RUNNER_TEMP/component-skips.jsonl" "${component_tests[@]}"
       - name: Keep Node component skip records
@@ -143,7 +144,7 @@ jobs:
           path: ${{ runner.temp }}/component-skips.jsonl
           if-no-files-found: ignore
           retention-days: 7
-      - name: Verify required install-free game components
+      - name: Component tests with generated fixtures
         if: *unit_checks
         env:
           PETZ_CRASH_REPORTS_ENABLED: 'false'

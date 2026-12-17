@@ -169,7 +169,7 @@ values as such a file.
   published bounds on the next sampled canvas; a missing creature, a held state or an empty frame fails. It reads
   Walret's stored visit date from a fresh IndexedDB connection before hatching and after the first pick-up and
   release, and tests hit detection in the middle of the room.
-- The hosted playpen workflow builds one food-enabled bundle, and its Chromium check
+- The `oddballz` browser job builds one food-enabled bundle, and its Chromium check
   (`tests/oddballz/check_browser_oddballz_playpen.py --include-food`) hatches Dynaroo, Honker with Grinnz, and then
   Norvil, Snowbo, 102, Skorch and Jester from their own tray slots.
 - The isolated interaction checks of the workflow require a passing test with the selected name: Node 24 can

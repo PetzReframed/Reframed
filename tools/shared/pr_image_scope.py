@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE_WORKFLOW = '.github/workflows/game-container.yml'
 # Changed files that cannot reach the image job. Everything else outside tests/ can.
 UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md', 'README.md', 'start.ps1',
-             'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
+             'tools/shared/browser_test_scope.py', 'tools/shared/test_migration_inventory.py', 'tools/shared/ci_unittest.py',
              'tools/shared/node-component-skips.mjs', 'tools/shared/required-node-test.mjs',
              'tools/babyz/base_pose.py', 'tools/babyz/milk_materials.py', 'tools/babyz/nursery_browser.py',
              'tools/babyz/nursery_inventory.py', 'tools/babyz/nursery_preview.py', 'tools/babyz/picture_frame.mjs',
@@ -27,11 +27,9 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
              'tools/babyz/diaper_genie.py')
 # Folders whose files cannot reach it either: the documentation and its wiki converter, which .dockerignore leaves out.
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
-UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/mods-upgrade.yml',
-                       '.github/workflows/babyz-nursery.yml', '.github/workflows/desktop-dependencies.yml',
-                       '.github/workflows/oddballz-playpen.yml', '.github/workflows/petz-file-backup.yml',
-                       '.github/workflows/petz-room-performance.yml', '.github/workflows/petz-windows-fonts.yml',
-                       '.github/workflows/reviewed-mod-room.yml', '.github/workflows/verify-restored-family-room.yml',
+UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/browser-tests.yml',
+                       '.github/workflows/desktop-dependencies.yml', '.github/workflows/petz-room-performance.yml',
+                       '.github/workflows/petz-windows-fonts.yml', '.github/workflows/reviewed-mod-room.yml',
                        '.github/workflows/wiki.yml')
 
 

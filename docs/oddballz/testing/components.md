@@ -15,7 +15,7 @@ Conventions of this page:
   browser, and is selected by the hosted source gate.
 - A **stage test** is a case of `tests/oddballz/oddballz-world-native-startup.test.mjs`. It runs the real playpen
   on the committed `resources/oddballz` tree with fixed inputs and a fixed clock; `tests/oddballz/oddballz-playpen-ci.sh`
-  selects the required cases for the hosted playpen job.
+  selects the required cases for the `oddballz` browser job.
 - Addresses such as `1068:7e83` are segment and offset in the original 16-bit program. The routines were read
   statically; the original program and its scripts were not run by any test here.
 - Sine, cosine, tangent, arctangent, arcsine and power use the JavaScript `Math` functions around the stored native
@@ -527,7 +527,7 @@ misidentified records before writing. Manifest keys use the underscore conventio
 ## Oddballz saved egg tray
 
 `tests/oddballz/oddballz-creature-storage.test.mjs` runs the real playpen and storage adapter with a modelled
-IndexedDB and browser lifecycle events; the hosted playpen job runs the whole file.
+IndexedDB and browser lifecycle events; the `oddballz` browser job runs the whole file.
 
 - **Shelf position.** Two playpens open on the same browser storage. After a resize moves the active shelf from
   x=282 to x=162, both close; reopening restores x=162 both when the other playpen started fresh and when its

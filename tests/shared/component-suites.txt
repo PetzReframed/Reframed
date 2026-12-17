@@ -817,3 +817,4 @@ tests/babyz/render-songs.test.mjs
 tests/babyz/babyz-installed-books.test.mjs
 tests/oddballz/oddballz-toy-options-page.test.mjs
 tests/oddballz/oddballz-atomic-ball.test.mjs
+tests/petz/native-filmstrip-loading.test.mjs

@@ -10,6 +10,12 @@ Browser checks run the published page in headless Edge with their own storage an
 Close and need a new folder for `--out` or `--evidence-prefix`. They build the pigs and bunnies they need by role
 (`tests/petz/test-pets.js`) with the port's adoption code; no saved pet file and no pinned hash is read.
 
+The [filmstrip test](../../../tests/petz/native-filmstrip-loading.test.mjs) loads all eight case and adoption
+icons through the cache and checks them on the constructed animals. The `petz` job in the
+[browser tests](../../../.github/workflows/browser-tests.yml) reads the breed modules and cat header from the
+tracked assets through [game-files.mjs](../../../tests/petz/game-files.mjs). Set `PETZ_GAME_DIR` to compare
+an original installation instead.
+
 ## Pig rooting-point viewport
 
 `native-special-breed-behavior.js` reads `Shell.field2ac.left` when testing a
@@ -39,7 +45,11 @@ rooting acceptance or any Pig performance improvement.
 `python -m tests.petz.check_browser_native_pig_rooting --runtime worker|main --out <new folder>` builds the test sow
 for its run (`tests/petz/built_pets.py`) and checks the file's SHA-256 against the build before importing it. The
 results below were recorded with a saved pig's file, which the check took before; no result with the built sow is
-recorded here yet. The source checks of its helpers run with `node tests/petz/native-pig-rooting-natural-prepare.mjs`.
+recorded here yet.
+
+Run `node --test tests/petz/native-pig-rooting-natural-source.test.mjs` to check the eight helper modules.
+The test builds them in a temporary directory and removes it afterwards. Set `PIG_ROOTING_SERVED` to inspect
+an existing set instead.
 
 Both MAIN and WORKER verify natural Rooting phase 0 followed by movement in the
 same tracked goal generation, using the unchanged original pig file and public
@@ -345,7 +355,7 @@ local runs, not a hosted build. After those runs the pattern white, the Dutch bl
 memory assertion in the litter test and the browser check were changed (below);
 **the changed tests and the changed check have no recorded run yet**.
 
-Node, no game files needed (in `tests/petz/game-build-components.txt`):
+Node, no game files needed (in `tests/shared/component-suites.txt`):
 
 ```powershell
 node --test tests/petz/native-bunny-coats.test.mjs
@@ -472,7 +482,7 @@ fur texture, the original game loading a coated bunny's file, and frame rate.
 
 The Back Yard's pig and bunny hosts get the Adoption Center's looks
 ([Scene host characters](../world/hosts.md#scene-host-characters-1)). Node, no
-game files needed (in `tests/petz/game-build-components.txt`):
+game files needed (in `tests/shared/component-suites.txt`):
 
 ```powershell
 node --test --test-name-pattern="Back Yard pig and bunny hosts" tests/petz/native-back-yard-area.test.mjs

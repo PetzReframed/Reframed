@@ -40,9 +40,13 @@ The integration tests need locally supplied game files. No original binary fixtu
 
 See the [install-free fixture migration plan](fixture-migration.md) for PR coverage and local retail comparisons.
 
-The asset-free game build reads its Node test paths from `tests/petz/game-build-components.txt`. The Oddballz workflow
-sources `tests/oddballz/oddballz-playpen-ci.sh`. Keeping the lists in the checkout keeps the Actions commands within
-GitHub's step length limit; both files are required for CI. The workflows are described in [CI](../setup/ci.md).
+The asset-free build runs every test in the [required component suites](../../tests/shared/required-component-suites.txt).
+The [component suites](../../tests/shared/component-suites.txt) can include optional asset comparisons. The build
+records skipped cases for inspection.
+
+The [browser tests](../../.github/workflows/browser-tests.yml) share one checkout and Chromium installation for
+generated fixtures across all three games. Separate `petz` and `oddballz` jobs use the tracked assets. The latter
+runs [the playpen checks](../../tests/oddballz/oddballz-playpen-ci.sh). See [CI](../setup/ci.md) for job selection.
 
 The Oddballz component tests are split by what they need:
 

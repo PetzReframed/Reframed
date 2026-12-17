@@ -12,10 +12,11 @@ remains an optional independent manual deployment check. None deploys a public s
 
 The source job first checks out the changelogs and the scripts that classify changes. Documentation-only PRs finish at that point. Other PRs expand the checkout for game checks. Pushes also expand it so the engine artifact can be produced for the exact commit.
 
-The authored Oddballz Chromium job checks out the Oddballz and shared test folders. The retail job also includes the game resources. The Oddballz playpen check runs up to eight named scenarios from the same test
-file in one Node process. Each named scenario must have a passing match.
-Selections that already cover a wider group run separately. The job collects
-failed selections so the PR shows failures from subsequent batches too. The source job tests the shared Node reporter with generated passing, skipped, and failing cases. Changes confined to the reporter self-test or the listed source-only Oddballz suites skip the playpen browser jobs. The source check expands each excluded filename pattern and verifies that it runs every matched suite. The retail job separately requires the growth comparison across all thirteen creatures because that comparison reads the prepared Oddballz tree.
+The [browser workflow](../../.github/workflows/browser-tests.yml) installs Chromium once for the generated Petz, Oddballz, Babyz and Mods scenarios. That job checks out source and tests without game assets. A failed scenario leaves independent checks running and fails the job.
+
+The [asset selector](../../tools/shared/browser_test_scope.py) reads both sides of a pull request diff. Changes to shared code and the asset tools run both integration jobs. Changes confined to one game's code select only its assets. A missing comparison runs both. The Petz job checks room files, weather, live switching and shutdown. The Oddballz job checks the original data, profile recovery and browser input with Chromium and WebKit.
+
+The source job runs independent test groups after dependency installation. A failure blocks packaging while still reporting other groups. [Required suites](../../tests/shared/required-component-suites.txt) must each pass without skips or unfinished cases. [Mixed suites](../../tests/shared/component-suites.txt) can also compare against optional game files. The container job tests the built bundle with the File Manager, Rehome, picture and help readers before publishing.
 
 The container job checks out the Petz and shared browser probes. Its Oddballz acceptance probe lives in `deploy/`. The source job checks that the container checkout covers the probes and their imported test helpers.
 
@@ -38,13 +39,13 @@ Game Build runs the Babyz inventory, pose, resting prop, sound, save-reader, car
 
 The source job checks additional Petz toy and clothing-texture imports with temporary asset trees. A generated toy exercises the PE resource reader, load identity records, whole-file checksum and malformed record counts. Import-plan tests cover duplicate data and reviewed identity collisions. Retail compatibility still needs the original asset.
 
-The Mods upgrade PR check uses authored music packs and a synthetic server store. Its sparse checkout includes the recovery probe, fixture builders, package initializers and pinned test requirements. Changes to these inputs or to the browser modules used by the Mods panel trigger the check. Two recovery checks run before Chromium is downloaded. The separate Editor room check runs on manual dispatch with `pack_room` enabled.
+The browser job checks Mods recovery with generated music packs and a temporary server store. The source job runs the complete Mods configuration module.
 
 The source job runs the HTTP cache, compression negotiation and web release tests against synthetic inputs. Both container jobs require that result. Container acceptance checks the WebKit packet cache before packaging, then runs browser startup against the resulting image.
 
 The Mods engine archive reads committed Git blobs from the web and server trees and the individual build files on its allowlist. Paths with identical contents share one Git read and retain separate archive entries. An authored Git repository tests this selection with duplicate blobs, an empty file, excluded resources and a dirty worktree.
 
-Node reads browser source as ES modules using `web/package.json`. The Petz, Oddballz and Mods browser workflows include that file in their PR path filters because their Node fixtures also import browser modules.
+Node reads browser sources as ES modules using `web/package.json`. Changes under `web/` trigger the browser workflow.
 
 ## Desktop installers
 
@@ -203,7 +204,7 @@ The Node line runs `node --test --test-concurrency=2` over 404 files after the p
 Four asset-free Oddballz tests then joined the Node list: `tests/oddballz/oddballz-ballz.test.mjs`, `tests/oddballz/oddballz-shape.test.mjs`, `tests/oddballz/oddballz-draw.test.mjs` and `tests/oddballz/oddballz-raster.test.mjs`. They import only `web/oddballz/` and four `web/native-raw-*.js` modules; their cases that read the Oddballz asset tree skip without it ("no resources/oddballz/ tree"). Each ran alone in an asset-free copy of the working tree made with the same copying script (the pending changelog released in the copy, its workflow file byte for byte the repository's, `PETZ_*` unset but `PETZ_CRASH_REPORTS_ENABLED=false`, every file access outside the copy refused) under Node 26.13.1: 33 tests, 24 passing and 9 skipped, 0.2 to 5.9 s a file, no refused access. In a fresh copy that also took `oddballz`, as the job's sparse checkout does, both lists then ran as the job runs them: the prepare step and one `node --test --test-concurrency=2` over the 404 Node files, 2,929 tests, 2,861 passing and 68 skipped, in 326 s, at most 3.1 GB of memory; the 66 Python modules in one process, 477 tests, 461 passing and 16 skipped, in 295 s, `tests.shared.test_asset_free_imports` and `tests.petz.test_world_services_baseline` among them. No access outside the copy was refused. A copy without `oddballz` fails the six Oddballz modules and the import test.
 
 `tests/oddballz/oddballz-welcome-page.test.mjs` (Oddballz's Welcome page and its own changelog address)
-was added to `tests/petz/game-build-components.txt`. It needs no assets: it reads `web/` only. It was written without
+was added to `tests/shared/component-suites.txt`. It needs no assets: it reads `web/` only. It was written without
 being run, like the edits made with it to `tests.shared.test_changelog`, `tests.shared.test_publish_changelog_discord`,
 `tests.shared.test_game_chooser` and `deploy.test_check_oddballz_image`; a local run and a hosted run are still to be made.
 The announcement job's sparse checkout gained `web/oddballz/content` for Oddballz's dated files.
@@ -214,13 +215,8 @@ The announcement job's sparse checkout gained `web/oddballz/content` for Oddball
   has no `--install-egg` any more (`game-container.yml`, `game-runtime-private.yml`), and
   `deploy.check_oddballz_image` has no `--expect-optional-eggs`: it requires all thirteen eggs, each in its tray slot,
   hatchable and with its voice, and refuses a manifest that still has a `downloads` list.
-- `oddballz-playpen.yml` lost its two path filters for the removed files, `tests.oddballz.test_oddballz_egg_pack` from
-  its unit step (whose Grinnz test is now
-  `test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices`), the flags `--install-egg` (six
-  times), `--check-egg-pack 2` and `--keep-egg-pack-fixtures`, and the step "Install real Skorch and Jester egg packs
-  through the Chromium File menu". Its browser check still hatches all six added eggs: those stages now always run
-  with `--include-food`. `tests/oddballz/oddballz-playpen-ci.sh` runs `oddballz-egg-pack-removal.test.mjs` in place of
-  the three pack tests.
+- The Oddballz browser test hatches all six added eggs with `--include-food`. The retail checks run
+  `oddballz-egg-pack-removal.test.mjs` to verify that no separate egg packs are required.
 - The enabled-image probe verifies the Oddballz routes, compression, manifest and served resource hashes once.
   Chromium and Firefox then each start the game and hatch Walret against the same running container.
   Each browser has its own three-minute process timeout and evidence folder under `/out/oddballz-<browser>`.
@@ -443,8 +439,8 @@ at least one changed path falls outside these exceptions.
 - `.github/dependabot.yml`, `.gitignore`, `.env.example`, `AGENTS.md`, `README.md`, `start.ps1`.
 - A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
 - The offline Babyz Nursery preview and its pose, materials, inventory, picture frame and page-module helpers under `tools/babyz/`. Their Python and Node tests run on PRs. The image scope names the individual files, so adding a Babyz runtime or packaging tool triggers image checks.
-- `.github/workflows/game-runtime-private.yml`, `mods-upgrade.yml`, `oddballz-playpen.yml`, `petz-file-backup.yml`,
-  `babyz-nursery.yml`, `petz-windows-fonts.yml`, `reviewed-mod-room.yml`, `wiki.yml`.
+- `browser-tests.yml`, `desktop-dependencies.yml`, `game-runtime-private.yml`, `petz-room-performance.yml`,
+  `petz-windows-fonts.yml`, `reviewed-mod-room.yml` and `wiki.yml` under `.github/workflows/`.
 
 Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`,
 `Dockerfile`, `.dockerignore`, `.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`,
@@ -454,7 +450,7 @@ Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`,
 succeeded or was skipped because the scope step answered no. A failed, cancelled or unexpectedly skipped `image` makes
 it red. Its second step reads every other check of the pull request's head commit from the checks API. It waits while
 one is queued or running, for at most 70 minutes, and fails when one ended with anything other than success, skipped
-or neutral. That covers the checks of other workflows (`family-room`, `playpen`, `upgrade`, `wiki`, code scanning).
+or neutral. That covers browser checks, platform tests, the wiki and code scanning.
 Those workflows have path filters, so they do not report on every pull request and cannot be required checks
 themselves. Without the second step a pull request set to merge automatically merged as soon as `pr-gate` passed,
 with another workflow's check still red.
@@ -474,16 +470,7 @@ required in the rule. The gate covers them.
 its version when they differ. Dependabot can raise the base image but not the workflows' value, so such a pull request
 is red until the workflows are changed in it by hand (as when Dependabot moved the image alone to 3.15).
 
-**Time** (to fill in from the first runs; nothing was measured): `source` … min, `image / prepared` … min, `pr-gate`
-… min; a pull request's answer … min after the push. Only estimates exist: the image job's limit is 90 minutes and its
-offline compression alone was recorded at about a quarter of an hour.
-
-The first hosted runs must verify GitHub accepts the called workflow, its inherited token rights and the calling
-job's `concurrency`. An image-changing pull request should pass `source`, `image / prepared` and `pr-gate` with both
-publishing steps and the registry login skipped. A pull request changing only unrelated tests should skip Docker
-with a green `pr-gate`. A second push should cancel the first run and a Dependabot pull request should pass with its
-read-only token. A push to `main` that changes only the root README or Markdown under `docs/` runs the changelog and wiki checks and packages the engine artifact for Mods. It skips the game tests, Docker build and desktop release. An image-changing push to
-`main` should build, check and push the image to GHCR, record the digest, and announce the change.
+For a pull request that changes the image, verify that the engine and container checks pass and that registry login and publication stay skipped. Documentation-only changes still produce the engine archive on the default branch. An image change on the default branch must pass container checks before publication.
 
 ## Publishing the app image
 
@@ -630,7 +617,7 @@ See [the storage verification scope](../petz/testing/music-box-and-mods.md#music
 
 ## Approved-assets deployment check
 
-[game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) is an optional independent smoke check, not a prerequisite for normal production publication. It is manual-only and restricted to the repository's default branch. It uses the `original-assets-validation` environment and a dedicated runner labelled `self-hosted`, `linux`, and `petz-original-assets`. The Oddballz bundle needs Node.js when it is built (it packs its PCM sounds through `tools/petz/bundle_formats.mjs`; [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle)), so this workflow sets up Node 26 before its export step instead of only for the packed-breed check; `game-container.yml` and `oddballz-playpen.yml` already set Node up before they build the bundle. No hosted run has built the bundle this way yet.
+[game-runtime-private.yml](../../.github/workflows/game-runtime-private.yml) is an optional independent smoke check, not a prerequisite for normal production publication. It is manual-only and restricted to the repository's default branch. It uses the `original-assets-validation` environment and a dedicated runner labelled `self-hosted`, `linux`, and `petz-original-assets`. The Oddballz bundle needs Node.js when it is built (it packs its PCM sounds through `tools/petz/bundle_formats.mjs`; [Oddballz, the bundle](../oddballz/formats-and-bundle.md#the-bundle)), so this workflow sets up Node 26 before its export step instead of only for the packed-breed check; `game-container.yml` and `browser-tests.yml` already set Node up before they build the bundle. No hosted run has built the bundle this way yet.
 
 Configure required reviewers for that environment, keep this runner isolated from untrusted pull requests, and set `PETZ_APPROVED_ASSETS_DIR` to an absolute path containing an asset directory built with `python -m tools.petz.assets build --out DIR`. The workflow rejects empty or newline-containing paths and requires both the build record (`build.json`) and native application directory; a directory built by an older build (with `source/`, without `voice-vocabulary.json`) must be built again, since the export now copies the vocabulary and the bunny sounds' notice from it. The job exports runtime-only assets, prepares packet gzip, and builds the default production image through Compose `additional_contexts` with the same `runtime_assets` named context. Compose does not bind-mount the original asset directory.
 

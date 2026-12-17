@@ -18,7 +18,7 @@ The project checks the port against original game files, tests individual routin
 
 - Install `capstone` and `pefile` for the Python tests and the pinned `playwright` version for browser checks. Node tests that build pets use the Python interpreter from `PETZ_TEST_PYTHON`, falling back to the project’s `.venv`.
 - Tests that read original files skip when the variable for the installation path is missing. The repository keeps original binaries out of its test fixtures. See [environment variables](../setup/environment.md).
-- The GitHub build reads its Node test list from `tests/petz/game-build-components.txt`. The Oddballz workflow sources `tests/oddballz/oddballz-playpen-ci.sh`. Tests must pass without assets before joining either list.
+- The source build runs [generated fixtures](../../tests/shared/required-component-suites.txt) without skips and [component suites](../../tests/shared/component-suites.txt) with optional asset comparisons. The [browser tests](../../.github/workflows/browser-tests.yml) run selected comparisons with the tracked assets. See [GitHub component checks](environment.md#github-component-checks).
 - Browser checks launch through `tests/shared/browser_launch_guard.py`. For launch options, the WebAssembly build check and harness troubleshooting, see [Test environment](environment.md).
 - Tests create their own pets through the port’s adoption code in `tests/petz/build-test-pets.mjs` and `tests/petz/native-built-pet-fixture.js`. They identify each pet by role, species and sex.
 - Use decompiler output to interpret a routine. Python tests verify the instructions and data the port relies on against the original bytes.

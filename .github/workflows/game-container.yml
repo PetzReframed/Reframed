@@ -16,6 +16,7 @@ defaults:
     shell: bash
 jobs:
   prepared:
+    name: Container build and browser validation
     outputs:
       published_image: ${{ steps.registry.outputs.image }}
     runs-on: ubuntu-24.04
