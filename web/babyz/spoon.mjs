@@ -1,5 +1,5 @@
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
-import {pictureMarkup} from "./live-models.mjs";
+import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 
 // The Kitchen's Spoon (babyz/feeding.md#the-spoon-in-the-browser). The hand holds it at ball 2 (Sprite_Spoon::GetHoldPoint,
 // Babyz.exe VA 0x63d727). While the hand holds it, Sprite_Spoon::RunUpdate (VA 0x63c774) dips ball 18 into the food
@@ -26,14 +26,15 @@ export function dipResult(full, taken, capacity) {
 // RunUpdate dips when the shell counter is at least 28 past the last dip (VA 0x63c857-0x63c873).
 export const DIP_UPDATES = 28;
 
-export function spoonFrame(model, {yaw, rotationYZ, distance}, food, bitten, previousTransform, room) {
+export function spoonFrame(model, {yaw, rotationYZ, roll = model.roll, distance}, food, bitten, previousTransform,
+                           room) {
   // Sprite_Spoon::SetFood colors the added balls 19 to 22. RestoreSpoon shows the bowl, balls 5 to 18,
   // again after a bite. Both the drawing and the three points use this turn.
   const balls = model.balls.map((ball, index) => {
     if (index >= 19) return food ? {...ball, fill: model.foods[food]} : {...ball, shown: false};
     return bitten && !food && index >= 5 ? {...ball, shown: false} : ball;
   });
-  const frame = {...model, balls, yaw, rotationYZ};
+  const frame = {...model, balls, yaw, rotationYZ, roll};
   // Coincident targets keep the last offset.
   if (distance) alignToyDepth(frame, 4, 2, distance, bitten);
   else frame.pointTransform = previousTransform;
@@ -113,7 +114,8 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   const resting = live && Object.fromEntries(["holdBall", "mouthBall", "dipBall", "drawRect"]
     .map(key => [key, spoon.dataset[key]]));
   // A new Spoon draws its bounce as 75 + (rand() >> 2) % 11 (Spoon RVA 0x122b-0x1242).
-  const elasticity = 75 + (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % 11;
+  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
+  const elasticity = 75 + draw(11);
   let motion = null;
   let pointer = null, previous = null, timer = null, dipWait = 0, bitten = false;
   let hand = null, handTick = -1, previousHand = null;
@@ -229,6 +231,7 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
   function grab(event, point) {
     // The hand stops a Spoon that moves.
     motion?.stop();
+    endTurn();
     if (live) spoon.append(live);
     pointer = event.pointerId;
     scene.dataset.heldToy = spoon.id;
@@ -242,20 +245,85 @@ function bindSpoonCopy(spoon, {doc, clock, svg, live, model}, take) {
     sound("pickup");
     if (timer === null) timer = clock.setTimeout(update, 30);
   }
+  // Sprite_Spoon keeps Sprite_Bone's GetRestingX and GetRestingY, which answer 0 for a gentle rest and otherwise draw
+  // -8 to 8, or after an even draw 120 to 136, which turns the Spoon over, and its GetRestingZ, which draws -8 to 8
+  // (VA 0x58b810, 0x58b890). ToySprite3D::Rest asks for Z, then Y, then X (VA 0x67d3bf).
+  function restingTurns(gentle) {
+    const roll = draw(17) - 8;
+    const side = () => gentle ? 0 : draw(2) ? draw(17) - 8 : draw(17) + 120;
+    const yaw = side();
+    return {rotationYZ: side(), yaw, roll};
+  }
+  // The frames of the Spoon that the hand does not hold, by its food and turns, its group and the rectangle it shows.
+  const turnedFrames = new Map();
+  let turned = null, turnedRect = null;
+  function showRect(sides) {
+    const [left, top, right, bottom] = sides;
+    for (const [key, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) {
+      hit.setAttribute(key, String(value));
+    }
+    spoon.dataset.drawRect = sides.join(",");
+  }
+  // A Spoon that the hand does not hold turns as ToySprite3D's Toss and Rest turn it, and while it is slower than 20
+  // Sprite_Spoon::RunUpdate aims its roll and its YZ rotation at 0 (VA 0x63c7a9-0x63c810, web/babyz/intercom.mjs
+  // toyTurns). Its own group shows the frame of its turns, and its rectangle that frame's. Unturned, the Spoon shows
+  // its resting pose again, moved where the turns have left it.
+  function turnFree(angles, moving) {
+    const key = [spoon.dataset.food, angles.yaw, angles.rotationYZ, angles.roll].join(",");
+    if (!turnedFrames.has(key)) {
+      const frame = spoonFrame(model, {...angles, distance: 0}, spoon.dataset.food, false, undefined,
+                               svg.viewBox.baseVal);
+      turnedFrames.set(key, {markup: frame.markup, rect: frame.data.drawRect.split(",").map(Number)});
+    }
+    const frame = turnedFrames.get(key), unturned = !angles.yaw && !angles.rotationYZ && !angles.roll;
+    const [x, y] = translationOf(spoon), {width, height} = svg.viewBox.baseVal;
+    const {shift: [dx, dy], rect: shown, place: at} = turnedPlace(turnedRect ?? rect, unturned ? rect : frame.rect,
+                                                                   moving, [x, y], [width, height]);
+    if (unturned && (!moving || (!dx && !dy))) {
+      endTurn();
+      place([at[0] + dx, at[1] + dy]);
+      return;
+    }
+    if (at[0] !== x || at[1] !== y) place(at);
+    if (!turned) {
+      turned = doc.createElementNS("http://www.w3.org/2000/svg", "g");
+      spoon.append(turned);
+    }
+    turned.innerHTML = frame.markup;
+    turned.setAttribute("transform", `translate(${dx} ${dy})`);
+    for (const node of spoon.querySelectorAll("[data-spoon-pose]")) node.setAttribute("display", "none");
+    turnedRect = shown;
+    showRect(shown);
+  }
+  // The hand holds the Spoon unturned.
+  function endTurn() {
+    if (!turned) return;
+    turned.remove();
+    turned = turnedRect = null;
+    showRect(rect);
+    pose();
+  }
   // AlpoSprite::DoDefaultPhysics moves a Spoon that nothing holds (Spoon module, slots +0x398 to +0x3a0), which the
   // movable toys' module runs for a babyz-toy-motion event (web/babyz/intercom.mjs bindToyMotion,
-  // babyz/kitchen.md#the-fall-of-the-kitchens-toys). The Spoon shows its resting pose while it moves: the page does not
-  // draw the turns of a toss or of a rest. Each floor contact plays foley type 4, the recordings of a slow drop (Spoon
-  // RVA 0x1270-0x12c6, VA 0x643cca, 0x643e18). The Kitchen keeps the place again when the motion ends.
+  // babyz/kitchen.md#the-fall-of-the-kitchens-toys), with the frame of its turns. Each floor contact plays foley type
+  // 4, the recordings of a slow drop (Spoon RVA 0x1270-0x12c6, VA 0x643cca, 0x643e18). The Kitchen keeps the place
+  // again when the motion and the turns end.
   function fall(dx, dy) {
-    const [left, top, right, bottom] = rect, {width, height} = svg.viewBox.baseVal;
+    const {width, height} = svg.viewBox.baseVal;
     const request = {
-      toy: spoon, scene, width, height, dx, dy, elasticity, bounds: () => ({left, top, right, bottom}),
+      toy: spoon, scene, width, height, dx, dy, elasticity,
+      bounds() {
+        const [left, top, right, bottom] = turnedRect ?? rect;
+        return {left, top, right, bottom};
+      },
       contact: () => sound("drop"),
       rest() {
         motion = null;
         scene.dispatchEvent(new Event("babyz-spoon-placed"));
       },
+      // Without its model the page draws the Spoon unturned only.
+      ...model && {rotation: {rotationYZ: 0, yaw: 0, roll: 0}, resting: restingTurns, freeAim: ["roll", "rotationYZ"],
+                   turn: turnFree},
     };
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     motion = request.stop ? request : null;

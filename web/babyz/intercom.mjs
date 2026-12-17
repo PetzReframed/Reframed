@@ -403,6 +403,45 @@ export function startMotion(body, origin, dx, dy) {
   body.next(step);
 }
 
+// The three rotations of a 3D toy, {rotationYZ, yaw, roll} from `rotation`, as ToySprite3D's Toss and Rest move them
+// (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Each has the default aim rate that ScriptSprite::InitScriptSprite
+// gives the fudgers at fields 0x1d0, 0x288 and 0x340 (VA 0x4d0f50-0x4d1043). `resting(gentle)` answers GetRestingX,
+// GetRestingY and GetRestingZ, and `freeAim` names the rotations that the toy's own RunUpdate aims at 0 while nothing
+// holds it and it is slower than 20. `draw(range)` draws as (rand() >> 2) % range.
+export function toyTurns({rotation, resting, freeAim = []}, draw) {
+  const angles = {...rotation};
+  const fudgers = Object.fromEntries(Object.entries(angles).map(([key, value]) =>
+    [key, {mode: "none", target: value, velocity: 0, drift: 0}]));
+  return {
+    angles,
+    rest(gentle) {
+      // ToySprite3D::Rest aims the three rotations at the toy's resting ones with SetXYZRotation (VA 0x67d3bf,
+      // 0x4d65de).
+      for (const [key, value] of Object.entries(resting(gentle))) aimRoll(fudgers[key], value);
+    },
+    toss() {
+      // ToySprite3D::Toss spins the roll by 16 to 31 units each update, either way (VA 0x67d344).
+      const way = draw(2) ? 1 : -1;
+      driftRoll(fudgers.roll, (16 + draw(16)) * way);
+    },
+    step(speed) {
+      // The toy's own RunUpdate sets its aims after ToySprite3D's, and the fudgers move once in each update. The answer
+      // tells whether a rotation changed.
+      if (speed < 20) for (const key of freeAim) aimRoll(fudgers[key], 0);
+      let changed = false;
+      for (const [key, fudger] of Object.entries(fudgers)) {
+        const next = updateRoll(fudger, angles[key]);
+        changed ||= next !== angles[key];
+        angles[key] = next;
+      }
+      return changed;
+    },
+    // A turn of 256 units is no turn.
+    still: () => Object.entries(fudgers).every(([key, {mode, velocity, target}]) =>
+      mode === "none" || (mode === "aim" && velocity === 0 && (angles[key] - target) % 256 === 0)),
+  };
+}
+
 // The Kitchen's Milk Bottle, Spoon and foods are bound by their own modules and fall, rebound and roll by the same
 // physics (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Such a module asks for a motion with a babyz-toy-motion
 // event on the document, whose detail gives
@@ -410,12 +449,17 @@ export function startMotion(body, origin, dx, dy) {
 // - dx and dy, the hand's last move,
 // - elasticity, and friction() for a toy that keeps one friction. The bottle and the Spoon are 3D toys, whose friction
 //   this listener sets as they move,
-// - bounds(), contact() and rest(), as the body does.
+// - bounds(), contact() and rest(), as the body does,
+// - for a 3D toy whose turns the page draws, rotation, resting(gentle) and freeAim, as toyTurns takes them, and
+//   turn(angles, moving), which draws the toy at `angles` and keeps the middle of its drawn rectangle while it is
+//   `moving` and the bottom of that rectangle once it lies still. The listener goes on turning the toy after the motion
+//   ends until each rotation has reached its aim, and calls rest() then.
 // When an update is to come the listener gives the detail `stop`, which holds the motion as a grab does, and `resume`,
 // which lets a held motion go on. Without them the toy stays where it is.
 export function bindToyMotion(doc, clock = globalThis) {
   // The motions under way, each as the function that runs its next update, and the 3D toys that have bounced.
   const moving = new Set(), bouncedToys = new WeakSet();
+  const draw = range => (Math.floor((clock.Math ?? Math).random() * 32768) >> 2) % range;
   doc.addEventListener("babyz-toy-motion", ({detail}) => {
     const {toy, scene, dx, dy} = detail;
     let timer = null, waiting = null;
@@ -436,13 +480,35 @@ export function bindToyMotion(doc, clock = globalThis) {
     // 0x67b00a-0x67b02c). After the physics of each update ToySprite3D::RunUpdate rests a tossed toy that has slowed to
     // 30 and tosses a faster one that has bounced (VA 0x67ac1e-0x67ac8c). Rest sets friction 40 and Toss friction 3 (VA
     // 0x67d3bf, 0x67d344), as for the Rattle.
-    let friction = Math.hypot(dx, dy) <= 30 ? 40 : 3;
+    const turns = detail.turn ? toyTurns(detail, draw) : null;
+    let friction;
+    function rest(gentle) {
+      friction = 40;
+      turns?.rest(gentle);
+    }
+    function toss() {
+      friction = 3;
+      turns?.toss();
+    }
+    if (Math.hypot(dx, dy) <= 30) rest(true);
+    else toss();
+    function turn(speed, moving) {
+      if (turns?.step(speed)) detail.turn({...turns.angles}, moving);
+    }
+    // The toy comes to rest once its turns have ended too.
+    function settle() {
+      turn(0, false);
+      if (turns.still()) detail.rest();
+      else next(settle);
+    }
     const tossed = {
       friction: () => friction,
       bounced: () => bouncedToys.add(toy),
       moved(speed) {
-        if (speed <= 30) friction = 40;
-        else if (bouncedToys.has(toy)) friction = 3;
+        if (speed <= 30) {
+          if (friction === 3) rest(false);
+        } else if (bouncedToys.has(toy)) toss();
+        turn(speed, true);
       },
     };
     startMotion({
@@ -451,6 +517,10 @@ export function bindToyMotion(doc, clock = globalThis) {
       drawRect() {
         const [x, y] = position(), {left, top, right, bottom} = detail.bounds();
         return [x + left, y + top, x + right, y + bottom];
+      },
+      rest() {
+        if (turns && !turns.still()) next(settle);
+        else detail.rest();
       },
     }, position(), dx, dy);
     if (!waiting) return;

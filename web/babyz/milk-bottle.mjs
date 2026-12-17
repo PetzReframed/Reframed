@@ -1,5 +1,5 @@
 import {alignToyDepth, drawBallModel, projectBallModel} from "./ball-model-drawing.mjs";
-import {pictureMarkup} from "./live-models.mjs";
+import {pictureMarkup, turnedPlace} from "./live-models.mjs";
 
 // The Kitchen's Milk Bottle carried by the hand (babyz/feeding.md). The hand holds it at its hold point, ball 0
 // (Sprite_Milk::GetHoldPoint, Babyz.exe VA 0x6a0001), as AlpoSprite::RunUpdateGrabbed moves a held sprite's hold
@@ -11,6 +11,11 @@ import {pictureMarkup} from "./live-models.mjs";
 export function holdTranslation(hand, holdBall) {
   return [hand[0] - holdBall[0], hand[1] - holdBall[1]];
 }
+
+// The turns the bottle rests at. Sprite_Milk::GetRestingZ answers GetGrabbedZ, 64, and the bottle keeps
+// ToySprite3D's GetRestingX and GetRestingY, which answer 0 (VA 0x649e80, 0x649e70, 0x419770). Its resting drawing
+// shows these turns.
+const RESTING = {rotationYZ: 0, yaw: 0, roll: 64};
 
 function bottleFrame(model, {roll, preRoll, preTilt, distance}, inMouth, previous) {
   // Sprite_Milk sets the alignment balls to 3 and 1 (0x69ff85-0x69ff92). Ball 3 still has a point while
@@ -86,21 +91,75 @@ export function bindMilkBottle(doc, clock = globalThis) {
     if (remove) toy.remove();
     scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
   }
-  // AlpoSprite::DoDefaultPhysics moves a bottle that nothing holds (Milk Bottle module, slots +0x398 to +0x3a0). The
-  // bottle shows its resting pose while it moves: the page does not draw the spin of a tossed bottle
-  // (babyz/kitchen.md#the-fall-of-the-kitchens-toys). Each floor contact plays foley type 4, which the module's own
-  // foley answers with the recordings of a slow drop (RVA 0x1270-0x1317). The Kitchen keeps the place again when the
-  // motion ends.
+  // The frames of a bottle that the hand does not hold, by roll.
+  const turnedFrames = new Map();
+  function turnedFrame(roll) {
+    if (!turnedFrames.has(roll)) {
+      turnedFrames.set(roll, bottleFrame(drawing, {roll, preRoll: 0, preTilt: 0, distance: 0}, false, null));
+    }
+    return turnedFrames.get(roll);
+  }
+  function showRect(bottle, [left, top, right, bottom]) {
+    const area = bottle.querySelector("rect");
+    for (const [key, value] of [["x", left], ["y", top], ["width", right - left], ["height", bottom - top]]) {
+      area.setAttribute(key, String(value));
+    }
+  }
+  // A bottle that the hand does not hold turns as ToySprite3D's Toss and Rest turn it (web/babyz/intercom.mjs
+  // toyTurns). Its own group shows the frame of its roll, and its rectangle that frame's. Back at its resting turns,
+  // the bottle shows its resting drawing again, moved where the turns have left it.
+  function turnFree(bottle, {roll}, moving) {
+    const body = bodies.get(bottle);
+    const next = roll === RESTING.roll ? rect : turnedFrame(roll).rect, {width, height} = svg.viewBox.baseVal;
+    const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(bottle.getAttribute("transform")).slice(1).map(Number);
+    const {shift: [dx, dy], rect: shown, place: at} = turnedPlace(body.shown ?? rect, next, moving, [x, y],
+                                                                   [width, height]);
+    const whole = bottle.querySelector('[data-bottle-pose="whole"]');
+    if (roll === RESTING.roll && (!moving || (!dx && !dy))) {
+      endTurn(bottle);
+      bottle.setAttribute("transform", `translate(${at[0] + dx} ${at[1] + dy})`);
+      return;
+    }
+    if (at[0] !== x || at[1] !== y) bottle.setAttribute("transform", `translate(${at[0]} ${at[1]})`);
+    if (!body.turned) {
+      body.turned = doc.createElementNS("http://www.w3.org/2000/svg", "g");
+      bottle.append(body.turned);
+    }
+    body.turned.innerHTML = turnedFrame(roll).markup;
+    body.turned.setAttribute("transform", `translate(${dx} ${dy})`);
+    whole.setAttribute("display", "none");
+    body.shown = shown;
+    showRect(bottle, shown);
+  }
+  // The hand holds the bottle in its resting drawing.
+  function endTurn(bottle) {
+    const body = bodies.get(bottle);
+    if (!body.turned) return;
+    body.turned.remove();
+    body.turned = body.shown = null;
+    bottle.querySelector('[data-bottle-pose="whole"]').removeAttribute("display");
+    showRect(bottle, rect);
+  }
+  // AlpoSprite::DoDefaultPhysics moves a bottle that nothing holds (Milk Bottle module, slots +0x398 to +0x3a0), with
+  // the frame of its turn. Each floor contact plays foley type 4, which the module's own foley answers with the
+  // recordings of a slow drop (RVA 0x1270-0x1317). The Kitchen keeps the place again when the motion and the turns
+  // end.
   function fall(bottle, dx, dy) {
-    const body = bodies.get(bottle), [left, top, right, bottom] = rect, {width, height} = svg.viewBox.baseVal;
+    const body = bodies.get(bottle), {width, height} = svg.viewBox.baseVal;
     const request = {
       toy: bottle, scene, width, height, dx, dy, elasticity: body.elasticity,
-      bounds: () => ({left, top, right, bottom}),
+      bounds() {
+        const [left, top, right, bottom] = body.shown ?? rect;
+        return {left, top, right, bottom};
+      },
       contact: () => bottle.dispatchEvent(new Event("babyz-milk-bottle-contact", {bubbles: true})),
       rest() {
         body.motion = null;
         scene.dispatchEvent(new Event("babyz-milk-bottle-placed"));
       },
+      // Without its model the page draws the bottle at its resting turns only.
+      ...drawing && {rotation: RESTING, resting: () => RESTING,
+                     turn: (angles, moving) => turnFree(bottle, angles, moving)},
     };
     doc.dispatchEvent(new CustomEvent("babyz-toy-motion", {detail: request}));
     body.motion = request.stop ? request : null;
@@ -178,6 +237,7 @@ export function bindMilkBottle(doc, clock = globalThis) {
     toy = bottle;
     // The hand stops a bottle that moves.
     bodies.get(toy).motion?.stop();
+    endTurn(toy);
     if (live) {
       live.setAttribute("display", "none");
       toy.append(live);

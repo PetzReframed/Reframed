@@ -287,6 +287,29 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
   return attributes;
 }
 
+// Where a 3D toy that shows the frame `next` lies when it showed the rectangle `shown`, both about the toy's place.
+// ScriptSprite::PopScriptOnHoldPoint keeps the middle of the drawn rectangle when the frame changes (VA 0x4d5ed1), and
+// XSprite::GetDrawPoint halves the sums of its edges toward zero (VA 0x42c6f7-0x42c718), which for a rectangle on the
+// screen rounds down. Once the toy lies still the page keeps the bottom of the rectangle instead, as it does for the
+// Rattle (babyz/toys.md#the-rattle). AlpoSprite::ClipToPlaypen (VA 0x64268f), which SetDrawRect, SetDrawPoint and
+// SetHoldPoint call, then moves a toy whose rectangle leaves the room back in, past the right and bottom edges first
+// and then past the left and top ones. While the toy moves, the motion of the movable toys keeps it in the room, so the
+// page clips the place `at` of a still toy only, to the room, `room` as [width, height]. The answer is the shift of the
+// frame, the rectangle it then shows and the toy's place.
+export function turnedPlace(shown, next, moving, at, room) {
+  const middle = (low, high) => Math.floor((low + high) / 2);
+  const dx = middle(shown[0], shown[2]) - middle(next[0], next[2]);
+  const dy = moving ? middle(shown[1], shown[3]) - middle(next[1], next[3]) : shown[3] - next[3];
+  const rect = [next[0] + dx, next[1] + dy, next[2] + dx, next[3] + dy];
+  if (moving) return {shift: [dx, dy], rect, place: at};
+  const clip = (low, high, size) => {
+    const back = Math.min(0, size - high);
+    return back + Math.max(0, -(low + back));
+  };
+  return {shift: [dx, dy], rect, place: [at[0] + clip(at[0] + rect[0], at[0] + rect[2], room[0]),
+                                         at[1] + clip(at[1] + rect[1], at[1] + rect[3], room[1])]};
+}
+
 // How far the model origin moves on the screen when the baby's turn changes from `fromYaw` to `toYaw` after frame
 // `number`, and frame `next` follows it. XBallz::MoveFrameRect moves the sprite's rectangle by the change in the
 // frame's projected top-left, and works the frame before out again at the new frame's turn and after-tilt

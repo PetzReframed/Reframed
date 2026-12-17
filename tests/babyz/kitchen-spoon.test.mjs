@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindClosetDrops, closetTaking } from "../../web/babyz/closet.mjs";
 import { bindBabyPicking, createBabyState, handFedFullChance, offeredPoint } from "../../web/babyz/entry-playback.mjs";
-import { bindNurseryToy, bindToyMotion } from "../../web/babyz/intercom.mjs";
+import { bindNurseryToy, bindToyMotion, toyTurns } from "../../web/babyz/intercom.mjs";
 import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../web/babyz/kitchen-closet.mjs";
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
 import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
+import { turnedPlace } from "../../web/babyz/live-models.mjs";
 import { DIP_UPDATES, bindSpoon, dipResult, holdTranslation, inside } from "../../web/babyz/spoon.mjs";
 import { lookList } from "./looks-fixture.mjs";
 
@@ -179,6 +180,7 @@ function kitchen(localStorage = undefined, tray = false, spoonModel = null, cold
   }
   const doc = new FakeNode("document", {children: [scene]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
+  doc.createElementNS = (namespace, tag) => new FakeNode(tag);
   const timers = [], closers = [];
   const clock = {
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
@@ -1376,6 +1378,133 @@ test("the bottle and the Spoon bounce on the floor, and each contact plays the s
   assert.deepEqual(sounds, ["pickup", "drop", "drop", "drop", "drop"]);
   // It flies on to the left, turns back 100 pixels beyond that wall and comes to rest at the right one.
   assert.deepEqual(placeOf(k.spoon), [595, 280]);
+});
+
+test("a 3D toy's roll spins by its toss and its turns aim at its resting ones, or at 0 when it is slow", () => {
+  // The draws give a toss of +21: an odd first draw turns the roll up by 16 + 5.
+  const draws = [1, 5];
+  const turns = toyTurns({rotation: {rotationYZ: 0, yaw: 0, roll: 64},
+                          resting: gentle => ({rotationYZ: gentle ? 0 : 120, yaw: 0, roll: 64}),
+                          freeAim: ["rotationYZ"]}, range => draws.shift() % range);
+  const steps = (count, speed) => Array.from({length: count}, () => (turns.step(speed), turns.angles.roll));
+  turns.toss();
+  // From 85 to 127 the roll passes 128 to -108.
+  assert.deepEqual(steps(4, 40), [85, 106, 127, -108]);
+  assert.equal(turns.still(), false);
+  // The rest aims it the shorter way back to 64, and the YZ rotation at 120 while the toy is not slower than 20.
+  turns.rest(false);
+  assert.deepEqual(steps(3, 25), [-111, -117, -126]);
+  assert.equal(turns.angles.rotationYZ, 18);
+  const rolls = steps(40, 0);
+  assert.equal(rolls.at(-1), 64);
+  assert.deepEqual(turns.angles, {rotationYZ: 0, yaw: 0, roll: 64});
+  assert.equal(turns.still(), true);
+});
+
+test("a turned toy keeps its middle while it moves, its bottom once still, and a still one stays in the room", () => {
+  assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], true, [1000, 770], [1024, 768]),
+                   {shift: [0, -10], rect: [-30, -15, 30, -5], place: [1000, 770]});
+  assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], false, [500, 400], [1024, 768]),
+                   {shift: [0, -5], rect: [-30, -10, 30, 0], place: [500, 400]});
+  // AlpoSprite::ClipToPlaypen moves the toy back in past the right and bottom edges, then past the left and top ones,
+  // so a toy wider than the room keeps its left edge in.
+  assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], false, [1000, 770], [1024, 768]).place,
+                   [994, 768]);
+  assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], false, [10, 4], [1024, 768]).place, [30, 10]);
+  assert.deepEqual(turnedPlace([-10, -20, 10, 0], [-30, -5, 30, 5], false, [25, 400], [50, 768]).place, [30, 400]);
+});
+
+test("a thrown bottle spins in the air, turns back up as it slows and stands where its last frame lay", () => {
+  const model = spoonModel();
+  model.frame = [[-4, 0, 0], [-8, 0, 0], [0, 0, 0], [12, 0, 16]].map(point => [...point, 0, 0, 0]);
+  model.balls.length = 4;
+  model.roll = 64;
+  const k = kitchen(undefined, true, null, false, model);
+  k.doc.getElementById("room-entry-pose").dataset.roomMaterials = "000,000";
+  const bottle = k.doc.getElementById("milk-bottle"), hit = bottle.querySelector("rect");
+  const whole = bottle.querySelector('[data-bottle-pose="whole"]');
+  const rectOf = () => ["x", "y", "width", "height"].map(key => Number(hit.getAttribute(key)));
+  const rolls = [];
+  k.doc.addEventListener("babyz-toy-motion", ({detail}) => {
+    const {turn} = detail;
+    detail.turn = (angles, moving) => {
+      rolls.push(angles.roll);
+      turn(angles, moving);
+    };
+  });
+  // Thrown at 40 pixels an update, it spins by -16 on each, as the lowest draws give it.
+  trayPointer(hit, "pointerdown", [10, 10]);
+  trayPointer(hit, "pointermove", [300, 100]);
+  trayPointer(hit, "pointermove", [340, 100], 30);
+  trayPointer(hit, "pointerup", [340, 100], 30);
+  k.tick();
+  k.tick();
+  assert.deepEqual(rolls, [48, 32]);
+  // The frame of roll 32 is drawn in a group of its own about the middle of the resting rectangle, (0, 5).
+  const turned = bottle.children.at(-1);
+  assert.equal(whole.getAttribute("display"), "none");
+  assert.match(turned.innerHTML, /#505050/);
+  const [x, y, width, height] = rectOf();
+  assert.deepEqual([Math.floor((2 * x + width) / 2), Math.floor((2 * y + height) / 2)], [0, 5]);
+  // The hand takes it in its resting drawing.
+  trayPointer(hit, "pointerdown", placeOf(bottle));
+  assert.equal(whole.getAttribute("display"), null);
+  assert.equal(bottle.children.includes(turned), false);
+  assert.deepEqual(rectOf(), [-5, -10, 10, 30]);
+  trayPointer(hit, "pointermove", [300, 100], 60);
+  trayPointer(hit, "pointermove", [340, 100], 90);
+  trayPointer(hit, "pointerup", [340, 100], 90);
+  rolls.length = 0;
+  k.settle();
+  // Each update spins it by -16 until it has slowed to 30. Then the rest turns it back to 64 and the bottle stands on
+  // the bottom of the frame it last lay on, with its resting drawing.
+  assert.deepEqual(rolls.slice(0, 3), [48, 32, 16]);
+  assert.equal(rolls.at(-1), 64);
+  assert.equal(whole.getAttribute("display"), null);
+  assert.equal(bottle.children.filter(node => node.tagName === "G").length, 2);
+  assert.deepEqual(rectOf(), [-5, -10, 10, 30]);
+  assert.deepEqual(k.timers, []);
+  // A page that closes while the bottle flies runs its motion and its turns to their end.
+  trayPointer(hit, "pointerdown", placeOf(bottle));
+  trayPointer(hit, "pointermove", [300, 100], 120);
+  trayPointer(hit, "pointermove", [340, 100], 150);
+  trayPointer(hit, "pointerup", [340, 100], 150);
+  k.tick();
+  assert.equal(whole.getAttribute("display"), "none");
+  k.close();
+  assert.equal(whole.getAttribute("display"), null);
+  assert.deepEqual(k.timers, []);
+});
+
+test("a thrown Spoon comes to rest turned round by the draws of its rest, its roll and YZ rotation back at 0", () => {
+  const k = kitchen(undefined, false, spoonModel());
+  k.doc.getElementById("room-entry-pose").dataset.roomMaterials = "000,000";
+  const turns = [];
+  k.doc.addEventListener("babyz-toy-motion", ({detail}) => {
+    const {turn} = detail;
+    detail.turn = (angles, moving) => {
+      turns.push({...angles});
+      turn(angles, moving);
+    };
+  });
+  k.press([520, 110]);
+  k.press([425, 40]);
+  trayPointer(k.spoonHit, "pointermove", [300, 100], 30);
+  trayPointer(k.spoonHit, "pointerup", [260, 100], 60);
+  k.settle();
+  // The lowest draws give GetRestingX and GetRestingY 120, which Sprite_Spoon keeps for its turn, and the slow Spoon
+  // aims its roll and YZ rotation at 0.
+  assert.deepEqual(turns.at(-1), {rotationYZ: 0, yaw: 120, roll: 0});
+  assert.deepEqual(turns.slice(0, 2).map(({roll}) => roll), [-16, -32]);
+  assert.equal(k.poses.every(node => node.getAttribute("display") === "none"), true);
+  const turned = k.spoon.children.at(-1);
+  assert.match(turned.innerHTML, /#505050/);
+  assert.notEqual(k.spoon.dataset.drawRect, "-5,-10,5,20");
+  // The hand takes it unturned.
+  trayPointer(k.spoonHit, "pointerdown", placeOf(k.spoon));
+  assert.equal(k.spoon.children.includes(turned), false);
+  assert.equal(k.spoon.dataset.drawRect, "-5,-10,5,20");
+  assert.equal(k.pose(), "empty");
 });
 
 test("the hand catches a bottle or a Spoon in the air, and a cancelled catch lets it fall on", () => {
