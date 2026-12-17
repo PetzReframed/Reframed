@@ -583,6 +583,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
+    // The hand takes a toy of the room, which web/babyz/intercom.mjs marks on the scene.
+    handTakes: id => { scene.dataset.heldToy = id; },
     // Whether the baby's place names the tears among its layers, for the frame it shows.
     tears: () => (room.dataset.layers ?? "").split(" ").includes("tears"),
     // The falling tears that show, from the back to the front, with "baby" for the baby: each one's drawing and place.
@@ -1268,6 +1270,75 @@ test("a baby not lifted since it entered the room is pushed down until its paws 
   assert.deepEqual(baby.update(), ["idle-4-5-0"]);
   assert.equal(baby.at(), "translate(500 640)");
   assert.deepEqual(baby.words, []);
+});
+
+// The crawl's collisions (babyz/autonomous-play.md#toys-in-the-way). After the entry the idle goal crawls as above
+// (words 804 to 8), the baby at (500, 640) until the sixth update. Its frames carry the paws 40 pixels above the
+// baby's place and the pickup center on it, so the box they make reaches from y 600 to 640 at x 500. The toys come
+// after the entry, whose search does not see them, and the page here does not move them. A toy of the room, of
+// `toyKind`, is 20 pixels square about its place.
+function crawlingBaby(toys, words, held = null) {
+  const toyList = [];
+  const baby = idleBaby({crawl: true, entry: "24,24", toys: toyList, words: [804, 0, 0, 0, 0, 4, 0, 8, ...words]});
+  baby.entered();
+  if (held) baby.handTakes(held);
+  toyList.push(...toys);
+  return baby;
+}
+const roomToy = (id, toyKind, x, y) => ({...floorToy(x, y), id, dataset: {toyKind, drawRect: "-10,-10,10,10"}});
+
+test("in every fourth update the crawl nudges each toy its paws meet to the side it lies on, and may use it", () => {
+  const baby = crawlingBaby([roomToy("right", "ball", 505, 620), roomToy("left", "ball", 495, 620)],
+                            [0, 0, 0, 96, 40, 320]);
+  const sent = () => [baby.sent("toy-nudge"), baby.sent("toy-used")];
+  assert.deepEqual(baby.updates(3), [["idle-3-4-0"], ["idle-4-5-0"], ["idle-4-5-1"]]);
+  assert.deepEqual([baby.at(), baby.turn(), sent(), baby.words],
+                   ["translate(500 640)", "0", [[], []], [0, 0, 0, 96, 40, 320]]);
+  // The fourth update meets both balls, the lower half of each rectangle in the box. The angle from the right one's
+  // draw point, (505, 620), to the baby's, (500, 640), is 10, and the turn less it is below 1: rand2(-64, -40) gives
+  // -64 (word 0), a heading to the right of the screen, and rand2(5, 15) the length 5 (word 0). PercentChance(80)
+  // uses the ball (word 0). From the left ball the angle is -10: rand2(40, 64) gives 64 (word 96), a heading to the
+  // left, and the length is 15 (word 40). Word 320, an 80, does not use it.
+  assert.deepEqual(baby.update(), ["idle-crawl-0-0"]);
+  assert.deepEqual(sent(), [[{toy: "right", dx: 5, dy: 0}, {toy: "left", dx: -15, dy: 0}],
+                            [{toy: "right", room: true}]]);
+  assert.deepEqual(baby.words, []);
+  // The next three updates meet nothing.
+  assert.deepEqual(baby.updates(3), [["idle-crawl-0-1"], ["idle-crawl-2-0"], ["idle-crawl-2-1"]]);
+  assert.deepEqual(sent().map(list => list.length), [2, 1]);
+});
+
+test("the crawl passes over a held toy, toys whose lower half misses the box and a pillow, which cuts the box", () => {
+  // The hand holds the first ball. The second lies with the middle of its rectangle on the box's bottom, and the third
+  // with its left edge on the box's right. The White Pillow, toy type 40, cuts the box to its lowest 25 rows, from
+  // y 615, and counts only in state 33, the locomotion, which the idle goal's crawl does not enter. The cut leaves out
+  // the next ball, whose rectangle ends at y 610. The Floor Piano, toy type 37, meets the box but is not bumpable: the
+  // crawl only uses it (word 0).
+  const toys = [roomToy("held", "ball", 500, 620), roomToy("low", "ball", 500, 640), roomToy("edge", "ball", 510, 620),
+                roomToy("pillow", "white-pillow", 500, 620), roomToy("high", "ball", 500, 600),
+                roomToy("piano", "floor-piano", 500, 630)];
+  const baby = crawlingBaby(toys, [0], "held");
+  assert.deepEqual(baby.updates(4).at(-1), ["idle-crawl-0-0"]);
+  assert.deepEqual([baby.sent("toy-nudge"), baby.sent("toy-used"), baby.words], [[], [{toy: "piano", room: true}], []]);
+  // Alone, that ball is met. It lies straight above the baby, at angle 0, and goes to the right (words 0).
+  const alone = crawlingBaby([roomToy("high", "ball", 500, 600)], [0, 0, 0]);
+  alone.updates(4);
+  assert.deepEqual([alone.sent("toy-nudge"), alone.sent("toy-used")],
+                   [[{toy: "high", dx: 5, dy: 0}], [{toy: "high", room: true}]]);
+});
+
+test("a crawling hand that comes down across the Block Bucket's depth line puts the baby back where it was", () => {
+  // The crawl's next lap carries the baby 8 pixels down in the sixth update, and its leading hand, the paws' point,
+  // from y 600 to 608. The bucket's rectangle, (490, 590)-(510, 610), has its depth line a quarter of its height
+  // above its bottom, at y 605, which the hand crosses between the bucket's sides: the baby goes back to its draw
+  // point of the update before. The crawl's collisions pass over the bucket, which is dodgeable, and draw nothing.
+  const free = crawlingBaby([], []);
+  assert.deepEqual(free.updates(6).at(-1), ["idle-crawl-2-0"]);
+  assert.equal(free.at(), "translate(500 648)");
+  const stopped = crawlingBaby([roomToy("bucket", "block-bucket", 500, 600)], []);
+  assert.deepEqual(stopped.updates(6).at(-1), ["idle-crawl-2-0"]);
+  assert.deepEqual([stopped.at(), stopped.sent("toy-nudge"), stopped.sent("toy-used")],
+                   ["translate(500 640)", [], []]);
 });
 
 test("LookAroundAtToys plays action 2 again by its chance, turns to the next toy, and draws a toy at its end", () => {

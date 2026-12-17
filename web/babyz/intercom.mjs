@@ -1978,8 +1978,23 @@ export function bindNurseryToy(toy, clock = globalThis) {
   toy.ownerDocument?.addEventListener?.("babyz-toy-swat", event => {
     if (named(event) && pointer === null) pushed(event.detail.dx, event.detail.dy);
   });
-  // The baby's use of the toy it holds (slot +0x354, babyz/toys.md#what-a-used-toy-does). CharacterSprite::
-  // AttachSprite moves the toy into the baby (Oberon::MoveAlpoToHost, VA 0x5d7cea), so its host is no room.
+  // The crawl's nudge gives a toy in the room a velocity alone (babyz/autonomous-play.md#toys-in-the-way):
+  // AlpoSprite::SetVelocity sets its speed and heading (VA 0x643285), which the page starts as a throw from where the
+  // toy lies, in place of any motion it had. The use that may follow is an event of its own.
+  toy.ownerDocument?.addEventListener?.("babyz-toy-nudge", event => {
+    if (!named(event) || pointer !== null) return;
+    const motion = pending.get("motion");
+    if (motion) {
+      clock.clearTimeout(motion.id);
+      pending.delete("motion");
+    }
+    lastFreePosition = translation();
+    positionDirty = true;
+    startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy);
+  });
+  // The baby's use of the toy it holds or, with `room`, of a toy in the room that its crawl touches (slot +0x354,
+  // babyz/toys.md#what-a-used-toy-does, babyz/autonomous-play.md#toys-in-the-way). CharacterSprite::AttachSprite moves
+  // a held toy into the baby (Oberon::MoveAlpoToHost, VA 0x5d7cea), so its host is no room.
   // AlpoSprite::SetUsed (VA 0x642f7b) then makes a toy whose filmstrip names UsedA push UsedA and RestingA when it has
   // no frame to come, and another toy whose filmstrip names DroppedA push DroppedA and RestingA when it has none, and
   // either way plays foley type 1, a slow drop. The classes with a routine of their own answer by it.
@@ -2011,7 +2026,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function stillBall() {
     if (ball && !pending.has("motion")) queue = [];
   }
-  function used() {
+  function used(room = false) {
     // Sprite_Brus::SetUsed only clears the brush's holder (SetGrabbing, slot +0x290, VA 0x6970cb), and
     // Sprite_Block_X1::SetUsed moves a block only out of a structure or a bucket (VA 0x61952b). The Floor Piano's
     // plays a key, which the pages leave out, and the Medicine Bottle's is not traced.
@@ -2041,16 +2056,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // for a seed and for a picked plant, the only ones a baby can hold (VA 0x6a8f74). The Bubble Machine's update
     // pushes UsedA whenever no frame is to come, so its use finds one to come. The Red Toy Car's filmstrip names
     // neither group, and the Rattle has no filmstrip.
+    // On the pages only the crawl uses a live plant, which is rooted. With no frame to come Sprite_Seed::SetUsed pushes
+    // the Used and Planted groups of its stage and plays no sound (VA 0x6a8f74), which the pages leave out, as they
+    // show a plant by the last frame of its stage's growth.
+    if (seed && phase === "live" && noFrameToCome()) return;
+    // A toy in a room whose filmstrip does not name UsedA plays its slow drop only when it moves at 30 or faster
+    // (AlpoSprite::SetUsed, VA 0x642f7b), and the crawl's nudge gives it 15 at most.
+    const usedA = frames("UsedA");
+    if (room && !usedA.length && !rag && !seed && !machine) return;
     if (!rag && !seed && !machine && !car && !turning && noFrameToCome()) {
-      const usedA = frames("UsedA"), first = usedA.length ? usedA : frames("DroppedA");
+      const first = usedA.length ? usedA : frames("DroppedA");
       if (first.length) playFrames([...first, ...frames("RestingA")]);
     }
     slowDrop();
   }
   toy.ownerDocument?.addEventListener?.("babyz-toy-used", event => {
-    if (named(event) && pointer === null) used();
+    if (named(event) && pointer === null) used(event.detail.room);
   });
-  if (tray) toy.addEventListener("babyz-chair-tap", used);
+  if (tray) toy.addEventListener("babyz-chair-tap", () => used());
   // The car's own update runs in web/babyz/toy-car.mjs on this body. The page writes that module after this one, and
   // on the house page another room's copy of this one may bind the car first, so each module asks for the other.
   if (car) {

@@ -1194,6 +1194,17 @@ export function petRegion(ball) {
 const WHITE_DIAPER = "White Diaper", DIAPER_BALLS = [66, 67, 70];
 // The turn a baby sits at in the first high chair, in 256ths of a turn (GetSitAlignAngle, VA 0x560450).
 const CHAIR_TURN = 30;
+// What the crawl's collisions read of a movable toy, by its kind (babyz/autonomous-play.md#toys-in-the-way).
+// GetBumpable and GetDodgeable (slots +0x224 and +0x22c, VA 0x40f0b0 and 0x40f0f0) answer bytes 0x3dd7 and 0x3dd9,
+// which AlpoSprite::AlpoSprite sets to 1 and 0 (VA 0x63f143, 0x63f15d). The Block Bucket clears the first and sets the
+// second (Sprite_Block_Bucket_X1, VA 0x6159de and 0x6159f2, and its module at RVA 0x120b-0x1218), and the pillows and
+// the Floor Piano clear the first (Sprite_Pill, VA 0x6a5830, Sprite_Piano, VA 0x633add, and the piano's module at RVA
+// 0x11db). Every toy keeps byte 0x3dd8, which GetBumpuseable (slot +0x228) answers, at 1. The toy type, adjective 2
+// (GetAdjValue, slot +0x238), is 40 for the pillows and 37 for the Floor Piano, which their modules set (SetAdjValue,
+// slot +0x23c, White and Blue Pillow RVA 0x12e3, Floor Piano RVA 0x1b81).
+const UNBUMPABLE = new Set(["block-bucket", "white-pillow", "blue-pillow", "floor-piano"]);
+const DODGEABLE = new Set(["block-bucket"]);
+const TOY_TYPES = {"white-pillow": 40, "blue-pillow": 40, "floor-piano": 37};
 
 function genericBabySound(random) {
   return [25, 25, 25, 24, 22][(random() >> 2) % 5];
@@ -1462,6 +1473,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // 0x58e338), BabyStateHeld clears it (VA 0x539c4c), and no other routine sets it again, so a baby lifted once is not
   // pushed to the horizon until it enters a room (babyz/autonomous-play.md#the-crawl).
   let horizonPush = true;
+  // The crawl's collisions (dodge, collide): the toy that LocomoteToSprite1 last went to (field 0x4680) and the
+  // interactor (field 0x540c), each null for the cursor, a point or no sprite, and HandleDodging's point of the leading
+  // hand and draw point of the update before (fields 0x4694 and 0x469c). InitBabySprite clears all four (VA 0x58261f).
+  // The page keeps no draw point until an update stores one, where the original keeps 0.
+  let locomotionTarget = null, interactorToy = null, leadHand = [0, 0], lastPlace = null;
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
   // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), the hand, a drop and
@@ -3752,6 +3768,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // PlayScript3 keeps the rest of the shown action, pushes the plan's action and enters state 31, whose entry clears
     // byte 0x7568 and pops (ResetStack(0, 5), 0x52cdf1, 0x53970a, 0x539883). Without the reach in the pose view the
     // page plays action 2's frames outside the queue. The interactor is the point that cue 4 looks at (scriptPop).
+    // PlayScript3 keeps the sprite the plan passes, its goal's, as the interactor at field 0x540c (VA 0x52ce98), which
+    // the crawl's collisions leave alone (collide).
+    interactorToy = goals.active().sprite ?? null;
     if (seat?.state !== "floor") {
       if (action === 2) playFrames(actionTwo(endState(shownId())));
       return;
@@ -3898,6 +3917,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // cursor or the player, which the plan's own look then replaces. Its update runs in the same call (locomote). The
     // page answers false where it cannot play the spins, and the plan goes on at once.
     if (seat?.state !== "floor" || !spinsLive) return false;
+    locomotionTarget = null;
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
     keepRest();
@@ -4037,8 +4057,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (slot +0x994, 0x5942ad): action 1 in states 2, 10, 22, 29 and 37 to 39, action 3 in states 4, 5, 8, 17 to 21, 28
     // and 40, action 283, which the page does not hold, in states 23, 26, 48, 49, 51 and 61, action 525 in state 52 and
     // action 2 in any other. The entry then looks at the target at a percent draw below 75, and otherwise at the player
-    // (0x5615c2, 0x5615d2). The page answers false where it cannot play the walk.
+    // (0x5615c2, 0x5615d2). The page answers false where it cannot play the walk. LocomoteToSprite1 keeps the toy at
+    // field 0x4680 (VA 0x52c3f5), and a move to a point leaves the location sprite there (locomoteToPoint).
     if (seat?.state !== "floor" || !walksLive) return false;
+    locomotionTarget = toy;
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
     keepRest();
@@ -4200,6 +4222,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // reaches with action 372: it leaves out the 25 percent chance of action 1, whose reach 268 the pose view does not
     // hold, and the vocalizations and the torso's aim with their draws. The state's entry looks at the toy
     // (VA 0x55e093) and clears byte 0x7568 (VA 0x55e15d).
+    interactorToy = toy;
     keepRest();
     turnedBack = false;
     Object.assign(seat, {reach: {toy, inReach: false, count: 0}, look: null});
@@ -4269,6 +4292,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // lies above the horizon, under which the original waits in state 54 and gives the toy up (walkTarget): the page
     // does not play that state and ends the goal there.
     if (seat?.state !== "floor" || !picksLive) return false;
+    interactorToy = toy;
     if (heldRect(toy)[3] < floorAt(walkTarget({toy})[0])) return false;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
@@ -4475,6 +4499,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (ResetStack(0, 5)) and enters state 47, BabyStateSwatSprite (VA 0x55f9d6), whose entry pushes action 422 and
     // whose first update runs in the same call (swatUpdate). The page answers false where it cannot play the swat.
     if (seat?.state !== "floor" || !swatsLive) return false;
+    interactorToy = toy;
     Object.assign(seat, {reach: null, look: null});
     endLocomotion();
     keepRest();
@@ -4967,6 +4992,109 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (voice.tears.up) tearsWellUp(false);
     } else if (seat.state === "floor" && baby.ticks % 70 === 0) searchAndAdd(goalsHere(3));
   }
+  function handBorderPoint() {
+    // BabySprite::GetHandBorderPoint (slot +0x6a8, VA 0x559114): of universal balls 6 and 7, balls 90 and 91, the first
+    // two paws a frame gives, the upper one for a baby turned more than 64 units either way and the lower one
+    // otherwise, ball 91 where they lie level. Beside a shelf a hand in the air gives its place to a foot, ball 59 or
+    // 60 (slot +0x45c), and the pages have no shelf.
+    const [x, y] = translation();
+    const [[ax, ay], [bx, by]] = doc.getElementById(shownId()).dataset.paws.split(" ")
+      .map(point => point.split(",").map(Number));
+    return (turn < -64 || turn > 64 ? ay < by : by < ay) ? [x + ax, y + ay] : [x + bx, y + by];
+  }
+  function dodge() {
+    // HandleDodging (slot +0x68c, VA 0x557a76) stops the crawling baby at a dodgeable sprite of the room, on the pages
+    // the Block Bucket alone (DODGEABLE, babyz/autonomous-play.md#toys-in-the-way). While byte 0x51ec is set and the
+    // baby's rectangle lies at least 50 pixels inside the shell's left, right and bottom (VA 0x557ae4-0x557b80), it
+    // takes the point of the leading hand (handBorderPoint) and each such sprite whose host is the room and that the
+    // hand does not hold (slot +0x438). A sprite's depth line lies a quarter of its height, truncated, above its
+    // bottom. The hand runs into the sprite when it lies strictly between the sprite's left and right edges and has,
+    // since the update before, come down across the depth line or up across the bottom, each with 2 pixels to spare,
+    // or when it lies from the depth line to just above the bottom (VA 0x5580b6-0x5581cb). The baby then goes back to
+    // its draw point of the update before (SetDrawPoint, slot +0x44, VA 0x558631). Each update keeps the hand's point
+    // after that and the draw point, and one with the rectangle nearer an edge the draw point alone (VA 0x557c94,
+    // 0x559044-0x55908a). The page leaves out the links to the sprite at fields 0x5200 and 0x5210, the draw order that
+    // the sprite gets where GetDodgeZFixable answers true (slot +0x230, VA 0x558cda), and the clip to the shell after
+    // the move back (ClipToPlaypen, VA 0x64268f), which a place one step from 50 pixels inside the shell does not
+    // need. The push of a pixel at percentChance(3) that the sprite takes needs GetBumpable to answer true
+    // (VA 0x558726-0x558745), which the bucket does not. The page stores nothing while the byte is clear: only arrive
+    // and restart set it again, and they clear the place.
+    if (!horizonPush || !doc.getElementById(shownId()).dataset.paws) return;
+    const [left, , right, bottom] = drawRect();
+    const [shellLeft, , shellRight, shellBottom] = shellRect();
+    if (left >= shellLeft + 50 && right <= shellRight - 50 && bottom <= shellBottom - 50) {
+      const [hx, hy] = handBorderPoint(), [, before] = leadHand;
+      for (const toy of shownToys()) {
+        if (!DODGEABLE.has(toy.dataset.toyKind) || toy === carried || scene.dataset?.heldToy === toy.id ||
+            !measurable(toy)) continue;
+        const [l, t, r, b] = heldRect(toy);
+        const depth = b - Math.trunc((b - t) / 4);
+        const crossed = (hy >= depth - 2 && before <= depth + 2) || (hy <= b + 2 && before >= b - 2) ||
+          (hy >= depth && hy < b);
+        if (lastPlace && hx > l && hx < r && crossed) {
+          const [x, y] = translation(), [px, py] = drawPoint(drawRect());
+          roomPose.setAttribute("transform", `translate(${x + lastPlace[0] - px} ${y + lastPlace[1] - py})`);
+        }
+      }
+      leadHand = handBorderPoint();
+    }
+    lastPlace = drawPoint(drawRect());
+  }
+  function collide() {
+    // HandleCollisions (slot +0x690, VA 0x55946a) nudges the toys that the crawling baby's paws meet
+    // (babyz/autonomous-play.md#toys-in-the-way). It acts in every fourth shell update (VA 0x5594d6-0x5594dc) while
+    // byte 0x51ec is set, with the box about universal balls 6 to 9 and 2, balls 90, 91, 59, 60 and 81 (MapFromUBall,
+    // VA 0x5596da-0x5597ce), which the frames give as their paws and pickup center, and with the room's toys
+    // (GetAllToys, slot +0x488, VA 0x559670), which the page takes in their order on the page. It leaves out the toy
+    // the baby last went to (field 0x4680), the interactor (field 0x540c), a dodgeable toy, a toy the baby holds
+    // (slot +0x444) and one whose host is no room: one in the hand or on the high chair's tray, which the chair hosts
+    // (VA 0x559b92-0x559cf8). A toy goes on when its bottom lies below the horizon at its draw point (VA 0x559dc3) and
+    // the lower half of its draw rectangle meets the box, edges apart (VA 0x559dfe-0x559ee3). A pillow, toy type 40,
+    // or the Floor Piano, toy type 37, cuts the box to its lowest 25 rows for itself and every toy after it
+    // (VA 0x559e5d-0x559ea8), and a pillow counts only in state 33, the locomotion (field 0x45b4, VA 0x559f30), which
+    // the page keeps as seat.locomote.
+    // A toy that is not rooted and that GetBumpable answers true for (slots +0x334 and +0x224, VA 0x559f89, 0x559fc9)
+    // gets a velocity to one side of the baby's heading (SetVelocity, slot +0x374, VA 0x55a0e0): the turn plus
+    // rand2(-64, -40) where NormalizeAngleFunc of the turn less the angle from the toy's draw point to the baby's
+    // (GetAngleBetweenSprites2, slot +0x424) is below 1, and plus rand2(40, 64) otherwise, with a length of
+    // rand2(5, 15) (ProjectPoint, VA 0x4f8da1). The baby then uses a toy that GetBumpuseable answers true for, every
+    // toy of the pages, at percentChance(80) (slots +0x228 and +0x354, VA 0x55a113-0x55a175). The movable toy module
+    // moves and uses the toy that the events name (web/babyz/intercom.mjs). The page leaves out the blocks, whose
+    // structures web/babyz/blocks.mjs keeps: the original passes over them while the baby plays with blocks (goal 21
+    // or state 8), and otherwise nudges a block only while it carries a structure (Sprite_Block_X1::GetBumpable,
+    // VA 0x554e10) and uses any block it meets, which takes the block out of its structure (Sprite_Block_X1::SetUsed,
+    // VA 0x61952b). It also leaves out the sprite that the held state keeps at field 0x47b8 (BabyStateHeld::Execute,
+    // VA 0x539c4c).
+    if (baby.ticks % 4 || !horizonPush) return;
+    const data = doc.getElementById(shownId()).dataset;
+    if (!data.paws) return;
+    const [x, y] = translation();
+    const points = [...data.paws.split(" "), data.grabCenter].map(point => point.split(",").map(Number));
+    const xs = points.map(([px]) => x + px), ys = points.map(([, py]) => y + py);
+    const [left, right, bottom] = [Math.min(...xs), Math.max(...xs), Math.max(...ys)];
+    let top = Math.min(...ys);
+    const at = drawPoint(drawRect());
+    for (const toy of shownToys()) {
+      const kind = toy.dataset.toyKind;
+      if (kind === "block" || DODGEABLE.has(kind) || toy === locomotionTarget || toy === interactorToy ||
+          toy === carried || scene.dataset?.heldToy === toy.id || toy.dataset.chairSlot !== undefined ||
+          !measurable(toy)) continue;
+      const rect = heldRect(toy);
+      if (floorAt(drawPoint(rect)[0]) >= rect[3]) continue;
+      if (TOY_TYPES[kind]) top = bottom - 25;
+      const middle = rect[1] + Math.trunc((rect[3] - rect[1]) / 2);
+      if (!(left < rect[2] && top < rect[3] && rect[0] < right && middle < bottom) ||
+          (TOY_TYPES[kind] === 40 && seat.locomote?.state !== 33)) continue;
+      if (!rootedToy(toy) && !UNBUMPABLE.has(kind)) {
+        const angle = pointAngle(drawPoint(rect), at);
+        const side = normalizeTurn(turn - (angle === 0x7fff ? 0 : angle)) < 1 ? rand2(-64, -40, random)
+          : rand2(40, 64, random);
+        const [dx, dy] = projectPoint(normalizeTurn(turn + side), rand2(5, 15, random));
+        onFeeding?.("toy-nudge", {toy: toy.id, dx, dy});
+      }
+      if (percentChance(80)) onFeeding?.("toy-used", {toy: toy.id, room: true});
+    }
+  }
   function seatUpdate() {
     descentTimer = null;
     // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms,
@@ -5012,6 +5140,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (pop()) goals.resumeAfterHeld(true);
     } else if (seat.state === "floor") floor();
     else floorSleep();
+    // RunUpdate calls HandleDodging and HandleCollisions after the state (VA 0x5881fa, 0x588218). On the pages byte
+    // 0x51ec, which both need, is set only on the floor, as every other seat follows a lift.
+    if (seat?.state === "floor") {
+      dodge();
+      collide();
+    }
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
     if (!seat) {
@@ -5447,6 +5581,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     goals.deleteAll(-1);
     goals.setProcessing(true);
     horizonPush = true;
+    // SwitchToNewEnvironment keeps the place it draws as HandleDodging's draw point of the update before (VA
+    // 0x58e8f0-0x58e8f9). The page keeps none, so the first update stores the baby's own (dodge).
+    lastPlace = null;
     const updates = arrivalUpdates(random);
     let last = 0;
     while (doc.getElementById("entry-reference-" + (last + 1))) last++;
@@ -5513,9 +5650,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     horizonPush = true;
     if (baby.emotions) baby.emotions = firstEmotions(random);
     baby.expression = null;
-    // InitBabySprite clears byte 0x51e5 (VA 0x583df5) and what the baby noticed (VA 0x58261f).
+    // InitBabySprite clears byte 0x51e5 (VA 0x583df5) and what the baby noticed (VA 0x58261f), and the fields that the
+    // crawl's collisions read (dodge, collide).
     baby.tickleLock = false;
     baby.attention = freshAttention();
+    [locomotionTarget, interactorToy, leadHand, lastPlace] = [null, null, [0, 0], null];
     look("fresh");
   }
   function leave() {
