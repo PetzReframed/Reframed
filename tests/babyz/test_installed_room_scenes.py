@@ -455,8 +455,9 @@ YARD_CODE = (
     # the DistantDog to every character.
     (0x100017ce, "mov al, byte ptr [esi + 0xa79]"), (0x100017e9, "cmp edx, 0x14"), (0x100017ff, "cmp edx, 0x5f"),
     (0x1000180d, "mov ecx, dword ptr [esi + 0xa7c]"), (0x10001819, "mov ecx, 6"), (0x10001829, "add edx, 0x115"),
-    (0x10001848, "cmp edx, 0x32"), (0x10001853, "mov ecx, dword ptr [esi + 0xa84]"), (0x1000185f, "push 0xd"),
-    (0x10001861, "call dword ptr [0x1000417c]"),
+    (0x10001848, "cmp edx, 0x32"), (0x1000184d, "mov edx, dword ptr [0x10004180]"),
+    (0x10001853, "mov ecx, dword ptr [esi + 0xa84]"), (0x1000185b, "mov eax, dword ptr [edx]"),
+    (0x1000185f, "push 0xd"), (0x10001861, "call dword ptr [0x1000417c]"),
     # At a chance of 25, then of 1 each in turn: the wind, slot 0x11e + a draw of 2 in the middle, the insects, slot
     # 0x11c + a draw of 2, and the frogs, slot 0x11b, then at a chance of 2 and 2 again the plane, slot 0x125.
     (0x100018ac, "cmp edx, 0x19"), (0x100018c2, "cmp edx, 1"), (0x100018d5, "and eax, 0x80000001"),
@@ -477,9 +478,13 @@ YARD_CODE = (
     (0x10001f25, "mov dword ptr [ebp + 0xa74], eax"), (0x10001f38, "cmp edx, 5"),
     (0x10001f3e, "mov byte ptr [ebp + 0xa78], dl"), (0x10001f51, "cmp edx, 5"),
     (0x10001f57, "mov byte ptr [ebp + 0xa79], dl"), (0x10001f7d, "mov dword ptr [ebp + 0xa7c], eax"),
-    # It sets the DistantDog's adjective 0 to 5 (SetAdjValue, slot 0x23c, takes the index last) and
-    # registers GoalDistantDogBarking, goal 0x4e4e.
-    (0x1000209c, "push 5"), (0x100020ac, "push ebx"), (0x100020c7, "call dword ptr [edx + 0x23c]"),
+    # It builds the DistantDog, gives it a new session ID and starts it with Sprite_Util::InitUtil, and does nothing
+    # more to it than set its adjective 0 to 5 (SetAdjValue, slot 0x23c, takes the index last). It registers
+    # GoalDistantDogBarking, goal 0x4e4e.
+    (0x10002010, "call dword ptr [0x10004578]"), (0x1000204a, "mov dword ptr [esi], 0x10004854"),
+    (0x10002072, "mov dword ptr [ebp + 0xa84], esi"),
+    (0x10002078, "call dword ptr [0x10004564]"), (0x10002088, "call dword ptr [0x10004508]"), (0x1000209c, "push 5"),
+    (0x100020ac, "push ebx"), (0x100020c7, "call dword ptr [edx + 0x23c]"),
     (0x100020e0, "push 0x4e4e"), (0x1000210b, "call dword ptr [0x10004504]"),
     # CreateBunnySprite loads Bunny.toy as a module of load type 2, initializes the toy through slot 0x3c8 and moves it
     # into the room.
@@ -493,6 +498,8 @@ YARD_IMPORTS = {
     0x10004188: "?RunUpdate@DownloadArea@@UAEXXZ", 0x10004178: "?g_ShlGlobals@@3PAVCShlGlobals@@A",
     0x10004184: "?rand2@@YAHHH@Z", 0x100045dc: "rand",
     0x1000417c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+    0x10004180: "?g_EmptySprite@@3PAVSprite_Util@@A", 0x10004578: "??0AlpoSprite@@QAE@XZ",
+    0x10004564: "?GetNewSessionID@@YAFF@Z", 0x10004508: "?InitUtil@Sprite_Util@@QAEXFPBD@Z",
     0x10004504: "?RegisterGoal@SBehaviorRegistry@@SA?AW4PetGoalName@@ABVGoal@@PBVXLibraryList@@@Z",
     0x10004034: "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z",
     0x100045a8: "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z",
@@ -533,6 +540,18 @@ YARD_EXE_CODE = (
     (0x689bc1, "call 0x4f32d3"), (0x4f32e9, "call 0x457a71"), (0x457ac2, "call 0x457445"),
     (0x457483, "call dword ptr [eax + 0x48]"), (0x45749c, "cmp dword ptr [edx + 0x154], 1"),
     (0x4574bc, "call dword ptr [edx + 0x34]"),
+    # Nothing places the DistantDog. Sprite_Util::InitUtil runs InitAlpoSprite, slot 0x2c8, and Oberon::AddAlpo,
+    # which moves the sprite to the host Limbo. XSprite's constructor sets the draw rectangle at 0x140 to 0, and
+    # XSprite::GetDrawPoint gives its middle.
+    (0x677f9a, "call dword ptr [edx + 0x2c8]"), (0x677fac, "call 0x5f371d"), (0x5f3732, "push 0x79baf0"),
+    (0x4f37c9, "add eax, 0x140"), (0x4f37d4, "mov dword ptr [ecx], 0"), (0x4f37dd, "mov dword ptr [edx + 4], 0"),
+    (0x4f37e7, "mov dword ptr [eax + 8], 0"), (0x4f37f1, "mov dword ptr [ecx + 0xc], 0"),
+    (0x42c6ec, "add eax, 0x140"), (0x42c703, "sar eax, 1"),
+    # BabySprite::HandleEvents turns a baby that GetFreeToAutoLook, slot 0x510, leaves free to look toward the sprite of
+    # event 13 or 17 with LookAtSprite1, slot 0x7f4, and the head tracking aims at the sprite's draw point, slot 0x40.
+    (0x5308c6, "cmp dword ptr [ebp - 0x2c], 0xd"), (0x5308cc, "cmp dword ptr [ebp - 0x2c], 0x11"),
+    (0x53091b, "call dword ptr [eax + 0x510]"), (0x53094a, "call dword ptr [edx + 0x7f4]"),
+    (0x4e3e3a, "call dword ptr [edx + 0x40]"),
 )
 # The recordings of the slots RunUpdate plays, by the kind the pages name them.
 YARD_RECORDINGS = {
@@ -872,6 +891,17 @@ class InstalledRoomSceneTests(unittest.TestCase):
         self.assertEqual(imports[struct.unpack_from("<I", thunk, 2)[0]],
                          "?PlaySoundIndexMaybe@DownloadArea@@UBE?AVDxSHandle@@H_NHHH@Z")
         self.assertEqual(host, {0x8: 0x10001420, 0xc8: 0x10001d40, 0x120: 0x10002490, 0x134: 0x100023e0})
+        # The DistantDog's own vtable, which the yard stores after AlpoSprite's constructor, passes its draw point,
+        # slot 0x40, its start, slot 0x2c8, and its adjectives, slot 0x23c, to Babyz.exe's routines.
+        routes = {}
+        for offset in (0x40, 0x2c8, 0x23c):
+            thunk = yard.get_data(struct.unpack("<I", yard.get_data(0x10004854 + offset - base, 4))[0] - base, 6)
+            self.assertEqual(thunk[:2], b"\xff\x25")
+            routes[offset] = imports[struct.unpack_from("<I", thunk, 2)[0]]
+        self.assertEqual(routes, {0x40: "?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ",
+                                  0x2c8: "?InitAlpoSprite@AlpoSprite@@UAEXABVLoadInfo@@W4EType@@@Z",
+                                  0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z"})
+        self.assertEqual(text_at(self.module(EXE), 0x79baf0), "Limbo")
         # GoalDistantDogBarking's Filter, vtable slot 0xc, answers 0 to every event, and its Execute, slot 0x4, does
         # nothing.
         goal_filter, execute = (struct.unpack("<I", yard.get_data(0x1000469c + offset - base, 4))[0]

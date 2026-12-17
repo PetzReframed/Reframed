@@ -1,10 +1,11 @@
 // The Back Yard's outdoor recordings (web/babyz/back-yard.mjs, babyz/rooms.md#the-outdoor-recordings): the draws that
 // RealInitArea makes as the page opens, each part of RunUpdate's look with chosen draws, the pans in DirectSound's
-// hundredths of a decibel and the channels' gains, and the yard of a page on a model of its scene: the first look at
-// update 14, a recording at the same pan that plays on, and leaving and coming back on the house page.
+// hundredths of a decibel and the channels' gains, the dog's event 13, and the yard of a page on a model of its scene:
+// the first look at update 14, a recording at the same pan that plays on, the event that reaches the baby, and
+// leaving and coming back on the house page.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {backYard, bindBackYard, directSoundPan, lookAround, panGains} from "../../web/babyz/back-yard.mjs";
+import {backYard, bindBackYard, DISTANT_DOG, directSoundPan, lookAround, panGains} from "../../web/babyz/back-yard.mjs";
 
 // The value of random() whose draw, rand() >> 2, is `value`.
 const roll = value => (value * 4 + 1) / 32768;
@@ -30,11 +31,12 @@ const quietYard = () => ({
   chainsaw: {on: false, next: 0, pan: -70}, hammering: {on: false}, barks: {on: false, pan: -60},
 });
 
-// One look at update `now` with the draws `values`, which it must take all: the recordings it plays and the ranges
-// of its draws.
+// One look at update `now` with the draws `values`, which it must take all: the recordings it plays, with each event
+// it sends as ["event", event, point], and the ranges of its draws.
 function look(yard, now, values) {
   const draws = scripted([...values]), played = [];
-  lookAround(yard, now, draws.draw, (action, index, pan) => played.push([action, index, pan]));
+  lookAround(yard, now, draws.draw, (action, index, pan) => played.push([action, index, pan]),
+             (event, at) => played.push(["event", event, at]));
   assert.deepEqual(draws.values, []);
   return {played, ranges: draws.ranges};
 }
@@ -129,10 +131,11 @@ test("a machine plays at its pan once its update has passed, and one that is off
 test("the hammering plays on the left and the dog at its pan at a chance of 20, and they go on at 95", () => {
   const yard = quietYard();
   yard.hammering.on = yard.barks.on = true;
-  // The hammering at 19 goes on at 94 with recording 2, and the dog at 19 stops at 95 after recording 5.
-  let {played, ranges} = look(yard, 14, [3, 2, 2, 2, 19, 94, 2, 19, 95, 5, 25]);
+  // The hammering at 19 goes on at 94 with recording 2, and the dog at 19 stops at 95 after recording 5 and sends no
+  // event at 50.
+  let {played, ranges} = look(yard, 14, [3, 2, 2, 2, 19, 94, 2, 19, 95, 5, 50, 25]);
   assert.deepEqual(played, [["hammering", 2, -90], ["barks", 5, -60]]);
-  assert.deepEqual(ranges, [100, 100, 100, 100, 100, 100, 3, 100, 100, 6, 100]);
+  assert.deepEqual(ranges, [100, 100, 100, 100, 100, 100, 3, 100, 100, 6, 100, 100]);
   assert.deepEqual([yard.hammering.on, yard.barks.on], [true, false]);
   // At 20 the hammering is silent and stays on, and the dog that is off stays off at 1 and then 2.
   ({played} = look(yard, 28, [3, 2, 2, 2, 20, 1, 2, 25]));
@@ -140,6 +143,18 @@ test("the hammering plays on the left and the dog at its pan at a chance of 20, 
   // The dog starts at 1 and 1.
   look(yard, 42, [3, 2, 2, 2, 20, 1, 1, 25]);
   assert.equal(yard.barks.on, true);
+});
+
+test("half the dog's barks send event 13 about the DistantDog, which lies at the room's point (0, 0)", () => {
+  const yard = quietYard();
+  yard.barks.on = true;
+  // The dog at 0 goes on at 0 with recording 0, and at 49 it sends event 13 before the chance of the rare recordings.
+  const {played, ranges} = look(yard, 14, [3, 2, 2, 2, 2, 0, 0, 0, 49, 25]);
+  assert.deepEqual(played, [["barks", 0, -60], ["event", 13, [0, 0]]]);
+  assert.deepEqual(ranges, [100, 100, 100, 100, 100, 100, 100, 6, 100, 100]);
+  assert.deepEqual(DISTANT_DOG, [0, 0]);
+  // A dog that does not bark draws no chance for the event.
+  assert.deepEqual(look(yard, 28, [3, 2, 2, 2, 2, 20, 25]).played, []);
 });
 
 test("now and then the wind blows in the middle, or insects, frogs or a plane sound at a pan of -100 to 100", () => {
@@ -154,7 +169,8 @@ test("now and then the wind blows in the middle, or insects, frogs or a plane so
 });
 
 // The Back Yard's scene, in a house section with `house`. The page's draws take `draws` in order, then 99. `events`
-// keeps the recordings the yard asks for, [action, index, gains], and its other events by type. Each recording it
+// keeps the recordings the yard asks for, [action, index, gains], the events it sends to the characters, [type,
+// event, point], and its other events by type. Each recording it
 // asks for is answered with a model of a playing one.
 function backYardPage({house = false, draws = []} = {}) {
   const events = [], timers = new Set(), recordings = [];
@@ -168,7 +184,8 @@ function backYardPage({house = false, draws = []} = {}) {
         event.detail.recording = recording;
         recordings.push(recording);
         events.push([event.detail.action, event.detail.index, event.detail.gains]);
-      } else events.push(event.type);
+      } else if (event.type === "babyz-event-to-all") events.push([event.type, event.detail.event, event.detail.at]);
+      else events.push(event.type);
       return true;
     },
   };
@@ -241,6 +258,17 @@ test("a recording that plays at the same pan plays on, and one that has ended or
   page.draws.push(99, 0);
   page.advanceTo(392);
   assert.deepEqual(page.events, [SPRINKLER, SPRINKLER]);
+});
+
+test("the page sends the dog's event 13 to the characters with the DistantDog's draw point", () => {
+  // The opening draws with the dog on at the pan 50 + 0, and the first look's: the dog barks recording 3 and sends
+  // the event at 0.
+  const opening = [99, 99, 0, 0, 99, 0, 0, 99, 0, 0, 99, 0, 50, 0];
+  const page = backYardPage({draws: [...opening, 99, 99, 99, 99, 99, 0, 0, 3, 0, 99]});
+  assert.deepEqual(page.yard.barks, {on: true, pan: 50});
+  page.advanceTo(14);
+  assert.deepEqual(page.events, [["barks", 3, panGains(1250)], ["babyz-event-to-all", 13, [0, 0]]]);
+  assert.deepEqual(page.draws, []);
 });
 
 test("leaving the Back Yard on the house page stops its recordings, and the yard keeps its machines", () => {

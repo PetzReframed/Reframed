@@ -251,6 +251,27 @@ test("a heard word turns the baby to the player with its head cocked, and a no w
                    [[7, null, 25]]);
 });
 
+test("an event 13 or 17 that a sprite sends turns the baby's look to the sprite's draw point", () => {
+  const baby = room();
+  baby.land();
+  // The Back Yard's DistantDog, which lies at the room's point (0, 0), barks.
+  baby.binding.pushed({event: 13, at: [0, 0]});
+  assert.deepEqual(baby.looks(), [["follow", [0, 0]]]);
+  baby.binding.pushed({event: 17, at: [300, 200]});
+  assert.deepEqual(baby.looks(), [["follow", [300, 200]]]);
+  // Other events leave the look as it is.
+  baby.binding.pushed({event: 5, at: [300, 200]});
+  assert.deepEqual(baby.looks(), []);
+});
+
+test("the baby of the room the player is in hears the events sent to every character", () => {
+  const listeners = {}, heard = [];
+  const doc = {getElementById: () => null, addEventListener: (type, listener) => { listeners[type] = listener; }};
+  createBabyState(doc, () => 0, () => ({pushed: detail => heard.push(detail)}));
+  listeners["babyz-event-to-all"]({detail: {event: 13, at: [0, 0]}});
+  assert.deepEqual(heard, [{event: 13, at: [0, 0]}]);
+});
+
 test("a page that does not draw the eyes draws nothing for the glance", () => {
   const baby = room({eyes: false, toys: {near: [540, 590]}});
   baby.land();

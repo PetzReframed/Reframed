@@ -210,7 +210,7 @@ These deviations follow from what the page has:
 
 - The page plays a key at the press and stops the keys at the release, where the original reads the button once in each update. While the press lasts, the page plays the key under the hand once in each update, as the original does.
 - A lift that the browser cancels puts the piano back where it lay, with no key playing, because the key that the press played stopped with the lift.
-- The page neither counts the keys nor sends events 13 and 17, because nothing on the page answers them. Its baby does not play the piano, so `SetUsed`, `HitPiano` and the hit timer are left out too.
+- The page neither counts the keys nor sends events 13 and 17. The baby would turn its head toward the piano at each, as it turns toward the Back Yard's barking dog ([the distant dog](rooms.md#the-outdoor-recordings)), and what else they change in it is not established. Its baby does not play the piano, so `SetUsed`, `HitPiano` and the hit timer are left out too.
 
 ### The Drum
 
@@ -235,7 +235,7 @@ The first fills of both layouts place the Playroom's Drum. Its module, `Drum.toy
 These deviations follow from what the page has:
 
 - The page beats the drum at the press, where the original reads the button once in each update.
-- The page neither counts the beats nor sends events 13 and 17, because nothing on the page answers them. Its baby does not play the drum, so the presses on a drum that a character holds and `BeatDrum` are left out too.
+- The page neither counts the beats nor sends events 13 and 17. The baby would turn its head toward the drum at each, as it turns toward the Back Yard's barking dog ([the distant dog](rooms.md#the-outdoor-recordings)), and what else they change in it is not established. Its baby does not play the drum, so the presses on a drum that a character holds and `BeatDrum` are left out too.
 
 ### The Train and the Plane
 
@@ -279,7 +279,7 @@ These deviations follow from what the page has:
 
 - The pages carry the Blue Brush only in the Clothes Closet, where no plush is, and no mouse, so a plush's update finds nothing to answer, and the page leaves it out but for the quiet count.
 - The page counts the quiet in time, 30 ms to an update, where the original counts the updates of the plush's room. On the house page the count also runs while the Playroom is not shown.
-- The page does not send event 13, because nothing on the page answers it, as for the [Floor Piano](#the-floor-piano). It does not show the chewing groups.
+- The page does not send event 13, as for the [Floor Piano](#the-floor-piano). It does not show the chewing groups.
 
 ### The Sponge
 
