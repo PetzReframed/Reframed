@@ -2,7 +2,7 @@
 
 [Interface](README.md)
 
-Open **Tools > AI Asset Editor** in a running desktop Petz game. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
+Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen opens immediately with the editor on the right. You can watch a client make a pet, try a different coat and see the pet move in a private Test Pen with [Playpen](../world/playpen.md) physics. You decide which files to keep. The editor has no built-in AI service.
 
 ## Connect a client
 
@@ -17,15 +17,15 @@ Keep the token private. A client on another device cannot use the loopback addre
 
 > List the cat breeds. Make a female Calico and ask me what to name her. Show her in the test pen. Make a second draft with a different coat color and place both side by side. Try my choice in the live Playpen, then ask me before installing anything.
 
-Select a draft to preview it. Drag a pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
+Select a pet to play with it. Choose **Rotate View** for a still preview. Drag the pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
 
 ### Run a live trial
 
-Select a pet and choose **Run in Game**. The editor moves to the right edge and the game opens a hidden Test Pen for a temporary copy of your draft. You can play with the pet directly in the room. Resize the window to change the size of the pen. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
+Choose **Open Pet** or pick a pet in **Drafts** to play with a temporary copy in the Test Pen. From a still preview, choose **Run in Game**. Resize the window to change the size of the pen. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
 The client can include one edited starter toy marked `liveTrial` by `list_asset_templates`. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library.
 
-Choose **End Trial** or press **Esc** to discard the temporary copy and return to your previous room. Your draft stays available for more edits. A trial ends automatically after five minutes.
+Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Export or install drafts you want to keep first.
 
 ### Keep a draft
 

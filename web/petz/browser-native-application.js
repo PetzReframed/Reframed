@@ -562,7 +562,7 @@ const readyToSwitchRooms=()=>state==='initialized'&&closingOperation===null;
 const switchRoomSet=createBrowserLiveRoomSet({world,heap,registry,uiConfiguration,registerExclusiveModules,onFatal:applicationFailure,ready:readyToSwitchRooms,
  runTask:iterator=>persistence?persistence.save(iterator,applicationIntents):runNativeTask(iterator),
  atCheckpoint:operation=>afterAutosave(()=>readyToSwitchRooms()&&!saveBoundary.saving&&checkpointWorld()?.captured?debugPause.run(()=>saveBoundary.run(operation,{keepTimer:true})):false)});
-function savePet(actor,options){return afterAutosave(()=>debugPause.run(()=>savePetReady(actor,options)));}
+function savePet(actor,options){if(assetTrial?.active)throw Error('Close the Test Pen before saving.');return afterAutosave(()=>debugPause.run(()=>savePetReady(actor,options)));}
 async function savePetReady(actor,{resolveRetry=errorDialog.resolveRetry}={}){
  if(state!=='initialized'||!persistence)throw Error('Native pet saving requires initialized durable storage.');
  if(typeof resolveRetry!=='function')throw Error('Native pet saving requires an owned retry dialog.');
@@ -575,7 +575,7 @@ async function savePetReady(actor,{resolveRetry=errorDialog.resolveRetry}={}){
  world.nativeNeglectProtection.checkpoint();
  try{return await saveBoundary.run(()=>persistence.save(createNativePetSaveCoordinator(world).save(descriptor,actor.execution.field4b64,1),{resolveRetry}));}catch(error){if(heap.stackDiagnostics().frames){state='failed';try{stop();}catch(stopError){diagnostics.push(['save-stop-failure',stopError]);}if(!messages.diagnostics().faulted)messages.suspend();}throw error;}
 }
-function savePets(){if(assetTrial?.active)throw Error('End the Test Pen trial before saving.');return afterAutosave(()=>debugPause.run(savePetsReady));}
+function savePets(){if(assetTrial?.active)throw Error('Close the Test Pen before saving.');return afterAutosave(()=>debugPause.run(savePetsReady));}
 // SaveAdoptedPets 4da0f0: every non-dependent registry pet, including pets in the Case.
 async function savePetsReady(){
  if(state!=='initialized'||!persistence)throw Error('Native pet saving requires initialized durable storage.');
@@ -606,7 +606,7 @@ function requestPausedExit(hwnd){
  catch(error){pausedExitRequested=false;throw error;}
  return true;
 }
-function close(request=null){if(assetTrial?.active)return assetTrial.stop().then(()=>close(request));try{return afterAutosave(()=>debugPause.run(()=>closeReady(request))).finally(()=>{pausedExitRequested=false;});}catch(error){pausedExitRequested=false;throw error;}}
+function close(request=null){if(assetTrial?.active)return assetTrial.close().then(()=>close(request));try{return afterAutosave(()=>debugPause.run(()=>closeReady(request))).finally(()=>{pausedExitRequested=false;});}catch(error){pausedExitRequested=false;throw error;}}
 function closeReady(request=null){
  request??=messages.pendingCloseContinuation();
  if(closingOperation){if(request&&request!==closingRequest)throw Error('Native application close requires its active command continuation.');return closingOperation;}

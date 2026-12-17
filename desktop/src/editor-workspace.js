@@ -17,11 +17,11 @@ const penTools=[
  tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. Items show sprites. Breed icons are static. Returns the resulting PNG.',{
   assetId,x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional edited starter toy in a private Test Pen inside the running game. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. Use pen_watch to view the trial and pen_end to return to the previous room.',{
+ tool('pen_run','Show a staged .pet and an optional edited starter toy in a private Test Pen inside the running game. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. Use pen_watch to view the trial and pen_end to remove the live pet.',{
   assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
- tool('pen_end','End a live trial, discard its changes and return to the previous room.'),
+ tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
  tool('discard_draft','Discard a staged copy. This cannot remove a file kept by the player.',{assetId},['assetId']),

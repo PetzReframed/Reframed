@@ -146,6 +146,8 @@ const commands={
  setBackupReminders:value=>backupReminders.set(value===true),
  initialize:()=>application.initialize(),
  start:()=>application.start(),
+ assetTrialOpen:value=>application.assetTrial.open(value),
+ assetTrialClose:()=>application.assetTrial.close(),
  assetTrialRun:value=>application.assetTrial.run(value),
  assetTrialStop:()=>application.assetTrial.stop(),
  stop:()=>application.stop(),

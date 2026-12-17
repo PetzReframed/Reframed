@@ -25,7 +25,10 @@ function fixture(){
  const world={...heap.hostServices,global66a810:manager,get global66a820(){return manager.field4.fieldc;},
   global668e30:{field4:{field14:1,field18:1,field1c:4,field94:pixels}},
   getShlGlobals:()=>shell,getScriptCallbackGlobals:()=>shell,getNativeAreaConstructionScratch:()=>new Uint8Array(0x34),
-  assignWorldSceneReference(ref,area){ref.fieldc=area;},initializeNativeSurfacePlatform43d970(){},
+  assignWorldSceneReference(ref,area){ref.fieldc=area;},
+  initializeNativeSurfacePlatform43d970(tile){
+   tile.field14=1;tile.field18=1;tile.field1c=4;tile.field94=heap.registerStaticStorage(new Uint8Array(4));
+  },
   getAlpoInitializationRegistry:()=>({actors:[],count:0,minimumId:100}),getReservedAlpoInitializationIds:()=>({entries:[],count:0}),
   resolveReferenceLinkHead:(actor,offset)=>actor.execution['field'+offset.toString(16)],
   getPettingScene:()=>null,readNativeHostOption(){},writeNativeHostOption:assert.fail};
@@ -49,46 +52,67 @@ function fixture(){
  return {configuration,context,shell,events,area};
 }
 
-test('the trial refuses invalid toys and unavailable games before changing the room',async()=>{
+test('the Test Pen rejects invalid colors and unavailable games before switching rooms',async()=>{
  const {context,configuration,events}=fixture();
- const trial=createBrowserAssetTrial(context);
- for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy']){
-  configuration.assetTrial.toy=toy;
-  await assert.rejects(trial.run(configuration),/supported starter toy/);
- }
- delete configuration.assetTrial.toy;
  context.canStart=()=>false;
- await assert.rejects(createBrowserAssetTrial(context).run(configuration),/running room/);
+ const trial=createBrowserAssetTrial(context);
+ await assert.rejects(trial.run(configuration),/Open the Test Pen/);
+ await assert.rejects(trial.open('blue'),/six-digit/);
+ await assert.rejects(trial.open('#314B63'),/running room/);
  assert.deepEqual(events,[]);
  assert.equal(trial.active,false);
 });
 
-test('a failed draft restores the running Playpen, UI and temporary resources',async()=>{
+test('opening the editor borrows the window once and keeps the empty Test Pen between drafts',async()=>{
  const {context,configuration,shell,events,area}=fixture();
- const {heap,trialOverrides}=context;
- configuration.assetOverrides=new Map([['Toyz/Tennis Ball.toy',[]]]);
+ const {heap,trialOverrides,world}=context;
  const trial=createBrowserAssetTrial(context);
- await assert.rejects(trial.run(configuration),/Draft load failed/);
- await trial.stop();
- assert.deepEqual(events,['resize','mounted','restore','unmounted']);
- assert.equal(context.world.global66a820,area);
+ const original=world.global668e30.field4;
+ await trial.open('#314B63');
+ const pen=world.global66a820;
+ assert.notEqual(pen,area);
+ assert.equal(trial.active,true);
+ assert.equal(trial.ready,false);
+ assert.deepEqual([...heap.bytes(world.global668e30.field4.field94)],[99,75,49,0]);
+ await assert.rejects(trial.open('#314B63'),/already open/);
+ for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy']){
+  configuration.assetTrial.toy=toy;
+  await assert.rejects(trial.run(configuration),/supported starter toy/);
+ }
+ assert.deepEqual(events,['resize']);
+ delete configuration.assetTrial.toy;
+ configuration.assetOverrides=new Map([['Toyz/Tennis Ball.toy',[]]]);
+ for(let i=0;i<2;i++){
+  await assert.rejects(trial.run(configuration),/Draft load failed/);
+  await trial.stop();
+  assert.equal(world.global66a820,pen);
+  assert.equal(world.global66a338.execution.field3b64,pen);
+  assert.equal(trialOverrides.size,0);
+  assert.equal(trial.active,true);
+  assert.equal(trial.ready,false);
+ }
+ await trial.close();
+ await trial.close();
+ assert.deepEqual(events,['resize','mounted','unmounted','mounted','unmounted','restore']);
+ assert.equal(world.global66a820,area);
+ assert.equal(world.global668e30.field4,original);
  assert.equal(context.manager.field14.fieldc,area);
- assert.equal(context.world.global66a338.execution.field3b64,area);
- assert.equal(trialOverrides.size,0);
+ assert.equal(world.global66a338.execution.field3b64,area);
  assert.equal(trial.active,false);
  assert.equal(shell.field370,77);
  assert.equal(heap.bytes(shell,0x3f1,1)[0],1);
  assert.equal(heap.stackDiagnostics().frames,0);
 });
 
-test('ending a pending trial waits for rollback and cannot publish a frame',async()=>{
+test('closing the editor while a draft is loading waits for rollback and restores the room once',async()=>{
  const {context,configuration,events}=fixture();
  const mounted=Promise.withResolvers(),resume=Promise.withResolvers();
  context.mount=async()=>{mounted.resolve();await resume.promise;return ()=>events.push('unmounted');};
  const trial=createBrowserAssetTrial(context);
+ await trial.open('#314B63');
  const running=trial.run(configuration);
  await mounted.promise;
- const first=trial.stop(),second=trial.stop();
+ const first=trial.close(),second=trial.close();
  assert.equal(first,second);
  assert.equal(trial.ready,false);
  await assert.rejects(trial.run(configuration),/already running/);
@@ -96,7 +120,7 @@ test('ending a pending trial waits for rollback and cannot publish a frame',asyn
  await assert.rejects(running,/interrupted/);
  await first;
  assert.equal(trial.active,false);
- assert.deepEqual(events,['resize','restore','unmounted']);
+ assert.deepEqual(events,['resize','unmounted','restore']);
 });
 
 test('the trial centers its pet and keeps later steps and toy moves inside the visible client',()=>{

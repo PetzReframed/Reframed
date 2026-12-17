@@ -137,12 +137,24 @@ async def check(page, origin, bundle, out):
                     await play.first.click()
             await asyncio.sleep(0.2)
     primary, = workers()
+    home = await primary.evaluate(ROOM)
+    await primary.evaluate("""() => {
+        const {world, manager} = self.nativeApplicationRuntime.owners;
+        const box = world.global66ab54;
+        self.originalRoom = {area: world.global66a820, box, host: box.execution.field3b58.fieldc, count: manager.field38};
+    }""")
+    assert home['area'] != 'Test Pen' and not home['pets'], home
     assert await page.evaluate(SAVED) == 0
     await page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
     await page.get_by_role('menuitem', name='AI Asset Editor...', exact=True).click()
     dialog = page.locator('dialog[aria-label="AI Asset Editor"]')
     pen = dialog.locator('canvas[aria-label="Test Pen"]')
-    assert await dialog.locator('main').evaluate("node => getComputedStyle(node).display") == 'grid'
+    await page.locator('dialog[data-asset-trial="true"]:not([inert])').wait_for()
+    assert await dialog.evaluate("dialog => !dialog.matches(':modal') && dialog.getBoundingClientRect().left > innerWidth / 2")
+    empty = await primary.evaluate(ROOM)
+    assert empty['area'] == 'Test Pen' and not empty['pets'] and not empty['caseHere'], empty
+    if out:
+        await page.screenshot(path=out / 'empty.png')
     blank = await pen.evaluate('canvas => canvas.toDataURL()')
     await dialog.get_by_role('button', name='Start MCP', exact=True).click()
     stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
@@ -160,6 +172,8 @@ async def check(page, origin, bundle, out):
         return image
 
     front = await changed(blank)
+    if out:
+        await page.screenshot(path=out / 'preview.png')
     area = await pen.bounding_box()
     x, y = area['x'] + area['width'] / 2, area['y'] + area['height'] / 2
     await page.mouse.move(x, y)
@@ -193,13 +207,6 @@ async def check(page, origin, bundle, out):
                      colors=[{'from': color, 'to': 86 if color == 85 else 85}])
     await call('pen_place', assetId=toy['assetId'], x=140, picture=(640, 400))
     pattern = await call('create_texture', name='Stripe', colors={'a': '#dd3322', 'b': '#ffffff'}, rows=['ab', 'ba'])
-    home = await primary.evaluate(ROOM)
-    await primary.evaluate("""() => {
-        const {world, manager} = self.nativeApplicationRuntime.owners;
-        const box = world.global66ab54;
-        self.originalRoom = {area: world.global66a820, box, host: box.execution.field3b58.fieldc, count: manager.field38};
-    }""")
-    assert home['area'] != 'Test Pen' and not home['pets'], home
     trial = await call('pen_run', assetId=draft, toyId=toy['assetId'], supportIds=[pattern['assetId']])
     assert trial['ready'] and trial['pet'] == draft and trial['toy'] == toy['assetId']
     frame = dialog.locator('canvas[data-trial-ready="true"]')
@@ -244,7 +251,8 @@ async def check(page, origin, bundle, out):
         for (let i = 0; i < pixels.length; i += 4) {
             if (pixels[i] === 49 && pixels[i+1] === 75 && pixels[i+2] === 99 && pixels[i+3] === 255) background++;
         }
-        return background > 640 * 400 / 2 && background < 640 * 400;
+        // The tennis ball alone occupies fewer than 100 pixels at this scale.
+        return background > 640 * 400 * 0.93 && background < 640 * 400 - 350;
     }"""), 'Expected the chosen background and a visible subject in the live pen.'
     if out:
         await page.screenshot(path=out / 'workbench.png')
@@ -255,9 +263,23 @@ async def check(page, origin, bundle, out):
     assert await page.evaluate(SAVED) == 0
     await call('pen_end')
     await frame.wait_for(state='detached')
-    assert await pen.is_visible() and await dialog.evaluate("dialog => dialog.matches(':modal')")
+    assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
+    assert await primary.evaluate(ROOM) == empty
+    await dialog.get_by_role('listbox', name='Drafts').select_option(pet['assetId'])
+    await frame.wait_for(state='attached')
+    await check_layout(960, 640)
+    assert (await primary.evaluate(ROOM))['pets'] == room['pets']
+    if out:
+        await page.screenshot(path=out / 'selected.png')
+    await page.keyboard.press('Escape')
+    await frame.wait_for(state='detached')
+    assert await primary.evaluate(ROOM) == empty
     assert workers() == [primary]
     assert not await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial === true")
+    await stop.click()
+    await asyncio.wait_for(stopped.wait(), timeout=10)
+    await dialog.get_by_role('button', name='Close', exact=True).last.click()
+    await dialog.wait_for(state='detached')
     assert await primary.evaluate(ROOM) == home
     assert await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;
@@ -265,10 +287,6 @@ async def check(page, origin, bundle, out):
         return world.global66a820 === area && world.global66ab54 === box &&
             box.execution.field3b58.fieldc === host && manager.field38 === count;
     }""")
-    await stop.click()
-    await asyncio.wait_for(stopped.wait(), timeout=10)
-    await dialog.get_by_role('button', name='Close', exact=True).last.click()
-    await dialog.wait_for(state='detached')
     assert await page.evaluate(SAVED) == 0
     assert await page.evaluate("entryModule.applicationSession.snapshot().phase") == 'playing'
     assert not errors, errors

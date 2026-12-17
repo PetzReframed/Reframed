@@ -3,6 +3,8 @@ import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
+import {caseTextRgb} from './browser-case-text-color.js';
+import {drainTrialScene} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial} from './browser-asset-trial-files.js';
 import {openTrialScene,spawnTrialToy,removeTrialToy} from './browser-asset-trial-scene.js';
 
@@ -23,14 +25,42 @@ function starterToy(name){
 // boundary. Wait for fresh frames only after the update timer has resumed.
 export function createBrowserAssetTrial(context){
  const {world,snapshot,trialOverrides,atRest,canStart,openPet,mount}=context;
- let session=null;
+ // The room belongs to the editor. Draft actors and file overrides belong to
+ // one run and are gone before the next draft can enter that same room.
+ let pen=null,session=null;
+ async function open(background){
+  if(pen)throw Error('The Test Pen is already open.');
+  const rgb=caseTextRgb(background);
+  if(!rgb)throw Error('Expected a six-digit Test Pen background color.');
+  if(!canStart())throw Error('Return to a running room before opening the Test Pen.');
+  const p=pen={};
+  try{
+   p.opening=atRest(async()=>{
+    p.scene=openTrialScene(context);
+    try{paintBackground(context,rgb);}
+    catch(error){await p.scene.close();throw error;}
+   });
+   await p.opening;
+  }catch(error){pen=null;throw error;}
+ }
+ function close(){
+  const p=pen;
+  if(!p)return Promise.resolve();
+  return p.closing??=(async()=>{
+   await p.opening;
+   try{await stop();}
+   finally{
+    try{await atRest(()=>p.scene.close());}
+    finally{pen=null;}
+   }
+  })();
+ }
  async function enter(s,configuration){
   const draft=await prepareDesktopAssetTrial(configuration),path=starterToy(draft.toy);
   if(s.stopping)return;
-  if(!canStart())throw Error('Return to a running room before starting a Test Pen trial.');
   await atRest(async()=>{
    if(s.stopping)return;
-   s.scene=openTrialScene(context);
+   s.scene=pen.scene;
    for(const [name,rows] of draft.assetOverrides??[])trialOverrides.set(name,rows);
    s.unmount=await mount(draft);
    if(s.stopping)return;
@@ -38,6 +68,8 @@ export function createBrowserAssetTrial(context){
    if(s.stopping)return;
    const {actor}=s.pet;
    createNativeWorldAdmissionRealization(world).restore(actor);
+   // A lone draft needs no staggered admission. Draw its first pose immediately.
+   actor.execution.field4928=0;
    s.toy=spawnTrialToy(context,path);
    prepareTrialPlaypen(context,{actor,toy:s.toy},draft.background);
   });
@@ -46,7 +78,9 @@ export function createBrowserAssetTrial(context){
    await new Promise(resolve=>setTimeout(resolve,50));
    const state=snapshot();
    if(state.state!=='initialized'||state.loop?.faulted||state.messages?.faulted||world.global66a820!==s.scene.area)break;
-   if(!s.stopping&&state.tick>=tick+4){s.ready=true;return;}
+   if(s.stopping)return;
+   const pet=s.pet.actor.execution;
+   if(state.tick>=tick+4&&pet.field148>pet.field140&&pet.field14c>pet.field144){s.ready=true;return;}
   }
  }
  async function leave(s){
@@ -66,7 +100,7 @@ export function createBrowserAssetTrial(context){
      }
      finally{await s.pet?.close();}
     }finally{
-     try{await s.scene.close();}
+     try{await drainTrialScene(context,s.scene.area);world.global668e30.flag10=1;}
      finally{trialOverrides.clear();await s.unmount?.();}
     }
    });
@@ -80,32 +114,34 @@ export function createBrowserAssetTrial(context){
  }
  async function run(configuration){
   if(session)throw Error('A Test Pen trial is already running.');
+  if(!pen?.scene||pen.closing||world.global66a820!==pen.scene.area)throw Error('Open the Test Pen first.');
   const s=session={ready:false};
   s.entering=enter(s,configuration);
   try{await s.entering;}
   catch(error){await stop();throw error;}
   if(!s.ready){await stop();throw Error('The Test Pen trial was interrupted.');}
  }
- return {run,stop,get active(){return !!session;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ return {open,close,run,stop,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
-export function prepareTrialPlaypen({world,heap},{actor,toy},background){
+export function prepareTrialPlaypen(context,{actor,toy},background){
+ const {world}=context;
  // Keep the Playpen's resize clip on during the trial for every
  // step so sprites stay inside the client instead of the 200px outer margin.
  world.nativePlaypenResize=true;
  const {left,top,right,bottom}=world.getShlGlobals().field2ac;
  createNativeAlpoDrawPoint(actor,world).setDrawPoint({},Math.trunc((left+right)/2),Math.trunc((top+bottom)/2));
  if(toy)createNativeAlpoDrawPoint(toy,world).setDrawPoint({},actor.execution.field148+44,actor.execution.field14c-5);
- if(background){
-  // The Playpen wallpaper is a private 24-bit DIB. Fill it once so the
-  // normal redraws and captured frames use the preview's background.
-  const stage=world.global668e30,surface=stage.field4;
-  const pixels=heap.bytes(surface.field94),[red,green,blue]=background;
-  for(let y=0;y<surface.field18;y++){
-   for(let i=y*surface.field1c,end=i+surface.field14*3;i<end;i+=3){
-    pixels[i]=blue;pixels[i+1]=green;pixels[i+2]=red;
-   }
+ if(background)paintBackground(context,background);
+}
+
+// Both the empty room and the live draft use the Playpen's private 24-bit tile.
+function paintBackground({world,heap},[red,green,blue]){
+ const stage=world.global668e30,surface=stage.field4,pixels=heap.bytes(surface.field94);
+ for(let y=0;y<surface.field18;y++){
+  for(let i=y*surface.field1c,end=i+surface.field14*3;i<end;i+=3){
+   pixels[i]=blue;pixels[i+1]=green;pixels[i+2]=red;
   }
-  stage.flag10=1;
  }
+ stage.flag10=1;
 }

@@ -12,8 +12,8 @@ function* discardWrites(task){
  return step.value;
 }
 
-// The cursor has returned to the original room. Clear transient sprites such
-// as crumbs and footprints while their private Playpen still owns them.
+// Between drafts the cursor remains in the Test Pen. Keep it while clearing
+// transient sprites such as crumbs and footprints from the private room.
 export async function drainTrialScene({world,heap,drive},area){
  const removal=createNativeActorRemoval(world),manager=world.global66a810;
  const changes=createNativeWorldSceneChanges(world);
@@ -24,7 +24,8 @@ export async function drainTrialScene({world,heap,drive},area){
    if(!pointer)continue;
    const actor=pointer.execution?pointer:createNativeActorStorage(heap,pointer);
    const nested=actor.execution.field3430;
-   if(nested.flag8)mark(nested);
+   if(nested.flag8&&mark(nested))found=true;
+   if(heap.token(actor)===heap.token(world.global66a338))continue;
    if(!actor.execution.flag1c8)removal.removeAlpo(actor,1);
    found=true;
   }

@@ -39,45 +39,41 @@ function testPen(canvas){
 }
 
 const styles=`
-:host{display:block;box-sizing:border-box;background:#d4d0c8;border:3px outset #eee;color:#101010;width:min(930px,97vw);max-height:96vh;padding:4px;overflow:auto;font:14px Tahoma,Arial,sans-serif}
-
+:host{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:5px;gap:8px;border:3px outset #eee;background:#d4d0c8;color:#101010;font:13px Tahoma,Arial,sans-serif}
 [hidden]{display:none!important}
-*{box-sizing:border-box}
-header,.bar,.details{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+*{box-sizing:border-box;min-width:0}
+:host>*{flex:none}
+header,.bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 header{background:linear-gradient(90deg,#092563,#a3c2e2);color:white;font-weight:bold;justify-content:space-between;padding:3px 5px}
-.bar,.details,.status,.help{margin:8px}
-button,input,select{font:inherit;padding:5px;min-width:0}
-button{background:#d4d0c8;border:2px outset #eee;padding:5px 12px}
+button,input,select{font:inherit;padding:4px}
+button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}header button{padding:0 5px;font-weight:bold}
-input,.space{flex:1}input{font:14px monospace}
-main{display:grid;gap:10px;margin:10px;grid-template-columns:minmax(150px,1fr) minmax(0,3fr)}
-section{display:flex;flex-direction:column;gap:6px;min-width:0}
-section .bar{margin:0}section>select{flex:1;min-height:130px}
-section .bar select{max-width:45%}option{padding:3px}
-canvas{box-sizing:content-box;width:calc(100% - 4px);aspect-ratio:8/5;border:2px inset #eee;overflow:hidden;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+.space{flex:1}
+.connection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.connection input{grid-column:1/-1;grid-row:1;font:13px monospace}
+main,section{display:flex;flex-direction:column;gap:6px}
+:host>main{flex:1 0 auto}
+section:first-child{flex:1}
+section>select{flex:1;min-height:90px;height:90px}
+option{padding:3px}
+section:last-child{order:-1;border-bottom:2px groove #eee;padding-bottom:8px}
+.actions>button,.actions select,.details select{flex:auto}
+.view{position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;display:grid;place-items:center;container-type:size}
+canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
-.status,.help{padding:7px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
+.status,.help{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
-@media(max-width:580px){main{grid-template-columns:1fr}section>select{height:80px;min-height:80px}input{flex-basis:150px}}
-:host(.running){display:flex;flex-direction:column;width:100%;height:100%;max-height:none;font-size:13px;gap:8px}
-:host(.running)>*{margin:0;flex:none}
-:host(.running) main{flex:1 0 auto;display:flex;flex-direction:column;gap:8px}
-:host(.running) section:first-child{flex:1}
-:host(.running) section:last-child{order:-1;flex-direction:row;align-items:center;justify-content:space-between}
-:host(.running) section>select{min-height:80px;height:80px}
-:host(.running) button{padding:4px}
-:host(.running) .connection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-:host(.running) .connection input{grid-column:1/-1;grid-row:1}
-:host(.running) .details,:host(.running) .actions>:not(.end){display:none}
 `;
 function openEditor(env,templates,installer){
  const win=document.createElement('dialog');
  const host=document.createElement('div');
  win.append(host);
- const centered='margin:auto;padding:0;border:0;background:transparent;max-width:98vw;max-height:98vh';
- win.style.cssText=centered;
+ const game=env.application();
+ if(!game?.assetTrial)throw Error('Return to a running room to open the Test Pen.');
+ win.style.cssText='--asset-trial-sidebar:clamp(190px,35vw,300px);position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
+ win.dataset.assetTrial='true';
  win.setAttribute('aria-label','AI Asset Editor');
  const root=host.attachShadow({mode:'open'});
  function element(parent,tag,label,cls){
@@ -99,9 +95,15 @@ function openEditor(env,templates,installer){
  }
  const bar=parent=>element(parent,'div',undefined,'bar');
  const title=element(root,'header','AI Asset Editor');
+ let closing=false;
  const close=async()=>{
-  await trial.stop();
-  win.close();
+  if(closing)return;
+  closing=true;
+  input.cancel();
+  try{
+   try{await Promise.all([server.stop(),trial.stop()]);}
+   finally{await game.assetTrial.close();}
+  }finally{win.close();}
  };
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
  button(title,'×',close).setAttribute('aria-label','Close');
@@ -145,26 +147,30 @@ function openEditor(env,templates,installer){
  element(penTitle,'b','Test Pen');
  element(penTitle,'span',undefined,'space');
  const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
- const canvas=element(scene,'canvas');
+ const view=element(root,'div',undefined,'view');
+ const canvas=element(view,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
  const pen=testPen(canvas);
+ view.style.background=pen.background;
  const live=element(scene,'canvas',undefined,'trial');
  live.setAttribute('aria-label','Live Petz Test Pen');
  live.hidden=true; // MCP captures only. The player uses the game's actual window.
  const actions=bar(scene);
  actions.classList.add('actions');
- const background=penColorButton(actions,pen.background,color=>{pen.background=color;});
+ const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
  const reset=button(actions,'Reset View',()=>input.reset());
- const run=button(actions,'Run in Game',()=>{
+ async function playPet(){
   input.cancel();
-  return trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal);
- });
+  await trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal);
+ }
+ const run=button(actions,'Run in Game',playPet);
+ const rotate=button(actions,'Rotate View',()=>select(true));
  const end=button(actions,'End Trial',async()=>{
   await trial.stop();
-  report('Trial ended. Returned to the previous room.');
+  select(true);
+  report('Trial ended. Choose another draft or close the editor to return.');
  });
- end.hidden=true;
- end.className='end';
+ end.hidden=rotate.hidden=true;
  const gameMenu=document.querySelector('[data-petz-main-window] [data-desktop-menu]');
  const wasInert=gameMenu?.inert;
  function trialKeys(event){
@@ -176,41 +182,23 @@ function openEditor(env,templates,installer){
   }
   event.preventDefault();
   event.stopPropagation();
-  if(!event.repeat)end.click();
- }
- function dock(on){
-  const page=document.documentElement;
-  if(on){
-   page.dataset.assetTrial=win.dataset.assetTrial='true';
-   page.style.setProperty('--asset-trial-sidebar','clamp(180px,35vw,290px)');
-   win.style.cssText='position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
-   if(gameMenu)gameMenu.inert=true;
-   window.addEventListener('keydown',trialKeys,true);
-   window.addEventListener('keyup',trialKeys,true);
-  }else{
-   delete page.dataset.assetTrial;
-   delete win.dataset.assetTrial;
-   page.style.removeProperty('--asset-trial-sidebar');
-   win.style.cssText=centered;
-   if(gameMenu)gameMenu.inert=wasInert;
-   window.removeEventListener('keydown',trialKeys,true);
-   window.removeEventListener('keyup',trialKeys,true);
+  if(!event.repeat){
+   if(end.hidden)void close().catch(fail);
+   else end.click();
   }
-  host.classList.toggle('running',on);
+ }
+ function controls(live){
+  const pet=list.value&&workspace.get(list.value).kind==='pet';
+  run.hidden=reset.hidden=hint.hidden=live||!pet;
+  rotate.hidden=end.hidden=!live;
+  view.hidden=live;
+  background.disabled=live;
+  keep.disabled=save.disabled=live||!list.value;
+  discard.disabled=!list.value;
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
-  if(!win.open||on===win.hasAttribute('data-asset-trial'))return;
-  if(on&&(win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
-  // A modal dialog makes the rest of the document inert. Reopen the same
-  // editor as a normal panel so the room receives pointer input directly.
-  win.close();
-  dock(on);
-  keep.hidden=save.hidden=files.hidden=canvas.hidden=on;
-  end.hidden=!on;
-  hint.hidden=on||reset.hidden;
-  if(on){win.show();end.focus();}
-  else{win.showModal();list.focus();}
-  window.dispatchEvent(new Event('resize'));
+  if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
+  controls(on);
  }});
  const play=button(actions,'Play Sound',playSound);
  const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
@@ -223,7 +211,7 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game moves the editor to the side so you can play in a private Test Pen for up to five minutes. Your regular rooms and the Case stay separate. Press Escape or choose End Trial to return to the previous room and discard trial changes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Open a pet or pick one from Drafts to play for up to five minutes. Choose Rotate View to inspect a pose. Run in Game resumes live play with a fresh copy. Your regular rooms and the Case stay separate. Choose End Trial to discard trial changes. Close returns to your previous room. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
  const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
  status.setAttribute('role','status');
@@ -266,7 +254,7 @@ function openEditor(env,templates,installer){
   }
   const changed=list.value!==id;
   list.value=id;
-  if(event==='added'||changed)select(event!=='placed');
+  if(event==='added'||changed)select(event!=='placed',importingPet);
   if(event==='review')report('Review '+workspace.get(id).name+' and choose Install to keep it.');
   else if(event==='added')report('Selected '+workspace.get(id).name+'.');
   else if(event==='placed'&&changed)report('Showing '+workspace.get(id).name+' in the test pen.');
@@ -276,6 +264,7 @@ function openEditor(env,templates,installer){
   place:workspace.place,fail
  });
  const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
+  if(closing)throw Error('The editor is closing.');
   if(['pen_place','pen_run','pen_clear'].includes(args[0]))input.cancel();
   if(args[0]==='pen_run'&&workspace.list().some(item=>item.kind==='pet'&&item.assetId===args[1]?.assetId)){
    list.value=args[1].assetId;
@@ -321,16 +310,22 @@ function openEditor(env,templates,installer){
   if(audioURL)URL.revokeObjectURL(audioURL);
   playing=audioURL=null;
  }
- function select(preview=false){
+ let selection=0,importingPet=false;
+ function select(preview=false,live=false){
   silence();
-  if(preview){input.cancel();void trial.stop().catch(fail);workspace.clear();}
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound';
-  keep.disabled=save.disabled=!asset;
-  discard.disabled=!asset;
-  run.hidden=reset.hidden=asset?.kind!=='pet';
-  hint.hidden=reset.hidden||!end.hidden;
-  canvas.classList.toggle('turn',!reset.hidden);
-  if(preview&&asset&&!sound)input.show({assetId:asset.assetId});
+  const next=++selection;
+  controls(!end.hidden);
+  canvas.classList.toggle('turn',asset?.kind==='pet');
+  if(preview){
+   input.cancel();
+   workspace.clear();
+   void trial.stop().then(()=>{
+    if(closing||selection!==next||!asset||sound)return;
+    if(live&&asset.kind==='pet')return playPet();
+    input.show({assetId:asset.assetId});
+   }).catch(fail);
+  }
   play.hidden=tracks.hidden=!sound;
   tracks.replaceChildren();
   if(sound)for(const clip of readBrowserPetSoundFolder(asset.bytes))tracks.add(new Option(clip.name));
@@ -342,18 +337,22 @@ function openEditor(env,templates,installer){
   playing=new Audio(audioURL);
   return playing.play();
  }
- list.onchange=()=>select(true);
+ list.onchange=()=>select(true,true);
  choose.onchange=async()=>{
   const file=choose.files[0];choose.value='';
   if(!file)return;
   try{
    if(file.size>1024*1024)throw Error('Select a Petz file under 1 MiB.');
-   workspace.importPet(file.name,new Uint8Array(await file.arrayBuffer()));
-  }catch(error){fail(error);}
+   const bytes=new Uint8Array(await file.arrayBuffer());
+   importingPet=true;
+   workspace.importPet(file.name,bytes);
+  }catch(error){fail(error);}finally{importingPet=false;}
  };
  const dispose=()=>{
   win.onclose=null;
-  if(!end.hidden){dock(false);window.dispatchEvent(new Event('resize'));}
+  if(gameMenu)gameMenu.inert=wasInert;
+  window.removeEventListener('keydown',trialKeys,true);
+  window.removeEventListener('keyup',trialKeys,true);
   input.cancel();
   workspace.clear();
   connected(null);
@@ -363,13 +362,20 @@ function openEditor(env,templates,installer){
   window.removeEventListener('pagehide',dispose);
   win.remove();
  };
- // Closing and reopening to switch modality queues a close event too.
- win.onclose=()=>{if(!win.open)dispose();};
- win.onkeydown=event=>event.stopPropagation();
+ win.onclose=dispose;
+ win.onkeydown=win.onkeyup=event=>event.stopPropagation();
  window.addEventListener('pagehide',dispose,{once:true});
  document.body.append(win);
  connected(null);refresh();select();
- win.showModal();
+ if(gameMenu)gameMenu.inert=true;
+ window.addEventListener('keydown',trialKeys,true);
+ window.addEventListener('keyup',trialKeys,true);
+ win.inert=true;
+ win.show();
+ win.ready=game.assetTrial.open(pen.background).then(()=>{
+  win.inert=false;
+  list.focus();
+ },error=>{win.close();throw error;});
  return win;
 }
 
@@ -377,7 +383,7 @@ globalThis.__REFRAMED_ASSET_WORKBENCH__=async env=>{
  const templates=await createEditorTemplates(env),installer=editorInstaller(env,templates);
  let win;
  return {
-  open(){if(!win?.open)win=openEditor(env,templates,installer);},
+  open(){if(!win?.open)win=openEditor(env,templates,installer);return win.ready;},
   overrides:installer.overrides
  };
 };
