@@ -9,7 +9,8 @@ textures, the paint balls and, of the added balls, those of group 0 that are unt
 tears, which the page shows while the baby's tears are up. The page places the added balls itself, from the base ball
 and the offset that the form names for each, and draws the eyelids over the frame (web/babyz/eyes.mjs). live_frames
 converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
-number of base balls and each added ball's group for the depth order, and each frame's records by its number.
+number of base balls and each added ball's group for the depth order, the head that the page turns, and each frame's
+records by its number.
 layer_form converts the frames the baby's layers show to the moves they add to a frame
 (babyz/live-drawing.md#the-layers).
 
@@ -27,7 +28,8 @@ from pathlib import Path
 from server.petz.assets import (AssetError, PeFile, _key_ball_references, default_scale_specs, draw_small_balls,
                                 eye_specs, move_specs, numbers, project_ball_specs)
 from server.petz.textures import indexed_bitmap
-from tools.babyz.baby_appearance import baby_attachments, baby_paints, baby_sections, baby_textures, shown_texture
+from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
+                                         shown_texture)
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
 from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_poses
 from tools.babyz.milk_materials import frame_angles
@@ -160,7 +162,7 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "drawSmallBalls": draw_small_balls(sections), "drawLinesBeforeBalls": bool(rows and numbers(before[0])[0]),
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
             "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
-            "tears": list(tears), "outline": True}, frames
+            "tears": list(tears), "head": baby_head(sections, count), "outline": True}, frames
 
 
 def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], sections: dict | None = None) -> dict:

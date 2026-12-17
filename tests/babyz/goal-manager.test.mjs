@@ -289,8 +289,8 @@ test("the floor sleep's plan succeeds when its state ends step 0, and the next g
 
 test("the babble and LookAroundAtToys turn a baby turned 60 or more either way back to the player before they play", () => {
   // Step 0 goes on to step 4 for a turn below 60 either way (VA 0x568ab9, 0x56f074). A larger turn locomotes the baby
-  // to the cursor first, which the page stands in for by turning it back to 0 at once. Babble's first Execute draws its
-  // phoneme.
+  // to the cursor first, which the page stands in for by turning it back to 0 at once, and then has it look at the
+  // player. Babble's first Execute draws its phoneme.
   for (const [turn, faced] of [[0, false], [59, false], [-59, false], [60, true], [-60, true], [128, true]]) {
     for (const [goal, words, play] of [[0, [28], [["started", "babble"], ["playScript", 2]]],
                                        [17, [], [["started", "lookAroundAtToys"], ["lookAround", 2]]]]) {
@@ -299,7 +299,8 @@ test("the babble and LookAroundAtToys turn a baby turned 60 or more either way b
       const goals = createGoalManager(view);
       goals.addGoal({id: goal, priority: 75});
       goals.update();
-      assert.deepEqual(view.calls, [play[0], ...(faced ? [["faceUser"]] : []), play[1]], `turn ${turn}, goal ${goal}`);
+      assert.deepEqual(view.calls, [play[0], ...(faced ? [["faceUser"], ["lookAtUser"]] : []), play[1]],
+                       `turn ${turn}, goal ${goal}`);
     }
   }
   // A page that does not turn the baby leaves the turn out.

@@ -11,7 +11,8 @@ import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../share
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
 import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
   from "../shared/renderer.js";
-import {nativeActorTilt, rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {nativeActorTilt, rawOrientationTrace, rotateHeadPoint, transformNativeActorPoint}
+  from "../shared/texture-orientation.js";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 const PARKED = 0x5000;
@@ -146,20 +147,45 @@ export function afterTilt(model) {
   return nativeActorTilt(base, model.yaw ?? 0, referenceBall >= 0 ? model.frame[referenceBall].slice(3) : null);
 }
 
+// DrawEyeball keeps an iris within half the radius of its eye's center, truncating each part (VA 0x48e671-0x48e739):
+// where it draws an iris at (x, y) from the center of an eye of half-width `half`.
+export function keptIris([x, y], half) {
+  const limit = half >> 1, apart = x * x + y * y;
+  if (apart <= limit * limit) return [x, y];
+  const factor = half / (2 * Math.sqrt(apart));
+  return [Math.trunc(x * factor), Math.trunc(y * factor)];
+}
+
+// How a model's head is turned, `model.headTurn`, as its yaw, its nod and its tilt to the side in 256ths of a turn: a
+// function that answers it for a ball of `model.head.balls` and null for any other ball. The game turns such a ball's
+// frame angles with the head before the sprite's own turn (XBallz::RotateBallPoint, VA 0x4871c2).
+export function headTurns({head, headTurn}) {
+  const balls = new Set(head && headTurn?.some(Boolean) ? head.balls : []);
+  return index => balls.has(index) ? headTurn : null;
+}
+
 // The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
 // yaw, `model.yaw` in 256ths of a turn, then by its roll and its after-tilt, and stored as signed shorts, each ball's
 // half-width, and the frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn
 // about the upright axis, at BallState offset 0x40, which sRotatePoint takes first and turns x and z with
 // (VA 0x4e5b89, 0x486c2a); the roll is its angle in x and y. GetCartesianCoordinates keeps the after-tilt at offset
 // 0x4c and sRotatePoint turns y and z by it last (VA 0x4883fa-0x488402, 0x4885d6-0x48860d). A model given a `tilt`
-// keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3).
+// keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3). Before all
+// that the balls of the head turn about the ball `model.head.neck`, as the layers and the attachment leave it, and
+// keep their places as signed shorts (DoBodypartRotation, VA 0x486dc0).
 export function projectBallModel(model) {
   const {balls, frame} = model;
   // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
   const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
                  tilt: model.tilt ?? afterTilt(model)};
-  const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
-    : projectActorPoint(model, record.slice(0, 3), actor));
+  const turnOf = headTurns(model);
+  const points = frame.map((record, index) => {
+    if (record === null) return [PARKED, PARKED, PARKED];
+    const turn = turnOf(index);
+    let position = record.slice(0, 3);
+    if (turn) position = rotateHeadPoint(position, turn, frame[model.head.neck].slice(0, 3)).map(short);
+    return projectActorPoint(model, position, actor);
+  });
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
   const halves = balls.map(ball => {
@@ -206,7 +232,8 @@ export function outlineEdges(drawn, width, height, under = null) {
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
 // a circle laid over the pixels, shown only on the pixels of its `clip` mask, with a `ring` of that many pixels in
-// `ringColor` inside its edge when the iris ball's outline gives it one. Given `depthOrder`, a depth-order state
+// `ringColor` inside its edge when the iris ball's outline gives it one, and `from`, where the iris ball lies from the
+// eye's center before DrawEyeball keeps it near. Given `depthOrder`, a depth-order state
 // of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
 // carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
 // Given `overBall`, a ball the picture draws that is no iris, the picture carries as `over` what it draws after that
@@ -219,7 +246,7 @@ export function outlineEdges(drawn, width, height, under = null) {
 export function drawBallModel(model, depthOrder = null, overBall = null) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
-  const {actor, points, halves, bounds} = projectBallModel(model);
+  const {actor, points, halves, bounds} = projectBallModel(model), turnOf = headTurns(model);
   const drawn = index => balls[index].shown && halves[index] > 0;
   const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
   const data = new Uint8ClampedArray(width * height * 4);
@@ -319,11 +346,11 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
     const source = ball.texture === null ? null : sources[ball.texture];
     let turn = [0, 0];
     if (source) {
-      // SetBallTextureInfo turns the ball's basis by its frame angles and the sprite's turn and after-tilt
-      // (VA 0x48b33a).
-      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline);
+      // SetBallTextureInfo turns the ball's basis by its frame angles, its head's turn and the sprite's turn and
+      // after-tilt (VA 0x48b33a).
+      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), head = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
-                                          null, null, [actor]);
+                                          head && [head], null, [actor]);
       turn = [first.horizontal, first.vertical];
     }
     const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;
@@ -336,7 +363,7 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
     const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
     for (const paint of paints[index]) {
       const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
-        project: paint.project, rotation: frame[index].slice(3), actorRotation: actor});
+        project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), actorRotation: actor});
       if (!geometry) continue;
       const painted = paint.texture === null ? null : sources[paint.texture];
       const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
@@ -344,24 +371,17 @@ export function drawBallModel(model, depthOrder = null, overBall = null) {
         source: painted, horizontal: turn[0], vertical: turn[1]}), painted, clear);
       if (surface) put(surface, x, y);
     }
-    // An eye's iris follows its paint balls. DrawEyeball keeps the iris within half the eye's radius of the eye's
-    // center, truncating each part (VA 0x48da55-0x48da96, 0x48e671-0x48e739). The prepared pictures draw it as a
+    // An eye's iris follows its paint balls (DrawEyeball, VA 0x48da55-0x48da96). The prepared pictures draw it as a
     // circle of the iris's radius on the eye's pixels, which the lines and balls drawn after it cover.
     if (covered) {
-      const [ix, iy] = points[iris], limit = half >> 1;
-      let dx = ix - x, dy = iy - y;
-      if (dx * dx + dy * dy > limit * limit) {
-        const factor = half / (2 * Math.sqrt(dx * dx + dy * dy));
-        dx = Math.trunc(dx * factor);
-        dy = Math.trunc(dy * factor);
-      }
+      const from = [points[iris][0] - x, points[iris][1] - y], [dx, dy] = keptIris(from, half);
       // DrawEyeball draws the iris with the iris ball's outline mode and outline color (VA 0x48e3ba): a mode of 2 or
       // more is a ring of mode - 1 pixels inside the circle, and a ring as thick as the circle fills it. The picture
       // carries the ring's width and color as the prepared pictures draw them, as the circle's stroke
       // (tools/babyz/pose_lines.py room_primitives).
       const {fill, outline, outlineColor} = balls[iris];
       const ring = outline >= 2 && outlineColor >= 0 ? outline - 1 : 0, whole = 2 * ring >= 2 * halves[iris] - 1;
-      shownIrises.push({eye: index, iris, half, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
+      shownIrises.push({eye: index, iris, half, eyeX: x, eyeY: y, x: x + dx, y: y + dy, from, radius: halves[iris],
                         color: palette[ring && whole ? outlineColor : fill],
                         ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
     }

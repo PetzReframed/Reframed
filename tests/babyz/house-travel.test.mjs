@@ -462,6 +462,43 @@ test("the pose view gives the baby of every room one voice, which one listener o
   assert.equal(listeners["babyz-voice-sound"].length, 1);
 });
 
+test("a baby drawn live enters at a drawn turn, and Play entry draws another", () => {
+  const frames = [0, 1].map(frame => ({dataset: {frame}, setAttribute() {}, removeAttribute() {}}));
+  const control = () => ({addEventListener(type, run) { this[type] = run; }});
+  const page = live => {
+    const first = arrivingBaby([]), other = arrivingBaby([]), play = control();
+    const entry = {...first.nodes["entry-reference-0"]};
+    if (live) entry.dataset = {...entry.dataset, liveFrame: "5691"};
+    const nodes = {...first.nodes, "entry-reference-0": entry, "pose-frame": control(), "pose-play": play,
+                   "pose-number": {}, "room-entry-pose": first.room};
+    const doc = {
+      getElementById: id => nodes[id] ?? null,
+      querySelectorAll: selector => selector === "#baby-pose g[data-frame]" ? frames :
+        selector === "use[data-house-baby]" ? [first.room, other.room] : [],
+      addEventListener() {},
+      // The module that draws the live frames answers how far the new turn moves the model origin.
+      dispatchEvent(event) { if (event.type === "babyz-baby-frame") event.detail.shift = [3, -2]; },
+    };
+    // Word 160 draws rand2(-32, 32) as 8, and word 0 as -32.
+    first.words.push(160, 0);
+    bindEntryPlayback(doc, {...first.clock, matchMedia: () => ({matches: true})});
+    return {first, other, play};
+  };
+  const {first, other, play} = page(true);
+  assert.equal(first.attributes.get("data-turn"), "8");
+  assert.equal(first.attributes.get("transform"), "translate(503 398)");
+  assert.deepEqual(first.words, [0]);
+  // The baby's places in the other rooms draw nothing.
+  assert.equal(other.attributes.has("data-turn"), false);
+  play.click();
+  assert.equal(first.attributes.get("data-turn"), "-32");
+  assert.deepEqual(first.words, []);
+  // Prepared frames exist at turn 0 only.
+  const prepared = page(false);
+  assert.equal(prepared.first.attributes.has("data-turn"), false);
+  assert.deepEqual(prepared.first.words, [160, 0]);
+});
+
 test("Play entry starts the shown baby over from its entry, and a frame the slider chooses stays until then", () => {
   const frames = [0, 1].map(frame => ({dataset: {frame}, setAttribute() {}, removeAttribute() {}}));
   const shown = arrivingBaby([]);

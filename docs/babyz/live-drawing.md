@@ -1,6 +1,6 @@
 # The baby drawn live
 
-The pages draw the baby live in the browser, every frame of it, with the ball rasterizers that Petz 5 draws with, as the Nursery draws its resting dolls ([the dolls' models](doll-models.md#in-the-browser)). This page covers the baby's converted frames, what the drawing adds for the baby, the original's rules for the order of the balls and for the added balls that the frames need, the tears among them, the layers that move the mouth and the brows and show the chews and the voice, the eyelids and the blink, what a saved baby's own appearance adds, how the pages show the live frames, and what the drawing leaves out.
+The pages draw the baby live in the browser, every frame of it, with the ball rasterizers that Petz 5 draws with, as the Nursery draws its resting dolls ([the dolls' models](doll-models.md#in-the-browser)). This page covers the baby's converted frames, what the drawing adds for the baby, the original's rules for the order of the balls and for the added balls that the frames need, the tears among them, the layers that move the mouth and the brows and show the chews and the voice, the eyelids and the blink, the turn of the head and the gaze, what a saved baby's own appearance adds, how the pages show the live frames, and what the drawing leaves out.
 
 ## The frame
 
@@ -30,7 +30,7 @@ The frame holds what the prepared picture draws. The stock baby's has no texture
 
 ### Irises
 
-The original draws an iris with its eye rather than in the order of the balls, held within half the eye's radius ([irises](poses-and-saves.md#pickup-and-landing)). The prepared picture draws it as a circle clipped to the eye's pixels, so that the gaze control can move it. The module draws the frame without the irises and answers each iris as the prepared picture places it: its eye and its ball, the eye's half-width and centre, the iris's centre, radius and colour, and a mask of the eye's pixels that nothing drawn after the iris covers. The markup lays the circle on the frame inside that mask, and a page that draws the lids draws the iris from pixels with them ([the lids on the pages](#the-lids-on-the-pages)). An iris whose ball has an outline mode of 2 or more and an outline colour also carries its ring, mode − 1 pixels wide in that colour, which the page draws as the circle's stroke inside the iris's radius, as the prepared picture does ([irises](poses-and-saves.md#pickup-and-landing)). A ring as thick as the iris gives the whole circle the ring's colour. `CU`'s irises have a ring of one pixel. A line to an iris is left out, as the prepared pictures leave it out. `CU` has none.
+The original draws an iris with its eye rather than in the order of the balls, held within half the eye's radius ([irises](poses-and-saves.md#pickup-and-landing)). The prepared picture draws it as a circle clipped to the eye's pixels, so that the gaze can move it ([where the head and the eyes aim](#where-the-head-and-the-eyes-aim)). The module draws the frame without the irises and answers each iris as the prepared picture places it: its eye and its ball, the eye's half-width and centre, the iris's centre, radius and colour, and a mask of the eye's pixels that nothing drawn after the iris covers. The markup lays the circle on the frame inside that mask, and a page that draws the lids draws the iris from pixels with them ([the lids on the pages](#the-lids-on-the-pages)). An iris whose ball has an outline mode of 2 or more and an outline colour also carries its ring, mode − 1 pixels wide in that colour, which the page draws as the circle's stroke inside the iris's radius, as the prepared picture does ([irises](poses-and-saves.md#pickup-and-landing)). A ring as thick as the iris gives the whole circle the ring's colour. `CU`'s irises have a ring of one pixel. A line to an iris is left out, as the prepared pictures leave it out. `CU` has none.
 
 ### The hit list
 
@@ -42,7 +42,7 @@ The cases where the shared rasterizers and the prepared pictures part ([not esta
 
 The baby turns about its upright axis by the rotation fudger at field `0x1d0`, 256 units to a turn ([locomotion](autonomous-play.md#locomotion)). `ScriptSprite::UpdateFudgers` (VA `0x4e5b6b`) keeps the fudger's value at ball state offset `0x40`, and `XBallz::RotateBallPoint` (VA `0x4871c2`) passes it to `sRotatePoint` (VA `0x486c2a`) as the angle that turns x and z, after each ball's frame angles. `drawBallModel` takes the turn as the model's `yaw` and passes it to the shared point transform as that angle, beside the model's roll, and to the orientation of the textured balls and the paint balls. The order sorts the turned depths. `projectBallModel` answers the turned points, the half-widths and the frame's bounds, the shown balls' extremes widened by 5, as `GetCartesianCoordinates` (VA `0x487475`) keeps them.
 
-Without a glue ball, `XBallz::MoveFrameRect` (VA `0x485102`) moves the sprite's rectangle by the change in the top-left of those bounds from one frame to the next, both worked out at the new frame's turn and after-tilt ([the after-tilt](#the-after-tilt)). A frame of the same turn and tilt so keeps the model's origin where it was, as the pages keep it. A new turn, or a new tilt that the next frame's facer gives, moves the origin by the previous frame's top-left at its own turn and tilt less its top-left at the new ones, which `turnShift` of [`live-models.mjs`](../../web/babyz/live-models.mjs) answers from the two turns and the next frame. The playable Nursery and the house page turn the baby where it crawls out of the room ([turning back into the room](autonomous-play.md#turning-back-into-the-room)). The playback writes the turn on the baby's place as `data-turn` and sends the `babyz-baby-frame` event with each frame that it shows, and the module draws a live frame at that turn, works its group's data out at the turn and answers the event with `turnShift`'s move, by which the playback moves the baby. For a frame that the playback reads for an alignment only, the event names the group to read, and the module works its data out at the turn without drawing it ([the script queue](autonomous-play.md#the-script-queue)). In a spin the playback instead keeps the pivot ball where the frame before had it ([turning in place](autonomous-play.md#turning-in-place)). The Kitchen and house pages turn a baby settling into the high chair and hold ball 70 on the seat while it eats ([the feeding loop](feeding.md#the-feeding-loop-in-the-browser)).
+Without a glue ball, `XBallz::MoveFrameRect` (VA `0x485102`) moves the sprite's rectangle by the change in the top-left of those bounds from one frame to the next, both worked out at the new frame's turn and after-tilt ([the after-tilt](#the-after-tilt)). A frame of the same turn and tilt so keeps the model's origin where it was, as the pages keep it. A new turn, or a new tilt that the next frame's facer gives, moves the origin by the previous frame's top-left at its own turn and tilt less its top-left at the new ones, which `turnShift` of [`live-models.mjs`](../../web/babyz/live-models.mjs) answers from the two turns and the next frame. The pages turn the baby in the hand and as it lands, sits or lies down ([the turn in the hand](autonomous-play.md#the-turn-in-the-hand)), and the playable Nursery and the house page also where it crawls out of the room ([turning back into the room](autonomous-play.md#turning-back-into-the-room)). The playback writes the turn on the baby's place as `data-turn` and sends the `babyz-baby-frame` event with each frame that it shows, and the module draws a live frame at that turn, works its group's data out at the turn and answers the event with `turnShift`'s move, by which the playback moves the baby. For a frame that the playback reads for an alignment only, the event names the group to read, and the module works its data out at the turn without drawing it ([the script queue](autonomous-play.md#the-script-queue)). In a spin the playback instead keeps the pivot ball where the frame before had it ([turning in place](autonomous-play.md#turning-in-place)). On the Kitchen and house pages ball 70 stays on the seat as the baby settles into the high chair and eats ([the feeding loop](feeding.md#the-feeding-loop-in-the-browser)).
 
 ### The after-tilt
 
@@ -86,7 +86,17 @@ Six of `CU`'s added balls are a crying baby's tears: 132, 133 and 134 of group 4
 
 **On the pages.** The converter gives the six balls the diameters of level 10 and hides them (`TEAR_LEVEL` in [`baby_model.py`](../../tools/babyz/baby_model.py)). The [playback](../../web/babyz/entry-playback.mjs) keeps the level as `TearsWellUp` does (`tearsWellUp`), and names `tears` among the layers of the baby's place from the first frame it shows after the tears start until the first one after they have dried (`showFrame`, [the layers on the pages](#the-layers-on-the-pages)). The module then draws the six balls and their lines as part of the frame: at its turn, after the layers, inside its outline, in the hand and in the high chair as on the floor, and among the balls that a press can hit. Tears laid over the frames as pictures of their own had grown with the level ([the tears grew with their level](bugs/port/the-tears-grew-with-their-level.md)).
 
-The tears that fall are sprites of their own, which the pages do not draw. `ShedTears` (VA `0x52f71e`) sets byte `0x54c4` and starts the two `Sprite_Tears` of the baby, at fields `0x54bc` and `0x54c0`.
+### The falling tears
+
+The tears that a crying baby sheds are sprites of their own, `Sprite_Tears`, one for each eye at fields `0x54bc` and `0x54c0`. They show the filmstrip `TEARS_X1` of `BabyzRez.dll`: a burst of six frames for the left eye, under the comment `Left`, and six for the right.
+
+**When.** `HandleCrying` starts the shedding with the sound 105 or 107 of sub-stage 2 (`ShedTears`, baby slot `+0x5f0`, VA `0x52f71e`, called at `0x52f37c`), sheds again at its start in each later update (`0x52f00d`) and stops once no layered frame is left (`0x52f0e2`). Each call goes to the left eye's sprite and then to the right eye's (`Sprite_Tears::Animate`, VA `0x5c1f3e`). A sprite that shows nothing, or whose six frames have all been shown, starts a burst at a `percentChance(25)` (`0x5c1fc5`). One that shows nothing does not start while its eye is turned away (`0x5c1ff3`): the left eye below an angle of −45 and the right eye above 45, the angle of the baby's turn and its head's yaw together.
+
+**Where.** In each call a burst moves to its eye, ball 35 for the left and 36 for the right. The middle of its frame goes 10 pixels to the right of the left eyeball's center and 10 pixels to the left of the right one's. It is drawn right in front of the baby, and right behind it while its eye is turned away.
+
+**The frames.** The update that starts a burst shows its first frame, and `Sprite_Tears::RunUpdate` (VA `0x5c1ea3`) takes the next one in each update after it, beginning with the first again. A burst that does not start anew therefore shows for seven updates, and the eighth sends the sprite away. Once the shedding stops a burst plays to its end where it is, each frame at its own distance from the one before. The sprites run from the front to the back (`Host::RunUpdate`, VA `0x5e39e5`), so a tear in front of the baby has its new frame before the baby moves it, and a hidden one takes it after.
+
+**On the pages.** The preparer draws the twelve frames into the pose view in the page's colors (`falling_tears` of [`falling_tears.py`](../../tools/babyz/falling_tears.py), 2 KB), and the [playback](../../web/babyz/entry-playback.mjs) puts a `<use>` for each eye before or after the baby's place (`shedTears`, `fallTears`) wherever its voice plays: on the floor, in the crib and on the changing table. In the high chair the baby is drawn inside the chair's picture, behind which the original's tears lie, so the page makes their draws and shows none. The page runs the baby's state before its voice, the original after it, so the page's tears follow the frame that is shown and the original's the frame before. A tear that falls goes on beside a baby in the hand, where the page plays no cry. A baby that leaves the room leaves no tear behind. A photo without its background leaves the falling tears out, as the original's do ([what the photo shows](photos-and-baby-book.md#what-the-photo-shows)).
 
 ### The outline around the baby
 
@@ -313,10 +323,114 @@ The pages leave these parts out:
 
 - **The expressions of emotions.** The sad, mean and wide eyes that an emotion gives a baby, and the calls of the emotional plan (`0x56bf3a`, `0x56bf62`) and of the reaction to a sound (`0x57535a–0x578700`), whose plans the pages do not play.
 - **The yawn, the burp and the hiccups** that come with a blink.
-- **The crying actions.** The scripts of actions 691 and 692 close the lids between their frames. The pages play their frames and leave those commands out.
-- **The turn of the head.** The lid at the side follows the turn of the body alone, since the pages do not turn the head.
 - **A walk with closed eyes.** The original resets both lids when a baby starts to walk while they are shut (`0x560f3c`).
 - **A still picture.** The pictures that the preparer draws have no lids, and a page shows none until its modules run.
+
+## The turn of the head
+
+The original turns the baby's head apart from its body and moves its irises, so that the baby looks at the player, at a toy or around the room. The rules of this section were read at the addresses it cites. [`look.mjs`](../../web/babyz/look.mjs) keeps where the baby looks, and [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs) asks for the looks. [`live-models.mjs`](../../web/babyz/live-models.mjs) moves the head and the irises one step with every frame that the page shows and draws the frame with them.
+
+### How the head is turned
+
+`XBallz::GetCartesianCoordinates` (VA `0x487475`) turns the balls of the head about the neck before it scales the frame. The neck is key ball 2, ball 81 of `BABYMASTER`. `XBallz::DoBodypartRotation` (VA `0x486dc0`) turns a ball by the tilt to the side in x and y, then by the nod in y and z, then by the turn in x and z, and the places are kept as signed shorts. `XBallz::RotateBallPoint` (VA `0x4871c2`) turns the frame angles of such a ball with the head, before the sprite's own turn, so the textures and the paint balls of the head go with it.
+
+A ball belongs to the head by its body area, whose marks lie at `0x6cc3f0`. The game's own table gives the base balls of `BABYMASTER`'s `[Head Balls]` such an area (`0x6cc8c8`). An added ball has the area that its row names, or its parent's where the row names none, and an omitted one has none (`Linez::SetBodyAreaDefaults`, VA `0x4b89b2`). The stock baby's head holds 68 of its 138 balls, the tears among them. That routine also takes an added ball out of the head when a line joins it to an arm or a leg. No baby of the reference installation has such a ball, and the converter does not test for one.
+
+`baby_head` of [`baby_appearance.py`](../../tools/babyz/baby_appearance.py) reads the neck, the balls and the limits of an appearance, and a baby's form carries them once. [`ball-model-drawing.mjs`](../../web/babyz/ball-model-drawing.mjs) turns the balls with `rotateHeadPoint` of [`texture-orientation.js`](../../web/shared/texture-orientation.js), which turns Petz 5's heads too. `turned_head` of [`pose_tears.py`](../../tools/babyz/pose_tears.py) is the preparer's own turn of a point, for the pictures that the live frames are compared with. An appearance without a neck or without the limits keeps its head as the frames have it.
+
+### Where the head and the eyes aim
+
+`ScriptSprite` keeps the look in fudgers, which `UpdateFudgers` (VA `0x4e5b6b`) moves toward their targets in every update. Turns are in 256ths of a full turn, and a head at a turn below 0 looks toward the right of the screen.
+
+| Fudger | What it moves | Fastest step | Range |
+| --- | --- | --- | --- |
+| Type 3 | The turn of the head | 10 units an update, and 7 while the baby follows a sprite | −35 to 35, `[Head Rotation Limits]` |
+| Type 4 | The nod | As the turn's | −20 to 25, `[Head Tilt Limits]` |
+| Type 5 | The tilt to the side | 10 units an update | No limit |
+| The gaze | Both irises, to the side and up or down | 10 pixels an update | Half the radius of the eye (`0x48e671`) |
+
+The turn, the nod and the tilt gain a third of their fastest step with each update, so the head starts slowly and can pass its target a little before it comes to rest. The ranges are those of `BABYMASTER`, and a saved baby brings its own.
+
+| Routine | Slot | The head | The irises |
+| --- | --- | --- | --- |
+| `LookForward` (VA `0x4db72f`) | `+0xf0` | Ahead | Where the frame puts them |
+| `LookAtUser` (VA `0x4db7c6`) | `+0xf4` | Turned back by the body's turn | On the centres of the eyes |
+| `LookAtUserEarCock` (VA `0x4db896`) | `+0xf8` | Turned back by the body's turn and `rand2(10, 20)` to one side, with a nod of `rand2(0, 15)` and a tilt of `rand2(5, 10)` to one side | On the centres of the eyes |
+| `LookAtRandomPoint` (VA `0x4db9f2`) | `+0xfc` | At a point that it draws in the baby's draw rectangle | At the point |
+| `LookAtSprite1` (VA `0x52c47d`) | `+0x7f4` | At the middle of a sprite's draw rectangle, aimed again in every update | At the sprite |
+
+**A look at a point.** `SetHeadTarget` (VA `0x4d9237`) measures the distance from the neck to the point on the screen. The head aims by trunc(distance / 24) × 6 units, at most 64, shared between the turn and the nod by the direction of the point, and the body's turn is taken off the head's. `SetEyesTarget` (VA `0x4d90ac`) moves the irises by a tenth of the distance. Petz 5 works its looks out with the same arithmetic, so both games take it from [`look-targets.js`](../../web/shared/look-targets.js).
+
+**The looks of a script.** `PopScript` runs the looks of a script itself (`0x4e1acf–0x4e23cd`). They leave the speeds and the tilt as they are. `lookAtRandomPt0` draws its point in the whole shell rectangle, and `lookAtRandomPtEyes0` does the same for the irises alone. `setFudgerTarget2` aims the turn, the nod or the tilt by itself (`UpdateRequestedFudgerList`, VA `0x4da20f`).
+
+**The eyelids.** `DrawEyeball` takes the turn of the body and of the head together for the lid at the side of an eye ([how an eye is drawn](#how-an-eye-is-drawn)).
+
+### The glance
+
+A baby that has nothing to look at by itself notices the player and the toys near it and glances at them. `BabySprite::HandleSocialAwareness` (slot `+0x790`, VA `0x57f421`) does that in each of the baby's updates, after its surroundings and before the tickling (`0x5880f2`). `SocialAwareness::Init` (VA `0x5c0eb8`) gives the distances, 300 pixels for the player and 150 for a toy, and the first wait, 70 updates.
+
+**What the baby notices.** Each update notices one thing at most, and something noticed stays out of notice for the wait that the last glance drew.
+
+| What | When |
+| --- | --- |
+| The player | At a 10 percent chance wherever the cursor is, and otherwise while the cursor is within 300 pixels of the baby's draw rectangle (`0x57f6de`, `0x57f7ec–0x57f94a`) |
+| Any toy in the room | In every 42nd update, when its location is within 150 pixels of that rectangle (`0x57f9b8`, `0x57f9dd`) |
+| Any toy in the room, noticed before or not | In the first update after the hand let the baby go, at the same distance (byte `0x51e4`) |
+| The toy in the hand, noticed before or not | In every 5th update, at the same distance (`0x57fa15`, `0x57fdca–0x57fdd4`) |
+
+A toy on a shelf or in a container is passed over (`0x57fba8`, `0x57fbdf`). Of several toys the first is kept, and a later one takes its place only when the baby cries about its word or wants it (`0x57fdda–0x57fe84`). A toy whose adjective 37 is above 50 is noticed at the player's distance (`0x57fcc5–0x57fcdb`). Of the sprites that were read only a mouse has such an adjective.
+
+**The glance.** A baby in look mode 2 that is not glancing already turns to what it noticed (`0x580043`, `0x58011b`). `SetDivertedAttentionToSprite` (slot `+0x788`, VA `0x57ed8f`) draws how long, `rand2(28, 56)` updates, or `rand2(28, 70)` for another character (`0x57ee67–0x57ee7f`). It keeps the sprite that the baby followed until then and asks for `LookAtUser` or `LookAtSprite1`. Then it draws the next wait, 70 + `rand2(−1, 4)` × 14 updates (`0x57f0f0–0x57f10a`). When the time is over, a baby still in mode 2 looks at the sprite it followed before, or ahead (`0x57f20e–0x57f2b1`). The glance ends early once the baby follows another sprite (`HasDiversionBeenOverriden`, VA `0x57f3ca`). After a glance at a toy the baby goes on looking at the toy until something else turns its head ([the bug](bugs/original/a-glance-at-a-toy-does-not-end.md)).
+
+**A word.** A heard phrase also makes the glance. The baby turns to the player with an ear cocked before its giggle or its curious sound, and without after the first emotion that a no gives it (`0x59a0ef`, `0x59a38a`, `0x5cfa30`, [how the baby reacts](voice-recognition.md#how-the-baby-reacts)). The player is the sprite at field `0x53fc`, a `Sprite_Util` that `InitBabySprite` makes for the baby and for which `LookAtSprite1` asks for `LookAtUser`.
+
+**The look mode.** `SetFreeToAutoLook` (slot `+0x514`) sets one of three modes. In mode 0 a baby neither glances nor answers a word with a look and a sound. In mode 1 it answers a word and does not glance. In mode 2 it does both.
+
+| Where | Mode | In the original |
+| --- | --- | --- |
+| A fresh baby and the plans, which set a mode of their own in some steps ([which plans](autonomous-play.md#free-to-look-and-free-to-talk)) | 2 | `0x5db136`, `0x5adf3a` |
+| The hand, the high chair and the changing table | 0 | `0x539ece`, `0x56dcd8`, `0x5c4a75` |
+| The bottle and the hand feeding, and after them | 0, then 2 | `0x58aeca`, `0x58afce`, `0x59e957`, `0x59eb06` |
+| A drop, also into the high chair | 2 | `0x53be40`, `0x5c3db7` |
+| A drop onto a ledge, and after it | 1, then 2 | `0x5c33ca`, `0x5c35bb` |
+| The crib, awake and asleep | 2 and 1 | `0x5c84cf`, `0x5c8482` |
+| Sleep on the floor, awake and asleep | 2 and 0 | `0x564cde`, `0x564c91` |
+| The look round at the room's toys, the diaper's use | 1 | `0x53d2d6`, [poop on the pages](autonomous-play.md#poop-on-the-pages) |
+
+**On the pages.** A page whose frames are live plays the glance, with the original's draws, in each update of the baby: on the floor, in the hand, while it falls and lands, in the high chair, in the crib and on the table. The pointer's last place over the room stands for the cursor, so a page on a touch screen takes the last touch. The place of a toy is the middle of its draw rectangle. A page that does not draw the eyes makes none of the draws.
+
+### The looks on the pages
+
+The playback asks for a look with the event `babyz-baby-look`. The event of the next frame answers with the head's turn, by which the offer of a toy tests whether the baby faces it ([the offer and the reach](toys.md#the-offer-and-the-reach-on-the-pages)).
+
+| Where | Where the baby looks | In the original |
+| --- | --- | --- |
+| The hand | At the player as it is lifted and while it turns in the hand | `0x53a322`, `0x53b432–0x53b44b` |
+| A drop | At the player, in each update of a fall and of the landing, and as the fall into the high chair starts | `0x53cac0`, `0x5c392b`, `0x5c3f20` |
+| The high chair | At the player as the baby is seated. At a completed action at a toy on the tray, at the player or at a random point. | `0x5c558e`, `0x5c6b86–0x5c6fa8` |
+| Hand feeding | At what feeds it as it starts. At a completed action at that, at the player or at a random point. | `0x59e97d`, `0x59f500–0x59f5e7` |
+| The bottle | At the player as it starts | `0x58aee0` |
+| The crib and sleep on the floor | Ahead in each update asleep, and awake where the scripts look | `0x5c84a0`, `0x564caf` |
+| The changing table | Ahead as it starts. Then at the player in each update, with the turn aimed at −46, the nod at −26 and the tilt at −33. | `0x5c4af9`, `0x5c4cbb–0x5c4dda` |
+| The plans | At the player where a plan finds the baby turned away, and Babble's looks at a random point or at the player, with an ear cocked or without | `0x568b51`, `0x568c5e–0x568ca6`, `0x56a016`, `0x56f10c`, `0x5729b6` |
+| A walk | At the target or at the player | `0x5615c2–0x5615d2`, `0x564646` |
+| The room's toys | At each toy in turn, or at a random point in a room without toys | `0x53d37c`, `0x53d38c`, `0x53d4cf` |
+| One toy | At the toy that the baby reaches for, picks up or has swatted | `0x55e093`, `0x55c5c6`, `0x539b79` |
+| The tickle | At the player as it starts, in state 30 and as it ends, ahead as it gets more intimate and as state 30 ends, and now and then at the player or ahead while the button is down | `0x5cce5c`, `0x5cd2ae`, `0x5cd2be`, `0x5cda5d`, `0x5cde03`, `0x5cdff6`, `0x5ce03d`, `0x5ced8b` |
+| By itself | At the player or at a toy near by, for 28 to 56 updates ([the glance](#the-glance)) | `0x57f421`, `0x57ed8f` |
+| A heard word | At the player, with an ear cocked or without ([the glance](#the-glance)) | `0x59a0ef`, `0x59a38a`, `0x5cfa30` |
+| The scripts | Where their commands look, in the metascripts and between the frames of an action | `0x4e1acf–0x4e23cd`, `0x4da20f` |
+
+A frame that the page shows from a prepared picture keeps its head ahead, and its irises follow the look all the same. The gaze control of the pose view holds the irises on the centres of the eyes while it is checked.
+
+**Checked by hand.** The original's `SetHeadTarget` was run by itself in an emulator for 3,000 places of the neck and the target and turns of the body, and `headTargetFromScreen` gives the same aims for every one. No tracked check runs an emulator.
+
+The pages leave these parts out:
+
+- **Parts of the glance.** A baby that is sure of a word for what it glances at says it at a 30 percent chance (`0x57f02a–0x57f09d`), and the pages' toys carry no words. Nor do the pages keep what the baby wants or the toy it cries about, so the first toy near it is always the one. Glances at another character and those that one asks for (`EventBaby`, `0x5322b2`) are left out with the other characters.
+- **The look at a nearby block** in place of the player as a baby lands (`0x53cab0`), and the body's turn toward it.
+- **The arms and the torso**, which have fudgers of their own.
+- **The aims of one transition**, action 592 from state 59 to 7, whose frames the pages play with the head where it was.
 
 ## A saved appearance
 
@@ -385,7 +499,7 @@ Of each form 25.4 KB, 2.5 KB with gzip, are the fields that the frames share. Th
 
 The page carries the frames rather than fetching them by animation group, as a page opened from disk cannot fetch. A hosted page could fetch `#baby-live` as a file that the browser keeps between visits. The groups must be made before the playback's module runs, so that file would have to come through the import map as a JSON module that the hosted writer writes for each page. The pages keep the frames in the page.
 
-The modules the drawing imports, 13 modules of `web/babyz` and `web/shared` with about 149 KB of source, join the playable pages' import map ([how a prepared page loads the modules](storage.md#how-a-prepared-page-loads-the-modules)): a third more in base64 in a page opened from disk, and files that a hosted page fetches when it starts.
+The modules the drawing imports, 15 modules of `web/babyz` and `web/shared` with about 163 KB of source, join the playable pages' import map ([how a prepared page loads the modules](storage.md#how-a-prepared-page-loads-the-modules)): a third more in base64 in a page opened from disk, and files that a hosted page fetches when it starts.
 
 ### The cost of a frame
 
@@ -395,8 +509,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 
 ## What the drawing leaves out
 
-- **The looks.** A gaze target offsets each iris ([irises](poses-and-saves.md#pickup-and-landing)), which the live frames do not do: a pose view with a gaze target keeps its prepared frames. The looks that the scripts and the states ask for also turn the head. The pages make their draws and aim neither the irises nor the head. The lids follow the frame ([the eyelids](#the-eyelids)).
-- **The rotation fudger's other aims.** A live frame can be drawn at any turn, and `turnShift` answers how far a new turn moves the model's origin ([the turn](#the-turn)). The playable Nursery and the house page turn the baby where a rule writes the turn straight to the ball state, to bring a crawling baby back into the room, where the headings of two frames differ, and with the fudger's aim in the spins that turn the baby toward the player ([turning back into the room](autonomous-play.md#turning-back-into-the-room), [turning in place](autonomous-play.md#turning-in-place)). The first high chair aims the baby at turn 30 over the drop and keeps it there until pickup. The turn of the entry, of a held baby and of its landing are left out: the pages show them at turn 0.
+- **A gaze target.** A pose view prepared with a gaze target ([irises](poses-and-saves.md#pickup-and-landing)) keeps its prepared frames. The looks that the pages play, and those that they leave out, are under [the turn of the head](#the-turn-of-the-head). The turns are under [fresh entry](autonomous-play.md#fresh-entry), [the turn in the hand](autonomous-play.md#the-turn-in-the-hand), [turning back into the room](autonomous-play.md#turning-back-into-the-room) and [turning in place](autonomous-play.md#turning-in-place).
 - **The teeth and ball 122.** They need the levels of groups 1 to 3 in each frame, which fudgers `0x34` to `0x36` give ([added balls](#added-balls)).
 - **Frames of other actions.** The house page carries 2,661 of the baby's 7,444 frames, those of the actions that the pages play. All of them would take about 11 MB packed, so a page that played many more actions would fetch the frames of an animation group, about 18 frames, when its script first reaches the group.
 
@@ -411,6 +524,10 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - [`eyes.test.mjs`](../../tests/babyz/eyes.test.mjs) checks [the eyelids](#the-eyelids) by themselves: the lids of a new baby through its first two blinks, where each expression aims them at different tired levels, an expression put there at once, a lid aimed by its fudger type, and seven eyes with the iris and the lids that the original's `DrawEyeball` drew for them in an emulator. [`eyelids.test.mjs`](../../tests/shared/eyelids.test.mjs) checks the rules that the two games share: the pixels of lids of several heights and angles, the iris that a lid pushes, the updates of a blink, and the steps of a closure and a slant. Run them with `node --test tests/babyz/eyes.test.mjs tests/shared/eyelids.test.mjs`.
 - With `BABYZ_GAME_DIR` set, [`test_installed_eyelids.py`](../../tests/babyz/test_installed_eyelids.py) decodes instructions cited under [the eyelids](#the-eyelids): where `DrawEyeball` takes the closure, the slant and the turn, the limits and the parts of each lid, and both ends of a blink. It reads what each eye routine aims the closures and the slants at, the routine behind each slot and the slot that each cited call goes through. It reads the stock `[Eyes]`, key ball 0 and the stock child's `[256 Eyelid Color]`, and which appearances have an `[Eyelash Info]`. In Node it draws every frame that the house page shows, at the turns 0, 64 and −20, and checks that the upper lid of a shut eye covers every pixel of the eye that shows, at slants of 0, 15, 46 and −40. Run it with `python -m unittest tests.babyz.test_installed_eyelids`.
 - [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) also checks the lids on an authored page: drawn over both irises in their colours with each update, through an expression and an aimed lid that the playback asks for, on the next frame that the page shows, with nothing written while they rest, and a page that names no colours, which draws none. [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`bottle-cry.test.mjs`](../../tests/babyz/bottle-cry.test.mjs), [`face-layers.test.mjs`](../../tests/babyz/face-layers.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) check that the playback asks for the expressions of [the table](#the-lids-on-the-pages) where its states do. [`test_live_models.py`](../../tests/babyz/test_live_models.py) and [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) check the colours and the basis that the preparer writes, and that the browser's module works out the same basis for each live frame.
+- [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) checks [the falling tears](#the-falling-tears) of a crying baby on the floor update by update: a burst that follows its eye, one that plays out once the shedding has stopped, in the hand too, a start in the update of the last frame, and an eye turned away before a burst and during one. [`bottle-cry.test.mjs`](../../tests/babyz/bottle-cry.test.mjs) checks that the high chair covers them. With `BABYZ_GAME_DIR` set, [`test_installed_falling_tears.py`](../../tests/babyz/test_installed_falling_tears.py) decodes the instructions cited there and compares each drawing of the preparer with the installed filmstrip's frame pixel for pixel.
+- [`look.test.mjs`](../../tests/babyz/look.test.mjs) checks [the turn of the head](#the-turn-of-the-head) by itself: the steps of the head toward a point and its stop at the limits, the look at the player of a turned baby, a sprite that the baby follows at its slower speed until another look begins, a script's looks, which keep the speed and the tilt, the cocked ear, a fresh look, a baby without a neck and one without limits. [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) checks on an authored page that a look turns the head about the neck with each frame shown and the frame's data with it, that the event answers the turn, that a prepared frame keeps its head, and that the irises follow the look on both kinds of frame as far as their eyes keep them. Run them with `node --test tests/babyz/look.test.mjs tests/babyz/live-models.test.mjs`.
+- [`glance.test.mjs`](../../tests/babyz/glance.test.mjs) checks [the glance](#the-glance) on a model of the pose view: the player noticed near the baby and at the 10 percent chance, the two draws, the toys of the 42nd update and of the update after the hand let go, the toy in the hand, the wait, a glance that ends when the baby follows something else and the look that comes back after it, a toy that is gone, the look at a heard word, and a page without eyes, which draws nothing. Run it with `node --test tests/babyz/glance.test.mjs`. With `BABYZ_GAME_DIR` set, [`test_installed_glance.py`](../../tests/babyz/test_installed_glance.py) pins the instructions cited there: the slots, the distances, the chances and draws, the order of the tests, what the end clears and asks, and the mode that each state sets. Run it with `python -m unittest tests.babyz.test_installed_glance`.
+- [`test_live_models.py`](../../tests/babyz/test_live_models.py) and [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) also draw an authored baby with its head at its limits and between them, on an unturned and on a turned body, and compare each picture with the one that the preparer draws with the head turned so. With `BABYZ_GAME_DIR` set, [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py) does the same with the 19 frames of the entry at six turns of the head and the body. [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs), [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`kitchen-feeding.test.mjs`](../../tests/babyz/kitchen-feeding.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`toy-offer.test.mjs`](../../tests/babyz/toy-offer.test.mjs) check that the playback asks for the looks of [the table](#the-looks-on-the-pages) where its states do.
 - [`baby-appearance.test.mjs`](../../tests/babyz/baby-appearance.test.mjs) draws authored models with the live module for [a saved appearance](#a-saved-appearance): a line of draw mode 2 drawn right after its first ball and one of mode 3 right after its second, such lines among the lines that follow their ball from the last row, a transparent texture pixel left out of a paint ball and of a line, an iris with a ring of one and of two pixels, one that its ring fills and the modes that give none with the circle's stroke in the markup, and a form's textures read again for another palette. Run it with `node --test tests/babyz/baby-appearance.test.mjs`.
 - [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) gives the authored baby of `test_baby_drawing.py` an appearance text as a save holds one: a texture that recolours and one with transparent pixels, textured base balls and added balls, paint balls on a base ball and on an added ball, lines of every draw mode and irises with a ring. It checks which sections [`baby_appearance.py`](../../tools/babyz/baby_appearance.py) takes in place of the stock ones and which it leaves, the textures, added balls and paint balls that the pages draw from them, the layer frames' moves after the text's own moves and projections, a baby that keeps its prepared frames because the converter refuses its appearance, and a text of which no section reads, which draws the stock baby. It then builds the pose view of that baby and compares each frame that the page draws live with its prepared group pixel for pixel, irises and rings included, unturned and at turn 30. No saved baby file is read. Run it with `python -m unittest tests.babyz.test_saved_appearance`.
 - With `BABYZ_GAME_DIR` set, [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py) builds the Nursery's pose view with the crib and the reach, 1,290 frames, and the Kitchen's with the high chair, the crib, the reach and the changing table, 1,757 frames, from the installation. It compares every group with its prepared frame pixel for pixel, drawn from ball order, with the data the page works out for it. It draws a high chair frame with ball 4, as the page does, so that the frame carries the outlines of its two parts, and also compares the part that the page draws after that ball with the group of the prepared frame. It checks the order carried over two laps of the frames against a sort that keeps balls of equal depth in the previous frame's order, and that the carried order differs from ball order. It also draws the entry's frames at the turns −32, −9, 16 and 32 and compares each with the frame the preparer draws at that turn and its after-tilt, and with the tears at the turns 0, −32 and 32 against the frames prepared at tear level 10. Run it with `python -m unittest tests.babyz.test_installed_live_baby`. [`test_installed_crib.py`](../../tests/babyz/test_installed_crib.py) reads the crib's sitting group from the list.
@@ -441,11 +558,20 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - Which expression the original gives a baby between feedings, and so which mouth and brows it shows then. The source of the expression and the types it gives were read in the decompiled reading aid only, and the pages show the rest mouth and the rest brows.
 - How the lids look in a room of the running original. `DrawEyeball` was run by itself in an emulator and the module gives what it drew, and one saved portrait shows a lowered lid. No picture of a blink, a sleeping or a crying baby was compared ([the eyelids](#the-eyelids)).
 - What sets byte `0x2b` of the shell's settings, which keeps the tired level out of `EyesNormal` (`0x4dbc60–0x4dbc92`). The pages take it as clear.
+- How the falling tears look in the running original. Their frames come from its filmstrip, and when and where they show was read from the code ([the falling tears](#the-falling-tears)).
+- How often the running original's baby glances at something. The rules were read from the code ([the glance](#the-glance)), and no reference session was timed.
+- How a look looks in a room of the running original. The rules were read from the code, and `SetHeadTarget` was run by itself in an emulator. No picture of a baby with a turned head was compared ([the turn of the head](#the-turn-of-the-head)).
 - Which eyes an emotion or a mood gives the baby between the calls that the pages follow ([the lids on the pages](#the-lids-on-the-pages)).
 - The order of balls of equal depth after the first frame of a page is drawn twice, without the rest face and with it ([the layers on the pages](#the-layers-on-the-pages)).
 - What the layers add to the time of a single update in a browser ([the layers on the pages](#the-layers-on-the-pages)). No tracked browser check shows them. On a house page prepared from the reference installation, a seated baby that was offered a full Spoon showed the open mouth and the raised brows in Chromium, its place named the pairs `4906:4664 626:631`, and a chew's pair followed the bite. That was looked at by hand and no check repeats it.
 
 ## Bugs
+
+### Original
+
+| Bug | Summary |
+| --- | --- |
+| [A glance at a toy does not end](bugs/original/a-glance-at-a-toy-does-not-end.md) | A baby that glances at a toy goes on looking at it after the glance is over, because the end takes the toy that it still follows for a new interest. The pages keep this. |
 
 ### Port
 

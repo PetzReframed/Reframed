@@ -180,7 +180,7 @@ class RoomSceneTests(unittest.TestCase):
     def test_the_clothes_closet_scene_names_the_changing_table_only_with_its_frames(self):
         # Area_ClothesCloset::RealInitArea's ledge: its bounds and its sit point (babyz/rooms.md).
         pose = '<section><g id="table-drop-0"></g></section>'
-        self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187"')
+        self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187,60"')
         self.assertEqual(table_attribute("Clothes Closet", '<section><g id="crib-sit-0"></g></section>'), "")
         self.assertEqual(table_attribute("Back Yard", pose), "")
         # A table's group drawn live is one the page makes from the live frames' list.

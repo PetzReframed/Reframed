@@ -147,6 +147,12 @@ class InstalledLocomotionTests(unittest.TestCase):
         # XBallz::MoveFrameRect moves the rectangle by the change in the frame's projected top-left.
         self.assertEqual(self.at(0x485102), [("push", "ebp")])
 
+    def test_a_fresh_baby_is_turned_at_once(self):
+        # InitBabySprite puts the rotation fudger, the one at 0x1d0, at rand2(-32, 32) (VA 0x585c29-0x585c4b).
+        self.assertEqual(self.at(0x585c29, 0x585c2b, 0x585c2d, 0x585c38, 0x585c44, 0x585c4b),
+                         [("push", "0x20"), ("push", "-0x20"), ("call", "0x4f9165"), ("imul", "ecx, ecx, 0xb8"),
+                          ("lea", "ecx, [edx + ecx + 0x1d0]"), ("call", "0x4ae3f7")])
+
     def test_slots_name_the_routines_of_the_locomotion_states(self):
         # CheckForCustomLocomoteConditions, which state 33 calls at a completed pop, the slot state 27 asks before it
         # fusses, and SetTargetLocation and MakeFocusRectBall, which a script's target sprite uses.

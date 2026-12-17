@@ -1060,7 +1060,7 @@ def authored_table_server():
   .scene {{ position: relative; width: 320px; touch-action: none }}
   .scene svg {{ display: block; width: 320px; height: 160px }}
 </style>
-<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80">
+<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80,60">
   <svg viewBox="0 0 320 160" aria-label="Clothes Closet"><rect width="320" height="160" fill="beige"/>
     <rect width="140" height="120" fill="tan"/>
     <defs>{"".join(frames)}<g id="table-actions" data-actions='{json.dumps(actions, separators=(",", ":"))}'></g></defs>
@@ -1213,7 +1213,7 @@ def authored_diaper_server():
   .scene .movable-toy, .scene .diaper-genie {{ pointer-events: none }}
   .movable-toy image {{ pointer-events: all }}
 </style>
-<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80">
+<div class="scene" data-room="Clothes Closet" data-changing-table="0,0,140,120,60,80,60">
   <svg viewBox="0 0 {width} {height}" aria-label="Clothes Closet"><rect width="{width}" height="{height}" fill="beige"/>
     <rect width="140" height="120" fill="tan"/>
     <defs>{"".join(frames)}<g id="table-actions" data-actions='{json.dumps(actions, separators=(",", ":"))}'></g></defs>
@@ -2125,6 +2125,8 @@ def check_walk(browser, url):
         page.mouse.down()
         expect(pose).to_have_attribute("href", "#held-reference-0")
         page.mouse.move(160, 150)
+        # The first draw of the release is the turn the baby lands at, rand2(-10, 10), and word 40, a 10, gives 0.
+        page.evaluate("() => { const words = [40]; Math.random = () => (words.shift() ?? 0) / 32768; }")
         page.mouse.up()
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#landing-1")

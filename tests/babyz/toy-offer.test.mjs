@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, inFrontOfFace, pointAngle} from "../../web/babyz/entry-playback.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
+import {lookList} from "./looks-fixture.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -106,18 +107,20 @@ function floorBaby({words = [], size = "41", reach = true, toyAt = "translate(48
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => draws(words)() / 32768},
   };
-  const events = [];
-  const doc = {getElementById: id => nodes[id] ?? null};
+  const events = [], {hear: hearLook, looks} = lookList();
+  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent: hearLook};
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]));
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    toy, words, timers,
+    toy, words, timers, looks,
     href: () => attributes.get("href").slice(1),
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
+    // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
     land() {
+      words.unshift(40, 0);
       baby.press(500, 300);
       handlers.pointermove(event("pointermove", 500, 590));
       handlers.pointerup(event("pointerup", 500, 590));
@@ -150,9 +153,12 @@ test("a ball offered in front of the face is reached for, and a fresh baby fumbl
   // The goal's frames play out, and Babble plays action 2 again. The ball becomes the offered sprite in update 7, and
   // update 21 tests it.
   assert.deepEqual(baby.updates(20), [["planner-1"], ...sitting(19)]);
+  baby.looks();
   // State 40 pushes action 372 behind the transitions from state 24 to 3 and from 3 to 30, and its entry pops. The pop
   // of its first update, in the same update, is refused.
   assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+  // The baby looks at the ball's draw point.
+  assert.deepEqual(baby.looks()[0], ["follow", [500, 610]]);
   // The reach begins with the first frame in state 30, and action 372 plays again at each completed action.
   assert.deepEqual(baby.updates(7), [["reach-3-30-0"], ["reach-0"], ["reach-1"], ["reach-2"], ["reach-0"], ["reach-1"],
                                      ["reach-2"]]);

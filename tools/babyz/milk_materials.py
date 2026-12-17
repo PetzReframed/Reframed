@@ -10,7 +10,7 @@ from tools.babyz.ball_raster import paint_list, texture_list, texture_turn
 from tools.babyz.base_pose import animation_layout, decode_animation_group, decode_base_pose
 from tools.babyz.pose_preview import moved_pose_balls
 from tools.babyz.pose_tears import (AFTER_TILT_BASE, after_tilt, attached_position, offset_position, rotate_pair,
-                                    rotation_coefficients)
+                                    rotation_coefficients, turned_head)
 
 # GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 PARKED_BALL = 0x5000
@@ -87,9 +87,10 @@ def resting_milk_frame(points: list[dict], balls: list[dict], ball_scale: int, d
 
 
 def resting_paint(paint: list[dict], points: list[dict], widths: list[int], words: list, shown: list[bool],
-                  roll: int, tilt: int, yaw: int = 0) -> list[dict]:
+                  roll: int, tilt: int, yaw: int = 0, heads=None) -> list[dict]:
     """Place each paint ball on its drawn parent circle, listed in the order DrawPaintBallz draws them. `yaw` is the
-    sprite's turn about its upright axis, which the baby has and a resting toy does not."""
+    sprite's turn about its upright axis, which the baby has and a resting toy does not, and `heads` gives the head's
+    turn (tools/babyz/pose_tears.py turned_head) by each parent ball that turns with it."""
     trig, tilt_trig, yaw_trig = rotation_coefficients(roll), rotation_coefficients(tilt), rotation_coefficients(yaw)
     result = []
     for parent in sorted({spec["ball"] for spec in paint}):
@@ -107,9 +108,10 @@ def resting_paint(paint: list[dict], points: list[dict], widths: list[int], word
             diameter, radius = size * spec["diameterPercent"] // 100, size // 2
             ux, uy, uz = spec["direction"]
             scale = radius / math.sqrt(ux * ux + uy * uy + uz * uz)
-            # RotateBallPoint turns the offset by the parent's frame angles, then by the sprite's turn, its roll and
-            # its after-tilt (VA 0x4871c2).
+            # RotateBallPoint turns the offset by the parent's frame angles and its head's turn, then by the sprite's
+            # turn, its roll and its after-tilt (VA 0x4871c2).
             x, y, z = offset_position((0, 0, 0), words[parent], [_round(value * scale) for value in (ux, uy, uz)])
+            x, y, z = turned_head((x, y, z), (heads or {}).get(parent, (0, 0, 0)))
             x, z = rotate_pair(x, z, yaw_trig)
             x, y = rotate_pair(x, y, trig)
             y, z = rotate_pair(y, z, tilt_trig)

@@ -39,6 +39,19 @@ def attached_position(parent: dict, offset: tuple[int, int, int]) -> tuple[int, 
     return offset_position(parent["position"], parent["words"], offset)
 
 
+def turned_head(point, turn: tuple[int, int, int], pivot=(0, 0, 0)) -> tuple[int, int, int]:
+    """A point of the baby's head where the head's turn puts it (XBallz::DoBodypartRotation, VA 0x486dc0): turned about
+    `pivot` by `turn`, the head's yaw, its nod and its tilt to the side in 256ths of a turn, the tilt first, in X and Y,
+    then the nod, in Y and Z, and then the yaw, in X and Z. GetCartesianCoordinates turns each ball of the head about
+    the neck before it scales it and keeps its place as signed shorts."""
+    yaw, nod, side = map(rotation_coefficients, turn)
+    x, y, z = (value - center for value, center in zip(point, pivot))
+    x, y = rotate_pair(x, y, side)
+    y, z = rotate_pair(y, z, nod)
+    x, z = rotate_pair(x, z, yaw)
+    return tuple(c_int16(value + center).value for value, center in zip((x, y, z), pivot))
+
+
 # XBallz::XBallz gives every ball model, the baby's and each 3D toy's, the after-tilt base -7 (VA 0x4839a6).
 AFTER_TILT_BASE = -7
 

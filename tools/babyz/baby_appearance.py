@@ -16,6 +16,11 @@ from tools.babyz.ball_raster import TILE, Texture, load_texture, paint_list, tex
 from tools.babyz.pose_lines import base_lines, base_polygons
 from tools.babyz.pose_tears import AttachedBall, default_attachments, tear_balls
 
+# The body areas the game marks as the head's: the head, the ears, the whiskers, the cheeks, one without a name, the
+# brows and the extra head balls (Babyz.exe VA 0x6cc3f0).
+HEAD_AREAS = {8, 11, 12, 14, 15, 16, 17, 18, 20}
+# The sections that bound the turn of the head and its nod.
+HEAD_LIMITS = ("head rotation limits", "head tilt limits")
 # The key balls the pages read: the head, the default glue ball, the neck, the belly and the after-tilt's facer.
 KEY_BALLS = (0, 1, 2, 9, 12)
 
@@ -33,6 +38,7 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
       taken, and [Move], [Key Balls], [Eyes] and [Polygons], whose balls are base balls.
     - [Default Scales], [Draw Small Balls] and [Draw Linez Before Ballz] with their numbers.
     - [256 Eyelid Color], the palette index of the upper eyelids.
+    - [Head Rotation Limits] and [Head Tilt Limits], how far the head turns and nods.
     - [Texture List] and [Paint Ballz] as baby_textures and baby_paints read them.
 
     The texture, added-ball and paint indices of a section count in the sections taken, as the game counts them in
@@ -79,6 +85,8 @@ def baby_sections(module: PeFile, colors: list[str], saved: bytes | None = None)
              if row and row[0].is_integer()]
     take("eyes", lambda read: eye_specs({}, read, fills, colors))
     take("256 eyelid color", lambda read: eye_specs({}, read, fills, colors))
+    for name in HEAD_LIMITS:
+        take(name, lambda read, name=name: head_limits(read, name))
     take("linez", lambda read: require(all(
         -2 <= line.fill < len(colors) and -1 <= line.left < len(colors) and -1 <= line.right < len(colors)
         for line in base_lines(read, count))))
@@ -115,6 +123,39 @@ def baby_attachments(sections: dict, count: int, colors: list[str], textures: li
         return texture is not None and any(texture.color(value, color) is not None for value in set(texture.pixels))
 
     return default_attachments(sections, count, colors, textured)
+
+
+def head_limits(sections: dict, name: str) -> list[int]:
+    """The least and the most that the section `name` of HEAD_LIMITS gives, in 256ths of a turn."""
+    rows = list(map(numbers, sections.get(name, [])))
+    if (len(rows) != 1 or len(rows[0]) != 2 or not all(value.is_integer() for value in rows[0])
+            or not -128 <= rows[0][0] <= 0 <= rows[0][1] <= 128):
+        raise AssetError(f"Invalid baby [{name}] section")
+    return list(map(int, rows[0]))
+
+
+def baby_head(sections: dict, count: int) -> dict | None:
+    """The head of a baby of `count` base balls, which the game turns apart from its body
+    (babyz/live-drawing.md#the-turn-of-the-head): `neck`, the ball it turns about, which is key ball 2, `balls`, the
+    balls that turn with it, and how far it turns, `yaw`, and nods, `pitch`. None for an appearance without a neck or
+    without the limits, whose head the pages leave as the frames have it.
+
+    XBallz::GetCartesianCoordinates turns the balls whose body area is marked as the head's (VA 0x487475, the marks at
+    0x6cc3f0). Of the base balls the game's table gives those of BABYMASTER's [Head Balls] such an area (VA 0x6cc8c8).
+    An added ball has the area its row names, or its parent's where the row names none, and an omitted one has none
+    (Linez::SetBodyAreaDefaults, VA 0x4b89b2). That routine also takes an added ball out of the head that a line joins
+    to an arm or a leg, which none of the installed babies has."""
+    neck = _key_ball_references({}, sections, count, (2,), "neck")[0]
+    if neck < 0 or not all(name in sections for name in HEAD_LIMITS):
+        return None
+    balls = {int(numbers(row)[0]) for row in sections.get("head balls", [])}
+    omitted = {int(numbers(row)[0]) for row in sections.get("omissions", [])}
+    for index, row in enumerate(sections.get("add ball", []), count):
+        parent, area = (int(numbers(row)[field]) for field in (0, 11))
+        if index not in omitted and (area in HEAD_AREAS or not area and parent in balls):
+            balls.add(index)
+    yaw, pitch = (head_limits(sections, name) for name in HEAD_LIMITS)
+    return {"neck": neck, "balls": sorted(balls), "yaw": yaw, "pitch": pitch}
 
 
 def baby_paints(sections: dict, count: int, colors: list[str]) -> list[dict]:

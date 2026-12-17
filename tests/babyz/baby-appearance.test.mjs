@@ -116,7 +116,8 @@ test("an iris takes a ring from its ball's outline mode and outline color", () =
       balls: [ball(), ball({diameter, fill: 200, outline, outlineColor})], eyes: [{eye: 0, iris: 1}]})).irises[0];
     return drawn;
   };
-  const plain = {eye: 0, iris: 1, eyeX: 0, eyeY: 0, half: 10, x: 2, y: 0, radius: 6, color: PALETTE[200]};
+  const plain = {eye: 0, iris: 1, eyeX: 0, eyeY: 0, half: 10, from: [2, 0], x: 2, y: 0, radius: 6,
+                 color: PALETTE[200]};
   assert.deepEqual(iris(3, 134), {...plain, ring: 2, ringColor: PALETTE[134]});
   assert.deepEqual(iris(2, 134), {...plain, ring: 1, ringColor: PALETTE[134]});
   // A ring as thick as the circle fills it with the outline's color: three pixels on a circle of five.
@@ -127,11 +128,13 @@ test("an iris takes a ring from its ball's outline mode and outline color", () =
   }
   // The page draws the ring as the circle's stroke, inside the iris's half-width.
   const picture = {bounds: [-1, -1, 2, 1], width: 3, height: 2, data: new Uint8ClampedArray(24),
-                   irises: [{eye: 4, iris: 5, eyeX: 0, eyeY: 0, half: 6, x: 1, y: 0, radius: 3, color: "#123456",
-                             ring: 1, ringColor: "#abcdef", clip: Uint8Array.from([1, 1, 0, 0, 0, 0])}]};
+                   irises: [{eye: 4, iris: 5, eyeX: 0, eyeY: 0, half: 6, from: [1, 0], x: 1, y: 0, radius: 3,
+                             color: "#123456", ring: 1, ringColor: "#abcdef",
+                             clip: Uint8Array.from([1, 1, 0, 0, 0, 0])}]};
   assert.equal(pictureMarkup(picture, {dx: 10, dy: 20, clipId: "eyes"}),
                '<clipPath id="eyes-4"><path d="M9 19h2v1h-2z"/></clipPath><g data-eye="4 6" ' +
-               'clip-path="url(#eyes-4)"><circle data-iris="5" data-eye-center="10,20" cx="11" cy="20" r="2.5" ' +
+               'clip-path="url(#eyes-4)"><circle data-iris="5" data-eye-center="10,20" data-iris-from="1,0" ' +
+               'cx="11" cy="20" r="2.5" ' +
                'fill="#123456" stroke="#abcdef" stroke-width="1"/></g>');
 });
 

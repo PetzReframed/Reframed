@@ -535,7 +535,8 @@ class InstalledCribTests(unittest.TestCase):
         page = Page(html)
         scene, = [attrs for tag, attrs in page.tags if tag == "div" and attrs.get("class") == "scene"]
         self.assertEqual(scene["data-crib-ledges"],
-                         ";".join(",".join(map(str, (*rect, *point))) for rect, point in CRIB_LEDGES))
+                         ";".join(",".join(map(str, (*rect, *point, turn)))
+                                  for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS)))
         self.assertEqual(len(page.having("data-crib-front")), 1)
         energy, = page.having("id", "baby-energy")
         self.assertEqual((energy[1]["data-energy"], energy[1]["data-brain3"]), (str(FRESH_BRAIN), str(FRESH_BRAIN)))

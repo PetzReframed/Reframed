@@ -11,14 +11,15 @@ import struct
 from server.petz.assets import (AssetError, PeFile, default_scale_specs, draw_small_balls, eye_specs, move_specs,
                                 numbers, project_ball_specs)
 from server.petz.assets import _key_ball_references
-from tools.babyz.baby_appearance import baby_attachments, baby_paints, baby_sections, baby_textures, shown_texture
+from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
+                                         shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
                                         entry_animation)
 from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_lines import base_lines, base_polygons, room_shapes
 from tools.babyz.pose_tears import (after_tilt, attached_position, offset_position, rotate_pair, rotation_coefficients,
-                                    tear_balls)
+                                    tear_balls, turned_head)
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 
@@ -175,9 +176,9 @@ def holds_frames(pose_view: str, prefix: str) -> bool:
 def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_type: int, variant: int,
                     *, room_pose: bool = False, entry_rotation: int = 0, tear_level: int = 0,
                     look_at_user: bool = False, gaze_target: tuple[int, int] | None = None,
-                    interactive: bool = False, saved_appearance: bytes | None = None, chair: bool = False,
-                    crib: bool = False, reach: bool = False, table: bool = False, live: bool = False,
-                    crawl: bool = False) -> str:
+                    head_turn: tuple[int, int, int] = (0, 0, 0), interactive: bool = False,
+                    saved_appearance: bytes | None = None, chair: bool = False, crib: bool = False,
+                    reach: bool = False, table: bool = False, live: bool = False, crawl: bool = False) -> str:
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     executable = (game_dir / "Babyz.exe").read_bytes()
     # The appearance the baby is drawn from: the stock baby's, or the saved baby's own for each section of
@@ -188,7 +189,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # pose view that draws live holds the crawl only for a baby it draws live
     # (babyz/autonomous-play.md#turning-back-into-the-room).
     drawn_live = (live and room_pose and interactive and not entry_rotation and not tear_level
-                  and not look_at_user and gaze_target is None)
+                  and not look_at_user and gaze_target is None and not any(head_turn))
     if drawn_live and saved_appearance:
         # A saved baby is drawn live when the frames convert its appearance, and keeps the prepared frames when they
         # do not. baby_model imports this module, so it is imported here.
@@ -235,10 +236,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
              for ball, row in enumerate(materials)}
     if room_pose:
         eyes = {}
-        if gaze_target is not None:
-            neck = _key_ball_references({}, sections, len(materials), (2,), "eye target")[0]
-            if neck < 0:
-                raise AssetError("The baby gaze target requires a neck key ball")
+        neck = _key_ball_references({}, sections, len(materials), (2,), "neck")[0]
+        if neck < 0 and gaze_target is not None:
+            raise AssetError("The baby gaze target requires a neck key ball")
+        # The balls that turn with the head by `head_turn`, its yaw, its nod and its tilt to the side
+        # (babyz/live-drawing.md#the-turn-of-the-head).
+        head = baby_head(sections, len(materials)) if any(head_turn) else None
+        heads = dict.fromkeys(head["balls"], head_turn) if head else {}
         # The after-tilt's facer, key ball 12, which BABYMASTER names the "aftertilt facer ball" (XBallz::CalcAfterTilt,
         # VA 0x486fa7).
         facer = _key_ball_references({}, sections, len(materials), (12,), "after-tilt facer")[0]
@@ -406,6 +410,14 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             # The baby's turn and the after-tilt that the turn and this frame's facer give it.
             tilt = after_tilt(entry_rotation, moved[facer]["words"] if facer >= 0 else None)
             turn = trig, rotation_coefficients(tilt)
+
+            def placed(ball: int, position=None) -> tuple[int, int, int]:
+                """A ball's point: its place in the frame, or an added ball's place `position`, turned about the neck
+                with the head and then as the baby is."""
+                position = position or moved[ball]["position"]
+                if ball in heads:
+                    position = turned_head(position, heads[ball], moved[neck]["position"])
+                return entry_point(position, scales["points"], turn)
         for ball_id, ball in enumerate(moved):
             x, y, z = ball["position"]
             row = materials[ball_id]
@@ -421,7 +433,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 bounds.append((x - radius, y - radius, x + radius, y + radius))
             circles.append((z, f'<circle data-ball="{ball_id}" cx="{x}" cy="{y}" r="{radius:g}" fill="{colors[int(row[0])]}"/>'))
             if prepared:
-                sx, sy, sz = entry_point(ball["position"], scales["points"], turn)
+                sx, sy, sz = placed(ball_id)
                 if half > 0:
                     # XBallz::ZOrder draws deeper balls first, keeping ball order for equal depths
                     # (VA 0x48a8d7-0x48a915); room_shapes draws ascending keys.
@@ -430,8 +442,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             for attachment in attachments:
                 if attachment.index in omitted:
                     continue
-                position = attached_position(moved[attachment.parent], attachment.offset)
-                sx, sy, sz = entry_point(position, scales["points"], turn)
+                sx, sy, sz = placed(attachment.index, attached_position(moved[attachment.parent], attachment.offset))
                 if attachment.size_reference >= 0:
                     offset = c_int32(attachment.diameter * scales["balls"]).value >> 8
                     half = c_int16(base_half_widths[attachment.size_reference] + offset).value
@@ -444,11 +455,12 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             if not reference:
                 raise AssetError("Baby reference pose has no visible base balls")
             # A textured ball's texture turns with the ball: by its frame angles, an added ball's by those of the base
-            # ball it is attached to, then by the baby's turn and its after-tilt (XBallz::SetBallTextureInfo,
-            # VA 0x48b33a).
+            # ball it is attached to, then by the head's turn where the ball turns with it, and by the baby's turn and
+            # its after-tilt (XBallz::SetBallTextureInfo, VA 0x48b33a).
             angles = {ball: moved[carriers.get(ball, ball)]["words"] for ball in reference}
             frame_materials = drawn | {
-                ball: replace(drawn[ball], turn=texture_turn(angles[ball], xz=entry_rotation, tilt=tilt))
+                ball: replace(drawn[ball], turn=texture_turn(angles[ball], xz=entry_rotation, tilt=tilt,
+                                                             head=heads.get(ball, (0, 0, 0))))
                 for ball in textured if ball in reference}
             # A drawn ball's paint balls, placed on its circle by the same angles (tools/babyz/milk_materials.py
             # resting_paint). A paint ball's texture takes the angles of a textured ball and none on a plain one
@@ -457,7 +469,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
             centers = {ball: {"restingXYZ": (*item[1:3], 0)} for ball, item in reference.items()}
             frame_paints = {}
             for paint in resting_paint(hosted, centers, {ball: item[3] for ball, item in reference.items()}, angles,
-                                       dict.fromkeys(reference, True), 0, tilt, entry_rotation):
+                                       dict.fromkeys(reference, True), 0, tilt, entry_rotation, heads):
                 spec, host = hosted[paint["paint"]], frame_materials[paint["parent"]]
                 texture = shown_texture(textures, spec["texture"], spec["fill"])
                 frame_paints.setdefault(paint["parent"], []).append((
@@ -473,8 +485,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                     cx, cy = frame_cx, frame_cy
             gaze_offset = (0, 0)
             if gaze_target is not None:
-                neck_point = entry_point(moved[neck]["position"], scales["points"], turn)
-                gaze_offset = gaze_target_offset(gaze_target, neck_point, (cx, cy))
+                gaze_offset = gaze_target_offset(gaze_target, placed(neck), (cx, cy))
             hit_attribute = ""
             if interactive:
                 hits = [[ball, x-cx, y-cy, radius] for ball, (_, x, y, radius, _) in
@@ -482,42 +493,41 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                 hit_attribute = f" data-hit-balls='{json.dumps(hits, separators=(',', ':'))}'"
                 hit_attribute += f' data-hold-center="{frame_cx-cx},{frame_cy-cy}"'
                 if len(moved) > 70:
-                    lx, ly, _ = entry_point(moved[70]["position"], scales["points"], turn)
+                    lx, ly, _ = placed(70)
                     hit_attribute += f' data-landing-ball="{lx-cx},{ly-cy}" data-frame-height="{bottom-top}"'
                 # BabySprite::MapFromUBall(2) maps the pickup center to base ball 81.
                 if len(moved) > 81:
-                    gx, gy, _ = entry_point(moved[81]["position"], scales["points"], turn)
+                    gx, gy, _ = placed(81)
                     hit_attribute += f' data-grab-center="{gx-cx},{gy-cy}"'
                 # The offer measures from universal ball 1, ball 63, and the reach grasps with universal ball 7, ball
                 # 91 (MapFromUBall's table at VA 0x794694, babyz/toys.md#reaching-for-the-toy).
                 if head_point:
-                    hx, hy, _ = entry_point(moved[63]["position"], scales["points"], turn)
+                    hx, hy, _ = placed(63)
                     hit_attribute += f' data-head-ball="{hx-cx},{hy-cy}"'
                 if candidate.get("reachGroups") and len(moved) > 91:
-                    ax, ay, _ = entry_point(moved[91]["position"], scales["points"], turn)
+                    ax, ay, _ = placed(91)
                     hit_attribute += f' data-hand-ball="{ax-cx},{ay-cy}"'
                 if glue >= 0:
-                    gx, gy, _ = entry_point(moved[glue]["position"], scales["points"], turn)
-                    paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                        entry_point(moved[ball]["position"], scales["points"], turn) for ball in PAW_BALLS))
+                    gx, gy, _ = placed(glue)
+                    paws = " ".join(f"{px-cx},{py-cy}" for px, py, _ in map(placed, PAW_BALLS))
                     hit_attribute += f' data-glue-ball="{gx-cx},{gy-cy}" data-paws="{paws}"'
                     if pivot_balls:
                         pivots = " ".join(f"{px-cx},{py-cy}" for px, py, _ in (
-                            entry_point(moved[ball]["position"] if ball < len(moved)
-                                        else attached_position(moved[measure_ball[0]], measure_ball[1]),
-                                        scales["points"], turn) for ball in pivot_balls))
+                            placed(ball, None if ball < len(moved)
+                                   else attached_position(moved[measure_ball[0]], measure_ball[1]))
+                            for ball in pivot_balls))
                         hit_attribute += f' data-pivots="{pivots}"'
                 # Ball 123, which food and drink are measured from in the high chair. The stock one shows no pixel of
                 # its texture, so no frame draws it (tools/babyz/baby_appearance.py baby_attachments).
                 if suckle_ball:
-                    sx, sy, _ = entry_point(attached_position(moved[suckle_ball[0]], suckle_ball[1]), scales["points"],
-                                            turn)
+                    sx, sy, _ = placed(SUCKLE_BALL, attached_position(moved[suckle_ball[0]], suckle_ball[1]))
                     hit_attribute += f' data-suckle-ball="{sx-cx},{sy-cy}"'
                 # The way the eyes look, which the eyelids follow: the rows of the two eyes' average basis that give the
                 # up and the across direction, each component truncated as XBallz::DrawEyeball truncates it
                 # (VA 0x48e3ba, babyz/live-drawing.md#the-eyelids).
                 if eyes:
-                    rows = [[entry_point(offset_position((0, 0, 0), moved[eye]["words"], unit), 256, turn)
+                    rows = [[entry_point(turned_head(offset_position((0, 0, 0), moved[eye]["words"], unit),
+                                                     heads.get(eye, (0, 0, 0))), 256, turn)
                              for eye in eyes] for unit in ((0, 256, 0), (256, 0, 0))]
                     basis = " ".join(",".join(str(int((a + b) / 2)) for a, b in zip(*row)) for row in rows)
                     hit_attribute += f' data-eye-basis="{basis}"'
@@ -553,15 +563,25 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
                       for index, (_, sounds) in enumerate(scripts) for at, slots in sounds) + "</g>")
     if candidate.get("vocalActions"):
         reference_frames.append(f'<g id="baby-voice" data-babble="{",".join(map(str, BABBLE_ACTIONS))}"></g>')
-    # The commands between the frames of the poop's actions, by action and script, each with the index of the frame it
-    # comes before: a sound's slots, or a vocal action with its count or its rand2 range
-    # (babyz/autonomous-play.md#poop-on-the-pages).
+        # falling_tears imports this module through the Nursery's preview, so it is imported here.
+        from tools.babyz.falling_tears import falling_tears
+        reference_frames.append(falling_tears(module, colors))
+    # The commands between the frames of the poop's and the cry's actions, by action and script, each with the index of
+    # the frame it comes before: a sound's slots, a vocal action with its count or its rand2 range, the look forward or
+    # a fudger with its target (babyz/autonomous-play.md#poop-on-the-pages).
+    def event(kind, *rest):
+        if kind == "sound":
+            return f'data-sound="{",".join(map(str, rest[0]))}"'
+        if kind == "look":
+            return 'data-look="scriptForward"'
+        if kind == "aim":
+            return f'data-aim="{",".join(map(str, rest))}"'
+        count = ",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]
+        return f'data-layered-vocal="{rest[0]}" data-count="{count}"'
+
     for name, events in candidate.get("frameEvents", {}).items():
         reference_frames.append(f'<g id="events-{name}">' + "".join(
-            f'<g data-at="{at}" data-sound="{",".join(map(str, rest[0]))}"></g>' if kind == "sound" else
-            f'<g data-at="{at}" data-layered-vocal="{rest[0]}" '
-            f'data-count="{",".join(map(str, rest[1][1:])) if isinstance(rest[1], tuple) else rest[1]}"></g>'
-            for at, kind, *rest in events) + "</g>")
+            f'<g data-at="{at}" {event(*command)}></g>' for at, *command in events) + "</g>")
     if candidate.get("chairScripts"):
         reference_frames.append(f"<g id=\"chair-scripts\" data-scripts='"
                                 f"{json.dumps(candidate['chairScripts'], separators=(',', ':'))}'></g>")

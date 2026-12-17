@@ -6,7 +6,8 @@ from tools.babyz.pose_preview import holds_frames
 # Area_Nursery::RealInitArea appends three tall ledges to the Area's table and couch list at offset 0x790 (Nursery
 # module RVA 0x1a29-0x1c58): the bounds that must hold ball 70 when the hand lets the baby go, and the sit point ball 70
 # glides to. BabyStateHeld tests them in this order (BabySprite::GetTableCouchNearby, Babyz.exe VA 0x592a56). Each ledge
-# also keeps a turn, 2, -7 and 7 units, action 20 and goal 15, BabyGoalInCrib, the same for all three.
+# also keeps the turn the baby sits at, 2, -7 and 7 units, and action 20 and goal 15, BabyGoalInCrib, the same for all
+# three.
 CRIB_LEDGES = (((715, 0, 880, 250), (785, 285)), ((595, 0, 790, 250), (675, 285)), ((785, 0, 980, 250), (900, 285)))
 CRIB_TURNS, CRIB_ACTION, CRIB_GOAL = (2, -7, 7), 20, 15
 # Five updates before the drop's glide ends the crib plays slot rand() % 7 of its sound list,
@@ -18,10 +19,11 @@ FRESH_BRAIN = 50
 
 
 def crib_attribute(pose_view: str) -> str:
-    """The scene's crib places, when the pose view holds the crib's frames."""
+    """The scene's crib places, each with its bounds, sit point and turn, when the pose view holds the crib's frames."""
     if not holds_frames(pose_view, "crib-sit-"):
         return ""
-    places = ";".join(",".join(map(str, (*rect, *point))) for rect, point in CRIB_LEDGES)
+    places = ";".join(",".join(map(str, (*rect, *point, turn)))
+                      for (rect, point), turn in zip(CRIB_LEDGES, CRIB_TURNS))
     return f' data-crib-ledges="{places}"'
 
 

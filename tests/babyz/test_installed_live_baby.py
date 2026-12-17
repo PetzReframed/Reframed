@@ -5,9 +5,9 @@ every room (web/babyz/live-models.mjs), against the prepared frames they replace
 Every group of the two rooms' pose views is compared pixel for pixel with its prepared frame, drawn from ball order as
 the prepared frames are, and the data the page works out for it with the prepared group's. Over two laps of the frames
 the depth order the page carries from frame to frame is compared with a sort that keeps the balls of one depth in the
-order the frame before left them in. The entry's frames drawn turned, and drawn with the tears, are compared with the
-frames the pose view prepares so. What each high chair frame draws after the ball the chair's tray follows is compared
-with the same part of its prepared frame (babyz/kitchen.md#the-prepared-kitchen).
+order the frame before left them in. The entry's frames drawn turned, drawn with the head turned and drawn with the
+tears are compared with the frames the pose view prepares so. What each high chair frame draws after the ball the
+chair's tray follows is compared with the same part of its prepared frame (babyz/kitchen.md#the-prepared-kitchen).
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_live_baby`. Nothing is written to the
 installation.
@@ -15,6 +15,7 @@ installation.
 import os
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
@@ -26,6 +27,7 @@ from tools.babyz.baby_model import TEAR_LEVEL
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import TRAY_BALL, entry_pose_view
+from tools.babyz.pose_tears import rotation_coefficients
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 
@@ -110,6 +112,27 @@ class InstalledLiveBabyTests(unittest.TestCase):
             drawings = live_drawings(form, frames, yaw)
             for index, drawing in enumerate(drawings):
                 with self.subTest(yaw=yaw, group=f"entry-reference-{index}"):
+                    compare_frame(self, drawing, groups[f"entry-reference-{index}"])
+
+    def test_the_frames_with_a_turned_head_match_the_frames_prepared_at_the_same_turns(self):
+        # The head at the limits of its turn and its nod and between them, with a tilt to the side, on an unturned baby
+        # and on one turned as far as the hand turns it, drawn with the tears
+        # (babyz/live-drawing.md#the-turn-of-the-head).
+        game = Path(GAME_DIR)
+        colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+        form = {**converted_entry(game, colors)[0], "ballPoints": {"data-landing-ball": 70, "data-grab-center": 81}}
+        head = form["head"]
+        self.assertEqual((head["neck"], head["yaw"], head["pitch"]), (81, [-35, 35], [-20, 25]))
+        frames = [str(number) for number in range(5691, 5710)]
+        for yaw, turn in ((0, (35, 0, 0)), (0, (-35, -20, 0)), (0, (12, 25, 10)), (64, (-35, 0, 0)),
+                          (-64, (35, 10, -9)), (20, (-20, 0, 0))):
+            # The entry turns the baby up to 32, and the hand up to 64.
+            with patch("tools.babyz.pose_preview.entry_trig", rotation_coefficients):
+                view = entry_pose_view(game, colors, 0, 0, 0, room_pose=True, interactive=True, entry_rotation=yaw,
+                                       head_turn=turn, tear_level=TEAR_LEVEL)
+            groups = frames_of(view)
+            for index, drawing in enumerate(live_drawings(form, frames, yaw, layers="tears", head_turn=turn)):
+                with self.subTest(yaw=yaw, head=turn, group=f"entry-reference-{index}"):
                     compare_frame(self, drawing, groups[f"entry-reference-{index}"])
 
     def test_the_tears_on_every_entry_frame_match_the_frames_prepared_with_them(self):

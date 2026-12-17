@@ -85,6 +85,27 @@ CU = b"""[Ballz Info]
 2, 3
 4, 5
 """
+# What lets the baby's head turn (tools/babyz/baby_appearance.py baby_head): the key balls, of which the third is the
+# neck, here the body, the base balls of the head, and how far it turns and nods.
+HEAD = b"""[Key Balls]
+1
+1
+0
+[Head Balls]
+1
+2
+3
+4
+5
+6
+7
+8
+9
+[Head Rotation Limits]
+-35, 35
+[Head Tilt Limits]
+-20 25
+"""
 
 
 def write_baby(root: Path, frames=(0,)) -> None:
@@ -171,7 +192,8 @@ def prepared_frame(group: ET.Element) -> dict:
             clip = item.get("clip-path").removeprefix("url(#").removesuffix(")")
             ring = int(iris.get("stroke-width", 0))
             irises.append({"eye": eye, "half": half, "iris": int(iris.get("data-iris")),
-                           "eyeCenter": iris.get("data-eye-center"), "x": int(iris.get("cx")),
+                           "eyeCenter": iris.get("data-eye-center"), "from": iris.get("data-iris-from"),
+                           "x": int(iris.get("cx")),
                            "y": int(iris.get("cy")), "radius": float(iris.get("r")) + ring / 2,
                            "color": iris.get("fill"), "ring": (iris.get("stroke"), ring), "clip": set(clips[clip])})
         else:
@@ -196,7 +218,8 @@ def live_frame(live: dict, hits: list) -> dict:
     return {"hits": [[ball, bx - dx, by - dy, half] for ball, bx, by, half in live["balls"]],
             "pixels": {moved(point): color for point, color in live["pixels"].items()},
             "irises": [{"eye": iris["eye"], "half": iris["half"], "iris": iris["iris"],
-                        "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}", "x": iris["x"] - dx,
+                        "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}",
+                        "from": ",".join(map(str, iris["from"])), "x": iris["x"] - dx,
                         "y": iris["y"] - dy, "radius": iris["radius"], "color": iris["color"],
                         "ring": (iris.get("ringColor"), iris.get("ring", 0)),
                         "clip": {moved(point) for point in iris["clip"]}} for iris in live["irises"]]}

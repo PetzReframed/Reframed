@@ -173,6 +173,7 @@ Hosted Chromium checks the same backdrop assertion with an authored two-pixel PN
 | [A new cry keeps the tears of the last one](bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md) | A cry that starts clears the tears' level and not their balls, so tears that were drying stay until the new cry's have welled up and dried. |
 | [A lifted baby stops keeping to the floor](bugs/original/a-lifted-baby-stops-keeping-to-the-floor.md) | Lifting the baby clears the byte that the push to the horizon, the nudge of the toys and the stop at furniture need, and only a room change or a load sets it again. |
 | [An idle baby crawls out of view before it turns back](bugs/original/an-idle-baby-crawls-out-of-view-before-it-turns-back.md) | The rule that turns a crawling baby back into the room acts only once at most 10 pixels of its rectangle are left in the room, and in two cases it lets the baby crawl on first. |
+| [A glance at a toy does not end](bugs/original/a-glance-at-a-toy-does-not-end.md) | A baby that glances at a toy goes on looking at it after the glance is over, because the end takes the toy that it still follows for a new interest. |
 | [A baby that grabbed a toy is never tickled again](bugs/original/a-baby-that-grabbed-a-toy-is-never-tickled-again.md) | The reach's grab, a bite from the hand and the help to stand set a byte that stops the tickle from starting, and only making the baby clears it. The pages keep this. |
 
 ### Port

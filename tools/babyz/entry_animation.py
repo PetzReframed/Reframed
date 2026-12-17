@@ -756,9 +756,10 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
     between them that the page plays, each as (the index of the frame it comes before, "sound", slots) for a soundPlay
     command or (index, "vocal", action, count) for playLayeredVocalAction3, whose count may be ("rand2", low, high). PopScript
     runs a frame's commands in the pop that shows it. With `aims` the script may also hold lookForward0 and
-    setFudgerTarget2 with fixed arguments, which show no frame and which the page leaves out: they aim the head, and in
-    actions 691 and 692 they shut the eyelids (babyz/live-drawing.md#the-lids-on-the-pages). Nothing when the action
-    does not play between the states or the script holds another command."""
+    setFudgerTarget2 with fixed arguments, which show no frame, as (index, "look") and (index, "aim", type, target):
+    they aim the head and the eyes, and in actions 691 and 692 they shut the eyelids
+    (babyz/live-drawing.md#the-lids-on-the-pages). Nothing when the action does not play between the states or the
+    script holds another command."""
     matches = [source for _, source in sources if action_id in source.actions]
     if len(matches) != 1:
         return None
@@ -783,9 +784,10 @@ def frame_events(action_id, sources, start_state, end_state, variant=0, aims=Fal
                     return None
                 count = ("rand2", *count.arguments)
             events.append((len(frames), "vocal", op.arguments[0], count))
-        elif aims and (op.command == "lookForward0" or op.command == "setFudgerTarget2"
-                       and all(type(item) is int for item in op.arguments)):
-            continue
+        elif aims and op.command == "lookForward0":
+            events.append((len(frames), "look"))
+        elif aims and op.command == "setFudgerTarget2" and all(type(item) is int for item in op.arguments):
+            events.append((len(frames), "aim", *op.arguments))
         elif op.command in ("frame", "sequence2"):
             for frame in motion_frames(replace(script, instructions=(op,))):
                 frames.append((frame, mask, False, ()))

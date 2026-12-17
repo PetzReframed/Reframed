@@ -4,6 +4,7 @@ import { asksForLayer, bindBabyPicking, createBabyState, createFace, faceLayers,
          stepFace } from "../../web/babyz/entry-playback.mjs";
 import { bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, turnShift,
          unpackLayer } from "../../web/babyz/live-models.mjs";
+import { unmindful } from "./looks-fixture.mjs";
 
 // The baby's layers on the pages (babyz/live-drawing.md#the-layers): the tokens of the mouth and the brows, the
 // layers the baby's place names for the module that draws the live frames, and that module's part: the moves a layer
@@ -178,7 +179,7 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
                dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
   // The expressions the page asked of the eyelids since the last look.
   baby.asks = () => asked.splice(0);
-  baby.state = createBabyState(doc, () => 0, () => null);
+  baby.state = unmindful(createBabyState(doc, () => 0, () => null));
   if (voice) baby.state.voice.wait = 1000;
   bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding, baby.state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,

@@ -8,10 +8,11 @@ Run with `python -m unittest tests.babyz.test_saved_appearance`."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections
-from tests.babyz.test_baby_drawing import BALLS, COLORS, CU, MASTER, prepared_frame, primitives, write_baby
+from tests.babyz.test_baby_drawing import BALLS, COLORS, CU, HEAD, MASTER, prepared_frame, primitives, write_baby
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_face_layers import moves, write_layer_frames
 from tests.babyz.test_live_models import compare_frame, frames_of, live_drawings, live_form, live_frame_numbers
@@ -149,11 +150,13 @@ class SavedSectionTests(unittest.TestCase):
         own = lnz_sections(SAVED)
         self.assertEqual(baby_sections(self.module, COLORS, SAVED), {**self.stock, **own})
         self.assertNotEqual(own["ballz info"], self.stock["ballz info"])
-        # [Key Balls] and the eyelids' color are taken with them. The sections the pages do not draw from stay out: the
-        # fatness changes and the portrait's pose.
-        more = SAVED + b"[Key Balls]\n0\n1\n1\n[256 Eyelid Color]\n48\n[Thin/Fat]\n0, 5, 5\n[Head Shot]\n1123, -43\n"
+        # [Key Balls], the eyelids' color and how far the head turns and nods are taken with them. The sections the
+        # pages do not draw from stay out: the fatness changes and the portrait's pose.
+        more = (SAVED + b"[Key Balls]\n0\n1\n1\n[256 Eyelid Color]\n48\n[Head Rotation Limits]\n-30 35\n"
+                b"[Head Tilt Limits]\n-20, 5\n[Thin/Fat]\n0, 5, 5\n[Head Shot]\n1123, -43\n")
         self.assertEqual(baby_sections(self.module, COLORS, more),
-                         {**self.stock, **own, "key balls": ["0", "1", "1"], "256 eyelid color": ["48"]})
+                         {**self.stock, **own, "key balls": ["0", "1", "1"], "256 eyelid color": ["48"],
+                          "head rotation limits": ["-30 35"], "head tilt limits": ["-20, 5"]})
 
     def test_a_saved_section_that_does_not_read_keeps_the_stock_one(self):
         count = len(BALLS)
@@ -181,7 +184,9 @@ class SavedSectionTests(unittest.TestCase):
             # An iris, a key ball and a head that are no ball of the baby, and a face color and an eyelid color outside
             # the palette.
             b"[Eyes]\n2, 3\n4, 13\n", b"[Key Balls]\n0\n13\n", b"[Key Balls]\n13\n",
-            b"[Polygons]\n6, 7, 8, 9, 300, -1, -1, 0, -1\n", b"[256 Eyelid Color]\n256\n")
+            b"[Polygons]\n6, 7, 8, 9, 300, -1, -1, 0, -1\n", b"[256 Eyelid Color]\n256\n",
+            # A turn of the head with one limit, with both on one side and beyond half a turn.
+            b"[Head Rotation Limits]\n35\n", b"[Head Rotation Limits]\n5, 35\n", b"[Head Tilt Limits]\n-20, 130\n")
         for text in unread:
             with self.subTest(text=text):
                 self.assertEqual(baby_sections(self.module, COLORS, text), self.stock)
@@ -392,6 +397,26 @@ class SavedBabyDrawingTests(unittest.TestCase):
                 with self.subTest(yaw=yaw, group=name):
                     compare_frame(self, drawing, frames_of(view)[name])
         self.assertNotEqual(ET.tostring(frames_of(turned)["entry-reference-0"]), ET.tostring(group))
+
+    def test_a_saved_babys_head_turns_within_its_own_limits_with_its_textures_and_paint_balls(self):
+        with TemporaryDirectory() as folder, patch("tests.babyz.test_baby_drawing.MASTER", MASTER + HEAD):
+            root = Path(folder)
+            write_saved_baby(root)
+            options = {"room_pose": True, "interactive": True,
+                       "saved_appearance": SAVED + b"[Head Rotation Limits]\n-30 25\n"}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+            turns = [(0, (25, 0, 0)), (0, (-30, 20, 6)), (-20, (18, -20, 0))]
+            views = [entry_pose_view(root, COLORS, 0, 0, 0, entry_rotation=yaw, head_turn=head, **options)
+                     for yaw, head in turns]
+        form = live_form(self, prepared, live)
+        # The tuft on the head turns with it, and so does the spotted ball on the hand, whose row names the head.
+        self.assertEqual(form["head"], {"neck": 0, "balls": [*range(1, 10), 13, 14, 15, 16], "yaw": [-30, 25],
+                                        "pitch": [-20, 25]})
+        for (yaw, head), view in zip(turns, views, strict=True):
+            with self.subTest(yaw=yaw, head=head):
+                compare_frame(self, live_drawings(form, ["0"], yaw, head_turn=head)[0],
+                              frames_of(view)["entry-reference-0"])
 
 
 if __name__ == "__main__":

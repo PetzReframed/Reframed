@@ -13,8 +13,9 @@
 import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrder, updateNativeDepthOrderGroups}
   from "../shared/renderer.js";
 import {rotateRawOffset, rotationBasis} from "../shared/texture-orientation.js";
-import {afterTilt, drawBallModel, drawEye, projectBallModel} from "./ball-model-drawing.mjs";
+import {afterTilt, drawBallModel, drawEye, headTurns, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
+import {createLook} from "./look.mjs";
 
 const SVG = "http://www.w3.org/2000/svg";
 // The name among a place's layers that shows the baby's tears with its frame (web/babyz/entry-playback.mjs showLayers).
@@ -124,7 +125,8 @@ function colorPaths({width, height, data}, left, top, shown) {
 
 // A picture of drawBallModel as SVG, moved by (dx, dy): a path of runs for each color, then each iris as a circle in a
 // group clipped to the pixels of its eye it shows on, its clip named `${clipId}-${eye}`. The group names the eye's ball
-// and its half-width, and takes the eyelids (bindLiveModels). With lookAtUser each iris lies on its eye's center, where
+// and its half-width, and takes the eyelids (bindLiveModels), and the circle where the frame puts the iris from the
+// eye's center, which the gaze moves on. With lookAtUser each iris lies on its eye's center, where
 // the prepared pictures' gaze control puts it. With overId, a picture that carries `over` ends with a group of that id:
 // the colors and irises of what the picture draws after its ball, which follow those of the rest. Drawn whole, the
 // markup gives the same picture, and a page draws the group again over what the original draws after that ball, the
@@ -144,7 +146,8 @@ export function pictureMarkup(picture, {dx = 0, dy = 0, clipId = "live-eye", loo
       const ring = iris.ring ? ` stroke="${iris.ringColor}" stroke-width="${iris.ring}"` : "";
       markup += `<clipPath id="${id}"><path d="${runPath(clip)}"/></clipPath><g data-eye="${iris.eye} ${iris.half}" ` +
         `clip-path="url(#${id})"><circle data-iris="${iris.iris}" ` +
-        `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" cx="${x + dx}" cy="${y + dy}" ` +
+        `data-eye-center="${iris.eyeX + dx},${iris.eyeY + dy}" data-iris-from="${iris.from}" ` +
+        `cx="${x + dx}" cy="${y + dy}" ` +
         `r="${iris.radius - (iris.ring ?? 0) / 2}" fill="${iris.color}"${ring}/></g>`;
     }
     return markup;
@@ -211,8 +214,9 @@ function layeredRecords(form, records, layers) {
 // unpacked the first time it is asked for and kept. GetCartesianCoordinates gives an added ball the record of its base
 // ball, as the layers leave it, and adds the ball's own offset turned by that record's angles
 // (VA 0x487a51-0x487b07): `form.attached` names both. It parks the balls of a group at level 0 (VA 0x487a00-0x487a1f),
-// the tears' while they are not up, and a ball without a place here is parked too.
-function babyFrameModel(form, number, yaw, layers = "") {
+// the tears' while they are not up, and a ball without a place here is parked too. `headTurn` turns the head of a form
+// that names one, as [yaw, pitch, roll] (headTurns in web/babyz/ball-model-drawing.mjs).
+function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   const entry = form.frames[number], names = layers.split(" "), tears = names.includes(TEARS) ? form.tears : [];
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
@@ -227,14 +231,16 @@ function babyFrameModel(form, number, yaw, layers = "") {
     const [parent, ...offset] = place, record = records[parent], turned = rotateRawOffset(offset, record.slice(3));
     return record.map((value, axis) => axis < 3 ? short(value + turned[axis]) : value);
   });
-  return {...form, frame, balls, yaw};
+  return {...form, frame, balls, yaw, headTurn};
 }
 
 // One frame of the baby's form (tools/babyz/baby_model.py live_frames) drawn on the depth order the frame drawn before
 // it left, or on a fresh baby's, turned by `yaw`. With `overBall` the picture carries what it draws after that ball
-// (drawBallModel). With `layers` the frame is drawn with those layers added (babyFrameModel).
-export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall = null, layers = "") {
-  return drawBallModel(babyFrameModel(form, number, yaw, layers), depthOrder ?? babyDepthOrder(form), overBall);
+// (drawBallModel). With `layers` the frame is drawn with those layers added, and with `headTurn` with its head turned
+// (babyFrameModel).
+export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall = null, layers = "", headTurn = null) {
+  const model = babyFrameModel(form, number, yaw, layers, headTurn);
+  return drawBallModel(model, depthOrder ?? babyDepthOrder(form), overBall);
 }
 
 // The data of a frame's group that depends on where its balls lie, relative to the form's origin, as
@@ -242,11 +248,12 @@ export function drawBabyFrame(form, number, depthOrder = null, yaw = 0, overBall
 // order as [ball, x, y, half-width], the center of their frame rectangle, which is their squares widened by five
 // pixels, and the point of each ball `ballPoints` names by its attribute, or the points of a list of balls separated by
 // spaces, as the paws' (babyz/autonomous-play.md#the-crawl). The landing ball's attribute comes with the rectangle's
-// height. With `layers` the balls lie where those layers leave them (babyFrameModel), as the original measures them. A
-// form of a baby with two eyes gives the way they look, which the eyelids follow: the rows of their average basis that
-// give the up and the across direction, each component truncated as DrawEyeball truncates it (Babyz.exe VA 0x48e3ba).
-export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "") {
-  const model = babyFrameModel(form, number, yaw, layers), [cx, cy] = form.origin;
+// height. With `layers` and `headTurn` the balls lie where those leave them (babyFrameModel), as the original measures
+// them. A form of a baby with two eyes gives the way they look, which the eyelids follow: the rows of their average
+// basis that give the up and the across direction, each component truncated as DrawEyeball truncates it (Babyz.exe VA
+// 0x48e3ba).
+export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, layers = "", headTurn = null) {
+  const model = babyFrameModel(form, number, yaw, layers, headTurn), [cx, cy] = form.origin;
   const {actor, points, halves} = projectBallModel(model);
   const order = stepNativeDepthOrder(createNativeDepthOrder(model.balls.length),
                                      {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1],
@@ -268,7 +275,7 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
     if (name === "data-landing-ball") attributes["data-frame-height"] = String(bottom - top);
   }
   if (model.eyes?.length === 2) {
-    const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), null, actor));
+    const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), headTurns(model)(eye), actor));
     const average = row => bases[0][row].map((value, axis) => Math.trunc((value + bases[1][row][axis]) / 2) || 0);
     attributes["data-eye-basis"] = `${average(1)} ${average(0)}`;
   }
@@ -280,13 +287,14 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
 // frame's projected top-left, and works the frame before out again at the new frame's turn and after-tilt
 // (VA 0x485102), so the rectangle keeps the top-left the frame before had at its own turn and tilt. A page that draws
 // every frame about the model origin moves that origin by the difference of the frame before's top-left at the two.
-// The frame before is worked out both times with the layers it was shown with, `layers`: its ball state takes the new
-// one's turn and tilt and keeps its own layered slots (VA 0x485192-0x4851c2). So new layers alone move nothing.
-export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "") {
+// The frame before is worked out both times with the layers and the head's turn it was shown with, `layers` and
+// `headTurn`: its ball state takes the new one's turn and tilt and keeps the rest (VA 0x485192-0x4851c2). So new layers
+// and a new turn of the head alone move nothing.
+export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "", headTurn = null) {
   if (fromYaw === toYaw && next === number) return [0, 0];
-  const before = projectBallModel(babyFrameModel(form, number, fromYaw, layers)).bounds;
+  const before = projectBallModel(babyFrameModel(form, number, fromYaw, layers, headTurn)).bounds;
   const tilt = afterTilt(babyFrameModel(form, next, toYaw));
-  const after = projectBallModel({...babyFrameModel(form, number, toYaw, layers), tilt}).bounds;
+  const after = projectBallModel({...babyFrameModel(form, number, toYaw, layers, headTurn), tilt}).bounds;
   return [before[0] - after[0], before[1] - after[1]];
 }
 
@@ -338,7 +346,10 @@ function publishLayers(doc, form) {
 // Where the pose view names the colors of the eyelids, #baby-eyes (tools/babyz/pose_preview.py entry_pose_view), the
 // module steps the baby's eyes every 30 milliseconds and draws the lids in the eyes' groups of the frame shown, live or
 // prepared, over the iris, which the upper lid pushes (babyz/live-drawing.md#the-eyelids). The playback asks for an
-// expression, or a script aims a lid, with babyz-baby-eyes. The eyes are the one baby's, whatever room it is in.
+// expression, or a script aims a lid, with babyz-baby-eyes. It asks for a look with babyz-baby-look, whose detail names
+// a look of web/babyz/look.mjs as `kind` with what that look takes. The head and the irises move toward their aims with
+// each frame the playback shows, before the frame is drawn, and the event of the frame answers the head's turn as
+// `head` (babyz/live-drawing.md#the-turn-of-the-head). The eyes are the one baby's, whatever room it is in.
 export function bindLiveModels(doc, clock = globalThis) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -355,8 +366,9 @@ export function bindLiveModels(doc, clock = globalThis) {
     publishLayers(doc, form);
   }
   const eyes = lidColors && createEyes(() => Math.floor(clock.Math.random() * 32768));
+  const look = createLook(form?.head);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
-  // The turn and the layers each group's data from the balls was last worked out with, and the baby's depth order.
+  // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
   const written = new WeakMap();
   let depthOrder = null;
   const layersOf = place => place.getAttribute("data-layers") ?? "";
@@ -366,28 +378,31 @@ export function bindLiveModels(doc, clock = globalThis) {
   const markup = ({id, picture}) => pictureMarkup(picture, {dx: -x, dy: -y, clipId: `live-eye-${id}`,
                                                             lookAtUser: Boolean(gaze?.checked),
                                                             overId: `${id}-over-tray`});
-  function write(group, turn, layers) {
-    // The data of a live group from its frame's balls at a turn, with the layers its place names.
-    const key = `${turn} ${layers}`;
+  function write(group, turn, layers, head) {
+    // The data of a live group from its frame's balls at a turn of the baby and of its head, with the layers its place
+    // names.
+    const key = `${turn} ${head} ${layers}`;
     if (written.get(group) === key) return;
-    const attributes = liveFrameAttributes(form, group.dataset.liveFrame, form.ballPoints, turn, layers);
+    const attributes = liveFrameAttributes(form, group.dataset.liveFrame, form.ballPoints, turn, layers, head);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
   // Draws the irises and the lids of a frame, live or prepared, in the groups of its eyes, on the pixels the groups are
   // clipped to. The markup's circle and clip path stay for a page that draws no lids. They are taken away here: the
   // original draws an iris from pixels as any ball, and a browser ignores a clip path inside a closed element, as the
-  // house page's pose view is. `drawn` holds what each eye was last drawn from.
+  // house page's pose view is. The gaze moves an iris from where the frame puts it, and the eye keeps it near its
+  // center (keptIris). `drawn` holds what each eye was last drawn from.
   const drawn = new WeakMap();
-  function drawEyes({group, turn}) {
+  function drawEyes({group, turn, head}) {
     const basis = eyes && group?.dataset.eyeBasis;
     if (!basis) return;
     const [up, across] = basis.split(" ").map(row => row.split(",").map(Number));
     for (const eye of group.querySelectorAll("[data-eye]")) {
       const [ball, half] = eye.dataset.eye.split(" ").map(Number), circle = eye.firstElementChild;
       const [x, y] = circle.dataset.eyeCenter.split(",").map(Number);
-      const from = [circle.getAttribute("cx") - x, circle.getAttribute("cy") - y];
-      const key = [...Object.values(eyes.lids), turn, ...from].join(" ");
+      const aim = gaze?.checked ? [0, 0] : look.iris(circle.dataset.irisFrom.split(",").map(Number));
+      const at = keptIris(aim, half), facing = turn + (head?.[0] ?? 0);
+      const key = [...Object.values(eyes.lids), facing, ...at].join(" ");
       if (!drawn.has(eye)) {
         circle.setAttribute("display", "none");
         eye.removeAttribute("clip-path");
@@ -397,7 +412,7 @@ export function bindLiveModels(doc, clock = globalThis) {
       const last = drawn.get(eye);
       if (last.key === key) continue;
       last.key = key;
-      const {iris, lids} = drawnEyes({half, left: ball === Number(lidColors.left), up, across, turn, iris: from},
+      const {iris, lids} = drawnEyes({half, left: ball === Number(lidColors.left), up, across, turn: facing, iris: at},
                                      eyes.lids);
       const ring = Number(circle.getAttribute("stroke-width"));
       const picture = drawEye(half, {x: iris[0], y: iris[1], radius: Number(circle.getAttribute("r")) + ring / 2,
@@ -409,15 +424,18 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   function show(place) {
     const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
-    const layers = layersOf(place), last = shown.get(place);
-    if (last?.id === id && last.turn === turn && last.layers === layers) return last;
-    const group = doc.getElementById(id), number = group?.dataset.liveFrame;
-    // A prepared frame exists at turn 0 only, as it was prepared: no layer is added to it.
-    const frame = {id, group, picture: null, turn: 0, layers};
+    const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
+    // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
+    const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
+    if (last?.id === id && last.turn === turn && last.layers === layers && String(last.head) === String(head)) {
+      return last;
+    }
+    const frame = {id, group, picture: null, turn: 0, layers, head};
     if (number !== undefined) {
-      write(group, turn, layers);
+      write(group, turn, layers, head);
       const trayBall = group.dataset.trayBall === undefined ? null : Number(group.dataset.trayBall);
-      Object.assign(frame, {number, turn, picture: drawBabyFrame(form, number, depthOrder, turn, trayBall, layers)});
+      Object.assign(frame, {number, turn,
+                            picture: drawBabyFrame(form, number, depthOrder, turn, trayBall, layers, head)});
       depthOrder = frame.picture.depthOrder;
       group.innerHTML = markup(frame);
     }
@@ -430,21 +448,32 @@ export function bindLiveModels(doc, clock = globalThis) {
     }
     return frame;
   }
+  // What a look at a point starts from: where the neck lies in the scene in the frame the place shows, the ball the
+  // hand picks the baby up by, and the baby's turn in that frame.
+  function sight(place) {
+    const frame = shown.get(place), grab = frame?.group?.dataset.grabCenter?.split(",").map(Number);
+    const at = /^translate\((\S+) (\S+)\)$/.exec(place.getAttribute("transform"))?.slice(1).map(Number);
+    return {neck: grab && at ? [at[0] + grab[0], at[1] + grab[1]] : null, turn: frame?.turn ?? 0};
+  }
+  doc.addEventListener("babyz-baby-look", ({detail}) => look[detail.kind](detail, sight(detail.place)));
   doc.addEventListener("babyz-baby-frame", event => {
     // XBallz::MoveFrameRect works the frame before out again at the new frame's turn (VA 0x485102), with the layers
-    // it was shown with, so a new turn moves the model origin by turnShift. The frame before a prepared frame lies at
-    // turn 0.
+    // and the turn of the head it was shown with, so a new turn moves the model origin by turnShift. The frame before
+    // a prepared frame lies at turn 0.
     const {place, read} = event.detail;
     if (read !== undefined) {
       const group = doc.getElementById(read);
       if (group?.dataset.liveFrame !== undefined) {
-        write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place));
+        write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head());
       }
       return;
     }
+    look.step(sight(place));
     const last = shown.get(place), now = show(place);
+    if (now.head) event.detail.head = now.head;
     if (last?.number !== undefined && last.turn !== now.turn) {
-      event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number, last.layers);
+      event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
+                                     last.head);
     }
   });
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.

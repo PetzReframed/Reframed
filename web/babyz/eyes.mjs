@@ -76,7 +76,7 @@ export function drawnEyes({half, left, up, across, turn, iris}, lids) {
   const lowerEdge = edge > 0 ? Math.max(110, 128 - halfEdge) : Math.min(-110, -128 - halfEdge);
   const runs = (rows, angle) => eyelidHeightRows(2 * half, rows, angle).flatMap(
     ({start, end}, row) => end > start ? [[start - half, row - half, end - start]] : []);
-  // The baby's turn decides the side lid: its head does not turn by itself on the pages.
+  // The turn of the baby and of its head together decides the side lid.
   const away = normalizePetzAngle(turn), aside = Math.abs(away);
   const side = (left ? away > 40 : away < -40) && aside < 120
     ? Math.trunc((aside - 40) / 3) + (away > 50 ? Math.trunc((away - 50) * 4 / 7) : 0) : 0;

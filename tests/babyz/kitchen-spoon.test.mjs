@@ -7,6 +7,7 @@ import { bindKitchenCloset, inside as closetInside, TAKEN_UPDATES } from "../../
 import { bindKitchenFridge, foodLevel } from "../../web/babyz/kitchen-fridge.mjs";
 import { bindMilkBottle } from "../../web/babyz/milk-bottle.mjs";
 import { DIP_UPDATES, bindSpoon, dipResult, holdTranslation, inside } from "../../web/babyz/spoon.mjs";
+import { lookList } from "./looks-fixture.mjs";
 
 test("the rules of the spoon: its dip, the food levels, the offered spoon and the full chance", () => {
   assert.equal(dipResult(false, 9, 10), "portion");
@@ -940,7 +941,9 @@ function seatedBaby({words = [], fullness, speech = false, shared = false, scrip
     if (type === "spoon-bite") spoon.dataset.food = "";
     if (type === "treat-eaten") delete scene.dataset.heldToy;
   };
-  const doc = {getElementById: id => nodes[id], addEventListener() {}};
+  const {hear: hearLook, looks} = lookList();
+  Object.assign(baby, {looks});
+  const doc = {getElementById: id => nodes[id], addEventListener() {}, dispatchEvent: hearLook};
   if (bowls) {
     nodes["spoon-live"] = {};
     doc.querySelectorAll = selector => selector === "[data-capacity]" ? bowls : [];
@@ -1575,8 +1578,8 @@ test("the spoon's bite sounds play while a feeding voice still occupies layer ze
 
 test("a cracker held at the seated baby's mouth is bitten from the hand, leaves it and is swallowed as one meal", () => {
   // The draws of the spoonful's test: state 25's, the chew count, the eyes, the repeats of action 433 and four chews,
-  // one at the completed action with the look's word before it.
-  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  // one at the completed action behind the look's word and the two of a baby that the hand feeds.
+  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0]});
   baby.feed([150, 85]);
   // The 7th update offers the cracker, edible 100, and state 25 ends after its third update.
   assert.equal(baby.tick(), "chair-sit-1");
@@ -1595,7 +1598,7 @@ test("a cracker held at the seated baby's mouth is bitten from the hand, leaves 
   assert.deepEqual(baby.of("meal"), [{flavor: -1}]);
   assert.deepEqual(baby.words, []);
   // With no spoon nothing is restored, and the empty hand offers nothing more.
-  baby.words.push(...Array(8).fill(0));
+  baby.words.push(...Array(16).fill(0));
   for (let update = 0; update < 8; update++) baby.tick();
   assert.deepEqual([baby.of("spoon-restore"), baby.of("spoon-bite"), baby.of("treat-eaten").length], [[], [], 1]);
 });

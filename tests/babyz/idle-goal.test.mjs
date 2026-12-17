@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {aimFudger, bindBabyPicking, createBabyState, normalizeTurn, resolveRand, runMetascript, searchGoals,
   setJustOccurred, urgencyOfOccurring} from "../../web/babyz/entry-playback.mjs";
+import {lookList} from "./looks-fixture.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -198,7 +199,7 @@ test("the poop is drawn at 500 where it is due and the baby is inside the room a
   assert.equal(searchGoals([200, 200, 300, 300], shell, false, false).length, 3);
 });
 
-test("the looks draw their arguments and the random point, which the page does not aim at", () => {
+test("the looks draw their arguments and the random point also on a page that does not aim the baby's head", () => {
   // Action 11's third script: two draws for the point, one for each fudger's rand2.
   const words = [0, 0, 0, 0];
   assert.equal(runMetascript(program(SCRIPTS[11][2]), SCRIPTS, {}, draws(words)), null);
@@ -206,24 +207,41 @@ test("the looks draw their arguments and the random point, which the page does n
   assert.equal(runMetascript(program(SCRIPTS[12][0]), SCRIPTS, {}, draws([])), null);
 });
 
+// A script's looks and aims as the page hears them, in a room of 1024 by 768.
+function looking(ops, words = []) {
+  const asked = [];
+  const eyes = {ask: expression => asked.push(expression), aim: (...aim) => asked.push(aim),
+                look: (...look) => asked.push(look), room: () => [0, 0, 1024, 768]};
+  assert.equal(runMetascript(program(ops), CRY_SCRIPTS, {}, draws(words), undefined, eyes), null);
+  assert.deepEqual(words, []);
+  return asked;
+}
+
+test("a script turns the baby's head to the player, forward and to a point, and aims it with fudgers 3 to 5", () => {
+  assert.deepEqual(looking([["lookAtUser0"], ["lookForward0"]]), [["scriptUser"], ["scriptForward"]]);
+  // The point: x from word 400 (100) and y from word 120 (30) into the room.
+  assert.deepEqual(looking([["lookAtRandomPt0"], ["lookAtRandomPtEyes0"]], [400, 120, 400, 120]),
+                   [["scriptPoint", {at: [100, 30]}], ["scriptEyes", {at: [100, 30]}]]);
+  // The head's turn, nod and tilt, each range drawn once.
+  assert.deepEqual(looking([["setFudgerTarget2", 3, ["rand2", -35, 35]], ["setFudgerTarget2", 4, -15],
+                            ["setFudgerTarget2", 5, ["rand2", -25, 25]]], [0, 200]),
+                   [["aim", {fudger: 3, target: -35}], ["aim", {fudger: 4, target: -15}],
+                    ["aim", {fudger: 5, target: 25}]]);
+  // With an ear cocked the head turns 10 to 20 and tilts 5 to 10, each to one side, and nods by 0 to 15.
+  assert.deepEqual(looking([["lookAtUserEarCock0"]], [0, 4, 8, 0, 4]),
+                   [["earCock", {aims: [11, 2, 6]}], "wide"]);
+});
+
 test("a script asks for the baby's eyes with cue 23 and a cocked ear, and aims the lids with fudgers 15 to 18", () => {
-  const run = (ops, words = []) => {
-    const asked = [];
-    const eyes = {ask: expression => asked.push(expression), aim: (...aim) => asked.push(aim)};
-    assert.equal(runMetascript(program(ops), CRY_SCRIPTS, {}, draws(words), undefined, eyes), null);
-    assert.deepEqual(words, []);
-    return asked;
-  };
   // Metascript 50 sets the closure and the slant of both lids.
-  assert.deepEqual(run(CRY_SCRIPTS[50][0]), [[16, 44], [15, 44], [18, 46], [17, 46]]);
-  // A range draws its target, 40 for word 4, and another fudger draws its own without moving a lid.
-  assert.deepEqual(run([["setFudgerTarget2", 15, ["rand2", 39, 44]], ["setFudgerTarget2", 3, ["rand2", 1, 5]],
-                        ["setFudgerTarget2", 14, 10], ["setFudgerTarget2", 19, 10]], [4, 0]), [[15, 40]]);
-  // Cue 23 asks for normal eyes, and no other cue does. The look with an ear cocked draws its five words and opens
-  // the eyes wide.
-  assert.deepEqual(run([["cueCode1", 24], ["cueCode1", 23]]), ["normal"]);
-  assert.deepEqual(run([["lookAtUser0"], ["lookAtUserEarCock0"]], [0, 0, 0, 0, 0]), ["wide"]);
-  // A page that draws no lids gives the script no eyes.
+  assert.deepEqual(looking(CRY_SCRIPTS[50][0]), [[16, 44], [15, 44], [18, 46], [17, 46]]);
+  // A range draws its target, 40 for word 4, and the fudgers on either side of the lids' move none.
+  assert.deepEqual(looking([["setFudgerTarget2", 15, ["rand2", 39, 44]], ["setFudgerTarget2", 14, ["rand2", 1, 5]],
+                            ["setFudgerTarget2", 19, 10]], [4, 0]), [[15, 40]]);
+  // Cue 23 asks for normal eyes, and no other cue does. The look with an ear cocked opens the eyes wide.
+  assert.deepEqual(looking([["cueCode1", 24], ["cueCode1", 23]]), ["normal"]);
+  assert.deepEqual(looking([["lookAtUserEarCock0"]], [0, 0, 0, 0, 0]).at(-1), "wide");
+  // A page that draws no live baby gives the script no eyes.
   assert.equal(runMetascript(program([["cueCode1", 23], ...CRY_SCRIPTS[50][0]]), CRY_SCRIPTS, {}, draws([])), null);
 });
 
@@ -310,10 +328,10 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // script of action 432 marked, every frame carries the glue ball, at the model origin where nothing else places it, and
 // the walk's frames the paws, at the model origin too. With `play` it also holds the pick-up and the swat, drawn live,
 // the first frame of each of their actions marked. With `hold` it also holds the play with a held toy and its drop,
-// drawn live.
+// drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame shown.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
-                   spins = false, walk = false, play = false, hold = false} = {}) {
+                   spins = false, walk = false, play = false, hold = false, falling = null} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -327,6 +345,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   };
   const attributes = new Map([["href", "#entry-reference-0"], ["transform", "translate(500 300)"]]);
   const shown = [];
+  // What the overlay draws from the back to the front: the baby's place and the tears beside it.
+  const layer = [];
+  const beside = (use, after) => {
+    const others = layer.length ? layer.filter(item => item !== use) : [room];
+    return others.toSpliced(others.indexOf(room) + after, 0, use);
+  };
   const room = {
     dataset: {floorCell: "1024", roomFloors: "600"}, closest: () => scene, ownerSVGElement: overlay,
     getAttribute: name => attributes.get(name) ?? null,
@@ -335,6 +359,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       attributes.set(name, String(value));
     },
     removeAttribute: name => attributes.delete(name),
+    before: use => layer.splice(0, layer.length, ...beside(use, 0)),
+    after: use => layer.splice(0, layer.length, ...beside(use, 1)),
     getScreenCTM: () => ({inverse: () => {
       const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(attributes.get("transform")).map(Number);
       return {left: x, top: y};
@@ -362,6 +388,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
         {dataset: {layerFrame: "1", sound: action + "a", script: "0"}},
         {dataset: {layerFrame: "0", sound: action + "b", script: "1"}}]};
     }
+  }
+  if (cry) {
+    nodes["events-691-0"] = {children: [{dataset: {at: "0", look: "scriptForward"}},
+                                        {dataset: {at: "0", aim: "16,100"}}, {dataset: {at: "0", aim: "4,-12"}}]};
   }
   if (poop) {
     for (const action of [21, 109, 361]) {
@@ -440,6 +470,12 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       nodes[prefix + "0"].dataset.align = "";
     }
   }
+  if (falling) {
+    for (const [id, rect] of Object.entries(TEAR_RECTS)) nodes[id] = {dataset: {rect}};
+    for (const node of Object.values(nodes)) {
+      if (node.dataset?.hitBalls) node.dataset.hitBalls = "[[81,0,0,12],[35,9,-32,9],[36,-16,-34,9]]";
+    }
+  }
   const timers = [];
   const clock = {
     matchMedia: () => ({matches: false}),
@@ -448,10 +484,24 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     Math: {random: () => draws(words)() / 32768},
     Date: {now},
   };
-  const events = [];
+  const events = [], {hear: hearLook, looks} = lookList();
   const doc = {getElementById: id => nodes[id] ?? null,
                addEventListener: (type, handler) => { docHandlers[type] = handler; },
-               ...(live ? {dispatchEvent: event => assert.equal(event.detail.place, room)} : {})};
+               ...(live ? {dispatchEvent(event) {
+                 assert.equal(event.detail.place, room);
+                 hearLook(event);
+               }} : {}),
+               ...(falling ? {
+                 dispatchEvent(event) {
+                   if (event.type === "babyz-baby-frame") event.detail.head = [falling.head, 0, 0];
+                 },
+                 createElementNS(namespace, name) {
+                   const given = new Map([["name", name]]);
+                   return {getAttribute: key => given.get(key) ?? null,
+                           setAttribute: (key, value) => given.set(key, String(value)),
+                           removeAttribute: key => given.delete(key)};
+                 },
+               } : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
                                   () => events.push(["cue"]), () => {}, goal => events.push(["resume", goal]),
                                   (type, detail) => events.push([type, detail]), state);
@@ -459,9 +509,11 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    words, binding,
+    words, binding, looks, nodes,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws the goal.
+    // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
     land() {
+      words.unshift(40, 0);
       handlers.pointerdown(event("pointerdown", 500, 300));
       handlers.pointermove(event("pointermove", 500, 590));
       handlers.pointerup(event("pointerup", 500, 590));
@@ -510,6 +562,9 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
     // Whether the baby's place names the tears among its layers, for the frame it shows.
     tears: () => (room.dataset.layers ?? "").split(" ").includes("tears"),
+    // The falling tears that show, from the back to the front, with "baby" for the baby: each one's drawing and place.
+    falling: () => layer.filter(item => item === room || item.getAttribute("display") === null).map(item =>
+      item === room ? "baby" : `${item.getAttribute("href")} ${item.getAttribute("transform")}`),
   };
   return baby;
 }
@@ -585,6 +640,7 @@ test("the crawl moves the baby by its glue ball from lap to lap, the shell keeps
   // A press on the crawling baby lifts it with its frame's pickup, and letting it go lands it.
   baby.pointer("pointerdown", 1041, 606);
   assert.equal(baby.href(), "#held-reference-0");
+  baby.words.push(40, 0);
   baby.pointer("pointerup", 1041, 606);
   assert.equal(baby.href(), "#landing-0");
 });
@@ -629,6 +685,23 @@ test("the first frame of an action is read for the alignment only, and the updat
   assert.deepEqual(baby.update(), ["idle-crawl-0-1"]);
   assert.equal(baby.at(), "translate(500 606)");
   assert.deepEqual(baby.words, []);
+});
+
+test("a script that looks at the player aims the head again when its next action turns the baby", () => {
+  // The crawl as above, whose first script of action 11 looks at the player. The transition to state 4 that follows in
+  // the same pop has a heading 20 units from the landing's, so the baby turns by them, and the head turns back. A
+  // heading at most 6 units away turns neither.
+  const words = () => [804, 0, 0, 0, 0, 4, 0, 8];
+  const straight = ["aim", 5, 0];
+  for (const [heading, aims] of [["20", [straight, ["aim", 3, -20]]], ["6", [straight]]]) {
+    const baby = idleBaby({crawl: true, live: true, align: true, words: words()});
+    baby.nodes["landing-1"].dataset.heading = "0";
+    Object.assign(baby.nodes["idle-3-4-0"].dataset, {heading, liveFrame: "900"});
+    baby.land();
+    assert.equal(baby.turn(), aims.length > 1 ? heading : "0");
+    const looks = baby.looks();
+    assert.deepEqual(looks.slice(looks.findLastIndex(([kind]) => kind === "scriptUser") + 1), aims, heading);
+  }
 });
 
 test("the rotation fudger speeds up toward its aim the shorter way round, slows down and lands on it", () => {
@@ -754,6 +827,27 @@ function movableToy(x, y, size = 50) {
           getAttribute: name => name === "transform" ? transform : null,
           setAttribute(name, value) { if (name === "transform") transform = value; }};
 }
+
+test("a baby looks at the toy it walks to, and while that is far at times at the player", () => {
+  const walking = x => {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(700, 650)],
+                           words: [...PLAY_WORDS, ...Array(1500).fill(0)]});
+    baby.moveTo(x, 650);
+    baby.entered();
+    return baby;
+  };
+  const baby = walking(300), toy = ["follow", [700, 650]];
+  // State 27 looks at the toy at a draw of 0. State 33 looks at it as it starts, with a distance of 0, and after its
+  // first pop draws again at a distance of 400: 0 passes the chance of 90 and that of 10 for the player.
+  assert.deepEqual(baby.looks(), [toy, toy, ["user"]]);
+  // Behind each lap's three draws, words 0 and 40, a 0 and a 10, draw the toy, and word 360, a 90, keeps that.
+  baby.updates(5);
+  baby.words.unshift(0, 0, 0, 0, 40, 0, 0, 0, 360);
+  baby.updates(6);
+  assert.deepEqual(baby.looks(), [toy, toy]);
+  // Closer than 100 pixels it looks at the toy without a draw.
+  assert.deepEqual(walking(620).looks(), [toy, toy, toy]);
+});
 
 test("a baby beside its toy picks it up: the hands take it at the frame that comes nearest and carry it", () => {
   // The walk ends at once, as above, and step 4 starts the pick-up. Ball 120 lies 30 pixels above the toy, which lies
@@ -1321,6 +1415,95 @@ test("a baby told no often enough cries with sounds 112, 106 and 105 until sooth
   }
 });
 
+// The places of the falling tears' frames in their filmstrip.
+const TEAR_RECTS = {
+  "tear-left-0": "100,100,104,102", "tear-left-1": "100,98,110,107", "tear-left-2": "101,97,115,107",
+  "tear-left-3": "105,95,122,111", "tear-left-4": "108,94,127,96", "tear-left-5": "110,93,113,94",
+  "tear-right-0": "124,100,128,102", "tear-right-1": "118,98,128,107", "tear-right-2": "113,97,127,107",
+  "tear-right-3": "106,95,123,111", "tear-right-4": "101,94,120,96", "tear-right-5": "115,93,118,94",
+};
+// A crying baby on the floor whose tears start to shed in its next update. In sub-stage 2, after two plays of sound
+// 106, its HandleCrying passes the sound chance (word 0), the percentChance(50) and the percentChance(80) of sound 105
+// (words 0 and 0) and draws for the tear of the left and the right eye, `starts`. Word 40 then fails the
+// percentChance(5) of a change of sub-stage, and the script of sound 105 and the eyes draw words 0 and 0. The sound
+// lasts `frames` updates.
+function sheddingBaby(starts, {frames = 9, head = 0} = {}) {
+  const falling = {head};
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, falling, words: [0, 0, 0],
+                         state: cryingState({sub: 2, plays: 2, chance: 100})});
+  baby.nodes["layered-105"].dataset.frames = `${frames},${frames}`;
+  baby.entered();
+  baby.words.push(0, 0, 0, ...starts, 40, 0, 0);
+  baby.update();
+  assert.deepEqual(baby.words, []);
+  // The next update with the words its HandleCrying draws for the tears that start.
+  const next = (...words) => {
+    baby.words.push(...words);
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    return baby.falling();
+  };
+  return {baby, falling, next};
+}
+
+test("a shed tear's burst follows its eye through six frames, the first of them twice", () => {
+  // Word 100, a 25, fails the percentChance(25), so only the left eye's tear starts. Its eyeball lies at (509, 268),
+  // and the middle of each frame 10 pixels right of it: the middle of the first is (102, 101).
+  const {baby, next} = sheddingBaby([0, 100]);
+  assert.deepEqual(baby.falling(), ["baby", "#tear-left-0 translate(417 167)"]);
+  // Each update then draws for the right eye alone.
+  assert.deepEqual(next(100), ["baby", "#tear-left-0 translate(417 167)"]);
+  // The second frame's middle is (105, 102), its half pixel cut.
+  assert.deepEqual(next(100), ["baby", "#tear-left-1 translate(414 166)"]);
+  // The tear follows the baby.
+  baby.moveTo(520, 310);
+  assert.deepEqual(next(100), ["baby", "#tear-left-2 translate(431 176)"]);
+  // The right eye's tear starts 10 pixels left of its eyeball, which lies at (504, 276).
+  assert.deepEqual(next(0), ["baby", "#tear-right-0 translate(368 175)", "#tear-left-3 translate(426 175)"]);
+  assert.deepEqual(next(), ["baby", "#tear-right-0 translate(368 175)", "#tear-left-4 translate(422 183)"]);
+  // With its last frame shown the left eye's tear may start again at once, and does not for word 100.
+  assert.deepEqual(next(100), ["baby", "#tear-right-1 translate(371 174)", "#tear-left-5 translate(428 185)"]);
+  // The next update sends it away and draws for another start.
+  assert.deepEqual(next(0), ["baby", "#tear-right-2 translate(374 174)", "#tear-left-0 translate(437 177)"]);
+});
+
+test("a tear that starts again as its last frame would show does not show that frame", () => {
+  const {next} = sheddingBaby([0, 100]);
+  for (let update = 0; update < 5; update++) next(100);
+  assert.deepEqual(next(0, 100), ["baby", "#tear-left-0 translate(417 167)"]);
+});
+
+test("tears that the baby stops shedding play out where they fall", () => {
+  // The sound lasts three updates. The tears keep their frames' own distance from then on, whatever the baby does.
+  // Word 100 fails the sound chance of 25, and from the next update on the percentChance(2) of the tears on the baby.
+  const {baby, next} = sheddingBaby([0, 100], {frames: 3});
+  next(100);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-1 translate(414 166)"]);
+  baby.moveTo(600, 300);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-2 translate(414 166)"]);
+  assert.deepEqual(next(100, 100), ["baby", "#tear-left-3 translate(414 166)"]);
+  // They go on beside a baby in the hand, whose updates draw nothing here.
+  baby.pointer("pointerdown", 600, 300);
+  assert.deepEqual(next(), ["baby", "#tear-left-4 translate(414 166)"]);
+  assert.deepEqual(next(), ["baby", "#tear-left-5 translate(414 166)"]);
+  assert.deepEqual(next(), ["baby"]);
+});
+
+test("a tear of an eye that the face turns away does not start, and one that falls goes behind the baby", () => {
+  // A face turned to 46 hides the right eye's side, whose draw passes without a start.
+  const {falling, next} = sheddingBaby([100, 0], {head: 46, frames: 12});
+  assert.deepEqual(next(0, 0), ["baby", "#tear-left-0 translate(417 167)"]);
+  // At -46 the left eye's tear is behind the baby, where its frames step after the baby's update, and the right eye's
+  // may start.
+  falling.head = -46;
+  assert.deepEqual(next(0), ["#tear-left-0 translate(417 167)", "baby", "#tear-right-0 translate(348 165)"]);
+  assert.deepEqual(next(), ["#tear-left-1 translate(417 167)", "baby", "#tear-right-0 translate(348 165)"]);
+  // A hidden tear whose frames have all shown still starts again (word 0), in the update after its last one. The right
+  // eye's shows its last frame in that update, for word 100.
+  for (let update = 0; update < 4; update++) next();
+  assert.deepEqual(next(0, 100), ["#tear-left-0 translate(417 167)", "baby", "#tear-right-5 translate(358 173)"]);
+});
+
 // The baby's state for a room with the poop, with `diaper` as its loaded diaper, or null for the first update to load
 // it. Making the state draws the talk wait, the baby's own sound and the draw of DumbDownVocalization (words 0, 0 and 0).
 function poopState(diaper) {
@@ -1579,6 +1762,19 @@ function cryingState(cry, tears) {
   if (tears) Object.assign(state.voice.tears, tears);
   return state;
 }
+
+test("the looks and aims between the frames of action 691 reach the baby as the frame behind them is shown", () => {
+  // The cry of the test below, up to action 691's first frame.
+  const baby = idleBaby({voice: true, cry: true, crawl: true, live: true, entry: "24,24", state: cryingState({}),
+                         words: [0, 0, 0]});
+  baby.entered();
+  baby.words.push(100, 0, 8, 0, 0);
+  baby.update();
+  baby.looks();
+  baby.words.push(0);
+  assert.deepEqual(baby.update(), ["cry-691-0"]);
+  assert.deepEqual(baby.looks(), [["scriptForward"], ["aim", 4, -12]]);
+});
 
 test("a crying baby's goal plays metascript 358, and action 390 or 391 while the crying sound is 105 or 107", () => {
   // The entry's follow-up plays as in the test of the baby's voice (words 0, 0 and 0).

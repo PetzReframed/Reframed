@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, createBabyState, petRegion} from "../../web/babyz/entry-playback.mjs";
+import {lookList, unmindful} from "./looks-fixture.mjs";
 
 test("WhichRegionBeingPet gives each ball its petting region", () => {
   // The index table at VA 0x5ce99b: no ball gives region 0, the listed balls regions 3, 7 and 1, any other region 6.
@@ -100,16 +101,19 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random: () => baby.word / 32768},
   };
-  const events = [], asked = [];
+  const events = [], asked = [], {hear: hearLook, looks} = lookList();
   const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
-               dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
-  const state = createBabyState(doc, () => baby.word, () => null);
+               dispatchEvent(event) {
+                 hearLook(event);
+                 if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
+               }};
+  const state = unmindful(createBabyState(doc, () => baby.word, () => null));
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]), state);
   const event = (type, clientX, clientY, buttons) => ({type, clientX, clientY, pointerId: 1, isPrimary: true,
                                                        button: 0, buttons, target: {closest: () => null}});
   Object.assign(baby, {
-    state, nodes, toy,
+    state, nodes, toy, looks,
     // Carried from (500, 300) and let go at (500, 590): the landing's last frame, then the update that draws Babble,
     // the goal word 0 draws, which plays action 2 again each time it ends.
     land() {
@@ -206,6 +210,29 @@ test("a tickled baby looks wide-eyed or pleased, and normal, wide-eyed or sad on
     baby.updates(2);
     assert.deepEqual(baby.asks(), asks, `word ${word}`);
   }
+});
+
+test("a tickled baby looks at the player as each state starts, and forward once its tickle ends", () => {
+  const baby = tickleBaby();
+  baby.land();
+  baby.looks();
+  // Word 396, a 99, fails every chance. State 49 looks at the player as it starts and then only at a chance of 5.
+  baby.word = NO;
+  baby.hold("rag", 500, 565);
+  baby.update();
+  assert.deepEqual(baby.looks(), [["user"]]);
+  baby.updates(5);
+  assert.deepEqual(baby.looks(), []);
+  // State 30 looks at the player as it starts and at each of its two completed actions, the end of the tickle at the
+  // player once more, and the state's exit forward.
+  baby.word = YES;
+  baby.release(500, 565);
+  const shown = [];
+  while (baby.kinds("resume").length < 2) {
+    baby.update();
+    shown.push(...baby.looks().flat());
+  }
+  assert.deepEqual(shown, ["user", "user", "user", "user", "forward"]);
 });
 
 test("a baby that is not tired giggles with action 26 or PickFrom3(24, 22, 21)", () => {

@@ -11,8 +11,8 @@ from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from server.petz.assets import AssetError, PeFile
-from tests.babyz.test_baby_drawing import (COLORS, CU, all_records, converted_entry, frame_words, prepared_frame,
-                                           primitives, write_baby)
+from tests.babyz.test_baby_drawing import (COLORS, CU, HEAD, MASTER, all_records, converted_entry, frame_words,
+                                           prepared_frame, primitives, write_baby)
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_model import pack_frame, packed_form, unpack_frame
 from tools.babyz.entry_animation import entry_animation
@@ -22,31 +22,32 @@ from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import entry_point, entry_pose_view
 from tools.babyz.pose_tears import after_tilt, rotation_coefficients
 
-# Draws the frames named on standard input in turn as the page draws them, turned by `yaw` and with the layers named
-# by `layers`: each from ball order, as the prepared frames are, into the markup the page gives the frame's group, with
-# its drawn balls moved as the frame's hit data and the data the page works out for a group it makes, and each again on
-# the depth order the frame before left, giving the order of its drawn balls. A turned baby, and a form without an
-# origin, is drawn about the first frame's center, as the prepared frames are. Given `trayBall`, the ball the high
-# chair's tray is drawn after, each markup ends with the group of what the frame draws after that ball, as the page's
-# drawing of a chair frame does.
+# Draws the frames named on standard input in turn as the page draws them, turned by `yaw`, with the layers named by
+# `layers` and with the head turned by `headTurn`: each from ball order, as the prepared frames are, into the markup the
+# page gives the frame's group, with its drawn balls moved as the frame's hit data and the data the page works out for a
+# group it makes, and each again on the depth order the frame before left, giving the order of its drawn balls. A baby
+# turned in any way, and a form without an origin, is drawn about the first frame's center, as the prepared frames are.
+# Given `trayBall`, the ball the high chair's tray is drawn after, each markup ends with the group of what the frame
+# draws after that ball, as the page's drawing of a chair frame does.
 SCRIPT = """
 import {drawBabyFrame, liveFrameAttributes, pictureMarkup} from %s;
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
-const {form, numbers, yaw, trayBall, layers} = JSON.parse(text);
-if (yaw || !form.origin) {
-  const center = liveFrameAttributes({...form, origin: [0, 0]}, numbers[0], {}, yaw, layers)["data-hold-center"];
-  form.origin = center.split(",").map(Number);
+const {form, numbers, yaw, trayBall, layers, headTurn} = JSON.parse(text);
+if (yaw || headTurn || !form.origin) {
+  const plain = {...form, origin: [0, 0]};
+  form.origin = liveFrameAttributes(plain, numbers[0], {}, yaw, layers, headTurn)["data-hold-center"].split(",")
+    .map(Number);
 }
 const [x, y] = form.origin;
 let carried = null;
 process.stdout.write(JSON.stringify(numbers.map(number => {
-  const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers);
-  carried = drawBabyFrame(form, number, carried?.depthOrder, yaw, null, layers);
+  const fresh = drawBabyFrame(form, number, null, yaw, trayBall, layers, headTurn);
+  carried = drawBabyFrame(form, number, carried?.depthOrder, yaw, null, layers, headTurn);
   return {markup: pictureMarkup(fresh, {dx: -x, dy: -y, clipId: `live-eye-${number}`,
                                         overId: `live-${number}-over-tray`}),
           hits: fresh.balls.map(([ball, bx, by, half]) => [ball, bx - x, by - y, half]),
-          attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers),
+          attributes: liveFrameAttributes(form, number, form.ballPoints ?? {}, yaw, layers, headTurn),
           order: carried.balls.map(([ball]) => ball)};
 })));
 """
@@ -108,16 +109,16 @@ def live_form(test: unittest.TestCase, prepared: str, live: str) -> dict:
 
 
 def live_drawings(form: dict, numbers: list[str], yaw: int = 0, tray_ball: int | None = None,
-                  layers: str = "") -> list[dict]:
-    """Each frame of `numbers` drawn in turn by web/babyz/live-models.mjs as the page draws it, turned by `yaw` and
-    with the layers the baby's place names, `layers`: its markup, hit data and the data the page works out for a group
-    it makes from ball order, and its drawn balls' order on the depth order carried from the frame before. With
-    `tray_ball` each markup ends with the group of what the frame draws after that ball, as the page's drawing of a
-    high chair frame does."""
+                  layers: str = "", head_turn: tuple[int, int, int] | None = None) -> list[dict]:
+    """Each frame of `numbers` drawn in turn by web/babyz/live-models.mjs as the page draws it, turned by `yaw`, with
+    the layers the baby's place names, `layers`, and with the head turned by `head_turn`, its yaw, its nod and its tilt:
+    its markup, hit data and the data the page works out for a group it makes from ball order, and its drawn balls'
+    order on the depth order carried from the frame before. With `tray_ball` each markup ends with the group of what the
+    frame draws after that ball, as the page's drawing of a high chair frame does."""
     module = json.dumps((ROOT / "web/babyz/live-models.mjs").as_uri())
     done = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT % module],
                           input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw, "trayBall": tray_ball,
-                                            "layers": layers}),
+                                            "layers": layers, "headTurn": head_turn}),
                           cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)
     return json.loads(done.stdout)
 
@@ -399,6 +400,41 @@ class AuthoredLiveBabyTests(unittest.TestCase):
         for name in ("entry-reference-0", "entry-reference-1"):
             self.assertEqual(frames_of(kept)[name].get("data-eye-basis"), "0,243,80 256,0,0")
             self.assertEqual(frames_of(turned)[name].get("data-eye-basis"), "0,248,62 190,41,-167")
+
+    def test_a_turned_head_moves_its_balls_about_the_neck_as_a_frame_prepared_so_draws_them(self):
+        with TemporaryDirectory() as folder, patch("tests.babyz.test_baby_drawing.MASTER", MASTER + HEAD):
+            root = Path(folder)
+            write_baby(root, frames=(0, 0))
+            options = {"room_pose": True, "interactive": True}
+            prepared = entry_pose_view(root, COLORS, 0, 0, 0, **options)
+            live = entry_pose_view(root, COLORS, 0, 0, 0, live=True, **options)
+            # The head at its limits and between them, with a tilt to the side, on an unturned and on a turned baby.
+            turns = [(0, (35, 0, 0)), (0, (-35, -20, 0)), (0, (7, 25, -10)), (30, (-30, 12, 9))]
+            views = [entry_pose_view(root, COLORS, 0, 0, 0, live=True, entry_rotation=yaw, head_turn=head, **options)
+                     for yaw, head in turns]
+        form = live_form(self, prepared, live)
+        # The head's base balls and the added balls whose row names the head, 13 and 14 on it and 16 on the hand. Ball
+        # 15 is left out of the baby.
+        self.assertEqual(form["head"], {"neck": 0, "balls": [*range(1, 10), 13, 14, 16], "yaw": [-35, 35],
+                                        "pitch": [-20, 25]})
+        still = prepared_frame(frames_of(prepared)["entry-reference-0"])
+        for (yaw, head), view in zip(turns, views, strict=True):
+            with self.subTest(yaw=yaw, head=head):
+                # The view with a turned head is prepared: it holds no live frame.
+                self.assertNotIn("data-live-frame", view)
+                group = frames_of(view)["entry-reference-0"]
+                compare_frame(self, live_drawings(form, ["0"], yaw, head_turn=head)[0], group)
+                self.assertNotEqual(prepared_frame(group)["pixels"], still["pixels"])
+        # A baby without the neck or without a limit keeps its head as the frames have it.
+        for name, text in (("neck", HEAD.replace(b"1\n1\n0\n", b"1\n1\n-1\n")),
+                           ("limits", HEAD[:HEAD.index(b"[Head Tilt")])):
+            with (self.subTest(without=name), TemporaryDirectory() as folder,
+                  patch("tests.babyz.test_baby_drawing.MASTER", MASTER + text)):
+                root = Path(folder)
+                write_baby(root, frames=(0, 0))
+                self.assertIsNone(converted_entry(root, COLORS)[0]["head"])
+                self.assertEqual(entry_pose_view(root, COLORS, 0, 0, 0, head_turn=(20, 0, 0), **options),
+                                 entry_pose_view(root, COLORS, 0, 0, 0, **options))
 
     def test_the_rooms_read_the_groups_the_page_makes_from_the_live_frames_list(self):
         # A soundPlay command of a group the page makes reaches the page's script sounds, as one of the pose view's.

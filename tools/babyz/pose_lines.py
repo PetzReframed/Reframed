@@ -146,7 +146,8 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
         if block is not None and ball in eyes and eyes[ball] in balls:
             iris = eyes[ball]
             _, ix, iy, ir, color = balls[iris]
-            dx, dy = (0, 0) if look_at_user else (ix - x + gaze_offset[0], iy - y + gaze_offset[1])
+            fx, fy = ix - x, iy - y
+            dx, dy = (0, 0) if look_at_user else (fx + gaze_offset[0], fy + gaze_offset[1])
             length = math.hypot(dx, dy)
             if length > radius // 2:
                 factor = radius / (2 * length)
@@ -163,12 +164,13 @@ def room_primitives(balls: dict, lines: list[PoseLine], before: bool, colors: li
                 else:
                     ring = f' stroke="{material.edge}" stroke-width="{thickness}"'
                     ir -= thickness / 2
-            # The iris stays a circle clipped to the drawn eye, so the gaze control can move it. The clipped group names
-            # the eye's ball and its half-width, and takes the eyelids (web/babyz/live-models.mjs bindLiveModels).
+            # The iris stays a circle clipped to the drawn eye, so the gaze can move it: it names the eye's center and
+            # where the frame puts the iris from there. The clipped group names the eye's ball and its half-width, and
+            # takes the eyelids (web/babyz/live-models.mjs bindLiveModels).
             items.append(f'<clipPath id="{clip}"><path d="{run_path(pixels)}"/></clipPath>'
                          f'<g data-eye="{ball} {radius}" clip-path="url(#{clip})"><circle data-iris="{iris}" '
-                         f'data-eye-center="{x-cx},{y-cy}" cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir:g}" '
-                         f'fill="{color}"{ring}/></g>')
+                         f'data-eye-center="{x-cx},{y-cy}" data-iris-from="{fx},{fy}" '
+                         f'cx="{x-cx+dx}" cy="{y-cy+dy}" r="{ir:g}" fill="{color}"{ring}/></g>')
         for face_index in reversed(faces.get(ball, [])):
             face = polygons[face_index]
             visits[face_index] += 1
