@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
-import {authoredChildBinding} from './admitted-breed-fixture.mjs';
+import {authoredChildBinding, breedFilesAvailable, originalBreedBytes} from './admitted-breed-fixture.mjs';
 import {createNativeBreedStartupValues,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativePetLocomotionVirtuals} from '../../web/petz/native-pet-locomotion-virtuals.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -35,9 +33,9 @@ async function checkFollowUpGetters(bind){
  const f=fixture();assert.equal(f.api.invoke(f.actor,table,0x570),0);
 }
 test('admitted children of all 32 breeds retain their follow-up actions',()=>checkFollowUpGetters(authoredChildBinding));
-test('all32 module-owned follow-up getters retain their concrete constants', {skip:!process.env.PETZ_GAME_DIR},async()=>{
+test('all32 module-owned follow-up getters retain their concrete constants', {skip:!breedFilesAvailable},async()=>{
  await checkFollowUpGetters(row=>{
-  const data=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name));
+  const data=originalBreedBytes(row.name);
   return createNativeBreedStartupValues({},data,{});
  });
 });

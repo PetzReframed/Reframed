@@ -1,3 +1,4 @@
+import {breedFilesAvailable, originalBreedBytes} from './admitted-breed-fixture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
@@ -19,8 +20,6 @@ import {normalizePetzAngle} from '../../web/petz/motion.js';
 import {createNativeBreedStartupValues,admitNativeBreedChild,isNativeBreedVtable,NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import {createNativePetConstruction} from '../../web/petz/native-pet-construction.js';
 import {createHash} from 'node:crypto';
-import {readFileSync} from 'node:fs';
-import {join} from 'node:path';
 
 // A pet that noses a toy along (Plan69 PlanPushWithNose 564bf0, phase 8: +4b8a set, then +6e0 action 86 with the toy
 // and the Empty sprite) bats it away at the action's event 6 in State 1 (StateAction 504250): 50452b..5045b4 asks the
@@ -99,7 +98,7 @@ test('State 1 event 6 bats a picture frame, a More garment and Sprite_Dirt with 
 // leave the flag set (StateNipper 52ebfb, StateDropped 509068, ...). Every shipped breed table's +280 and +288 are
 // thunks to exports 6259 (SetSpeed 420b60) and 6047 (SetAngle 420b80), their IAT entries in .rdata; a player's breed
 // file is admitted only when its .text, .rdata and .data equal a shipped one's (web/petz/custom-breed-file.js), so it is
-// that breed's table. The game-free case admits a stand-in file that way; with PETZ_GAME_DIR the 32 shipped ones run.
+// that breed's table. The game-free case admits a stand-in file that way; the asset job exercises all 32 shipped breeds.
 async function breedTable(bytes){return(await createNativeBreedStartupValues({},bytes,{})).vtable;}
 function batPet(table,label){
  const f=fixture(),other=createNativeActorStorage(f.heap,f.w.allocateNativePetConstruction(0x4be4),'pet');createNativePetConstruction(other,f.w).construct(1);other.execution.field0=table;
@@ -112,7 +111,7 @@ test('State 1 event 6 bats a pet of an admitted breed file away: SetSpeed 420b60
  admitNativeBreedChild(digest,NATIVE_BREED_STARTUP_EVIDENCE.find(row=>row.name==='Pig.dog').sha256);
  batPet(await breedTable(bytes),'Pig.dog child');
 });
-test('State 1 event 6 bats a pet of each of the 32 shipped breeds away',{skip:!process.env.PETZ_GAME_DIR},async()=>{
- for(const row of NATIVE_BREED_STARTUP_EVIDENCE)batPet(await breedTable(new Uint8Array(readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',row.name.endsWith('.cat')?'Catz':'Dogz',row.name)))),row.name);
+test('State 1 event 6 bats a pet of each of the 32 shipped breeds away',{skip:!breedFilesAvailable},async()=>{
+ for(const row of NATIVE_BREED_STARTUP_EVIDENCE)batPet(await breedTable(originalBreedBytes(row.name)),row.name);
  assert.equal(NATIVE_BREED_STARTUP_EVIDENCE.length,32);
 });

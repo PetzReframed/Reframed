@@ -271,7 +271,7 @@ test('the pose: what each rule does, on small numbers',()=>{
 });
 
 // ---- With the asset tree: Walret's LNZ and the shared animations. ----
-const tree=path.join(root,'resources/oddballz'),python=path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
+const tree=path.join(root,'resources/oddballz'),python=process.env.ODDBALLZ_TEST_PYTHON||path.join(root,'.venv',process.platform==='win32'?'Scripts/python.exe':'bin/python');
 const reason=!fs.existsSync(path.join(tree,'index.json'))?'no resources/oddballz/ tree':false;
 const entries=folder=>JSON.parse(fs.readFileSync(path.join(tree,folder,'module.json'),'utf8')).entries;
 // A resource as the program has it: its bytes and the zero padding up to its padded length.

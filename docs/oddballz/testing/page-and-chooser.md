@@ -46,9 +46,9 @@ only `web/`, the servers, the tools and the test files, nothing fails.
 | `node --test tests/shared/browser-report-games.test.mjs tests/oddballz/oddballz-reports.test.mjs`, `python -m unittest tests.oddballz.test_oddballz_reports` | `web/` and the servers only ([reports and Online Options](../page-and-storage.md#reports-and-online-options); what they check: [Oddballz reports](../../testing/crash-and-bug-reports.md#oddballz-reports)) |
 
 `tests/shared/game-chooser.test.mjs`, `tests/oddballz/oddballz-shell.test.mjs` and
-`tests/petz/browser-intro-pages.test.mjs` are in the asset-free list of the GitHub build; the Oddballz workflow runs
-the route-table tests of `tests.shared.test_game_chooser` and the bundle tests it names (see
-[test environment](../../testing/environment.md#github-component-checks)).
+`tests/petz/browser-intro-pages.test.mjs` run in the asset-free build alongside the route-table tests in
+`tests.shared.test_game_chooser`. The `oddballz` job of the [browser tests](../../../.github/workflows/browser-tests.yml)
+runs the bundle checks (see [test environment](../../testing/environment.md#github-component-checks)).
 
 The bullets describe what each file established when the page and its first creature were built.
 The files have grown with the game since; the later cases are described with the system they test.
@@ -445,7 +445,7 @@ that edge, outside it; see
 ### Touch and mouse input on the page
 
 `tests/oddballz/oddballz-page-input.test.mjs` drives the page binding and the native shell histories with
-synthetic pointer events. It is part of the hosted Oddballz workflow.
+synthetic pointer events. It runs in the [required component suites](../../../tests/shared/required-component-suites.txt).
 
 - **Two-finger egg release.** Lifting the second finger at rest gives the loose egg speed 0, also when the first
   finger moved before the next game update (a fault of the binding gave it speed 240). A deliberate movement before
@@ -473,7 +473,7 @@ All of these use synthetic events; behaviour on a physical phone is not verified
 GPU). With the hint strip left out, the chooser check's playpen comparisons (PLAIN and Moon) passed on both runtimes and
 with the production handler; the strip measured 33 rows at the desktop size and 21 at the phone size.
 `check_browser_oddballz_playpen` passed with the development server and the production
-handler at that state of the page; its later runs belong to the hosted Oddballz workflow, which runs it with
+handler at that state of the page. The `oddballz` browser job runs it with
 `--server production --browser chromium --include-food --touch-info`.
 
 The production server as the image starts it (`python -m deploy.server` with a real versioned release from

@@ -13,7 +13,8 @@ import {createNativeFamilyRoomPictureFrame} from '../../web/petz/native-family-r
 import {createNativePictureFrameBitmap} from '../../web/petz/native-picture-frame-bitmap.js';
 import {wideDoorBounds,prepareWideKitchenDoor} from '../../web/petz/native-wide-kitchen-door.js';
 import {wideKitchenDoor} from '../../web/petz/wide-room-geometry.js';
-import {gameFile} from './game-files.mjs';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 // Original-game fix (petz/world/bugs/original/cabinet-item-drawn-over-the-open-door.md): Sprite_Cabn::Draw 4e05b0 paints the open
 // cabinet's DoorA frame (interior and open door in one picture), then each
 // stored toy's AwayA frame (ToySprite::DrawAwayFrameTo 4ebd50) over it, and the
@@ -27,10 +28,16 @@ import {gameFile} from './game-files.mjs';
 // transparent seam between the door and the interior.
 const W=1024,H=400,NODE='Toyz/';
 const resources={};
-const add=(file,inventory,names)=>{const bytes=gameFile(`Resource/${file}`);for(const name of names){const r=inventory.resources.find(x=>x.name===name);resources[name]=new Uint8Array(bytes.buffer,bytes.byteOffset+r.offset,r.size);}};
-add('Area/Kitchen.env',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],['KITCHEN_CABINETA','KITCHEN_CABINETD','KITCHEN_CABINETE']);
+function add(folder,inventory,name){
+ const entry=inventory.resources.find(x=>x.name===name);
+ const bytes=readFileSync(new URL('../../resources/petz/'+folder+'/sprites/'+name+'.spr',import.meta.url));
+ assert.equal(bytes.length,entry.size,name);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),entry.sha256,name);
+ resources[name]=new Uint8Array(bytes);
+}
+for(const name of ['KITCHEN_CABINETA','KITCHEN_CABINETD','KITCHEN_CABINETE'])add('rooms/Kitchen',NATIVE_KITCHEN_RESOURCE_INVENTORY[0],name);
 const TOYS={'Candy Hearts':'TBOX_H1_AWAY','Green Picture Frame':'PICT_D2_AWAY'},row=name=>NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY.find(r=>r.container===NODE+name+'.toy');
-for(const [name,away] of Object.entries(TOYS))add(NODE+name+'.toy',row(name),[away]);
+for(const [name,away] of Object.entries(TOYS))add('toys/'+name,row(name),away);
 const ints=(heap,p,o,n)=>{const b=heap.bytes(p),d=new DataView(b.buffer,b.byteOffset,b.length);return Array.from({length:n},(_,i)=>d.getInt32(o+i*4,true));};
 function fixture(){
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n).fill(0xa5)}),fills=[],shell={flag2d:1,flag18:0,field38:'',field518:{},field528:[],field52c:0,field51c:[],field520:0};

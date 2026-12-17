@@ -10,13 +10,16 @@ import {buildPack,buildArchive,skinBmp,ENGINE} from './mod-pack-fixture.mjs';
 import {lockManager} from './mod-service-fixture.mjs';
 const {t}=createBrowserI18n(),NS='petz-native.application.v1';
 function storage(initial={}){const rows=new Map(Object.entries(initial));return{rows,get length(){return rows.size;},key:i=>[...rows.keys()][i]??null,getItem:k=>rows.has(k)?rows.get(k):null,setItem:(k,v)=>rows.set(k,String(v)),removeItem:k=>rows.delete(k)};}
-// Channels of one name deliver to every other open one, as BroadcastChannel does, on a later task.
-function channels(){const open=new Set();return class{constructor(name){this.name=name;open.add(this);}postMessage(data){const copy=structuredClone(data);for(const other of open)if(other!==this&&other.name===this.name)setTimeout(()=>other.onmessage?.({data:copy}),0);}close(){open.delete(this);}};}
-// The page's own polling (the 250 ms start watch) runs at 40 ms here; the 400 ms it gives a running game to answer
-// is kept, so a busy machine cannot turn a late answer into stale references (seen in the whole suite).
-function fixture({store=storage(),mods={enabled:true}}={}){const Channel=channels(),notices=[],timers=[];const view={BroadcastChannel:Channel,setTimeout:(fn,ms)=>{timers.push(fn);return setTimeout(fn,ms<400?Math.min(ms,40):ms);}};return{store,Channel,notices,view,boot:createBrowserModBoot({configuration:{mods},storage:store,view,t,notify:(text,role)=>notices.push([role,text])})};}
+// Deliver messages asynchronously. Only the test advances the startup and reply deadlines.
+function channels(){const open=new Set();return class{constructor(name){this.name=name;open.add(this);}postMessage(data){const copy=structuredClone(data);for(const other of open)if(other!==this&&other.name===this.name)queueMicrotask(()=>other.onmessage?.({data:copy}));}close(){open.delete(this);}};}
+function fixture({store=storage(),mods={enabled:true}}={}){
+ const Channel=channels(),notices=[],timers=[];
+ const view={BroadcastChannel:Channel,setTimeout:(fn,ms)=>timers.push({fn,ms})};
+ const expire=ms=>{const timer=timers.shift();assert.equal(timer?.ms,ms);timer.fn();};
+ return{store,Channel,notices,view,expire,boot:createBrowserModBoot({configuration:{mods},storage:store,view,t,notify:(text,role)=>notices.push([role,text])})};
+}
 const bytes=text=>[...text].map(c=>c.charCodeAt(0)).concat(0);
-const tick=()=>new Promise(resolve=>setTimeout(resolve,60));
+const delivered=()=>new Promise(resolve=>queueMicrotask(resolve));
 
 test('with the feature off, or no pack enabled, a start does nothing and opens no channel',()=>{
  let opened=0;const view={BroadcastChannel:class{constructor(){opened++;}},setTimeout};
@@ -32,11 +35,11 @@ test('backup Case skin preflight checks the next start without marking the game 
  boot.begin();assert.equal(boot.canMountNextStart(),false);assert.equal(boot.hasEnabledPacks,true);
  boot.setActive(8,1);assert.equal(boot.canMountNextStart(),true);
 });
-test('a start with packs is noted, and confirmed only after the game has run',async()=>{
- const {boot,store}=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":4,"count":1}'})}),answer=boot.begin();
+test('a start with packs is noted, and confirmed only after the game has run',()=>{
+ const {boot,store,expire}=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":4,"count":1}'})}),answer=boot.begin();
  assert.equal(answer.modsActive,true);assert.equal(typeof answer.modsSession,'string');assert.deepEqual(JSON.parse(store.rows.get(BROWSER_MODS_BOOT_KEY)),{generation:4,state:'starting',session:answer.modsSession});
- let now=10;boot.confirm(()=>now);await tick();assert.equal(JSON.parse(store.rows.get(BROWSER_MODS_BOOT_KEY)).state,'starting');
- now=12;await tick();await tick();assert.deepEqual(JSON.parse(store.rows.get(BROWSER_MODS_BOOT_KEY)),{generation:4,state:'ok'});
+ let now=10;boot.confirm(()=>now);expire(250);assert.equal(JSON.parse(store.rows.get(BROWSER_MODS_BOOT_KEY)).state,'starting');
+ now=12;expire(250);assert.deepEqual(JSON.parse(store.rows.get(BROWSER_MODS_BOOT_KEY)),{generation:4,state:'ok'});
 });
 test('a start that follows an unfinished one leaves mods out and says so; Try Again clears it',()=>{
  const store=storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":4,"count":1}',[BROWSER_MODS_BOOT_KEY]:'{"generation":4,"state":"starting"}'}),{boot,notices}=fixture({store});
@@ -106,10 +109,10 @@ test('an empty mod runtime report preserves packs enabled after that start',asyn
  const {boot,store,Channel}=fixture();
  boot.setActive(4,1);const start=boot.begin(),worker=new Channel(BROWSER_MODS_CHANNEL);
  const empty={session:start.modsSession,type:'report',report:{generation:0,failed:[],mounted:[]}};
- boot.setActive(5,2);worker.postMessage(empty);await tick();
+ boot.setActive(5,2);worker.postMessage(empty);await delivered();
  assert.deepEqual(JSON.parse(store.getItem(BROWSER_MODS_ACTIVE_KEY)),{generation:5,count:2});
  boot.release();const current=boot.begin();
- worker.postMessage({...empty,session:current.modsSession});await tick();
+ worker.postMessage({...empty,session:current.modsSession});await delivered();
  assert.equal(store.getItem(BROWSER_MODS_ACTIVE_KEY),null,'an unchanged stale flag is still repaired');
  worker.close();boot.release();
 });
@@ -155,35 +158,39 @@ test('stopped games retain rooms named by the startup option or by saved Host to
  assert.deepEqual(await boot.references(),[base+'family room.env']);
 });
 
-test('the starting game reports to its page only; a left-out pack raises a notice; live references and release travel back',async()=>{
+test('the starting game reports to its page only; a left-out pack raises a notice; live references and release travel back',{timeout:10000},async context=>{
  const model=idbModel(),locks=lockManager(),service=await createBrowserModService({config:{localImport:true},indexedDB:model.indexedDB,locks});
  const pack=await buildPack({id:'look.pack',files:{'assets/skins/night.bmp':skinBmp(),'notices/LICENSE.txt':new TextEncoder().encode('MIT')}});await service.importLocal((await buildArchive(pack)).file());
  const {boot,store,Channel,notices}=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":1,"count":1}'})}),stranger=fixture({store:storage()}),started=boot.begin(),heard=[];boot.subscribe(report=>heard.push(report));
  const fs=createBrowserRuntimeFilesystem({files:[],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz'],currentDirectory:'C:\\Petz'});let picked=null,more=[];
  const report=await startBrowserModRuntime({filesystem:fs,configuration:{mods:{enabled:true},...started},references:()=>picked?[...more,picked]:[],indexedDB:model.indexedDB,locks,Channel});
- assert.deepEqual(report.mounted.map(m=>m.key),['look.pack@1.0.0']);await tick();
+ assert.deepEqual(report.mounted.map(m=>m.key),['look.pack@1.0.0']);await delivered();
  assert.deepEqual(boot.report.mounted,[{key:'look.pack@1.0.0',name:'Synthetic pack'}]);assert.equal(heard.length,1);assert.equal(stranger.boot.report,null,'another page does not take this game\'s report');assert.deepEqual(notices,[]);
  picked=report.skins[0].path;assert.deepEqual(await boot.references(),[picked.toLowerCase()]);
  more=Array.from({length:18},(_,i)=>'c:\\petz\\resource\\area\\room'+i+'.env');
  assert.deepEqual(await boot.references(),[...more,picked.toLowerCase()]);
  await assert.rejects(service.disable('look.pack@1.0.0',{references:await boot.references()}),e=>e.code==='in-use');
  picked=null;await service.disable('look.pack@1.0.0',{references:await boot.references()});await assert.rejects(service.remove('look.pack@1.0.0'),e=>e.code==='in-use-running');
- boot.release();await tick();await service.remove('look.pack@1.0.0');assert(store);
+ boot.release();await context.waitFor(()=>assert.equal(locks.held.size,0));await service.remove('look.pack@1.0.0');assert(store);
  // Nothing can be read: the game still starts, and the page says mods were left out.
  const broken=fixture({store:storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":1,"count":1}'})}),answer=broken.boot.begin();
  const failed=await startBrowserModRuntime({filesystem:fs,configuration:{mods:{enabled:true,engineVersion:'not-a-build'},...answer},indexedDB:model.indexedDB,locks,Channel:broken.Channel});
- assert.deepEqual(failed.mounted,[]);assert.equal(failed.failed[0].code,'engine-identity');await tick();assert.equal(broken.notices.length,1);assert.equal(broken.notices[0][0],'alert');assert(Channel);assert.equal(BROWSER_MODS_CHANNEL,'petz-mods.runtime');assert(ENGINE);
+ assert.deepEqual(failed.mounted,[]);assert.equal(failed.failed[0].code,'engine-identity');await delivered();assert.equal(broken.notices.length,1);assert.equal(broken.notices[0][0],'alert');assert(Channel);assert.equal(BROWSER_MODS_CHANNEL,'petz-mods.runtime');assert(ENGINE);
 });
-test('live room references preserve the seventeenth path and a missing worker reply protects the mounted inventory',async()=>{
- const store=storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":1,"count":1}'}),{boot,Channel}=fixture({store}),started=boot.begin();
+test('live room references preserve the seventeenth path and a missing worker reply protects the mounted inventory',{timeout:5000},async()=>{
+ const store=storage({[BROWSER_MODS_ACTIVE_KEY]:'{"generation":1,"count":1}'}),{boot,Channel,expire}=fixture({store}),started=boot.begin();
  const paths=Array.from({length:19},(_,i)=>'c:\\petz\\resource\\area\\room'+i+'.env'),seen=[];
  const worker=new Channel(BROWSER_MODS_CHANNEL),report={generation:1,mounted:[{key:'rooms@1'}],failed:[],breeds:[],playscenes:paths.map(path=>({path}))};
  const publish=message=>worker.postMessage({session:started.modsSession,...message});
- publish({type:'report',report});await tick();
+ publish({type:'report',report});await delivered();
  worker.onmessage=({data})=>{if(data.type==='ask'){seen.push(data.request);publish({type:'references',request:data.request,references:paths.slice(0,18)});}};
  assert.deepEqual(await boot.references(),paths.slice(0,18));
- worker.onmessage=({data})=>{if(data.type==='ask'){publish({type:'references',request:seen[0],references:[]});publish({type:'report',report});}};
- assert.deepEqual((await boot.references()).sort(),[...paths].sort());
+ expire(400);
+ const stale=Promise.withResolvers();
+ worker.onmessage=({data})=>{if(data.type==='ask'){publish({type:'references',request:seen[0],references:[]});publish({type:'report',report});stale.resolve();}};
+ const unanswered=boot.references();
+ await stale.promise;expire(400);
+ assert.deepEqual((await unanswered).sort(),[...paths].sort());
  worker.onmessage=({data})=>{if(data.type==='ask')publish({type:'references',request:data.request,references:[]});};
  assert.deepEqual(await boot.references(),[]);boot.release();assert.deepEqual(await boot.references(),[]);
 });

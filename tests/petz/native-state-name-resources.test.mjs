@@ -1,18 +1,46 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { loadNativeStateNameResources } from "../../web/petz/native-state-name-resources.js";
 import { createNativePetStateNames } from "../../web/petz/native-pet-state-names.js";
 import { NATIVE_APPLICATION_STRING_INVENTORY } from '../../web/petz/native-application-string-inventory.js';
 import {NATIVE_MOUSE_STATE_NAME_INVENTORY} from '../../web/petz/native-mouse-state-name-inventory.js';
+import { fileURLToPath } from "node:url";
 
 const sourceSha256 = "908052f1321f70533e1369c748c92462da24089af6b1fd97939a2b2caa6872ab";
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+const assets = process.env.PETZ_ASSETS_DIR || fileURLToPath(new URL("../../build/resources/petz", import.meta.url));
+const bundle = join(assets, "native-application");
+const original = { skip: !process.env.PETZ_GAME_DIR && !existsSync(join(bundle, "manifest.json")) &&
+  "Build the Petz assets or set PETZ_GAME_DIR." };
+
+// Read only the application packet and its shared strings. Compare every
+// resource with the recorded executable offsets and hashes below.
+function loadSource() {
+  if (process.env.PETZ_GAME_DIR) {
+    const exe = readFileSync(join(process.env.PETZ_GAME_DIR, "Petz 5.exe"));
+    assert.equal(digest(exe), sourceSha256);
+    return row => exe.subarray(row.offset, row.offset + row.size);
+  }
+  const read = file => JSON.parse(readFileSync(join(bundle, file), "utf8"));
+  const manifest = read("manifest.json");
+  const { resources, sourceSha256: source } = read(manifest.entries.find(row => row.key === "application").file);
+  assert.equal(source, sourceSha256);
+  const strings = read(manifest.strings.file);
+  const rows = new Map(resources.map(({ offset, encoded }) =>
+    [offset, Buffer.from(typeof encoded === "string" ? encoded : strings[encoded.$nativeString], "base64")]));
+  const expected = [...packet().resources, ...NATIVE_APPLICATION_STRING_INVENTORY, ...NATIVE_MOUSE_STATE_NAME_INVENTORY];
+  assert.equal(resources.length, expected.length);
+  for (const row of expected) assert.equal(digest(rows.get(row.offset)), row.sha256, row.name);
+  return row => rows.get(row.offset);
+}
+let readSource;
+const sourceBytes = row => (readSource ??= loadSource())(row);
+const encodedRow = row => ({ ...row, encoded: sourceBytes(row).toString("base64") });
+
 function packet(original = false) {
-  const exe = original ? readFileSync(join(process.env.PETZ_GAME_DIR, "Petz 5.exe")) : null;
-  if (exe) assert.equal(digest(exe), sourceSha256);
   return {
     format: "petz-native-state-names-v1", source: "Petz 5.exe", sourceSha256,
     resources: [
@@ -20,27 +48,26 @@ function packet(original = false) {
         sha256: "e223d20f75f8a62943ae24d4e8bbb40e3e2ad394dedf3f263fbe131eb0ed6511" },
       { kind: "STBL", name: "3000", language: "1033", offset: 2490096, size: 1125,
         sha256: "482f76d4ad375bfe7759eb227f867af4523aed17c50d62e326ae0a28fda3ad91" },
-    ].map(row => ({ ...row, encoded: (exe ? exe.subarray(row.offset, row.offset + row.size) : Buffer.alloc(row.size)).toString("base64") })),
+    ].map(original ? encodedRow : row => ({ ...row, encoded: Buffer.alloc(row.size).toString("base64") })),
   };
 }
 const fetchPacket = value => async () => ({ ok: true, json: async () => value });
-const original = { skip: !process.env.PETZ_GAME_DIR };
 function applicationPacket(){
-  const value=packet(true),exe=readFileSync(join(process.env.PETZ_GAME_DIR,'Petz 5.exe'));
+  const value=packet(true);
   value.format='petz-native-state-names-v2';
-  value.resources.push(...NATIVE_APPLICATION_STRING_INVENTORY.map(row=>({...row,encoded:exe.subarray(row.offset,row.offset+row.size).toString('base64')})));
+  value.resources.push(...NATIVE_APPLICATION_STRING_INVENTORY.map(encodedRow));
   return value;
 }
 
 test('Mouse state-name resources extend the same executable owner with complete original bytes',original,async()=>{
- const value=applicationPacket(),exe=readFileSync(join(process.env.PETZ_GAME_DIR,'Petz 5.exe'));
+ const value=applicationPacket();
  value.format='petz-native-state-names-v3';
- value.resources.push(...NATIVE_MOUSE_STATE_NAME_INVENTORY.map(row=>({...row,encoded:exe.subarray(row.offset,row.offset+row.size).toString('base64')})));
+ value.resources.push(...NATIVE_MOUSE_STATE_NAME_INVENTORY.map(encodedRow));
  const runtime=await loadNativeStateNameResources({fetchImpl:fetchPacket(value)}),s=runtime.hostServices;
  assert.equal(runtime.resources.length,101);assert.equal(runtime.diagnostics().sourceBytes,124989);
  for(const row of NATIVE_MOUSE_STATE_NAME_INVENTORY){
   const handle=s.findResource(runtime.module,Number(row.name),'STBL'),lease=s.loadResource(runtime.module,handle);
-  assert.deepEqual(Buffer.from(s.lockResource(lease)),exe.subarray(row.offset,row.offset+row.size));s.freeResource(lease);
+  assert.deepEqual(Buffer.from(s.lockResource(lease)),sourceBytes(row));s.freeResource(lease);
  }
  assert.equal(runtime.diagnostics().outstandingLoads,0);
  const changed=structuredClone(value);changed.resources.at(-1).encoded=Buffer.alloc(195).toString('base64');
@@ -207,7 +234,7 @@ test("original STBL bytes load through numeric resource and state-name bodies wi
   assert.equal(runtime.diagnostics().releases, 2);
 });
 
-test('unsupported named resource types return absent before numeric string-table validation', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
+test('unsupported named resource types return absent before numeric string-table validation', original, async()=>{
  const source=await loadNativeStateNameResources({fetchImpl:fetchPacket(packet(true))});
  assert.equal(source.hostServices.findResource(source.module,'SOUNDLIST','TXT'),null);
  assert.throws(()=>source.hostServices.findResource(source.module,'not-a-number','STBL'),/numeric WORD/);

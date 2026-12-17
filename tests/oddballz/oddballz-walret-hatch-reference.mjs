@@ -6,7 +6,7 @@ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 // Independent first-start calculation for this pointer trace, including the
 // hidden Cat's twelve positive-spread default factors before the inEgg roll.
-export function expectedWalretHatch(pickupTick=3,releaseTick=24){
+export function expectedWalretHatch(pickupTick=3,releaseTick=24,{trayGreeting=false}={}){
  let seed=1;
  function rand(){seed=(Math.imul(seed,0x015a4e35)+1)>>>0;return (seed>>>16)&0x7fff;}
  for(let i=0;i<8*127*128/2+150;i++)rand(); // 1040:0e76 span jitter, then 1068:10d0.
@@ -18,6 +18,9 @@ export function expectedWalretHatch(pickupTick=3,releaseTick=24){
  let blinkCountdown=0,lidsClosed=false;
  for(let tick=1;tick<=5000;tick++){
   if(tick===pickupTick)rand(); // 1158:0608 pickup sound, before the Cat's update.
+  // 10e0:0bea chooses the first new egg's greeting before blinking. Its ten-tick
+  // delay lasts past pickup, when the loose egg suspends further tray calls.
+  if(tick===1&&trayGreeting)rand();
   // 10e0:0983 runs before the in-egg decision, including on the hidden Cat.
   if(blinkCountdown>0)blinkCountdown--;
   else{blinkCountdown=lidsClosed?30+rand()%100:2+rand()%2;lidsClosed=!lidsClosed;}
