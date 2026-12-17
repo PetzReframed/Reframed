@@ -13,8 +13,10 @@ from server.petz.assets import PeFile
 from tests.babyz.test_doll_drawing import NODE, live_pictures
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture as script_fixture
+from tools.babyz.baby_appearance import baby_sections
 from tools.babyz.baby_model import live_frames, unpack_frame
 from tools.babyz.ball_raster import run_pixels
+from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
 from tools.babyz.entry_animation import candidate_poses, entry_animation
 from tools.babyz.pose_preview import entry_pose_view
 from tools.babyz.pose_tears import attached_position
@@ -130,13 +132,17 @@ def write_baby(root: Path, frames=(0,)) -> None:
 
 
 def converted_entry(game_dir: Path, colors: list[str]) -> tuple[dict, int, int]:
-    """The converted form of the frames the baby enters a fresh Nursery with, in the palette `colors`, and the action
-    they play and the number of the first. The page enters the baby as adopted index 0 with load type 0 and shows its
-    entry action's first variant (babyz/poses-and-saves.md)."""
+    """The converted form of the frames the baby enters a fresh Nursery with, in the palette `colors` and in the White
+    Diaper of an installation that has it, as the prepared frames show the baby, and the action they play and the number
+    of the first. The page enters the baby as adopted index 0 with load type 0 and shows its entry action's first
+    variant (babyz/poses-and-saves.md)."""
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
     candidate = entry["candidates"][0]
-    return live_frames(module, colors, candidate_poses(candidate)), entry["action"], candidate["frames"][0]
+    sections, worn = baby_sections(module, colors), [*read_garments(game_dir, [WHITE_DIAPER]).values()]
+    if worn:
+        sections = dressed_sections(sections, worn)
+    return live_frames(module, colors, candidate_poses(candidate), sections), entry["action"], candidate["frames"][0]
 
 
 def frame_words(record) -> tuple[int, int]:

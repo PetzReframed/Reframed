@@ -14,6 +14,7 @@ import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrde
   from "../shared/renderer.js";
 import {rotateRawOffset, rotationBasis} from "../shared/texture-orientation.js";
 import {afterTilt, drawBallModel, drawEye, headTurns, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
+import {createWardrobe, dressedForm} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {createLook} from "./look.mjs";
 
@@ -222,7 +223,8 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
   const records = layeredRecords(form, entry.frame, names);
   const balls = entry.diameters || tears.length ? form.balls.map((ball, index) => ({
-    ...ball, diameter: entry.diameters?.[index] ?? ball.diameter, shown: ball.shown || tears.includes(index)}))
+    ...ball, diameter: entry.diameters ? entry.diameters[index] + (form.grown?.[index] ?? 0) : ball.diameter,
+    shown: ball.shown || tears.includes(index)}))
     : form.balls;
   const frame = balls.map((_, index) => {
     if (index < form.baseBallCount) return records[index];
@@ -350,6 +352,13 @@ function publishLayers(doc, form) {
 // a look of web/babyz/look.mjs as `kind` with what that look takes. The head and the irises move toward their aims with
 // each frame the playback shows, before the frame is drawn, and the event of the frame answers the head's turn as
 // `head` (babyz/live-drawing.md#the-turn-of-the-head). The eyes are the one baby's, whatever room it is in.
+//
+// A live form that holds garments draws the baby in those it wears (clothing.mjs). babyz-baby-clothes asks about them
+// and changes them: its detail can `put` a garment on by its name, `take` off the one on a ball, with `table` on the
+// changing table, or put on a diaper the baby `need`s. The event answers `done`, whether that changed the clothes, with
+// the garment's `kind` and the name of the one `taken`, and always `state`, the `balls` the clothes restyle and whether
+// the baby is `diapered`. A baby the page does not draw live answers nothing. The baby starts in the clothes the
+// storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after each change.
 export function bindLiveModels(doc, clock = globalThis) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -371,6 +380,14 @@ export function bindLiveModels(doc, clock = globalThis) {
   // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
   const written = new WeakMap();
   let depthOrder = null;
+  // The baby's clothes, its form in them and how often they changed.
+  const wardrobe = form?.clothing && createWardrobe(form.clothing);
+  if (wardrobe) {
+    if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
+    // A baby that arrives in a room without a diaper gets one (Host::SwitchToNewEnvironment, VA 0x58e93a).
+    wardrobe.need();
+  }
+  let dressed = form && dressedForm(form, wardrobe?.state().worn), dressing = 0;
   const layersOf = place => place.getAttribute("data-layers") ?? "";
   // A frame of the high chair's names the ball the chair's tray is drawn after (data-tray-ball,
   // tools/babyz/pose_preview.py TRAY_BALL). Its drawing ends with what follows that ball in a group named after the
@@ -381,9 +398,9 @@ export function bindLiveModels(doc, clock = globalThis) {
   function write(group, turn, layers, head) {
     // The data of a live group from its frame's balls at a turn of the baby and of its head, with the layers its place
     // names.
-    const key = `${turn} ${head} ${layers}`;
+    const key = `${dressing} ${turn} ${head} ${layers}`;
     if (written.get(group) === key) return;
-    const attributes = liveFrameAttributes(form, group.dataset.liveFrame, form.ballPoints, turn, layers, head);
+    const attributes = liveFrameAttributes(dressed, group.dataset.liveFrame, form.ballPoints, turn, layers, head);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
@@ -427,15 +444,16 @@ export function bindLiveModels(doc, clock = globalThis) {
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
     const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
-    if (last?.id === id && last.turn === turn && last.layers === layers && String(last.head) === String(head)) {
+    if (last?.id === id && last.turn === turn && last.layers === layers && String(last.head) === String(head) &&
+        last.dressing === dressing) {
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, layers, head};
+    const frame = {id, group, picture: null, turn: 0, layers, head, dressing};
     if (number !== undefined) {
       write(group, turn, layers, head);
       const trayBall = group.dataset.trayBall === undefined ? null : Number(group.dataset.trayBall);
       Object.assign(frame, {number, turn,
-                            picture: drawBabyFrame(form, number, depthOrder, turn, trayBall, layers, head)});
+                            picture: drawBabyFrame(dressed, number, depthOrder, turn, trayBall, layers, head)});
       depthOrder = frame.picture.depthOrder;
       group.innerHTML = markup(frame);
     }
@@ -472,7 +490,7 @@ export function bindLiveModels(doc, clock = globalThis) {
     const last = shown.get(place), now = show(place);
     if (now.head) event.detail.head = now.head;
     if (last?.number !== undefined && last.turn !== now.turn) {
-      event.detail.shift = turnShift(form, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
+      event.detail.shift = turnShift(dressed, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
                                      last.head);
     }
   });
@@ -481,6 +499,23 @@ export function bindLiveModels(doc, clock = globalThis) {
   for (const place of doc.querySelectorAll("#room-entry-pose, use[data-house-baby]")) {
     observer.observe(place, {attributeFilter: ["href", "data-layers"]});
     show(place);
+  }
+  if (wardrobe) {
+    doc.addEventListener("babyz-baby-clothes", ({detail}) => {
+      const {put, take, need} = detail, before = String(wardrobe.state().worn);
+      if (put !== undefined) Object.assign(detail, {done: wardrobe.put(put), kind: form.clothing.garments[put]?.kind});
+      if (take !== undefined) {
+        const taken = wardrobe.take(take, detail.table);
+        Object.assign(detail, {done: taken !== null, taken, kind: form.clothing.garments[taken]?.kind});
+      }
+      if (need) wardrobe.need();
+      Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered()});
+      if (String(detail.state.worn) === before) return;
+      dressed = dressedForm(form, detail.state.worn);
+      dressing++;
+      for (const place of Array.from(shown.keys())) show(place);
+      doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
+    });
   }
   gaze?.addEventListener("change", () => {
     for (const frame of shown.values()) {

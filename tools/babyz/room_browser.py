@@ -13,6 +13,7 @@ from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
+from tools.babyz.clothing import WHITE_DIAPER, read_garments, saved_clothes
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_preview import draw_layers, larger_layout
@@ -63,8 +64,12 @@ CLOSET_TOY_INSTRUCTIONS = (" Drag {} out of the closet to take one. Release a to
 # A toy let go gently over a pillow presses the pillow down (babyz/toys.md#the-white-and-blue-pillow).
 PILLOWS = ("White Pillow", "Blue Pillow")
 PILLOW_INSTRUCTIONS = " Let a toy go gently over a pillow to squash the pillow."
-TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. Press its diaper to take it off, and "
-                      "lift the baby off the table to put a clean diaper on it.")
+# The clothes of the Clothes Closet (babyz/clothing.md#in-the-browser).
+CLOTHES_INSTRUCTIONS = (" Drag clothes out of the closets and let go of them over the baby to dress it. Press "
+                        "something the baby wears to take it off, and release it slowly over a closet to put it away.")
+TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. There you can press its diaper to "
+                      "take it off and put another one on. A baby you lift off the table without a diaper gets a clean "
+                      "one.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
 # The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).
@@ -96,9 +101,6 @@ CLOCK_INSTRUCTIONS = (" The cuckoo clock shows your computer's time, and while i
 WALL_INSTRUCTIONS = (" Hold the cuckoo clock still high on the wall, toward the right of the room and clear of the baby "
                      "and the toys, and let go to hang it there. Anywhere else it falls.")
 NO_WALL_INSTRUCTIONS = " This room has no wall to hang it on, so it falls when you let it go."
-# A diaper the hand takes off a baby on the changing table, clean or dirty, is a copy of one of these hidden models
-# (babyz/clothing.md#the-diaper-in-the-hand).
-DIAPER_MODELS = ["White Diaper", "Dirty White Diaper"]
 
 
 def either(names: list[str]) -> str:
@@ -115,12 +117,13 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     rendered, the Family Room's records play on its Record Player (record_player.py)."""
     # A saved baby is named and drawn as the Nursery does it, and every room's page keeps it under one name.
     baby_name = save = saved_appearance = None
-    load_type, portraits = 0, ()
+    load_type, portraits, worn = 0, (), [WHITE_DIAPER]
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name, load_type = saved_baby_identity(save)
         body, portraits = saved_body_and_portraits(save)
         saved_appearance = matching_saved_appearance(body)
+        worn = saved_clothes(body, saved_appearance)
     module = room_module(game_dir, room)
     backdrop_name = ROOMS[room].backdrop
     width, height, indices, colors = indexed_bitmap(module.get("BMP", backdrop_name))
@@ -138,10 +141,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # closet's copies (babyz/rooms.md#the-closets).
     held = closet_toys(game_dir, room, module)
     models = [toy for toy in held if toy not in dict(carried)]
-    # The Clothes Closet's changing table gives the hand the diaper it takes off, and the diaper genie takes a dirty
-    # one (babyz/clothing.md#the-diaper-genie-on-the-pages).
-    diapers = (DIAPER_MODELS if room == "Clothes Closet" and (game_dir / "Resource/Clothes/White Diaper.clo").is_file()
-               else [])
+    # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
+    # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages).
+    garments = read_garments(game_dir) if room == "Clothes Closet" else {}
     # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
     seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
     # The Block Bucket gives the hand copies of the hidden models of its blocks, one for each filmstrip of Block.toy
@@ -149,9 +151,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     blocks = (list(BLOCKS) if "Block Bucket" in {*dict(carried), *models}
               and (game_dir / "Resource/Toyz/Block.toy").is_file() else [])
     toy_layer = toy_data = toy_lines = ""
-    if carried or models or diapers:
+    if carried or models or garments:
         toy_layer, toy_data, toy_lines = room_toys(game_dir, room, carried, width, height, colors, language,
-                                                   models + seeds + blocks + diapers)
+                                                   models + seeds + blocks, garments)
     # The records draw above the room's image and the needle above the record on the player, so with the songs the
     # player's needle leaves that image.
     record_layer = record_scripts = ""
@@ -161,7 +163,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
             needleless_player(game_dir, colors, layers, room, larger, width, height))
     # The closets show their catalogues above the room's image, and their slots give the hand the toys the page
     # carries (babyz/rooms.md#the-closets).
-    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models])
+    closets = room_closets(game_dir, room, module, colors, width, height, [*dict(carried), *models], garments)
     # A closet behind doors shows its shut and its open frame itself, so it leaves the room's image.
     doors = door_closets(room, module) if closets else []
     if closets:
@@ -171,7 +173,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The diaper genie opens and shuts, so it leaves the room's image and draws above it, where nothing drawn after it
     # reaches its rectangle.
     genie_layer = ""
-    if diapers:
+    if garments:
         genie_layer, genie_scripts = genie_view(module, colors, width, height, language)
         record_scripts += genie_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
@@ -193,7 +195,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if pose_view is None:
         pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                     saved_appearance=saved_appearance, reach=bool(carried or models),
-                                    table=room == "Clothes Closet", live=True)
+                                    table=room == "Clothes Closet", live=True, worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
     # (babyz/clothing.md#the-changing-table-on-the-pages).
     table = table_attribute(room, pose_view)
@@ -226,8 +228,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # The arrows move a closet that holds more than it shows.
     if any(int(limit) > 1 for limit in re.findall(r'data-limit="(-?\d+)"', closets)):
         instructions += CLOSET_INSTRUCTIONS
-    if "data-takes=" in closets:
+    if held and closets:
         instructions += CLOSET_TOY_INSTRUCTIONS.format(either([{**CARRIED, **CLOSET_ONLY}[toy] for toy in held]))
+    if garments and closets:
+        instructions += CLOTHES_INSTRUCTIONS
     if doors:
         instructions += CABINET_INSTRUCTIONS
     wipes = [CARRIED[toy] for toy in ("Rag", "Towel") if toy in {*dict(carried), *models}]

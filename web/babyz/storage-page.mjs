@@ -8,6 +8,8 @@
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
+// - A babyz-clothes event, detail the state of the baby's wardrobe (clothing.mjs), keeps what the baby wears under
+//   babyz:clothes:<id>, which the next load puts on #baby-live for live-models.mjs. It runs after this module.
 // - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
@@ -21,7 +23,7 @@ import {editCareFields, readCareFields} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {babyzDiaperKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
+import {babyzClothesKey, babyzDiaperKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -168,6 +170,24 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       storage.setItem(babyzDiaperKey(baby.id), event.detail?.status === 1 ? "1" : "0");
     } catch {
       // A refused write keeps the status for this visit alone.
+    }
+  });
+  // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
+  const live = doc.getElementById("baby-live");
+  if (live && kept && baby) {
+    try {
+      const clothes = JSON.parse(storage.getItem(babyzClothesKey(baby.id)));
+      if (clothes) live.dataset.clothes = JSON.stringify(clothes);
+    } catch {
+      // Without a readable state the baby wears what the page was prepared with.
+    }
+  }
+  doc.addEventListener("babyz-clothes", event => {
+    if (!kept || !baby) return;
+    try {
+      storage.setItem(babyzClothesKey(baby.id), JSON.stringify(event.detail));
+    } catch {
+      // A refused write keeps the clothes for this visit alone.
     }
   });
   const show = text => { status.textContent = text; };

@@ -435,13 +435,17 @@ class InstalledCrawlTests(unittest.TestCase):
 
         house = form(entry_pose_view(self.game, colors, 0, 0, 0, crawl=True, **options))
         kitchen = form(entry_pose_view(self.game, colors, 0, 0, 0, **options))
-        # Each view carries the layers of its own layered groups (babyz/live-drawing.md#the-layers), and the mouth's
-        # point where it holds the high chair.
-        shared = ("frames", "groups", "layers", "layerScripts", "ballPoints")
+        # Each view carries the layers of its own layered groups (babyz/live-drawing.md#the-layers), the mouth's point
+        # where it holds the high chair and, where it holds the changing table, every garment in the place of the one
+        # the baby wears (babyz/clothing.md#in-the-browser).
+        shared = ("frames", "groups", "layers", "layerScripts", "ballPoints", "clothing")
         rest = lambda data: {key: value for key, value in data.items() if key not in shared}
         self.assertEqual(rest(house), rest(nursery))
         for key in ("frames", "layers", "layerScripts", "ballPoints"):
             self.assertEqual(house[key], {**nursery[key], **kitchen[key]}, key)
+        self.assertEqual(house["clothing"], kitchen["clothing"])
+        self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
+                         [(["White Diaper"], 84), (["White Diaper"], 1)])
         self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
                          {"bite", "chew", "swallow", "hand-bite", "113"})
         self.assertEqual({key: value for key, value in house["ballPoints"].items() if key not in nursery["ballPoints"]},

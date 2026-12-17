@@ -325,15 +325,20 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
 });
 
 // A Playroom page whose document lists its toys in page order, the room's own toy of `kind` first. A toy's view clones
-// it as the browser clones the toy's svg, and puts the clone after itself or leaves the page.
-function playroomPage(kind = "firetruck") {
+// it as the browser clones the toy's svg, and puts the clone after itself or leaves the page. With `garment`, the name
+// of a garment's module, the toy is that garment's model, which lies in a template after the toys instead.
+function playroomPage(kind = "firetruck", garment) {
   const toys = [];
   const doc = {
     documentElement: {dataset: {}},
     addEventListener() {},
     getElementById: id => toys.find(toy => toy.id === id) ?? null,
-    querySelectorAll: selector => selector.endsWith(":not([data-bound])")
-      ? toys.filter(toy => !("bound" in toy.dataset)) : [...toys],
+    querySelectorAll: selector => selector === "template[data-toy-models]" ? (garment ? [template] : [])
+      : selector.endsWith(":not([data-bound])") ? toys.filter(toy => !("bound" in toy.dataset)) : [...toys],
+  };
+  const template = {
+    content: {querySelector: selector => selector.includes(`"${kind}"`) ? own : null, querySelectorAll: () => [own]},
+    after: view => toys.push(view.querySelector()),
   };
   function viewed(toy) {
     toy.removeAttribute = key => { delete toy[key]; };
@@ -350,8 +355,8 @@ function playroomPage(kind = "firetruck") {
     });
     return toy;
   }
-  const own = viewed(ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}));
-  toys.push(own);
+  const own = viewed(ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom", ...(garment ? {garment} : {})}));
+  if (!garment) toys.push(own);
   return {doc, own, toys};
 }
 
@@ -382,6 +387,32 @@ test("a closet's toy that the first fill does not place is copied from a hidden 
   bindMovableToys(second.doc, clockWith(store, () => 0).clock);
   assert.deepEqual(second.toys.map(toy => [toy.id, toy.ownerSVGElement.display, toy.transform]),
                    [["playroom-train", "none", undefined], ["playroom-train-closet-1", undefined, "translate(100 100)"]]);
+});
+
+test("a garment is copied from its model in the room's template, also on the next page", () => {
+  const records = new Map();
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const {clock, advance, pagehide} = clockWith(store, () => 0);
+  const first = playroomPage("plaid-shirt", "Plaid Shirt");
+  bindMovableToys(first.doc, clock);
+  assert.equal(first.own.dataset.bound, undefined);
+  const scene = {querySelector: () => null, querySelectorAll: first.doc.querySelectorAll};
+  const take = toy => takeFromCloset(first.doc, {toy, pointer: {...HAND, clientX: 400, clientY: 400,
+                                                                target: {closest: () => scene}}}, clock);
+  assert.deepEqual([take("train"), take("plaid-shirt"), take("plaid-shirt")], [false, true, true]);
+  // Each copy is a toy of the room of its own, and the model stays in the template.
+  const names = ["playroom-plaid-shirt-closet-1", "playroom-plaid-shirt-closet-2"];
+  assert.deepEqual(first.toys.map(toy => toy.id), names);
+  assert.deepEqual(first.toys.map(toy => toy.dataset.garment), ["Plaid Shirt", "Plaid Shirt"]);
+  first.toys[0].pointerdown({...HAND, clientX: 400, clientY: 400});
+  first.toys[0].pointerup({...HAND, clientX: 400, clientY: 400});
+  advance();
+  pagehide();
+  assert.deepEqual(JSON.parse(records.get("babyz:Playroom:toys")), {away: [], copies: names});
+  const second = playroomPage("plaid-shirt", "Plaid Shirt");
+  bindMovableToys(second.doc, clockWith(store, () => 0).clock);
+  assert.deepEqual(second.toys.map(toy => [toy.id, toy.transform]),
+                   [[names[0], "translate(100 100)"], [names[1], undefined]]);
 });
 
 // The toy goes back in the room's closet at a gentle release: the room holds a closet that keeps toys, and it takes

@@ -22,7 +22,8 @@ from tools.babyz.page_modules import LIVE_MODULE, module_script
 from tools.babyz.pose_preview import entry_point, entry_pose_view
 from tools.babyz.pose_tears import after_tilt, rotation_coefficients
 
-# Draws the frames named on standard input in turn as the page draws them, turned by `yaw`, with the layers named by
+# Draws the frames named on standard input in turn as the page draws them, in the clothes the form's baby starts with,
+# turned by `yaw`, with the layers named by
 # `layers` and with the head turned by `headTurn`: each from ball order, as the prepared frames are, into the markup the
 # page gives the frame's group, with its drawn balls moved as the frame's hit data and the data the page works out for a
 # group it makes, and each again on the depth order the frame before left, giving the order of its drawn balls. A baby
@@ -31,9 +32,10 @@ from tools.babyz.pose_tears import after_tilt, rotation_coefficients
 # draws after that ball, as the page's drawing of a chair frame does.
 SCRIPT = """
 import {drawBabyFrame, liveFrameAttributes, pictureMarkup} from %s;
+import {dressedForm} from %s;
 let text = "";
 for await (const chunk of process.stdin) text += chunk;
-const {form, numbers, yaw, trayBall, layers, headTurn} = JSON.parse(text);
+const {form: undressed, numbers, yaw, trayBall, layers, headTurn} = JSON.parse(text), form = dressedForm(undressed);
 if (yaw || headTurn || !form.origin) {
   const plain = {...form, origin: [0, 0]};
   form.origin = liveFrameAttributes(plain, numbers[0], {}, yaw, layers, headTurn)["data-hold-center"].split(",")
@@ -115,8 +117,8 @@ def live_drawings(form: dict, numbers: list[str], yaw: int = 0, tray_ball: int |
     its markup, hit data and the data the page works out for a group it makes from ball order, and its drawn balls'
     order on the depth order carried from the frame before. With `tray_ball` each markup ends with the group of what the
     frame draws after that ball, as the page's drawing of a high chair frame does."""
-    module = json.dumps((ROOT / "web/babyz/live-models.mjs").as_uri())
-    done = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT % module],
+    modules = tuple(json.dumps((ROOT / "web/babyz" / name).as_uri()) for name in ("live-models.mjs", "clothing.mjs"))
+    done = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT % modules],
                           input=json.dumps({"form": form, "numbers": numbers, "yaw": yaw, "trayBall": tray_ball,
                                             "layers": layers, "headTurn": head_turn}),
                           cwd=ROOT, capture_output=True, text=True, check=True, timeout=600)

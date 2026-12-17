@@ -2,6 +2,7 @@
 shows it, the away frame of each entry in every slot its scroll positions bring it to, and its Up and Down buttons. The
 page's closet module (web/babyz/closet.mjs) shows the entries of the current position and scrolls."""
 
+from collections.abc import Iterable
 import json
 from pathlib import Path
 import struct
@@ -36,6 +37,8 @@ class Closet(NamedTuple):
     # For a closet behind doors, the frame it shows while they are shut and the frame whose bounds are the doors'
     # rectangle.
     door: tuple[str, str] | None = None
+    # The second mask of a clothing closet, field 0x47fc, by which it also takes back what another one gives.
+    also: int = 0
 
 
 def edges(lefts, tops, rights, bottoms) -> tuple[tuple[int, int, int, int], ...]:
@@ -45,7 +48,9 @@ def edges(lefts, tops, rights, bottoms) -> tuple[tuple[int, int, int, int], ...]
 # The constructors of Babyz.exe give each closet's values to SpriteCloset::SpriteCloset (VA 0x65fc81): the category bit,
 # the slots of a row and the rows shown, the clothing flag, the justification and the away offset, which -1 turns
 # into the row (SpriteContainer::get_away_frame_offset, VA 0x664d3d). Each room's InitTempAlpo passes the slot arrays
-# and initialize_buttons the insets (VA 0x6607e4). The rooms.md table lists the addresses.
+# and initialize_buttons the insets (VA 0x6607e4). The rooms.md table lists the addresses. The closets for clothes, for
+# bottom clothes, for socks and for the rest give one second mask, the category bits of all four.
+CLOTHES = 0x702000
 CLOSETS = {
     # SpriteNurseryBookShelf (VA 0x67fc38), Nursery RVA 0x207a and 0x2110.
     "nursery-bookshelf": Closet("NURSERY_CLOSET", 0x10000, 1, 7, False, True, (0,) * 7, edges(
@@ -70,13 +75,13 @@ CLOSETS = {
     # set_callback_data, RVA 0x367c-0x370e), and the callback scrolls every closet it holds in turn (VA 0x65fb85).
     "clothes-closet": Closet("CHANGEROOM_CLOTHESCLOS", 0x2000, 1, 4, True, False, (0,) * 4, edges(
         (0, 80, 156, 233), (14, 13, 13, 13), (80, 156, 233, 313), (133, 132, 132, 132)),
-        linked=("socks-closet", "bottom-clothes-closet")),
+        linked=("socks-closet", "bottom-clothes-closet"), also=CLOTHES),
     # SpriteChangeroomBottomClothesCloset (VA 0x67db38), RVA 0x2f37, without buttons.
     "bottom-clothes-closet": Closet("CHANGEROOM_CLOTHESCLOS_BOTTOM", 0x100000, 1, 4, True, False, (0,) * 4, edges(
-        (2, 78, 157, 231), (0, 0, 0, 0), (78, 156, 231, 311), (127, 127, 127, 127)), None),
+        (2, 78, 157, 231), (0, 0, 0, 0), (78, 156, 231, 311), (127, 127, 127, 127)), None, also=CLOTHES),
     # SpriteChangeroomSocksCloset (VA 0x67ee98), RVA 0x307e, without buttons.
     "socks-closet": Closet("CHANGEROOM_SOCKS_CLOSET", 0x200000, 1, 4, True, True, (0,) * 4, edges(
-        (0, 80, 159, 238), (0, 0, 0, 0), (79, 158, 237, 313), (35, 35, 35, 35)), None),
+        (0, 80, 159, 238), (0, 0, 0, 0), (79, 158, 237, 313), (35, 35, 35, 35)), None, also=CLOTHES),
     # SpriteChangeroomDiaperCloset (VA 0x67e238), RVA 0x332c and 0x3757.
     "diaper-closet": Closet("CHANGEROOM_DIAPERCLOS", 0x800000, 1, 3, True, True, (0,) * 3, edges(
         (5, 68, 131), (5, 4, 3), (68, 131, 195), (58, 57, 56))),
@@ -89,7 +94,7 @@ CLOSETS = {
     # RVA 0x35ed and 0x373e.
     "misc-closet": Closet("CHANGEROOM_MISCCLOS", 0x400000, 3, 5, True, True, (0, 0, 1, 2, 2), edges(
         (0, 56, 112) * 5, (13, 13, 13, 13, 83, 83, 83, 83, 153, 153, 153, 153, 223, 223, 223), (56, 112, 168) * 5,
-        (74, 74, 74, 147, 147, 147, 217, 217, 217, 287, 287, 287, 351, 351, 351))),
+        (74, 74, 74, 147, 147, 147, 217, 217, 217, 287, 287, 287, 351, 351, 351)), also=CLOTHES),
 }
 # The closets each room page shows. The Kitchen's food closet, which its own page binds, is not among them.
 ROOM_CLOSETS = {"Nursery": ("nursery-bookshelf",), "Attic": ("attic-closet",), "Playroom": ("playroom-closet",),
@@ -234,15 +239,17 @@ def closet_buttons(room: PeFile, colors: list[str], closet: Closet) -> str:
 
 
 def closet_keeps(game_dir: Path, closet: Closet, area: dict, takes: dict[str, str]) -> str:
-    """The attributes that let the closet take back the carried toys whose kinds `takes` gives. SpriteCloset::
-    GetDropTest (VA 0x6618b3) takes a toy whose draw point lies in the closet's rectangle, the EntireArea frame's bounds
-    (SpriteContainer::FixRects, VA 0x6650ae), and whose LoadInfo flags (AlpoSprite::SetLoadInfo, VA 0x63ff80) share a
-    bit with the closet's category. Its other mask, which the clothing closets give, concerns no carried toy."""
+    """The attributes that let the closet take back the carried toys and the garments whose kinds `takes` gives.
+    SpriteCloset::GetDropTest (VA 0x6618b3) takes one whose draw point lies in the closet's rectangle, the EntireArea
+    frame's bounds (SpriteContainer::FixRects, VA 0x6650ae), and whose LoadInfo flags (AlpoSprite::SetLoadInfo,
+    VA 0x63ff80) share a bit with the closet's category or with its second mask. The diaper closet's own test refuses a
+    dirty diaper (VA 0x67e3cc), which has a kind of its own here that no closet's `takes` holds."""
     kinds = []
     for stem, kind in takes.items():
-        path = game_dir / "Resource/Toyz" / f"{stem}.toy"
-        records = catalogue(PeFile(path)) if path.is_file() else None
-        if any(record["flags"] & closet.category for record in records or ()):
+        path = next((path for folder, pattern in FOLDERS
+                     if (path := game_dir / folder / f"{stem}{pattern[1:]}").is_file()), None)
+        records = catalogue(PeFile(path)) if path else None
+        if any(record["flags"] & (closet.category | closet.also) for record in records or ()):
             kinds.append(kind)
     return f' data-keeps="{",".join(sorted(kinds))}" data-drop="{rect_list([bounds(area)])}"' if kinds else ""
 
@@ -315,9 +322,10 @@ def closet_toys(game_dir: Path, room_name: str, room: PeFile) -> list[str]:
 
 
 def room_closets(game_dir: Path, room_name: str, room: PeFile, colors: list[str], width: int, height: int,
-                 carried: list[str]) -> str:
-    """The room's closets, whose slots give the hand the `carried` toys that the room's page carries."""
-    takes = {toy: TOY_KINDS[toy] for toy in carried if toy in TOY_KINDS}
+                 carried: list[str], garments: Iterable[str] = ()) -> str:
+    """The room's closets, whose slots give the hand the `carried` toys that the room's page carries and the
+    `garments`, by their modules' names."""
+    takes = {toy: TOY_KINDS[toy] for toy in carried if toy in TOY_KINDS} | {name: slug(name) for name in garments}
     return "".join(closet_view(game_dir, room, colors, width, height, key, takes)
                    for key in shown_closets(room_name, room))
 

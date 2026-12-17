@@ -1140,7 +1140,7 @@ export function petRegion(ball) {
 }
 // The balls the White Diaper restyles, by which a take-off finds it: its description's rows give balls 66, 67 and 70,
 // and ForceADiaperOnIfNeeded colours the same three (VA 0x5975d7, babyz/clothing.md#the-clothing-modules).
-const DIAPER_BALLS = [66, 67, 70];
+const WHITE_DIAPER = "White Diaper", DIAPER_BALLS = [66, 67, 70];
 // The turn a baby sits at in the first high chair, in 256ths of a turn (GetSitAlignAngle, VA 0x560450).
 const CHAIR_TURN = 30;
 
@@ -1487,7 +1487,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79). The page's baby has no bubble suit.
     if (seat?.state === "table") {
       Object.assign(goals.free, {look: 2, talk: true});
-      if (!seat.wearing) changeDiaper(0);
+      if (!clothes().diapered) {
+        clothes({need: true});
+        changeDiaper(0);
+      }
     }
     seat = null;
     tieToCrib(false);
@@ -3466,13 +3469,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (VA 0x52bbc4-0x52bbe2). The state's entry turns the automatic look off, pushes action 356 and draws the action it
     // plays next: 582 at a 5 percent chance, else 356 at 75 percent, else 428 (VA 0x5c4a6b-0x5c4aeb). It looks forward
     // (0x5c4af9), notes that the baby wears its diaper, clears its count of updates and its wish to get out, and draws
-    // the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The page's baby wears its diaper
-    // here: the only way the page takes it off is on this table, and leaving the table puts a clean one on. The frame
-    // of the baby's last crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table
-    // from the drop, as it does in the crib.
+    // the rand2(15, 60) seconds it waits before it wants out (VA 0x5c4b0e-0x5c4b52). The frame of the baby's last
+    // crying, field 0x51b0, belongs to the baby in the original. The page counts it on the table from the drop, as it
+    // does in the crib.
     resetStack();
     goals.free.look = 0;
-    Object.assign(seat, {state: "table", worn: true, wearing: true, count: 0, wantsOut: false, lastCry: 0});
+    Object.assign(seat, {state: "table", worn: clothes().diapered, count: 0, wantsOut: false, lastCry: 0});
     pushTable(356);
     seat.action = (random() >> 2) % 100 < 5 ? 582 : (random() >> 2) % 100 < 75 ? 356 : 428;
     look("forward");
@@ -3515,8 +3517,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // its irises at the player (VA 0x5c4cbb-0x5c4dda). It also tilts the body by 8 units through the fudger at 0x288,
     // which the page's drawing leaves out.
     seat.count++;
-    if (seat.worn !== seat.wearing) {
-      seat.worn = seat.wearing;
+    const {diapered} = clothes();
+    if (seat.worn !== diapered) {
+      seat.worn = diapered;
       resetStack();
       if (!seat.queue.length) seat.neutral = seat.shown.action.end;
       pushTable(441);
@@ -4757,6 +4760,19 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     onFeeding?.("diaper", {status});
   }
+  // What the baby wears (babyz/clothing.md#in-the-browser). The module that draws the baby live keeps it, answers about
+  // it and changes it (live-models.mjs, babyz-baby-clothes). A page that shows prepared frames only, or whose
+  // installation has no White Diaper to prepare, keeps no more than whether the baby wears its diaper.
+  let bare = false;
+  function clothes(request = {}) {
+    const detail = {...request};
+    doc.dispatchEvent?.(new CustomEvent("babyz-baby-clothes", {detail}));
+    if (detail.state) return detail;
+    if (request.need) bare = false;
+    const taken = !bare && request.table && DIAPER_BALLS.includes(request.take) ? WHITE_DIAPER : null;
+    if (taken) bare = true;
+    return {...detail, taken, kind: taken ? 1 : undefined, balls: bare ? [] : DIAPER_BALLS, diapered: !bare};
+  }
   function loadDiaper() {
     // LoadBabyBiorhythms (0x58bf8d) sets the poop countdown to rand2(2, 5) x 840 at percentChance(20), else to
     // rand2(2, 30) x 840 (0x58c5dc-0x58c657), and then SetDiaperStatus with the saved dirty flag (0x58cbb2-0x58cbd5),
@@ -4993,6 +5009,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     heldSleep.emotion = null;
     askEyes("normal");
   }
+  // A garment that the hand lets go over the baby in the Clothes Closet goes on it, at any speed: its draw point must
+  // lie in the baby's draw rectangle (Clot::DropOnChrz, VA 0x698f31), and a dirty diaper does not go on (VA 0x589a80,
+  // babyz/clothing.md#putting-clothes-on). A diaper makes the baby's diaper clean (VA 0x699504).
+  scene.addEventListener("babyz-clothes-drop", event => {
+    const {garment, point: [x, y]} = event.detail;
+    if (scene.dataset?.room !== "Clothes Closet" || roomPose.getAttribute("display") === "none") return;
+    const [left, top, right, bottom] = drawRect();
+    if (x < left || x >= right || y < top || y >= bottom) return;
+    const {done, kind} = clothes({put: garment});
+    if (!done) return;
+    event.preventDefault();
+    status.textContent = `${garment} put on.`;
+    if (kind === 1) changeDiaper(0);
+  });
   scene.addEventListener("pointerdown", event => {
     trackHand(event);
     // A room the baby is not in keeps its place for the baby out of sight, as while the baby sleeps in its crib. A press
@@ -5006,25 +5036,27 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const frame = roomPose.getAttribute("href").slice(1);
     const data = doc.getElementById(frame).dataset;
     const x = Math.floor(local.x), y = Math.floor(local.y);
-    // In the Clothes Closet a press in the draw rectangle of the baby on the changing table is a take-off:
-    // XBallz::HitTestForClothes picks a ball of the diaper within 10 pixels of the pointer, and
-    // Clothing::RemoveItemFromChrz takes the diaper off, which it does only in state 3 (BabySprite::RunClicks,
-    // VA 0x586c13-0x586c42, 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its
-    // next update. A press that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page
-    // lifts the baby.
-    if (seat?.state === "table" && seat.wearing) {
+    // In the Clothes Closet a press in the draw rectangle of the baby is a take-off: XBallz::HitTestForClothes picks a
+    // ball of its clothes within 10 pixels of the pointer, and Clothing::RemoveItemFromChrz takes the garment on that
+    // ball off, the diaper only in state 3, on the changing table (BabySprite::RunClicks, VA 0x586c13-0x586c42,
+    // 0x586d82-0x586db7, babyz/clothing.md#taking-clothes-off). State 3 sees the change at its next update. A press
+    // that takes nothing off goes on as any other press (VA 0x586dc3, 0x586fa8), which on the page lifts the baby.
+    if (scene.dataset?.room === "Clothes Closet") {
       const [left, top, right, bottom] = drawRect();
       const [tx, ty] = translation();
-      if (x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom &&
-          DIAPER_BALLS.includes(hitClothesBall(hitBalls(frame), x, y, DIAPER_BALLS, 10))) {
-        seat.wearing = false;
-        status.textContent = "Diaper taken off.";
-        // BabySprite::CreateClothingTakenOffBaby makes the diaper a sprite of its module, gives it to the hand and
-        // marks it dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page gives
-        // the hand a copy of the room's hidden diaper of that kind, as a closet's slot gives a toy (intercom.mjs
-        // takeFromCloset, babyz/clothing.md#the-diaper-in-the-hand).
-        const dirty = (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
-        onFeeding?.("closet-take", {toy: dirty ? "dirty-diaper" : "diaper", pointer: event});
+      const picked = x + tx >= left && x + tx < right && y + ty >= top && y + ty < bottom
+        ? hitClothesBall(hitBalls(frame), x, y, clothes().balls, 10) : -1;
+      const {taken, kind} = picked < 0 ? {} : clothes({take: picked, table: seat?.state === "table"});
+      if (taken) {
+        status.textContent = `${taken} taken off.`;
+        // BabySprite::CreateClothingTakenOffBaby makes the garment a sprite of its module, gives it to the hand and
+        // marks a diaper dirty when the baby's diaper status is 1 (VA 0x598874-0x5988c7, 0x598a7a-0x598aaa). The page
+        // gives the hand a copy of the room's model of that garment, as a closet's slot gives a toy (intercom.mjs
+        // takeFromCloset, babyz/clothing.md#a-garment-in-the-hand).
+        const dirty = kind === 1 &&
+          (baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus)) === 1;
+        onFeeding?.("closet-take", {toy: (dirty ? "dirty-" : "") + taken.toLowerCase().replaceAll(" ", "-"),
+                                    pointer: event});
         return;
       }
     }

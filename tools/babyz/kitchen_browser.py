@@ -9,6 +9,7 @@ from pathlib import Path
 from server.petz.assets import AssetError, PeFile
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.clothing import WHITE_DIAPER, saved_clothes
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.kitchen_closet import CARRIED, CLOSET, closet_script, closet_view
 from tools.babyz.kitchen_feeding import (INSTRUCTIONS, SPOON_INSTRUCTIONS, bottle_view, care_output,
@@ -65,12 +66,13 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     (babyz/autonomous-play.md#the-crawl)."""
     # A saved baby is named and drawn as the Nursery does it, and the two pages keep it under one name.
     baby_name = save = saved_appearance = None
-    load_type, portraits = 0, ()
+    load_type, portraits, worn = 0, (), [WHITE_DIAPER]
     if saved_baby is not None:
         save = saved_baby.read_bytes()
         baby_name, load_type = saved_baby_identity(save)
         body, portraits = saved_body_and_portraits(save)
         saved_appearance = matching_saved_appearance(body)
+        worn = saved_clothes(body, saved_appearance)
     room = PeFile(game_dir / KITCHEN_MODULE)
     width, height, indices, colors = indexed_bitmap(room.get("BMP", "KITCHEN"))
     language = next(r.language for r in room.resources if (r.kind, r.name) == ("BMP", "KITCHEN"))
@@ -87,7 +89,7 @@ def write_kitchen_page(game_dir: Path, output: Path | None, *, smaller_layout: b
     chair = next((layer["rect"] for layer in layers if layer["name"] == "High Chair"), None) if bottle_point else None
     pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
                                 saved_appearance=saved_appearance, chair=chair is not None, crib=crib, reach=crib,
-                                table=crib, live=True, crawl=crib)
+                                table=crib, live=True, crawl=crib, worn=worn)
     live = 'id="baby-live"' in pose_view
     bottle = bottle_view(game_dir, colors, width, height, bottle_point, live=live)
     feeding = scene_attribute(chair, pose_view) if bottle else ""

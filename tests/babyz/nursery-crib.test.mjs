@@ -2,12 +2,13 @@
 // (web/babyz/house-travel.mjs) and the energy the page keeps (web/babyz/storage-page.mjs), on document models of the
 // pages that tools/babyz/nursery_browser.py and house_browser.py prepare (babyz/sleep.md), and the Clothes Closet's
 // changing table, the other tall ledge the pages play (babyz/clothing.md#the-changing-table-on-the-pages), where the
-// hand takes the diaper it takes off (babyz/clothing.md#the-diaper-in-the-hand) and a baby that wants off the table
+// hand takes the diaper it takes off (babyz/clothing.md#a-garment-in-the-hand) and a baby that wants off the table
 // cries (babyz/clothing.md#the-cry-on-the-changing-table).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
   hitClothesBall, sleepyAt, transitionPath} from "../../web/babyz/entry-playback.mjs";
+import {createWardrobe} from "../../web/babyz/clothing.mjs";
 import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
 import {encodeBabySave} from "../../web/babyz/storage.mjs";
@@ -136,13 +137,14 @@ const TABLE_CRY_SCRIPTS = {
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
 // the cry on the table, without the baby's voice. The page draws the baby's eyelids, as asks() tells. With `feels` the
 // baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every frame, so that
-// the baby turns, and answers each new turn with a move of the model origin by `shift`.
+// the baby turns, and answers each new turn with a move of the model origin by `shift`. `clothes` holds the clothes the
+// live drawing keeps, as createWardrobe gives them, and answers about them.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, live = false,
-                  shift = null, feels = false, performance} = {}) {
+                  shift = null, feels = false, performance, clothes} = {}) {
   const handlers = {}, listeners = {}, children = [];
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
-    dataset: table ? {changingTable: TABLE} : {cribLedges: LEDGES}, children,
+    dataset: table ? {changingTable: TABLE, room: "Clothes Closet"} : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], setPointerCapture() {},
     querySelector: selector => !table && selector === "img[data-crib-front]" ? front : null,
@@ -202,6 +204,15 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   let drawnAt = "0";
   const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent(event) {
     hearLook(event);
+    if (clothes && event.type === "babyz-baby-clothes") {
+      const {put, take, table, need} = event.detail, answer = {};
+      if (put) answer.done = clothes.put(put);
+      if (take !== undefined) answer.taken = clothes.take(take, table);
+      if (need) clothes.need();
+      Object.assign(event.detail, answer, {kind: CLOTHES[put ?? answer.taken]?.kind, state: clothes.state(),
+                                           balls: clothes.balls(), diapered: clothes.diapered()});
+      return true;
+    }
     if (shift && event.type === "babyz-baby-frame" && baby.turn() !== drawnAt) {
       drawnAt = baby.turn();
       event.detail.shift = shift;
@@ -237,6 +248,12 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     touch: () => nodes["baby-touch"].textContent, diaper: () => nodes["held-audio"]?.dataset.diaperStatus,
     later: seconds => { time += 1000 * seconds; },
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
+    // A garment let go with its draw point at (x, y): whether the baby takes it.
+    drop(garment, x, y) {
+      const asked = new CustomEvent("babyz-clothes-drop", {cancelable: true, detail: {garment, point: [x, y]}});
+      handlers["babyz-clothes-drop"](asked);
+      return asked.defaultPrevented;
+    },
     move: (x, y) => handlers.pointermove(event("pointermove", x, y)),
     release: (x, y) => handlers.pointerup(event("pointerup", x, y)),
     tick() {
@@ -945,10 +962,10 @@ test("a press on the diaper of a baby on the changing table takes it off, and le
   // Ball 81 lies on (80, 182) and ball 70 on (80, 187): a press 10 below ball 70 takes the diaper off, and the hand
   // takes the dirty diaper, a copy of the room's hidden model, as a closet's slot gives a toy. The baby stays.
   baby.press(80, 197);
-  assert.equal(baby.touch(), "Diaper taken off.");
+  assert.equal(baby.touch(), "White Diaper taken off.");
   assert.equal(baby.room.dataset.held, undefined);
   assert.deepEqual(baby.kinds("closet-take").map(({toy, pointer}) => [toy, pointer.clientX, pointer.clientY]),
-                   [["dirty-diaper", 80, 197]]);
+                   [["dirty-white-diaper", 80, 197]]);
   // The next update plays action 441 and sets status 2.
   assert.deepEqual(baby.ticks(3), ["table-441-0", "table-441-1", "crib-stretch-tummy-0"]);
   assert.deepEqual(baby.kinds("diaper"), [{status: 2}]);
@@ -976,9 +993,62 @@ test("the hand takes a clean diaper off the baby on the changing table as a clea
   baby.ticks(16);
   baby.nodes["held-audio"].dataset.diaperStatus = "0";
   baby.press(80, 197);
-  assert.equal(baby.touch(), "Diaper taken off.");
-  assert.deepEqual(baby.kinds("closet-take").map(({toy}) => toy), ["diaper"]);
+  assert.equal(baby.touch(), "White Diaper taken off.");
+  assert.deepEqual(baby.kinds("closet-take").map(({toy}) => toy), ["white-diaper"]);
   assert.deepEqual(baby.words, []);
+});
+
+// Two diapers and pants on ball 70 and a shirt on ball 81, which every frame of the baby has at its origin.
+const CLOTHES = {"White Diaper": {kind: 1, balls: [[70]]}, "Other Diaper": {kind: 1, balls: [[70]]},
+                 "Plain Pants": {kind: 5, balls: [[70]]}, "Plaid Shirt": {kind: 6, balls: [[81]]}};
+
+test("in the Clothes Closet a garment goes on where it is let go over the baby, and a press takes it off", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = nursery({words: [80, 0, 0, 320, ...DROP, 0, 0], table: true, clothes});
+  // The baby stands at (500, 300), in the draw rectangle from (483, 283) to (517, 317).
+  assert.deepEqual([[482, 300], [517, 300], [500, 282], [500, 317]].map(([x, y]) => baby.drop("Plaid Shirt", x, y)),
+                   Array(4).fill(false));
+  assert.equal(baby.touch(), undefined);
+  assert.equal(baby.drop("Plaid Shirt", 483, 316), true);
+  assert.equal(baby.touch(), "Plaid Shirt put on.");
+  // A second shirt does not go on over the first, and stays in the room.
+  assert.equal(baby.drop("Plaid Shirt", 500, 300), false);
+  assert.deepEqual(clothes.state().worn, ["White Diaper", "Plaid Shirt"]);
+  // Pants over a dirty diaper leave its status, and a press on them gives them to the hand as they are.
+  assert.equal(baby.drop("Plain Pants", 500, 300), true);
+  assert.deepEqual(clothes.state().worn, ["Plaid Shirt", "Plain Pants"]);
+  assert.deepEqual([baby.diaper(), baby.kinds("diaper")], ["1", []]);
+  baby.press(500, 305);
+  assert.deepEqual([baby.touch(), baby.room.dataset.held], ["Plain Pants taken off.", undefined]);
+  // A press 14 above ball 81 takes the shirt on it off. Nearer to ball 70 the press would be the diaper's, which lies
+  // in front. Off the changing table the diaper stays on, and a press on it lifts the baby.
+  baby.press(500, 286);
+  assert.deepEqual(baby.kinds("closet-take").map(({toy}) => toy), ["plain-pants", "plaid-shirt"]);
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  baby.press(500, 305);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.equal(baby.kinds("closet-take").length, 2);
+});
+
+test("a diaper put on the baby on the changing table is clean, and one is put on as it leaves without any", () => {
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
+  const baby = layOnTable(nursery({words: [80, 0, 0, 320, ...DROP, 0, 0], table: true, clothes}));
+  baby.ticks(16);
+  baby.press(80, 197);
+  assert.deepEqual(baby.kinds("closet-take").map(({toy}) => toy), ["dirty-white-diaper"]);
+  assert.deepEqual(baby.ticks(3), ["table-441-0", "table-441-1", "crib-stretch-tummy-0"]);
+  assert.equal(baby.diaper(), "2");
+  // The diaper makes the status 0 at once, and the next update plays action 441 again for the change.
+  assert.equal(baby.drop("Other Diaper", 80, 187), true);
+  assert.equal(baby.diaper(), "0");
+  assert.deepEqual(baby.ticks(2), ["table-441-0", "table-441-1"]);
+  // Taken off once more, a White Diaper goes on as the hand lifts the baby off the table.
+  baby.press(80, 197);
+  assert.deepEqual(baby.kinds("closet-take").map(({toy}) => toy), ["dirty-white-diaper", "other-diaper"]);
+  assert.deepEqual(clothes.state().worn, []);
+  baby.press(80, 171);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.deepEqual([clothes.state().worn, baby.diaper()], [["White Diaper"], "0"]);
 });
 
 test("a baby that wants off the changing table cries with metascript 633 and stops at its chance", () => {

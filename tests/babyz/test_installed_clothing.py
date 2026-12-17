@@ -18,7 +18,9 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
+from tools.babyz.clothing import saved_clothes
 from tools.babyz.entry_animation import table_groups, transition_action
+from tools.babyz.nursery_browser import matching_saved_appearance, saved_body_and_portraits
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
 
@@ -1271,6 +1273,8 @@ class InstalledClothingTests(unittest.TestCase):
                 marker = data.index(NAMES_MARKER, end)
                 self.assertEqual(data[marker - 256:marker],
                                  b"".join(name.encode("cp1252").ljust(128, b"\0") for name in SAVED_NAMES))
+                body = saved_body_and_portraits(data)[0]
+                self.assertEqual(saved_clothes(body, matching_saved_appearance(body)), list(WORN.values()))
 
 
 if __name__ == "__main__":

@@ -112,7 +112,7 @@ function playroom(sounds, asked = []) {
     addEventListener(type, fn) { (docHeard[type] ??= []).push(fn); },
     dispatchEvent(event) { for (const fn of [...(docHeard[event.type] ?? [])]) fn(event); },
     getElementById: id => toys.find(toy => toy.id === id) ?? null,
-    querySelectorAll: () => [...toys],
+    querySelectorAll: selector => selector.startsWith("template") ? [] : [...toys],
   };
   const cells = Array(10).fill("300").join(","), materials = Array(8).fill("d".repeat(10)).join(",");
   const surface = {dataset: {floorCell: "64", roomFloors: cells, roomMaterials: materials}};

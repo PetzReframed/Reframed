@@ -6,8 +6,8 @@ import test from "node:test";
 import {editCareFields, readCareFields} from "../../web/babyz/care-fields.mjs";
 import {readBabySave, readBabySaveParts} from "../../web/babyz/save-copy.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
-import {babyRecord, babyzBabyKey, babyzDiaperKey, babyzEntries, babyzRoomStateKey, decodeBabySave, encodeBabySave,
-  keepBaby, keptBabies, readKeptBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
+import {babyRecord, babyzBabyKey, babyzClothesKey, babyzDiaperKey, babyzEntries, babyzRoomStateKey, decodeBabySave,
+  encodeBabySave, keepBaby, keptBabies, readKeptBaby, resetBabyzStorage} from "../../web/babyz/storage.mjs";
 import {CARE_OFFSETS, authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
 
 const changedOffsets = (a, b) => [...a.keys()].filter(index => a[index] !== b[index]);
@@ -112,7 +112,8 @@ function roomPage(room, save, id) {
   return {doc, nodes, status: () => nodes["babyz-storage-status"].textContent,
     feed: detail => listeners["babyz-care-fields"]({detail}),
     travel: room => listeners["babyz-room-enter"]({detail: {room}}),
-    diaper: status => listeners["babyz-diaper"]({detail: {status}})};
+    diaper: status => listeners["babyz-diaper"]({detail: {status}}),
+    clothes: detail => listeners["babyz-clothes"]({detail})};
 }
 
 function bound(page, storage, options = {}) {
@@ -219,6 +220,27 @@ test("a dirty diaper is kept for the baby and starts the next load's diaper stat
   open("Kitchen", null).diaper(1);
   assert.equal(storage.getItem(babyzDiaperKey(id)), "0");
   assert.equal(babyzRoomStateKey(babyzDiaperKey(id)), true);
+});
+
+// What the baby wears (clothing.mjs) is kept too, and the next load puts it where live-models.mjs reads it.
+test("the baby's clothes are kept and start the next load's", async () => {
+  const save = authoredBaby(), id = await sha256(save);
+  const storage = memoryStorage(), worn = {worn: ["Shirt"], diaper: "White Diaper", socks: ""};
+  const open = (own = save) => {
+    const page = roomPage("Clothes Closet", own, id);
+    page.nodes["baby-live"] = {dataset: {}};
+    return bound(page, storage);
+  };
+  const first = open();
+  assert.deepEqual(first.nodes["baby-live"].dataset, {});
+  first.clothes(worn);
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), worn);
+  assert.deepEqual(JSON.parse(open().nodes["baby-live"].dataset.clothes), worn);
+  open(null).clothes({...worn, worn: []});
+  assert.deepEqual(JSON.parse(storage.getItem(babyzClothesKey(id))), worn);
+  assert.equal(babyzRoomStateKey(babyzClothesKey(id)), true);
+  storage.setItem(babyzClothesKey(id), "{");
+  assert.deepEqual(open().nodes["baby-live"].dataset, {});
 });
 
 test("the first visit keeps the prepared baby, a reload and the other room use the kept one", async () => {

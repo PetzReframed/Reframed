@@ -12,7 +12,8 @@ converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the 
 number of base balls and each added ball's group for the depth order, the head that the page turns, and each frame's
 records by its number.
 layer_form converts the frames the baby's layers show to the moves they add to a frame
-(babyz/live-drawing.md#the-layers).
+(babyz/live-drawing.md#the-layers), and clothing_form the flat garments the page dresses the baby in
+(babyz/clothing.md#in-the-browser).
 
 Run as a program with BABYZ_GAME_DIR set, it writes the frames that the house page draws live, in the Nursery's
 palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
@@ -30,6 +31,7 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
 from server.petz.textures import indexed_bitmap
 from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
                                          shown_texture)
+from tools.babyz.clothing import Garment
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
 from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_poses
 from tools.babyz.milk_materials import frame_angles
@@ -171,6 +173,36 @@ def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], secti
     (tools/babyz/baby_appearance.py baby_sections), the stock baby's without it."""
     form, frames = baby_form(module, colors, list(poses.values()), sections)
     return {**form, "frames": {str(number): frame for number, frame in zip(poses, frames)}}
+
+
+def clothing_form(module: PeFile, colors: list[str], garments: dict[str, Garment], worn: list[str]) -> dict:
+    """The garments for the live form of a baby in the palette `colors`: the names of those it starts with, `worn`,
+    each garment's kind, the balls it restyles, as [ball, color, outline color, fuzz, outline mode, size difference,
+    texture], and the paint balls it brings, as the form's own, and the textures they show, each once for each mapping
+    of its pixel values (tools/babyz/baby_model.py baby_form). `module` holds the textures' bitmaps."""
+    entries, textures, converted = {}, [], {}
+    for name, garment in garments.items():
+        bitmaps = baby_textures(module, colors, {"texture list": garment.textures})
+
+        def texture(number: int, color: int) -> int:
+            bitmap = shown_texture(bitmaps, number, color)
+            if bitmap is None:
+                return -1
+            entry = texture_entry(bitmap, color)
+            key = entry["pixels"], entry["width"], tuple(entry["colors"])
+            if key not in entries:
+                entries[key] = len(textures)
+                textures.append(entry)
+            return entries[key]
+
+        paints = baby_paints({"paint ballz": garment.paints}, max(row[0] for row in garment.balls) + 1, colors)
+        converted[name] = {"kind": garment.kind, "balls": [
+            [ball, fill, edge, fuzz, outline, difference, texture(number, fill)]
+            for ball, fill, edge, fuzz, outline, difference, _, number in garment.balls], "paintBalls": [
+            {"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
+             "project": paint["project"], "fill": paint["fill"], "fuzz": paint["fuzz"],
+             "texture": texture(paint["texture"], paint["fill"])} for paint in paints]}
+    return {"worn": worn, "garments": converted, "textures": textures}
 
 
 def pack_frame(records: list) -> str:

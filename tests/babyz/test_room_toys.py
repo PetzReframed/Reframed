@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.babyz.test_kitchen_scene import filmstrip, string_block
+from tests.babyz.clothing_fixture import write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
 from tests.babyz.test_room_inventory import catalogue
@@ -557,7 +558,7 @@ class RoomToyTests(unittest.TestCase):
 
     def test_clothes_closet_gives_the_hand_its_diapers_and_draws_the_diaper_genie_above_the_room(self):
         # The Clothes Closet's props, the diaper genie with both its frames and the window's sound list, four rows that
-        # open it and three that shut it, and the White Diaper with a clean and a dirty diaper's groups.
+        # open it and three that shut it, the White Diaper with a clean and a dirty diaper's groups, and a shirt.
         glass = (9, 253, 253, 9)
         (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
             ("BMP", "CLOTHESCLOSET"): bitmap(240, 48, [bytes(240)] * 48),
@@ -572,10 +573,11 @@ class RoomToyTests(unittest.TestCase):
             ("TXT", "SOUNDS_AREA_CLOTHESCLOSET_WINDOW"): "\r\n".join(["Sounds root path=."] + ["open.wav"] * 4
                                                                      + ["shut.wav"] * 3).encode(),
             ("WAV", "OPEN"): pcm_clip(b"\x07\x08"), ("WAV", "SHUT"): pcm_clip(b"\x09\x0a")})[0])
-        (self.root / "Resource/Clothes").mkdir()
-        (self.root / "Resource/Clothes/White Diaper.clo").write_bytes(resource_pe(filmstrip("CLOT_DIAPERWHITE", tuple(
-            (group, (0, 0, 6, 4), 70 + number) for number, group in enumerate(
-                ("DroppedA", "GrabbedA", "RestingA", "DroppedDirty", "GrabbedDirty", "RestingDirty")))))[0])
+        write_garment(self.root, "White Diaper", "Clot_DiaperWhite", "Diaper", ("66 15 53 0 -1 1 0 -1",),
+                      flags=0x800003)
+        # The shirt's filmstrip names its resting frame DroppedA, as those of three installed garments do.
+        write_garment(self.root, "Plaid Shirt", "Clot_Plaid", "Shirt", ("4 15 53 0 -1 1 0 -1",), flags=0x102003,
+                      number=15002, groups=("DroppedA", "GrabbedA", "DroppedA"))
         # The global list's cloth drops of slots 16 to 22 and cloth pickups of slots 35 to 38, each with its recording.
         rows = (["Sounds root path=."] + ["unused.wav"] * 16 + [f"cloth{n}.wav" for n in range(7)] + ["unused.wav"] * 12
                 + [f"lift{n}.wav" for n in range(4)])
@@ -599,28 +601,40 @@ class RoomToyTests(unittest.TestCase):
         self.assertLess(html.index('class="diaper-genie"'), html.index('class="movable-toy"'))
         self.assertLess(html.index('class="movable-toy"'), html.index('aria-label="Baby in the Clothes Closet"'))
         self.assertIn(".scene .diaper-genie", html)
-        # The diapers the take-off gives the hand are copies of two hidden models of the White Diaper's module, each with
-        # the groups of its kind and the gravity 15 of a flat garment.
-        for kind, name, groups in (("diaper", "White Diaper", ["RestingA", "GrabbedA", "DroppedA"]),
-                                   ("dirty-diaper", "Dirty White Diaper",
-                                    ["RestingDirty", "GrabbedDirty", "DroppedDirty"])):
-            index, (_, group) = next((index, tag) for index, tag in enumerate(tags)
-                                     if tag[1].get("data-toy-kind") == kind)
-            self.assertEqual((group["id"], group["aria-label"], group["data-room"], group["data-gravity"],
-                              "data-toy-size" in group),
-                             (f"clothes-closet-{kind}", name, "Clothes Closet", "15", False))
-            self.assertEqual((tags[index - 1][0], tags[index - 1][1].get("display")), ("svg", "none"))
+        # A closet or the baby gives the hand copies of the garments' models, each with the groups of its kind and the
+        # gravity 15 of a flat garment. They lie in a template, so that a browser loads none of their pictures before.
+        models, = re.findall(r'<template data-toy-models="">(.*?)</template>', html, re.DOTALL)
+        self.assertEqual(html.count('class="movable-toy"'), models.count('class="movable-toy"'))
+        groups = re.findall(r'<g id="clothes-closet-([^"]+)" data-toy-kind="([^"]+)".*? aria-label="([^"]+)".*?</g>',
+                            models)
+        self.assertEqual(groups, [("plaid-shirt",) * 2 + ("Plaid Shirt",), ("white-diaper",) * 2 + ("White Diaper",),
+                                  ("dirty-white-diaper",) * 2 + ("Dirty White Diaper",)])
+        for kind, name, state in (("plaid-shirt", "Plaid Shirt", "A"), ("white-diaper", "White Diaper", "A"),
+                                  ("dirty-white-diaper", "White Diaper", "Dirty")):
+            _, group = next(tag for tag in tags if tag[1].get("data-toy-kind") == kind)
+            self.assertEqual((group["data-garment"], group["data-room"], group["data-gravity"]),
+                             (name, "Clothes Closet", "15"))
+            self.assertNotIn("data-toy-size", group)
             start = html.index(f'id="clothes-closet-{kind}"')
-            self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]), groups)
-        # Flavor 10's cloth pickup, drop and contact for both kinds.
+            self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
+                             [group + state for group in ("Resting", "Grabbed", "Dropped")])
+        # The shirt rests on the last frame of its drop.
+        start = html.index('id="clothes-closet-plaid-shirt"')
+        pictures = re.findall(r'data-toy-frame="(\w+)"[^>]* href="([^"]+)"', html[start:html.index("</svg>", start)])
+        self.assertEqual(dict(pictures)["RestingA"], dict(pictures)["DroppedA"])
+        self.assertNotEqual(dict(pictures)["RestingA"], dict(pictures)["GrabbedA"])
+        # The clothes closet's slot gives the shirt, and both closets for clothes take it back, but no diaper.
+        self.assertIn('data-closet-item="plaid-shirt" data-slot="0" data-entry="0" data-takes="plaid-shirt"', html)
+        self.assertEqual(re.findall(r'data-keeps="([^"]+)"', html), ["plaid-shirt"] * 2)
+        self.assertIn("Drag clothes out of the closets and let go of them over the baby to dress it.", html)
+        # Flavor 10's cloth pickup, drop and contact for every garment.
         sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])
         self.assertEqual(set(sounds), {"clothPickup", "cloth"})
         self.assertEqual((sounds["clothPickup"]["pickup"], len(sounds["clothPickup"]["clips"])), ([0, 1, 2, 3], 4))
         self.assertEqual((sounds["cloth"]["contact"], len(sounds["cloth"]["clips"])), (list(range(7)), 7))
-        for kind in ("diaper", "dirty-diaper"):
-            for event, call in (("pickup", 'toySounds.clothPickup, "pickup"'), ("drop", 'toySounds.cloth, "contact"'),
-                                ("contact", 'toySounds.cloth, "contact"')):
-                self.assertIn(f'toyScene.addEventListener("babyz-{kind}-{event}", () => playFoley({call}));', html)
+        for event, call in (("pickup", 'toySounds.clothPickup, "pickup"'), ("drop", 'toySounds.cloth, "contact"'),
+                            ("contact", 'toySounds.cloth, "contact"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-garment-{event}", () => playFoley({call}));', html)
         # The genie opens with one of the window list's slots 0 to 3 and shuts with one of slots 4 to 6, and its module
         # comes once.
         genie_sounds = json.loads(re.search(r'id="diaper-genie-audio">(.*?)</script>', html)[1])

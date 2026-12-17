@@ -1139,7 +1139,7 @@ def check_changing_table(browser, url):
         page.mouse.move(60, 90)
         page.mouse.down()
         page.mouse.up()
-        expect(page.locator("#baby-touch")).to_have_text("Diaper taken off.")
+        expect(page.locator("#baby-touch")).to_have_text("White Diaper taken off.")
         page.clock.run_for(30)
         expect(pose).to_have_attribute("href", "#table-58-27-0")
         expect(audio).to_have_attribute("data-diaper-status", "2")
@@ -1173,10 +1173,10 @@ def authored_diaper_server():
     """An authored Clothes Closet of 320 by 160 for diaper changing, served through the production handler: the
     changing table of authored_table_server with the groups of the cry on the table, metascripts 633 and 630 and the
     baby's voice, whose vocal actions 112 and 113 each say one recording after their first frame. The room holds a
-    hidden dirty diaper, the model of the diaper a take-off gives the hand (babyz/clothing.md#the-diaper-in-the-hand),
-    whose 20-pixel frames put its hold anchor, (300, 300), on their middle, and the diaper genie of
-    tools/babyz/diaper_genie.py with authored frames, Closed at (250, 100)-(280, 130) and Genie_State1 at
-    (250, 85)-(280, 130). The genie's open slots name one recording and its close slots another."""
+    template with a dirty diaper, the model of the one a take-off gives the hand
+    (babyz/clothing.md#a-garment-in-the-hand), whose 20-pixel frames put its hold anchor, (300, 300), on their middle,
+    and the diaper genie of tools/babyz/diaper_genie.py with authored frames, Closed at (250, 100)-(280, 130) and
+    Genie_State1 at (250, 85)-(280, 130). The genie's open slots name one recording and its close slots another."""
     root = Path(__file__).resolve().parents[2]
     width, height = 320, 160
     frames = [table_frame("entry-reference-0", "teal"), table_frame("held-reference-0", "purple"),
@@ -1192,10 +1192,9 @@ def authored_diaper_server():
     opening, closing, voice = clip_sources([authored_tone(660), authored_tone(220), authored_tone(440)])
     held = {"script": {"clips": [voice], "112": [0], "113": [0]}}
     diaper = image_source(png_image(20, 20, bytes(400), ["#c0a060"]))
-    model = movable_toy_element(width, height, "Dirty White Diaper", "dirty-diaper", "", "Clothes Closet",
-                                ' data-gravity="15"', 0, 0,
-                                toy_frames(("RestingDirty", "GrabbedDirty", "DroppedDirty"), 290, 290, 20, diaper),
-                                hidden=True)
+    model = movable_toy_element(width, height, "Dirty White Diaper", "dirty-white-diaper", "", "Clothes Closet",
+                                ' data-gravity="15" data-garment="White Diaper"', 0, 0,
+                                toy_frames(("RestingDirty", "GrabbedDirty", "DroppedDirty"), 290, 290, 20, diaper))
     shut, opened = (image_source(png_image(30, rows, bytes(30 * rows), [color]))
                     for rows, color in ((30, "#5070b0"), (45, "#90b0e0")))
     genie = genie_layer(f'<image data-genie-frame="Closed" x="250" y="100" width="30" height="30" href="{shut}"/>'
@@ -1220,7 +1219,7 @@ def authored_diaper_server():
     <use id="room-entry-pose" href="#entry-reference-0" transform="translate(200 120)" data-floor-cell="{width}"
          data-room-floors="140"/></svg>
   {genie}
-  {model}
+  <template data-toy-models="">{model}</template>
 </div>
 <output id="baby-touch"></output>
 <svg width="0" height="0" aria-hidden="true"><defs>{layered}
@@ -1260,11 +1259,11 @@ def check_diaper_changing(browser, url):
         page.goto(url)
         page.clock.pause_at(start + timedelta(minutes=1))
         pose, genie = page.locator("#room-entry-pose"), page.locator("#diaper-genie")
-        copy = page.locator("#clothes-closet-dirty-diaper-closet-1")
+        copy = page.locator("#clothes-closet-dirty-white-diaper-closet-1")
         page.evaluate("""() => {
           window.heard = [];
           window.voices = [];
-          for (const type of ['babyz-closet-take', 'babyz-dirty-diaper-pickup', 'babyz-dirty-diaper-drop',
+          for (const type of ['babyz-closet-take', 'babyz-garment-pickup', 'babyz-garment-drop',
                               'babyz-diaper-genie-open', 'babyz-genie-drop', 'babyz-diaper-genie-close',
                               'babyz-diaper']) {
             document.addEventListener(type, () => window.heard.push(type), true);
@@ -1280,7 +1279,7 @@ def check_diaper_changing(browser, url):
         shown = """() => Array.from(document.querySelectorAll('#diaper-genie [data-genie-frame]'))
           .filter(frame => !frame.hasAttribute('display')).map(frame => frame.dataset.genieFrame)"""
         toys = "() => JSON.parse(localStorage.getItem('babyz:Clothes Closet:toys'))"
-        record = "() => localStorage.getItem('babyz:Clothes Closet:toy:clothes-closet-dirty-diaper-closet-1')"
+        record = "() => localStorage.getItem('babyz:Clothes Closet:toy:clothes-closet-dirty-white-diaper-closet-1')"
         # Ball 70 at (60, 65) lies within the table's bounds, so the release lays the baby there with action 431. The
         # update that finds it finished starts state 3, which plays action 356 and draws a wait of rand2(15, 60) = 28
         # seconds, and counts that update as its first.
@@ -1292,13 +1291,13 @@ def check_diaper_changing(browser, url):
         expect(pose).to_have_attribute("href", "#table-drop-0")
         page.clock.run_for(60)
         expect(pose).to_have_attribute("href", "#table-stretch-0")
-        # A press 10 below ball 70 takes the dirty diaper off, and the hand takes a copy of the room's hidden dirty
+        # A press 10 below ball 70 takes the dirty diaper off, and the hand takes a copy of the room's dirty
         # diaper, which the room keeps among its copies.
         page.mouse.move(60, 90)
         page.mouse.down()
-        expect(page.locator("#baby-touch")).to_have_text("Diaper taken off.")
+        expect(page.locator("#baby-touch")).to_have_text("White Diaper taken off.")
         expect(copy).to_have_attribute("aria-pressed", "true")
-        assert page.evaluate(toys) == {"away": [], "copies": ["clothes-closet-dirty-diaper-closet-1"]}
+        assert page.evaluate(toys) == {"away": [], "copies": ["clothes-closet-dirty-white-diaper-closet-1"]}
         # The diaper hangs from its middle, so its draw point is the hand's. Carried into the shut genie's Closed,
         # widened by 5 on each side and 90 below, it opens the genie.
         page.mouse.move(265, 113, steps=5)
@@ -1319,7 +1318,7 @@ def check_diaper_changing(browser, url):
         assert page.evaluate(toys) is None
         assert page.evaluate(record) is None
         heard = page.evaluate("window.heard")
-        assert heard == ["babyz-closet-take", "babyz-dirty-diaper-pickup", "babyz-diaper-genie-open", "babyz-diaper",
+        assert heard == ["babyz-closet-take", "babyz-garment-pickup", "babyz-diaper-genie-open", "babyz-diaper",
                          "babyz-genie-drop", "babyz-diaper-genie-close"], heard
         # With the hand empty, a press opens the genie, and Enter and Space shut and open it while it has the focus.
         page.mouse.click(265, 115)
