@@ -11,7 +11,7 @@ from time import time
 from unittest.mock import patch
 from urllib.request import urlopen
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 from deploy.server import production_handler
 from server.online.auth import Player
@@ -122,7 +122,8 @@ def check(url, assets, out):
         first.locator('#bring').click()
         second.locator('#roster li small').wait_for()
         first.locator('#leave').click()
-        second.wait_for_function("document.querySelectorAll('#roster li').length === 1")
+        expect(second.locator('#roster li')).to_have_count(1)
+        expect(second.locator('#roster li')).to_contain_text('(you)')
         assert errors == [], errors
 
 
