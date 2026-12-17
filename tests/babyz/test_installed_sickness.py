@@ -28,6 +28,25 @@ NEGLECT = [(0x539cb1, "mov", "dword ptr [edx + 0x46f8], 0"), (0x55a633, "cmp", "
            (0x55ae8a, "cmp", "dword ptr [eax + 0x46f4], 0x6270"), (0x590c0c, "cmp", "dword ptr [edx + 0x46f0], 0"),
            (0x590c18, "mov", "dword ptr [eax + 0x46f0], 1"), (0x590c3d, "mov", "dword ptr [ecx + 0x46f0], 0"),
            (0x5ccde7, "mov", "dword ptr [ecx + 0x46f8], 0")]
+# The baby's routines that answer event 20 and run the suckle plan, by slot: ResetStack, GotPlayedWith, DetachSprites,
+# ResetLocomoteVariables0, LocomoteToSprite1, SetFreeToAutoLook, WaitAndWatchSprite2, IsSpriteBeingHeldByCursor1,
+# IsLocomotionTargetReached, GetOtherSuitableChrz, GetBabyCurrentState1, SuckleSprite1, HandleRewarded,
+# RequestBabyVocalization, PlayScript3 and IsSpriteInContainer1 (babyz/illness.md#the-medicine).
+SUCKLE_SLOTS = {0x98: 0x59129f, 0x8cc: 0x560c66, 0x4a8: 0x5d8114, 0x858: 0x52d84a, 0x7ec: 0x52c36c, 0x514: 0x5db136,
+                0x840: 0x52d57e, 0x438: 0x5d60c9, 0x6b4: 0x563a63, 0x50c: 0x5dacb0, 0x848: 0x52dc1a, 0x82c: 0x52d1c9,
+                0x8dc: 0x5cf0e8, 0x5b8: 0x434d05, 0x814: 0x52cdf1, 0x460: 0x5d6528}
+# The case of plan 37 for each step value that has its own, from the index at 0x576bc9 into the jump table at
+# 0x576ba5. Every other value up to 38 takes the common part at 0x5768d2.
+SUCKLE_STEPS = {0: 0x576429, 4: 0x5764b1, 5: 0x5764e3, 6: 0x5766cb, 8: 0x576721, 12: 0x576769, 36: 0x5767fc,
+                38: 0x57684f}
+# Every instruction of the code whose first operand is a byte at displacement 0x4570. Of the Medicine Dropper's code
+# only its constructor and SetMedicine write its dose there
+# (babyz/bugs/original/a-dose-of-medicine-never-ends-the-suckle.md).
+DOSE_WRITES = [(0x5dd672, "mov", "byte ptr [ecx + 0x4570], 1"), (0x5dd6c6, "mov", "byte ptr [edx + 0x4570], 0"),
+               (0x612b86, "mov", "byte ptr [ecx + 0x4570], al"), (0x62443a, "mov", "byte ptr [eax + 0x4570], 1"),
+               (0x6255eb, "mov", "byte ptr [eax + 0x4570], cl"), (0x63c71f, "mov", "byte ptr [ecx + 0x4570], 0"),
+               (0x63e1d8, "mov", "byte ptr [eax + 0x4570], 0"), (0x63e39a, "mov", "byte ptr [edx + 0x4570], 1"),
+               (0x69d90b, "mov", "byte ptr [edx + 0x4570], cl")]
 
 
 @unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the illness with Babyz.exe.")
@@ -48,6 +67,23 @@ class InstalledSicknessTests(unittest.TestCase):
         """Each (address, mnemonic, operands) row decodes as written, in Babyz.exe or in `image` loaded at `base`."""
         found = [next(self.decoder.disasm(self.read(row[0], 15, image, base), row[0])) for row in rows]
         self.assertEqual([(item.address, item.mnemonic, item.op_str) for item in found], rows)
+
+    def naming(self, field):
+        """Every (address, mnemonic, operands) of Babyz.exe's code whose displacement is `field`."""
+        start, size, offset = next(section for section in self.exe.sections
+                                   if section[0] <= 0x55ae2a - IMAGE_BASE < section[0] + section[1])
+        code, found = self.exe.data[offset:offset + size], set()
+        at = code.find(field.to_bytes(4, "little"))
+        while at >= 0:
+            # The field is the displacement after an opcode and its ModR/M byte, and a SIB byte where there is one.
+            for back in (2, 3):
+                address = IMAGE_BASE + start + at - back
+                item = next(self.decoder.disasm(code[at - back:at - back + 15], address), None)
+                if item and item.size > back + 3 and hex(field) in item.op_str:
+                    found.add((item.address, item.mnemonic, item.op_str))
+                    break
+            at = code.find(field.to_bytes(4, "little"), at + 1)
+        return found
 
     def test_the_baby_keeps_the_routines_of_the_illness_in_its_slots(self):
         for slot, address in SLOTS.items():
@@ -91,21 +127,7 @@ class InstalledSicknessTests(unittest.TestCase):
                    (0x4a0cab, "call", "0x4a0bf2"), (0x4a0c1b, "push", "1"), (0x4a0c23, "call", "dword ptr [0x6c83a8]")])
         name = struct.unpack("<I", self.read(0x6c83a8, 4))[0]
         self.assertEqual(self.read(IMAGE_BASE + name + 2, 7), b"calloc\0")
-        start, size, offset = next(section for section in self.exe.sections
-                                   if section[0] <= 0x55ae2a - IMAGE_BASE < section[0] + section[1])
-        code, found = self.exe.data[offset:offset + size], set()
-        for field in (0x46f0, 0x46f4, 0x46f8):
-            at = code.find(field.to_bytes(4, "little"))
-            while at >= 0:
-                # The field is the displacement after an opcode and its ModR/M byte, and a SIB byte where there is one.
-                for back in (2, 3):
-                    address = IMAGE_BASE + start + at - back
-                    item = next(self.decoder.disasm(code[at - back:at - back + 15], address), None)
-                    if item and item.size > back + 3 and hex(field) in item.op_str:
-                        found.add((item.address, item.mnemonic, item.op_str))
-                        break
-                at = code.find(field.to_bytes(4, "little"), at + 1)
-        self.assertEqual(sorted(found), NEGLECT)
+        self.assertEqual(sorted(self.naming(0x46f0) | self.naming(0x46f4) | self.naming(0x46f8)), NEGLECT)
 
     def test_set_chicken_pox_level_shows_a_share_of_seventeen_spots(self):
         self.same([
@@ -256,6 +278,116 @@ class InstalledSicknessTests(unittest.TestCase):
                    (0x1000115b, "call", "dword ptr [edx + 0x23c]"), (0x1000125d, "push", "0x64"),
                    (0x1000125f, "push", "0x10"), (0x10001263, "call", "dword ptr [edx + 0x23c]")], dropper, base)
         self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x23c, 4))[0], 0x40f360)
+
+    def test_the_baby_keeps_the_routines_of_the_suckle_plan_in_its_slots(self):
+        for slot, address in SUCKLE_SLOTS.items():
+            with self.subTest(slot=hex(slot)):
+                self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+
+    def test_the_toy_in_the_hand_pushes_event_20_and_the_suckle_goal_answers_it(self):
+        self.same([
+            # In every fifth update the glance takes the sprite in the hand unless its slot +0x18 answers yes, and
+            # pushes event 20 (slot +0x410) with it and the cursor, for the same toy not again within 70 shell frames.
+            (0x57fa10, "mov", "ecx, 5"), (0x57fa1f, "mov", "dword ptr [ebp - 0x68], 0x14"),
+            (0x57fa26, "mov", "edx, dword ptr [0x7c8574]"), (0x57fa4d, "call", "dword ptr [edx + 0x18]"),
+            (0x57fa57, "jne", "0x57fb1d"), (0x57fea5, "mov", "eax, dword ptr [0x7c8574]"),
+            (0x57fec4, "mov", "ecx, dword ptr [eax + 0x984]"), (0x57feea, "sub", "edx, dword ptr [ecx + 0x974]"),
+            (0x57fef0, "cmp", "edx, 0x46"), (0x57fef9, "mov", "eax, dword ptr [0x7c71a0]"),
+            (0x57ff03, "mov", "edx, dword ptr [ebp - 0x68]"), (0x57ff15, "call", "dword ptr [edx + 0x410]"),
+            (0x57ff36, "mov", "dword ptr [ecx + 0x974], eax"),
+            # HandleEvents keeps five frames of the action for the active goal 19 or 17 (ResetStack, slot +0x98),
+            # counts the cursor's event as play (GotPlayedWith) and searches the goals of context 0.
+            (0x5304df, "cmp", "dword ptr [ebp - 0x2c], 0x14"), (0x530502, "cmp", "dword ptr [eax + 4], 0x13"),
+            (0x530525, "cmp", "dword ptr [eax + 4], 0x11"), (0x53052b, "push", "5"), (0x53052d, "push", "0"),
+            (0x53053d, "call", "dword ptr [edx + 0x98]"), (0x53100e, "cmp", "ecx, dword ptr [0x7c71a0]"),
+            (0x531016, "cmp", "dword ptr [ebp - 0x2c], 0x13"), (0x53101c, "cmp", "dword ptr [ebp - 0x2c], 8"),
+            (0x531030, "call", "dword ptr [eax + 0x8cc]"), (0x531046, "push", "0"),
+            (0x531062, "call", "dword ptr [eax + 0x3c]"),
+            # The suckle goal answers in context 0 alone, for a baby 100 pixels inside the shell's left, right and
+            # bottom edges, for event 20 alone and a sprite whose slot +0x350 answers yes, at priority 99, and its
+            # Execute selects plan 37.
+            (0x54d8eb, "cmp", "dword ptr [ebp + 0xc], 0"), (0x54d927, "add", "eax, 0x5c0"),
+            (0x54d945, "add", "edx, 0x64"), (0x54d970, "sub", "edx, 0x64"), (0x54d99c, "sub", "edx, 0x64"),
+            (0x54daa6, "cmp", "dword ptr [ebp + 0x10], 0x14"), (0x54db48, "call", "dword ptr [edx + 0x350]"),
+            (0x54e238, "mov", "dword ptr [eax], 0x63"), (0x54e322, "mov", "dword ptr [eax + 0x44], 0x25")])
+
+    def test_plan_37_walks_to_the_sprite_and_enters_state_46_at_the_mouth(self):
+        index, table = self.read(0x576bc9, 39), self.read(0x576ba5, 36)
+        cases = {value: struct.unpack_from("<I", table, 4 * index[value])[0] for value in range(39)}
+        self.assertEqual({value: case for value, case in cases.items() if case != 0x5768d2}, SUCKLE_STEPS)
+        self.same([
+            # The medicine test runs on the first run alone, and the dispatch takes step values up to 38.
+            (0x576342, "cmp", "dword ptr [edx + 0x34], 0"), (0x57634f, "mov", "dword ptr [eax + 0x34], 1"),
+            (0x5763c8, "call", "dword ptr [edx + 0x68]"), (0x57640d, "cmp", "dword ptr [ebp - 0x70], 0x26"),
+            (0x57641c, "mov", "dl, byte ptr [eax + 0x576bc9]"), (0x576422, "jmp", "dword ptr [edx*4 + 0x576ba5]"),
+            # Step 0: DetachSprites(-1, 666), then the walk with an angle tolerance of 64 and a turn from -64 to 64.
+            (0x576447, "push", "0x29a"), (0x57644c, "push", "-1"), (0x576456, "call", "dword ptr [edx + 0x4a8]"),
+            (0x576464, "call", "dword ptr [edx + 0x858]"), (0x57646d, "mov", "dword ptr [eax + 0x4614], 0x40"),
+            (0x57647a, "mov", "dword ptr [ecx + 0x460c], 0xffffffc0"),
+            (0x576487, "mov", "dword ptr [edx + 0x4610], 0x40"), (0x5764a6, "call", "dword ptr [edx + 0x7ec]"),
+            # Step 4: SetFreeToAutoLook(0) and WaitAndWatchSprite2(sprite, 2).
+            (0x5764b1, "push", "0"), (0x5764bb, "call", "dword ptr [edx + 0x514]"), (0x5764ca, "push", "2"),
+            (0x5764d8, "call", "dword ptr [edx + 0x840]"),
+            # While it runs the plan fails once the cursor no longer holds the sprite, walks again from step 0 after 5
+            # seconds short of the sprite, and goes to step 8 once the sprite lies closer than 20 to the mouth of a
+            # baby in neutral position 24 while the other baby is not in state 46.
+            (0x5764f8, "call", "dword ptr [edx + 0x438]"), (0x57651b, "call", "dword ptr [edx + 0x58]"),
+            (0x57655a, "cmp", "dword ptr [eax + 0x40], 5"), (0x576569, "push", "1"),
+            (0x576577, "call", "dword ptr [edx + 0x6b4]"), (0x576582, "cmp", "eax, 1"), (0x576587, "push", "0"),
+            (0x5765a1, "call", "dword ptr [edx + 0x68]"), (0x5765f8, "call", "dword ptr [edx + 0x408]"),
+            (0x5765fe, "cmp", "eax, 0x14"), (0x57660a, "mov", "ecx, dword ptr [eax + 0x36c4]"),
+            (0x576613, "cmp", "dword ptr [ebp - 0x48], 0x18"), (0x576621, "push", "-1"),
+            (0x57662f, "call", "dword ptr [edx + 0x50c]"), (0x576650, "call", "dword ptr [eax + 0x848]"),
+            (0x576659, "cmp", "dword ptr [ebp - 0x1c], 0x2e"), (0x576670, "push", "8"),
+            (0x57668a, "call", "dword ptr [edx + 0x68]"),
+            # A watch that ends starts step 4 again.
+            (0x5766cb, "push", "4"), (0x5766e5, "call", "dword ptr [edx + 0x68]"),
+            # Step 8 enters state 46 through SuckleSprite1.
+            (0x576738, "mov", "byte ptr [eax + 0x15d], 0"), (0x57675e, "call", "dword ptr [edx + 0x82c]"),
+            # Step 12 calls HandleRewarded and PlanSuccess.
+            (0x57678f, "push", "0"), (0x576791, "push", "1"), (0x5767a6, "call", "dword ptr [edx + 0x8dc]"),
+            (0x5767c0, "call", "dword ptr [edx + 0x54]"),
+            # Step 36 goes on to step 12 once it has played.
+            (0x57684f, "push", "0xc"), (0x576869, "call", "dword ptr [edx + 0x68]"),
+            # A running step fails while the sprite lies in a container. A step in phase 2 ends with status 5 and
+            # UpdatePlan, which moves to the next step, and a step in phase 3 calls PlanFailure.
+            (0x576955, "cmp", "eax, 1"), (0x576973, "call", "dword ptr [edx + 0x460]"),
+            (0x576996, "call", "dword ptr [edx + 0x58]"), (0x576a12, "cmp", "ecx, 2"),
+            (0x576a1e, "mov", "dword ptr [edx + 0x34], 5"), (0x576a3d, "call", "dword ptr [edx + 0x50]"),
+            (0x576ab9, "cmp", "ecx, 3"), (0x576ad2, "call", "dword ptr [eax + 0x58]")])
+
+    def test_state_46_empties_the_dropper_and_ends_by_itself_only_at_100(self):
+        self.same([
+            # The suckle state ends with status 4 once the hand is more than 100 from the mouth
+            # (GetHandDistFromChrzMouth, the sprite's slot +0x40c) or no longer holds the sprite.
+            (0x58b2c1, "call", "dword ptr [eax + 0x40c]"), (0x58b2ca, "cmp", "dword ptr [ebp - 0x10], 0x64"),
+            (0x58b2ee, "call", "dword ptr [edx + 0x438]"), (0x58b329, "push", "4"),
+            (0x58b33f, "call", "dword ptr [eax + 0x5c]"),
+            # A sprite with a positive medicine adjective skips the meal, the full test and the eyes. One of toy type
+            # 35 that holds its dose (GetMedicine, slot +0x448) is emptied (SetMedicine(false), slot +0x444), and the
+            # state ends with status 3 once value 4 is 100.
+            (0x58b390, "push", "0x10"), (0x58b3a0, "call", "dword ptr [eax + 0x238]"), (0x58b3a8, "jle", "0x58b4e9"),
+            (0x58b3c9, "push", "2"), (0x58b3d9, "call", "dword ptr [edx + 0x238]"), (0x58b3df, "cmp", "eax, 0x23"),
+            (0x58b3e2, "jne", "0x58b4e4"), (0x58b408, "call", "dword ptr [edx + 0x448]"), (0x58b415, "je", "0x58b4e4"),
+            (0x58b4b0, "push", "0"), (0x58b4ba, "call", "dword ptr [edx + 0x444]"),
+            (0x58b4c0, "cmp", "dword ptr [ebp - 0x20], 0x64"), (0x58b4c6, "push", "3"),
+            (0x58b4dc, "call", "dword ptr [edx + 0x5c]"), (0x58b4e4, "jmp", "0x58b657"),
+            # The state's exit plays the sprite's foley type 5 (slot +0x384).
+            (0x58b1c3, "push", "-1"), (0x58b1c5, "push", "5"), (0x58b1d5, "call", "dword ptr [eax + 0x384]"),
+            # SuckleSprite1 enters state 46, and plan 15's step 36 calls it as plan 37's step 8 does.
+            (0x52d295, "push", "0x2e"), (0x52d29a, "call", "0x5885da"), (0x56db91, "call", "dword ptr [edx + 0x82c]"),
+            # The Sprite_Dropper constructor sets the dose. SetMedicine sets it and gives balls 0 and 1 colour 68 with
+            # the dose and 63 without (XBallz::SetBallColor), and GetMedicine reads it.
+            (0x62443a, "mov", "byte ptr [eax + 0x4570], 1"), (0x6255eb, "mov", "byte ptr [eax + 0x4570], cl"),
+            (0x625600, "and", "eax, 5"), (0x625603, "add", "eax, 0x3f"), (0x625619, "push", "0"),
+            (0x62561e, "call", "0x48916f"), (0x625633, "push", "1"), (0x625638, "call", "0x48916f"),
+            (0x58b7fa, "mov", "al, byte ptr [eax + 0x4570]")])
+        # Sprite_Dropper's table (VA 0x6d363c) holds SetMedicine and GetMedicine in slots +0x444 and +0x448.
+        self.assertEqual(struct.unpack("<2I", self.read(0x6d363c + 0x444, 8)), (0x6255dc, 0x58b7f0))
+        # No other code of the dropper writes its dose, and only these two calls go through slot +0x82c.
+        self.assertEqual(sorted(row for row in self.naming(0x4570) if row[2].startswith("byte ptr [")), DOSE_WRITES)
+        self.assertEqual(sorted(self.naming(0x82c)), [(0x56db91, "call", "dword ptr [edx + 0x82c]"),
+                                                      (0x57675e, "call", "dword ptr [edx + 0x82c]")])
 
     def test_the_thermometer_reads_the_brain_value_it_asks_for(self):
         # GetBabyBiorhythm2 (VA 0x52dc30), which the Thermometer's update asks for value 5, answers the brain value of
