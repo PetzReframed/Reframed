@@ -20,6 +20,20 @@ The source job runs independent test groups after dependency installation. A fai
 
 The container job checks out the Petz and shared browser probes. Its Oddballz acceptance probe lives in `deploy/`. The source job checks that the container checkout covers the probes and their imported test helpers.
 
+The [Petz](../../tests/petz/asset-suites.txt) and [Oddballz](../../tests/oddballz/asset-suites.txt)
+checks run whole files after building each game's bundle. They use the converted
+asset trees on the runner. Each listed file must report a passing case and
+no skipped or unfinished cases. A skip in the source job alone tells you
+which inputs were absent there. Check the asset job for the comparison result.
+
+For example, the state-name check verifies the application packet against
+the original executable's resource hashes. The Windows job compares decoded
+audio samples with Windows ACM using both generated inputs and the tracked
+recordings. These checks need no game installation. A direct comparison with
+a different release or a captured play session still needs the corresponding
+local reference. Keep installation files and private captures out of Git and
+workflow artifacts.
+
 During Petz runtime export, shared scene references are checked against one
 hash per source payload. The exporter verifies the copied files against the
 digests approved by the asset build before passing the tree to Docker. Each physical Oddballz bundle payload is hashed once at the source and once after copying, even when several entries share it.
@@ -440,7 +454,7 @@ at least one changed path falls outside these exceptions.
 - A file under `docs/` or `.github/wiki/`. Both are outside the image's build context.
 - The offline Babyz Nursery preview and its pose, materials, inventory, picture frame and page-module helpers under `tools/babyz/`. Their Python and Node tests run on PRs. The image scope names the individual files, so adding a Babyz runtime or packaging tool triggers image checks.
 - `browser-tests.yml`, `desktop-dependencies.yml`, `game-runtime-private.yml`, `petz-room-performance.yml`,
-  `petz-windows-fonts.yml`, `reviewed-mod-room.yml` and `wiki.yml` under `.github/workflows/`.
+  `windows-tests.yml`, `reviewed-mod-room.yml` and `wiki.yml` under `.github/workflows/`.
 
 Other changes require Docker checks. This includes `web/`, `server/`, `deploy/`, `tools/`, `resources/`, `wasm/`,
 `Dockerfile`, `.dockerignore`, `.gitattributes`, `compose.yaml`, `package.json`, `package-lock.json`, `LICENSE`,

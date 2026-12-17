@@ -180,7 +180,6 @@ tests/petz/native-family-room-lifecycle.test.mjs
 tests/petz/native-garment-sprite.test.mjs
 tests/petz/native-goto-scene-list.test.mjs
 tests/petz/native-host-object-saving.test.mjs
-tests/petz/native-kitchen-cabinet-door-draw.test.mjs
 tests/petz/native-oberon-area-loading.test.mjs
 tests/petz/native-pet-update-phases.test.mjs
 tests/petz/native-restored-area-lifecycle.test.mjs
@@ -201,3 +200,11 @@ tests/petz/native-world-controller-destruction.test.mjs
 tests/petz/native-world-frame-actor-drawing.test.mjs
 tests/petz/native-world-frame-publication.test.mjs
 tests/petz/restored-room-weather.test.mjs
+tests/oddballz/oddballz-cat-sliders.test.mjs
+tests/oddballz/oddballz-cursor-sprite.test.mjs
+tests/oddballz/oddballz-look-tracking.test.mjs
+tests/oddballz/oddballz-post-dangling.test.mjs
+tests/oddballz/oddballz-shell.test.mjs
+tests/oddballz/oddballz-snow-collision.test.mjs
+tests/oddballz/oddballz-sound-package-bundle.test.mjs
+tests/oddballz/oddballz-target-action-setup.test.mjs

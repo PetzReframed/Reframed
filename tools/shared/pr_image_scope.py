@@ -29,7 +29,7 @@ UNRELATED = ('.github/dependabot.yml', '.gitignore', '.env.example', 'AGENTS.md'
 UNRELATED_FOLDERS = ('docs/', '.github/wiki/')
 UNRELATED_WORKFLOWS = ('.github/workflows/game-runtime-private.yml', '.github/workflows/browser-tests.yml',
                        '.github/workflows/desktop-dependencies.yml', '.github/workflows/petz-room-performance.yml',
-                       '.github/workflows/petz-windows-fonts.yml', '.github/workflows/reviewed-mod-room.yml',
+                       '.github/workflows/windows-tests.yml', '.github/workflows/reviewed-mod-room.yml',
                        '.github/workflows/wiki.yml')
 
 

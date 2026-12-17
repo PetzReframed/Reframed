@@ -14,8 +14,8 @@ Conventions of this page:
   recording clock or sound device) with the real interpreter, controllers and owners, needs no assets and no
   browser, and is selected by the hosted source gate.
 - A **stage test** is a case of `tests/oddballz/oddballz-world-native-startup.test.mjs`. It runs the real playpen
-  on the committed `resources/oddballz` tree with fixed inputs and a fixed clock; `tests/oddballz/oddballz-playpen-ci.sh`
-  selects the required cases for the `oddballz` browser job.
+  on the committed `resources/oddballz` tree with fixed inputs and a fixed clock; `tests/oddballz/asset-suites.txt`
+  lists the complete suites that run in the Oddballz browser job.
 - Addresses such as `1068:7e83` are segment and offset in the original 16-bit program. The routines were read
   statically; the original program and its scripts were not run by any test here.
 - Sine, cosine, tangent, arctangent, arcsine and power use the JavaScript `Math` functions around the stored native

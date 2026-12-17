@@ -228,6 +228,7 @@ tests/petz/browser-system-time.test.mjs
 tests/petz/browser-thread-last-error.test.mjs
 tests/petz/browser-uuid-platform.test.mjs
 tests/petz/browser-voice-feedback.test.mjs
+tests/petz/browser-voice-engine.test.mjs
 tests/petz/browser-voice-matcher.test.mjs
 tests/petz/browser-voice-panel.test.mjs
 tests/petz/browser-voice-vosk.test.mjs
@@ -528,7 +529,6 @@ tests/petz/browser-world-checkpoint-reuse.test.mjs
 tests/petz/browser-world-checkpoint-storage.test.mjs
 tests/petz/browser-world-checkpoint.test.mjs
 tests/shared/game-chooser.test.mjs
-tests/oddballz/oddballz-shell.test.mjs
 tests/petz/browser-ballz-pose-replica-background.test.mjs
 tests/petz/native-pose-raw-paths.test.mjs
 tests/petz/browser-ballz-pose-extraction.test.mjs
@@ -543,8 +543,6 @@ tests/oddballz/oddballz-fudger.test.mjs
 tests/petz/browser-frame-motion-retirement.test.mjs
 tests/oddballz/oddballz-throw-motion.test.mjs
 tests/oddballz/oddballz-eyelids.test.mjs
-tests/oddballz/oddballz-post-dangling.test.mjs
-tests/oddballz/oddballz-target-action-setup.test.mjs
 tests/oddballz/oddballz-post-dangling-point.test.mjs
 tests/oddballz/oddballz-wall-throw.test.mjs
 tests/oddballz/oddballz-scale-bounds.test.mjs
@@ -573,7 +571,6 @@ tests/oddballz/oddballz-periodic-calendar.test.mjs
 tests/oddballz/oddballz-playing.test.mjs
 tests/oddballz/oddballz-cat-sound.test.mjs
 tests/oddballz/oddballz-slider-oscillators.test.mjs
-tests/oddballz/oddballz-cat-sliders.test.mjs
 tests/oddballz/oddballz-cat-age-maintenance.test.mjs
 tests/oddballz/oddballz-cat-slider-save.test.mjs
 tests/oddballz/oddballz-sound-table.test.mjs
@@ -590,7 +587,6 @@ tests/oddballz/oddballz-brain-defaults-bundle.test.mjs
 tests/oddballz/oddballz-sound-stop.test.mjs
 tests/oddballz/oddballz-food-bundle.test.mjs
 tests/oddballz/oddballz-script-fudgers.test.mjs
-tests/oddballz/oddballz-look-tracking.test.mjs
 tests/oddballz/oddballz-emotion-animation.test.mjs
 tests/oddballz/oddballz-state-emotions.test.mjs
 tests/oddballz/oddballz-pointer-hit-snapshot.test.mjs
@@ -605,7 +601,6 @@ tests/oddballz/oddballz-sprite-full-physics.test.mjs
 tests/oddballz/oddballz-cat-physical-owner.test.mjs
 tests/oddballz/oddballz-cat-physics-defaults.test.mjs
 tests/oddballz/oddballz-full-fudgers.test.mjs
-tests/oddballz/oddballz-cursor-sprite.test.mjs
 tests/oddballz/oddballz-limbo-sprite.test.mjs
 tests/oddballz/oddballz-head-limits.test.mjs
 tests/oddballz/oddballz-cat-controller-setup.test.mjs
@@ -622,6 +617,7 @@ tests/oddballz/oddballz-little-one-model.test.mjs
 tests/oddballz/oddballz-age-model-reconstruction.test.mjs
 tests/oddballz/oddballz-egg-sources.test.mjs
 tests/oddballz/oddballz-spatial-prediction.test.mjs
+tests/oddballz/oddballz-original-portrait.test.mjs
 tests/oddballz/oddballz-world-native-startup.test.mjs
 tests/oddballz/oddballz-creature-storage.test.mjs
 tests/oddballz/oddballz-portrait-storage.test.mjs
@@ -676,7 +672,6 @@ tests/petz/browser-container-form.test.mjs
 tests/oddballz/oddballz-leave-checkpoint-storage.test.mjs
 tests/oddballz/oddballz-sound-output-independence.test.mjs
 tests/petz/native-pigs-bunnies.test.mjs
-tests/oddballz/oddballz-sound-package-bundle.test.mjs
 tests/shared/browser-game-page-fill.test.mjs
 tests/oddballz/oddballz-creature-voice.test.mjs
 tests/oddballz/oddballz-suckling-attach-request.test.mjs
@@ -777,7 +772,6 @@ tests/petz/native-music-box.test.mjs
 tests/shared/browser-restore-files.test.mjs
 tests/petz/native-salon-area.test.mjs
 tests/petz/native-salon-toys.test.mjs
-tests/oddballz/oddballz-snow-collision.test.mjs
 tests/oddballz/oddballz-shelf-camera.test.mjs
 tests/oddballz/oddballz-photo-page.test.mjs
 tests/oddballz/oddballz-photo-library.test.mjs

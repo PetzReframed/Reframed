@@ -21,16 +21,16 @@ class MigrationInventoryTests(unittest.TestCase):
 
     def test_source_covers_the_browser_and_shared_components(self):
         source = source_selections(ROOT)
-        # These comparisons need a Windows oracle, the complete artwork tree or a speech model.
-        comparisons = {'browser-windows-font-platform.test.mjs', 'browser-acm-platform.test.mjs',
-                       'browser-picture-jxl-assets.test.mjs', 'browser-voice-engine.test.mjs'}
+        assets = (ROOT / 'tests/petz/asset-suites.txt').read_text().splitlines()
+        windows = (ROOT / '.github/workflows/windows-tests.yml').read_text()
         for pattern in ('tests/shared/*.test.mjs', 'tests/petz/browser-*.test.mjs'):
             for path in ROOT.glob(pattern):
-                if path.name.endswith('-original.test.mjs') or path.name in comparisons:
+                if path.name.endswith('-original.test.mjs'):
                     continue
                 relative = path.relative_to(ROOT).as_posix()
                 with self.subTest(path=relative):
-                    self.assertIn('', source[relative], 'Register the whole file in a shared component suite')
+                    if relative not in assets and relative not in windows.split():
+                        self.assertIn('', source[relative], 'Register the whole file in a shared component suite')
 
     def test_generated_fixtures_do_not_depend_on_retail_or_named_selections(self):
         required = (ROOT / 'tests/shared/required-component-suites.txt').read_text().splitlines()
@@ -40,10 +40,26 @@ class MigrationInventoryTests(unittest.TestCase):
         mixed = (ROOT / 'tests/oddballz/authored-fixtures-ci.sh').read_text(encoding='utf-8')
         for suite in required:
             self.assertNotIn(suite, mixed)
-        retail = (ROOT / 'tests/oddballz/oddballz-playpen-ci.sh').read_text(encoding='utf-8')
+        retail = (ROOT / 'tests/oddballz/asset-suites.txt').read_text(encoding='utf-8')
         self.assertNotIn('tests/petz/required-node-test.test.mjs', retail)
         self.assertNotIn('tests.shared.test_game_chooser', retail)
         self.assertIn('', source_selections(ROOT)['tests/shared/test_game_chooser.py'])
+
+    def test_asset_suites_run_after_their_bundle_build_and_reject_skips(self):
+        workflow = (ROOT / '.github/workflows/browser-tests.yml').read_text()
+        source = set((ROOT / 'tests/shared/required-component-suites.txt').read_text().splitlines())
+        for game, command in [('petz', 'assets build'), ('oddballz', 'assets bundle --include-food')]:
+            job = workflow.split(f'\n  {game}:\n')[1].split('\n\n  ', 1)[0]
+            manifest = f'tests/{game}/asset-suites.txt'
+            self.assertLess(job.index(f'python -m tools.{game}.{command}'), job.index(manifest))
+            self.assertIn("REQUIRED_NODE_TEST_NO_SKIPS: '1'", job)
+            files = (ROOT / manifest).read_text().splitlines()
+            self.assertTrue(files)
+            self.assertCountEqual(files, set(files))
+            self.assertFalse(source.intersection(files))
+            for path in files:
+                self.assertTrue(path.startswith(f'tests/{game}/') and (ROOT / path).is_file(), path)
+        self.assertNotIn('--test-name-pattern', workflow)
 
     def test_shared_and_babyz_modules_run_in_source_or_their_asset_job(self):
         selected = source_selections(ROOT)

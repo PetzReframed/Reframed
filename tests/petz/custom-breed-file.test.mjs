@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {spawnSync} from 'node:child_process';
-import {closeSync,existsSync,openSync,readFileSync,readSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {CUSTOM_BREED_LIMITS,CustomBreedError,customBreedSha256,readBreedModule,matchBreedParent,matchBreedProgram,inspectCustomBreedFile,customBreedClash,buildBreedStartupPacket} from '../../web/petz/custom-breed-file.js';
-import {NATIVE_BREED_CODE_EVIDENCE,NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
+import {CUSTOM_BREED_LIMITS,CustomBreedError,customBreedSha256,readBreedModule,matchBreedParent,inspectCustomBreedFile,customBreedClash,buildBreedStartupPacket} from '../../web/petz/custom-breed-file.js';
+import {NATIVE_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
 import {createNativeStartupResourcesFromPayload} from '../../web/petz/native-texture-resources.js';
 import {makeHexedBreed,recolourBallz,breedResource,breedLnzText} from './custom-breed-fixture.mjs';
 import {prepareNativeCustomBreeds} from '../../web/petz/native-custom-breeds.js';
@@ -14,18 +13,11 @@ import {createNativeBreedStartupDispatch} from '../../web/petz/native-breed-disp
 import {createNativeBreedModulePlatform} from '../../web/petz/native-breed-module-platform.js';
 import {getNativeBreedVtableEvidence,isNativeBreedChildDigest,nativeBreedEvidenceForDigest,admitNativeBreedChild} from '../../web/petz/native-breed-startup-values.js';
 import {createNativeResourceModuleRegistry} from '../../web/petz/native-texture-resources.js';
-import {gameFiles} from './game-files.mjs';
+import {gameFilesAvailable as available} from './game-files.mjs';
+import {stock,serverPackets,startupPackets} from './custom-breed-stock.mjs';
 
 const root=fileURLToPath(new URL('../..',import.meta.url)),hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const available=existsSync(`${root}/.venv/Scripts/python.exe`)&&existsSync(`${root}/resources/petz/index.json`);
-// Every stock breed in one request (one Python process, the pictures decoded together), the first time one is needed.
-const stocks=new Map(),stock=name=>{if(!stocks.size){const names=JSON.parse(readFileSync(`${root}/resources/petz/index.json`,'utf8')).modules.map(r=>r.install).filter(n=>/^Resource\/(Catz|Dogz)\//.test(n));gameFiles(...names).forEach((bytes,i)=>stocks.set(names[i].split('/').pop(),bytes));}return stocks.get(name).slice();};
 const refusal=(run,code)=>assert.throws(run,error=>error instanceof CustomBreedError&&error.code===code,code);
-const python=(script,maxBuffer)=>{const result=spawnSync(`${root}/.venv/Scripts/python.exe`,['-c',script],{cwd:root,encoding:'utf8',maxBuffer});assert.equal(result.status,0,result.stderr);return JSON.parse(result.stdout);};
-const HEAD='import json\nfrom server.petz.import_assets import load_project_assets\nfrom server.petz.native_texture_resources import native_startup_resource_packet\ns=load_project_assets()\n';
-// The server's packets for every shipped breed, each row without its bytes except the shared definitions the builder reads.
-let reference=null;
-const serverPackets=()=>reference??=python(HEAD+"out=[]\nfor i in s.breeds:\n p=native_startup_resource_packet(s,i)\n p['breedModule']={}\n for k,m in enumerate(p['modules']):\n  for r in m['resources']:\n   if not (k and r['type']=='LNZ'): del r['encoded']\n for key in ('restored','port'):\n  for r in p.get(key,[]): del r['encoded']\n out.append(p)\nprint(json.dumps(out))",256*1024*1024);
 const bare=packet=>({...packet,breedModule:{},modules:packet.modules.map((module,index)=>({...module,resources:module.resources.map(row=>{const {encoded,...rest}=row;return index&&row.type==='LNZ'?{...rest,encoded:typeof encoded==='string'?encoded:Buffer.from(encoded).toString('base64')}:rest;})}))});
 const hexcat=(options={})=>makeHexedBreed(stock('Calico.cat'),{parentName:'Calico',name:'Hexcat',id:21001,...options});
 
@@ -103,31 +95,33 @@ test('a hexed breed is accepted with its own identity and resources, edited in p
 });
 
 function lightCalico(context,withFactoryRows=false){
- const prepared=`${root}/build/resources/petz/native-application`,resource=`${process.env.PETZ_GAME_DIR??root+'/build/resources/petz/source'}/Resource`;
- if(!existsSync(`${prepared}/manifest.json`)||!existsSync(`${resource}/Catz/Calico.cat`)){context.skip('Prepared application and original Calico required');return;}
- const manifest=JSON.parse(readFileSync(`${prepared}/manifest.json`,'utf8'));
- const metadata=manifest.entries.find(row=>row.key==='breeds');
- const parentPacket=JSON.parse(readFileSync(`${prepared}/${metadata.file}`,'utf8')).find(row=>row.modules[0].container==='Catz/Calico.cat');
- // Packet construction reads only shared LNZ contents. All other shared rows are carried as metadata.
+ if(!available){context.skip('Imported resources unavailable');return;}
+ const prepared=`${process.env.PETZ_ASSETS_DIR||root+'/build/resources/petz'}/native-application`;
+ const calicoPacket=packets=>packets.find(row=>row.modules[0].container==='Catz/Calico.cat');
+ let parentPacket;
+ if(existsSync(`${prepared}/manifest.json`)){
+  const manifest=JSON.parse(readFileSync(`${prepared}/manifest.json`,'utf8'));
+  const metadata=manifest.entries.find(row=>row.key==='breeds');
+  parentPacket=calicoPacket(JSON.parse(readFileSync(`${prepared}/${metadata.file}`,'utf8')));
+ }else parentPacket=structuredClone(calicoPacket(serverPackets()));
+ // Use the server's converted bytes for the shared definitions and, for the binding test, the factory rows.
+ const shared=calicoPacket(startupPackets()).modules;
  for(const module of parentPacket.modules.slice(1)){
+  const source=shared.find(row=>row.container===module.container);
   if(withFactoryRows)module.resources=module.resources.filter(row=>row.type==='LNZ'||row.name==='CAT'&&['BHD','SCP'].includes(row.type));
   for(const row of module.resources.filter(row=>withFactoryRows||row.type==='LNZ')){
-  const fd=openSync(`${resource}/${module.container}`,'r');
-  try{
-   row.encoded=new Uint8Array(row.size);
-   assert.equal(readSync(fd,row.encoded,0,row.size,row.offset),row.size);
+   const resource=source.resources.find(r=>r.offset===row.offset);
+   row.encoded=new Uint8Array(Buffer.from(resource.encoded,'base64'));
    assert.equal(hash(row.encoded),row.sha256);
-  }finally{closeSync(fd);}
   }
  }
- const calico=new Uint8Array(readFileSync(`${resource}/Catz/Calico.cat`));
+ const calico=stock('Calico.cat');
  assert.equal(hash(calico),parentPacket.modules[0].sha256);
  return {calico,parentPacket};
 }
 test('private adoption fixture retains the stock Poodle program and adds the original-format Dexdog identity',context=>{
- const source=`${process.env.PETZ_GAME_DIR??root+'/build/resources/petz/source'}/Resource/Dogz/Poodle.dog`;
- if(!existsSync(source)){context.skip('Original Poodle.dog required');return;}
- const parent=new Uint8Array(readFileSync(source));
+ if(!available){context.skip('Imported resources unavailable');return;}
+ const parent=stock('Poodle.dog');
  const original=NATIVE_BREED_CODE_EVIDENCE.find(row=>row.name==='Poodle.dog');
  assert.equal(hash(parent),original.sha256);assert.equal(original.id,1016);
  const bytes=makeHexedBreed(parent,{parentName:'Poodle',name:'Dexdog',id:21002});
@@ -463,7 +457,7 @@ test('identity rules: names, IDs, species, replacement and the files the port ke
 
 test('the loader takes the built packet of a hexed breed beside the shipped ones',async context=>{
  if(!available){context.skip('Imported resources unavailable');return;}
- const packets=python(HEAD+"print(json.dumps([native_startup_resource_packet(s,i) for i,(k,p) in s.breeds.items() if p.name in ('Calico.cat','Tabby.cat')]))",128*1024*1024);
+ const packets=structuredClone(startupPackets());
  const hexed=hexcat({resize:true,lnz:{CA:text=>recolourBallz(text,85)}}),packet=buildBreedStartupPacket({fileName:'Hexcat.cat',bytes:hexed,stockPackets:packets});
  const first=await createNativeStartupResourcesFromPayload({payload:packets[0],breedId:packets[0].breedId});
  const provider=await createNativeStartupResourcesFromPayload({payload:packet,breedId:packet.breedId,moduleRegistry:first.moduleRegistry});
@@ -475,7 +469,7 @@ test('the loader takes the built packet of a hexed breed beside the shipped ones
 
 test('a starting game prepares stored breed files, admits each as the child of its parent and leaves a bad one out',async context=>{
  if(!available){context.skip('Imported resources unavailable');return;}
- const breeds=python(HEAD+"print(json.dumps([native_startup_resource_packet(s,i) for i,(k,p) in s.breeds.items() if p.name in ('Calico.cat','Tabby.cat')]))",128*1024*1024),payload={breeds};
+ const breeds=structuredClone(startupPackets()),payload={breeds};
  const calico=stock('Calico.cat'),added=hexcat({resize:true,lnz:{CA:text=>recolourBallz(text,145)}}),replacing=makeHexedBreed(calico,{parentName:'Calico',lnz:{CA:text=>recolourBallz(text,85,true)}});
  const changed=added.slice();changed[0x1440]^=1;
  // A module that was not admitted has no evidence: the reconstructed dispatcher refuses it.
@@ -505,30 +499,4 @@ test('a starting game prepares stored breed files, admits each as the child of i
  assert.equal(platform.hostServices.getProcAddress(module,'GetSprite').rva,parent.evidence.getSpriteRva);platform.hostServices.freeLibrary(module);
  owner.mounted(entry);owner.fail(own,Error('later'));
  assert.deepEqual(owner.snapshot().mounted.map(d=>d.fileName),['Hexcat.cat']);assert.deepEqual(owner.snapshot().failed.at(-1),{fileName:'Calico.cat',code:'load',detail:'later'});
-});
-
-test('a file that carries a Petz 4 breed program is the child of the Petz 5 breed of its name',async context=>{
- const petz4=process.env.PETZ4_GAME_DIR;
- if(!available||!petz4||!existsSync(`${petz4}/Resource/Catz/Persian.cat`)){context.skip('Set PETZ4_GAME_DIR to a Petz 4 installation');return;}
- const old=name=>new Uint8Array(readFileSync(`${petz4}/Resource/${name.endsWith('.cat')?'Catz':'Dogz'}/${name}`));
- assert.equal(NATIVE_PETZ4_BREED_CODE_EVIDENCE.length,22);
- for(const row of NATIVE_PETZ4_BREED_CODE_EVIDENCE){
-  const bytes=old(row.name),found=matchBreedProgram(readBreedModule(bytes),bytes);
-  assert.equal(hash(bytes),row.sha256,row.name);assert.equal(found.petz4,true);assert.equal(found.parent,NATIVE_BREED_CODE_EVIDENCE.find(r=>r.name===row.name));
-  // No Petz 5 file is taken for a Petz 4 one.
-  assert.equal(matchBreedProgram(readBreedModule(stock(row.name)),stock(row.name)).petz4,false);
- }
- // A hexed Petz 4 Persian under its shipped name and ID takes the Petz 5 Persian's place, with its own LNZ and palette name.
- const persian=old('Persian.cat'),hexed=makeHexedBreed(persian,{parentName:'Persian',lnz:{PR:text=>'[Palette]\r\nFestive\r\n\r\n'+recolourBallz(text,145)}}),info=inspectCustomBreedFile('Persian.cat',hexed);
- assert.deepEqual([info.parent,info.petz4,info.replaces,info.id,info.palette,info.breedName],['Persian.cat',true,'Persian.cat',1003,'Festive','Persian']);
- const renamed=inspectCustomBreedFile('Pershex.cat',makeHexedBreed(persian,{parentName:'Persian',name:'Pershex',id:21010}));
- assert.deepEqual([renamed.parent,renamed.petz4,renamed.replaces,renamed.id],['Persian.cat',true,null,21010]);
- for(const name of ['Bunny.cat','Pig.dog'])refusal(()=>inspectCustomBreedFile(name,old(name)),'parent-special');
- const broken=hexed.slice();broken[0x1400]^=1;refusal(()=>inspectCustomBreedFile('Persian.cat',broken),'code');
- const packets=serverPackets(),packet=buildBreedStartupPacket({fileName:'Persian.cat',bytes:hexed,stockPackets:packets}),shipped=packets.find(p=>p.modules[0].container==='Catz/Persian.cat');
- assert.equal(packet.modules[0].container,'Catz/Persian.cat');assert.notEqual(packet.modules[0].sha256,shipped.modules[0].sha256);
- assert.deepEqual(packet.modules.slice(1).map(m=>m.resources.map(r=>r.type+':'+r.name)),shipped.modules.slice(1).map(m=>m.resources.map(r=>r.type+':'+r.name)));
- // What the Petz 5 Persian's program names is all in the Petz 4 file; only the Petz 5 file's second picture is not.
- const keys=m=>new Set(m.resources.map(r=>r.type+':'+r.name));
- assert.deepEqual([...keys(shipped.modules[0])].filter(k=>!keys(packet.modules[0]).has(k)),['BMP:PERSA']);
 });

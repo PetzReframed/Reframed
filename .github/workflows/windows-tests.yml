@@ -1,0 +1,119 @@
+name: Windows compatibility
+on:
+  workflow_dispatch:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - '.github/workflows/windows-tests.yml'
+      - 'resources/petz/sounds/**'
+      - 'server/__init__.py'
+      - 'server/petz/__init__.py'
+      - 'server/petz/native_font_resources.py'
+      - 'tests/petz/browser-acm-platform.test.mjs'
+      - 'tests/petz/browser-font-contract.mjs'
+      - 'tests/petz/browser-windows-font-platform.test.mjs'
+      - 'tests/petz/native_acm_inventory.py'
+      - 'tests/petz/native_acm_oracle.py'
+      - 'tests/petz/playscene-fixture.mjs'
+      - 'tests/petz/windows-acm-fixture.mjs'
+      - 'tests/petz/windows-acm.test.mjs'
+      - 'tools/shared/required-node-test.mjs'
+      - 'web/package.json'
+      - 'web/petz/browser-acm-platform.js'
+      - 'web/petz/browser-bitmap-description.js'
+      - 'web/petz/browser-desktop-pixels.js'
+      - 'web/petz/browser-font-platform.js'
+      - 'web/petz/browser-pet-portrait.js'
+      - 'web/petz/browser-surface-platform.js'
+      - 'web/petz/native-actor-storage.js'
+      - 'web/petz/native-base64.js'
+      - 'web/petz/native-memory-lines.js'
+      - 'web/petz/native-memory-storage.js'
+      - 'web/petz/native-palette-spans.js'
+      - 'web/petz/native-pet-portrait-coverage.js'
+      - 'web/petz/native-raw-memory.js'
+      - 'web/petz/native-sound-names.js'
+      - 'web/petz/native-sound-wave-playback.js'
+      - 'web/petz/native-stack-storage.js'
+      - 'web/petz/native-wasm-kernels.js'
+      - 'web/petz/native-wave-buffer.js'
+      - 'web/petz/native-wave-conversion.js'
+      - 'web/petz/native-wave-mixer.js'
+      - 'web/shared/browser-name-tags.js'
+      - 'web/shared/native-runtime-memory.js'
+permissions:
+  contents: read
+concurrency:
+  group: windows-tests-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  compatibility:
+    name: Audio and text
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /resources/petz/sounds/**
+            /server/__init__.py
+            /server/petz/__init__.py
+            /server/petz/native_font_resources.py
+            /tests/petz/browser-acm-platform.test.mjs
+            /tests/petz/browser-font-contract.mjs
+            /tests/petz/browser-windows-font-platform.test.mjs
+            /tests/petz/native_acm_inventory.py
+            /tests/petz/native_acm_oracle.py
+            /tests/petz/playscene-fixture.mjs
+            /tests/petz/windows-acm-fixture.mjs
+            /tests/petz/windows-acm.test.mjs
+            /tools/shared/required-node-test.mjs
+            /web/package.json
+            /web/petz/browser-acm-platform.js
+            /web/petz/browser-bitmap-description.js
+            /web/petz/browser-desktop-pixels.js
+            /web/petz/browser-font-platform.js
+            /web/petz/browser-pet-portrait.js
+            /web/petz/browser-surface-platform.js
+            /web/petz/native-actor-storage.js
+            /web/petz/native-base64.js
+            /web/petz/native-memory-lines.js
+            /web/petz/native-memory-storage.js
+            /web/petz/native-palette-spans.js
+            /web/petz/native-pet-portrait-coverage.js
+            /web/petz/native-raw-memory.js
+            /web/petz/native-sound-names.js
+            /web/petz/native-sound-wave-playback.js
+            /web/petz/native-stack-storage.js
+            /web/petz/native-wasm-kernels.js
+            /web/petz/native-wave-buffer.js
+            /web/petz/native-wave-conversion.js
+            /web/petz/native-wave-mixer.js
+            /web/shared/browser-name-tags.js
+            /web/shared/native-runtime-memory.js
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15'
+      - name: Compare text with Windows GDI and audio with Windows ACM
+        shell: bash
+        env:
+          REQUIRED_NODE_TEST: '.+'
+          REQUIRED_NODE_TEST_NO_SKIPS: '1'
+        run: |
+          suites=(
+            tests/petz/browser-windows-font-platform.test.mjs
+            tests/petz/windows-acm.test.mjs
+            tests/petz/browser-acm-platform.test.mjs
+          )
+          REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
+          export REQUIRED_NODE_TEST_FILES
+          node --test --test-concurrency=1 \
+            --test-reporter=tap --test-reporter-destination=stdout \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
+            "${suites[@]}"

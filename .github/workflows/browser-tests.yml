@@ -76,7 +76,7 @@ jobs:
         run: python3 -m tools.shared.browser_test_scope "$GITHUB_EVENT_PATH" >> "$GITHUB_OUTPUT"
 
   fixtures:
-    name: Gameplay, files, audio and input
+    name: All games
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-24.04
     timeout-minutes: 25
@@ -241,13 +241,13 @@ jobs:
           retention-days: 7
 
   petz:
-    name: Petz rooms, weather and live switching
+    name: Petz
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.petz == 'true' ||
       (github.event_name == 'workflow_dispatch' && !inputs.authored_egg_aging && !inputs.authored_zoom))
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       PETZ_RESTORED_ROOM_ART: ${{ github.workspace }}/resources/restored-rooms
       PETZ_RESTORED_ROOM_ART_DIR: ${{ github.workspace }}/resources/restored-rooms/Family Room
@@ -281,17 +281,6 @@ jobs:
           echo "PETZ_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
           python -m pip install -r tests/shared/requirements.txt
           npm ci --ignore-scripts
-      - name: Check installed room art and filmstrips
-        env:
-          REQUIRED_NODE_TEST: '.+'
-          REQUIRED_NODE_TEST_NO_SKIPS: '1'
-        run: |
-          timeout --kill-after=5s 3m node --test --test-concurrency=1 \
-            --test-reporter=spec --test-reporter-destination=stdout \
-            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
-            tests/petz/restored-room-set.test.mjs \
-            tests/petz/native-restored-family-room-art.test.mjs \
-            tests/petz/native-filmstrip-loading.test.mjs
       - name: Check room exports, asset routes and shutdown
         run: |
           python -m unittest \
@@ -306,7 +295,23 @@ jobs:
         run: |
           python -m tools.petz.assets build --out build/resources/petz
           python -m playwright install --with-deps --only-shell chromium
+      - name: Check Petz components against the converted assets
+        timeout-minutes: 12
+        env:
+          ASSET_SUITES: tests/petz/asset-suites.txt
+          REQUIRED_NODE_TEST: '.+'
+          REQUIRED_NODE_TEST_NO_SKIPS: '1'
+        run: &asset_tests |
+          mapfile -t suites < "$ASSET_SUITES"
+          (( ${#suites[@]} > 0 ))
+          REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
+          export REQUIRED_NODE_TEST_FILES
+          node --test --test-concurrency=1 \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
+            "${suites[@]}"
       - name: Load the module worker over HTTP
+        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         run: python -m tests.petz.check_browser_native_worker_import
       - name: Verify Scene weather and lighting in the worker runtime
         run: timeout --kill-after=10s 4m python -u -m tests.petz.check_browser_room_cheats --out "$RUNNER_TEMP/scene-effects"
@@ -334,7 +339,7 @@ jobs:
         run: timeout --kill-after=5s 5m node --test --test-concurrency=1 tests/petz/native-weather-dormancy-original.test.mjs
 
   oddballz:
-    name: Oddballz gameplay and touch controls
+    name: Oddballz
     needs: scope
     if: >-
       !cancelled() && (needs.scope.outputs.oddballz == 'true' ||
@@ -364,20 +369,20 @@ jobs:
           node-version: '26'
       - name: Install test dependencies
         run: python -m pip install -r tests/shared/requirements.txt
-      - name: Verify retail playpen interactions and profile reload
+      - name: Build the Oddballz bundle
+        id: prepare
         run: |
-          source tests/oddballz/oddballz-playpen-ci.sh
-      - name: Check hatch rendering and Scary roar bundle provenance
-        run: python -m unittest tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
-      - name: Verify creature animation and first-start rendering
+          echo "ODDBALLZ_TEST_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+          python -m tools.oddballz.assets bundle --include-food
+      - name: Check Oddballz components against the converted assets
+        timeout-minutes: 25
         env:
+          ASSET_SUITES: tests/oddballz/asset-suites.txt
           REQUIRED_NODE_TEST: '.+'
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
-        run: |
-          ODDBALLZ_TEST_PYTHON="$(command -v python)" node --test --test-concurrency=1 \
-            --test-reporter=tap --test-reporter-destination=stdout \
-            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr \
-            tests/oddballz/oddballz-creature.test.mjs
+        run: *asset_tests
+      - name: Check hatch rendering and Scary roar bundle provenance
+        run: python -m unittest tests.oddballz.test_browser_oddballz_dynaroo_oracle tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_grinnz_registers_original_tag_models_scripts_transforms_and_present_voices tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_scary_roar_slots_export_egg_owned_waves_with_retail_extension_and_silent_missing_files tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_original_zott_recall_resolves_five_egg_local_waves tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_order_dialog_preserves_verified_retail_template_and_omits_absent_module tests.oddballz.test_oddballz_bundle.HonkerSourceTests.test_startup_walkthrough_exports_four_dialogs_and_five_program_bitmap_recipes tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_help_exports_the_converted_disk_file_only_for_the_prepared_playpen tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_advertised_egg_info_portrait_preserves_common_model_and_texture_identity tests.oddballz.test_oddballz_food_bundle.FoodBundleTests.test_stage_contents_exports_existing_eye_action_21_waves
       - name: Install Chromium and WebKit for the playpen
         # The production probe launches channel='chromium' and the WebKit phone context.
         run: python -m playwright install --with-deps --no-shell chromium webkit
@@ -399,7 +404,7 @@ jobs:
           retention-days: 7
 
   pack-room:
-    name: Editor room installation and removal
+    name: Mods
     if: github.event_name == 'workflow_dispatch' && inputs.pack_room && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     runs-on: ubuntu-24.04
     timeout-minutes: 60

@@ -46,7 +46,7 @@ records skipped cases for inspection.
 
 The [browser tests](../../.github/workflows/browser-tests.yml) share one checkout and Chromium installation for
 generated fixtures across all three games. Separate `petz` and `oddballz` jobs use the tracked assets. The latter
-runs [the playpen checks](../../tests/oddballz/oddballz-playpen-ci.sh). See [CI](../setup/ci.md) for job selection.
+runs [the playpen checks](../../tests/oddballz/asset-suites.txt). See [CI](../setup/ci.md) for job selection.
 
 The Oddballz component tests are split by what they need:
 

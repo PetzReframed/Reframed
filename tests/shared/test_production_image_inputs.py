@@ -91,9 +91,9 @@ class ImageInputsTests(unittest.TestCase):
         self.assertEqual(playpen.count(install), 1)
         before, after = playpen.split(install)
         self.assertLess(before.index('pip install -r tests/shared/requirements.txt'),
-                        before.index('source tests/oddballz/oddballz-playpen-ci.sh'))
+                        before.index('python -m tools.oddballz.assets bundle --include-food'))
         self.assertIn('tests.oddballz.test_browser_oddballz_dynaroo_oracle', before)
-        self.assertIn('tests/oddballz/oddballz-creature.test.mjs', before)
+        self.assertIn('tests/oddballz/asset-suites.txt', before)
         self.assertIn('python -u -m tests.oddballz.check_browser_oddballz_playpen', after)
 
     def test_browser_checks_select_each_affected_bundle_and_both_for_shared_changes(self):
@@ -111,14 +111,17 @@ class ImageInputsTests(unittest.TestCase):
                      BROWSER_WORKFLOW.relative_to(ROOT).as_posix()):
             self.assertEqual(affected_games([path]), (True, True), path)
 
-    def test_windows_font_checkout_and_triggers_cover_browser_imports(self):
-        workflow_path = '.github/workflows/petz-windows-fonts.yml'
+    def test_windows_checkout_and_triggers_cover_browser_imports(self):
+        workflow_path = '.github/workflows/windows-tests.yml'
         workflow = (ROOT / workflow_path).read_text(encoding='utf-8')
         paths = set(re.findall(r"^      - '([^']+)'$", workflow.partition('permissions:')[0], re.M))
         checkout = set(re.findall(r'^            /(\S+)$', workflow, re.M))
         self.assertEqual(paths, checkout | {workflow_path})
         self.assertFalse(pr_image_scope.affects_image([workflow_path]))
-        pending = [ROOT / 'tests/petz/browser-windows-font-platform.test.mjs']
+        pending = [ROOT / path for path in re.findall(r'^            (tests/\S+\.test\.mjs)$', workflow, re.M)]
+        self.assertEqual(set(pending), {ROOT / path for path in checkout if path.endswith('.test.mjs')})
+        self.assertIn('resources/petz/sounds/**', checkout)
+        self.assertIn('tests/petz/native_acm_oracle.py', checkout)
         visited = set()
         while pending:
             module = pending.pop()

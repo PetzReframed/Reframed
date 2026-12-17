@@ -764,7 +764,7 @@ No disagreement between the port and the original was found in these places.
   with response 44, and its measles group grows past half size. The Norvil and Lips tests keep the Grubz in their Jar,
   make the creature hungry and direct the feeding response 194 for the pickup and the drop, which rows 45 and 49 of
   both tables offer. The flavour, the meal and the answer are not directed. All three pass locally. All
-  three are in the `oddballz` job's list ([oddballz-playpen-ci.sh](../../tests/oddballz/oddballz-playpen-ci.sh)),
+  three are in the `oddballz` job's list ([asset-suites.txt](../../tests/oddballz/asset-suites.txt)),
   which has no result for the new tests yet.
 - Other stage tests touch the same words through the Flavorizer: Lips's favourite swatch (4), the poison swatches of
   Zott (11) and Jester (3), Modvark's neutral stroke (its favourite 12 and poison 5 asserted), and the swatch of
