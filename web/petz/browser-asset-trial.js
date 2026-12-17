@@ -1,3 +1,5 @@
+import {createNativeReferenceLink} from './native-reference-link.js';
+import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
@@ -52,7 +54,16 @@ export function createBrowserAssetTrial(context){
    if(!s.scene)return;
    await atRest(async()=>{
     try{
-     try{removeTrialToy(context,s.toy);}
+     try{
+      // A client or the timeout can end a trial in the middle of a drag.
+      context.cancelInput();
+      const held=world.global66a088;
+      if(held?.fieldc){
+       setNativeAlpoHolder(held.fieldc,world,0,0);
+       if(held.fieldc)createNativeReferenceLink(world).assign(held,null);
+      }
+      removeTrialToy(context,s.toy);
+     }
      finally{await s.pet?.close();}
     }finally{
      try{await s.scene.close();}

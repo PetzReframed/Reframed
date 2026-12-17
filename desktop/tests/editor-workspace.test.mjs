@@ -44,10 +44,10 @@ test('the client can test and request installation without writing a file',async
  await assert.rejects(call('request_install',{assetId}),/existing/);
 });
 
-test('the live pen copies only confirmed Playpen frames and waits for the room to return',async t=>{
+test('the live pen fits the game client only on request and waits for the room to return',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const source={width:640,height:400},frames=[],activity=[];
- const ctx={drawImage(...args){frames.push(args);},clearRect(){}};
+ const source={width:1200,height:600},frames=[],activity=[];
+ const ctx={drawImage(...args){frames.push(args);},clearRect(){},fillRect(){assert.equal(this.fillStyle,'#314b63');}};
  const page={requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
  const canvas={dataset:{},getContext:()=>ctx,toDataURL:()=>'data:image/png;base64,/w==',
   ownerDocument:{defaultView:page,querySelector:()=>source}};
@@ -67,8 +67,12 @@ test('the live pen copies only confirmed Playpen frames and waits for the room t
  assert.deepEqual(await call('pen_run',{assetId}),{ready:true,pet:assetId});
  assert.equal(configuration.assetTrial.background,'#314b63');
  assert.deepEqual(configuration.assetTrial.pet.bytes,bytes);
- assert.deepEqual(frames,[[source,0,0,640,400]]);
+ assert.deepEqual(frames,[]);
  assert.deepEqual(await call('pen_watch'),{tick:27});
+ assert.deepEqual(frames,[[source,0,40,640,320]]);
+ source.width=600;source.height=800;
+ await call('pen_watch');
+ assert.deepEqual(frames[1],[source,170,0,300,400]);
  ready=false;
  await assert.rejects(call('pen_watch'),/no longer available/);
  assert.equal(frames.length,2);

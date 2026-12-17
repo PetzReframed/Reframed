@@ -21,9 +21,9 @@ function fixture(page={left:0,top:0,right:1280,bottom:746}){
  const events=[],gone=[],live=new Set([7]),shell={field288:0,field28c:0,field290:1024,field294:768,field29c:0,field2a0:0,field2a4:1024,field2a8:768,field540:7,flag2a:0};
  const world={getShlGlobals:()=>shell,isWindow:hwnd=>live.has(hwnd),global668e30:{renderer:true},initializeNativeRendererSurfaces48dd40:(...args)=>events.push(['surfaces',...args])};
  const canvas={width:1024,height:768},f={events,gone,live,shell,world,canvas,page};
- const windows={setDesktopBounds:(hwnd,bounds)=>events.push(['borderless',hwnd,bounds])};
+ const windows={setDesktopBounds:(hwnd,bounds)=>events.push(['borderless',hwnd,bounds]),setWideRoom:(hwnd,active)=>events.push(['wide',hwnd,active])};
  const placement={setDesktopBounds:(hwnd,bounds)=>events.push(['window',hwnd,bounds,world.nativePlaypenResize===true,world.nativePlaypenLeave===true])};
- const readViewport=mode=>{events.push(['read',mode]);return mode==='room'?f.room??null:mode==='playpen'?f.page:mode==='monitor'?{left:0,top:0,right:1920,bottom:1080}:mode==='showcase'?{left:0,top:0,right:1280,bottom:720}:{left:0,top:0,right:0,bottom:0};};
+ const readViewport=mode=>{events.push(['read',mode]);return mode==='room'?f.room??null:mode==='playpen'||mode==='trial'?f.page:mode==='monitor'?{left:0,top:0,right:1920,bottom:1080}:mode==='showcase'?{left:0,top:0,right:1280,bottom:720}:{left:0,top:0,right:0,bottom:0};};
  f.stage=createBrowserNativeStage({world,canvas,windows,placement,readViewport,roomViewport:()=>ROOM,onStage:value=>events.push(['stage',value]),onWindowGone:when=>gone.push(when)});
  f.metrics=()=>METRICS.map(key=>shell[key]);
  return f;
@@ -45,23 +45,57 @@ test('entering the Playpen applies the stage the page asks for at once: the work
  // In a room the page's notices change nothing.
  f.events.length=0;f.stage.changed();assert.equal(f.stage.apply(),false);f.stage.setPlaypen(false);assert.deepEqual(f.events,[]);
 });
-test('the hidden Test Pen temporarily borrows the client without changing the regular Playpen or room bounds',()=>{
- for(const playpen of [true,false]){
-  const {world,shell,stage}=fixture();
-  if(playpen)stage.setPlaypen(true);
+test('the hidden Test Pen follows the page and restores the original Playpen or room and its draw ports',()=>{
+ for(const mode of ['room','wide','playpen']){
+  const f=fixture(),{world,shell,stage,canvas,events}=f;
+  if(mode==='playpen')stage.setPlaypen(true);
+  const wide=mode==='wide',x=wide?448:0;
+  world.wideRoomActive=()=>wide&&!world.nativeAssetTrial;
   shell.field2ac={left:20,top:0,right:1000,bottom:645};
-  const viewport=stage.viewport(),before={...shell.field2ac};
+  shell.field2bc=x;shell.field2c0=0;
+  world.global663500={fieldc:x,field10:0};
+  const buffer={fieldc:x},screen={},renderer=world.global668e30;
+  renderer.field8=buffer;renderer.fieldc=screen;
+  world.initializeNativeRendererSurfaces48dd40=(r,buffered,active)=>{
+   if(!world.nativeAssetTrial)return;
+   assert.notEqual(r.field8,buffer);
+   assert.notEqual(r.fieldc,screen);
+   r.field8=buffered?{}:null;r.fieldc=active?{}:null;
+  };
+  const viewport=stage.viewport(),before={...shell.field2ac},size=f.metrics(),state=stage.snapshot();
+  events.length=0;
   const restore=stage.openTrial();
-  assert.deepEqual(stage.viewport(),{left:0,top:0,right:644,bottom:450});
+  assert.deepEqual(stage.viewport(),f.page);
+  assert.deepEqual(events[0],['read','trial']);
+  assert.deepEqual(events.at(-1),['stage',{mode:'trial',width:1280,height:746}]);
   assert.equal(world.nativeAssetTrial,true);
-  shell.field2ac.right=640;
-  stage.changed();
-  assert.equal(stage.apply(),false);
+  assert.equal(world.nativePlaypenResize,true);
+  assert.equal(shell.field2bc,0);
+  assert.equal(world.global663500.fieldc,0);
+  const first=renderer.field8;
+  f.page={left:0,top:0,right:1500,bottom:960};
+  stage.changed();assert.equal(stage.apply(),true);
+  assert.deepEqual([canvas.width,canvas.height],[1500,960]);
+  assert.notEqual(renderer.field8,first);
+  assert.equal(world.nativePlaypenResize,true);
+  assert.deepEqual(events.at(-1),['stage',{mode:'trial',width:1500,height:960}]);
+  shell.field2ac.right=1496;
   restore();
   assert.equal(world.nativeAssetTrial,false);
-  assert.equal(stage.snapshot().mode,playpen?'playpen':'room');
+  assert.equal(stage.snapshot().mode,state.mode);
+  assert.deepEqual(events.at(-1),['stage',{mode:state.mode,...state.stage}]);
   assert.deepEqual(stage.viewport(),viewport);
+  assert.deepEqual(f.metrics(),size);
   assert.deepEqual(shell.field2ac,before);
+  assert.equal(shell.field2bc,x);
+  assert.equal(world.global663500.fieldc,x);
+  assert.equal(renderer.field8,buffer);assert.equal(renderer.fieldc,screen);
+  if(wide)assert.deepEqual(events.at(-2),['wide',7,true]);
+  if(mode==='playpen'){
+   stage.setPlaypen(false);
+   assert.deepEqual(stage.viewport(),ROOM);
+   assert.deepEqual([canvas.width,canvas.height],[1024,768]);
+  }
  }
 });
 

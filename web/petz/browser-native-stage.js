@@ -50,9 +50,9 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   desktopViewport=null;windowed=null;
  }
  // The stage's surfaces follow a changed screen size (48dd40), as resizeFullscreenStage does for Desktop mode.
- function surfaces(before){
-  const now=screen();if(now.width===before.width&&now.height===before.height)return;
-  const args=[world.global668e30,!shell().flag2a,true];
+ function surfaces(before,active=true){
+  const now=screen();if(before&&now.width===before.width&&now.height===before.height)return;
+  const args=[world.global668e30,active&&!shell().flag2a,active];
   if(world.initializeNativeRendererSurfaces48dd40!==undefined)world.initializeNativeRendererSurfaces48dd40(...args);else createNativeWorldRendererSurfaces(world).initialize(...args);
  }
  // Desktop mode and the showcase (world.setDesktopSceneViewport).
@@ -82,33 +82,44 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
   surfaces(before);
   onStage({mode:'room'});
  }
- // The editor borrows the existing window, never the underlying room's
- // placement or saved Playpen size. Resize only while its own Area is current.
+ // Use the Playpen's stage while the private Area is current. Its window can
+ // grow beyond the home room, so give the trial its own pair of draw ports.
  function openTrial(){
-  const hwnd=gameWindow(),previous=mode,priorViewport=desktopViewport;
-  const wide=world.wideRoomActive?.(),cropped=world.nativeRoomViewportCropped;
-  const before={...shell().field2ac},x=shell().field2bc,y=shell().field2c0;
-  const buffer=world.global668e30.field8,offset=buffer?.fieldc;
-  mode='trial';
+  const previous={mode,desktopViewport,windowed,applied,appliedTo};
+  const wide=world.wideRoomActive?.(),cropped=world.nativeRoomViewportCropped,clip=world.nativePlaypenResize;
+  const s=shell(),client={...s.field2ac},x=s.field2bc,y=s.field2c0;
+  const renderer=world.global668e30,ports={field8:renderer.field8,fieldc:renderer.fieldc};
+  function origin(left,top){
+   s.field2bc=left;s.field2c0=top;
+   const display=world.global663500;
+   if(display){display.fieldc=left;display.field10=top;}
+  }
+  save();
+  mode='trial';applied=null;appliedTo=null;pending=true;
   world.nativeRoomViewportCropped=false;
   world.nativeAssetTrial=true;
-  if(buffer)buffer.fieldc=0;
-  // A 640 x 400 client plus the game's borders, caption and menu.
-  desktopViewport={left:0,top:0,right:644,bottom:450};
+  origin(0,0);
+  renderer.field8=null;renderer.fieldc=null;
   function restoreTrial(){
-   desktopViewport=priorViewport;
+   surfaces(null,false);
+   Object.assign(renderer,ports);
+   restore();
+   ({desktopViewport,windowed,applied,appliedTo}=previous);
    world.nativeAssetTrial=false;
-   if(buffer)buffer.fieldc=offset;
-   if(wide)windows.setWideRoom(hwnd,true);
-   else placement.setDesktopBounds(hwnd,priorViewport);
-   mode=previous;
-   Object.assign(shell().field2ac,before);
-   shell().field2bc=x;
-   shell().field2c0=y;
+   world.nativePlaypenResize=clip;
+   origin(x,y);
+   const hwnd=gameWindow();
+   if(hwnd){
+    if(wide)windows.setWideRoom(hwnd,true);
+    else placement.setDesktopBounds(hwnd,desktopViewport);
+   }
+   mode=previous.mode;
+   Object.assign(s.field2ac,client);
    world.nativeRoomViewportCropped=cropped;
    pending=true;
+   onStage(mode==='playpen'?{mode,...applied}:{mode});
   }
-  try{placement.setDesktopBounds(hwnd,desktopViewport);}
+  try{if(!apply())throw Error('The Test Pen needs a game window.');}
   catch(error){restoreTrial();throw error;}
   return restoreTrial;
  }
@@ -137,20 +148,20 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    }
    return true;
   }
-  if(mode!=='playpen')return false;
+  if(mode!=='playpen'&&mode!=='trial')return false;
   pending=false;
   const hwnd=gameWindow();if(!hwnd){onWindowGone('apply');return false;}
-  const r=readViewport('playpen'),width=r?.right-r?.left,height=r?.bottom-r?.top;
+  const r=readViewport(mode),width=r?.right-r?.left,height=r?.bottom-r?.top;
   if(!Number.isInteger(width)||!Number.isInteger(height)||width<=0||height<=0||width>32767||height>32767)throw Error('The Playpen stage requires a positive size.');
   if(applied?.width===width&&applied?.height===height&&appliedTo===hwnd)return false;
-  const before=screen();
-  if(!applied)save();
+  const before=mode==='trial'&&!applied?null:screen();
+  if(!applied&&mode==='playpen')save();
   applied={width,height};appliedTo=hwnd;desktopViewport={left:0,top:0,right:width,bottom:height};
   put({width:Math.max(width,NATIVE_ROOM_STAGE.width),height:Math.max(height,NATIVE_ROOM_STAGE.height)},applied);
   world.nativePlaypenResize=true;
-  try{placement.setDesktopBounds(hwnd,desktopViewport);}finally{world.nativePlaypenResize=false;}
+  try{placement.setDesktopBounds(hwnd,desktopViewport);}finally{world.nativePlaypenResize=mode==='trial';}
   surfaces(before);
-  onStage({mode:'playpen',width,height});
+  onStage({mode,width,height});
   return true;
  }
  function roomBounds(rect){
@@ -171,7 +182,7 @@ export function createBrowserNativeStage({world,canvas,windows,placement,readVie
    if(mode!=='room')return rect;
    roomClient={...rect};pending=true;return roomBounds(rect);
   },
-  changed(){if(mode==='playpen'||mode==='room')pending=true;},
+  changed(){if(mode==='playpen'||mode==='trial'||mode==='room')pending=true;},
   snapshot:()=>({mode,pending,stage:applied?{...applied}:null}),
  };
 }

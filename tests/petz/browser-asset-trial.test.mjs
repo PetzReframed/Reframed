@@ -35,7 +35,7 @@ function fixture(){
  const cursor=world.global66a338=createNativePetUtilitySprites(null,world).construct(world.allocateNativePetConstruction(0x3c6c),1);
  createNativeSceneMembership(world).add(area,cursor,-1);
  const events=[],trialOverrides=new Map();
- const context={world,heap,manager,trialOverrides,
+ const context={world,heap,manager,trialOverrides,cancelInput(){assert.notEqual(world.global66a820,area);},
   canStart:()=>true,snapshot:()=>({state:'initialized',phase:2,tick:2,stack:{frames:0}}),
   stage:{openTrial(){
    assert.notEqual(world.global66a820,area);

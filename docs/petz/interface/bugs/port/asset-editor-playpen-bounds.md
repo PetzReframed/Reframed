@@ -2,8 +2,8 @@
 
 [AI Asset Editor](../../asset-editor.md)
 
-When the whole game window fits the preview, its frame and menus leave less space for play. Ordinary Playpen movement also allows pets to cross the visible edge.
+The first live preview left room for a window frame and menus inside the pen. A fixed client could also inherit the previous room’s widescreen offset, cutting off the pet. Ordinary Playpen movement allows pets to cross the visible edge.
 
-The [Test Pen](../../../../../desktop/src/editor-trial.js) displays the running game's 640 × 400 client canvas. The [Playpen trial](../../../../../web/petz/browser-asset-trial.js) centers the pet and applies the stricter resize limits throughout the trial. The [scene helper](../../../../../web/petz/browser-asset-trial-scene.js) restores the usual movement limits when the trial ends.
+The [Test Pen](../../../../../web/petz/browser-native-stage.js) uses the main game window beside the editor. It resets the display origin and applies the Playpen sizing rules to the remaining space. The [Playpen trial](../../../../../web/petz/browser-asset-trial.js) centers the pet and applies the stricter resize limits throughout the trial. The [scene helper](../../../../../web/petz/browser-asset-trial-scene.js) restores the usual movement limits when the trial ends.
 
-The [browser check](../../../../../tests/petz/check_browser_asset_editor.py) requests both a preview and a live frame through the editor and checks their dimensions.
+The [browser check](../../../../../tests/petz/check_browser_asset_editor.py) checks the room and sidebar at two window sizes, requests a live frame, and checks that the original room and Case return unchanged.

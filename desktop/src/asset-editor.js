@@ -7,7 +7,7 @@ import {createWorkspace} from './editor-workspace.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
-// The still preview has its own layers. A live trial draws into a separate canvas.
+// The still preview has its own layers. During a trial the game is the view.
 function testPen(canvas){
  canvas.width=PEN_SIZE.width;
  canvas.height=PEN_SIZE.height;
@@ -55,19 +55,29 @@ section{display:flex;flex-direction:column;gap:6px;min-width:0}
 section .bar{margin:0}section>select{flex:1;min-height:130px}
 section .bar select{max-width:45%}option{padding:3px}
 canvas{box-sizing:content-box;width:calc(100% - 4px);aspect-ratio:8/5;border:2px inset #eee;overflow:hidden;image-rendering:pixelated;cursor:crosshair;touch-action:none}
-canvas.trial{cursor:default}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
 .status,.help{padding:7px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
 @media(max-width:580px){main{grid-template-columns:1fr}section>select{height:80px;min-height:80px}input{flex-basis:150px}}
+:host(.running){display:flex;flex-direction:column;width:100%;height:100%;max-height:none;font-size:13px;gap:8px}
+:host(.running)>*{margin:0;flex:none}
+:host(.running) main{flex:1 0 auto;display:flex;flex-direction:column;gap:8px}
+:host(.running) section:first-child{flex:1}
+:host(.running) section:last-child{order:-1;flex-direction:row;align-items:center;justify-content:space-between}
+:host(.running) section>select{min-height:80px;height:80px}
+:host(.running) button{padding:4px}
+:host(.running) .connection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+:host(.running) .connection input{grid-column:1/-1;grid-row:1}
+:host(.running) .details,:host(.running) .actions>:not(.end){display:none}
 `;
 function openEditor(env,templates,installer){
  const win=document.createElement('dialog');
  const host=document.createElement('div');
  win.append(host);
- win.style.cssText='margin:auto;padding:0;border:0;background:transparent;max-width:98vw;max-height:98vh';
+ const centered='margin:auto;padding:0;border:0;background:transparent;max-width:98vw;max-height:98vh';
+ win.style.cssText=centered;
  win.setAttribute('aria-label','AI Asset Editor');
  const root=host.attachShadow({mode:'open'});
  function element(parent,tag,label,cls){
@@ -96,6 +106,7 @@ function openEditor(env,templates,installer){
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
  button(title,'×',close).setAttribute('aria-label','Close');
  const toolbar=bar(root);
+ toolbar.classList.add('connection');
  const toggle=button(toolbar,'Start MCP',toggleMcp);
  toggle.dataset.mcpToggle='';
  const address=element(toolbar,'input');
@@ -139,8 +150,9 @@ function openEditor(env,templates,installer){
  const pen=testPen(canvas);
  const live=element(scene,'canvas',undefined,'trial');
  live.setAttribute('aria-label','Live Petz Test Pen');
- live.hidden=true;
+ live.hidden=true; // MCP captures only. The player uses the game's actual window.
  const actions=bar(scene);
+ actions.classList.add('actions');
  const background=penColorButton(actions,pen.background,color=>{pen.background=color;});
  const reset=button(actions,'Reset View',()=>input.reset());
  const run=button(actions,'Run in Game',()=>{
@@ -152,19 +164,57 @@ function openEditor(env,templates,installer){
   report('Trial ended. Returned to the previous room.');
  });
  end.hidden=true;
+ end.className='end';
+ const gameMenu=document.querySelector('[data-petz-main-window] [data-desktop-menu]');
+ const wasInert=gameMenu?.inert;
+ function trialKeys(event){
+  if(event.isComposing||document.querySelector('dialog:modal'))return;
+  if(event.type==='keyup'||event.key!=='Escape'){
+   // Keep application shortcuts out of the temporary room.
+   if(!event.composedPath().includes(win))event.stopPropagation();
+   return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  if(!event.repeat)end.click();
+ }
+ function dock(on){
+  const page=document.documentElement;
+  if(on){
+   page.dataset.assetTrial=win.dataset.assetTrial='true';
+   page.style.setProperty('--asset-trial-sidebar','clamp(180px,35vw,290px)');
+   win.style.cssText='position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
+   if(gameMenu)gameMenu.inert=true;
+   window.addEventListener('keydown',trialKeys,true);
+   window.addEventListener('keyup',trialKeys,true);
+  }else{
+   delete page.dataset.assetTrial;
+   delete win.dataset.assetTrial;
+   page.style.removeProperty('--asset-trial-sidebar');
+   win.style.cssText=centered;
+   if(gameMenu)gameMenu.inert=wasInert;
+   window.removeEventListener('keydown',trialKeys,true);
+   window.removeEventListener('keyup',trialKeys,true);
+  }
+  host.classList.toggle('running',on);
+ }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
-  sidebar.inert=details.inert=on;
-  keep.disabled=save.disabled=on||!list.value;
-  clear.disabled=on;
-  canvas.hidden=on;
-  background.disabled=reset.disabled=on;
+  if(!win.open||on===win.hasAttribute('data-asset-trial'))return;
+  if(on&&(win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
+  // A modal dialog makes the rest of the document inert. Reopen the same
+  // editor as a normal panel so the room receives pointer input directly.
+  win.close();
+  dock(on);
+  keep.hidden=save.hidden=files.hidden=canvas.hidden=on;
+  end.hidden=!on;
   hint.hidden=on||reset.hidden;
-  live.hidden=end.hidden=!on;
-  run.disabled=on;
+  if(on){win.show();end.focus();}
+  else{win.showModal();list.focus();}
+  window.dispatchEvent(new Event('resize'));
  }});
  const play=button(actions,'Play Sound',playSound);
  const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
- const clear=button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
+ button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
  const details=element(root,'div',undefined,'details');
  const active=element(details,'select');active.setAttribute('aria-label','Installed appearance');
  button(details,'Restore Original',()=>{
@@ -173,7 +223,7 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game opens a private Test Pen for up to five minutes. Your regular rooms and the Case stay separate. End Trial returns to the previous room and discards the trial changes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Run in Game moves the editor to the side so you can play in a private Test Pen for up to five minutes. Your regular rooms and the Case stay separate. Press Escape or choose End Trial to return to the previous room and discard trial changes. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
  const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
  status.setAttribute('role','status');
@@ -182,7 +232,7 @@ function openEditor(env,templates,installer){
  const keep=button(bottom,'Install…',async()=>{
   const asset=workspace.get(list.value);
   await workspace.validate(asset);
-  if(!win.open||list.value!==asset.assetId)return;
+  if(!win.open||!end.hidden||list.value!==asset.assetId)return;
   const prompt=element(root,'dialog');
   element(prompt,'b','Install '+asset.name+'?');
   const action=overrideKind(asset.kind)?'Replace the appearance of '+asset.templateId+' at the next start. You can restore the original here.':
@@ -275,10 +325,10 @@ function openEditor(env,templates,installer){
   silence();
   if(preview){input.cancel();void trial.stop().catch(fail);workspace.clear();}
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound';
-  keep.disabled=save.disabled=!live.hidden||!asset;
+  keep.disabled=save.disabled=!asset;
   discard.disabled=!asset;
   run.hidden=reset.hidden=asset?.kind!=='pet';
-  hint.hidden=reset.hidden||!live.hidden;
+  hint.hidden=reset.hidden||!end.hidden;
   canvas.classList.toggle('turn',!reset.hidden);
   if(preview&&asset&&!sound)input.show({assetId:asset.assetId});
   play.hidden=tracks.hidden=!sound;
@@ -302,6 +352,8 @@ function openEditor(env,templates,installer){
   }catch(error){fail(error);}
  };
  const dispose=()=>{
+  win.onclose=null;
+  if(!end.hidden){dock(false);window.dispatchEvent(new Event('resize'));}
   input.cancel();
   workspace.clear();
   connected(null);
@@ -311,7 +363,9 @@ function openEditor(env,templates,installer){
   window.removeEventListener('pagehide',dispose);
   win.remove();
  };
- win.onclose=dispose;
+ // Closing and reopening to switch modality queues a close event too.
+ win.onclose=()=>{if(!win.open)dispose();};
+ win.onkeydown=event=>event.stopPropagation();
  window.addEventListener('pagehide',dispose,{once:true});
  document.body.append(win);
  connected(null);refresh();select();

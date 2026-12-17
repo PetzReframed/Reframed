@@ -692,6 +692,10 @@ if(editorEnabled){
  const {createBrowserAssetTrial}=await import('./browser-asset-trial.js');
  assetTrial=createBrowserAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,
   drive:cheatDrive,openPet:editorTool.openTrial,
+  cancelInput(){
+   const captured=clientInput.hostServices.getCapture();
+   if(captured!==null)windows.sendMessage(captured,0x1f,0,0);
+  },
   mount:trial=>trial.mount({world,fs,prepareLocalResource,customBreeds}),
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
   canStart:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2&&

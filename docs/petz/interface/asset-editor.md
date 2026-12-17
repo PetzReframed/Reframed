@@ -21,11 +21,11 @@ Select a draft to preview it. Drag a pet to turn or tilt it. Hold Shift while dr
 
 ### Run a live trial
 
-Select a pet and choose **Run in Game**. The game creates a hidden Test Pen for a temporary copy of your draft. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
+Select a pet and choose **Run in Game**. The editor moves to the right edge and the game opens a hidden Test Pen for a temporary copy of your draft. You can play with the pet directly in the room. Resize the window to change the size of the pen. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
 The client can include one edited starter toy marked `liveTrial` by `list_asset_templates`. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library.
 
-Choose **End Trial** to discard the temporary copy and return to your previous room. Your draft stays available for more edits. A trial ends automatically after five minutes.
+Choose **End Trial** or press **Esc** to discard the temporary copy and return to your previous room. Your draft stays available for more edits. A trial ends automatically after five minutes.
 
 ### Keep a draft
 
@@ -59,13 +59,13 @@ Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items
 
 Inspect the adult and juvenile stages with `pet_inspect`. The `eyelids` entry reports the definition color, dye group, any saved color that takes precedence and the effective palette index. Recoloring the irises alone leaves the lids unchanged. For example, pass `"eyelids":{"adult":{"color":224},"juvenile":{"color":224}}` to `pet_edit` to give both stages navy lids. A change to one stage preserves the other stage's visible color. Use `colorGroup: -1` to detach the lids from a dye group.
 
-Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and the live Playpen both return 640 × 400 images.
+Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and `pen_watch` both return 640 × 400 images. The latter fits the entire room inside the picture and fills any margins with the pen color.
 
 ## Implementation and checks
 
 The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
 
-The [trial display](../../../desktop/src/editor-trial.js) copies the game's client canvas only while the running game reports an active trial. The [scene helper](../../../web/petz/browser-asset-trial-scene.js) creates a temporary Area with Playpen physics and a private background. It switches the active room reference without running normal travel, so only the cursor moves. Ending a trial removes its actors, releases its temporary resources and restores the original view.
+The [editor](../../../desktop/src/asset-editor.js) docks beside the main game window during a trial. The [capture tool](../../../desktop/src/editor-trial.js) reads the game canvas only when the client requests a picture of the active trial. The [scene helper](../../../web/petz/browser-asset-trial-scene.js) creates a temporary Area with Playpen physics and a private background. It switches the active room reference without running normal travel, so only the cursor moves. Ending a trial removes its actors, releases its temporary resources and restores the original view.
 
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 

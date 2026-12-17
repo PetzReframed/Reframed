@@ -348,8 +348,13 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
  // page; elsewhere it is fitted as a phone's rooms are.
  const fills=(width,phone)=>!phone||width>=1056&&view.__REFRAMED_DESKTOP_PETZ__!==true;
  // The stage the page's space asks for now (playpenStage), as a rectangle of the logical desktop.
- function wantedPlaypen(){
+ function trialWidth(width){
+  const panel=doc.querySelector('dialog[data-asset-trial="true"]');
+  return Math.max(1,width-Math.ceil(panel?.getBoundingClientRect().width??0));
+ }
+ function wantedPlaypen(trial=playpen?.trial){
   const top=BROWSER_GAME_TOP+(menuHidden()?22:0),phone=touchBar?.capable()===true,{width,height}=browserMobileViewport(view);
+  if(trial)return browserPlaypenLayout(trialWidth(width),height,top).desktop;
   if(!fills(width,phone)&&phoneArea)return browserPhonePlaypenStage(phoneArea.width,phoneArea.height,{bar:true,top});
   return browserPlaypenLayout(width,height,top).desktop;
  }
@@ -484,10 +489,12 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // pixel per CSS pixel, centred across the 0 to 3 pixels its width step leaves. A page smaller than Petz 4's smallest
   // window shows that stage scaled down. The menu bar is as wide as the window, so its icons stay at the page's right
   // edge. The desktop app's window keeps its size when the menu bar is hidden here: hiding it makes the stage taller.
-  if(playpen&&fills(width,phone)){
-   const shown={width:playpen.width,height:playpen.height-gameTop},scale=Math.min(1,width/shown.width,height/shown.height);
+  if(playpen&&(playpen.trial||fills(width,phone))){
+   const available=playpen.trial?trialWidth(width):width;
+   const shown={width:playpen.width,height:playpen.height-gameTop},scale=Math.min(1,available/shown.width,height/shown.height);
    restore();fillBrowserGamePage(page,viewport,style);
-   style(workspace,{width:playpen.width+'px',height:playpen.height+'px',marginLeft:Math.max(0,Math.floor((width-shown.width*scale)/2))+'px',
+   if(playpen.trial)style(viewport,{width:available+'px'});
+   style(workspace,{width:playpen.width+'px',height:playpen.height+'px',marginLeft:Math.max(0,Math.floor((available-shown.width*scale)/2))+'px',
     ...(scale<1?{marginTop:'0',transformOrigin:'0 0',transform:`scale(${scale}) translateY(${-gameTop}px)`}:{marginTop:-gameTop+'px'})});
    geometry=null;zoom={scale:1,x:0,y:0};unpublish();report(null);
    state={playpen:true,mobile:false,scale,width:shown.width*scale,height:shown.height*scale};
@@ -649,13 +656,14 @@ export function createBrowserMobileLayout({page,viewport,workspace,touchBar=null
   // keeps its window at least the Playpen's smallest stage while the game is there and gives it its room size back as
   // the game leaves, with the menu bar as it is then (desktop/src/desktop_fullscreen.rs).
   setPlaypen(stage){
-   const next=stage?{width:stage.width,height:stage.height}:null;
-   if(view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_PLAYPEN_WINDOW__===true&&Boolean(next)!==Boolean(playpen)){
+   const next=stage?{width:stage.width,height:stage.height,trial:stage.mode==='trial'}:null;
+   // A Test Pen shares this window and never changes its desktop minimum size.
+   if(!next?.trial&&!playpen?.trial&&view.__REFRAMED_DESKTOP_PETZ__===true&&view.__REFRAMED_PETZ_PLAYPEN_WINDOW__===true&&Boolean(next)!==Boolean(playpen)){
     if(next)view.location.assign('/__desktop/playpen/enter');
     else{hostMenuHidden=menuHidden();view.location.assign('/__desktop/playpen/leave?menu='+(hostMenuHidden?'hidden':'visible'));}
    }
    playpen=next;asked=null;refresh();
   },
   // The Playpen's stage the page's space asks for now (the game's readViewport('playpen')).
-  playpenStage(){const {width,height}=wantedPlaypen();return{left:0,top:0,right:width,bottom:height};},toggleZoom,setZoomLevel,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;unsubscribeRoom?.();mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
+  playpenStage(trial=false){const {width,height}=wantedPlaypen(trial);return{left:0,top:0,right:width,bottom:height};},toggleZoom,setZoomLevel,zoomAt,panBy,snapshot:()=>state,dispose(){if(disposed)return;disposed=true;unsubscribeRoom?.();mutation.disconnect();resize?.disconnect();view.removeEventListener('resize',resized);view.visualViewport?.removeEventListener('resize',resized);doc.removeEventListener('pointerdown',down,true);doc.removeEventListener('pointermove',move,true);doc.removeEventListener('lostpointercapture',lost,true);for(const type of ['pointerup','pointercancel'])doc.removeEventListener(type,up,true);view.removeEventListener('blur',releaseGesture);view.removeEventListener('pagehide',releaseGesture);doc.removeEventListener('visibilitychange',visibilityChanged);releaseGesture();unpublish();restore();}};
 }

@@ -196,13 +196,19 @@ async def check(page, origin, bundle, out):
     home = await primary.evaluate(ROOM)
     await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;
-        self.originalRoom = {area: world.global66a820, box: world.global66ab54, count: manager.field38};
+        const box = world.global66ab54;
+        self.originalRoom = {area: world.global66a820, box, host: box.execution.field3b58.fieldc, count: manager.field38};
     }""")
     assert home['area'] != 'Test Pen' and not home['pets'], home
     trial = await call('pen_run', assetId=draft, toyId=toy['assetId'], supportIds=[pattern['assetId']])
     assert trial['ready'] and trial['pet'] == draft and trial['toy'] == toy['assetId']
     frame = dialog.locator('canvas[data-trial-ready="true"]')
-    await frame.wait_for()
+    await frame.wait_for(state='attached')
+    assert not await frame.is_visible() and not await pen.is_visible()
+    client = page.locator('[data-petz-main-window] [data-desktop-client] > canvas:not([data-name-tags])')
+    await client.wait_for()
+    assert await dialog.evaluate("dialog => !dialog.matches(':modal')")
+    assert await dialog.get_by_role('button', name='End Trial').is_visible()
     assert await dialog.locator('iframe').count() == 0
     assert workers() == [primary]
     assert await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial")
@@ -211,10 +217,26 @@ async def check(page, origin, bundle, out):
     assert room['pets'] == [{'name': name, 'temporary': True}], room
     assert await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;
-        const {area, box, count} = self.originalRoom;
+        const {area, box, host, count} = self.originalRoom;
         return manager.field38 === count && world.global66a820 !== area &&
-            world.global66ab54 === box && box.execution.field3b64 === area;
-    }"""), 'The editor must leave the Case at home and keep the Test Pen out of Go To.'
+            world.global66ab54 === box && box.execution.field3b58.fieldc === host;
+    }"""), 'Keep the Case on its original host and the Test Pen out of Go To.'
+
+    async def check_layout(width, height):
+        async with asyncio.timeout(10):
+            while True:
+                sidebar = await dialog.bounding_box()
+                game = await client.bounding_box()
+                if (game and sidebar and abs(sidebar['x'] + sidebar['width'] - width) <= 1
+                        and 0 <= sidebar['x'] - game['x'] - game['width'] < 8
+                        and game['x'] < 6 and height - 35 <= game['height'] <= height):
+                    break
+                await asyncio.sleep(0.1)
+        await client.click(position={'x': 70, 'y': 70}, timeout=3000)
+
+    await check_layout(1280, 920)
+    watch = await call('pen_watch', picture=(640, 400))
+    assert watch['tick'] > 0, watch
     assert await frame.evaluate("""canvas => {
         if (canvas.width !== 640 || canvas.height !== 400) return false;
         const pixels = canvas.getContext('2d').getImageData(0, 0, 640, 400).data;
@@ -224,21 +246,24 @@ async def check(page, origin, bundle, out):
         }
         return background > 640 * 400 / 2 && background < 640 * 400;
     }"""), 'Expected the chosen background and a visible subject in the live pen.'
-    watch = await call('pen_watch', picture=(640, 400))
-    assert watch['tick'] > 0, watch
     if out:
-        await dialog.screenshot(path=out / 'workbench.png')
+        await page.screenshot(path=out / 'workbench.png')
+    await page.set_viewport_size({'width': 960, 'height': 640})
+    await check_layout(960, 640)
+    if out:
+        await page.screenshot(path=out / 'resized.png')
     assert await page.evaluate(SAVED) == 0
     await call('pen_end')
-    await frame.wait_for(state='hidden')
-    assert await pen.is_visible()
+    await frame.wait_for(state='detached')
+    assert await pen.is_visible() and await dialog.evaluate("dialog => dialog.matches(':modal')")
     assert workers() == [primary]
     assert not await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial === true")
     assert await primary.evaluate(ROOM) == home
     assert await primary.evaluate("""() => {
         const {world, manager} = self.nativeApplicationRuntime.owners;
-        const {area, box, count} = self.originalRoom;
-        return world.global66a820 === area && world.global66ab54 === box && manager.field38 === count;
+        const {area, box, host, count} = self.originalRoom;
+        return world.global66a820 === area && world.global66ab54 === box &&
+            box.execution.field3b58.fieldc === host && manager.field38 === count;
     }""")
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)

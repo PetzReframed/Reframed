@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "fix",
-      "message": "The AI Asset Editor now opens a hidden Test Pen inside the running game. Your Case, pets and toys stay in their room. Choose End Trial to return."
+      "message": "Run in Game opens a temporary Test Pen with the AI Asset Editor on the right. You can play with the draft pet while your Case, pets and toys stay in their room. Choose End Trial or press Esc to return."
     }
   ]
 }

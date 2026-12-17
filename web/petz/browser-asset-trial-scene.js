@@ -16,8 +16,8 @@ export function openTrialScene(context){
  const home=manager.field4.fieldc,pending=manager.field14.fieldc;
  const shell=world.getShlGlobals(),tip=heap.bytes(shell,0x3f1,1)[0],admission=shell.field370,mode=shell.field274;
  const retiring=world.retiringDormantRoom;
- const resize=world.nativePlaypenResize,search=world.nativeCaseSearch?.text();
- const renderer=world.global668e30,backdrop=renderer.field4;
+ const search=world.nativeCaseSearch?.text();
+ const renderer=world.global668e30,backdrop=renderer.field4,brightness=renderer.fieldb8;
  const membership=createNativeSceneMembership(world),cursor=world.global66a338;
  const raw=world.allocateNativePetConstruction(0xaf4);
  if(!raw)throw Error('Could not allocate the Test Pen.');
@@ -31,12 +31,15 @@ export function openTrialScene(context){
  area.flag8=1;
  area.field10c=3;
  area.field6a4=0;
- area.field9c4=1;
+ // The solid tile is already visible. Skip the normal room's fade from black.
+ area.field9c4=0;
+ area.flag9c9=0;
+ area.field9cc=0x3f800000;
  function restore(){
   restoreStage?.();
   world.assignWorldSceneReference(manager.field4,home);
   world.assignWorldSceneReference(manager.field14,pending);
-  world.nativePlaypenResize=resize;
+  renderer.fieldb8=brightness;
   shell.field370=admission;
   shell.field274=mode;
   heap.bytes(shell,0x3f1,1)[0]=tip;
@@ -68,9 +71,9 @@ export function openTrialScene(context){
   membership.rebindEquivalentArea(cursor,area);
   moved=true;
   renderer.field4=tile;
+  renderer.fieldb8=0x3f800000;
   renderer.flag10=1;
   restoreStage=stage.openTrial();
-  world.nativePlaypenResize=true;
   membership.collectOrdinals(manager);
   return {area,async close(){
    membership.rebindEquivalentArea(cursor,home);

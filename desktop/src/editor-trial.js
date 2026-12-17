@@ -24,9 +24,8 @@ export async function trialConfiguration(pet,toy,templates,support=[]){
  };
 }
 
-// The game presents its client behind the editor's modal dialog. Only copy it
-// while the worker confirms the staged Playpen is on screen. Never capture
-// the window, its menus or the player's room.
+// Live play uses the main game window. Only pen_watch needs a fixed-size
+// image. Fit the whole client in its frame without stretching the pet.
 export function createTrial({container:canvas,application,templates,report,active,getBackground}){
  const page=canvas.ownerDocument.defaultView,ctx=canvas.getContext('2d');
  canvas.width=PEN_SIZE.width;
@@ -48,12 +47,12 @@ export function createTrial({container:canvas,application,templates,report,activ
   }
   await trial.stopping;
  }
- function capture(trial){
+ function client(trial){
   const {game}=trial;
   if(application()!==game||game.snapshot()?.assetTrial!==true)throw Error('The live Playpen is no longer available.');
   const source=canvas.ownerDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas:not([data-name-tags])');
-  if(source?.width!==PEN_SIZE.width||source.height!==PEN_SIZE.height)throw Error('The Playpen frame is not ready.');
-  ctx.drawImage(source,0,0,canvas.width,canvas.height);
+  if(!source?.width||!source.height)throw Error('The Playpen frame is not ready.');
+  return source;
  }
  async function run(pet,toy,signal,support){
   if(current)await stop();
@@ -70,7 +69,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   }
   function draw(){
    if(session.aborted)return;
-   try{capture(trial);}
+   try{client(trial);}
    catch(error){ended(error.message);return;}
    trial.frame=page.requestAnimationFrame(draw);
   }
@@ -80,12 +79,12 @@ export function createTrial({container:canvas,application,templates,report,activ
    report('Opening the Test Pen…');
    trial.timeout=setTimeout(()=>ended('Trial startup timed out.'),60000);
    const configuration=await trialConfiguration(pet,toy,templates,support);
-   configuration.assetTrial.background=getBackground();
+   trial.background=configuration.assetTrial.background=getBackground();
    session.throwIfAborted();
    trial.started=true;
    await game.assetTrial.run(configuration);
    session.throwIfAborted();
-   capture(trial);
+   client(trial);
    canvas.dataset.trialReady='true';
    trial.frame=page.requestAnimationFrame(draw);
    clearTimeout(trial.timeout);
@@ -99,7 +98,11 @@ export function createTrial({container:canvas,application,templates,report,activ
  }
  function view(){
   if(!current||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
-  capture(current);
+  const source=client(current),scale=Math.min(canvas.width/source.width,canvas.height/source.height);
+  const width=Math.round(source.width*scale),height=Math.round(source.height*scale);
+  ctx.fillStyle=current.background;
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.drawImage(source,Math.floor((canvas.width-width)/2),Math.floor((canvas.height-height)/2),width,height);
   return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view};
