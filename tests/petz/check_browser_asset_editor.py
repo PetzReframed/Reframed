@@ -93,13 +93,27 @@ async def check(page, origin, bundle, out):
     }""")
     await page.goto(origin + '/petz/', wait_until='domcontentloaded', timeout=60000)
     await page.evaluate("async () => { window.entryModule = await import('/petz/app.js'); }")
-    welcome = page.locator('[data-native-dialog-id="2006"]')
-    await welcome.get_by_role('button', name='Play', exact=True).click(timeout=180000)
-    await page.wait_for_function("""() => {
-        const s = entryModule.applicationSession.snapshot();
-        if (s.phase === 'failed') throw Error(s.error);
-        return s.phase === 'playing' && s.application.tick >= 20;
-    }""", timeout=120000)
+    # A fresh desktop profile skips the intro by default. If Welcome is
+    # enabled, follow the same Play controls as the packaged desktop smoke.
+    async with asyncio.timeout(180):
+        while True:
+            state = await page.evaluate("""() => {
+                const s = entryModule.applicationSession?.snapshot();
+                const alert = document.querySelector('#bootstrap-status[role="alert"]');
+                if (!s || s.error || alert) throw Error(s?.error?.message ?? alert?.textContent ?? 'No session');
+                return {phase:s.phase,tick:s.application?.tick,loading:s.loading};
+            }""")
+            if errors or state['phase'] == 'failed':
+                raise AssertionError((state, errors))
+            if state['phase'] == 'playing' and (state['tick'] or 0) >= 20:
+                break
+            if state['phase'] == 'initializing':
+                play = page.locator(':is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],'
+                                    '[data-native-dialog-id="2000"]):visible '
+                                    ':is([data-native-control-id="10002"],[data-native-control-id="10001"]):visible:enabled')
+                if await play.count():
+                    await play.first.click()
+            await asyncio.sleep(0.2)
     primary, = workers()
     assert await page.evaluate(SAVED) == 0
     await page.get_by_role('menubar').get_by_role('menuitem', name='Tools', exact=True).click()
@@ -163,6 +177,15 @@ async def run(args):
                 try:
                     page = await browser.new_page(viewport={'width': 1280, 'height': 920})
                     return await check(page, f'http://127.0.0.1:{server.server_port}', args.bundle, args.out)
+                except Exception:
+                    print(await page.evaluate("""() => {
+                        const s = window.entryModule?.applicationSession?.snapshot();
+                        const editor = document.querySelector('dialog[aria-label="AI Asset Editor"] > div')?.shadowRoot;
+                        return {phase:s?.phase,loading:s?.loading,error:s?.error?.message,tick:s?.application?.tick,
+                            editor:editor?.querySelector('[role=status]')?.textContent,
+                            dialogs:[...document.querySelectorAll('[data-native-dialog-id]')].map(d=>d.dataset.nativeDialogId)};
+                    }"""), flush=True)
+                    raise
                 finally:
                     await browser.close()
         finally:
