@@ -1193,3 +1193,159 @@ test("the search of an event answers the Record Player's events 17 and 13 with g
                    [["playWithSprite", 52, 47], ["poop", 500], ["reactToMusic", 500, 47]]);
   assert.deepEqual(asked, Array(5).fill("ok"));
 });
+
+// The page of the play at an instrument (babyz/autonomous-play.md#playing-music): the Floor Piano, toy type 37, or the
+// Drum, toy type 25, as the goal's sprite with the toy it shows, whether that toy is still shown, lies less than 100
+// pixels below the horizon or above the baby, the baby's turn and how far the bottom of its draw rectangle lies below
+// the instrument's, and a walk and a play that the page can or cannot start.
+function instrumentPage({type = 37, walks = true, plays = true, words = []} = {}) {
+  const view = page({words});
+  const toy = {there: true, horizon: false, above: false};
+  return Object.assign(view, {
+    toy, instrument: {type, kind: 6, noisy: 100, toy}, turned: 0, below: 0,
+    toyThere: sprite => sprite.there,
+    toyAboveHorizon(sprite, margin) {
+      view.calls.push(["toyAboveHorizon", sprite === toy, margin]);
+      return sprite.horizon;
+    },
+    toyAbove: sprite => sprite.above,
+    turn: () => view.turned,
+    bottomBelow: () => view.below,
+    goToInstrument(sprite) {
+      view.calls.push(["goToInstrument", sprite === toy]);
+      return walks;
+    },
+    locomoteToSprite(sprite, options) {
+      view.calls.push(["locomoteToSprite", sprite === toy, options]);
+      return walks;
+    },
+    playMusic(sprite) {
+      view.calls.push(["playMusic", sprite === toy]);
+      return plays;
+    },
+  });
+}
+// Goal 22 about the page's instrument, added at priority 98 as its filter answers event 17, and its first update.
+function playMusic(view) {
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 22, priority: 98, sprite: view.instrument});
+  goals.update();
+  return goals;
+}
+
+test("goal 22 goes beside the Floor Piano and to it, plays it, and succeeds when the play ends its step", () => {
+  const view = instrumentPage();
+  const goals = playMusic(view);
+  // Goal 22 sets byte 0x15c, and step 0 of its plan 26 goes to a point beside the instrument.
+  assert.deepEqual(view.calls, [["started", "playMusic"], ["goToInstrument", true]]);
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [true, 26, 1]);
+  // The walk ends step 0. Step 4 tests the instrument against the horizon and goes to it.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["toyAboveHorizon", true, 100],
+                                ["locomoteToSprite", true, {reach: 86, tolerance: 32, area: 1, sit: false}]]);
+  assert.equal(goals.active().plan.step, 5);
+  // At the instrument a baby at turn -32, the bottom of whose draw rectangle lies 10 pixels below the instrument's,
+  // plays it in step 12.
+  Object.assign(view, {turned: -32, below: 10});
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["playMusic", true]]);
+  assert.equal(goals.active().plan.step, 13);
+  // The play's state ends the step with status 3: step 16 succeeds, and the next goal is drawn. The plan draws nothing.
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("goal 22 ends without a play for a baby turned away or too low at the Floor Piano, and at the Drum", () => {
+  // Step 6 goes on to step 16, which succeeds, for a baby turned more than 32 either way or the bottom of whose draw
+  // rectangle lies more than 10 pixels below the instrument's.
+  for (const [turned, below] of [[33, 0], [-33, 0], [0, 11]]) {
+    const view = instrumentPage();
+    const goals = playMusic(view);
+    goals.setPlanStepStatus(3);
+    Object.assign(view, {turned, below});
+    view.calls.length = 0;
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [["generate"]], `turn ${turned}, ${below} pixels below`);
+    assert.equal(goals.active().id, -1);
+  }
+  // For the Drum, toy type 25, step 6 goes on to step 8, the dock, which the page does not play: it fails the plan.
+  const view = instrumentPage({type: 25});
+  const goals = playMusic(view);
+  goals.setPlanStepStatus(3);
+  view.calls.length = 0;
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["generate"]]);
+  assert.equal(goals.active().id, -1);
+});
+
+test("plan 26 fails for an instrument gone, near the horizon or above the baby, and a play that cannot start", () => {
+  // Step 0 fails for an instrument that is gone and for a walk that cannot start.
+  for (const [options, there, calls] of [[{}, false, []], [{walks: false}, true, [["goToInstrument", true]]]]) {
+    const view = instrumentPage(options);
+    view.toy.there = there;
+    playMusic(view);
+    assert.deepEqual(view.calls, [["started", "playMusic"], ...calls, ["generate"]]);
+  }
+  // Step 4 fails for an instrument whose draw point lies less than 100 pixels below the horizon.
+  const high = instrumentPage();
+  const rising = playMusic(high);
+  high.toy.horizon = true;
+  high.calls.length = 0;
+  rising.setPlanStepStatus(3);
+  assert.deepEqual(high.calls, [["toyAboveHorizon", true, 100], ["generate"]]);
+  // On the way step 5 fails in the next update for an instrument whose draw point lies above the baby's.
+  const above = instrumentPage();
+  const walking = playMusic(above);
+  walking.setPlanStepStatus(3);
+  above.toy.above = true;
+  above.calls.length = 0;
+  above.tick();
+  walking.update();
+  assert.deepEqual(above.calls, [["generate"]]);
+  // A page that cannot play the state fails step 12, and the state's status 4 fails the plan.
+  const refused = instrumentPage({plays: false});
+  const refusing = playMusic(refused);
+  refusing.setPlanStepStatus(3);
+  refused.calls.length = 0;
+  refusing.setPlanStepStatus(3);
+  assert.deepEqual(refused.calls, [["playMusic", true], ["generate"]]);
+  const moved = instrumentPage();
+  const playing = playMusic(moved);
+  playing.setPlanStepStatus(3);
+  playing.setPlanStepStatus(3);
+  moved.calls.length = 0;
+  playing.setPlanStepStatus(4);
+  assert.deepEqual(moved.calls, [["generate"]]);
+});
+
+test("the search of an event answers the Floor Piano's and the Drum's events with goal 22", () => {
+  // The instruments carry adjective 34 of 100. Goal 22 answers event 17 at priority 98 with weight 517 and event 13 at
+  // priority 25 with weight 117, goal 23 refuses them before AmIOKToDoStuff, and goals 4, 20, 21, 22 and 27 ask it.
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300], asked = [];
+  const piano = {type: 37, kind: 6, noisy: 100}, drum = {type: 25, kind: 6, noisy: 100};
+  const ok = answer => () => {
+    asked.push("ok");
+    return answer;
+  };
+  const search = (event, sprite, {crying = false, answer = true, ...baby} = {}) => {
+    asked.length = 0;
+    return searchEventGoals(event, sprite, inside, shell, crying, false, null, ok(answer), baby)
+      .map(({name, weight, priority, sprite: {type}}) => [name, weight, priority, type]);
+  };
+  assert.deepEqual(search(17, piano), [["playMusic", 517, 98, 37]]);
+  assert.deepEqual(asked, Array(5).fill("ok"));
+  assert.deepEqual(search(13, drum), [["playMusic", 117, 25, 25]]);
+  assert.deepEqual(asked, Array(5).fill("ok"));
+  // An active goal 22 and a crying baby are refused before AmIOKToDoStuff, and failed tests and an energy below 15
+  // after it.
+  for (const [baby, asks] of [[{playing: true}, 4], [{crying: true}, 4], [{answer: false}, 5], [{energy: 14}, 5]]) {
+    assert.deepEqual(search(17, piano, baby), [], JSON.stringify(baby));
+    assert.deepEqual(asked, Array(asks).fill("ok"));
+  }
+  assert.deepEqual(search(17, piano, {energy: 15}), [["playMusic", 517, 98, 37]]);
+});

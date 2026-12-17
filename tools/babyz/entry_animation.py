@@ -384,8 +384,10 @@ TICKLE_GIGGLES = (21, 22, 24, 26)
 # states 2, 3, 3 and 23 to states 22, 16, 55 and 61 and back, and the groups of follow-up 696, which play actions 43 and
 # 375 and the transitions between state 2 and states 10 and 29. Transition 267, from state 2 to 22, carries cue 7,
 # which the page reads only in the tub (entry-playback.mjs bathCues). The plan asks for the vocal actions 23, 24, 25,
-# 109 and 111, which the voice and the poop hold, and for action 379 (RequestBabyVocalization, VA 0x434cc7).
-MUSIC_METASCRIPTS = (382, 378, 381, 380, 387, 65, 114)
+# 109 and 111, which the voice and the poop hold, and for action 379 (RequestBabyVocalization, VA 0x434cc7). The play
+# at the Floor Piano, BabyStatePlayMusic, plays metascript 536 for a baby at development stage 0 (VA 0x605977), which
+# sits with action 3 as 387 does (babyz/autonomous-play.md#playing-music).
+MUSIC_METASCRIPTS = (382, 378, 381, 380, 387, 65, 114, 536)
 MUSIC_CUES = (0, 7, 24)
 MUSIC_GROUPS = (
     ("music-60-", 60, 10, 10), *((f"music-600-{i}-", 600, 2, 2, i) for i in range(4)),

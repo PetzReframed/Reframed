@@ -366,17 +366,19 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
 }
 
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
-                                 ok = () => true) {
+                                 ok = () => true, {playing = false, energy = 100} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
   // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
   // and 13 while it plays, with the player as the sprite (web/babyz/records.mjs): toy type 47, adjective 0 of 6, the
   // kind ToySprite::InitToy gives a toy (0x6790fc-0x67910f), and adjective 34 of -1, as the AlpoSprite constructor
-  // leaves every adjective (0x63f1b2-0x63f1cc). Of the filters that answer context 0, in registry order, these make
-  // draws or answer the player, and the others refuse it without a draw, as BabyGoalPlayMusic (22) refuses a sprite
-  // whose adjective 34 is not above 0 (0x54930b-0x549327). The filters of goals 4, 20 and 27 first test the shell's
-  // byte 0x2b and its field 0x30, which the page takes as clear and set, as executePlay takes the field. `ok` runs
-  // AmIOKToDoStuff (slot +0x8c8, VA 0x560933) with its draws and answers whether all its tests pass.
+  // leaves every adjective (0x63f1b2-0x63f1cc). The Floor Piano and the Drum send theirs at a key or a beat, with
+  // themselves as the sprite and adjective 34 of 100 (web/babyz/intercom.mjs, babyz/autonomous-play.md#playing-music).
+  // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
+  // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
+  // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
+  // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
+  // 22 and `energy` is brain value 0.
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
   // BabyGoalChaseSprite (4) asks AmIOKToDoStuff for a sprite whose adjective 0 is neither 4 nor 5 and refuses the
@@ -387,10 +389,23 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) ask it as well and refuse the player (0x547da1, 0x548327).
   ok();
   ok();
-  // BabyGoalPlayWithSprite (23) refuses a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff
-  // (0x54a191), one whose tests fail. Otherwise it answers the player at priority 25 with the weight of a baby whose
-  // attitudes all lie at the middle value, 52 (0x54a664). The page takes that answer into the draw only.
-  if (!crying && ok()) found.push({name: "playWithSprite", weight: 52, sprite});
+  // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
+  // goal is goal 22 (0x549343) and a crying baby (FilterCryingForIt, 0x549364) before any draw, and after
+  // AmIOKToDoStuff (0x5493d3) one whose tests fail or whose energy lies below 15 (GetBabyBiorhythm2(0), slot +0x84c,
+  // 0x54949f-0x5494a5). The instrument lies on the floor, in no container, and its adjective 0 is 6. The goal answers
+  // at priority 98 for event 17 and 25 for event 13 (0x549ca4-0x549d0e), with a weight of 500 for event 17 and 100 for
+  // event 13 (0x549d2a-0x549d40) plus a third of the baby's attitude match for the instrument (0x549d8f-0x549dc0):
+  // Personality::MatchAttitude (VA 0x5b647e) gives 51 for an attitude at the middle value, 50 (Allele's
+  // cMidDataValueValue), as the page has no personality, so the goal weighs 517 or 117.
+  if (sprite.noisy > 0 && !playing && !crying && ok() && energy >= 15) {
+    found.push(event === 17 ? {name: "playMusic", weight: 517, priority: 98, sprite}
+      : {name: "playMusic", weight: 117, priority: 25, sprite});
+  }
+  // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
+  // a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff (0x54a191), one whose tests fail. Otherwise
+  // it answers the player at priority 25 with the weight of a baby whose attitudes all lie at the middle value, 52
+  // (0x54a664). The page takes that answer into the draw only.
+  if (!(sprite.noisy > 0) && !crying && ok()) found.push({name: "playWithSprite", weight: 52, sprite});
   // BabyGoalPoop (24) answers as in the search of context 3.
   if (poop && !crying && inset) found.push({name: "poop", weight: 500});
   // BabyGoalReactToMusic (27) asks AmIOKToDoStuff (0x54c76c) and answers event 17 or 13 about a sprite of toy type 47
@@ -416,10 +431,10 @@ export function drawGoal(todo, rand15) {
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
 const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
-                  lookAroundAtToys: 17, playWithSprite: 23, poop: 24, reactToClothing: 25, reactToMusic: 27,
-                  sleep: 32, throwSpriteAtSprite: 37};
-const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 24: 28, 25: 30, 26: 29,
-                 27: 7, 32: 35};
+                  lookAroundAtToys: 17, playMusic: 22, playWithSprite: 23, poop: 24, reactToClothing: 25,
+                  reactToMusic: 27, sleep: 32, throwSpriteAtSprite: 37};
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 22: 26, 24: 28, 25: 30,
+                 26: 29, 27: 7, 32: 35};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -978,6 +993,42 @@ const PLANS = {
       }
     }
     if (plan.step !== 17 && page.frames() % 14 === 0 && !player.playing()) goals.setupGoToStep(plan, 16);
+  },
+  // BabyPlanPlayMusic (0x57167f, its steps by the byte at 0x5722bb of the counter into the table at 0x57228b,
+  // babyz/autonomous-play.md#playing-music), the plan of goal 22, whose sprite is the instrument that sent the event.
+  // Step 0 goes to step 12 at once for a baby that holds the instrument or keeps it at field 0x47b8
+  // (0x57170b-0x571778), which the page's baby never does: both instruments are of size 100, for which the swat
+  // stands in for the pick-up (executePlay) and the offer adds no reach (testOffer), and the page does not keep the
+  // field. It goes to step 68, the jam, while another baby whose active goal is goal 22 plays the same instrument
+  // (0x57177d-0x571a1c), which a room of the pages, with one baby, never has. Otherwise it goes to a point beside the
+  // instrument with its look on the instrument (goToInstrument, 0x571a86-0x571c27). Step 4 fails the plan for an
+  // instrument whose draw point lies less than 100 pixels below the horizon (0x571c8f-0x571d21), and otherwise resets
+  // the locomotion variables and goes to the instrument in locomotion mode 4 with an angle tolerance of 32 and a reach
+  // of two thirds of field 0x46b0, 86 (0x571d31-0x571d88). While the baby goes, step 5 fails the plan for a baby whose
+  // draw point lies below the instrument's (0x571dab-0x571ded). Step 6, at the instrument, goes on to step 8, the
+  // dock, for the Drum, toy type 25, and for any other instrument to step 12 for a baby turned at most 32 either way
+  // (GetSpriteRotation1, slot +0x47c) whose draw rectangle's bottom lies at most 10 pixels below the instrument's, and
+  // to step 16 otherwise (0x571e12-0x571ef4). Step 8 fails the plan for a drum that something holds and otherwise
+  // docks to it (DockToDrum1, slot +0x7c4, 0x571f01-0x571f5d), which the page does not play: it fails the plan there.
+  // Step 12 plays the instrument (PlayMusic2, slot +0x810, 0x571f68-0x571f8a, playMusic). Step 16 rewards the baby,
+  // which the page leaves out as for the other plans, and succeeds (0x571f95-0x571ff8). A step that succeeds goes on
+  // to the next and one that fails fails the plan (0x5721ff-0x572277). CleanUp (0x572306) clears field 0x54e8, the
+  // jam's.
+  26(goals, plan, page, goal) {
+    const instrument = goal.sprite, toy = instrument.toy;
+    if (plan.step === 0) {
+      if (!page.toyThere(toy) || !page.goToInstrument(toy)) goals.planFailure();
+    } else if (plan.step === 4) {
+      if (!page.toyThere(toy) || page.toyAboveHorizon(toy, 100) ||
+          !page.locomoteToSprite(toy, {reach: 86, tolerance: 32, area: 1, sit: false})) goals.planFailure();
+    } else if (plan.step === 5) {
+      if (page.toyThere(toy) && page.toyAbove(toy)) goals.planFailure();
+    } else if (plan.step === 6 && instrument.type !== 25) {
+      goals.setupGoToStep(plan, Math.abs(page.turn()) <= 32 && page.bottomBelow(toy) <= 10 ? 12 : 16);
+    } else if (plan.step === 8) goals.planFailure();
+    else if (plan.step === 12) {
+      if (!page.playMusic(toy)) goals.planFailure();
+    } else if (plan.step === 16) goals.planSuccess();
   },
 };
 
@@ -1876,8 +1927,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    // A baby that leaves the floor leaves the tickle's state too (leaveTickle).
+    // A baby that leaves the floor leaves the tickle's state and the play at an instrument too (leaveTickle,
+    // leaveMusic).
     leaveTickle();
+    leaveMusic();
     if (seat?.state === "suckle") {
       // State 46 left for the hand, or with the room, runs its exit as leaveSuckle does: the want and the cry, then the
       // bottle's foley.
@@ -2171,6 +2224,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
                                                   point: drawPoint(sprite.rect), rect: sprite.rect}),
     energy: () => energy(),
     setEnergy: value => setCare({energy: value}),
+    // The play at an instrument (PLANS[26], babyz/autonomous-play.md#playing-music). Step 0 puts the baby's location
+    // sprite (field 0x53dc) at the instrument's location, its draw point (GetSpriteLocation1, slot +0x420), moved 100
+    // pixels toward the baby's side when that point lies less than 75 pixels below the baby's draw point, and 100
+    // pixels up, but at least 20 below the horizon there (slot +0x78 of the area, 0x571aa5-0x571b92). It resets the
+    // locomotion variables, makes the instrument the sprite the look follows on the way (field 0x4690, 0x571bf7), sets
+    // locomotion mode 9 and goes to that sprite with LocomoteToSprite1 (0x571be1-0x571c27). The page walks the same in
+    // modes 9 and 4 as in mode 0 (locomoteToSprite): mode 9 changes only how a crawling baby moves, and mode 4 fails
+    // the step for a baby that a dodge has linked to a sprite (field 0x5200), which the page does not keep.
+    goToInstrument(toy) {
+      const [x, y] = drawPoint(heldRect(toy)), [bx, by] = drawPoint(drawRect());
+      const px = by > y - 75 ? x + (bx >= x ? 100 : -100) : x;
+      return locomoteToPoint([px, Math.max(y - 100, floorAt(px) + 20)], {watch: [x, y]});
+    },
+    // How far the bottom of the baby's draw rectangle lies below the instrument's (slot +0x38, 0x571e97-0x571eb3).
+    bottomBelow: toy => drawRect()[3] - heldRect(toy)[3],
+    playMusic,
   });
   // The baby's update count, stored scripts and voice (createBabyState). A place bound without the pose view keeps
   // its own and hears every word.
@@ -2230,8 +2299,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // 0), VA 0x5326a5-0x5326f8), and HandleEvents then searches the goals of context 0 (searchEventGoals,
     // babyz/autonomous-play.md#reacting-to-music). The player's events have the empty sprite as their second sprite
     // (VA 0x639615-0x639627, 0x639b3a-0x639b4e), so they do not count the baby as played with, which needs the cursor
-    // there (GotPlayedWith, slot +0x8cc, 0x53100b-0x531030).
-    if (!sprite || !dances) return;
+    // there (GotPlayedWith, slot +0x8cc, 0x53100b-0x531030). The Floor Piano and the Drum send themselves as well
+    // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
+    // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
+    // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
+    if (!sprite || !(sprite.type === 47 ? dances : playsMusic)) return;
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
     searchAndAdd(eventGoalsHere(event, sprite));
   }
@@ -4580,9 +4652,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // BabyStateSpinOnAFoot, VA 0x561687, 0x563655, Fudger::Reset, VA 0x4ae49d).
     // A state that starts ends the pick-up, the swat, the drop or the throw as well (seat.play), and the drop's exit
     // lets go of a toy the baby still holds (BabyStateDropSprite, VA 0x55db47). The throw's exit does nothing
-    // (BabyStateThrowSpriteAtSprite, VA 0x55f31b).
+    // (BabyStateThrowSpriteAtSprite, VA 0x55f31b), and the play at an instrument has its own (leaveMusic).
     seat.locomote = null;
     if (seat.play?.drop) letGo();
+    leaveMusic();
     seat.play = null;
     rotation.target = null;
     // A state that starts ends the tickle too (leaveTickle).
@@ -4598,6 +4671,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (locomote). The page answers false where it cannot play the spins.
     if (seat?.state !== "floor" || !spinsLive) return false;
     locomotionTarget = null;
+    leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
     keepRest();
@@ -4766,6 +4840,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // and `low` and `high` give the move's range of turns, fields 0x460c and 0x4610 (targetReached).
     if (seat?.state !== "floor" || !walksLive) return false;
     locomotionTarget = toy;
+    leaveMusic();
     Object.assign(seat, {reach: null, look: null, play: null});
     leaveTickle();
     keepRest();
@@ -5385,6 +5460,87 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     push(percentChance(50) ? swat.again : swat.group);
     popFloor();
   }
+  function playMusic(toy) {
+    // PlayMusic2 (slot +0x810, VA 0x52cc65) makes the instrument the interactor (field 0x540c), keeps the rest of the
+    // shown action (ResetStack(0, 5), 0x52cddb) and enters state 39, BabyStatePlayMusic (VA 0x6055b0, 0x52cde1). Its
+    // entry turns automatic talking off (0x605741), notes the instrument's draw point (0x6058d4-0x6058e5), clears the
+    // counts of its updates, fields 0x7564 and 0x761c, and draws byte 0x760c at a percent below 25
+    // (0x605936-0x605952). A baby at development stage 0 in skill 2 (GetDevelopmentStageForSkill, slot +0x624), as the
+    // page's baby is, takes metascript 536 for the Floor Piano and draws the countdown to its emotion, field 0x7618, as
+    // rand2(1, 10) (0x605977-0x6059ab). The entry pushes the metascript (BabySprite::PushScript, slot +0x8e8,
+    // 0x605a69), and its first update runs in the same call (musicUpdate). The page answers false where it cannot play
+    // the state.
+    // It leaves out the Drum, which the entry would attach at universal ball 24 and give metascript 537
+    // (0x605875-0x6058a1), as the page does not dock to it (PLANS[26]).
+    if (seat?.state !== "floor" || !playsMusic) return false;
+    interactorToy = toy;
+    Object.assign(seat, {reach: null, look: null});
+    endLocomotion();
+    keepRest();
+    goals.free.talk = false;
+    percentChance(25);
+    const countdown = rand2(1, 10, random);
+    pushPlay(536);
+    seat.play = {toy, music: {at: drawPoint(heldRect(toy)), count: 0, countdown, emotion: null}};
+    musicUpdate();
+    return true;
+  }
+  function musicUpdate() {
+    // State 39's update (0x605bc4-0x60671d) counts its updates in fields 0x7564 and 0x761c and looks for partners to
+    // jam with every 14th update, which only a baby at development stage 7 in skill 2 finds (HandleJamming, slot
+    // +0x704, VA 0x607624, UpdateJamSessionPartners, VA 0x6076c7). It ends the plan's step with status 4 for an
+    // instrument that something other than the baby holds or that moved from the point the entry noted
+    // (0x605c60-0x605d5c), and the page for one that left the room too. In the update that takes the countdown, which
+    // goes down by one in each update until it is below 0, from 0 to -1, a baby at development stage 0 or 1 in skill 2
+    // (0x60571e, 0x605db8-0x605dc2) gets emotion 4 of strength 10 at priority 75 that stays until the state ends
+    // (EmotionToken, VA 0x5a24f0, 0x605d61-0x605e6c). The update then pops, and a refused pop ends it
+    // (0x60606a-0x606079). Cue 4 turns the baby's head to the instrument (SetHeadTracking, slot +0x13c,
+    // 0x6064b5-0x60651f), which the page shows as its look at the instrument (lookAt).
+    // Cue 6 sounds the instrument (0x60652a-0x60665d), but metascript 536 carries no cue 6, so a baby at development
+    // stage 0 plays the piano without a sound. A pop that finds the script at its end ends the step with status 3
+    // after more than 420 updates at a percent draw below 3 (0x606683-0x6066ca). Otherwise PickNextSoloMusicalScript
+    // (slot +0x700, VA 0x60732b) ends it with status 3 at a percentChance(10) after more than 140 updates of field
+    // 0x761c (0x6073ab-0x6073e6), and else takes metascript 536 again, which the state pushes and pops
+    // (0x6066e6-0x60670a). The page ends its update where the step ends, where the original still pushes and pops the
+    // action once more after PickNextSoloMusicalScript ended it.
+    //
+    // HandleMusicalInstrumentTapped (slot +0x6fc, VA 0x6068bf), which answers a press on the instrument the baby
+    // plays (byte 0x51df, 0x5308d2-0x530906) and clears field 0x761c, and CheckForScrubbingOrTickling (slot +0x714,
+    // 0x60570e), which changes only the cursor here, are left out, so one count of updates stands for both fields.
+    const {toy, music} = seat.play;
+    music.count++;
+    const [x, y] = toyThere(toy) ? drawPoint(heldRect(toy)) : [];
+    if (scene.dataset?.heldToy === toy.id || x !== music.at[0] || y !== music.at[1]) {
+      leaveMusic();
+      goals.setPlanStepStatus(4);
+      return;
+    }
+    if (music.countdown >= 0 && music.countdown-- === 0) {
+      unfeel(music.emotion);
+      music.emotion = feel(4, 10);
+    }
+    const done = popFloor();
+    if (done === null) return;
+    if (seat.cues & (1 << 4)) lookAt(toy);
+    if (!done) return;
+    if ((music.count > 420 && percentChance(3)) || (music.count > 140 && percentChance(10))) {
+      leaveMusic();
+      goals.setPlanStepStatus(3);
+      return;
+    }
+    pushPlay(536);
+    popFloor();
+  }
+  function leaveMusic() {
+    // State 39's exit (0x605a80-0x605bbc) frees the baby to talk on its own, lets go of what it holds
+    // (DetachSprites(-1, 666)) and takes away the emotion the state gave it.
+    const music = seat?.play?.music;
+    if (!music) return;
+    seat.play = null;
+    goals.free.talk = true;
+    letGo();
+    unfeel(music.emotion);
+  }
   function floor() {
     // seatUpdate ran HandleMiscEnvironment's offer and UpdateGoals, whose plan 29 checks the reach from the update
     // after the one it started in. Its PlanFailure (0x57380a) ends goal 26 inside UpdateGoals, so the next goal's state
@@ -5397,12 +5553,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       else mayEndUpdate();
       return;
     }
-    // States 36, 47, 15 and 48, the pick-up, the swat, the drop and the throw (pickUpdate, swatUpdate, dropUpdate,
-    // throwUpdate).
+    // States 36, 47, 15, 48 and 39, the pick-up, the swat, the drop, the throw and the play at an instrument
+    // (pickUpdate, swatUpdate, dropUpdate, throwUpdate, musicUpdate).
     if (seat.play) {
       if (seat.play.swat) swatUpdate();
       else if (seat.play.drop) dropUpdate();
       else if (seat.play.throw) throwUpdate();
+      else if (seat.play.music) musicUpdate();
       else pickUpdate();
       return;
     }
@@ -5729,10 +5886,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The reaction to music (babyz/autonomous-play.md#reacting-to-music), where the pose view holds the dance's
   // metascript 382 and the page draws the walk live.
   const dances = walksLive && Boolean(scripts?.actions["382"]);
+  // The play at an instrument (babyz/autonomous-play.md#playing-music), where the pose view holds metascript 536, which
+  // a baby at development stage 0 plays at the Floor Piano, and the page draws the walk live.
+  const playsMusic = walksLive && Boolean(scripts?.actions["536"]);
   function eventGoalsHere(event, sprite) {
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
     return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
-                            cries ? () => cryFilter(0) : null, okToDoStuff);
+                            cries ? () => cryFilter(0) : null, okToDoStuff,
+                            {playing: goals.active().id === 22, energy: energy()});
   }
   function cryFilter(context) {
     // The rest of BabyGoalCry::Filter: the urgency of drama variable 3 (DramaManager::GetUrgencyOfOccuring, 0x543f1e).
@@ -5745,21 +5906,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   function searchAndAdd(todo) {
-    // The goal a search draws goes in at its filter's priority: 99 for the cry, the poop and the reaction to music,
-    // and 75 for the others, with the toy its filter found. The play with the Record Player, which the search of an
-    // event may draw, is left out (searchEventGoals).
+    // The goal a search draws goes in at its filter's priority: the one the music's filter gives, 99 for the cry, the
+    // poop and the reaction to music, and 75 for the others, with the toy its filter found. The play with the Record
+    // Player, which the search of an event may draw, is left out (searchEventGoals).
     const goal = drawGoal(todo, random);
     if (!goal || (goal.name === "playWithSprite" && !toyThere(goal.sprite))) return;
-    goals.addGoal({id: GOAL_IDS[goal.name], priority: ["cry", "poop", "reactToMusic"].includes(goal.name) ? 99 : 75,
+    goals.addGoal({id: GOAL_IDS[goal.name],
+                   priority: goal.priority ?? (["cry", "poop", "reactToMusic"].includes(goal.name) ? 99 : 75),
                    sprite: goal.sprite ?? null});
   }
   function poopDue() {
     // BabyGoalPoop::Filter (0x54bafc) needs the poop countdown run out, the active goal's byte 0x15f clear, which the
-    // entry's goal 8 and the reach's goal 26 set among the page's goals (0x545a4b, 0x54c0ca), and a diaper status other
-    // than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor, where its plans play their scripts.
+    // entry's goal 8, the music's goal 22 and the reach's goal 26 set among the page's goals (0x545a4b, 0x549e0a,
+    // 0x54c0ca), and a diaper status other than 2 (0x54bbc9, 0x54bbe2). The page plays the poop only on the floor,
+    // where its plans play their scripts.
     const diaper = baby.diaper;
     return Boolean(diaper) && seat?.state === "floor" && diaper.countdown < 1 && diaper.status !== 2 &&
-      ![8, 26].includes(goals.active().id);
+      ![8, 22, 26].includes(goals.active().id);
   }
   function setDiaper(status) {
     // SetDiaperStatus (slot +0x164, 0x590b8b): status 1 keeps the time, time(), and restarts the poop countdown at

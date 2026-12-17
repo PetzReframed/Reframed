@@ -341,6 +341,7 @@ A mouth "when tired" comes at a chance of twice the tired level in percent, draw
 | Any other no, at a 25 percent chance | 2 about the player | 25 | For a while | `0x5cfaaf–0x5cfb59` |
 | The baby goes to the Record Player, once at a 5 percent chance | 0 about the player | 100 | 3 seconds | `0x56a76a–0x56a89c` |
 | It dances or listens, at a 2 percent chance in each update | 10 about the player after a lullaby, else 0 | `rand2(10, 100)` | Until the next one or the end of the plan | `0x56b5e5–0x56b6d6`, `0x56ba43` |
+| The baby plays an instrument at development stage 0 or 1, `rand2(1, 10)` updates after state 39 starts ([playing music](autonomous-play.md#playing-music)) | 4 | 10 | Until the state ends | `0x60599c–0x6059ab`, `0x605d61–0x605e6c`, `0x605a80–0x605bbc` |
 
 "For a while" is `rand2(2, 4)` seconds at a 50 percent chance and otherwise `rand2(3, 10)`.
 

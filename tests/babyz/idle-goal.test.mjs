@@ -344,11 +344,11 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // the first frame of each of their actions marked. With `hold` it also holds the play with a held toy, its drop and
 // its throw, drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame
 // shown. `stored` gives the storage panel's care values. With `music` it holds metascript 382, the dance, here
-// action 2.
+// action 2, and with `instrument` metascript 536, the play at the Floor Piano, here action 3.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
                    spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
-                   stored = null, music = false} = {}) {
+                   stored = null, music = false, instrument = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -390,7 +390,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
               ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
-              ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {})},
+              ...(clothes ? CLOTHES_SCRIPTS : {}), ...(music ? {382: [[["playAction2", 2, 1]]]} : {}),
+              ...(instrument ? {536: [[["playAction2", 3, 1]]]} : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {}),
              ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
@@ -897,6 +898,35 @@ test("the Record Player's event 17 deletes the baby's goals and draws the reacti
   // Word 0 takes goal 23's answer, the play with the player, which the page leaves out: the baby has no goal left,
   // and the next update draws one from context 3, the babble again.
   assert.deepEqual(music(0), ["babble", "babble"]);
+});
+
+test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts the goal behind the babble", () => {
+  // A page that holds the walk and metascript 536, where the babble runs after the entry. The piano sends itself as
+  // the event's sprite (web/babyz/intercom.mjs): toy type 37, adjective 0 of 6 and adjective 34 of 100. Its drawn
+  // rectangle, 120 by 60 pixels about (700, 720), lies far from the baby at (300, 650). AmIOKToDoStuff draws nothing
+  // for a new baby's energy and fullness of 50 and brain value 3 of 0, and the search makes one draw.
+  const piano = {id: "piano", dataset: {toyKind: "floor-piano", drawRect: "-60,-30,60,30", toySize: "100"},
+                 getAttribute: name => name === "transform" ? "translate(700 720)" : null};
+  const play = (event, instrument = true) => {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, instrument, entry: "24,24",
+                           toys: [piano], words: Array(20).fill(0)});
+    baby.moveTo(300, 650);
+    baby.entered();
+    baby.words.length = 0;
+    baby.words.push(0);
+    baby.binding.pushed({event, toy: piano, sprite: {type: 37, kind: 6, noisy: 100, toy: piano}});
+    const drew = !baby.words.length;
+    baby.words.push(...Array(200).fill(0));
+    baby.update();
+    return [drew, baby.resumes()];
+  };
+  // Event 17 answers at priority 98, so goal 22 replaces the babble, whose byte 0x15c is set, and its plan starts in
+  // the next update with the walk beside the piano.
+  assert.deepEqual(play(17), [true, ["babble", "playMusic"]]);
+  // Event 13 answers at priority 25, below the babble's 75, so goal 22 waits behind it.
+  assert.deepEqual(play(13), [true, ["babble"]]);
+  // A page without metascript 536 does not search the piano's events.
+  assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
 // A movable toy the page can move, of a size from 0 to 100.
