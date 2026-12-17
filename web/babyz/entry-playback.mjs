@@ -1104,14 +1104,16 @@ export function normalizeTurn(angle) {
 }
 
 export function aimFudger(fudger, value) {
-  // One update of a fudger of the angle type that aims (Fudger::DoFudgeModeAim, VA 0x4ae85b, with no lead): the value
-  // after it, in 256ths of a turn. `fudger` keeps the aim `target`, the `velocity` the last update left, the top speed
+  // One update of a fudger of the angle type that aims (Fudger::DoFudgeModeAim, VA 0x4ae85b): the value after it, in
+  // 256ths of a turn. `fudger` keeps the aim `target`, the `velocity` the last update left, the top speed
   // `top` and the speed change of an update `step` (Fudger::SetAimRate, VA 0x4ae5f2: a hundredth of the rate, and a
   // third of that). The fudger speeds up toward the target, the shorter way round, until the distance it would take to
   // stop reaches the target, then slows down, and lands on the target once its speed and what is left are within one
-  // step. It keeps nine tenths of its speed after each update (SetDefaultAimRate, VA 0x4ae569). The tests against the
-  // target compare the plain values, and a remainder of one half or more rounds away from zero.
-  const {target, top, step} = fudger;
+  // step. It keeps nine tenths of its speed after each update (SetDefaultAimRate, VA 0x4ae569). A fudger's `lead`
+  // divides the distance it would take to stop by one more than itself (field 0x6c, VA 0x4ae9bc), so it slows down
+  // later. The tests against the target compare the plain values, and a remainder of one half or more rounds away from
+  // zero.
+  const {target, top, step, lead = 0} = fudger;
   let speed = fudger.velocity, stopping = 0, next;
   if (speed !== 0) {
     let slowed = speed, count = 0;
@@ -1120,6 +1122,7 @@ export function aimFudger(fudger, value) {
       slowed += speed > 0 ? -step : step;
     } while ((speed > 0) === (slowed > 0) && ++count < 10000);
   }
+  stopping /= lead + 1;
   let way = target;
   while (way < value) way += 256;
   way -= value;
@@ -1477,6 +1480,34 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The update of a state that aims the baby's body: it switches the aim on and takes SetAimRate(400) (VA 0x4ae5f2).
     Object.assign(rotation, {target, top: 4, step: 4 / 3, on: true});
   }
+  // The roll fudger at field 0x288 (aimFudger), which leans the baby in the picture's plane: UpdateFudgers keeps its
+  // value in the ball state's roll (VA 0x4e5b6b), and the place shows it as its data-roll. InitBabySprite gives it
+  // SetDefaultAimRate(2000, 2, 90, 4), a top speed of 20 with half of that as the step and a lead of 4
+  // (VA 0x582f7c-0x582f9f). Its aim `target` is null while it does not aim, and `align` holds an alignment to 0.
+  const lean = {target: null, velocity: 0, top: 20, step: 10, lead: 4, align: null};
+  let roll = 0;
+  function alignLean() {
+    // BabySprite::NewState aligns a roll that is not 0 to 0 over 5 updates as the baby enters any state but the held
+    // one, 24 (SetupAlign(0) and AlignOverStepsGo(5), VA 0x5885fc, 0x588723-0x58873f). Each update adds a fifth of the
+    // way to a sum and moves the roll by the change of its whole part (DoFudgeModeAlign, VA 0x4aee60).
+    if (roll) lean.align = {by: normalizeTurn(-roll) / 5, sum: 0, left: 5};
+  }
+  function stepLean() {
+    // The roll's update in the pop of each frame, after the rotation's (UpdateFudgers, VA 0x4e5b6b).
+    const align = lean.align;
+    if (lean.target !== null) roll = aimFudger(lean, roll);
+    else if (align) {
+      const before = Math.trunc(align.sum);
+      align.sum += align.by;
+      roll = normalizeTurn(roll + Math.trunc(align.sum) - before);
+      if (--align.left === 0) lean.align = null;
+    }
+    if (roll !== shownRoll) {
+      shownRoll = roll;
+      roomPose.setAttribute("data-roll", String(roll));
+    }
+  }
+  let shownRoll = 0;
   // The turn the baby's place shows, its data-turn, which the place lacks until the turn first changes.
   let shownTurn = 0;
   function showTurn() {
@@ -1502,6 +1533,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     turn = 0;
     showTurn();
     Object.assign(rotation, {target: null, on: false});
+    // The page sets the baby upright at once too.
+    Object.assign(lean, {target: null, velocity: 0, align: null});
+    roll = 0;
+    if (shownRoll) roomPose.setAttribute("data-roll", String(shownRoll = 0));
   }
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
@@ -1535,6 +1570,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // no diaper gets a clean White Diaper (VA 0x5c4b75-0x5c4be6, ForceADiaperOnIfNeeded at VA 0x5975d7), whose
     // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79). The page's baby has no bubble suit.
     if (seat?.state === "table") {
+      // Its exit resets the roll fudger, which stops it where it is: the fudger has no target of its own
+      // (Fudger::Reset, VA 0x5c4c01, 0x4ae49d).
+      Object.assign(lean, {target: null, top: 20, step: 10});
       Object.assign(goals.free, {look: 2, talk: true});
       if (!clothes().diapered) {
         clothes({need: true});
@@ -2186,6 +2224,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (0x4e6f16-0x4e7023).
     if (rotation.on && rotation.target !== null) turn = aimFudger(rotation, turn);
     if (turn && doc.getElementById(id).dataset.liveFrame === undefined) turn = 0;
+    stepLean();
     if (voice) voice.tears.shown = voice.tears.due;
     showTurn();
     showLayers();
@@ -3580,9 +3619,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // it left in the queue, the transition starts from the shown action's end state, which the page's next empty pop
     // would give. The update counts itself first (VA 0x5c4c0b-0x5c4c1a).
     //
-    // Then each update aims the baby's body at the table's turn, its head's turn, nod and tilt at -46, -26 and -33 and
-    // its irises at the player (VA 0x5c4cbb-0x5c4dda). It also tilts the body by 8 units through the fudger at 0x288,
-    // which the page's drawing leaves out.
+    // Then each update aims the baby's body at the table's turn, its roll at -8 at the rate 400 (VA 0x5c4d0e-0x5c4d2a,
+    // stepLean), its head's turn, nod and tilt at -46, -26 and -33 and its irises at the player
+    // (VA 0x5c4cbb-0x5c4dda).
     seat.count++;
     const {diapered} = clothes();
     if (seat.worn !== diapered) {
@@ -3593,6 +3632,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       changeDiaper(seat.worn ? 0 : 2);
     }
     aimTurn(seat.ledge.turn);
+    Object.assign(lean, {target: -8, top: 4, step: 2, align: null});
     look("user");
     for (const [fudger, target] of [[3, -46], [4, -26], [5, -33]]) look("aim", {fudger, target});
     if (pop()) {
@@ -5114,10 +5154,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     askEyes("closed");
   }
   function wakeInHand() {
-    // A baby held asleep that wakes loses that emotion and asks for normal eyes.
+    // A baby held asleep that wakes loses that emotion, aims the head's tilt, fudger 5, at 0 and asks for normal eyes
+    // (VA 0x53a8f4-0x53a90b, 0x53bc78-0x53bc8f).
     heldSleep.level = 0;
     unfeel(heldSleep.emotion);
     heldSleep.emotion = null;
+    look("aim", {fudger: 5, target: 0});
     askEyes("normal");
   }
   // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
@@ -5352,8 +5394,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       const point = pointerIn(lastPointer, roomPose.ownerSVGElement);
       const frameId = roomPose.getAttribute("href").slice(1);
       const frame = doc.getElementById(frameId).dataset;
-      // The held state's exit leaves the baby at its turn (SetDriftTarget(0), VA 0x53a67f-0x53a6a1).
+      // The held state's exit leaves the baby at its turn (SetDriftTarget(0), VA 0x53a67f-0x53a6a1), and the next state
+      // sets it upright (alignLean).
       Object.assign(rotation, {target: null, on: false});
+      alignLean();
       if (point && frame.landingBall) {
         // The held frame and native hand both use integer room pixels. The high chair and the crib take a baby asleep
         // or awake. Otherwise a baby held asleep falls from high up with action 638 and lands as an awake one does, and

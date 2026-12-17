@@ -223,6 +223,16 @@ test("a new turn moves the model origin by the change in the frame's top-left at
   assert.deepEqual(turnShift(baby, 11, 64, 64), [0, 0]);
 });
 
+test("a roll turns a frame's balls in the picture's plane and moves the origin when it changes", () => {
+  const baby = form();
+  // A quarter roll takes ball 1 of frame 11 from (4, 0) to (0, -4), which moves the frame's top-left from (-10, -10)
+  // to (-10, -14). A new roll moves the model origin by that change, as a new turn does.
+  assert.deepEqual(drawBabyFrame({...baby, roll: 64}, 11).balls, [[0, 0, 0, 5], [1, 0, -4, 5]]);
+  assert.deepEqual(turnShift(baby, 11, 0, 0, 11, "", null, 0, 64), [0, 4]);
+  assert.deepEqual(turnShift(baby, 11, 0, 0, 11, "", null, 64, 0), [0, -4]);
+  assert.deepEqual(turnShift(baby, 11, 0, 0, 11, "", null, 64, 64), [0, 0]);
+});
+
 test("the after-tilt turns a frame's balls in y and z after its turn and moves the origin when it changes", () => {
   // XBallz::CalcAfterTilt (VA 0x486fa7): the base -7 less a tenth of the turn's distance from a quarter turn, -13
   // unturned and -7 at a quarter turn, the turn taken with the heading of the facer ball's frame angles. Frame 12's
@@ -243,6 +253,33 @@ test("the after-tilt turns a frame's balls in y and z after its turn and moves t
   // At one turn the next frame's facer can change the tilt alone: frame 10 at -7 has its top at -12.
   assert.deepEqual(turnShift(baby, 10, 0, 0, 12), [0, -2]);
   assert.deepEqual(turnShift(baby, 10, 0, 0), [0, 0]);
+});
+
+test("a frame shown at a roll is drawn and measured at that roll, and a new roll moves the origin", () => {
+  // The playback names the roll in the place's data-roll (babyz/clothing.md#the-changing-table-on-the-pages).
+  const baby = form({origin: [3, -2], groups: [["crawl-0", 10, {}], ["crawl-1", 11, {}]],
+                     ballPoints: {"data-landing-ball": 1}});
+  const defs = {append(child) { elements[child.attributes.id] = child; }};
+  const elements = {"entry-reference-0": {dataset: {}, innerHTML: "", parentNode: defs},
+                    "baby-live": {textContent: JSON.stringify(baby)}};
+  const {place, listeners} = shownPlace(elements);
+  const show = (href, roll) => {
+    Object.assign(place.attributes, {href, "data-roll": String(roll)});
+    const detail = {place, shift: [0, 0]};
+    listeners["babyz-baby-frame"]({detail});
+    return detail.shift;
+  };
+  const points = (form, number) => liveFrameAttributes(form, number, {"data-landing-ball": 1})["data-landing-ball"];
+  assert.deepEqual(show("#crawl-0", 0), [0, 0]);
+  const first = drawBabyFrame(baby, 10), rolled = {...baby, roll: 64};
+  assert.deepEqual(show("#crawl-1", 64), turnShift(baby, 10, 0, 0, 11, "", null, 0, 64));
+  assert.notDeepEqual(turnShift(baby, 10, 0, 0, 11, "", null, 0, 64), [0, 0]);
+  assert.equal(elements["crawl-1"].innerHTML, pictureMarkup(drawBabyFrame(rolled, 11, first.depthOrder),
+                                                            {dx: -3, dy: 2, clipId: "live-eye-crawl-1"}));
+  assert.equal(elements["crawl-1"].attributes["data-landing-ball"], points(rolled, 11));
+  // Shown again upright, the frame takes its data at roll 0.
+  show("#crawl-1", 0);
+  assert.equal(elements["crawl-1"].attributes["data-landing-ball"], points(baby, 11));
 });
 
 test("the page draws its dolls and each live frame a place shows, carrying the baby's order", () => {

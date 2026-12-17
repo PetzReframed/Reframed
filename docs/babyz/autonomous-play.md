@@ -691,7 +691,6 @@ These parts are left out:
 
 - The turn toward a toy block within 150 pixels, at which the original aims a landing baby (`0x53c6d8`). The page makes the draw of its test.
 - The landing's aim after the landing. The original keeps it until state 31 next ends, and the page ends it when the goals go on ([turning back into the room](#turning-back-into-the-room)).
-- The tilt of the body on the changing table, whose fudger the state aims at −8, and the aim at 0 of the same fudger by a shake and by waking in the hand (`0x53a90b`, `0x53bc8f`), which changes nothing while the page never tilts the body.
 - The turn during a lift or a landing with reduced motion, which shows the last frame of each action at the turn the baby has.
 
 [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) checks the turns of each state update by update on a page model: the hand from both sides and between two actions, a landing near the floor and after a fall, a baby let go asleep, each ledge of the crib, a baby that lies down and wakes, one found asleep, and the changing table. [`kitchen-feeding.test.mjs`](../../tests/babyz/kitchen-feeding.test.mjs) checks the high chair. No picture of a held or a landing baby was compared with the running original game.

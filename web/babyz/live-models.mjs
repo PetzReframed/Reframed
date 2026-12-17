@@ -294,12 +294,15 @@ export function liveFrameAttributes(form, number, ballPoints = {}, yaw = 0, laye
 // every frame about the model origin moves that origin by the difference of the frame before's top-left at the two.
 // The frame before is worked out both times with the layers and the head's turn it was shown with, `layers` and
 // `headTurn`: its ball state takes the new one's turn and tilt and keeps the rest (VA 0x485192-0x4851c2). So new layers
-// and a new turn of the head alone move nothing.
-export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "", headTurn = null) {
-  if (fromYaw === toYaw && next === number) return [0, 0];
-  const before = projectBallModel(babyFrameModel(form, number, fromYaw, layers, headTurn)).bounds;
+// and a new turn of the head alone move nothing. The roll is the ball state's, which UpdateFudgers has already changed
+// (VA 0x4e5b6b), so a new roll, `toRoll` after `fromRoll`, moves the origin as a new turn does.
+export function turnShift(form, number, fromYaw, toYaw, next = number, layers = "", headTurn = null,
+                          fromRoll = form.roll, toRoll = fromRoll) {
+  if (fromYaw === toYaw && next === number && fromRoll === toRoll) return [0, 0];
+  const before = projectBallModel(babyFrameModel({...form, roll: fromRoll}, number, fromYaw, layers, headTurn)).bounds;
   const tilt = afterTilt(babyFrameModel(form, next, toYaw));
-  const after = projectBallModel({...babyFrameModel(form, number, toYaw, layers, headTurn), tilt}).bounds;
+  const after = projectBallModel(
+    {...babyFrameModel({...form, roll: toRoll}, number, toYaw, layers, headTurn), tilt}).bounds;
   return [before[0] - after[0], before[1] - after[1]];
 }
 
@@ -354,7 +357,8 @@ function publishLayers(doc, form) {
 // baby, a room page's #room-entry-pose and the house page's rooms: when one is given a frame the page draws live, the
 // frame is drawn there on the depth order the baby's last drawing left, in whatever room that was, at the turn of the
 // place's data-turn, the rotation fudger's value that the playback gives the baby
-// (babyz/autonomous-play.md#turning-back-into-the-room). Its group then carries the data its balls give at that turn.
+// (babyz/autonomous-play.md#turning-back-into-the-room), and at the roll of its data-roll, the roll fudger's
+// (babyz/clothing.md#the-changing-table-on-the-pages). Its group then carries the data its balls give there.
 // The module runs before the playback's, which finds every group in place when it starts. The playback sends
 // babyz-baby-frame, whose listener runs at once, when it shows a frame: the module draws it then, so that the playback
 // reads the frame's data at its turn, and answers in the event's detail how far a new turn moves the model origin
@@ -417,12 +421,13 @@ export function bindLiveModels(doc, clock = globalThis) {
   const markup = ({id, picture, held}) => pictureMarkup(picture, {
     dx: -x, dy: -y, clipId: `live-eye-${id}`, lookAtUser: Boolean(gaze?.checked),
     overId: `${id}-over-${held === null ? "tray" : "toy"}`});
-  function write(group, turn, layers, head) {
-    // The data of a live group from its frame's balls at a turn of the baby and of its head, with the layers its place
-    // names.
-    const key = `${dressing} ${turn} ${head} ${layers}`;
+  function write(group, turn, layers, head, roll) {
+    // The data of a live group from its frame's balls at a turn and a roll of the baby and a turn of its head, with the
+    // layers its place names.
+    const key = `${dressing} ${turn} ${roll} ${head} ${layers}`;
     if (written.get(group) === key) return;
-    const attributes = liveFrameAttributes(dressed, group.dataset.liveFrame, form.ballPoints, turn, layers, head);
+    const attributes = liveFrameAttributes({...dressed, roll}, group.dataset.liveFrame, form.ballPoints, turn, layers,
+                                           head);
     for (const [name, value] of Object.entries(attributes)) group.setAttribute(name, value);
     written.set(group, key);
   }
@@ -463,20 +468,21 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   function show(place) {
     const id = place.getAttribute("href")?.slice(1) ?? "", turn = Number(place.getAttribute("data-turn") ?? 0);
+    const roll = Number(place.getAttribute("data-roll") ?? 0);
     const layers = layersOf(place), last = shown.get(place), group = doc.getElementById(id);
     const held = place.getAttribute("data-held-ball");
     // A prepared frame exists at turn 0 only with its head ahead, as it was prepared, and no layer is added to it.
     const number = group?.dataset.liveFrame, head = number === undefined ? null : look.head();
-    if (last?.id === id && last.turn === turn && last.layers === layers && String(last.head) === String(head) &&
-        last.dressing === dressing && last.held === held) {
+    if (last?.id === id && last.turn === turn && last.roll === roll && last.layers === layers &&
+        String(last.head) === String(head) && last.dressing === dressing && last.held === held) {
       return last;
     }
-    const frame = {id, group, picture: null, turn: 0, layers, head, dressing, held};
+    const frame = {id, group, picture: null, turn: 0, roll: 0, layers, head, dressing, held};
     if (number !== undefined) {
-      write(group, turn, layers, head);
+      write(group, turn, layers, head, roll);
       const overBall = held ?? group.dataset.trayBall ?? null;
-      Object.assign(frame, {number, turn, picture: drawBabyFrame(
-        dressed, number, depthOrder, turn, overBall === null ? null : Number(overBall), layers, head, held !== null)});
+      Object.assign(frame, {number, turn, roll, picture: drawBabyFrame({...dressed, roll}, number, depthOrder, turn,
+        overBall === null ? null : Number(overBall), layers, head, held !== null)});
       depthOrder = frame.picture.depthOrder;
       group.innerHTML = markup(frame);
     }
@@ -505,16 +511,17 @@ export function bindLiveModels(doc, clock = globalThis) {
     if (read !== undefined) {
       const group = doc.getElementById(read);
       if (group?.dataset.liveFrame !== undefined) {
-        write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head());
+        write(group, Number(place.getAttribute("data-turn") ?? 0), layersOf(place), look.head(),
+              Number(place.getAttribute("data-roll") ?? 0));
       }
       return;
     }
     look.step(sight(place));
     const last = shown.get(place), now = show(place);
     if (now.head) event.detail.head = now.head;
-    if (last?.number !== undefined && last.turn !== now.turn) {
+    if (last?.number !== undefined && (last.turn !== now.turn || last.roll !== now.roll)) {
       event.detail.shift = turnShift(dressed, last.number, last.turn, now.turn, now.number ?? last.number, last.layers,
-                                     last.head);
+                                     last.head, last.roll, now.roll);
     }
   });
   // A mutation is delivered before the page draws again, so a frame is in place by the time the page shows it.

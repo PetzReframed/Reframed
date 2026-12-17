@@ -243,8 +243,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     room, nodes, events, timers, words, binding, listeners, looks, state, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
     href: () => attributes.get("href").slice(1), transform: () => attributes.get("transform"),
-    // The turn the page shows the baby at, which it gives the place once it changes.
-    turn: () => attributes.get("data-turn") ?? "0",
+    // The turn the page shows the baby at, which it gives the place once it changes, and so its roll.
+    turn: () => attributes.get("data-turn") ?? "0", roll: () => attributes.get("data-roll") ?? "0",
     touch: () => nodes["baby-touch"].textContent, diaper: () => nodes["held-audio"]?.dataset.diaperStatus,
     later: seconds => { time += 1000 * seconds; },
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
@@ -331,6 +331,11 @@ const TO_SLEEP = [9, 0, 0, 0, 0, 0, 200, 0, 0, 0, 0, 80];
 const turnsOf = (baby, count) => Array.from({length: count}, () => {
   baby.tick();
   return Number(baby.turn());
+});
+// The rolls the next updates show the baby at.
+const rollsOf = (baby, count) => Array.from({length: count}, () => {
+  baby.tick();
+  return Number(baby.roll());
 });
 // Gives a group of a live page `count` frames, as its first is.
 function lengthen(baby, prefix, count) {
@@ -455,6 +460,26 @@ test("a baby on the changing table turns to the table's turn, and the hand turns
   baby.press(80, 171);
   assert.deepEqual([baby.href(), baby.turn()], ["crib-lift-tummy-0", "61"]);
   assert.deepEqual([baby.tick(), baby.turn()], ["crib-lift-tummy-1", "64"]);
+});
+
+test("the changing table rolls the baby to -8, the hand keeps the roll and the baby is set upright when let go", () => {
+  const baby = nursery({words: [80, 0, 0, ...Array(60).fill(0)], table: true, live: true});
+  lengthen(baby, "crib-stretch-tummy-", 12);
+  layOnTable(baby);
+  // The glide onto the table leaves the roll at 0. On the table the roll fudger aims at -8 at the rate 400, and the
+  // lead of 4 it has from InitBabySprite carries it past -8 before it comes back.
+  assert.deepEqual(rollsOf(baby, 15), Array(15).fill(0));
+  assert.deepEqual(rollsOf(baby, 8), [-2, -6, -10, -12, -11, -8, -8, -8]);
+  // The table's exit stops the fudger, and BabySprite::NewState does not align it for the held state.
+  baby.press(80, 171);
+  assert.equal(baby.roll(), "-8");
+  assert.deepEqual(rollsOf(baby, 3), [-8, -8, -8]);
+  // The state the release starts aligns the roll to 0 in five updates, adding a fifth of 8 each time and moving the
+  // roll by the change of the sum's whole part. The first frame of the landing takes the first step.
+  baby.move(500, 590);
+  baby.release(500, 590);
+  assert.equal(baby.roll(), "-7");
+  assert.deepEqual(rollsOf(baby, 5), [-5, -4, -2, 0, 0]);
 });
 
 test("the hand updates energy on held frames without charging an extra step for the press", () => {
@@ -731,8 +756,11 @@ test("a hand that moves more than 100 pixels in an update shakes the baby, and w
   baby.ticks(36);
   baby.press(785, 280);
   assert.equal(baby.tick(), "crib-lift-back-1");
+  baby.looks();
   baby.move(985, 280);
   assert.equal(baby.tick(), "held-shaken-0");
+  // Woken, it aims the head's tilt at 0.
+  assert.deepEqual(baby.looks().filter(([kind]) => kind === "aim"), [["aim", 5, 0]]);
   assert.deepEqual(baby.kinds("care-fields"), []);
   assert.deepEqual(baby.words, []);
 });

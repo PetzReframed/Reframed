@@ -752,6 +752,18 @@ test("the rotation fudger speeds up toward its aim the shorter way round, slows 
   assert.equal(near.velocity, 0);
 });
 
+test("a fudger with a lead slows down later and passes its aim before it comes back", () => {
+  // The baby's roll fudger at the changing table's rate of 400: a top speed of 4, a step of 2 and a lead of 4, which
+  // divides the distance the fudger would take to stop by 5. Without the lead it slows down in time.
+  const aim = lead => {
+    const fudger = {target: -8, velocity: 0, top: 4, step: 2, lead};
+    let roll = 0;
+    return Array.from({length: 7}, () => roll = aimFudger(fudger, roll));
+  };
+  assert.deepEqual(aim(4), [-2, -6, -10, -12, -11, -8, -8]);
+  assert.deepEqual(aim(0), [-2, -6, -7, -8, -8, -8, -8]);
+});
+
 test("a baby turned away spins in place toward the player before its plan goes on", () => {
   // The baby crawls out at the room's bottom edge and is turned back to turn 128 as above, and is then moved into
   // the room, where the babble can be drawn.
