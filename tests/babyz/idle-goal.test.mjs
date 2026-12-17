@@ -86,6 +86,18 @@ const CRY_VARIANTS = {280: ["cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2
 const CRY_GROUPS = {"cry-691-": [1, "3,71"], "cry-692-": [1, "71,71"], "cry-71-3-": [1, "71,3"], "cry-391-": [1, "3,3"],
                     "cry-280-0-": [1, "3,3"], "cry-280-2-": [1, "3,3"], "cry-280-4-": [1, "3,3"],
                     "cry-285-": [1, "3,3"], "cry-390-0-": [1, "3,3"], "cry-390-1-": [1, "3,3"]};
+// The reaction to clothes (tools/babyz/entry_animation.py CLOTHES_GROUPS, babyz/clothing.md#the-reaction-on-the-pages):
+// its transitions and the actions 525 and 417, one frame each here, and metascripts 479 and 480, shorter than the
+// original's. The mirror's draw point is (450, 250).
+const CLOTHES_SCRIPTS = {
+  479: [[["lookAtLocationEyes2", 400, 10000], ["setFudgerTarget2", 3, ["rand2", -15, -10]], ["playAction2", 525, 1],
+         ["lookAtUser0"], ["playAction2", 2, 1]]],
+  480: [[["cueCode1", 4], ["playAction2", 1, 1], ["cueCode1", 4], ["playAction2", 417, ["rand2", 1, 2]],
+         ["lookAtUser0"], ["playAction2", 1, 1]]],
+};
+const CLOTHES_GROUPS = {"clothes-3-52-": [1, "3,52"], "clothes-525-": [1, "52,52"], "clothes-52-3-": [1, "52,3"],
+                        "clothes-2-39-": [1, "2,39"], "clothes-417-": [1, "39,39"], "clothes-39-2-": [1, "39,2"]};
+const MIRROR = "400,150,500,350";
 const program = ops => ({ops, pos: 0, loops: []});
 
 test("a script's rand2 always draws, and a low above the high draws from the high", () => {
@@ -331,10 +343,11 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame shown.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
-                   spins = false, walk = false, play = false, hold = false, falling = null} = {}) {
+                   spins = false, walk = false, play = false, hold = false, falling = null, clothes = false} = {}) {
   const handlers = {};
   const scene = {
-    dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
+    dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
+    addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: selector => selector === ".movable-toy:not([display]) [data-toy-kind]" ? toys : [],
     querySelector: () => null, setPointerCapture() {},
   };
@@ -371,9 +384,10 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                      ...extra}});
   const nodes = {"baby-touch": {}, "baby-scripts": {dataset: {scripts: JSON.stringify({
     actions: {...SCRIPTS, ...(voice ? VOICE_SCRIPTS : {}), ...(followUps ? {73: FOLLOW_UP_73} : {}),
-              ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {})},
+              ...(poop ? POOP_SCRIPTS : {}), ...(cry ? CRY_SCRIPTS : {}), ...(hold ? HOLD_SCRIPTS : {}),
+              ...(clothes ? CLOTHES_SCRIPTS : {})},
     frames: {2: "idle-sit-", 1: "idle-2-", 3: "idle-4-", ...(poop ? POOP_FRAMES : {}), ...(cry ? CRY_FRAMES : {}),
-             ...(hold ? HOLD_FRAMES : {})},
+             ...(hold ? HOLD_FRAMES : {}), ...(clothes ? {525: "clothes-525-", 417: "clothes-417-"} : {})},
     ...(hold ? {hold: HOLD} : {}),
     ...(voice ? {followUp: 73} : {}),
     ...(spins ? {spins: SPINS, pivotBalls: play ? [71, 72, 4, 119, 120] : walk ? [71, 72, 4] : [71, 72]} : {}),
@@ -407,7 +421,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const groups = {...GROUPS, "idle-sit-": [sit, "24,24"], ...(followUps ? FOLLOW_UP_GROUPS : {}),
                   ...(poop ? POOP_GROUPS : {}), ...(cry ? CRY_GROUPS : {}), ...(crawl ? CRAWL_GROUPS : {}),
                   ...(spins ? SPIN_GROUPS : {}), ...(walk ? WALK_GROUPS : {}), ...(play ? PLAY_GROUPS : {}),
-                  ...(hold ? HOLD_GROUPS : {})};
+                  ...(hold ? HOLD_GROUPS : {}), ...(clothes ? CLOTHES_GROUPS : {})};
   for (const [prefix, [count, states]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame(i ? {} : {states});
   }
@@ -476,6 +490,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
       if (node.dataset?.hitBalls) node.dataset.hitBalls = "[[81,0,0,12],[35,9,-32,9],[36,-16,-34,9]]";
     }
   }
+  if (clothes) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame ??= "500";
   const timers = [];
   const clock = {
     matchMedia: () => ({matches: false}),
@@ -488,6 +503,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   const doc = {getElementById: id => nodes[id] ?? null,
                addEventListener: (type, handler) => { docHandlers[type] = handler; },
                ...(live ? {dispatchEvent(event) {
+                 // Every garment goes on.
+                 if (event.type === "babyz-baby-clothes") return Object.assign(event.detail, {done: true, kind: 6});
                  assert.equal(event.detail.place, room);
                  hearLook(event);
                }} : {}),
@@ -527,6 +544,14 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     },
     updates: count => Array.from({length: count}, () => baby.update()),
     press: () => handlers.pointerdown(event("pointerdown", 500, 300)),
+    // A garment let go over the baby.
+    dress() {
+      const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(attributes.get("transform")).slice(1).map(Number);
+      const asked = new CustomEvent("babyz-clothes-drop",
+                                    {cancelable: true, detail: {garment: "Shirt", point: [x, y]}});
+      handlers["babyz-clothes-drop"](asked);
+      return asked.defaultPrevented;
+    },
     // A pointer event at a point of the room, the frame the baby shows and its place.
     pointer: (type, x, y) => handlers[type](event(type, x, y)),
     href: () => attributes.get("href"),
@@ -1893,4 +1918,74 @@ test("a new cry keeps the tears that were still drying", () => {
   baby.updates(2);
   assert.equal(baby.tears(), true);
   assert.deepEqual(baby.words, []);
+});
+
+test("a dressed baby plays with its clothes on, goes to the closet's mirror and looks at itself in it", () => {
+  const baby = idleBaby({voice: true, crawl: true, live: true, spins: true, walk: true, clothes: true, entry: "24,24",
+                         state: poopState(null), words: [0, 0, 0]});
+  baby.moveTo(200, 650);
+  baby.entered();
+  baby.looks();
+  baby.voices();
+  // Every word is 200, a percent draw of 50, and the first garment's reaction is certain. It takes the entry's place,
+  // and metascript 479 looks down at the clothes, tilts the head by 13 and plays action 525 and action 2, behind their
+  // transitions.
+  baby.words.push(...Array(3000).fill(200));
+  assert.equal(baby.dress(), true);
+  assert.deepEqual(baby.updates(6), [["reach-24-3-0"], ["clothes-3-52-0"], ["clothes-525-0"], ["clothes-52-3-0"],
+                                     ["planner-0"], ["planner-1"]]);
+  assert.deepEqual(baby.resumes(), ["reactToClothing"]);
+  assert.deepEqual(baby.looks(), [["scriptEyes", [400, 10000]], ["aim", 3, -13], ["scriptUser"]]);
+  // The delight's sound is action 111, the third of the three, and no other follows at a draw of 50.
+  assert.deepEqual(baby.voices().filter(sound => sound === "111a").length, 1);
+  // The mirror's draw point, (450, 250), lies 471 pixels from the baby's. The point 400 left of it on the horizon is
+  // held 200 inside the room, at (200, 600), within reach already, and the look on the mirror lasts no longer than
+  // that way. The next goes to (450, 600).
+  assert.deepEqual(baby.update(), ["reach-24-3-0"]);
+  const looks = baby.looks();
+  assert.deepEqual([looks[0], looks[2], looks.at(-1)], [["forward"], ["follow", [450, 250]], ["follow", [450, 600]]]);
+  let shown;
+  do { [shown] = baby.update(); } while (/^walk-(3-23|23-26|432)-/.test(shown));
+  // It ends within 200 pixels, once the mirror lies at most 32 units from where the baby faces.
+  const [place, turn] = [baby.at(), baby.turn()];
+  assert.equal(place, "translate(320 650)");
+  assert.ok(Number(turn) <= -40, `the walk ended at turn ${turn}`);
+  baby.looks();
+  // Metascript 480 plays action 1, the first time with the transitions from the walk before it, and action 417. Cue 4
+  // before each looks at the mirror at the height of the baby's head: 5 pixels below the top of its rectangle, at
+  // y 633, and 30 below it once the baby sits in state 2.
+  const admires = [["idle-2-0"], ["clothes-2-39-0"], ["clothes-417-0"], ["clothes-39-2-0"], ["idle-2-0"]];
+  assert.deepEqual(baby.updates(7), [["walk-23-4-0"], ["idle-4-2-0"], ...admires]);
+  assert.deepEqual(baby.looks(), [["follow", [450, 638]], ["scriptUser"]]);
+  assert.deepEqual(baby.updates(5), admires);
+  assert.deepEqual(baby.looks(), [["follow", [450, 663]], ["follow", [450, 663]], ["scriptUser"]]);
+  assert.deepEqual([baby.at(), baby.turn(), baby.resumes()], [place, turn, ["reactToClothing"]]);
+  // Word 300, a 75, ends it after its 5 seconds, and the next goal is drawn.
+  baby.updates(14 * 5);
+  baby.words.fill(300);
+  baby.updates(5);
+  assert.equal(baby.resumes().length, 2);
+});
+
+test("a garment put on within 30 seconds of the last reaction starts another only at its urgency", () => {
+  const reacts = (seconds, ...draws) => {
+    const state = poopState(null);
+    const baby = idleBaby({voice: true, crawl: true, live: true, spins: true, walk: true, clothes: true, state,
+                           entry: "24,24", words: [0, 0, 0]});
+    baby.entered();
+    // The reaction before this one came `seconds` ago.
+    state.voice.dramaSix = [-14 * seconds];
+    baby.words.push(...draws);
+    assert.equal(baby.dress(), true);
+    assert.deepEqual(baby.words, []);
+    baby.words.push(...Array(50).fill(200));
+    baby.update();
+    return baby.resumes().includes("reactToClothing");
+  };
+  // One occurrence in the last 30 seconds leaves 0 percent for a draw of rand2(1, 2) that gives 1 (word 0) and 50 for
+  // one that gives 2 (word 4), which word 196, a 49, passes and word 200 does not.
+  assert.equal(reacts(29, 0, 0), false);
+  assert.equal(reacts(29, 4, 196), true);
+  assert.equal(reacts(29, 4, 200), false);
+  assert.equal(reacts(31, 0, 396), true);
 });

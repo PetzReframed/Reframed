@@ -142,8 +142,8 @@ IDLE_GROUPS = (("idle-sit-", 2, 24, 24, 0), ("idle-3-2-", None, 3, 2), ("idle-2-
 METASCRIPTS = (10, 9, 11, 12)
 METASCRIPT_COMMANDS = ("cueCode1", "playAction2", "playActionStore2", "playActionRecall2", "startBlockLoop1",
                        "startBlockChance1", "startBlockElse0", "endBlock0", "lookAtUser0", "lookForward0",
-                       "lookAtRandomPtEyes0", "lookAtRandomPt0", "lookAtUserEarCock0", "setFudgerTarget2",
-                       "playVocalAction2", "playLayeredVocalAction3",
+                       "lookAtRandomPtEyes0", "lookAtRandomPt0", "lookAtUserEarCock0", "lookAtLocationEyes2",
+                       "setFudgerTarget2", "playVocalAction2", "playLayeredVocalAction3",
                        "playLayeredAction3")
 # The entry's follow-up by entry action (InitBabySprite, VA 0x58606c-0x586189) and action 66, the vocal metascript the
 # follow-ups play (babyz/autonomous-play.md#fresh-entry).
@@ -161,8 +161,9 @@ FOLLOW_UP_GROUPS = {73: FOLLOW_UP_46_390, 697: FOLLOW_UP_46_390,
                           ("follow-10-2-", None, 10, 2), ("follow-2-29-", None, 2, 29), ("follow-29-2-", None, 29, 2))}
 # GetNearestActionForCorePose(1) lifts a baby in script state 10 or 29 with action 54, as in state 2, one in state 5
 # with action 18, as in state 4 (case table at VA 0x59450a, VA 0x594337), and one in state 3 or 13 with action 17.
-# The pick-up's states 17 to 21 and the swat's state 40 share state 4's case.
-LIFT_STATES = {10: 2, 29: 2, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4}
+# The pick-up's states 17 to 21 and the swat's state 40 share state 4's case. The states 38, 39 and 52 of the reaction
+# to clothes take action 54, as state 2 does, and action 17, as state 3 does.
+LIFT_STATES = {10: 2, 29: 2, 38: 2, 39: 2, 52: 3, 5: 4, 17: 4, 18: 4, 19: 4, 20: 4, 21: 4, 40: 4}
 # The idle goal's crawl (babyz/autonomous-play.md#the-crawl), on a page that asks for it: action 9's first script plays
 # action 15 in state 5, whose three scripts switch the aim of the fudgers of type 0 on (enableFudgeAim1) and show their
 # frames, the first two the same ones, and BuildTransition takes the baby from state 4 to 5 and back with actions 14
@@ -259,6 +260,14 @@ CRY_GROUPS = ((691, 3, 71, ("cry-691-",)), (692, 71, 71, ("cry-692-",)), (391, 3
               (285, 3, 3, ("cry-285-",)))
 CRY_SOBS = (390, 3, 3, ("cry-390-0-", "cry-390-1-"))
 CRY_TRANSITION = ("cry-71-3-", 71, 3)
+# The reaction to clothes (babyz/clothing.md#the-reaction-on-the-pages). BabyPlanReactToClothing plays metascript 479
+# and, in front of the mirror, 480 (VA 0x57423d, 0x574865). Besides the sitting actions 1 and 2 and the cry's action
+# 285 they play action 525 in state 52 and actions 417 and 413 in states 39 and 38, which BuildTransition reaches from
+# state 3 and from state 2 and leaves the same way.
+CLOTHES_METASCRIPTS = (479, 480)
+CLOTHES_GROUPS = (("clothes-3-52-", None, 3, 52), ("clothes-525-", 525, 52, 52), ("clothes-52-3-", None, 52, 3),
+                  ("clothes-2-39-", None, 2, 39), ("clothes-417-", 417, 39, 39), ("clothes-39-2-", None, 39, 2),
+                  ("clothes-2-38-", None, 2, 38), ("clothes-413-", 413, 38, 38), ("clothes-38-2-", None, 38, 2))
 CRY_REQUESTS = (108, 118, 109)
 # The crib's and sleep's page groups (babyz/sleep.md), in the order of CHAIR_GROUPS, with the script of action 2 and of
 # action 483, which have several. BabyStateInCrib, BabyStateSleep and HandleSleepScripts push these actions directly or
@@ -1153,6 +1162,18 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         if walk:
                                             candidate["scripts"]["walk"] = {"groups": walk_scripts}
                                             idle = idle + walk
+                                            # The reaction to clothes joins the walk where the page asks for the
+                                            # changing table, whose room holds the clothes, and the cry plays action
+                                            # 285, when its groups and metascripts are all there.
+                                            clothes = (chair_frames(sources, master, CLOTHES_GROUPS)
+                                                       if include_table and "285" in sitting else [])
+                                            clothes_scripts = (metascripts(sources, CLOTHES_METASCRIPTS)
+                                                               if clothes else {})
+                                            if clothes_scripts:
+                                                scripts.update(clothes_scripts)
+                                                sitting.update({str(action): prefix for prefix, action, *_
+                                                                in CLOTHES_GROUPS if action is not None})
+                                                idle = idle + clothes
                                             # The pick-up and the swat join the walk, each when all its groups play.
                                             picks, pick_scripts = pick_groups(sources, master)
                                             if picks:

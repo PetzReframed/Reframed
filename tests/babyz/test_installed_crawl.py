@@ -26,9 +26,9 @@ from server.petz.textures import indexed_bitmap
 from tests.babyz.test_baby_drawing import prepared_frame
 from tests.babyz.test_doll_drawing import NODE
 from tests.babyz.test_live_models import COMPUTED, frames_of, live_drawings, live_form, live_frame_numbers
-from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, frame_poses,
-                                        hold_groups, metascripts, pick_groups, spin_groups, swat_groups,
-                                        tickle_groups, transition_action, walk_groups)
+from tools.babyz.entry_animation import (HOLD_TRANSITIONS, IDLE_GROUPS, chair_frames, crawl_groups, entry_animation,
+                                        frame_poses, hold_groups, metascripts, pick_groups, spin_groups,
+                                        swat_groups, tickle_groups, transition_action, walk_groups)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_preview import entry_pose_view
@@ -423,7 +423,9 @@ class InstalledCrawlTests(unittest.TestCase):
         # the crib, the reach, the changing table and the crawl (tools/babyz/kitchen_browser.py). Its live form is the
         # Nursery's with the crawl, which the tests above compare with the prepared frames, and the Kitchen's without
         # it, which tests.babyz.test_installed_live_baby compares, put together: one model in one palette, and each
-        # frame with the record and each group with the frame and data that the room's view gives it.
+        # frame with the record and each group with the frame and data that the room's view gives it. It alone holds the
+        # reaction to clothes, which joins the walk where the page holds the changing table
+        # (babyz/clothing.md#the-reaction-on-the-pages).
         _, nursery, _ = self.live_view()
         colors = indexed_bitmap(PeFile(self.game / KITCHEN_MODULE).get("BMP", "KITCHEN"))[3]
         options = {"room_pose": True, "interactive": True, "live": True, "chair": True, "crib": True, "reach": True,
@@ -441,8 +443,11 @@ class InstalledCrawlTests(unittest.TestCase):
         shared = ("frames", "groups", "layers", "layerScripts", "ballPoints", "clothing")
         rest = lambda data: {key: value for key, value in data.items() if key not in shared}
         self.assertEqual(rest(house), rest(nursery))
-        for key in ("frames", "layers", "layerScripts", "ballPoints"):
+        for key in ("layers", "layerScripts", "ballPoints"):
             self.assertEqual(house[key], {**nursery[key], **kitchen[key]}, key)
+        reaction = {name: (str(number), data) for name, number, data in house["groups"] if name.startswith("clothes-")}
+        reacting = {number: house["frames"][number] for number, _ in reaction.values()}
+        self.assertEqual(house["frames"], {**nursery["frames"], **kitchen["frames"], **reacting})
         self.assertEqual(house["clothing"], kitchen["clothing"])
         self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
                          [(["White Diaper"], 84), (["White Diaper"], 1)])
@@ -457,9 +462,34 @@ class InstalledCrawlTests(unittest.TestCase):
                                  for view in (house, nursery, kitchen))
         self.assertEqual({name: groups[name] for name in known}, known)
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
-                 for name, (number, data) in groups.items() if name not in known}
+                 for name, (number, data) in groups.items() if name not in known and name not in reaction}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (2849, 2661))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (2954, 2766))
+        self.compare_reaction(house, colors, {**options, "live": False}, reaction)
+
+    def compare_reaction(self, house, colors, options, reaction):
+        """Checks the groups of the reaction to clothes of the live form `house` against prepared ones, in a view for
+        which no other of the groups behind the entry's frames is prepared."""
+        def reaction_alone(*args, **kwargs):
+            entry = entry_animation(*args, **kwargs)
+            candidate = entry["candidates"][0]
+            kept = [index for index, name in enumerate(candidate["heldIds"]) if name.startswith("clothes-")]
+            for key in ("heldIds", "heldFrames", "heldCueMasks", "heldScuffles", "heldSounds"):
+                candidate[key] = [candidate[key][index] for index in kept]
+            return entry
+
+        with patch("tools.babyz.pose_preview.entry_animation", reaction_alone):
+            prepared = frames_of(entry_pose_view(self.game, colors, 0, 0, 0, crawl=True, **options))
+        self.assertEqual(set(reaction), {name for name in prepared if name.startswith("clothes-")})
+        for name, (_, data) in reaction.items():
+            self.assertEqual(data, {key: value for key, value in prepared[name].attrib.items()
+                                    if key != "id" and key not in COMPUTED}, name)
+        if not NODE:
+            self.skipTest("Node.js draws the baby's live frames with web/babyz/live-models.mjs")
+        numbers = sorted({number for number, _ in reaction.values()})
+        for number, drawing in zip(numbers, live_drawings(house, numbers)):
+            compare_drawing(self, drawing, [(name, prepared[name]) for name, (shown, _) in reaction.items()
+                                            if shown == number])
 
     def test_a_lap_of_the_crawl_moves_the_baby_into_the_room_at_the_turns_the_page_gives_it(self):
         # MoveFrameRectBall moves the model origin by the glue ball of a lap's last frame less that of the next lap's

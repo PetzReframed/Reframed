@@ -23,7 +23,7 @@ from tools.babyz.nursery_browser import (BLOCKS, SEEDS, HouseRoom, RoomParts, he
 from tools.babyz.page_modules import ROOM_MODULES
 from tools.babyz.pose_preview import entry_center_overlay, entry_pose_view
 from tools.babyz.record_player import needleless_player, records_view
-from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, room_module
+from tools.babyz.room_preview import MIRRORS, ROOMS, first_fill_points, room_layers, room_module
 
 # The first-fill toys these rooms let the hand carry, each one module whichever room places it, carried as the
 # Nursery's ball (babyz/toys.md#the-hand-and-a-toy), with the words the instructions call them by.
@@ -273,6 +273,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         walls, blockers = (";".join(",".join(map(str, rect)) for rect in rows)
                            for rows in (WALLS[room], [layer["rect"] for layer in layers if layer["name"] in placed]))
         ground += f' data-wall="{walls}" data-wall-blockers="{blockers}"'
+    # The Clothes Closet names its mirror's draw rectangle, which a baby in new clothes goes to look at
+    # (babyz/clothing.md#the-reaction-on-the-pages).
+    ground += "".join(f' data-mirror="{",".join(map(str, layer["rect"]))}"' for layer in layers
+                      if layer["name"] in MIRRORS)
     scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,

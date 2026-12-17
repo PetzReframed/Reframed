@@ -589,6 +589,8 @@ class RoomToyTests(unittest.TestCase):
         # A pose view that holds the changing table's frames.
         html, drawn = self.page("Clothes Closet", pose='<section id="pose"><g id="table-drop-0"></g></section>')
         tags = Tags(html).tags
+        # The scene names the mirror's rectangle for a baby in new clothes.
+        self.assertIn(' data-mirror="230,2,234,6"', html)
         # The genie leaves the room's image and draws above it, below the toys and the baby, shut.
         self.assertNotIn("CHANGEROOM_DIAPER_GENIE", drawn)
         self.assertIn("CHANGEROOM_MEDCAB", drawn)

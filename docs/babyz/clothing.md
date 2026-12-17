@@ -77,18 +77,18 @@ For a take-off `XBallz::HitTestForClothes` (VA `0x48a15d`) picks a garment's bal
 
 ## What the baby does
 
-`BabySprite::HandleEvents` (VA `0x53012b`) passes events 15 and 16 to `BabySprite::EventClothed` (VA `0x532320`, slot `+0x8b4`, VA `0x530691–0x5306c2`). Only event 15, a garment put on, counts. It adds goal 25, `BabyGoalReactToClothing`, at priority 99 with the chance, in percent, that `DramaManager::GetUrgencyOfOccuring` (VA `0x453851`) gives for drama variable 6 (VA `0x532350–0x532380`, `0x5323ea–0x53243a`). The goal's filter answers nothing (`BabyGoalReactToClothing::Filter`, VA `0x54c02f`), so no search starts it. Its `Execute` (VA `0x54c03e–0x54c087`) starts plan 30 and ends when the plan ends.
+`BabySprite::HandleEvents` (VA `0x53012b`) passes events 15 and 16 to `BabySprite::EventClothed` (VA `0x532320`, slot `+0x8b4`, VA `0x530691–0x5306c2`). Only event 15, a garment put on, counts. It adds goal 25, `BabyGoalReactToClothing`, at priority 99 with the chance, in percent, that `DramaManager::GetUrgencyOfOccuring` (VA `0x453851`) gives for drama variable 6 (VA `0x532350–0x532380`, `0x5323ea–0x53243a`). That variable has a period of 30 seconds of 14 updates and a draw of `rand2(1, 2)` (VA `0x453acb–0x453afd`), so a baby that has not reacted in the last 30 seconds reacts for certain, and one that has reacted once reacts at 50 percent half of the time and otherwise not at all. The goal's filter answers nothing (`BabyGoalReactToClothing::Filter`, VA `0x54c02f`), so no search starts it. Its `Execute` (VA `0x54c03e–0x54c087`) starts plan 30 and ends when the plan ends.
 
 `BabyPlanReactToClothing::Execute` (VA `0x573d0a`) marks drama variable 6 as just occurred when it starts (`DramaManager::SetJustOccured`, VA `0x453870`, VA `0x573d54–0x573d76`). It looks in the area for a sprite of toy type 26 (VA `0x573e9b–0x573ebd`) and takes one at random. The Clothes Closet's mirror has that type (`Mirror::Init`, Clothes Closet RVA `0x1256–0x125c`). Each update the plan keeps the baby from talking on its own and lets it look around (VA `0x5740b3–0x5740fa`), then runs its step through the jump table at VA `0x5749b1`, whose index at VA `0x5749d5` gives steps 0, 1, 2, 4, 8, 12, 14 and 16 their own cases:
 
 | Step | What the baby does |
 | --- | --- |
-| 0 | Adds emotion 4 at priority 75, asks for vocalization 11, 5 or 18 at random (`PickFrom3`, VA `0x4f8f9a`) and plays action 479 (VA `0x574101–0x57423d`). |
+| 0 | Adds [emotion 4](live-drawing.md#the-emotions) at priority 75 and a strength of `rand2(20, 100)`, asks for vocalization 11, 5 or 18 at random (`PickFrom3`, VA `0x4f8f9a`) and plays action 479 (VA `0x574101–0x57423d`). Vocalization 11 is a laugh, action 26 three times in four and otherwise 24 (`GetALaugh`, VA `0x435884`), 5 is action 23 and 18 is action 111. |
 | 1 | While the action plays, a baby that is not crying asks for the vocalization again at a 3 percent chance each update. |
-| 2 | Without a mirror, farther than 900 from it or on a 50 percent draw, it goes to step 16. Otherwise it drops the emotion and goes on (VA `0x57429a–0x574357`). |
-| 4 | Heads for a point 400 to the left of the mirror, but no farther left than 200 from the left of the shell's rectangle. |
-| 8 | Heads on to the mirror. |
-| 12 | Adds emotion 4 again, asks for the vocalization and plays action 480. |
+| 2 | Looks ahead. Without a mirror, farther than 900 from it or on a 50 percent draw, it goes to step 16. Otherwise it drops the emotion and goes on (VA `0x57429a–0x574357`). |
+| 4 | Puts its location sprite, field `0x53dc`, on the floor's horizon 400 to the left of the mirror, but no farther left than 200 from the left of the shell's rectangle, and walks there with `LocomoteToSprite1`. On the way it watches the mirror, field `0x4690` (VA `0x57435c–0x574530`, `DoLocomoteHeadTracking`, VA `0x564656–0x5646dd`). |
+| 8 | Walks on to the horizon under the mirror, until it is within 200 of it and turned toward it within 32 (VA `0x57453b–0x57461e`). |
+| 12 | Adds emotion 4 again, asks for the vocalization and plays action 480. Its interactor is the location sprite, which step 12 puts at the mirror's x, at the height of the baby's own head: 30 below the top of its rectangle in script state 2 and 5 below it in any other (VA `0x57476d–0x574865`). |
 | 14 | Goes back to step 12 while the steps from 12 on have lasted less than 5 of the plan's time units, and after that on a 75 percent draw (VA `0x574870–0x5748bd`). |
 | 16 | Counts as rewarded (`HandleRewarded`, slot `+0x8dc`) and succeeds. |
 
@@ -98,6 +98,15 @@ The baby script `SCP/BABY` holds the two actions in the wildcard state 0:
 
 - **Action 479** has six scripts. Each looks with its eyes toward the point (400, 10000) and sets fudger 4 between −25 and −18 and fudger 5 to −5 before each play. The first four scripts play an action, 285, 525, 525 or 1, with fudger 3 between −15 and −10 and again with it between 10 and 15, once or twice each, and repeat that once or twice. The other two play action 1 with fudger 3 to one side and then repeat 417 or 413 to the other side and back. Then the baby looks at the user and plays action 2 in the first three scripts and action 1 in the others.
 - **Action 480** has three scripts. Each sends cue 4 and plays action 1, then once or twice sends cue 4 before each of two plays of action 1, 417 or 413, and looks at the user and plays action 1.
+
+## The reaction on the pages
+
+The Clothes Closet of the house page plays the reaction. A pose view holds it when it also holds the walk, the cry and the changing table's frames ([`entry_animation.py`](../../tools/babyz/entry_animation.py), `CLOTHES_GROUPS`): metascripts 479 and 480, action 525 in state 52 and actions 417 and 413 in states 39 and 38, with the transitions that lead from states 3 and 2 to them and back, actions 524, 526, 416, 419, 412 and 415. Those are 105 frames that the page did not hold before.
+
+- **The start.** A garment that goes on the baby adds goal 25 in [entry playback](../../web/babyz/entry-playback.mjs), as `EventClothed` does, with drama variable 6 kept with the baby's state. On the floor the goal takes the place of what the baby does at the next update. On the changing table, whose goal has priority 100, it waits until the hand has lifted the baby off and set it down. A baby asleep or off the floor without that goal reacts by the same rules of `AddGoal`.
+- **The plan.** `PLANS[30]` plays each step of the table above. The sounds go through the baby's voice, emotion 4 shows on its face, and metascript 479 aims its eyes down at its clothes and tilts its head to one side and the other.
+- **The mirror.** The room's scene names the mirror's rectangle as `data-mirror`. The baby walks there at 50 percent, first to the point left of the mirror, with its eyes on it, and then up to it, and looks at itself while metascript 480 plays.
+- **What is left out.** Step 16's reward, as for the other plans. The mirror's glass shows the empty room, where the original shows what stands 215 pixels to its left, the baby with it ([prepared rooms](rooms.md#prepared-rooms)). `LocomoteToSprite1` goes to a point in the place of the location sprite, which the page does not keep.
 
 ## The diaper
 
@@ -239,7 +248,7 @@ The pages show the baby in its clothes and dress it in the flat garments, kinds 
 The pages leave out:
 
 - The added garments, kinds 8 to 20: hats, glasses, wings, tails and the like. A closet shows them, and its slot gives nothing.
-- What the baby does when it is dressed ([what the baby does](#what-the-baby-does)), the new head shot and the banner's texts.
+- The new head shot and the banner's texts. The baby's reaction plays in the Clothes Closet of the house page alone ([the reaction on the pages](#the-reaction-on-the-pages)).
 - The bubble suit and the tub ([the bath and the bubble suit](#the-bath-and-the-bubble-suit)), and the chicken pox that the original applies again after a take-off.
 - The garments of the baby's downloaded `.baby` file, which keeps the records it was prepared with. The names of the last diaper and the last socks of a save are not read: a garment taken off such a baby brings the White Diaper back and no socks.
 
@@ -253,6 +262,7 @@ The Nursery page takes a diaper status for the baby's movement sounds ([pickup a
 - Routines cited only by their start address were read in the decompiled reading aid. The comparison checks their addresses but does not decode them.
 - `python -m tests.babyz.check_browser_authored_nursery --diaper-changing-only` plays diaper changing in Chromium through the production handler, on an authored Clothes Closet with every draw fixed: the take-off that puts the dirty diaper in the hand and the copy in the room's storage, the genie that opens under the carried diaper, the gentle release that throws the diaper away with its storage entry, a press, Enter and Space on the genie with its two recordings, the cry with vocal action 113 and its recording once the baby wants off the table, and the open genie that a reload shows. The full run includes it.
 - [`clothing.test.mjs`](../../tests/babyz/clothing.test.mjs) checks the form of a dressed baby, every pair of kinds a baby can and cannot wear together, what a take-off brings back, a kept state, and the live drawing of a baby whose clothes change. [`test_clothing.py`](../../tests/babyz/test_clothing.py) converts authored clothing modules, refuses descriptions the pages cannot show, reads the garments of an authored save, and compares the live drawing of a dressed baby with its prepared frames pixel for pixel. [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs) puts garments on by a drop and takes them off by a press, and [`babyz-storage.test.mjs`](../../tests/babyz/babyz-storage.test.mjs) keeps the clothes for the next load.
+- The reaction: [`goal-manager.test.mjs`](../../tests/babyz/goal-manager.test.mjs) runs plan 30 step by step with fixed draws, with and without a mirror, and with a way that the baby cannot take. [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) puts a garment on a baby on a page model and follows it through metascript 479, the walk to the mirror and metascript 480, with its looks and its sound, and checks the chance of a second reaction within 30 seconds. With `BABYZ_GAME_DIR` set, `test_installed_clothing.py` compares the metascripts, states, frames and transitions that the page holds, and [`test_installed_crawl.py`](../../tests/babyz/test_installed_crawl.py) compares each of the 105 frames that the house page draws live with its prepared frame.
 - No garment was put on or taken off in the running original game.
 
 ## Not established
@@ -264,7 +274,8 @@ The Nursery page takes a diaper status for the baby's movement sounds ([pickup a
 - Whether the offer test takes a diaper that the hand holds below the baby's face. Its toy type and its answer to slot `+0x350` were not read. The page offers it as it offers the Rubber Ducky, with goal 26 ([the offer test](toys.md#the-offer-test)).
 - How the cry on the changing table looks and sounds in the running game. It was not compared with the original.
 - What species 1, 2 and 3 of the three readings are, and what the value of the ball data that picks the reading holds for each kind of character.
-- The meaning of drama variable 6's values, of emotion 4, the sprite it is about and the vocalizations, and what cue 4, actions 285, 525, 417, 413, 1 and 2 and sounds 2445 to 2451 show or play.
+- The sprite that the reaction's emotion 4 is about, and what sounds 2445 to 2451 play.
+- How the reaction looks and sounds in the running game. It was not compared with the original.
 - What the `CLOTHES` script of `BabyzRez.dll` holds.
 - Who uses the three bubble hats, and whether ID 15041 belonged to the Bunny Headband that `baby.dat` maps.
 - Who answers event 16, a garment taken off, what baby field `0x46f0` and field `0x93cf0` of the appearance record mean, and what the list after the garment records holds.

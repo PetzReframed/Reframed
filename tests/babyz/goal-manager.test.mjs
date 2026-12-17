@@ -654,6 +654,105 @@ test("the swat fails for a toy near the horizon or above the baby, and a failed 
   assert.deepEqual(above.words, []);
 });
 
+// The page of the reaction to clothes (babyz/clothing.md#the-reaction-on-the-pages): a room with the closet's mirror
+// `distance` pixels from the baby, or without one, and a walk the page can or cannot start.
+function clothesPage({mirror = [700, 200], distance = 500, walks = true, crying = false, words = []} = {}) {
+  const view = page({words});
+  const record = name => (...args) => { view.calls.push([name, ...args]); };
+  return Object.assign(view, {
+    mirror: () => mirror, mirrorDistance: () => distance, crying: () => crying,
+    markClothed: record("markClothed"), clothesSound: record("clothesSound"), lookForward: record("lookForward"),
+    admire: record("admire"), unfeel: record("unfeel"),
+    feel(emotion, strength) {
+      view.calls.push(["feel", emotion, strength]);
+      return `feeling ${strength}`;
+    },
+    goToMirror(near) {
+      view.calls.push(["goToMirror", near]);
+      return walks;
+    },
+  });
+}
+
+test("a dressed baby delights in its clothes, goes to the mirror at 50 percent and admires itself there", () => {
+  // Word 0 takes the one mirror and word 40, a 10, strength 30.
+  const view = clothesPage({words: [0, 40]});
+  const goals = createGoalManager(view);
+  goals.addGoal({id: 25, priority: 99});
+  goals.update();
+  assert.deepEqual(view.calls, [["started", "reactToClothing"], ["markClothed"], ["feel", 4, 30], ["clothesSound"],
+                                ["playScript", 479]]);
+  assert.deepEqual(goals.free, {look: 1, talk: false});
+  assert.deepEqual([goals.active().ends, goals.active().plan.id, goals.active().plan.step], [true, 30, 1]);
+  // While the metascript plays, word 12, a 3, asks for no other sound and word 8, a 2, for one.
+  view.calls.length = 0;
+  view.words.push(12, 8);
+  goals.update();
+  assert.deepEqual(view.calls, []);
+  goals.update();
+  assert.deepEqual(view.calls, [["clothesSound"]]);
+  // At its end word 200, a 50, lets the baby go: the delight ends, and it goes left of the mirror and then under it.
+  view.calls.length = 0;
+  view.words.push(200);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["lookForward"], ["unfeel", "feeling 30"], ["goToMirror", false]]);
+  assert.equal(goals.active().plan.step, 5);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.slice(3), [["goToMirror", true]]);
+  // In front of the mirror the delight comes back, at strength 20 for word 0.
+  view.calls.length = 0;
+  view.words.push(0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["feel", 4, 20], ["clothesSound"], ["admire"]]);
+  assert.equal(goals.active().plan.step, 13);
+  // It admires itself again without a percent draw within 5 seconds of 14 updates, and after them at a draw below 75
+  // (word 296, a 74). Word 300, a 75, ends the plan, which takes the delight away, and the goal with it.
+  view.tick(69);
+  view.words.push(0);
+  goals.setPlanStepStatus(3);
+  view.tick(1);
+  view.words.push(296, 0);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls.filter(([name]) => name === "admire").length, 3);
+  assert.deepEqual(view.words, []);
+  view.calls.length = 0;
+  view.words.push(300);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(view.calls, [["unfeel", "feeling 20"], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+  assert.deepEqual(view.words, []);
+});
+
+test("the delight ends where it is without a mirror near enough or at 50 percent, and a blocked way fails it", () => {
+  // Without a mirror nothing draws for it, and neither that nor one 901 pixels away leaves a percent draw. Word 196 is
+  // a 49.
+  const cases = [[{mirror: null, words: [40]}, []], [{distance: 901, words: [0, 40]}, []],
+                 [{distance: 900, words: [0, 40]}, [196]]];
+  for (const [options, draws] of cases) {
+    const view = clothesPage(options);
+    const goals = createGoalManager(view);
+    goals.addGoal({id: 25, priority: 99});
+    goals.update();
+    view.calls.length = 0;
+    view.words.push(...draws);
+    goals.setPlanStepStatus(3);
+    assert.deepEqual(view.calls, [["lookForward"], ["unfeel", "feeling 30"], ["generate"]]);
+    assert.deepEqual(view.words, []);
+  }
+  // A crying baby asks for no sound while the metascript plays, and draws none.
+  const blocked = clothesPage({walks: false, crying: true, words: [0, 40]});
+  const goals = createGoalManager(blocked);
+  goals.addGoal({id: 25, priority: 99});
+  goals.update();
+  goals.update();
+  blocked.calls.length = 0;
+  blocked.words.push(200);
+  goals.setPlanStepStatus(3);
+  assert.deepEqual(blocked.calls, [["lookForward"], ["unfeel", "feeling 30"], ["goToMirror", false],
+                                   ["unfeel", "feeling 30"], ["generate"]]);
+  assert.equal(goals.active().id, -1);
+});
+
 test("after a tickle a goal whose byte 0x15c is set is deleted, and any other starts its plan step again", () => {
   // CleanUpAfterTickling (VA 0x5ced53, babyz/autonomous-play.md#tickling). Babble sets the byte: the goal is deleted
   // and the next one drawn, whose plan starts in the same call. Word 28 is each Babble's phoneme.
