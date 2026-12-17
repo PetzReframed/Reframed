@@ -3923,6 +3923,24 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     slosh.started = baby.ticks;
     slosh.state = rand2(low, high, random);
   }
+  // The tub's own update (tubAlways, tubUpdate), which the page runs where the scene names the tub's draw rectangle:
+  // the frames of the drip's group, where the page holds them, the updates the tub has counted since the baby went in
+  // (field 0x45a4), and the drip, with the update in which its own update takes its first frame and its draw point,
+  // or null.
+  const tubRect = scene.dataset?.bathtubRect?.split(",").map(Number);
+  const dripFrames = tubRect ? Number(scene.dataset.bathtubDrip ?? 0) : 0;
+  const tub = {updates: 0, drip: null};
+  // The tub drips, byte 0x45a8, until the drip's update after its last frame deletes it and clears the byte
+  // (Sprite_Big_Drip::RunUpdate, BathTub RVA 0x1509-0x1539).
+  const dripping = () => tub.drip !== null && baby.ticks - tub.drip.started <= dripFrames;
+  function startDrip(started) {
+    // on_start_dripping sets the byte and makes a Sprite_Big_Drip, whose initialize draws its place: rand2(left,
+    // right) of the tub's draw rectangle across, and 55 pixels below the rectangle's top, less the square of the
+    // distance from the rectangle's middle over 500 (BathTub RVA 0x1e30, 0x13ae-0x141b). It plays no sound.
+    if (!dripFrames) return;
+    const [left, top, right] = tubRect, x = rand2(left, right, random);
+    tub.drip = {started, at: [x, top + 55 - Math.trunc((x - Math.trunc((left + right) / 2)) ** 2 / 500)]};
+  }
   const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map(ledge => {
     const [left, top, right, bottom, x, y, sitTurn] = ledge.split(",").map(Number);
     return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal};
@@ -4334,6 +4352,40 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     suit?.goAway(burst);
     suit = null;
   }
+  // Sprite_BathTub_X1::RunAlways and RunUpdate (BathTub RVA 0x1f40, 0x1cb0), which the page runs while the tub holds
+  // the baby. Oberon::Run runs every sprite's RunAlways before any RunUpdate (VA 0x5f3287), so RunAlways draws before
+  // the baby's update, and the tub's RunUpdate runs the baby's update first (AlpoSprite::RunUpdate, called at
+  // RVA 0x1cfe, runs Host::RunUpdate) and then draws its own.
+  function tubAlways() {
+    // RunAlways starts the dripping at percentChance(2) while the tub holds a sprite and does not drip, the hand does
+    // not hold it and it does not fall (RVA 0x1f4a-0x1f96).
+    if (dripFrames && inTub() && !dripping() && percentChance(2)) startDrip(baby.ticks);
+  }
+  function tubUpdate() {
+    // RunUpdate first moves the toys that float in the tub, which the pages do not have and without which it draws
+    // nothing (slot +0x408, RVA 0x2ce0). It makes a bubble (CreateBubble, slot +0x410) at percentChance(3) while the
+    // slosh's count is -1 or 0, 50 while it is 1 to 9 and 20 from 10 on (RVA 0x1d92-0x1dc8). The count is the one
+    // that Draw keeps: the updates since the slosh started, until Draw shows the group's first frame again and sets it
+    // to -1 (drawTubFront). The bubble module makes the bubble in the room's bubble layer (web/babyz/bubbles.mjs
+    // tubBubble). In the fifth update with a sprite inside, counted from MoveAlpoInside, the tub splashes at
+    // percentChance(50), which starts a slosh of state rand2(0, 1) when none plays, and otherwise plays a sound of
+    // moving water (RVA 0x1dce-0x1e19), as it does at cues 6 and 7 (bathCues).
+    if (!tubRect || !inTub()) return;
+    const since = slosh.started === null ? -1 : baby.ticks - slosh.started;
+    const count = since > sloshFrames[slosh.state] ? -1 : since;
+    if (percentChance(count <= 0 ? 3 : count < 10 ? 50 : 20)) {
+      const layer = scene.querySelector?.(".toy-bubbles [data-bubble-layer]");
+      if (layer) {
+        onFeeding?.("bubble-tub", {clock, scene, layer, rect: tubRect, draw: range => (random() >> 2) % range,
+                                   hidden: () => Boolean(scene.closest?.("[hidden]"))});
+      }
+    }
+    if (++tub.updates !== 5) return;
+    if (percentChance(50)) {
+      onFeeding?.("bathtub-sound", {sound: "splash", index: (random() >> 2) % 2});
+      startSlosh(0, 1);
+    } else onFeeding?.("bathtub-sound", {sound: "water", index: (random() >> 2) % 5});
+  }
   function seatInTub(frameId) {
     // BabyStateHeld enters state 12 for a tub that GetChairNearby finds as for a high chair (0x53a976-0x53aacf). The
     // state's entry resets the queue without a transition, puts the baby in the tub (MoveAlpoInside, BathTub RVA
@@ -4349,7 +4401,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
             layer: null, count: 1,
             glide: descentPositions(translation(), [tubSeat[0] - release[0], tubSeat[1] - release[1]], 18)};
     // MoveAlpoInside starts a slosh of state rand2(1, 2) for a sprite that GetIsAlpo answers for, as the baby
-    // (BathTub RVA 0x22dd-0x22e6, 0x2343-0x2363).
+    // (BathTub RVA 0x22dd-0x22e6, 0x2343-0x2363). Before it, it clears the tub's count of updates and starts the
+    // dripping unless the tub drips (RVA 0x2328-0x233e). The drip, made during this update, shows its first frame from
+    // now on, and its own update takes it in the next update.
+    tub.updates = 0;
+    if (!dripping()) startDrip(baby.ticks + 1);
     startSlosh(1, 2);
     aimTurn(rand2(-50, 50, random));
     look("user");
@@ -6336,6 +6392,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // state showed its frame.
     seat.ticks++;
     baby.ticks++;
+    // The tub that holds the baby runs its RunAlways before the baby's update and its own part of RunUpdate after it.
+    tubAlways();
     express();
     advanceLayer();
     if (baby.face) stepFace(baby.face);
@@ -6392,6 +6450,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voiceRecognition();
     chew();
     vocalization();
+    tubUpdate();
     // A burst that has just started joins the front of the sprites, which have run by then (Host::AddAlpo).
     fallTears(behind.filter(tear => tear.start !== baby.ticks));
     drawParts();
@@ -6444,7 +6503,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub and a layer above it the front,
   // #bathtub-front (tools/babyz/bathtub.py), which the page draws again over the baby while the tub holds it: from the
   // release that puts the baby in (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
-  let tubFront = null, sloshShown = "0-0";
+  let tubFront = null, sloshShown = "0-0", dripShown = null;
   function drawTubFront() {
     // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
     // read (web/babyz/intercom.mjs bathed).
@@ -6459,6 +6518,28 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       doc.getElementById("bathtub-slosh-" + sloshShown).setAttribute("display", "none");
       doc.getElementById("bathtub-slosh-" + frame).removeAttribute("display");
       sloshShown = frame;
+    }
+    // The drip (startDrip) shows the frame that its filmstrip took last, at its draw point: its group's first frame
+    // from its start, the next one in each of its updates and the last one again in the update whose update deletes
+    // it, as Filmstrip::Update keeps the frame once the group has run out (VA 0x4ab497, Sprite_Big_Drip::RunUpdate,
+    // BathTub RVA 0x1500-0x154c). The drip is drawn after the slosh, in #bathtub-front (tools/babyz/bathtub.py).
+    // The page runs the drip in the baby's updates in the tub, so a drip that still falls as the hand lifts the baby
+    // out ends at the lift, where the original's falls on.
+    if (!inTub()) tub.drip = null;
+    const drip = doc.getElementById("bathtub-drip");
+    if (drip) {
+      const since = tub.drip ? baby.ticks - tub.drip.started : dripFrames + 1;
+      const dripFrame = since > dripFrames ? null : Math.min(Math.max(since, 0), dripFrames - 1);
+      if (dripFrame !== dripShown) {
+        doc.getElementById("bathtub-drip-" + dripShown)?.setAttribute("display", "none");
+        doc.getElementById("bathtub-drip-" + dripFrame)?.removeAttribute("display");
+        dripShown = dripFrame;
+      }
+      if (dripFrame === null) drip.setAttribute("display", "none");
+      else {
+        drip.setAttribute("transform", `translate(${tub.drip.at.join(" ")})`);
+        drip.removeAttribute("display");
+      }
     }
     const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
     if (shown && !tubFront) {

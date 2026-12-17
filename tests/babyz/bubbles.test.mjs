@@ -4,12 +4,14 @@
 // once it went back in a closet. A bubble wanders by its own speed and angle and by the wind all bubbles share, pops
 // when its updates are spent or under the hand's point, and goes after its Pop group. No more than 40 exist. The bubble
 // suit (babyz/clothing.md#the-bath-and-the-bubble-suit) makes a bubble about its draw point at a chance of 5 in 100 in
-// each update, and goes away with a burst of 4 to 8 bubbles or without one.
+// each update, and goes away with a burst of 4 to 8 bubbles or without one. The tub's update
+// (babyz/clothing.md#the-bath-on-the-pages) asks for a bubble above the tub, which draws its adjectives, its place and
+// its speed after its own draws.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  BUBBLE_LIMIT, bindBubbleMachines, blowBubbles, bubbleClass, bubbleWind, roomBubbles, smoothPolarOffset, wander,
-  wearBubbleSuit, wrapAngle,
+  BUBBLE_LIMIT, bindBubbleMachines, blowBubbles, bubbleClass, bubbleWind, roomBubbles, smoothPolarOffset, tubBubble,
+  wander, wearBubbleSuit, wrapAngle,
 } from "../../web/babyz/bubbles.mjs";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
 
@@ -463,6 +465,51 @@ test("each bubble suit is worn once, whichever module is bound first", () => {
   listeners["babyz-bubble-suit-bind"]({detail: body});
   listeners["babyz-bubble-suit-bind"]({detail: body});
   assert.equal(timers.length, 1);
+});
+
+// The body that the tub's update gives for one bubble, with the tub's draw rectangle, (381, 545) to (619, 655), on the
+// clock, the draws, the hand's point and the bubble views of a machine's fixture whose machine went back in a closet
+// before its first update. blow() asks for a bubble.
+function tub({pick} = {}) {
+  const fixture = machine({pick});
+  fixture.state.away = true;
+  fixture.advance();
+  const {clock, scene, draw, cursor, hidden, bubbles} = fixture.body;
+  const body = {clock, scene, draw, cursor, hidden, bubbles, rect: [381, 545, 619, 655]};
+  return {...fixture, body, blow: () => tubBubble({...body})};
+}
+
+test("a bubble of the tub draws its adjectives, its place above the tub and its speed after its own draws", () => {
+  still();
+  // The bubble draws its life and its class, and InitBubble its eight adjectives. The tub then puts it at
+  // rand2(391, 609) = 400 across for a draw of 9 and rand2(10, 40) = 25 above its draw point (500, 600) for a draw of
+  // 15, and draws its speed, rand2(-20, 20) and rand2(10, 30).
+  const {views, asked, blow, drain} = tub({pick: range => range === 219 ? 9 : range === 31 ? 15 : 0});
+  blow();
+  assert.deepEqual(asked, [300, 10, 11, 11, 5, 11, 11, 11, 11, 11, 219, 31, 41, 21]);
+  assert.deepEqual([views.length, views[0].size, views[0].at, views[0].shown], [1, 0, [400, 575], ["Used0 0"]]);
+  drain();
+});
+
+test("the tub makes no bubble and draws nothing for one while 40 exist", () => {
+  still();
+  // A draw of 299 from 300 gives 399 updates, longer than these.
+  const {views, asked, blow, drain} = tub({pick: range => range === 300 ? 299 : 0});
+  for (let bubble = 0; bubble < BUBBLE_LIMIT; bubble++) blow();
+  const before = asked.length;
+  blow();
+  assert.deepEqual([asked.length - before, views.length], [0, BUBBLE_LIMIT]);
+  drain();
+});
+
+test("each bubble that the tub asks for is made once, whichever module is bound first", () => {
+  const listeners = {};
+  bindBubbleMachines({addEventListener(type, fn) { listeners[type] = fn; }, dispatchEvent() {}});
+  const {body, views, drain} = tub();
+  listeners["babyz-bubble-tub"]({detail: body});
+  listeners["babyz-bubble-tub"]({detail: body});
+  assert.equal(views.length, 1);
+  drain();
 });
 
 // The movable toy module's machine: a toy 66 pixels square with one frame for the hand's groups and two of UsedA, in a

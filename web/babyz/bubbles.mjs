@@ -3,8 +3,9 @@
 // machine as it binds every carried toy and gives this module a body: the machine's frames and place and the room's
 // bubble layer (web/babyz/intercom.mjs). The page writes both modules into itself as they are, so neither imports
 // anything. The bubble suit, Sprite_BubbleSuit of Babyz.exe, blows bubbles too, on a body that entry playback gives
-// (wearBubbleSuit, babyz/clothing.md#the-bath-and-the-bubble-suit). Addresses below 0x10000000 are Babyz.exe's VAs, and
-// the others the module's.
+// (wearBubbleSuit, babyz/clothing.md#the-bath-and-the-bubble-suit), and so does the Clothes Closet's tub, whose update
+// entry playback runs (tubBubble, babyz/clothing.md#the-bath-on-the-pages). Addresses below 0x10000000 are Babyz.exe's
+// VAs, and the others the module's.
 
 // Sprite_Bubble::AnyLeft allows a new bubble while fewer than 40 exist (VA 0x65ab55). It allows 10 when the shell's
 // field 0x68c is below 150, which is not traced, so the page allows 40.
@@ -18,6 +19,9 @@ const SIZE_CLASSES = [0, 0, 1, 1, 2, 2, 2, 3, 3, 3];
 const TOP_SPEED = 5, TOP_WIND = 3;
 // The machine makes a bubble 10 pixels left of its draw point and 18 above it (0x10001592-0x10001597).
 const NOZZLE = [-10, -18];
+// The ranges of the draws that InitBubble makes for adjectives 8, 9, 10, 19, 23, 25, 26 and 27 after the bubble's size
+// class (VA 0x65a0ba-0x65a226).
+const ADJECTIVE_DRAWS = [11, 11, 5, 11, 11, 11, 11, 11];
 // The bubbles that exist, in every room, which the limit counts (s_BublCount, VA 0x7c8780), and the wind that all of
 // them share, which the first bubble of each update changes (s_WindSpeed and s_WindAngle, VA 0x7c8770, 0x7c8778).
 // What the wind starts at is not established: the page starts it still.
@@ -243,9 +247,7 @@ export function wearBubbleSuit(body) {
   // (0x65b456-0x65b4a0). The speed it then draws is the bubble's own, which nothing reads for a sprite that is not
   // physical (0x65b4a3-0x65b4d7).
   function blow() {
-    if (count >= BUBBLE_LIMIT) return;
-    if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
-    fields.get(body.scene).add(body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
+    addBubble(body, body.point(), () => [rand2(-20, 20), rand2(-20, 20)]);
   }
   function tick() {
     if (!worn) return;
@@ -261,14 +263,41 @@ export function wearBubbleSuit(body) {
   clock.setTimeout(tick, 30);
 }
 
+// A bubble in the body's room, while fewer than the limit exist (Sprite_Bubble::AnyLeft, VA 0x65ab55), at `at` moved by
+// the offset that `offset` draws after the bubble's own draws.
+function addBubble(body, at, offset) {
+  if (count >= BUBBLE_LIMIT) return;
+  if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
+  fields.get(body.scene).add(at, offset);
+}
+
+// Sprite_BathTub_X1::CreateBubble (BathTub RVA 0x2b70), which the tub's update asks for with `body.rect`, the tub's
+// draw rectangle (web/babyz/entry-playback.mjs tubUpdate). It makes a bubble while AnyLeft allows one (RVA 0x2b8c).
+// After the bubble's life and size class InitBubble draws eight of its adjectives, which nothing on the pages reads.
+// The tub then puts the bubble's draw point at rand2(left + 10, right - 10) across and rand2(10, 40) above its own
+// draw point, the middle of the rectangle halved toward zero (XSprite::GetDrawPoint, VA 0x42c6e0), and draws the
+// bubble's speed, rand2(-20, 20) across and rand2(10, 30) upward, which nothing reads for a bubble (RVA 0x2c14-0x2c84).
+// The tub's bubble then lives, wanders and pops as the machine's do.
+export function tubBubble(body) {
+  const {draw, rect: [left, top, right, bottom]} = body;
+  const rand2 = (low, high) => low + draw(high - low + 1);
+  addBubble(body, [0, Math.trunc((top + bottom) / 2)], () => {
+    for (const range of ADJECTIVE_DRAWS) draw(range);
+    const offset = [rand2(left + 10, right - 10), -rand2(10, 40)];
+    rand2(-20, 20);
+    rand2(10, 30);
+    return offset;
+  });
+}
+
 // The bubbles of a room, for the checks.
 export function roomBubbles(scene) {
   return fields.get(scene)?.bubbles ?? [];
 }
 
 // Each machine asks for its update when the movable toy module binds it, and this module asks once for the machines
-// bound before it. A bubble suit asks as entry playback puts it on, long after the page's modules ran. On the house
-// page each room's copy of this module answers, and the first one blows.
+// bound before it. A bubble suit asks as entry playback puts it on, long after the page's modules ran, and the tub asks
+// for each bubble its update makes. On the house page each room's copy of this module answers, and the first one blows.
 export function bindBubbleMachines(doc) {
   doc.addEventListener("babyz-bubble-machine-bind", event => {
     const body = event.detail;
@@ -281,6 +310,12 @@ export function bindBubbleMachines(doc) {
     if (body.blowing) return;
     body.blowing = true;
     wearBubbleSuit(body);
+  });
+  doc.addEventListener("babyz-bubble-tub", event => {
+    const body = event.detail;
+    if (body.blowing) return;
+    body.blowing = true;
+    tubBubble(body);
   });
   doc.dispatchEvent(new Event("babyz-bubble-machine-ready"));
 }

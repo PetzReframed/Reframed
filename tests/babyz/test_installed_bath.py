@@ -2,11 +2,11 @@
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_bath`. The cases compare the bytes at the
 addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
-Clothes Closet's module, the baby scripts and the bubble suit's filmstrip.
+Clothes Closet's module, the baby scripts, the bubble suit's filmstrip and the tub's drip's.
 """
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import struct
 import unittest
 
@@ -16,7 +16,7 @@ from server.petz.assets import PeFile
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
-from tools.babyz.bathtub import SEAT_DROP, SLOSH, SOUNDS, bathtub_view
+from tools.babyz.bathtub import DRIP, DRIP_GROUP, SEAT_DROP, SLOSH, SOUNDS, bathtub_view
 from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, BATH_SCRUB_METASCRIPTS,
                                          CHAIR_GROUPS, CRIB_GROUPS, REACH_GROUPS, metascripts, table_groups,
                                          transition_action)
@@ -226,17 +226,18 @@ SUIT_EXPORTS = {
     "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z": 0x5f3a73, "?GetNewSessionID@@YAFF@Z": 0x64998c,
     "?AnyLeft@Sprite_Bubble@@SA_NXZ": 0x65ab55, "??0Sprite_Bubble@@QAE@XZ": 0x659d48,
     "?InitBubble@Sprite_Bubble@@UAEXF@Z": 0x659f2d, REMOVE_ITEM: 0x441ff1,
+    "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z": 0x40f360,
 }
 # The slots that the cited code calls, and the routine each holds: the suit's rectangle, draw point, deletion, drawing,
-# filmstrip, chance, bubble, Animate and GoAway, its update in its Host part, a bubble's InitBubble, draw point and
-# speed, and the baby's ball point, HandleBubbleSuit and HandleMiscEnvironment.
+# filmstrip, chance, bubble, Animate and GoAway, its update in its Host part, a bubble's InitBubble, adjectives, draw
+# point and speed, and the baby's ball point, HandleBubbleSuit and HandleMiscEnvironment.
 SUIT_SLOTS = {
     (SUIT_TABLE, 0x3c): 0x641ef6, (SUIT_TABLE, 0x40): 0x42c6e0, (SUIT_TABLE, 0x44): 0x641f9e,
     (SUIT_TABLE, 0x7c): 0x642af6, (SUIT_TABLE, 0x84): 0x65b683, (SUIT_TABLE, 0x2d4): 0x641db8,
     (SUIT_TABLE, 0x394): 0x4113d0, (SUIT_TABLE, 0x3c8): 0x65b3a3, (SUIT_TABLE, 0x3cc): 0x65b199,
     (SUIT_TABLE, 0x3d0): 0x65b4fb, (SUIT_HOST, 0x8): 0x65b133, (BUBBLE_TABLE, 0x3c8): 0x659f2d,
-    (BUBBLE_TABLE, 0x44): 0x641f9e, (BUBBLE_TABLE, 0x374): 0x643285, (BABY_TABLE, 0x16c): 0x4d5d97,
-    (BABY_TABLE, 0x5fc): 0x5cb7ed, (BABY_TABLE, 0x688): 0x5564a8,
+    (BUBBLE_TABLE, 0x23c): 0x40f360, (BUBBLE_TABLE, 0x44): 0x641f9e, (BUBBLE_TABLE, 0x374): 0x643285,
+    (BABY_TABLE, 0x16c): 0x4d5d97, (BABY_TABLE, 0x5fc): 0x5cb7ed, (BABY_TABLE, 0x688): 0x5564a8,
 }
 SUIT_CODE = (
     # The constructor clears bytes 0x3ddb and 0x3ddd to 0x3de0, among them 0x3ddf, which GetPhysical answers, and
@@ -283,6 +284,17 @@ SUIT_CODE = (
                "8d18ffffffff92c8030000ebcd8be55dc20800"),
     # Draw returns at once.
     (0x65b683, "558bec51894dfc8be55dc21000"),
+    # After the size class, field 0x450c, InitBubble draws eight of the bubble's adjectives, which the tub's bubbles
+    # make too, and sets each (SetAdjValue, slot +0x23c): 8 at (rand() >> 2) % 11 plus 5 times the class, 9 at % 11
+    # + 10, 10 at % 5 + 1, 19 at % 11 + 55, 23 at % 11 + 15, 25 and 26 at % 11 + 90 and 27 at % 11 + 15.
+    (0x65a0ba, "ff152c846c00c1f80289859cfaffff8b8584faffff8b880c4500006bc9058b859cfaffff99be0b000000f7fe03ca516a088b"
+               "9584faffff8b028b8d84faffffff903c020000ff152c846c00c1f80299b90b000000f7f983c20a526a098b9584faffff8b02"
+               "8b8d84faffffff903c020000ff152c846c00c1f80299b905000000f7f983c201526a0a8b9584faffff8b028b8d84faffffff"
+               "903c020000ff152c846c00c1f80299b90b000000f7f983c237526a138b9584faffff8b028b8d84faffffff903c020000ff15"
+               "2c846c00c1f80299b90b000000f7f983c20f526a178b9584faffff8b028b8d84faffffff903c020000ff152c846c00c1f802"
+               "99b90b000000f7f983c25a526a198b9584faffff8b028b8d84faffffff903c020000ff152c846c00c1f80299b90b000000f7"
+               "f983c25a526a1a8b9584faffff8b028b8d84faffffff903c020000ff152c846c00c1f80299b90b000000f7f983c20f526a1b"
+               "8b9584faffff8b028b8d84faffffff903c020000"),
     # HandleBubbleSuit gives the suit at field 0x54e4 the point of ball 70 (slot +0x16c) and the baby (slot +0x3cc).
     (0x5cb7ed, "558bec83ec20894de4c745ec000000008b45e48b88e454000033d23b4dec0f94c281e2ff00000085d27402eb4b6a468d45f0"
                "508b4de48b118b4de4ff926c0100008b088b5004894df88955fc8b45e88945e08b4de48b91e45400008955e08b45e4508b4d"
@@ -311,8 +323,10 @@ STAIN_FRAMES = [("SplatFloor", (113, 128, 143, 140)), ("SplatWall", (113, 114, 1
 # drawing and its sounds through the table (slots +0x400, +0x404, +0x84, +0x414, +0x418 and +0x41c), and
 # MoveAlpoInside through its Host part (slot +0x18). The slosh's other starts lie in its presses and SetUsed (slots
 # +0x250, +0x254 and +0x354) and in RemAlpoExtraCode (Host slot +0x30), and its own update, RunAlways and bubble in
-# Host slots +0x8 and +0x4 and slot +0x410.
+# Host slots +0x8 and +0x4 and slot +0x410. The drip's update and RunAlways lie in Host slots +0x8 and +0x4 of its
+# table, and a bubble of the tub takes the module's own table of Sprite_Bubble, whose slot +0x3c8 leads to InitBubble.
 TUB_TABLE, TUB_HOST = "??_7Sprite_BathTub_X1@@6BXSound@@@", "??_7Sprite_BathTub_X1@@6BHost@@@"
+DRIP_HOST, TUB_BUBBLE = "??_7Sprite_Big_Drip@@6BHost@@@", "??_SSprite_Bubble@@6BXSound@@@"
 TUB_SYMBOLS = {
     "?GetSitAlignAngle@Sprite_BathTub_X1@@UAEHXZ": 0x16f0,
     "?MoveAlpoInside@Sprite_BathTub_X1@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x22c0,
@@ -326,13 +340,16 @@ TUB_SYMBOLS = {
     "?SetUsed@Sprite_BathTub_X1@@UAEXPAVAlpoSprite@@@Z": 0x2160,
     "?RemAlpoExtraCode@Sprite_BathTub_X1@@UAEXAAVAlpoSprite@@@Z": 0x2650,
     "?initialize@Sprite_Big_Drip@@QAEXFPBVXLibraryList@@@Z": 0x1230,
-    TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c,
+    "?RunUpdate@Sprite_Big_Drip@@UAEXXZ": 0x1500, "?RunAlways@Sprite_Big_Drip@@UAEXXZ": 0x1560,
+    "?InitBubble@Sprite_Bubble@@UAEXF@Z": 0x3e1c,
+    TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c, DRIP_HOST: 0x563c, TUB_BUBBLE: 0x5f54,
 }
 TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
              (TUB_TABLE, 0x414): 0x2040, (TUB_TABLE, 0x418): 0x2080, (TUB_TABLE, 0x41c): 0x20f0,
              (TUB_HOST, 0x18): 0x22c0, (TUB_TABLE, 0x250): 0x1fa0, (TUB_TABLE, 0x254): 0x1ff0,
              (TUB_TABLE, 0x354): 0x2160, (TUB_TABLE, 0x410): 0x2b70, (TUB_HOST, 0x4): 0x1f40, (TUB_HOST, 0x8): 0x1cb0,
-             (TUB_HOST, 0x30): 0x2650}
+             (TUB_HOST, 0x30): 0x2650, (DRIP_HOST, 0x4): 0x1560, (DRIP_HOST, 0x8): 0x1500,
+             (TUB_BUBBLE, 0x3c8): 0x3e1c}
 TUB_CODE = (
     # GetSitAlignAngle draws rand2(-50, 50) ...
     (0x16f0, "6a326aceff156c54001083c408c3"),
@@ -376,8 +393,11 @@ TUB_CODE = (
     (0x266f, "8b86500a00003bc775638b8e500a00008d86440a00003bcb741f8b48043bc874158b50088951088b48088b50048951048940"
              "0889400489580c83be3c0a0000ff75196a026a01899e3c0a0000ff156c54001083c4088986400a00008b86b0c4ffff8d8eb0"
              "c4ffffff901c040000"),
-    # The tub's update marks its draw rectangle dirty (GetDrawRect and SetDirty, slots +0x38, +0x54 and +0x50) while a
-    # slosh plays ...
+    # The tub's update makes the tub grabable while GetOccupied (slot +0x3fc) answers false and runs
+    # AlpoSprite::RunUpdate, which runs the update of each sprite inside, the baby among them, before the tub's own
+    # part. It marks its draw rectangle dirty (GetDrawRect and SetDirty, slots +0x38, +0x54 and +0x50) while a slosh
+    # plays ...
+    (0x1cdd, "8b87b0c4ffff8db7b0c4ffff8bceff90fc03000084c00f94c1888f8d0200008bcfff159c540010"),
     (0x1d04, "8b873c0a000085c07c1f8b1e6a018bceff5338508bceff53548b168d8710c6ffff6a01508bceff5250"),
     # ... makes a bubble (slot +0x410) at percentChance(3) while the count is 0 or less, 50 while it is 1 to 9 and 20
     # later, and in the fifth update with a sprite inside, counted in field 0xa54, which MoveAlpoInside clears,
@@ -386,17 +406,61 @@ TUB_CODE = (
              "8b168bceff92100400008b87500a000085c074478b8f540a0000418bc1898f540a000083f80575338b066a328bceff909403"
              "000084c074198b168bceff92180400008b168bceff92d40200005f5e5d5bc38b068bceff901c040000"),
     (0x2328, "89ae540a0000"),
-    # RunAlways starts the dripping at percentChance(2) while GetGrabbing (slot +0x28c) gives nothing, GetFalling (slot
-    # +0x2b0) answers false, the tub does not drip, byte 0xa58, and it holds a sprite.
+    # RunAlways runs ToySprite::RunAlways first and then starts the dripping at percentChance(2) while GetGrabbing
+    # (slot +0x28c) gives nothing, GetFalling (slot +0x2b0) answers false, the tub does not drip, byte 0xa58, and it
+    # holds a sprite.
+    (0x1f40, "56578bf1ff15f4540010"),
     (0x1f4a, "8b86b0c4ffff8dbeb0c4ffff8bcfff908c02000085c075398b178bcfff92b002000084c0752b8a86580a000084c075218b86"
              "500a000085c074178b076a028bcfff909403000084c074078bcfe895feffff"),
-    # on_start_dripping keeps the tub in its drip's field 0x4508 and initializes the drip, which draws its place,
-    # rand2(left, right) of that sprite's draw rectangle (slot +0x38).
+    # on_start_dripping sets that byte, keeps the tub in its drip's field 0x4508 and initializes the drip, which draws
+    # its place, rand2(left, right) of that sprite's draw rectangle (slot +0x38).
+    (0x1e59, "c687a845000001"),
     (0x1ec8, "89be08450000"),
     (0x1f14, "8bce50e814f3ffff"),
     (0x13ae, "8b8e084500008b11ff52388b188b78048b680855538b400c89442438ff156c540010"),
+    # The drip's draw point (slot +0x44) lies there and 55 pixels below the rectangle's top, less the square of its
+    # distance from the middle of the left and right edges over 500.
+    (0x13d0, "8bc88d042b992bc2894c2418d1f82bc8b8d34d62108bd10fafd1f7eac1fa058bc2c1e81f03d08bda535168f0b40010e83c00"
+             "00008b4424248b162bfb83c41483c7378d4c24345750518bceff5244"),
+    # Before it, initialize loads the drip's information under the name Big Bathtub Drip (LoadInfo), names its
+    # filmstrip, Bigdrip_X1.flm (sprintf), and takes the filmstrip's group Drip (GetCommentIndex, JumpCut and
+    # PushGroup).
+    (0x1255, "6a056840b50010508b3e8d8c2448010000ff1594540010"),
+    (0x1285, "681cb5001050ff155c550010"),
+    (0x130f, "8b1d845400106814b500108bcfffd36685c07c126814b500108bcfffd3508bcfff1580540010"),
+    (0x1349, "6a006814b500108bcfffd3508bcfff157c540010"),
+    # The drip's update runs AlpoSprite::RunUpdate and, once its filmstrip has no frame to come, asks for its deletion
+    # (slot +0x7c) and clears the tub's byte, and then updates its filmstrip and rectangle (slot +0x2d4). Its RunAlways
+    # is AlpoSprite's.
+    (0x1500, "568bf1ff159c5400108b86640900008b40188b88900000008b90980000003bca7f1e8b96b0c4ffff8d8eb0c4ffff6a01ff52"
+             "7c8b86b8090000c680a8450000008b96b0c4ffff8d8eb0c4ffffff92d40200005ec3"),
+    (0x1560, "ff25a0540010"),
+    # CreateBubble makes a bubble while AnyLeft allows one, gives it the module's table of Sprite_Bubble, initialises
+    # it (slot +0x3c8) and marks it in byte 0x4508. It puts it rand2(left + 10, right - 10) across and rand2(10, 40)
+    # above the tub's draw point (slots +0x38, +0x40 and +0x44), gives it the speed rand2(-20, 20) across and
+    # -rand2(10, 30) (slot +0x374) and moves it into the room.
+    (0x2b8c, "ff153050001084c00f8401010000"),
+    (0x2bba, "6a018bceff1534500010c706545f0010"),
+    (0x2bf3, "8b1e5568e8030000ff15f054001083c4048bce50ff93c8030000c6860845000001"),
+    (0x2c14, "8b078bcfff50388b48088b1783e90a518bcfff52388b008b1d6c54001083c00a50ffd38b1783c4088be88d442410508bcfff"
+             "52406a286a0a8bf8ffd38b4f048b1683c4082bc88d4424105155508bceff52446a146aecffd36a1e6a0a8bf8ffd38b1683c4"
+             "10f7d8508d44241c57508bceff92740300008b0d745400106aff56ff15ec540010"),
+    # The module's InitBubble jumps to the game's.
+    (0x3e1c, "ff2520550010"),
 )
-TUB_STRINGS = {0xb670: "SloshInMid", 0xb664: "SloshBig", 0xb5e4: "SloshSmall"}
+TUB_STRINGS = {0xb670: "SloshInMid", 0xb664: "SloshBig", 0xb5e4: "SloshSmall", 0xb540: "Big Bathtub Drip",
+               0xb51c: "\\Art\\Sprites\\Drip\\Bigdrip_X1.flm", 0xb514: "Drip"}
+# The module's imports that the cited code calls or reads.
+TUB_IMPORTS = {
+    0x1000549c: "?RunUpdate@AlpoSprite@@UAEXXZ", 0x100054f4: "?RunAlways@ToySprite@@UAEXXZ",
+    0x100054a0: "?RunAlways@AlpoSprite@@UAEXXZ", 0x10005494: "??0LoadInfo@@QAE@FPBD@Z",
+    0x10005484: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z", 0x10005480: "?JumpCut@Filmstrip@@QAEXF@Z",
+    0x1000547c: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x10005030: "?AnyLeft@Sprite_Bubble@@SA_NXZ",
+    0x10005034: "??0Sprite_Bubble@@QAE@XZ", 0x10005520: "?InitBubble@Sprite_Bubble@@UAEXF@Z",
+    0x100054f0: "?GetNewSessionID@@YAFF@Z", 0x10005474: "?g_Oberon@@3VOberon@@A",
+    0x100054ec: "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z",
+}
+TUB_SPRINTF = 0x1000555c
 # The frames of SloshSmall, SloshInMid and SloshBig.
 SLOSH_FRAMES = (22, 24, 21)
 # The frames' left, right and bottom edges, which every frame of a group shares, and each frame's top. Draw keeps
@@ -413,8 +477,13 @@ SLOSH_RECTS = {
 BACK = [("Back", (180, 245, 418, 355))]
 TUB_RAND = 0x10005558
 TUB_RAND2 = 0x1000546c
-# The tub's sit point in the Clothes Closet's larger and smaller layouts.
+# The drip's group, Drip of BIGDRIP_X1: its number of frames and the bounds of its first and last frames. The first is
+# 3 pixels wide and 1 high, with its middle at (298, 260).
+DRIP_FRAMES = 46
+DRIP_BOUNDS = [(297, 260, 300, 261), (299, 342, 300, 343)]
+# The tub's sit point and draw rectangle in the Clothes Closet's larger and smaller layouts.
 SEATS = {True: (500, 610), False: (402, 475)}
+RECTS = {True: (381, 545, 619, 655), False: (283, 410, 521, 520)}
 
 # The bath's actions in BABY: the states each plays between and its number of scripts.
 ACTIONS = {435: (6, 42, 1), 498: (42, 3, 1), 499: (3, 3, 5), 286: (3, 24, 1), 287: (24, 3, 1), 293: (3, 25, 1),
@@ -528,8 +597,18 @@ class InstalledBathTests(unittest.TestCase):
         imports = {item.address: (entry.dll.decode(), item.name.decode()) for entry in tub.DIRECTORY_ENTRY_IMPORT
                    for item in entry.imports if item.name}
         self.assertEqual(imports[TUB_RAND2], (EXE, RAND2))
+        self.assertEqual({address: imports[address] for address in TUB_IMPORTS},
+                         {address: (EXE, name) for address, name in TUB_IMPORTS.items()})
+        self.assertEqual(imports[TUB_SPRINTF], ("MSVCRT.dll", "sprintf"))
         for rva, name in TUB_STRINGS.items():
             self.assertEqual(tub.get_data(rva, len(name) + 1), name.encode() + b"\0", f"{rva:#x}")
+        # The drip's filmstrip, the resource that the path names, and its group Drip.
+        self.assertEqual((DRIP, DRIP_GROUP), (PureWindowsPath(TUB_STRINGS[0xb51c]).stem.upper(), TUB_STRINGS[0xb514]))
+        library = PeFile(GAME / LIBRARY)
+        drips = decode_legacy_filmstrip(library.get("FLH", DRIP), library.get("FLM", DRIP))["frames"]
+        drip = filmstrip_group(drips, named_frame(drips, DRIP, DRIP_GROUP))
+        self.assertEqual([len(drip)] + [(frame["left"], frame["top"], frame["right"], frame["bottom"])
+                                        for frame in (drip[0], drip[-1])], [DRIP_FRAMES, *DRIP_BOUNDS])
         # The slosh groups' frames and edges, and the tub's back.
         fronts = toy_filmstrip(GAME, "BathTub", BATHTUB_FRONT)
         groups = {name: filmstrip_group(fronts, named_frame(fronts, BATHTUB_FRONT, name)) for name in SLOSH}
@@ -545,8 +624,8 @@ class InstalledBathTests(unittest.TestCase):
         libraries = {item.address: entry.dll.decode() for entry in self.exe.DIRECTORY_ENTRY_IMPORT
                      for item in entry.imports}
         self.assertEqual(libraries[RAND_SLOT], "MSVCRT.dll")
-        # The prepared scene names the sit point and the slosh groups' lengths, the page draws the front again and
-        # plays the tub's list, where the pose view holds the bath's frames.
+        # The prepared scene names the sit point, the slosh groups' lengths, the tub's draw rectangle and the drip's
+        # frames, the page draws the front again and plays the tub's list, where the pose view holds the bath's frames.
         module = room_module(GAME, CLOSET)
         width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[CLOSET].backdrop))
         language = next(r.language for r in module.resources if (r.kind, r.name) == ("BMP", ROOMS[CLOSET].backdrop))
@@ -557,14 +636,20 @@ class InstalledBathTests(unittest.TestCase):
                 self.assertEqual(bathtub_view(GAME, colors, layers, "", width, height, language), ("", "", ""))
                 attribute, layer, scripts = bathtub_view(GAME, colors, layers, '"bath-499-0-0"', width, height,
                                                          language)
-                self.assertEqual(attribute, ' data-bathtub="{},{}" data-bathtub-slosh="{},{},{}"'.format(
-                    *seat, *SLOSH_FRAMES))
+                self.assertEqual(attribute, ' data-bathtub="{},{}" data-bathtub-slosh="{},{},{}" data-bathtub-rect='
+                                 '"{},{},{},{}" data-bathtub-drip="{}"'.format(*seat, *SLOSH_FRAMES, *RECTS[larger],
+                                                                              DRIP_FRAMES))
                 self.assertIn('<defs><g id="bathtub-front"', layer)
                 # The front holds every frame of the three groups, the first SloshSmall frame shown, and draws them
-                # above the room's image, which keeps only the tub's back.
+                # above the room's image, which keeps only the tub's back. After them it holds the drip's frames,
+                # hidden, in a group that puts the first frame's middle at the drip's draw point.
                 front = layer.split('<g id="bathtub-front"')[1].split("</g></defs>")[0]
-                self.assertEqual((front.count('id="bathtub-slosh-'), front.count('display="none"')),
+                slosh_part, drip_part = front.split('<g id="bathtub-drip"')
+                self.assertEqual((slosh_part.count('id="bathtub-slosh-'), slosh_part.count('display="none"')),
                                  (sum(SLOSH_FRAMES), sum(SLOSH_FRAMES) - 1))
+                self.assertTrue(drip_part.startswith(' display="none"><g transform="translate(-298 -260)"><image '))
+                self.assertEqual((drip_part.count('id="bathtub-drip-'), drip_part.count('display="none"')),
+                                 (DRIP_FRAMES, DRIP_FRAMES + 1))
                 self.assertIn('</g></defs><use href="#bathtub-front"/></svg>', layer)
                 self.assertEqual([len(item["draws"]) for item in layers if item["name"] == "BathTub"], [1])
                 bank = json.loads(scripts.split('id="bathtub-audio">')[1].split("</script>")[0])
