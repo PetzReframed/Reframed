@@ -1366,6 +1366,59 @@ test("the search of event 20 about the Medicine Dropper in the hand answers goal
   assert.deepEqual(found(searchEventGoals(20, dropper, inside, shell, true, false, () => false)), []);
 });
 
+test("the search of an event answers a plush, the Back Yard's DistantDog and a bubble filter by filter", () => {
+  // A plush, toy type 23 or 13 and adjective 0 of 6, is asked of by goals 4, 20, 21, 23 and 27 and answered by goal
+  // 23 at priority 25 with weight 52 for its toy. The DistantDog, adjective 0 of 5, a fixture's, is refused by goals 4,
+  // 20, 21 and 27 before AmIOKToDoStuff and by goal 23 after it. A bubble, toy type 10 with Flies of 10, which the hand
+  // cannot take, is chased by goal 4 at priority 98 with weight 500, and goal 23 refuses it after AmIOKToDoStuff.
+  // Event 19 ends with goal 35's percent draw for a baby that does not cry.
+  const shell = [0, 0, 1024, 768], inside = [200, 200, 300, 300], asked = [];
+  const toy = {id: "playroom-dogz-plush"}, dog = {kind: 5};
+  const bubble = {type: 10, flies: 10, mouselike: 20, grabable: false};
+  const cry = () => {
+    asked.push("cry");
+    return true;
+  };
+  const ok = answer => () => {
+    asked.push("ok");
+    return answer;
+  };
+  const percent = () => {
+    asked.push("percent");
+    return 0;
+  };
+  const search = (event, sprite, {crying = false, poop = false, answer = true, ...baby} = {}) => {
+    asked.length = 0;
+    return searchEventGoals(event, sprite, inside, shell, crying, poop, cry, ok(answer), {percent, ...baby})
+      .map(({name, weight, priority, sprite: of}) => [name, weight, priority, of]);
+  };
+  for (const type of [23, 13]) {
+    assert.deepEqual(search(13, {type, kind: 6, toy}), [["playWithSprite", 52, 25, toy]]);
+    assert.deepEqual(asked, Array(5).fill("ok"));
+  }
+  // The poop and the cry answer the DistantDog's event as any other, and goal 23 refuses a crying baby before
+  // AmIOKToDoStuff.
+  for (const [baby, goals, asks] of [[{}, [], ["ok"]], [{poop: true}, [["poop", 500, undefined, undefined]], ["ok"]],
+                                     [{crying: true}, [["cry", 500, undefined, undefined]], ["cry"]]]) {
+    assert.deepEqual(search(13, dog, baby), goals, JSON.stringify(baby));
+    assert.deepEqual(asked, asks);
+  }
+  const chase = ["chaseSprite", 500, 98, bubble];
+  assert.deepEqual(search(5, bubble), [chase]);
+  assert.deepEqual(asked, Array(5).fill("ok"));
+  assert.deepEqual(search(19, bubble), [chase]);
+  assert.deepEqual(asked, [...Array(5).fill("ok"), "percent"]);
+  // Failed tests and an energy below 25 lose the chase after AmIOKToDoStuff.
+  for (const baby of [{answer: false}, {energy: 24}]) {
+    assert.deepEqual(search(19, bubble, baby), [], JSON.stringify(baby));
+    assert.deepEqual(asked, [...Array(5).fill("ok"), "percent"]);
+  }
+  assert.deepEqual(search(5, bubble, {energy: 25}), [chase]);
+  // A crying baby: the cry answers after the chase, and goal 23 and goal 35 refuse it before their draws.
+  assert.deepEqual(search(19, bubble, {crying: true}), [chase, ["cry", 500, undefined, undefined]]);
+  assert.deepEqual(asked, ["ok", "cry", "ok", "ok", "ok"]);
+});
+
 // The page of the suckle (babyz/illness.md#the-medicine-on-the-pages): the Medicine Dropper in the hand as the goal's
 // sprite, whose medicine adjective is 100, the baby's brain values 3 and 4, whether the hand still holds the dropper,
 // whether the baby reaches it, the distance of its tip from the suckle ball, the script state, and a walk to the

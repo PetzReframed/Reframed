@@ -929,6 +929,31 @@ test("the Floor Piano's event 17 draws goal 22 from context 0, and event 13 puts
   assert.deepEqual(play(17, false), [false, ["babble"]]);
 });
 
+test("a plush's event 13 draws goal 23 from context 0 on the floor, and the DistantDog's draws nothing", () => {
+  // A page that holds the walk, where the babble runs after the entry on the floor. The Dogz Plush sends itself as the
+  // event's sprite (web/babyz/intercom.mjs): toy type 23 and adjective 0 of 6. Goal 23 answers it at priority 25, below
+  // the babble's 75, so the goal waits behind the babble, and the search makes one draw. The Back Yard's DistantDog
+  // (web/babyz/back-yard.mjs), adjective 0 of 5, gets no answer, so its search makes no draw. AmIOKToDoStuff draws
+  // nothing for a new baby's energy and fullness of 50 and brain value 3 of 0.
+  const plush = {id: "plush", dataset: {toyKind: "dogz-plush", drawRect: "-18,-18,18,18", toySize: "100"},
+                 getAttribute: name => name === "transform" ? "translate(700 720)" : null};
+  const push = detail => {
+    const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [plush],
+                           words: Array(20).fill(0)});
+    baby.moveTo(300, 650);
+    baby.entered();
+    baby.words.length = 0;
+    baby.words.push(0);
+    baby.binding.pushed(detail);
+    const drew = !baby.words.length;
+    baby.words.push(...Array(200).fill(0));
+    baby.update();
+    return [drew, baby.resumes()];
+  };
+  assert.deepEqual(push({event: 13, toy: plush, sprite: {type: 23, kind: 6, toy: plush}}), [true, ["babble"]]);
+  assert.deepEqual(push({event: 13, at: [0, 0], sprite: {kind: 5}}), [false, ["babble"]]);
+});
+
 // A movable toy the page can move, of a size from 0 to 100.
 function movableToy(x, y, size = 50) {
   let transform = `translate(${x} ${y})`;

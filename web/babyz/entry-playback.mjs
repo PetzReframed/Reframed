@@ -366,7 +366,7 @@ export function searchGoals(rect, shell, crying = false, poop = false, cry = nul
 }
 
 export function searchEventGoals(event, sprite, rect, shell, crying = false, poop = false, cry = null,
-                                 ok = () => true, {playing = false, energy = 100} = {}) {
+                                 ok = () => true, {playing = false, energy = 100, percent = () => 0} = {}) {
   // The search of context 0 that BabySprite::HandleEvents makes for each event a sprite sends to the baby
   // (SearchAndAddGoal(0, event, sprite, second sprite), slot +0x3c of the goal manager, VA 0x531036-0x531062,
   // babyz/autonomous-play.md#reacting-to-music). The page sends the events of the Record Player, 17 as its song starts
@@ -374,21 +374,36 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   // kind ToySprite::InitToy gives a toy (0x6790fc-0x67910f), and adjective 34 of -1, as the AlpoSprite constructor
   // leaves every adjective (0x63f1b2-0x63f1cc). The Floor Piano and the Drum send theirs at a key or a beat, with
   // themselves as the sprite and adjective 34 of 100 (web/babyz/intercom.mjs, babyz/autonomous-play.md#playing-music).
+  // A plush sends event 13 about itself with its own sound, the Back Yard's dog event 13 about the DistantDog, whose
+  // adjective 0 is 5 (web/babyz/back-yard.mjs), and a bubble event 5 as the Bubble Machine makes it and event 19
+  // while it lies inside the shell's rectangle (web/babyz/bubbles.mjs, babyz/autonomous-play.md#bubbles-and-the-baby).
   // Of the filters that answer context 0, in registry order, these make draws or answer, and the others refuse such a
   // sprite without a draw. The filters of goals 4, 20, 22 and 27 first test the shell's byte 0x2b and its field 0x30,
   // which the page takes as clear and set, as executePlay takes the field. `ok` runs AmIOKToDoStuff (slot +0x8c8,
   // VA 0x560933) with its draws and answers whether all its tests pass. `playing` says whether the active goal is goal
-  // 22 and `energy` is brain value 0.
+  // 22, `energy` is brain value 0 and `percent` draws (rand() >> 2) % 100. FilterCryingForIt (slot +0x588,
+  // VA 0x551748) lets a crying baby on to a sprite that comforts it, a test with draws (IsThisSpriteComforting,
+  // VA 0x52fc6e), which the page leaves out, refusing every crying baby there (babyz/autonomous-play.md#what-remains).
   const inset = rect[0] >= shell[0] + 100 && rect[2] <= shell[2] - 100 && rect[3] <= shell[3] - 100;
   const found = [];
-  // BabyGoalChaseSprite (4) asks AmIOKToDoStuff for a sprite whose adjective 0 is neither 4 nor 5 and refuses the
-  // player later (0x5438e1-0x543953).
-  ok();
+  // A prop or a fixture, adjective 0 of 4 or 5 (babyz/toys.md#the-cuckoo-clock), such as the DistantDog.
+  const prop = sprite.kind === 4 || sprite.kind === 5;
+  // BabyGoalChaseSprite (4) refuses a prop or a fixture before AmIOKToDoStuff (0x5438e1-0x543953), and after it a baby
+  // whose tests fail or whose energy lies below 25 (GetBabyBiorhythm2(0), slot +0x84c, 0x543977-0x543980). It answers
+  // a sprite of toy type 12, of Mouselike, adjective 37, above 50 or of Flies, adjective 35, above 0
+  // (0x5439df-0x543a57), the bubble, at priority 98 with 500 (0x543c3b-0x543c41), and refuses the others.
+  if (!prop && ok() && energy >= 25 && (sprite.type === 12 || sprite.mouselike > 50 || sprite.flies > 0)) {
+    found.push({name: "chaseSprite", weight: 500, priority: 98, sprite});
+  }
   // BabyGoalCry (5) answers as in the search of context 3 (searchGoals).
   if (crying && inset && cry?.()) found.push({name: "cry", weight: 500});
-  // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) ask it as well and refuse the player (0x547da1, 0x548327).
-  ok();
-  ok();
+  // BabyGoalPictureBook (20) and BabyGoalPlayBlocks (21) refuse a prop or a fixture as well (0x547d44-0x547d78,
+  // 0x5482ac-0x5482f5), ask AmIOKToDoStuff (0x547da1, 0x548327) and refuse the page's sprites, none of which is of toy
+  // type 39 or 6 (0x547e56, 0x548506).
+  if (!prop) {
+    ok();
+    ok();
+  }
   // BabyGoalPlayMusic (22) refuses a sprite whose adjective 34 is not above 0 (0x54930b-0x549327), a baby whose active
   // goal is goal 22 (0x549343) and a crying baby (FilterCryingForIt, 0x549364) before any draw, and after
   // AmIOKToDoStuff (0x5493d3) one whose tests fail or whose energy lies below 15 (GetBabyBiorhythm2(0), slot +0x84c,
@@ -402,20 +417,32 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
       : {name: "playMusic", weight: 117, priority: 25, sprite});
   }
   // BabyGoalPlayWithSprite (23) refuses a sprite whose adjective 34 is above 0 before any draw (0x549f1c-0x549f38), and
-  // a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff (0x54a191), one whose tests fail. Otherwise
-  // it answers the player at priority 25 with the weight of a baby whose attitudes all lie at the middle value, 52
-  // (0x54a664). It answers event 20, whose second sprite is the cursor, at priority 98 with half that weight, 26
-  // (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14). The page takes either answer into the draw only.
-  if (!(sprite.noisy > 0) && !crying && ok()) {
-    found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52, sprite});
+  // a crying baby (FilterCryingForIt, 0x549fb6) and, after AmIOKToDoStuff (0x54a191), one whose tests fail, a prop or a
+  // fixture (0x54a1f7-0x54a22a) and a sprite in a strong container (IsSpriteInStrongContainer1, slot +0x464,
+  // 0x54a3b5). That routine answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and whose
+  // GetNonGrabbableFlyingSprite, slot +0x338, answers no (0x5d66ce-0x5d66f2, 0x5d6868), as the bubble's, AlpoSprite's
+  // (VA 0x419810), does, and the page takes its other sprites as in none. Otherwise the goal answers at priority 25
+  // with the weight of a baby whose attitudes all lie at the middle value, 52 (0x54a664), and events 4, 5, 6 and 21
+  // whose second sprite is not the cursor at priority 75. It answers event 20, whose second sprite is the
+  // cursor, at priority 98 with half that weight, 26 (0x54a640-0x54a690, 0.5 at VA 0x6cae98 multiplied at 0x54ac14).
+  // A movable toy that sends itself, a plush, names its toy (web/babyz/intercom.mjs), which searchAndAdd adds where the
+  // room shows it and the hand does not hold it, and the page takes the other answers into the draw only.
+  if (!(sprite.noisy > 0) && !crying && ok() && !prop && sprite.grabable !== false) {
+    found.push({name: "playWithSprite", weight: event === 20 ? 26 : 52,
+                priority: event === 20 ? 98 : [4, 5, 6, 21].includes(event) ? 75 : 25,
+                sprite: sprite.toy ?? sprite});
   }
   // BabyGoalPoop (24) answers as in the search of context 3.
   if (poop && !crying && inset) found.push({name: "poop", weight: 500});
-  // BabyGoalReactToMusic (27) asks AmIOKToDoStuff (0x54c76c) and answers event 17 or 13 about a sprite of toy type 47
-  // with weight 500 at priority 99 (BabyGoalReactToMusic::Filter, VA 0x54c61d, 0x54c782-0x54c808, 0x54c9e8).
-  if (ok() && (event === 13 || event === 17) && sprite.type === 47) {
+  // BabyGoalReactToMusic (27) refuses a prop or a fixture (0x54c70f-0x54c743), asks AmIOKToDoStuff (0x54c76c) and
+  // answers event 17 or 13 about a sprite of toy type 47 with weight 500 at priority 99 (BabyGoalReactToMusic::Filter,
+  // VA 0x54c61d, 0x54c782-0x54c808, 0x54c9e8).
+  if (!prop && ok() && (event === 13 || event === 17) && sprite.type === 47) {
     found.push({name: "reactToMusic", weight: 500, sprite});
   }
+  // BabyGoalSleep (32) refuses the page's sprites without a draw: a prop or a fixture (0x54cf2d-0x54cf60), a sprite in
+  // a strong container (0x54d093) and one whose Soft, adjective 23, lies below 75 (0x54d324-0x54d33a), as the player's
+  // 10 and a plush's 55 to 65 do.
   // BabyGoalSuckleSprite (34) answers only event 20, which the glance sends about the sprite in the hand with the
   // cursor as its second sprite (attend), for a baby that does not cry (FilterCryingForIt, 0x54d90c) as far inside the
   // room as for Babble (0x54d93a-0x54d9a2), and a sprite that can suckle (GetIsSuckleable, slot +0x350, 0x54db48), the
@@ -428,6 +455,11 @@ export function searchEventGoals(event, sprite, rect, shell, crying = false, poo
   if (event === 20 && !crying && inset && sprite.dataset?.suckle !== undefined) {
     found.push({name: "suckleSprite", weight: 534, sprite});
   }
+  // BabyGoalTalkAboutSprite (35) refuses a crying baby (field 0x5490, 0x54e40f) and every event but 20 and 19 before
+  // any draw, and event 19 at a percent draw below 90 (0x54e41f-0x54e44f). It then refuses a baby below development
+  // stage 1 in skill 1 (GetDevelopmentStageForSkill, slot +0x624, 0x54e57a-0x54e595), as the page's baby is, so event
+  // 19 makes the draw alone.
+  if (event === 19 && !crying) percent();
   return found;
 }
 
@@ -2376,7 +2408,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // (web/babyz/intercom.mjs), and the page searches their events where it plays the music's goal 22. Their second
     // sprite is the cursor, and the page leaves out GotPlayedWith and EventMusicalInstrument (slot +0x8bc,
     // 0x530f3d-0x530f76), which counts the events from the hand for the jam (babyz/autonomous-play.md#playing-music).
-    if (!sprite || !(sprite.type === 47 ? dances : playsMusic)) return;
+    // A plush, the Back Yard's DistantDog and a bubble send themselves too (web/babyz/intercom.mjs, back-yard.mjs and
+    // bubbles.mjs), and HandleEvents searches context 0 with their events as well. EventList::PushEvent lists an event
+    // only for a character whose host is an Area (VA 0x5a39ac-0x5a39d9), so the page searches theirs for a baby on the
+    // floor, where it draws the walk live that the play with a plush needs (babyz/autonomous-play.md#other-events).
+    const here = sprite?.type === 47 ? dances : sprite?.noisy > 0 ? playsMusic : walksLive && seat?.state === "floor";
+    if (!sprite || !here) return;
     if (event === 17 && sprite.type === 47 && goals.active().priority < 100 && !areWeAsleep()) goals.deleteAll(-1);
     searchAndAdd(eventGoalsHere(event, sprite));
   }
@@ -6125,7 +6162,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The goals the page draws from in the search of context 0 that an event about `sprite` makes, as goalsHere.
     return searchEventGoals(event, sprite, drawRect(), shellRect(), Boolean(voice?.cry), poopDue(),
                             cries ? () => cryFilter(0) : null, okToDoStuff,
-                            {playing: goals.active().id === 22, energy: energy()});
+                            {playing: goals.active().id === 22, energy: energy(),
+                             percent: () => (random() >> 2) % 100});
   }
   function cryFilter(context) {
     // The rest of BabyGoalCry::Filter: the urgency of drama variable 3 (DramaManager::GetUrgencyOfOccuring, 0x543f1e).
@@ -6138,12 +6176,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     return !percentChance(urgency < 100 ? 100 - urgency : 25);
   }
   function searchAndAdd(todo) {
-    // The goal a search draws goes in at its filter's priority: the one the music's filter gives, 99 for the cry, the
-    // poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found. The play with
-    // the Record Player and the play with the toy in the hand, at priority 98, which the search of an event may draw,
-    // are left out (searchEventGoals).
+    // The goal a search draws goes in at its filter's priority: the one the music's filter or the play's gives, 99 for
+    // the cry, the poop, the reaction to music and the suckle, and 75 for the others, with the toy its filter found.
+    // The play with the Record Player and the play with the toy in the hand, at priority 98, which the search of an
+    // event may draw, are left out (searchEventGoals). So is the chase of goal 4, whose Execute selects plan 4,
+    // BabyPlanChaseSprite, for a baby at development stage 0 in skill 0 (BabyGoalChaseSprite::Execute, VA 0x543cdc,
+    // 0x543d34-0x543da8), which the pages do not play.
     const goal = drawGoal(todo, random);
-    if (!goal || (goal.name === "playWithSprite" &&
+    if (!goal || goal.name === "chaseSprite" || (goal.name === "playWithSprite" &&
                   (!toyThere(goal.sprite) || scene.dataset?.heldToy === goal.sprite.id))) return;
     goals.addGoal({id: GOAL_IDS[goal.name],
                    priority: goal.priority ??

@@ -19,6 +19,10 @@ export const HAMMERING_PAN = -90;
 // constructor sets its draw rectangle to 0 (VA 0x4f37c6-0x4f37f1), so its draw point, which a baby that turns toward it
 // aims at, is the room's point (0, 0) (XSprite::GetDrawPoint, VA 0x42c6e0).
 export const DISTANT_DOG = [0, 0];
+// The DistantDog as the sprite of its event, for the baby's goals: adjective 0, its kind, of 5, as a fixture's, and
+// every other adjective -1, as AlpoSprite's constructor leaves them (VA 0x63f1b2-0x63f1cc,
+// babyz/autonomous-play.md#other-events).
+export const DISTANT_DOG_SPRITE = {kind: 5};
 
 // XSound::XSoundPlay turns the pan, -100 to 100, into DirectSound's, pan * pan * pan / 100 hundredths of a decibel,
 // which idiv truncates toward zero (VA 0x4f2c87-0x4f2ca3). It turns the volume 100 that RunUpdate gives every
@@ -108,9 +112,9 @@ export function lookAround(yard, now, draw, play, push = () => {}) {
 // The yard of a page, whose `scene` is the Back Yard's scene. The page's script plays the recordings
 // (tools/babyz/back_yard.py): babyz-back-yard-sound, detail {action, index, gains, recording}, plays recording `index`
 // of `action` at the channels' gains and puts the playing recording in `recording`, and babyz-back-yard-quiet stops
-// every recording of the yard. The yard sends its events to the baby as babyz-event-to-all, detail {event, at}, which
-// entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs). Each update of the page,
-// one every 30 milliseconds, stands for one of the game's.
+// every recording of the yard. The yard sends its events to the baby as babyz-event-to-all, detail {event, at, sprite},
+// which entry playback answers (PushEventToAllChrz, VA 0x5f4c66, web/babyz/entry-playback.mjs). Each update of the
+// page, one every 30 milliseconds, stands for one of the game's.
 export function bindBackYard(scene, clock = globalThis) {
   if (!scene) return null;
   // (rand() >> 2) % range, the original's draws.
@@ -130,8 +134,8 @@ export function bindBackYard(scene, clock = globalThis) {
     scene.dispatchEvent(new CustomEvent("babyz-back-yard-sound", {bubbles: true, detail}));
     if (detail.recording) sounding.set(key, detail.recording);
   }
-  const push = (event, at) => scene.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
-                                                                                         detail: {event, at}}));
+  const push = (event, at) => scene.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+    bubbles: true, detail: {event, at, sprite: DISTANT_DOG_SPRITE}}));
   // The game's count runs in every room, and only the room the player is in runs its update (Oberon::Run,
   // VA 0x5f3287). Leaving the yard stops its recordings at once (DownloadArea::RealExitArea, VA 0x689bb1,
   // CDxSound::StopAll, VA 0x457a71), and the yard keeps its birds, machines and dog as they are for the next entry.

@@ -1573,8 +1573,11 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // the room (web/babyz/entry-playback.mjs pushed). The Floor Piano and the Drum send themselves as the event's sprite,
   // for the baby's goal 22, which plays music: their toy type, adjective 2, 37 and 25 (Floor Piano RVA 0x1b81, Drum RVA
   // 0x17e3), adjective 0 of 6, the kind ToySprite::InitToy gives a toy (VA 0x6790fc-0x67910f), and NiceNoisy,
-  // adjective 34, of 100 (Floor Piano RVA 0x1c0d, Drum RVA 0x18cf, babyz/autonomous-play.md#playing-music).
-  const sprite = piano || drum ? {type: piano ? 37 : 25, kind: 6, noisy: 100, toy} : null;
+  // adjective 34, of 100 (Floor Piano RVA 0x1c0d, Drum RVA 0x18cf, babyz/autonomous-play.md#playing-music). A plush
+  // sends itself for the baby's goal 23, which plays with a toy: toy type 23 for the Dogz Plush and 13 for the Catz
+  // Plush (Dogz and Catz Plush RVA 0x124d) and adjective 0 of 6 (babyz/autonomous-play.md#other-events).
+  const sprite = piano || drum ? {type: piano ? 37 : 25, kind: 6, noisy: 100, toy}
+    : plush ? {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy} : null;
   const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
                                                                                      detail: {event, toy, sprite}}));
   // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors

@@ -12,7 +12,7 @@ import {bindMovableToys, bindNurseryToy, takeFromCloset, tossGarment} from "../.
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 178, clientY: 80};
 
 // A 36-pixel ball in a 256 by 240 room over four 64-pixel floor columns, as in nursery-intercom.test.mjs. `sounds`
-// keeps the types of the events it raises, and `events` those it sends to every character, [event, id].
+// keeps the types of the events it raises, and `events` those it sends to every character, [event, id, sprite].
 function ballToy(id, dataset, sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
@@ -25,8 +25,9 @@ function ballToy(id, dataset, sounds = [], events = []) {
     querySelectorAll: () => [frame],
     setPointerCapture() {},
     dispatchEvent(event) {
-      if (event.type === "babyz-event-to-all") events.push([event.detail.event, event.detail.toy.id]);
-      else sounds.push(event.type);
+      if (event.type === "babyz-event-to-all") {
+        events.push([event.detail.event, event.detail.toy.id, event.detail.sprite]);
+      } else sounds.push(event.type);
     },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     addEventListener(type, fn) { this[type] = fn; listeners[type] = (listeners[type] ?? 0) + 1; },
@@ -267,8 +268,10 @@ test("a plush plays its own recordings now and then, each with event 13, and kee
     advance();
     pagehide();
     assert.deepEqual(sounds, ["own0", "pickup", "drop", "pickup", "own5", "drop"].map(event => `babyz-${kind}-${event}`));
-    // Each of its own recordings sends event 13 about the plush to every character.
-    assert.deepEqual(events, [[13, "playroom-" + kind], [13, "playroom-" + kind]]);
+    // Each of its own recordings sends event 13 about the plush to every character, with the plush as the event's
+    // sprite: toy type 23 for the Dogz Plush and 13 for the Catz Plush, and adjective 0 of 6.
+    const sprite = {type: kind === "dogz-plush" ? 23 : 13, kind: 6, toy};
+    assert.deepEqual(events, [[13, "playroom-" + kind, sprite], [13, "playroom-" + kind, sprite]]);
     assert.equal(draws.length, 0);
     // InitToyExtraCode draws friction 28 to 32 and bounce 25 to 35.
     assert.deepEqual(JSON.parse(records.get(`babyz:Playroom:toy:playroom-${kind}`)),

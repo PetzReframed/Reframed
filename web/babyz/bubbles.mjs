@@ -28,6 +28,11 @@ const ADJECTIVE_DRAWS = [11, 11, 5, 11, 11, 11, 11, 11];
 let count = 0;
 export const bubbleWind = {speed: 0, angle: 0};
 const fields = new WeakMap();
+// A bubble as the sprite of its events, for the baby's goals: InitBubble gives it toy type 10, adjective 2
+// (0x65a072-0x65a084), Mouselike, adjective 37, of 20 and Flies, adjective 35, of 10 (0x65a22c-0x65a246). Its
+// constructor clears the byte that GetGrabable answers (0x659e34), so IsSpriteInStrongContainer1 answers yes for it,
+// and leaves its adjective 0, its kind, at -1 (babyz/autonomous-play.md#other-events).
+export const BUBBLE_SPRITE = {type: 10, flies: 10, mouselike: 20, grabable: false};
 
 export function bubbleClass(draw) {
   return SIZE_CLASSES[draw(10)];
@@ -66,10 +71,20 @@ function bubbleField(body) {
   const make = body.bubbles ?? layerBubbles(body.layer);
   const cursor = body.cursor ?? handPoint(body.layer);
   const bubbles = [];
-  let timer = null;
+  // The updates of the room's bubbles, hidden or not, which the page counts in place of the shell's count of the
+  // game's updates (g_ShlGlobals + 0x67c), whose value as a room's first bubble appears is not established.
+  let timer = null, updates = 0;
+  // An event about a bubble, which goes to every character (PushEventToAllChrz, VA 0x5f4c66).
+  const send = event => make.event(event, BUBBLE_SPRITE);
   // Sprite_Bubble::RunUpdate (VA 0x65a31c). A bubble is no physical sprite (its constructor clears the byte that
   // GetPhysical answers, VA 0x659d48, 0x40e760), so nothing but this update moves it.
-  function update(bubble, first) {
+  function update(bubble, first, looks) {
+    // In every 42nd update of the shell, before its walks, a bubble sends event 19 about itself at a draw of 10 in 100
+    // while its draw rectangle overlaps the shell's rectangle (0x65a330-0x65a40b), whatever the baby does.
+    if (looks && draw(100) < 10) {
+      const [left, top, right, bottom] = bubble.view.rect(bubble.at), shell = make.shell();
+      if (left < shell[2] && top < shell[3] && right > shell[0] && bottom > shell[1]) send(19);
+    }
     bubble.speed = Math.max(0, Math.min(TOP_SPEED, wander(bubble.speed, 0.2, draw)));
     bubble.angle = wrapAngle(wander(bubble.angle, 0.2, draw));
     if (first) {
@@ -103,10 +118,11 @@ function bubbleField(body) {
   }
   function tick() {
     timer = null;
+    const looks = ++updates % 42 === 0;
     // A room that the house page hides keeps its bubbles as they are.
     if (!body.hidden()) {
       for (const [index, bubble] of [...bubbles].entries()) {
-        if (update(bubble, index === 0)) continue;
+        if (update(bubble, index === 0, looks)) continue;
         bubble.view.remove();
         bubbles.splice(bubbles.indexOf(bubble), 1);
         count--;
@@ -129,6 +145,7 @@ function bubbleField(body) {
       count++;
       if (timer === null) timer = clock.setTimeout(tick, 30);
     },
+    send,
     bubbles,
   };
 }
@@ -166,6 +183,14 @@ function layerBubbles(layer) {
       };
     },
     sound: name => layer.dispatchEvent(new Event("babyz-bubble-" + name, {bubbles: true})),
+    // The shell's rectangle at g_ShlGlobals + 0x5c0, the room's view box as entry playback takes it, and the events,
+    // which go to the baby as babyz-event-to-all, detail {event, sprite} (web/babyz/entry-playback.mjs pushed).
+    shell() {
+      const box = layer.ownerSVGElement.viewBox.baseVal;
+      return [box.x, box.y, box.x + box.width, box.y + box.height];
+    },
+    event: (event, sprite) => layer.dispatchEvent(new CustomEvent("babyz-event-to-all", {
+      bubbles: true, detail: {event, sprite}})),
   };
 }
 
@@ -218,8 +243,10 @@ export function blowBubbles(body) {
         // XSprite::GetDrawPoint halves the sums of the drawn rectangle's edges toward zero (VA 0x42c6f7-0x42c718).
         const [left, top, right, bottom] = body.drawRect();
         if (!fields.has(body.scene)) fields.set(body.scene, bubbleField(body));
-        fields.get(body.scene).add([Math.trunc((left + right) / 2) + NOZZLE[0],
-                                    Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
+        const field = fields.get(body.scene);
+        field.add([Math.trunc((left + right) / 2) + NOZZLE[0], Math.trunc((top + bottom) / 2) + NOZZLE[1]]);
+        // The machine then sends event 5 about the new bubble at a draw of 20 in 100 (0x100015fb-0x1000160f).
+        if (body.draw(100) < 20) field.send(5);
       }
       body.dispatch("pump");
     }

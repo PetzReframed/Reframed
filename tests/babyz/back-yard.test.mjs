@@ -1,11 +1,13 @@
 // The Back Yard's outdoor recordings (web/babyz/back-yard.mjs, babyz/rooms.md#the-outdoor-recordings): the draws that
 // RealInitArea makes as the page opens, each part of RunUpdate's look with chosen draws, the pans in DirectSound's
 // hundredths of a decibel and the channels' gains, the dog's event 13, and the yard of a page on a model of its scene:
-// the first look at update 14, a recording at the same pan that plays on, the event that reaches the baby, and
-// leaving and coming back on the house page.
+// the first look at update 14, a recording at the same pan that plays on, the event that reaches the baby with the
+// DistantDog as its sprite, and leaving and coming back on the house page.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {backYard, bindBackYard, DISTANT_DOG, directSoundPan, lookAround, panGains} from "../../web/babyz/back-yard.mjs";
+import {
+  backYard, bindBackYard, DISTANT_DOG, DISTANT_DOG_SPRITE, directSoundPan, lookAround, panGains,
+} from "../../web/babyz/back-yard.mjs";
 
 // The value of random() whose draw, rand() >> 2, is `value`.
 const roll = value => (value * 4 + 1) / 32768;
@@ -184,8 +186,9 @@ function backYardPage({house = false, draws = []} = {}) {
         event.detail.recording = recording;
         recordings.push(recording);
         events.push([event.detail.action, event.detail.index, event.detail.gains]);
-      } else if (event.type === "babyz-event-to-all") events.push([event.type, event.detail.event, event.detail.at]);
-      else events.push(event.type);
+      } else if (event.type === "babyz-event-to-all") {
+        events.push([event.type, event.detail.event, event.detail.at, event.detail.sprite]);
+      } else events.push(event.type);
       return true;
     },
   };
@@ -262,12 +265,13 @@ test("a recording that plays at the same pan plays on, and one that has ended or
 
 test("the page sends the dog's event 13 to the characters with the DistantDog's draw point", () => {
   // The opening draws with the dog on at the pan 50 + 0, and the first look's: the dog barks recording 3 and sends
-  // the event at 0.
+  // the event at 0. The DistantDog is the event's sprite, a fixture by its adjective 0 of 5.
   const opening = [99, 99, 0, 0, 99, 0, 0, 99, 0, 0, 99, 0, 50, 0];
   const page = backYardPage({draws: [...opening, 99, 99, 99, 99, 99, 0, 0, 3, 0, 99]});
   assert.deepEqual(page.yard.barks, {on: true, pan: 50});
   page.advanceTo(14);
-  assert.deepEqual(page.events, [["barks", 3, panGains(1250)], ["babyz-event-to-all", 13, [0, 0]]]);
+  assert.deepEqual(page.events, [["barks", 3, panGains(1250)], ["babyz-event-to-all", 13, [0, 0], {kind: 5}]]);
+  assert.equal(page.events[1][3], DISTANT_DOG_SPRITE);
   assert.deepEqual(page.draws, []);
 });
 
