@@ -1413,7 +1413,8 @@ export function createBabyState(doc, random, shown) {
   // cry's goal reads, and of 6, which the reaction to clothes reads.
   //
   // `diaper` is the baby's diaper and poop countdown, which its first update on a page whose pose view holds the poop
-  // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages).
+  // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages). `hiccups` is byte 0x46dc,
+  // which that block sets and a blink clears (blinked in bindBabyPicking), and a new baby has none.
   const babble = doc.getElementById("baby-voice")?.dataset.babble;
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
                           dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
@@ -1428,6 +1429,9 @@ export function createBabyState(doc, random, shown) {
     });
     doc.addEventListener("babyz-voice-sound", event => { voice.loud = Boolean(event.detail?.loud); });
   }
+  // The module that draws the eyes asks about each blink (live-models.mjs), and the baby of the room the player is in
+  // answers.
+  doc.addEventListener?.("babyz-baby-blink", event => shown()?.blink(event.detail));
   // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
   // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, which the reach's grab sets and only
   // InitBabySprite clears (0x55ec98, 0x583df3), so the baby keeps it from room to room.
@@ -1441,7 +1445,8 @@ export function createBabyState(doc, random, shown) {
   // strength of the expression its face shows (field 0x547c, express), null while none is kept.
   const face = doc.getElementById("baby-face")?.dataset.face;
   const feels = face || doc.getElementById("baby-eyes");
-  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, touchedAt: -Infinity, tickleLock: false,
+  return {ticks: 0, careDeadline: 0, storedScripts: {}, voice, diaper: null, hiccups: false, touchedAt: -Infinity,
+          tickleLock: false,
           cryTouch: false, action: -1, face: face ? createFace(JSON.parse(face)) : null, eyes: "", follows: null,
           attention: freshAttention(), emotions: feels ? firstEmotions(random) : null, expression: null};
 }
@@ -1723,9 +1728,11 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The goal manager runs once in each of the baby's updates, which the shell counts (g_ShlGlobals + 0x67c), and its
   // plans start the page's states (babyz/autonomous-play.md#the-goal-manager). InitBabySprite adds goal 8 at
   // priority 99 (0x5862a2-0x58633e).
+  // BabySprite::AreWeAsleep (slot +0x418, VA 0x58e202): asleep in the crib or on the floor.
+  const areWeAsleep = () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
   const goals = createGoalManager({
     frames: () => baby.ticks,
-    asleep: () => Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep")),
+    asleep: areWeAsleep,
     started: name => onResume?.(name),
     generate() {
       // GenerateNewGoal's search of context 3 over the goals the page has (goalsHere).
@@ -2340,7 +2347,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const food = careLine?.dataset ?? stored, rest = energyLine?.dataset ?? stored;
   const fullness = () => Number(food?.fullness ?? 50);
   const energy = () => Number(rest?.energy ?? 50);
-  const brain3 = () => Number(rest?.brain3 ?? 50);
+  // Without either, the baby is a new one, whose brain value 3 is 0 (PetzInfoPOD::PetzInfoPOD, VA 0x5fb7f8).
+  const brain3 = () => Number(rest?.brain3 ?? 0);
   // GetTiredLevel (slot +0x9d8, VA 0x59872f): the larger of four times what the energy lacks to 25 and brain value 3.
   const tiredLevel = () => Math.max(4 * Math.max(0, 25 - energy()), brain3());
   function setCare(changes) {
@@ -2863,6 +2871,31 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (pendingVoice.token !== -1) return;
     pendingVoice.token = action;
     pendingVoice.drama = 1;
+  }
+  function blinked(detail) {
+    // What CharacterSprite::HandleBlinkingHiccupingBurping (VA 0x5d87ae) asks for with a blink, through
+    // RequestBabyVocalization(type, 1) (slot +0x5b8, 0x434d05). `detail` names the blink, "closed" as it shuts the lids
+    // or "opened" as it opens them, and holds the count of updates it drew to its next step, which a yawn and the
+    // hiccups change. The test of slot +0x1c that comes first always passes for a baby (0x5d882d, 0x5d89ab), and the
+    // screen saver's, which the pages do not have, is left out (0x5d8a31).
+    if (detail.blink === "closed") {
+      // A yawn at a percentChance of brain value 3 for a baby awake (0x5d89f1-0x5d8a1e): type 3, action 481, at
+      // percentChance(80), which puts the blink's next step rand2(10, 30) updates away, and otherwise type 15, action
+      // 482, rand2(2, 4) x 14 away (0x5d8a65-0x5d8acb). The count holds even when another vocalization waits.
+      if (areWeAsleep() || !percentChance(brain3())) return;
+      const long = !percentChance(80);
+      requestSound(long ? 482 : 481);
+      detail.countdown = long ? rand2(2, 4, random) * 14 : rand2(10, 30, random);
+    } else if (!baby.hiccups) {
+      // A burp, type 2, action 350, for a baby fuller than 97 at percentChance(10), awake (0x5d88fd-0x5d8941).
+      if (fullness() > 97 && percentChance(10) && !areWeAsleep()) requestSound(350);
+    } else {
+      // A hiccup, type 9, action 353, then twice the count at percentChance(50), and the hiccups end at
+      // percentChance(5) or for a baby asleep (0x5d8858-0x5d88ca).
+      requestSound(353);
+      if (percentChance(50)) detail.countdown *= 2;
+      if (percentChance(5) || areWeAsleep()) baby.hiccups = false;
+    }
   }
   function clothesSound() {
     // The reaction to clothes asks for sound type PickFrom3(11, 5, 18) (0x4f8f9a): a laugh, which GetALaugh draws with
@@ -4964,9 +4997,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       return;
     }
     diaper.block = 140;
-    // The page runs the block on the floor, where it plays cries and plans' scripts. The block's hunger, wants, other
-    // babies, the shortening of the countdown and its other draws are left out.
-    if (seat.state !== "floor") return;
+    // The page runs the block's diaper and search on the floor, where it plays cries and plans' scripts. The block's
+    // hunger, wants, other babies, the shortening of the countdown and its other draws are left out.
+    if (seat.state === "floor") diaperAndSearch(diaper);
+    // At its end the block gives a baby awake the hiccups at percentChance(1) and then percentChance(30)
+    // (0x55ac16-0x55ac77).
+    if (percentChance(1) && percentChance(30) && !areWeAsleep()) baby.hiccups = true;
+  }
+  function diaperAndSearch(diaper) {
     // A dirty diaper (0x55a96c-0x55aaa3): without a word it wants to say, the baby wants to say concept 33's at
     // percentChance(5) (slot +0x614, 0x55a980-0x55a9ba). More than 15 whole minutes, difftime of time() and the
     // diaper's time over 60.0, truncated, and a percentChance(5) start a cry about concept 33 (0x55a9c0-0x55aa45).
@@ -5670,7 +5708,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.assign(baby.attention, {to: null, before: null});
   }
   const binding = {stop: leave, arrive, staysBehind, resume, enter, entered, restart, update: faceUpdate,
-                   hear: hearWord};
+                   hear: hearWord, blink: blinked};
   return binding;
 }
 

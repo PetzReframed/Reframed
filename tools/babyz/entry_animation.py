@@ -235,6 +235,11 @@ HOLD_VOCAL = (109, 111)
 BABBLE_ACTIONS = (27, 120, 28, 29, 126, 132, 30, 138, 33, 144, 150, 156, 31, 162, 168, 174, 180, 186, 192, 198, 204, 210)
 CRY_ACTIONS = (105, 106, 107)
 VOCAL_ACTIONS = (22, 23, 24, 25, 26, 111, 112, *BABBLE_ACTIONS, *CRY_ACTIONS)
+# The burp, the hiccup and the two yawns, sound types 2, 9, 3 and 15 of RequestBabyVocalization, that
+# HandleBlinkingHiccupingBurping asks for (VA 0x434d05, 0x5d87ae,
+# babyz/live-drawing.md#the-yawn-the-burp-and-the-hiccups). They lie in the master's scripts, and each script of the
+# burp plays one of four recordings.
+BLINK_ACTIONS = (350, 353, 481, 482)
 # The poop (babyz/autonomous-play.md#poop-on-the-pages). BabyPlanPoop plays metascript 360 in step 4 for a baby offered
 # no sprite, 661 in step 8 and 362 in step 12 (VA 0x572a78, 0x572d33, 0x572f6f). Besides the sitting actions, action
 # 13, which only aims fudgers, and action 46 of the follow-ups, they play actions 645, 662, 642 and 64 and transition
@@ -1074,6 +1079,9 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                 # The baby's voice and the entry's follow-up join when all the vocal actions, the
                                 # follow-up's metascripts and the groups of the actions its scripts play are there.
                                 vocal = vocal_actions(sources)
+                                # The actions a blink asks for join the voice where they all play.
+                                if vocal:
+                                    vocal.update(vocal_actions(sources, BLINK_ACTIONS))
                                 follow_up = (metascripts(sources, (VOCAL_METASCRIPT, FOLLOW_UPS[action_id]))
                                              if vocal and action_id in FOLLOW_UPS else {})
                                 follow_groups, variants = (follow_up_groups(sources, master, FOLLOW_UPS[action_id])

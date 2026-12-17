@@ -341,9 +341,11 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // the walk's frames the paws, at the model origin too. With `play` it also holds the pick-up and the swat, drawn live,
 // the first frame of each of their actions marked. With `hold` it also holds the play with a held toy and its drop,
 // drawn live. `falling` holds the drawings of the falling tears and gives the turn of the head of each frame shown.
+// `stored` gives the storage panel's care values.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
                    cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
-                   spins = false, walk = false, play = false, hold = false, falling = null, clothes = false} = {}) {
+                   spins = false, walk = false, play = false, hold = false, falling = null, clothes = false,
+                   stored = null} = {}) {
   const handlers = {};
   const scene = {
     dataset: clothes ? {room: "Clothes Closet", mirror: MIRROR} : {},
@@ -397,7 +399,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
-    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, ...(cry ? [108, 118, 109] : [])]) {
+    for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, 350, 353, 481, 482,
+                          ...(cry ? [108, 118, 109] : [])]) {
       nodes["layered-" + action] = {dataset: {frames: "2,2", voice: ""}, children: [
         {dataset: {layerFrame: "1", sound: action + "a", script: "0"}},
         {dataset: {layerFrame: "0", sound: action + "b", script: "1"}}]};
@@ -415,6 +418,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     nodes["events-645-0"] = {children: [{dataset: {at: "1", layeredVocal: "109", count: "1"}}]};
     nodes["held-audio"] = {dataset: {diaperStatus: diaper}};
   }
+  if (stored) nodes["babyz-storage"] = {dataset: stored};
   const docHandlers = {};
   for (const id of ["held-reference-0", "held-still-0", "held-moving-0"]) nodes[id] = frame({});
   nodes["entry-reference-0"] = frame(entry ? {states: entry} : {});
@@ -836,12 +840,12 @@ test("a page without the spins turns a baby turned away to the player at once", 
 // A movable toy shown in the room, 20 pixels square about its place.
 const floorToy = (x, y) => ({id: "ball", dataset: {toyKind: "ball", drawRect: "-10,-10,10,10"},
                              getAttribute: name => name === "transform" ? `translate(${x} ${y})` : null});
-// The draws that give the baby the goal that plays with a toy and its pick-up plan. The filter draws for brain value
-// 3, which the page gives as 50, for its match, for the shelf's toys and for the toy (words 0). Word 1804, a 451 of
-// the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
+// The draws that give the baby the goal that plays with a toy and its pick-up plan. The filter draws for its match, for
+// the shelf's toys and for the toy (words 0), and not for brain value 3, which a new baby has at 0. Word 1804, a 451
+// of the 503, passes the babble, the idle goal and LookAroundAtToys and draws the goal. Word 80, a 20, selects the
 // pick-up, word 200, a 50, asks for no sound, word 40, a 10, leaves byte 0x461c clear, and state 27 draws for its look
 // (word 0).
-const PLAY_WORDS = [0, 0, 0, 0, 1804, 80, 200, 40, 0];
+const PLAY_WORDS = [0, 0, 0, 1804, 80, 200, 40, 0];
 
 test("the goal that plays with a toy joins the draw with the toy its filter finds, before the poop", () => {
   const shell = [0, 0, 1024, 768];
@@ -857,7 +861,7 @@ test("a baby next to the toy it wants ends its walk at once, and the page ends t
   // 4, the pick-up, ends the page's plan and its goal, and the next goal, the babble (words 0 for the filter, the
   // draw and the phoneme), plays action 2 in the same update.
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(500, 690)],
-                         words: [...PLAY_WORDS, 0, 0, 0, 0, 0, 0]});
+                         words: [...PLAY_WORDS, 0, 0, 0, 0, 0]});
   baby.moveTo(500, 650);
   assert.deepEqual(baby.entered(), ["idle-sit-0"]);
   assert.deepEqual(baby.resumes(), ["playWithSprite", "babble"]);
@@ -1108,7 +1112,7 @@ test("a baby swats a toy of size 100: the hand that comes down on it pushes it t
   // behind the transitions from state 24 to 40.
   const toy = movableToy(500, 720, 100);
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24", toys: [toy],
-                         words: [0, 0, 0, 0, 240, 200, 0, 0, ...Array(200).fill(0)]});
+                         words: [0, 0, 0, 240, 200, 0, 0, ...Array(200).fill(0)]});
   baby.moveTo(500, 690);
   assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
   assert.deepEqual(baby.updates(3), [["idle-3-4-0"], ["swat-4-40-0"], ["swat-422-1"]]);
@@ -1184,7 +1188,7 @@ test("a walking baby wholly outside the room is moved back to its edge and turns
   // still does not overlap the room, so state 33 turns the baby toward the toy at once at the end of the lap, where
   // the rotation's aim would have turned it one unit a frame.
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, entry: "24,24", toys: [floorToy(700, 650)],
-                         words: [0, 0, 0, 0, 240, 80, 200, 40, ...Array(200).fill(0)]});
+                         words: [0, 0, 0, 240, 80, 200, 40, ...Array(200).fill(0)]});
   baby.moveTo(500, 900);
   baby.entered();
   assert.deepEqual(baby.resumes(), ["playWithSprite"]);
@@ -1665,8 +1669,9 @@ test("the first update loads the diaper as LoadBabyBiorhythms does, from the sta
   baby.entered();
   // percentChance(20) fails for word 80, a 20, so the countdown is rand2(2, 30) x 840, 1,680 for word 0. The dirty
   // diaper keeps the time of the load and draws the countdown again, rand2(30, 90) x 840, 32 x 840 for word 8, which
-  // the update then counts down by 1. The block fails the 5 percent for the word the baby wants to say (word 20).
-  baby.words.push(80, 0, 8, 20);
+  // the update then counts down by 1. The block fails the 5 percent for the word the baby wants to say (word 20) and
+  // the 1 percent for the hiccups (word 4).
+  baby.words.push(80, 0, 8, 20, 4);
   baby.update();
   assert.deepEqual(baby.words, []);
   assert.deepEqual(state.diaper, {status: 1, time: 1_234_000, countdown: 26_879, block: 140});
@@ -1682,10 +1687,11 @@ test("a run-out poop countdown draws the poop after the entry's goal, and metasc
   const baby = idleBaby({voice: true, poop: true, entry: "24,24", state, words: [0, 0, 0]});
   assert.deepEqual(baby.entered(), ["idle-sit-0"]);
   assert.deepEqual(baby.words, []);
-  // The update that finds the follow-up at its end draws among Babble, the idle goal, LookAroundAtToys and the poop,
-  // 950 in all: word 1804 draws 451, the poop. Plan 28 plays metascript 360: word 0 passes the look at the user, action
-  // 13 only aims fudgers, and action 2 plays once for word 0.
-  baby.words.push(1804, 0, 0);
+  // The update that finds the follow-up at its end runs the block, which gives no hiccups (word 4), and draws among
+  // Babble, the idle goal, LookAroundAtToys and the poop, 950 in all: word 1804 draws 451, the poop. Plan 28 plays
+  // metascript 360: word 0 passes the look at the user, action 13 only aims fudgers, and action 2 plays once for
+  // word 0.
+  baby.words.push(4, 1804, 0, 0);
   assert.deepEqual(baby.update(), ["idle-sit-0"]);
   assert.deepEqual(baby.resumes(), ["poop"]);
   assert.deepEqual(baby.words, []);
@@ -1709,8 +1715,9 @@ test("a run-out poop countdown draws the poop after the entry's goal, and metasc
 });
 
 test("past the plan's first 3 seconds the poop dirties the diaper and plays metascript 362", () => {
+  // The follow-up plays as in the test above (words 0), and the first update's block gives no hiccups (word 4).
   const state = poopState({status: 0, time: 0, countdown: 1, block: 0});
-  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0],
+  const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 50, state, words: [0, 0, 0, 4],
                          now: () => 1_234_000_000});
   baby.entered();
   // The follow-up's action 2 plays its 50 frames, so the update that finds it at its end, the 50th, draws the poop as
@@ -1727,8 +1734,9 @@ test("past the plan's first 3 seconds the poop dirties the diaper and plays meta
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.voices(), ["23a", "361a"]);
   // HandleBiorhythms' block, which ran in the first update, runs again in the 142nd: the poop is due, its draw (word 0)
-  // gives the poop at priority 99, and AddGoal refuses it, as the active goal is the poop at that priority.
-  baby.words.push(0);
+  // gives the poop at priority 99, and AddGoal refuses it, as the active goal is the poop at that priority. The block
+  // gives no hiccups (word 4).
+  baby.words.push(0, 4);
   baby.updates(48);
   assert.deepEqual(baby.words, []);
   assert.deepEqual(baby.diapers(), []);
@@ -1788,6 +1796,88 @@ test("drama variable 1's urgency counts its occurrences in the last period, and 
   // Once it is older, the list keeps it and loses the second oldest.
   setJustOccurred(times, 6731, 240);
   assert.deepEqual(times, [6731, 6730, 30, 10]);
+});
+
+// A blink of the eyes as live-models.mjs reports it, with the count of 50 updates to its next step: the vocalization
+// the baby asks for with it, which is cleared again, and the count it keeps.
+function blink(baby, state, kind) {
+  const detail = {blink: kind, countdown: 50};
+  baby.binding.blink(detail);
+  const asked = state.voice.token;
+  state.voice.token = -1;
+  return [asked, detail.countdown];
+}
+
+test("as a blink shuts the lids, a baby yawns at a percent chance of its brain value 3", () => {
+  const state = poopState(null);
+  const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0], state, stored: {brain3: "40"}});
+  baby.entered();
+  // percentChance(40) passes for word 156, a 39, and percentChance(80) for word 0: action 481, and the blink's next
+  // step rand2(10, 30) updates away, 10 for word 0.
+  baby.words.push(156, 0, 0);
+  assert.deepEqual(blink(baby, state, "closed"), [481, 10]);
+  // It fails for word 160, a 40, which leaves the count.
+  baby.words.push(160);
+  assert.deepEqual(blink(baby, state, "closed"), [-1, 50]);
+  // percentChance(80) fails for word 320, an 80: action 482, rand2(2, 4) x 14 updates away, 3 x 14 for word 4.
+  baby.words.push(0, 320, 4);
+  assert.deepEqual(blink(baby, state, "closed"), [482, 42]);
+  // Another vocalization that waits keeps its place, and the count changes all the same.
+  state.voice.token = 23;
+  baby.words.push(0, 0, 0);
+  baby.binding.blink({blink: "closed", countdown: 50});
+  assert.equal(state.voice.token, 23);
+  // An opening asks for nothing from a baby that is not full and has no hiccups.
+  state.voice.token = -1;
+  assert.deepEqual(blink(baby, state, "opened"), [-1, 50]);
+  assert.deepEqual(baby.words, []);
+  // A new baby's brain value 3 is 0, at which the draw fails, even for word 0.
+  const fresh = poopState(null);
+  const other = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0], state: fresh});
+  other.entered();
+  other.words.push(0);
+  assert.deepEqual(blink(other, fresh, "closed"), [-1, 50]);
+  assert.deepEqual(other.words, []);
+});
+
+test("as a blink opens the lids, a baby fuller than 97 burps, and one with the hiccups hiccups until they end", () => {
+  const state = poopState(null);
+  const baby = idleBaby({voice: true, entry: "24,24", words: [0, 0, 0], state, stored: {fullness: "98"}});
+  baby.entered();
+  // percentChance(10) passes for word 36, a 9: action 350. A baby at 97 makes no draw.
+  baby.words.push(36);
+  assert.deepEqual(blink(baby, state, "opened"), [350, 50]);
+  baby.nodes["babyz-storage"].dataset.fullness = "97";
+  assert.deepEqual(blink(baby, state, "opened"), [-1, 50]);
+  // The hiccups: action 353 at each opening, twice the count at percentChance(50) (word 196, a 49), and they go on
+  // when percentChance(5) fails (word 20, a 5).
+  state.hiccups = true;
+  baby.words.push(196, 20);
+  assert.deepEqual(blink(baby, state, "opened"), [353, 100]);
+  assert.equal(state.hiccups, true);
+  // They end at percentChance(5) (word 16, a 4), here with the count kept (word 200, a 50).
+  baby.words.push(200, 16);
+  assert.deepEqual(blink(baby, state, "opened"), [353, 50]);
+  assert.equal(state.hiccups, false);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the biorhythms' block gives a baby awake the hiccups at a 1 and then a 30 percent chance", () => {
+  // As in the test of the diaper's load: the follow-up's draws (words 0), then the diaper's (words 80 and 0).
+  const hiccups = (...words) => {
+    const state = poopState(null);
+    const baby = idleBaby({voice: true, poop: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
+                           now: () => 1_234_000_000});
+    baby.entered();
+    baby.words.push(80, 0, ...words);
+    baby.update();
+    assert.deepEqual(baby.words, []);
+    return state.hiccups;
+  };
+  // Word 0 passes both, and word 120, a 30, fails the second, as word 4 fails the first.
+  assert.equal(hiccups(0, 0), true);
+  assert.equal(hiccups(0, 120), false);
+  assert.equal(hiccups(4), false);
 });
 
 test("a loud sound makes the baby ask for action 111 once, and a lasting one a curious sound 28 updates later", () => {

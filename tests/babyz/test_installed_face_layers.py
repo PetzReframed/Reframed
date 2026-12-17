@@ -16,8 +16,8 @@ from server.petz.assets import PeFile, lnz_sections
 from server.petz.scp import ScpFile, command_table
 from server.petz.textures import indexed_bitmap
 from tools.babyz.baby_model import layer_frames
-from tools.babyz.entry_animation import (CRY_REQUESTS, FACE_LAYERS, HOLD_VOCAL, POOP_LAYERED, TABLE_CRY_VOCAL,
-                                         TICKLE_GIGGLES, VOCAL_ACTIONS, face_poses, layered_poses)
+from tools.babyz.entry_animation import (BLINK_ACTIONS, CRY_REQUESTS, FACE_LAYERS, HOLD_VOCAL, POOP_LAYERED,
+                                         TABLE_CRY_VOCAL, TICKLE_GIGGLES, VOCAL_ACTIONS, face_poses, layered_poses)
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -403,7 +403,7 @@ class InstalledFaceLayerTests(unittest.TestCase):
         self.assertEqual({action for action, held in master.actions.items()
                           if {row[0] for row in elsewhere} & set(held.scripts)}, {32, 292})
         self.assertFalse({238, 241, 242, 245} & {*VOCAL_ACTIONS, *POOP_LAYERED, *CRY_REQUESTS, *HOLD_VOCAL,
-                                                 *TABLE_CRY_VOCAL, *TICKLE_GIGGLES})
+                                                 *TABLE_CRY_VOCAL, *TICKLE_GIGGLES, *BLINK_ACTIONS})
         # The children's scripts hold no such command.
         for child in CHILDREN:
             with self.subTest(child):
@@ -769,7 +769,8 @@ class InstalledFaceLayerTests(unittest.TestCase):
                 # Every vocal action the pages play is followed, and none of its scripts names a frame to be measured
                 # from.
                 names = [str(action) for action in dict.fromkeys((
-                    *VOCAL_ACTIONS, *POOP_LAYERED, *CRY_REQUESTS, *HOLD_VOCAL, *TABLE_CRY_VOCAL, *TICKLE_GIGGLES))]
+                    *VOCAL_ACTIONS, *POOP_LAYERED, *CRY_REQUESTS, *HOLD_VOCAL, *TABLE_CRY_VOCAL, *TICKLE_GIGGLES,
+                    *BLINK_ACTIONS))]
                 voices = layered_poses(sources, names)
                 self.assertEqual(list(voices), names)
                 self.assertTrue(all(frames and reference == frames[0]

@@ -75,6 +75,23 @@ test("a script aims one lid at a time, and no other fudger moves them", () => {
   assert.deepEqual(eyes.lids, {leftClosure: 33, rightClosure: 60, leftSlant: -28, rightSlant: 5});
 });
 
+test("each blink is heard as it shuts and opens the lids, and keeps the count it is given back", () => {
+  // The first blink's count of 3 becomes 20, so the lids open in the 22nd update, which draws 129 to the next blink.
+  const heard = [];
+  const eyes = createEyes(RARE, (blink, countdown) => {
+    heard.push([blink, countdown]);
+    return blink === "closed" ? 20 : countdown;
+  });
+  steps(eyes, 21);
+  assert.deepEqual(heard, [["closed", 3]]);
+  steps(eyes, 1);
+  assert.deepEqual(heard, [["closed", 3], ["opened", 129]]);
+  steps(eyes, 129);
+  assert.equal(heard.length, 2);
+  steps(eyes, 1);
+  assert.deepEqual(heard.at(-1), ["closed", 3]);
+});
+
 test("an eye shows the lids and the iris the original draws", () => {
   // Each row is an eye: whether it is the second of [Eyes], its half-width, the up and the across row of the eyes'
   // basis, the baby's turn, the iris's offset, and the closure and the slant of its lid. What the original drew

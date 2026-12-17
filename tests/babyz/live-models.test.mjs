@@ -710,6 +710,22 @@ test("the irises follow the look of the baby on prepared frames too, as far as t
   assert.deepEqual(iris(), [10, 20]);
 });
 
+test("each blink goes to the playback as babyz-baby-blink, which may put off the blink's next step", () => {
+  const page = eyedPage({"baby-eyes": {dataset: {upper: "#d0a080", skin: "#f0c0a0", left: "7"}}}, "#entry-reference-0");
+  const heard = [];
+  page.doc.dispatchEvent = ({type, detail}) => {
+    assert.equal(type, "babyz-baby-blink");
+    heard.push({...detail});
+    if (detail.blink === "closed") detail.countdown = 20;
+  };
+  page.bind();
+  // The clock's draws are 16384 of 32768: the blink counts 2 updates, which the playback makes 20, and then 126.
+  for (let update = 0; update < 21; update++) page.update();
+  assert.deepEqual(heard, [{blink: "closed", countdown: 2}]);
+  page.update();
+  assert.deepEqual(heard, [{blink: "closed", countdown: 2}, {blink: "opened", countdown: 126}]);
+});
+
 test("a page without the eyelids' colors keeps no clock and draws no lids", () => {
   const page = eyedPage({}, "#entry-reference-0");
   page.bind();

@@ -13,8 +13,10 @@ import subprocess
 import unittest
 
 from server.petz.assets import PeFile, lnz_sections
+from server.petz.scp import ScpFile, command_table
 from tests.babyz.test_doll_drawing import NODE, ROOT
 from tools.babyz.baby_appearance import baby_eyelashes
+from tools.babyz.entry_animation import BLINK_ACTIONS, layered_action
 from tools.babyz.baby_model import house_form
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
@@ -166,6 +168,44 @@ class InstalledEyelidTests(unittest.TestCase):
         # The states' scripts step the fudgers, by slot 0x198 of the baby's vtable.
         self.same([(0x4e4dfc, "call", "dword ptr [edx + 0x198]")])
         self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + 0x198, 4))[0], 0x4e5b6b)
+
+    def test_a_blink_asks_for_a_yawn_a_burp_or_a_hiccup(self):
+        self.same([
+            # Opened, with the hiccups, byte 0x46dc: type 9, then twice the count at percentChance(50), and the hiccups
+            # end at percentChance(5) or asleep.
+            (0x5d884e, "mov", "cl, byte ptr [eax + 0x46dc]"), (0x5d885a, "push", "9"),
+            (0x5d8864, "call", "dword ptr [eax + 0x5b8]"), (0x5d886a, "push", "0x32"), (0x5d888c, "shl", "ecx, 1"),
+            (0x5d8897, "push", "5"), (0x5d88b8, "call", "dword ptr [edx + 0x418]"),
+            (0x5d88ca, "mov", "byte ptr [eax + 0x46dc], 0"),
+            # Without them, type 2 for brain value 1, the fullness, of 98 or more at percentChance(10), awake.
+            (0x5d88df, "mov", "eax, 1"), (0x5d88fd, "call", "dword ptr [edx + 0xc]"), (0x5d8900, "cmp", "eax, 0x62"),
+            (0x5d8903, "jl", "0x5d8947"), (0x5d8905, "push", "0xa"), (0x5d8926, "call", "dword ptr [edx + 0x418]"),
+            (0x5d8937, "push", "2"), (0x5d8941, "call", "dword ptr [edx + 0x5b8]"),
+            # Shut: awake, a percentChance of brain value 3, then type 3 and rand2(10, 30) at percentChance(80), and
+            # type 15 and rand2(2, 4) x 14 otherwise.
+            (0x5d89d3, "mov", "ecx, 3"), (0x5d89f1, "call", "dword ptr [edx + 0xc]"),
+            (0x5d89ff, "call", "dword ptr [edx + 0x418]"), (0x5d8a15, "push", "eax"),
+            (0x5d8a1e, "call", "dword ptr [edx + 0x394]"), (0x5d8a65, "push", "0x50"), (0x5d8a7c, "je", "0x5d8aa7"),
+            (0x5d8a80, "push", "3"), (0x5d8a90, "push", "0x1e"), (0x5d8a92, "push", "0xa"),
+            (0x5d8a94, "call", "0x4f9165"), (0x5d8aa9, "push", "0xf"), (0x5d8ab9, "push", "4"), (0x5d8abb, "push", "2"),
+            (0x5d8ac5, "imul", "eax, eax, 0xe"), (0x5d8acb, "mov", "dword ptr [ecx + 0x459c], eax"),
+            # The block of HandleBiorhythms gives the hiccups at percentChance(1) and percentChance(30), awake.
+            (0x55ac16, "push", "1"), (0x55ac35, "push", "0x1e"), (0x55ac62, "call", "dword ptr [edx + 0x418]"),
+            (0x55ac77, "mov", "byte ptr [eax + 0x46dc], 1"),
+            # RequestBabyVocalization gives types 2, 3, 9 and 15 actions 350, 481, 353 and 482.
+            (0x434d62, "mov", "dword ptr [ecx + 0x7518], 0x15e"), (0x434d74, "mov", "dword ptr [edx + 0x7518], 0x1e1"),
+            (0x434df4, "mov", "dword ptr [eax + 0x7518], 0x161"),
+            (0x434e6e, "mov", "dword ptr [edx + 0x7518], 0x1e2")])
+        # The baby's slots for the request, AreWeAsleep and percentChance, and the request's cases of the four types.
+        for slot, address in ((0x5b8, 0x434d05), (0x418, 0x58e202), (0x394, 0x4113d0)):
+            self.assertEqual(struct.unpack("<I", self.read(BABY_VTABLE + slot, 4))[0], address)
+        self.assertEqual([struct.unpack("<I", self.read(0x434ee4 + 4 * (kind - 1), 4))[0] for kind in (2, 3, 9, 15)],
+                         [0x434d5f, 0x434d71, 0x434df1, 0x434e6b])
+        # Each action plays on the baby's layer, one recording to a script.
+        sources = [("BABY", ScpFile(self.module.get("SCP", "BABY"), command_table(self.exe.data)))]
+        for action in BLINK_ACTIONS:
+            scripts = layered_action(action, sources)
+            self.assertTrue(scripts and all(len(sounds) == 1 for _, sounds in scripts), action)
 
     def test_the_stock_appearance_colors_its_lids_and_only_the_girls_have_lashes(self):
         master = lnz_sections(self.module.get("LNZ", "BABYMASTER"))

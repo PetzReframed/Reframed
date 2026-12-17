@@ -14,8 +14,11 @@ CRIB_TURNS, CRIB_ACTION, CRIB_GOAL = (2, -7, 7), 20, 15
 # Sounds_Area_Nursery_Crib.txt, whose slots 0 to 6 name CRIB1 to CRIB7 (BabyStateDroppedOntoTableCouch::Execute,
 # VA 0x5c372c-0x5c3778).
 CRIB_SOUNDS = {"crib": range(7)}
-# Without a save the page starts from the 50 that XBrain::XBrain gives every brain value (VA 0x492f1b), as the meals do.
+# Without a save the page starts from the values that PetzInfoPOD::PetzInfoPOD gives a new baby over the 50 with which
+# XBrain::XBrain starts every brain value (VA 0x492f1b): the energy stays at 50, as the meals do, and brain value 3
+# becomes 0 (VA 0x5fb7b5, 0x5fb7f8).
 FRESH_BRAIN = 50
+FRESH_BRAIN3 = 0
 
 
 def crib_attribute(pose_view: str) -> str:
@@ -31,7 +34,7 @@ def energy_output(save: bytes | None = None) -> str:
     """The energy the crib and the hand change and brain value 3, which a shake of the hand tests, from `save` when one
     is given (babyz/sleep.md#what-sleep-changes)."""
     if save is None:
-        energy = third = FRESH_BRAIN
+        energy, third = FRESH_BRAIN, FRESH_BRAIN3
     else:
         # The care-field reader takes the save readers of the Nursery's page, which imports this module.
         from tools.babyz.care_fields import read_care_fields

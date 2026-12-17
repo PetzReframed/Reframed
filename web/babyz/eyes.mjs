@@ -22,13 +22,15 @@ const EXPRESSIONS = {
 };
 // The fudger types by which a script aims the lids itself (ScriptSprite::UpdateRequestedFudgerList, VA 0x4da20f).
 const FUDGERS = {15: "rightClosure", 16: "leftClosure", 17: "rightSlant", 18: "leftSlant"};
-// The blink of an awake baby. The yawn of a tired one, the burp of a full one and the hiccups, which
-// CharacterSprite::HandleBlinkingHiccupingBurping adds to it (VA 0x5d87ae), are layered actions the pages do not play.
+// The blink without the sounds that Petz 5 plays with it. Babyz plays the yawn, the burp and the hiccups instead, which
+// CharacterSprite::HandleBlinkingHiccupingBurping asks for with a blink (VA 0x5d87ae), as layered actions.
 const AWAKE = {shellField30: 0, asleep: false, fullness: 0, fatness: 0};
 
 // The eyes of one baby. The lids start 30 percent closed and level (InitScriptSprite, VA 0x4d0cea), and aim at the eyes
-// of a rested baby until another expression is asked for. `rand15` draws as the C library's rand() does.
-export function createEyes(rand15) {
+// of a rested baby until another expression is asked for. `rand15` draws as the C library's rand() does. `onBlink`
+// hears each blink, "closed" as it shuts the lids and "opened" as it opens them, with the count of updates it drew to
+// its next step, and gives back the count to keep, which a yawn or the hiccups change (entry-playback.mjs blinked).
+export function createEyes(rand15, onBlink = (blink, countdown) => countdown) {
   const lids = {leftClosure: 30, rightClosure: 30, leftSlant: 0, rightSlant: 0}, target = {...lids};
   const velocities = {leftClosure: 0, rightClosure: 0, leftSlant: 0, rightSlant: 0};
   let blink = {countdown: 0, closed: false, savedClosure: 0, special: false};
@@ -50,8 +52,9 @@ export function createEyes(rand15) {
     // and then the step of each lid toward its aim from where the blink left it (ScriptSprite::UpdateFudgers,
     // VA 0x4e5b6b, which the state's PopScript calls).
     step() {
-      const {state: {leftClosure, rightClosure, ...next}} = stepBlink({...blink, ...lids}, AWAKE, rand15, () => {});
-      blink = next;
+      const {state: {leftClosure, rightClosure, ...next}, transition} =
+        stepBlink({...blink, ...lids}, AWAKE, rand15, () => {});
+      blink = transition ? {...next, countdown: onBlink(transition, next.countdown)} : next;
       Object.assign(lids, {leftClosure, rightClosure});
       advanceEyelidChannels(lids, target, velocities);
     },

@@ -421,7 +421,13 @@ export function bindLiveModels(doc, clock = globalThis) {
     makeLiveGroups(doc, form);
     publishLayers(doc, form);
   }
-  const eyes = lidColors && createEyes(() => Math.floor(clock.Math.random() * 32768));
+  // The playback asks for the yawn, the burp and the hiccups with a blink, and a yawn or the hiccups put off the
+  // blink's next step (entry-playback.mjs blinked).
+  const eyes = lidColors && createEyes(() => Math.floor(clock.Math.random() * 32768), (blink, countdown) => {
+    const detail = {blink, countdown};
+    doc.dispatchEvent?.(new CustomEvent("babyz-baby-blink", {detail}));
+    return detail.countdown;
+  });
   const look = createLook(form?.head);
   const gaze = doc.getElementById("pose-gaze"), shown = new Map();
   // The turns and the layers each group's data from the balls was last worked out with, and the baby's depth order.
