@@ -159,7 +159,7 @@ async fn editor(bridge: Arc<Bridge>, command: &str, request: Request)
         return Err(StatusCode::FORBIDDEN);
     }
     let limit = match command {
-        "start" => MAX_REQUEST, "reply" => MAX_REPLY, "next" | "stop" => 256,
+        "start" => MAX_REQUEST, "reply" => MAX_REPLY, "next" | "pending" | "stop" => 256,
         _ => return Err(StatusCode::NOT_FOUND),
     };
     let mut input = body(&bridge, request, limit).await?;
@@ -175,6 +175,10 @@ async fn editor(bridge: Arc<Bridge>, command: &str, request: Request)
         *current = None;
     } else {
         let id = input["id"].as_u64().ok_or(StatusCode::BAD_REQUEST)?;
+        if command == "pending" {
+            let active = session.calls.iter().any(|call| call.id == id && call.message.is_none() && !call.answer.is_closed());
+            return Ok(Json(json!({"active":active})));
+        }
         let result = input.get_mut("result").ok_or(StatusCode::BAD_REQUEST)?.take();
         if !result["content"].is_array() { return Err(StatusCode::BAD_REQUEST); }
         let index = session.calls.iter().position(|c| c.id == id && c.message.is_none()).ok_or(StatusCode::GONE)?;
@@ -279,7 +283,7 @@ async fn mcp(State(endpoint): State<Endpoint>, request: Request) -> Response {
 pub fn serve(mut routes: Router, origin: &str) -> Router {
     let bridge = Arc::new(Bridge { origin: origin.to_owned(), current: Mutex::new(None), readers: Semaphore::new(4) });
     // Keep editor.js and its imports on the desktop payload's static file service.
-    for command in ["start", "next", "reply", "stop"] {
+    for command in ["start", "next", "pending", "reply", "stop"] {
         let bridge = bridge.clone();
         routes = routes.route(&format!("/__desktop_editor/{command}"), post(move |request: Request| editor(bridge, command, request)));
     }
@@ -394,6 +398,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_asset_editor_reports_cancelled_calls_to_the_page() {
+        let routes = serve(Router::new(), LOCAL);
+        let start = send(&routes, "start", tools()).await;
+        let page = json!({"session":start["session"]});
+        let client = client();
+        let request = json!({"jsonrpc":"2.0","id":"run","method":"tools/call","params":{"name":"inspect"}});
+        let response = tokio::spawn(rpc(&client, &start, request).send());
+        let call = next(&routes, &page).await;
+        let pending = json!({"session":start["session"],"id":call["id"]});
+        assert_eq!(send(&routes, "pending", pending.clone()).await["active"], true);
+        let cancel = json!({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":"run"}});
+        assert_eq!(rpc(&client, &start, cancel).send().await.unwrap().status(), StatusCode::ACCEPTED);
+        assert_eq!(send(&routes, "pending", pending).await["active"], false);
+        let closed: Value = response.await.unwrap().unwrap().json().await.unwrap();
+        assert_eq!(closed["error"]["code"], -32000);
+        send(&routes, "stop", page).await;
+    }
+
+    #[tokio::test]
     async fn desktop_asset_editor_bounds_outstanding_calls_routes_replies_and_closes_waiters() {
         let routes = serve(Router::new(), LOCAL);
         let start = send(&routes, "start", tools()).await;
@@ -412,12 +435,15 @@ mod tests {
         }
         let full: Value = call(MAX_CALLS).send().await.unwrap().json().await.unwrap();
         assert_eq!(full["error"]["code"], -32000);
+        let pending = json!({"session":start["session"],"id":last});
+        assert_eq!(send(&routes, "pending", pending.clone()).await["active"], true);
         let result = json!({"content":[{"type":"text","text":"done"}]});
         let reply = json!({"session":start["session"],"id":last,"result":result});
         send(&routes, "reply", reply.clone()).await;
         let actual: Value = responses.pop().unwrap().await.unwrap().unwrap().json().await.unwrap();
         assert_eq!(actual, json!({"jsonrpc":"2.0","id":format!("call-{}",MAX_CALLS-1),"result":result}));
         assert_eq!(routes.clone().oneshot(control("reply", reply)).await.unwrap().status(), StatusCode::GONE);
+        assert_eq!(send(&routes, "pending", pending).await["active"], false);
         send(&routes, "stop", page).await;
         for response in responses {
             let closed: Value = response.await.unwrap().unwrap().json().await.unwrap();

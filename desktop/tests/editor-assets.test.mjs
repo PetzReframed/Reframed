@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAssetTools,changedResources,renderAsset} from '../src/editor-assets.js';
+import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
+import {editorInstaller} from '../src/editor-install.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 
 function session(template,palette){
@@ -77,9 +79,33 @@ function moduleFixture(type,data){
  return bytes;
 }
 
-test('clothing edits include both species and keep all non-appearance bytes intact',async()=>{
+function clothingFixture(){
  const text='[Flat Clothing]\r\nShirt\r\nend\r\n#2.A\r\n18 35 -1 1 -1 1 0 0\r\n#1\r\n38 35 -1 1 -1 1 0 0\r\n##\r\nend\r\n';
  const source=moduleFixture('CLZ',new TextEncoder().encode(text)),kind='clothes';
+ return {source,kind,text};
+}
+
+test('definition edits use visible palette indices and leave untouched color aliases intact',async()=>{
+ const text='[Color Info Override]\r\n18 8\r\n19 9\r\n20 255\r\n21 0\r\n[Ballz Info]\r\n8 9 0 0 0 8 0 -1\r\n';
+ const bytes=moduleFixture('LNZ',new TextEncoder().encode(text)),kind='toy',templateId='base';
+ const {call,staged}=session({kind,name:'Ball.toy',bytes});
+ const row={resource:'1',section:'color info override'};
+ const before=await call('inspect_asset',{kind,templateId,...row});
+ assert.deepEqual(before.rows.map(item=>item.color),[248,7,245,244]);
+ const {id}=await call('edit_asset',{kind,templateId,colors:[{from:248,to:6}]});
+ const edited=staged.get(id);
+ const [resource]=changedResources(edited,bytes);
+ assert.equal(new TextDecoder().decode(resource.bytes),text.replace('18 8','18 6').replace('8 9 0','6 9 0'));
+ const balls=await call('inspect_asset',{kind,assetId:id,resource:'1',section:'ballz info'});
+ assert.deepEqual(balls.rows,[{row:0,color:6,outline:7,size:8}]);
+ const key=renderAsset(edited,{templateBytes:bytes,palette:new Uint8Array(1024)});
+ assert.deepEqual(key.swatches.filter(item=>item.changed).map(item=>item.index),[6]);
+ await assert.rejects(call('edit_asset',{kind,templateId,colors:[{from:248,to:8}]}),/reserved/);
+ await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...row,row:0,field:'color',value:0}]}),/reserved/);
+});
+
+test('clothing edits include both species and keep all non-appearance bytes intact',async()=>{
+ const {source,kind,text}=clothingFixture();
  const {call,staged}=session({kind,name:'Sweater.clo',bytes:source});
  assert.deepEqual((await call('list_asset_templates',{kind})).templates,[{id:'base',name:'Sweater.clo'}]);
  const {id}=await call('edit_asset',{kind,templateId:'base',colors:[{from:35,to:78}]});
@@ -108,6 +134,65 @@ test('clothing edits include both species and keep all non-appearance bytes inta
  await assert.rejects(call('edit_asset',{kind,templateId:'base',changes:[{resource:'1',section:'flat clothing',row:1,field:'code',value:5}]}));
  await assert.rejects(call('edit_asset',{kind,templateId:'missing',colors:[{from:35,to:78}]}));
  assert.equal(staged.size,2);
+});
+
+test('a saved clothing appearance replays against the template and restores the original',async()=>{
+ const {source,kind,text}=clothingFixture(),original=source.slice(),templateId='base';
+ const {call,staged}=session({kind,name:'Sweater.clo',bytes:source});
+ const {id}=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
+ const saved=new Map();
+ const storage={getItem:key=>saved.get(key)??null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)};
+ const reopen=()=>editorInstaller({storage,application:()=>({localFiles:{}})},{
+  template:async(type,key)=>{
+   assert.equal(type,kind);
+   assert.ok(key===templateId||key==='old');
+   return source;
+  }
+ });
+ await reopen().install(staged.get(id));
+ const [entry]=reopen().entries();
+ assert.equal(entry.templateId,templateId);
+ assert.equal(entry.edits.length,2);
+ assert.ok(!('bytes' in entry));
+ const overrides=await reopen().overrides();
+ const [clothing]=overrides.get(templateId);
+ function readGameResource(appearances){
+  const registry=createNativeResourceModuleRegistry(appearances),host=registry.hostServices;
+  const module={container:templateId,size:source.length,sha256:'test'};
+  const {type,name,language}=clothing,bytes=source.slice(640);
+  const metadata={container:templateId,type,name,language:String(language),size:bytes.length,offset:640,sha256:'original'};
+  registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes}]}]);
+  const handle=host.loadResource(module,host.findResource(module,name,type));
+  try{return host.lockResource(handle);}finally{host.freeResource(handle);}
+ }
+ assert.deepEqual(readGameResource(overrides),clothing.bytes);
+ assert.deepEqual(readGameResource(undefined),source.slice(640));
+ assert.equal(clothing.type,'CLZ');
+ assert.equal(new TextDecoder().decode(clothing.bytes),text.replaceAll('35','78'));
+ const stale={...entry,templateId:'old',sha256:'0'.repeat(64)};
+ storage.setItem(saved.keys().next().value,JSON.stringify([stale,entry]));
+ const skipped=[];
+ const current=await reopen().overrides((error,id)=>skipped.push([id,error.message]));
+ assert.equal(current.size,1);
+ assert.ok(current.has(templateId));
+ assert.equal(skipped[0][0],'old');
+ assert.match(skipped[0][1],/template changed/);
+ // A saved edit outside the appearance data must never reach the game.
+ entry.edits.push([2,[42]]);
+ storage.setItem(saved.keys().next().value,JSON.stringify([entry]));
+ await assert.rejects(reopen().overrides(),/intact/);
+ reopen().remove(templateId);
+ assert.equal(saved.size,0);
+ assert.deepEqual(readGameResource(await reopen().overrides()),source.slice(640));
+ assert.deepEqual(source,original);
+});
+
+test('the client can find templates that work in live trials',async()=>{
+ const kind='toy';
+ const templates=()=>['Tennis Ball','Hermit Crab'].map(title=>({name:title+'.toy',id:'Toyz/'+title+'.toy'}));
+ const {call}=createAssetTools({templates});
+ const result=await call('list_asset_templates',{kind});
+ assert.deepEqual(result.templates.map(t=>t.liveTrial),[true,false]);
 });
 
 test('recoloring a toy keeps sprite run headers, transparency and frame geometry',async()=>{

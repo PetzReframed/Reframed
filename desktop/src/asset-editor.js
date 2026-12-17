@@ -86,7 +86,22 @@ function openEditor(env,templates,installer){
  const toggle=button(toolbar,'Start MCP',toggleMcp);
  const address=element(toolbar,'input');
  address.readOnly=true;address.placeholder='Server stopped';address.setAttribute('aria-label','MCP URL');
- const copy=async text=>{await navigator.clipboard.writeText(text);report('Copied. Share credentials only with your chosen local client.');};
+ const manual=element(root,'textarea');
+ manual.readOnly=true;manual.hidden=true;manual.style.width='100%';
+ manual.setAttribute('aria-label','Copy connection details');
+ const hideCopy=()=>{manual.hidden=true;manual.value='';};
+ manual.onblur=hideCopy;
+ const copy=async text=>{
+  const link=credentials;
+  try{
+   await navigator.clipboard.writeText(text);
+   if(link===credentials)report('Copied. Share credentials only with your chosen local client.');
+  }catch{
+   if(link!==credentials)return;
+   manual.value=text;manual.hidden=false;manual.focus();manual.select();
+   report('Copy the selected text, then click outside the box to hide it.');
+  }
+ };
  const url=button(toolbar,'Copy URL',()=>copy(address.value));
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
  const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
@@ -175,6 +190,7 @@ function openEditor(env,templates,installer){
   catch(error){fail(error);throw error;}
  },disconnected(error){connected(null);fail(error);}});
  function connected(info){
+  hideCopy();
   if(!info)trial.stop();
   credentials=info;
   toggle.textContent=info?'Stop MCP':'Start MCP';

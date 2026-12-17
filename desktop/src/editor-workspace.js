@@ -1,7 +1,7 @@
 import {createAssetTools,inspectAsset,renderAsset,changedResources} from './editor-assets.js';
 import {createPetTools} from './editor-pets.js';
 import {createSoundTools} from './editor-sounds.js';
-import {overrideKind} from './editor-install.js';
+import {assetHash,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
@@ -61,7 +61,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
  }
  const context={...templates,application,stage,get};
  const pet=createPetTools(context);
- const groups=[pet,createAssetTools(context),createSoundTools(context)];
+ const groups=[createPetTools,createAssetTools,createSoundTools].map(create=>({create,tools:create(context).tools}));
  const tools=[...groups.flatMap(group=>group.tools),...penTools];
  const list=()=>[...drafts.values()].map(asset=>({...describe(asset),position:positions.get(asset.assetId)}));
  async function validate(asset){
@@ -71,8 +71,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    inspectAsset(asset);
    if(overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
   }
-  const hash=await crypto.subtle.digest('SHA-256',asset.bytes);
-  return {...describe(asset),sha256:Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('')};
+  return {...describe(asset),sha256:await assetHash(asset.bytes)};
  }
  async function place(args,signal=idle){
   const asset=get(args.assetId);
@@ -109,7 +108,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(group){
    // A late response from a stopped client must not publish a new draft.
    const session={...context,stage:asset=>{abortIfClosed(signal);return stage(asset);}};
-   const actions=group===pet?createPetTools(session):group===groups[1]?createAssetTools(session):createSoundTools(session);
+   const actions=group.create(session);
    return {content:[text(await actions.call(name,args))]};
   }
   const {assetId:id}=args;
@@ -134,7 +133,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
  }
  return {tools,invoke,get,drop,place,clear,list,validate,importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
-  readLocalSavedPet(bytes);
-  return stage({kind:'pet',name,bytes});
+  // A browser download can have a suffix or a different name. Petz uses the
+  // name in the save for both its roster and the isolated trial.
+  return stage({kind:'pet',name:readLocalSavedPet(bytes).name+'.pet',bytes});
  }};
 }

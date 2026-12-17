@@ -50,6 +50,8 @@ async def check(page, origin, bundle, out):
         elif data.get('session') != session:
             await route.fulfill(status=403)
             return
+        elif endpoint == 'pending':
+            answer = {'active': True}
         elif endpoint == 'next':
             answer = await calls.get()
         elif endpoint == 'reply':
@@ -134,8 +136,15 @@ async def check(page, origin, bundle, out):
     assert await pen.evaluate('canvas => canvas.toDataURL()') != blank
     assert await page.evaluate(SAVED) == 0
 
-    trial = await call('pen_run', assetId=draft)
-    assert trial['ready'] and trial['pet'] == draft
+    toys = (await call('list_asset_templates', kind='toy'))['templates']
+    template = next(t['id'] for t in toys if t['name'] == 'Tennis Ball.toy' and t['liveTrial'])
+    original = await call('inspect_asset', kind='toy', templateId=template)
+    color = original['sprites'][0]['colors'][0]
+    toy = await call('edit_asset', kind='toy', templateId=template,
+                     colors=[{'from': color, 'to': 86 if color == 85 else 85}])
+    await call('pen_place', assetId=toy['assetId'], x=140, picture=(640, 400))
+    trial = await call('pen_run', assetId=draft, toyId=toy['assetId'])
+    assert trial['ready'] and trial['pet'] == draft and trial['toy'] == toy['assetId']
     frame = dialog.locator('iframe[data-trial-ready="true"]')
     await frame.wait_for()
     await frame.content_frame.locator('canvas:visible').first.wait_for()

@@ -5,12 +5,16 @@ import {createNativeSceneMembership} from './native-scene-membership.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {createNativeToySpawn} from './native-toy-spawn.js';
 
+export function trialToy(name){
+ // The Hermit Crab has no away strip and cannot go back into the Case.
+ return NATIVE_TOY_RESOURCE_INVENTORY.find(({container})=>container.startsWith('Toyz/')&&
+  container!=='Toyz/Hermit Crab.toy'&&(name===container||name===container.slice(5)));
+}
+
 function starterToy(name){
  if(name===undefined)return null;
- // The Hermit Crab has no away strip and cannot go back into the Case.
- const row=NATIVE_TOY_RESOURCE_INVENTORY.find(({container})=>container.startsWith('Toyz/')&&
-  (name===container||name===container.slice(5)));
- if(!row||row.container==='Toyz/Hermit Crab.toy')throw Error('Choose a supported starter toy for the Playpen.');
+ const row=trialToy(name);
+ if(!row)throw Error('Choose a supported starter toy for the Playpen.');
  return '\\Resource\\'+row.container.replaceAll('/','\\');
 }
 

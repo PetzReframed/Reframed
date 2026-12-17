@@ -2,16 +2,53 @@
 
 [Interface](README.md)
 
-The desktop Petz editor lets a player connect an MCP client to a temporary workbench. A player can watch an asset change in the test pen before deciding whether to keep it.
+Open **Tools > AI Asset Editor** in a running desktop Petz game. You can watch a client make a pet, try a different coat and take the pet into a separate Playpen. You decide which files to keep. The editor has no built-in AI service.
 
-## Implementation plan
+## Connect a client
 
-1. Package the editor with desktop Petz. The web server, Docker image and other games have no editor bundle or listening endpoint.
-2. Start a loopback server only when the player requests it. Give each session a fresh bearer token. Closing the window or stopping the session must revoke access.
-3. Offer tools for inspecting game templates and making pets, breeds, toys, clothes, palettes and textures. Limit changes to supported data fields. Reopen the result with the game's readers.
-4. Keep drafts in memory. Render from draft bytes in a separate pen and return a view of that pen to the client. The client cannot browse the computer or the player's saved pets.
-5. Let the player choose which results to install or export. Keep built-in assets intact and provide a way back to them.
+1. Choose **Start MCP**. The address shows a loopback URL with a temporary port and the path `/mcp`.
+2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
+3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open Pet**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
+4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards the drafts.
 
-## Verification
+Keep the token private. A client on another device cannot use the loopback address. The browser game and the Docker server have no editor listener.
 
-Test the transport with a real loopback connection, including rejected requests and shutdown. Test asset round trips with generated data and the packaged templates. Test the boundary between preview and installation, and check the desktop payload separately from the web release.
+## Try a draft
+
+> List the cat breeds. Make a female Calico and ask me what to name her. Show her in the test pen. Make a second draft with a different coat color and place both side by side. Try my choice in the live Playpen, then ask me before installing anything.
+
+**Show in Pen** displays a preview. Click in the pen to position a draft. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
+
+**Run in Game** starts a separate, silent game with a copy of one pet. This uses more memory than a preview. It supports pets whose breed is available in a clean game. The client can include an edited starter toy marked `liveTrial` by `list_asset_templates`. The pen cannot fit new clothing or load a player's custom breed library. **End Trial** discards the private room and its temporary save. A trial ends automatically after five minutes.
+
+**Export** downloads the selected file. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
+
+| File | What Install does |
+| --- | --- |
+| Pet (`.pet`) | Adds a copy through the game’s pet importer. Choose a distinct name. |
+| Breed (`.cat`, `.dog`) | Adds a File Manager breed. A replacement affects all pets that use the breed. An additional breed needs a new name and an unused ID. |
+| Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
+| Pigz (`.pig`), Bunnyz (`.bunny`), toy (`.toy`), clothing (`.clo`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
+
+Toy and clothing changes reuse the original behavior. The editor supports changes to recognized data fields and indexed sprite colors. It does not author new executable behavior. An edited pet keeps its saved portrait until the game updates it.
+
+## Tool reference
+
+Use `tools/list` for the argument schemas. Use the returned `assetId` for a draft and `templateId` for a built-in file.
+
+| Task | Tools |
+| --- | --- |
+| Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
+| Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
+| Create a palette, bitmap texture or sound pack | `create_palette`, `create_texture`, `create_sound_pack` |
+| Inspect drafts, check their bytes and request player review | `list_drafts`, `validate_asset`, `request_install`, `discard_draft` |
+| Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
+| Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
+
+Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items. A sound pack accepts PCM WAV recordings in action order up to 640 KiB in total. The editor has no shell, general filesystem or network-fetch tools.
+
+## Implementation and checks
+
+The [desktop listener](../../../desktop/src/asset_editor.rs) serves one session at a time. The game page polls using a separate private key. Loss of the page expires the session after two minutes. Only the [desktop bundle](../../../desktop/src/asset-editor.js) registers the [authoring tools](../../../desktop/src/editor-workspace.js).
+
+The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies the desktop host responses and uses the real game workers. Rust tests exercise the actual loopback listener.

@@ -6,6 +6,11 @@ const folders={palette:'palettes',texture:'textures',cat:'catz',dog:'dogz',sound
 export const overrideKind=kind=>['toy','clothes','pig','bunny'].includes(kind);
 const key='petz.editor.overlays';
 
+export async function assetHash(bytes){
+ const hash=await crypto.subtle.digest('SHA-256',bytes);
+ return Array.from(new Uint8Array(hash),n=>n.toString(16).padStart(2,'0')).join('');
+}
+
 // Persist the edits and the template identity, never a complete game module.
 // Replay the edit against verified installed bytes on every start.
 export function editorInstaller({storage,files,configuration,application},templates){
@@ -36,14 +41,21 @@ export function editorInstaller({storage,files,configuration,application},templa
   }
   return edits;
  }
- async function overrides(){
+ async function overrides(onSkipped){
   const result=new Map();
-  for(const {kind,templateId,edits} of entries()){
-   if(!overrideKind(kind))throw Error('Unsupported appearance.');
-   const original=await templates.template(kind,templateId),bytes=original.slice();
-   for(const [offset,values] of edits)bytes.set(values,offset);
-   const rows=changedResources({kind,name:templateId.split('/').pop(),templateId,bytes},original);
-   result.set(templateId,rows);
+  for(const entry of entries()){
+   try{
+    const {kind,templateId,sha256,edits}=entry;
+    if(!overrideKind(kind))throw Error('Unsupported appearance.');
+    const original=await templates.template(kind,templateId);
+    if(await assetHash(original)!==sha256)throw Error('The installed template changed. Rebuild this appearance.');
+    const bytes=original.slice();
+    for(const [offset,values] of edits)bytes.set(values,offset);
+    result.set(templateId,changedResources({kind,templateId,bytes},original));
+   }catch(error){
+    if(!onSkipped)throw error;
+    onSkipped(error,entry?.templateId);
+   }
   }
   return result;
  }
@@ -54,8 +66,9 @@ export function editorInstaller({storage,files,configuration,application},templa
   if(overrideKind(kind)){
    const original=await templates.template(kind,templateId);
    changedResources(asset,original);
+   const sha256=await assetHash(original);
    const copy=entries().filter(entry=>entry.templateId!==templateId);
-   save([...copy,{kind,templateId,edits:differences(original,bytes)}]);
+   save([...copy,{kind,templateId,sha256,edits:differences(original,bytes)}]);
    return 'Appearance saved. Restart Petz to apply it.';
   }
   if(kind==='pet'){
@@ -84,8 +97,10 @@ export function editorInstaller({storage,files,configuration,application},templa
    files.setBrowserLocalFilesActive(storage,rows.length);
    files.setBrowserLocalBreedsActive(storage,rows);
   }finally{store.close();}
-  const applied=await game.sync({folder,name});
-  return applied?.applied?'Added to File Manager.':'Saved in File Manager. Check the file there before restarting.';
+  // A live refresh can fail after the durable write succeeded.
+  let applied;
+  try{applied=await game.sync({folder,name});}catch{}
+  return applied?.applied?'Added to File Manager.':'Saved in File Manager. Restart Petz to load the file.';
  }
  return {install,entries,remove,overrides};
 }

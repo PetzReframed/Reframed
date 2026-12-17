@@ -2,6 +2,8 @@
 // resource offset nor executable bytes are an input to these tools.
 import {inspectCustomBreedFile,matchBreedProgram,readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {replaceBreedLnz} from '../../web/petz/breed-file.js';
+import {trialToy} from '../../web/petz/browser-asset-trial.js';
+import {nativeDefinitionColor} from '../../web/petz/color-state.js';
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,localFileName} from '../../web/petz/browser-local-files-types.js';
@@ -70,6 +72,9 @@ const columns={
  'flat clothing':{color:1,outline:2,size:5},
  'add clothing':{x:1,y:2,z:3,color:4,outline:5,size:9},
 };
+// LNZ and CLZ readers translate four reserved color codes at load time.
+// Expose palette indices while keeping the original spelling of untouched rows.
+const isColor=field=>field==='outline'||field.toLowerCase().endsWith('color');
 function definition(bytes,type){
  const text=decodeLnzText(bytes),sections=new Map();
  let section='',part=0;
@@ -91,17 +96,18 @@ function definition(bytes,type){
   const fields={};
   for(const [field,index] of Object.entries(columns[section])){
    const token=tokens[index];
-   if(token&&Number.isInteger(Number(token[0])))fields[field]={value:Number(token[0]),start:line.index+token.index,length:token[0].length};
+   if(!token||!Number.isInteger(Number(token[0])))continue;
+   const raw=Number(token[0]),color=isColor(field);
+   fields[field]={value:color?nativeDefinitionColor(raw):raw,color,start:line.index+token.index,length:token[0].length};
   }
   sections.get(section).push(fields);
  }
  return {text,sections};
 }
-const isColor=field=>field==='outline'||field.toLowerCase().endsWith('color');
 function editDefinition(source,resource,colors,changes,fixed){
  const {text,sections}=definition(source,resource.type),edits=new Map();
- for(const rows of sections.values())for(const fields of rows)for(const [field,token] of Object.entries(fields)){
-  if(isColor(field)&&colors.has(token.value))edits.set(token,colors.get(token.value));
+ for(const rows of sections.values())for(const fields of rows)for(const token of Object.values(fields)){
+  if(token.color&&colors.has(token.value))edits.set(token,colors.get(token.value));
  }
  for(const {section,row,field,value} of changes){
   const token=sections.get(section)?.[integer(row,0,4095)]?.[field];
@@ -113,6 +119,7 @@ function editDefinition(source,resource,colors,changes,fixed){
  const chunks=[];let at=0;
  for(const [token,value] of [...edits].sort(([a],[b])=>a.start-b.start)){
   if(value===token.value)continue;
+  requireValue(!token.color||nativeDefinitionColor(value)===value,'This palette index is reserved in definition colors.');
   const next=String(value).padStart(token.length,' ');
   let start=token.start;
   if(fixed&&next.length>token.length){
@@ -344,8 +351,8 @@ function appearanceColors(bytes,type,original,record){
  for(const [section,entries] of definition(bytes,type).sections){
   const prior=before?.get(section);
   entries.forEach((fields,index)=>{
-   for(const [field,{value}] of Object.entries(fields)){
-    if(isColor(field)&&value>=0&&value<=255)record(value,!!prior&&prior[index]?.[field]?.value!==value);
+   for(const [field,{value,color}] of Object.entries(fields)){
+    if(color&&value>=0&&value<=255)record(value,!!prior&&prior[index]?.[field]?.value!==value);
    }
   });
  }
@@ -409,7 +416,7 @@ const indexSchema={type:'integer',minimum:0,maximum:255};
 const object=(properties,required=Object.keys(properties))=>({type:'object',properties,required,additionalProperties:false});
 const selector={kind:kindSchema,templateId:string,assetId:string};
 export const assetEditorTools=[
- {name:'list_asset_templates',description:'List built-in Petz templates of one kind. Clothing uses .clo. An edit always starts from a template or its staged copy.',inputSchema:object({kind:kindSchema})},
+ {name:'list_asset_templates',description:'List built-in Petz templates of one kind. Clothing uses .clo. Only toys marked liveTrial can be used with pen_run. An edit always starts from a template or its staged copy.',inputSchema:object({kind:kindSchema})},
  {name:'inspect_asset',description:'List editable sections and palette indices for a templateId or assetId. Supply resource, section and optional zero-based start for up to 64 rows, including variation branches.',inputSchema:object({...selector,kind:{type:'string',enum:kinds},resource:string,section:{type:'string',enum:Object.keys(columns)},start:{type:'integer',minimum:0,maximum:4095}},['kind'])},
  {name:'edit_asset',description:'Stage a copy of a built-in template or a previous edit. Map palette indices in definitions and indexed item sprites, or change individual numeric fields. Cat and dog edits replace the breed unless you supply both a new breedName no longer than the original and an unused breedId.',inputSchema:object({
   ...selector,colors:{type:'array',maxItems:256,items:object({from:indexSchema,to:indexSchema})},
@@ -468,7 +475,8 @@ export function createAssetTools(context){
   }
   const {kind,assetId,templateId}=args;
   requireValue(modules.includes(kind)||name==='inspect_asset'&&kinds.includes(kind),'Unsupported asset kind.');
-  if(name==='list_asset_templates')return {kind,templates:(await context.templates(kind)).map(({id,name})=>({id,name}))};
+  if(name==='list_asset_templates')return {kind,templates:(await context.templates(kind)).map(({id,name})=>
+   kind==='toy'?{id,name,liveTrial:Boolean(trialToy(id))}:{id,name})};
   requireValue((assetId===undefined)!==(templateId===undefined),'Choose exactly one templateId or assetId.');
   const input=assetId===undefined?await builtIn(kind,templateId):await context.get(assetId);
   requireValue(input?.kind===kind,'This asset is not in the selected category.');

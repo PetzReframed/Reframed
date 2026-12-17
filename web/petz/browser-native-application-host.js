@@ -56,7 +56,7 @@ export function connectBrowserPageWorker({view,worker,roots,onMessage=()=>{},gpu
   poseWorker.addEventListener('message',event=>{if(!disposed&&event.data?.k==='pose')presenter.submitPose(event.data);});
   poseWorker.postMessage({k:'port',port:pair.port2},[pair.port2]);worker.postMessage({k:'posePort',port:pair.port1},[pair.port1]);
  }
- const objects=createBrowserRemotePageObjects({nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
+ const objects=createBrowserRemotePageObjects({view,nested:message=>channel.nested(message),isServing:()=>channel.serving,post:message=>worker.postMessage(message),awaitEvent:(sequence,timeout)=>channel.awaitEvent(sequence,timeout)});
  // The worker's releases of page objects share the frame FIFO (k:'release', browser-worker-bridge.js), after every
  // frame, poses and retire event that named the handle. A retire resolves only the received publication owner;
  // normal publications require a live remote handle.

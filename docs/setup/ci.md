@@ -67,6 +67,7 @@ After a production Docker image passes its checks and publishes, the desktop wor
 digest. It packages Petz 5 and Oddballz separately with Tauri 2. Each installer includes its game's browser code
 and data. The desktop application serves those files on loopback and keeps saves in its own WebView profile.
 The packaging tools run inside the published image with its filesystem read-only. A production release packages the browser code and game assets from that image. A verification run uses its game assets and builds the browser code, help pages and menus from the selected branch. The preparation job validates the shared web release once and writes both game folders directly to a temporary output directory on the runner before uploading either archive.
+After the export, the runner builds the [AI Asset Editor](../petz/interface/asset-editor.md) into the Petz payload with [the desktop build script](../../tools/shared/build_desktop_editor.mjs). The game image and Oddballz payload do not contain that bundle.
 Use the game's backup and restore controls to transfer saves from a browser.
 
 The Petz payload includes its runtime settings, native application resources and Adoption Center locally. Shared Rehome listings and transfers use the desktop loopback API when the player enables sharing. The packager embeds no placeholder listings and requires no connection to the sharing service. Oddballz packages omit the Petz Rehome settings.

@@ -59,7 +59,8 @@ test('only the player installer submits checked copies to the running game',asyn
  assert.deepEqual(seen,[]);
  await installer.install(workspace.get(texture.assetId));
  const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
- const pet=workspace.importPet(name,bytes);
+ const pet=workspace.importPet(name.replace('.pet',' (1).pet'),bytes);
+ assert.equal(pet.name,name);
  const configuration=trialConfiguration(workspace.get(pet.assetId),null,new Map());
  assert.notEqual(configuration.assetTrial.pet.bytes,bytes);
  configuration.assetTrial.pet.bytes.fill(0);
