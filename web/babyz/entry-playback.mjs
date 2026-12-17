@@ -5566,6 +5566,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
   let tubFront = null;
   function drawTubFront() {
+    // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
+    // read (web/babyz/intercom.mjs bathed).
+    if (inTub()) roomPose.dataset.container = "bathtub";
+    else delete roomPose.dataset.container;
     const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
     if (shown && !tubFront) {
       tubFront = doc.createElementNS(roomPose.namespaceURI, "use");

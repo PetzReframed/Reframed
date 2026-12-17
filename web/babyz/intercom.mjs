@@ -1579,13 +1579,19 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // no frame to come, the stack's read position at 0x98 no longer below its count at 0x90 (Rag RVA 0x1435-0x144c,
   // Filmstrip::Update VA 0x4ab497), it takes each shown character of the room but its holder whose draw rectangle,
   // less 5 on each side, overlaps its own, edges apart, pushes Scrubbing and plays foley type 5, one of its six wipes.
-  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half; the pages have no
-  // bathtub. So the Rag scrubs a baby once in every ten updates, the length of its Scrubbing group.
+  // A baby in a bathtub, a sprite of type 3 at its field 0x5444, counts only its upper half (bathed). So the Rag
+  // scrubs a baby once in every ten updates, the length of its Scrubbing group.
   let scrubTimer = null, scrubQueue = [];
+  function bathed(rect) {
+    // The rectangle's bottom becomes the middle of its height (Rag RVA 0x1542-0x1563). The playback marks a baby
+    // that the tub holds on its place (web/babyz/entry-playback.mjs drawTubFront).
+    if (!rect || scene.querySelector("#room-entry-pose").dataset?.container !== "bathtub") return rect;
+    return [rect[0], rect[1], rect[2], Math.trunc((rect[1] + rect[3]) / 2)];
+  }
   function scrubTick() {
     scrubTimer = null;
     if (scrubQueue.length) show(scrubQueue.shift());
-    const baby = scrubQueue.length || liftTimer !== null ? null : brush ? babyHeadRect() : babyRect();
+    const baby = scrubQueue.length || liftTimer !== null ? null : brush ? babyHeadRect() : bathed(babyRect());
     const [left, top, right, bottom] = drawRect();
     // Sprite_Brus::RunUpdate (VA 0x696d55) has the same test of the frames to come and the same walk of the room's
     // characters. For a baby it asks IsBrushingTopOfHead, pushes UsedA and plays foley type 5, one of its four

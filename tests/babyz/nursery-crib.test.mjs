@@ -1224,8 +1224,9 @@ test("a baby let go above the tub glides into it during action 435, and the tub 
   const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 320, 320, 4], bath: true}));
   assert.equal(baby.href(), "bath-drop-0");
   assert.equal(baby.transform(), "translate(500 450)");
-  // The tub's front is drawn over the baby from the release on.
-  assert.deepEqual(baby.front(), [["#bathtub-front", null]]);
+  // The tub's front is drawn over the baby from the release on, and the place marks the tub as the baby's
+  // container for the Rag's update.
+  assert.deepEqual([baby.front(), baby.room.dataset.container], [[["#bathtub-front", null]], "bathtub"]);
   // Ball 70 glides from (500, 455) to the sit point (500, 610) in 18 updates.
   const glide = [...descentPositions([500, 450], [500, 605], 18)];
   for (let update = 1; update <= 19; update++) {
@@ -1264,7 +1265,8 @@ test("the hand lifts the baby out of the tub in the bubble suit, which a lift fr
   baby.press(500, 605);
   assert.equal(baby.href(), "held-repickup-0");
   assert.deepEqual(clothes.state().worn, ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]);
-  assert.deepEqual([baby.diaper(), baby.front()], ["2", [["#bathtub-front", "none"]]]);
+  assert.deepEqual([baby.diaper(), baby.front(), baby.room.dataset.container],
+                   ["2", [["#bathtub-front", "none"]], undefined]);
   // The lift deleted goal 1, so the landing's hand-off resumes the planner with no goal, and UpdateGoals draws one in
   // the next update.
   baby.move(300, 590);

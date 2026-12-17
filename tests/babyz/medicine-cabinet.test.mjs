@@ -232,6 +232,26 @@ test("the Towel scrubs the baby it overlaps in the hand as the Rag does, held by
                    {rect: [190, 100, 226, 136], friction: 80, elasticity: 10});
 });
 
+test("a Towel scrubs only the upper half of a baby that the tub holds", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance} = clockWith(records);
+  const {toy, pose} = cabinetToy("clothes-closet-towel", "towel",
+                                 [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["Scrubbing", 3]], sounds,
+                                 {toySize: "100"});
+  pose.dataset = {container: "bathtub"};
+  bindNurseryToy(toy, clock);
+  // The baby's draw rectangle (175, 75)-(225, 125) counts down to row 100, so less 5 a Towel whose top is on row 95
+  // scrubs nothing, where out of the tub it would scrub.
+  toy.listeners.pointerdown({...HAND, clientX: 490, clientY: 445});
+  advance();
+  advance();
+  assert.deepEqual([toy.attributes.transform, sounds], ["translate(190 95)", ["babyz-towel-pickup"]]);
+  // One row higher it scrubs.
+  toy.listeners.pointermove({...HAND, clientX: 490, clientY: 444});
+  advance();
+  assert.deepEqual(sounds, ["babyz-towel-pickup", "babyz-towel-scrub"]);
+});
+
 test("the Blue Brush strokes the top of the baby's head, once each time its UsedA frames end", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(records);
