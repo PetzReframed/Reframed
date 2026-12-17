@@ -3,11 +3,12 @@
 // pages that tools/babyz/nursery_browser.py and house_browser.py prepare (babyz/sleep.md), and the Clothes Closet's
 // changing table, the other tall ledge the pages play (babyz/clothing.md#the-changing-table-on-the-pages), where the
 // hand takes the diaper it takes off (babyz/clothing.md#a-garment-in-the-hand) and a baby that wants off the table
-// cries (babyz/clothing.md#the-cry-on-the-changing-table).
+// cries (babyz/clothing.md#the-cry-on-the-changing-table), and its tub, where the baby takes a bath
+// (babyz/clothing.md#the-bath-on-the-pages).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {ageCribList, bindBabyPicking, bindEntryPlayback, createBabyState, descentPositions, dropFrameIds,
-  hitClothesBall, sleepyAt, transitionPath} from "../../web/babyz/entry-playback.mjs";
+  hitClothesBall, sleepyAt, transitionPath, tubNearby} from "../../web/babyz/entry-playback.mjs";
 import {createWardrobe} from "../../web/babyz/clothing.mjs";
 import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
@@ -130,24 +131,46 @@ const TABLE_CRY_SCRIPTS = {
     [["playAction2", 630, 1], ["playAction2", action, script < 3 || action === 425 ? ["rand2", 2, 4] : 1]]),
   630: [112, 113].map(vocal => [["playLayeredVocalAction3", vocal, 1, 0]]),
 };
+// The Clothes Closet's tub: its sit point, 10 pixels below the middle of its picture (tools/babyz/bathtub.py), and the
+// bath's groups (tools/babyz/entry_animation.py BATH_GROUPS) as a pose view that also holds the crib's has them: the
+// transitions between states 3 and 24 play with the crib's groups. Action 435 has 20 frames here, the lift 2 and every
+// other group 1. Metascripts 500 and 629 play one action each here, 535 and 294.
+const TUB = "500,610";
+const BATH_GROUPS = {
+  "bath-drop-": [20, "6,42", "bath-lift-"], "bath-42-3-": [1, "42,3", "held-repickup-"],
+  "bath-3-25-": [1, "3,25", "held-repickup-"], "bath-25-3-": [1, "25,3", "held-repickup-"],
+  "bath-lift-": [2, "42,6", "held-repickup-"],
+  ...Object.fromEntries([["499", 5, "3,3"], ["294", 4, "25,25"], ["535", 2, "3,3"]].flatMap(
+    ([action, count, states]) => Array.from({length: count}, (_, script) =>
+      [`bath-${action}-${script}-`, [1, states, "held-repickup-"]]))),
+};
+const BATH_ACTIONS = {
+  435: ["bath-drop-"], 442: ["bath-lift-"],
+  ...Object.fromEntries([[499, 5], [294, 4], [535, 2]].map(([action, count]) =>
+    [action, Array.from({length: count}, (_, script) => `bath-${action}-${script}-`)])),
+};
+const BATH_SCRIPTS = {500: [[["playAction2", 535, 1]]], 629: [[["playAction2", 294, 1]]]};
 
 // A Nursery 1024 by 768 with its floor at y 600 and the baby's place in it. Every frame has ball 81 at its origin,
 // its hold and grab centers there and ball 70 five pixels below it. `entry` binds the whole pose view instead. With
 // `table` the room is the Clothes Closet, whose scene names the changing table and no crib, every frame draws ball 70
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
-// the cry on the table, without the baby's voice. The page draws the baby's eyelids, as asks() tells. With `feels` the
+// the cry on the table, without the baby's voice. With `bath` the room is the Clothes Closet too, whose scene names the
+// tub's sit point, the pose view holds the bath and the tub's front, which the page draws over the baby (front()), and
+// the baby starts in a dirty diaper. The page draws the baby's eyelids, as asks() tells. With `feels` the
 // baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every frame, so that
 // the baby turns, and answers each new turn with a move of the model origin by `shift`. `clothes` holds the clothes the
 // live drawing keeps, as createWardrobe gives them, and answers about them.
-function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, live = false,
-                  shift = null, feels = false, performance, clothes} = {}) {
-  const handlers = {}, listeners = {}, children = [];
+function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
+                  live = false, shift = null, feels = false, performance, clothes} = {}) {
+  const handlers = {}, listeners = {}, children = [], closet = table || bath;
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
-    dataset: table ? {changingTable: TABLE, room: "Clothes Closet"} : {cribLedges: LEDGES}, children,
+    dataset: closet ? {...table && {changingTable: TABLE}, ...bath && {bathtub: TUB}, room: "Clothes Closet"}
+      : {cribLedges: LEDGES}, children,
     addEventListener: (type, handler) => { handlers[type] = handler; },
     querySelectorAll: () => [], setPointerCapture() {},
-    querySelector: selector => !table && selector === "img[data-crib-front]" ? front : null,
+    querySelector: selector => !closet && selector === "img[data-crib-front]" ? front : null,
     insertBefore(node, before) { remove(node); children.splice(children.indexOf(before), 0, node); },
     append(node) { remove(node); children.push(node); },
   };
@@ -158,6 +181,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     getScreenCTM: () => ({inverse: () => ({left: 0, top: 0})}),
     viewBox: {baseVal: {x: 0, y: 0, width: 1024, height: 768}},
     createSVGPoint: () => ({matrixTransform({left, top}) { return {x: this.x - left, y: this.y - top}; }}),
+    // What the page draws over the baby.
+    drawn: [], append(node) { this.drawn.push(node); },
   });
   children.push(layer("backdrop"), front, layer("toy"), overlay);
   const attributes = new Map([["href", "#entry-reference-0"], ["transform", "translate(500 300)"]]);
@@ -172,7 +197,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
       return {left: x, top: y};
     }}),
   };
-  const hitBalls = table ? "[[81,0,0,12],[70,0,5,6]]" : "[[81,0,0,12]]";
+  const hitBalls = closet ? "[[81,0,0,12],[70,0,5,6]]" : "[[81,0,0,12]]";
   const frame = extra => ({dataset: {hitBalls, grabCenter: "0,0", holdCenter: "0,0", landingBall: "0,5",
                                      frameHeight: "24", ...extra}});
   // The page that binds the entry makes the baby's state itself, so it draws no eyes and its baby never glances.
@@ -180,7 +205,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
                  "baby-energy": {dataset: {energy: String(energy), brain3: String(brain3)}, textContent: ""}};
   for (const id of ["entry-reference-0", "held-reference-0", "held-repickup-0", "held-still-0", "held-moving-0",
                     "planner-0"]) nodes[id] = frame({});
-  const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {})};
+  const groups = {...GROUPS, ...(table ? TABLE_GROUPS : {}), ...(cry ? TABLE_CRY_GROUPS : {}),
+                  ...(bath ? BATH_GROUPS : {})};
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(groups)) {
     for (let i = 0; i < count; i++) nodes[prefix + i] = frame({pickupSequence, ...(i ? {} : {states})});
   }
@@ -188,8 +214,16 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     nodes["table-actions"] = {dataset: {actions: JSON.stringify({...TABLE_ACTIONS, ...(cry ? TABLE_CRY_ACTIONS : {})})}};
     nodes["held-audio"] = {dataset: {diaperStatus: "1"}};
   }
+  if (bath) {
+    nodes["bath-actions"] = {dataset: {actions: JSON.stringify(BATH_ACTIONS)}};
+    nodes["bathtub-front"] = {};
+    nodes["held-audio"] = {dataset: {diaperStatus: "1"}};
+  }
   if (live) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame = "0";
-  if (cry) nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions: TABLE_CRY_SCRIPTS, frames: {}})}};
+  if (cry || bath) {
+    const actions = {...cry && TABLE_CRY_SCRIPTS, ...bath && BATH_SCRIPTS};
+    nodes["baby-scripts"] = {dataset: {scripts: JSON.stringify({actions, frames: {}})}};
+  }
   const timers = [];
   let time = 1_800_000_000_000;
   const clock = {
@@ -202,15 +236,22 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   };
   const events = [], {hear: hearLook, looks} = lookList();
   let drawnAt = "0";
-  const doc = {getElementById: id => nodes[id] ?? null, dispatchEvent(event) {
+  const doc = {getElementById: id => nodes[id] ?? null, createElementNS: (namespace, name) => {
+    const attributes = new Map();
+    return {name, getAttribute: key => attributes.get(key) ?? null, removeAttribute: key => attributes.delete(key),
+            setAttribute: (key, value) => attributes.set(key, String(value))};
+  }, dispatchEvent(event) {
     hearLook(event);
     if (clothes && event.type === "babyz-baby-clothes") {
-      const {put, take, table, need} = event.detail, answer = {};
+      const {put, take, table, need, all, suit} = event.detail, answer = {};
       if (put) answer.done = clothes.put(put);
       if (take !== undefined) answer.taken = clothes.take(take, table);
       if (need) clothes.need();
+      if (all) answer.removed = clothes.takeAll().map(name => ({name, kind: CLOTHES[name].kind}));
+      if (suit) answer.done = clothes.suit();
       Object.assign(event.detail, answer, {kind: CLOTHES[put ?? answer.taken]?.kind, state: clothes.state(),
-                                           balls: clothes.balls(), diapered: clothes.diapered()});
+                                           balls: clothes.balls(), diapered: clothes.diapered(),
+                                           suited: clothes.suited()});
       return true;
     }
     if (shift && event.type === "babyz-baby-frame" && baby.turn() !== drawnAt) {
@@ -246,6 +287,8 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     // The turn the page shows the baby at, which it gives the place once it changes, and so its roll.
     turn: () => attributes.get("data-turn") ?? "0", roll: () => attributes.get("data-roll") ?? "0",
     touch: () => nodes["baby-touch"].textContent, diaper: () => nodes["held-audio"]?.dataset.diaperStatus,
+    // What the page draws over the baby, each by what it shows and whether it is hidden.
+    front: () => overlay.drawn.map(node => [node.getAttribute("href"), node.getAttribute("display")]),
     later: seconds => { time += 1000 * seconds; },
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // A garment let go with its draw point at (x, y): whether the baby takes it.
@@ -1026,9 +1069,12 @@ test("the hand takes a clean diaper off the baby on the changing table as a clea
   assert.deepEqual(baby.words, []);
 });
 
-// Two diapers and pants on ball 70 and a shirt on ball 81, which every frame of the baby has at its origin.
+// Two diapers and pants on ball 70 and a shirt on ball 81, which every frame of the baby has at its origin, and the
+// bubble suit's three garments, which restyle no ball here.
 const CLOTHES = {"White Diaper": {kind: 1, balls: [[70]]}, "Other Diaper": {kind: 1, balls: [[70]]},
-                 "Plain Pants": {kind: 5, balls: [[70]]}, "Plaid Shirt": {kind: 6, balls: [[81]]}};
+                 "Plain Pants": {kind: 5, balls: [[70]]}, "Plaid Shirt": {kind: 6, balls: [[81]]},
+                 "Left Bubble Hip Pants": {kind: 18, balls: []}, "Bubble Pants Center": {kind: 19, balls: []},
+                 "Right Bubble Hip Pants": {kind: 20, balls: []}};
 
 test("in the Clothes Closet a garment goes on where it is let go over the baby, and a press takes it off", () => {
   const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper"]});
@@ -1121,4 +1167,99 @@ test("a baby on the changing table may play action 582, and its diaper comes off
   assert.deepEqual(baby.ticks(3), ["table-58-27-0", "table-441-0", "table-441-1"]);
   assert.deepEqual(baby.kinds("diaper"), [{status: 2}]);
   assert.deepEqual(baby.words, []);
+});
+
+test("the tub is near a draw point from 200 to 50 pixels above its sit point, as GetChairNearby has it", () => {
+  const seat = [500, 610];
+  for (const [point, near] of [[[400, 410], true], [[599, 559], true], [[399, 450], false], [[600, 450], false],
+                               [[500, 409], false], [[500, 560], false]]) {
+    assert.equal(tubNearby(point, seat), near, String(point));
+  }
+});
+
+// Carried from (500, 300) and let go with its draw point at (500, 450), above the tub.
+function putInTub(baby) {
+  baby.press(500, 300);
+  baby.move(500, 450);
+  baby.release(500, 450);
+  return baby;
+}
+
+test("a baby let go above the tub glides into it during action 435, and the tub takes its clothes off", () => {
+  // The drop draws the turn the baby sits at, rand2(-50, 50), 0 for word 200. In its tenth update the diaper flies out
+  // straight down, rand2(-5, 5) = 0 for word 20, at the speed rand2(25, 50) = 25 for word 0, and word 0 draws the next
+  // direction's rand2(5, 15). Goal 1's bath then draws the script of action 499, the third for word 8, and the wait,
+  // and at the completed action word 320 fails the look's and the emotion's chances and word 4 takes 535's second
+  // script, which metascript 500 plays.
+  const baby = putInTub(nursery({words: [200, 20, 0, 0, 8, 0, 320, 320, 4], bath: true}));
+  assert.equal(baby.href(), "bath-drop-0");
+  assert.equal(baby.transform(), "translate(500 450)");
+  // The tub's front is drawn over the baby from the release on.
+  assert.deepEqual(baby.front(), [["#bathtub-front", null]]);
+  // Ball 70 glides from (500, 455) to the sit point (500, 610) in 18 updates.
+  const glide = [...descentPositions([500, 450], [500, 605], 18)];
+  for (let update = 1; update <= 19; update++) {
+    assert.equal(baby.tick(), "bath-drop-" + update);
+    assert.equal(baby.transform(), `translate(${glide[Math.min(update, 18) - 1].join(" ")})`);
+    assert.equal(baby.kinds("garment-toss").length, update < 9 ? 0 : 1, String(update));
+  }
+  // The tenth update, the ninth after the release, tosses the dirty diaper out of the tub from 30 pixels below the
+  // baby's draw point, and the status becomes 2.
+  assert.deepEqual(baby.kinds("garment-toss").map(({toy, point, dx, dy}) => [toy, point, dx, dy]),
+                   [["dirty-white-diaper", [glide[7][0], glide[7][1] + 30], 0, 25]]);
+  assert.deepEqual([baby.kinds("diaper"), baby.diaper()], [[{status: 2}], "2"]);
+  // The update that finds action 435 finished adds goal 1, whose plan starts the bath behind the transition from state
+  // 42 to 3, and holds ball 70 on the sit point.
+  assert.equal(baby.tick(), "bath-42-3-0");
+  assert.deepEqual(baby.kinds("resume"), ["bathtub"]);
+  assert.equal(baby.transform(), "translate(500 605)");
+  assert.deepEqual(baby.ticks(2), ["bath-499-2-0", "bath-535-1-0"]);
+  assert.equal(baby.transform(), "translate(500 605)");
+  assert.deepEqual(baby.front(), [["#bathtub-front", null]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the hand lifts the baby out of the tub in the bubble suit, which a lift from elsewhere leaves on", () => {
+  // As above, with a shirt that the tub tosses out first, straight down, and then the diaper in direction 5, each at
+  // the speed 25. After the lift the landing and Babble draw theirs.
+  const clothes = createWardrobe({garments: CLOTHES, worn: ["White Diaper", "Plaid Shirt"]});
+  const baby = putInTub(nursery({words: [200, 20, 0, 0, 0, 0, 8, 0, 320, 320, 4, ...DROP, 0, 0], bath: true,
+                                 clothes}));
+  baby.ticks(22);
+  assert.deepEqual(baby.kinds("garment-toss").map(({toy, dx, dy}) => [toy, dx, dy]),
+                   [["plaid-shirt", 0, 25], ["dirty-white-diaper", -3, 24]]);
+  assert.deepEqual(clothes.state(), {worn: [], diaper: "White Diaper", socks: ""});
+  // A press that takes nothing off lifts the baby with action 17, as from state 3. The held state puts the bubble suit
+  // on a baby of status 2 lifted out of the tub, and the tub's front goes.
+  baby.press(500, 605);
+  assert.equal(baby.href(), "held-repickup-0");
+  assert.deepEqual(clothes.state().worn, ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]);
+  assert.deepEqual([baby.diaper(), baby.front()], ["2", [["#bathtub-front", "none"]]]);
+  // The lift deleted goal 1, so the landing's hand-off resumes the planner with no goal, and UpdateGoals draws one in
+  // the next update.
+  baby.move(300, 590);
+  baby.release(300, 590);
+  baby.ticks(26);
+  assert.equal(baby.tick(), "planner-0");
+  assert.deepEqual(baby.kinds("resume"), ["bathtub", "babble"]);
+  // A baby in the suit lifted from the floor keeps it and gets no diaper.
+  const [x, y] = /^translate\((\S+) (\S+)\)$/.exec(baby.transform()).slice(1).map(Number);
+  baby.press(x, y);
+  assert.equal(baby.room.dataset.held, "true");
+  assert.deepEqual(clothes.state().worn, ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"]);
+  assert.deepEqual([baby.diaper(), baby.kinds("diaper")], ["2", [{status: 2}]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("a baby in the tub wants out after its wait and plays metascript 629 there, which it ends at its chance", () => {
+  // Every word is 244, and (244 >> 2) % 100 is 61: the drop's draws, then action 499's second script and a wait of
+  // rand2(60, 120) = 60 seconds. Each completed action fails the look's 50 percent chance, passes the emotion's 75 and
+  // plays metascript 500, whose action 535 takes its second script.
+  const baby = putInTub(nursery({words: Array(8000).fill(244), bath: true}));
+  assert.equal(baby.ticks(20).at(-1), "bath-42-3-0");
+  // The update counts itself from the state's entry, and the baby wants out at the first completed action after
+  // 60 x 14 = 840 updates. The 75 percent chance then starts metascript 629, here action 294's second script behind
+  // the transition from state 3 to 25, which the 20 percent chance does not end.
+  assert.deepEqual(new Set(baby.ticks(839)), new Set(["bath-499-1-0", "bath-535-1-0"]));
+  assert.deepEqual(baby.ticks(3), ["bath-3-25-0", "bath-294-1-0", "bath-294-1-0"]);
 });

@@ -450,7 +450,7 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(house["frames"], {**nursery["frames"], **kitchen["frames"], **reacting})
         self.assertEqual(house["clothing"], kitchen["clothing"])
         self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
-                         [(["White Diaper"], 120), (["White Diaper"], 1)])
+                         [(["White Diaper"], 123), (["White Diaper"], 1)])
         self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
                          {"bite", "chew", "swallow", "hand-bite", "113"})
         self.assertEqual({key: value for key, value in house["ballPoints"].items() if key not in nursery["ballPoints"]},
@@ -464,7 +464,7 @@ class InstalledCrawlTests(unittest.TestCase):
         added = {name: (number, {key: value for key, value in data.items() if key not in by_crawl})
                  for name, (number, data) in groups.items() if name not in known and name not in reaction}
         self.assertEqual(added, {name: group for name, group in others.items() if name not in known})
-        self.assertEqual((len(groups) + 1, len(house["frames"])), (2954, 2766))
+        self.assertEqual((len(groups) + 1, len(house["frames"])), (3196, 2918))
         self.compare_reaction(house, colors, {**options, "live": False}, reaction)
 
     def compare_reaction(self, house, colors, options, reaction):

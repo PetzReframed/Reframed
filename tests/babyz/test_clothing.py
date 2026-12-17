@@ -57,9 +57,21 @@ class GarmentTests(unittest.TestCase):
                          [(0, 1, 0, -1, 0xf4, 0xf4, 100, 100, 0, 0), (1, 2, 1, 0xf8, 0xf5, 0xf4, 90, 80, 0, 0),
                           (0, 2, 0, -1, -1, -1, 50, 60, -1, 0), (2, 0, 0, 40, 41, 42, 10, 20, 1, 2)]))
 
+    def test_the_bubble_suits_descriptions_give_the_last_three_kinds(self):
+        # ClothingInfo::s_ClothType ends with the bubble suit's kinds 18 to 20 (VA 0x77c2a8), which only
+        # BabySprite::CreateBubbleSuit puts on (babyz/clothing.md#the-bath-and-the-bubble-suit). They are added
+        # garments.
+        scales, ball = "100 100 8", "63 0 0 0 58 53 0 0 -1 4 -1"
+        for kind, number in (("Bubble1", 18), ("Bubble2", 19), ("Bubble3", 20)):
+            with self.subTest(kind=kind):
+                garment = self.garment(kind, (scales, ball), section="[Add Clothing]")
+                self.assertEqual((type(garment), garment.kind, garment.parent), (AddedGarment, number, 63))
+        with self.assertRaises(AssetError):
+            self.garment("Bubble1", ("4 1 2 0 0 0 0 -1",))
+
     def test_an_unsupported_description_is_refused(self):
         scales, ball = "100 100 8", "63 0 0 0 58 53 0 0 -1 4 -1"
-        for kind, balls, lines in (("Bubble1", (scales, ball), ()), ("Shirt", (scales, ball), ()), ("Hat", (), ()),
+        for kind, balls, lines in (("Bubble4", (scales, ball), ()), ("Shirt", (scales, ball), ()), ("Hat", (), ()),
                                    ("Hat", (scales,), ()), ("Hat", (scales, ball, "1 0 0 0 58 53 0 0 -1 4 -1"), ()),
                                    ("Hat", ("100 100 8 1 -1", ball), ()), ("Hat", ("100 0 8", ball), ()),
                                    ("Hat", (scales, "63 0 0 0 244 53 0 0 -1 4 0"), ()),

@@ -1,0 +1,308 @@
+"""Compare the bath on the pages with a supplied Babyz installation (babyz/clothing.md#the-bath-on-the-pages).
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_bath`. The cases compare the bytes at the
+addresses the page cites, so a different build fails instead of passing silently, and read the BathTub's module, the
+Clothes Closet's module and the baby scripts.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+import pefile
+
+from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
+from server.petz.textures import indexed_bitmap
+from tools.babyz.bathtub import SEAT_DROP, bathtub_view
+from tools.babyz.entry_animation import (BATH_CUES, BATH_GROUPS, BATH_METASCRIPTS, CHAIR_GROUPS, CRIB_GROUPS,
+                                         REACH_GROUPS, metascripts, table_groups, transition_action)
+from tools.babyz.room_inventory import coff_symbols
+from tools.babyz.room_preview import ROOMS, room_layers, room_module
+
+GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
+EXE = "Babyz.exe"
+LIBRARY = "Resource/BabyzRez.dll"
+TUB = "Resource/Toyz/BathTub.toy"
+CLOSET = "Clothes Closet"
+
+NEW_STATE = "?NewState@BabySprite@@QAEXW4BabyState@@@Z"
+RAND2 = "?rand2@@YAHHH@Z"
+IS_CUED = "?IsCued@ScriptSprite@@QBE_NW4CueType@@@Z"
+PICK_FROM_3 = "?PickFrom3@@YAHHHH@Z"
+SHELL = "?g_ShlGlobals@@3PAVCShlGlobals@@A"
+BABY_TABLE = "??_7BabySprite@@6BXSound@@@"
+# The routines the page cites and those the cited code calls.
+EXPORTS = {
+    "?Execute@BabyStateHeld@@UAEXAAVCharacterSprite@@_N1@Z": 0x539c4c,
+    "?GetChairNearby@CharacterSprite@@UAEPAVAlpoSprite@@XZ": 0x5d9911,
+    "?Execute@BabyStateDroppedIntoChairTub@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c3c45,
+    "?Execute@BabyGoalBathtub@@UAEXAAVCharacterSprite@@AAVGoalToken@@@Z": 0x5432a6,
+    "?Execute@BabyPlanBathtub@@UAEXAAVCharacterSprite@@AAVPlanToken@@@Z": 0x568e7d,
+    "?Bathtub1@BabySprite@@UAEXPAVAlpoSprite@@@Z": 0x52bae8,
+    "?Execute@BabyStateBathtub@@UAEXAAVCharacterSprite@@_N1@Z": 0x5c913d,
+    "?CheckForScrubbingOrTickling@BabySprite@@UAE_N_N@Z": 0x5cb095,
+    "?SwitchToNewEnvironment@BabySprite@@UAEXXZ": 0x58e81e,
+    NEW_STATE: 0x5885da, RAND2: 0x4f9165, IS_CUED: 0x4d4774, PICK_FROM_3: 0x4f8f9a, SHELL: 0x7c4858,
+}
+# The baby's slots that the cited code calls.
+SLOTS = {
+    0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z", 0xf4: "?LookAtUser@ScriptSprite@@UAEXXZ",
+    0xfc: "?LookAtRandomPoint@ScriptSprite@@UAEXXZ", 0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z",
+    0x44c: "?GetSecondsSinceFrame@CharacterSprite@@UBEHJ@Z",
+    0x4e0: "?GetChairNearby@CharacterSprite@@UAEPAVAlpoSprite@@XZ",
+    0x524: "?SetFreeToAutoTalk@CharacterSprite@@UAEX_N@Z", 0x578: "?PopScript@BabySprite@@UAE_NPAH@Z",
+    0x5b8: "?RequestBabyVocalization@BabySprite@@UAEXW4BabySoundType@@W4DramaVariableIndex@@@Z",
+    0x5f8: "?CreateBubbleSuit@BabySprite@@UAEXXZ", 0x714: "?CheckForScrubbingOrTickling@BabySprite@@UAE_N_N@Z",
+    0x7b8: "?Bathtub1@BabySprite@@UAEXPAVAlpoSprite@@@Z", 0x8e8: "?PushScript@BabySprite@@UAEXH@Z",
+    0xa14: "?ForceADiaperOnIfNeeded@BabySprite@@UAEXXZ",
+}
+CODE = (
+    # BabyStateHeld lets a baby go into the sprite that GetChairNearby (slot +0x4e0) finds when its toy type,
+    # adjective 2 (slot +0x238), is 30, the high chair's, or 3, the tub's ...
+    (0x53a976, "8b45e88b108b4de8ff92e00400008985c8fcffff83bdc8fcffff000f84420100006a028b85c8fcffff8b108b8dc8fcffffff"
+               "923802000083f81e741f6a028b85c8fcffff8b108b8dc8fcffffff923802000083f8030f8508010000"),
+    # ... and, tied to it in field 0x5444, enters state 12.
+    (0x53aaca, "6a0c8b4de8e806db0400"),
+    # GetChairNearby takes a sprite whose sit point (slot +0x400) lies less than 100 pixels left or right of the baby's
+    # point and 50 to 200 pixels below it, unless the sprite's slot +0x3fc answers true.
+    (0x5d9ce8, "ff90000400008b088b5004894da08955a48b45a083e8648945908b4da083c164894d988b55a481eac80000008955948b45a4"
+               "83e83289459c8b4da88b118b4da8ff92fc03000025ff00000085c00f85bb0000008b45c83b45907c248b4dc83b4d987d1c8b"
+               "55cc3b55947c148b45cc3b459c7d0c"),
+    # A lift deletes the active goal (goal manager slots +0xc and +0x24) when it is 12, the high chair's, or 1, the
+    # tub's.
+    (0x53a071, "8378040c741d8b45e88b88fc4500008b55e88b82fc4500008b10ff520c83780401751b6a016a008b45e88b88fc4500008b55"
+               "e88b82fc4500008b10ff5224"),
+    # In a tub state 12 keeps the tub's sit turn (slot +0x404) in field 0x7614, looks at the player and pushes action
+    # 435 ...
+    (0x5c3ef5, "8b45ec8b108b4decff920404000089857cfdffff8b45e48b8d7cfdffff8988147600008b55e48b028b4de4ff90f400000068"
+               "b30100008b4de48b118b4de4ff92e8080000"),
+    # ... glides for 18 updates, field 0x7474, and clears its count, field 0x7564 ...
+    (0x5c4005, "8b45e4c78074740000120000008b4de4c7816475000000000000"),
+    # ... and after the action adds goal 12 for a high chair and goal 1 for the tub at priority 100.
+    (0x5c46a6, "6a648b45e8f7d81bc083e00b83c00150"),
+    # BabyGoalBathtub::Execute starts plan 1, field 0x44.
+    (0x5432cc, "8b550cc6825c010000018b450cc6805d010000008b4d0cc6815e010000008b550cc7424401000000"),
+    # In step 0 BabyPlanBathtub calls Bathtub1 (slot +0x7b8) with the plan's sprite, field 0x24.
+    (0x568ebf, "8b550c8b42388945ec837dec00740e837dec017e44837dec037e1feb3c8b4d0c8b51248955f48b45f4508b4df88b118b4df8"
+               "ff92b8070000"),
+    # Bathtub1 ties the baby to that sprite at field 0x5438 ...
+    (0x52baf1, "8b45f40538540000"),
+    # ... resets the stack with type 0 and 5 (slot +0x98) and enters state 2.
+    (0x52bba2, "6a056a008b4df48b118b4df4ff92980000006a028b4df4e81cca0500"),
+    # BabyStateBathtub's entry pushes action 499 (slot +0x8e8) and keeps metascript 500 as its action, field 0x5420 ...
+    (0x5c91cc, "68f30100008b4dc48b118b4dc4ff92e80800008b45c4c78020540000f4010000"),
+    # ... looks at the player (slot +0xf4) ...
+    (0x5c92ee, "8b45c48b108b4dc4ff92f4000000"),
+    # ... clears fields 0x7614, 0x7564, its count, and 0x7568, its wish to get out, draws its wait, rand2(60, 120)
+    # seconds, into field 0x7618 and has no emotion, field 0x761c.
+    (0x5c93ff, "8b4dc4c78114760000000000008b55c4c78264750000000000008b45c4c68068750000006a786a3ce839fdf2ff83c4088b4d"
+               "c48981187600008b55c4c7821c760000ffffffff"),
+    # Its exit turns automatic talking on (slot +0x524) and takes its emotion from the list at field 0x4600.
+    (0x5c9445, "8b451025ff00000085c074366a018b4dc48b118b4dc4ff92240500008b45c48b881c760000518b55c48b8a004600008b45c4"
+               "8b90004600008b02ff5018e9800c0000"),
+    # Its update counts itself, asks CheckForScrubbingOrTickling (slot +0x714), resets the stack for a scrub that
+    # comes while metascript 500 plays, and pops (slot +0x578). It ends there when the pop answers true.
+    (0x5c9487, "8b4dc48b916475000083c2018b45c48990647500006a008b4dc48b118b4dc4ff92140700008845d08b45d025ff00000085c0"
+               "74218b4dc481b920540000f401000075126a056a008b55c48b028b4dc4ff90980000008d4df0518b55c48b028b4dc4ff9078"
+               "05000025ff00000085c07405e90b0c0000"),
+    # Cue 7 turns the baby in the water and cue 6 splashes.
+    (0x5c94fc, "6a078b4dc4e86eb2f0ff"),
+    (0x5c9616, "6a068b4dc4e854b1f0ff"),
+    # At a completed action, bit 0 of the pop's flags, a baby that is not scrubbed ...
+    (0x5c9669, "8b45f083e00185c00f84b80900008b4dd081e1ff00000085c90f8415010000"),
+    # ... and looks at no floating toy looks at a 50 percent chance, 90 with a sprite it looks at in field 0x7658: at
+    # the player (slot +0xf4) at 70 percent and else at a random point (slot +0xfc).
+    (0x5c99c9, "8b45c48b8858760000898dfcfeffff8bb5fcfefffff7de1bf683e62883c632ff152c846c00c1f80299b964000000f7f933c0"
+               "3bd60f9cc025ff00000085c00f844f010000ff152c846c00c1f80299b964000000f7f933c083fa460f9cc025ff00000085c0"
+               "74168b4dc48b118b4dc4ff92f40000008985d0feffffeb148b45c48b108b4dc4ff92fc0000008985d0feffff"),
+    # It wants out when the count exceeds 14 times the wait, or when it cried before, field 0x51b0, and
+    # GetSecondsSinceFrame (slot +0x44c) gives less than 30.
+    (0x5c9b5c, "8b4dc433d28a916875000085d20f85a40000008b45c48b88187600006bc90e8b55c4398a647500007f298b45c483b8b05100"
+               "00007e278b4dc48b91b0510000528b45c48b108b4dc4ff924c04000083f81e7d0a8b45c4c6806875000001"),
+    # Then it takes metascript 629, action 0x275, at a 75 percent chance, turns its automatic talking off and notes the
+    # shell's frame counter, field 0x67c, in field 0x51b0. In 629 it takes 500 at a 20 percent chance and talks again.
+    (0x5c9c13, "8b45c433c98a886875000085c90f84b30000008b55c481ba20540000750200007456ff152c846c00c1f80299b964000000f7"
+               "f933c083fa4b0f9cc025ff00000085c074348b4dc4c78120540000750200006a008b55c48b028b4dc4ff90240500008b4dc4"
+               "8b1558487c008b827c0600008981b0510000eb4e8b4dc481b92054000075020000753fff152c846c00c1f80299b964000000"
+               "f7f933c083fa140f9cc025ff00000085c0741d8b4dc4c78120540000f40100006a018b55c48b028b4dc4ff9024050000"),
+    # Its emotion: in 629 always, of strength rand2(1, 30), emotion 2 at a 50 percent chance and else 1, and otherwise
+    # at a 75 percent chance, of strength rand2(1, 100) ...
+    (0x5c9cfa, "8b45c433c981b820540000750200000f94c1884db88b55b881e2ff00000085d27526ff152c846c00c1f80299b964000000f7"
+               "f933c083fa4b0f9cc025ff00000085c00f84b50200008b4db881e1ff00000085c974146a1e6a01e80df4f2ff83c4088985cc"
+               "feffffeb126a646a01e8f9f3f2ff83c4088985ccfeffff8b55b881e2ff00000085d2742fff152c846c00c1f80299b9640000"
+               "00f7f933c083fa320f9cc025ff000000f7d81bc0f7d883c0018985c8feffffeb0ac785c8feffff00000000"),
+    # ... with a sound of type PickFrom3(11, 5, 18) out of 629 (slot +0x5b8).
+    (0x5c9fcb, "8b55b881e2ff00000085d2751f6a016a126a056a0be8b5eff2ff83c40c508b45c48b108b4dc4ff92b8050000"),
+    # Then it pushes its action and pops, and ends there when the pop answers true ...
+    (0x5c9ff7, "8b45c48b8820540000518b55c48b028b4dc4ff90e80800008d4df0518b55c48b028b4dc4ff907805000025ff00000085c074"
+               "05e9d8000000"),
+    # ... and otherwise puts universal ball 17 (slots +0x154 and +0x16c) on the tub's sit point (slot +0x400).
+    (0x5ca02f, "8d8d68ffffff518b55ec8b028b4decff90000400008b088b5004894dd48955d86a118b45c48b108b4dc4ff9254010000508d"
+               "8560ffffff508b4dc48b118b4dc4ff926c010000"),
+    # SwitchToNewEnvironment, after ForceADiaperOnIfNeeded, sends the bubble suit, field 0x54e4, away (its slot
+    # +0x3d0, Sprite_BubbleSuit::GoAway).
+    (0x58e948, "8b4db08b91e45400008955c4837dc4000f84de0000008b45c08945a88b4db08b91e45400008955a86a008b45b0508b4da88b"
+               "118b4da8ff92d0030000"),
+)
+CALLS = {0x53aacf: NEW_STATE, 0x52bbb9: NEW_STATE, 0x5c9427: RAND2, 0x5c9501: IS_CUED, 0x5c961b: IS_CUED,
+         0x5c9d53: RAND2, 0x5c9d67: RAND2, 0x5c9fe0: PICK_FROM_3}
+# The shell whose frame counter the wish to get out notes, and the import slot of the rand calls.
+SHELL_LOAD, RAND_SLOT = 0x5c9c77, 0x6c842c
+# GetNearestActionForCorePose(1) lifts a baby in state 42 with action 442 and in states 3, 24 and 25 with action 17:
+# the byte table at 0x59450a picks the case, and the case table at 0x5944d2 its code.
+LIFTS = {42: 442, 3: 17, 24: 17, 25: 17}
+
+# The tub's routines and tables by the module's own symbols. The baby's states call its sit point, its sit turn and
+# its drawing through the table (slots +0x400, +0x404 and +0x84), and MoveAlpoInside through its Host part (slot
+# +0x18).
+TUB_TABLE, TUB_HOST = "??_7Sprite_BathTub_X1@@6BXSound@@@", "??_7Sprite_BathTub_X1@@6BHost@@@"
+TUB_SYMBOLS = {
+    "?GetSitAlignAngle@Sprite_BathTub_X1@@UAEHXZ": 0x16f0,
+    "?MoveAlpoInside@Sprite_BathTub_X1@@UAE_NAAVAlpoSprite@@PAV2@@Z": 0x22c0,
+    "?GetSitAlignPoint@Sprite_BathTub_X1@@UAE?AU?$XTPoint@H@@XZ": 0x2b40,
+    "?Draw@Sprite_BathTub_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x2ef0,
+    TUB_TABLE: 0x5ad4, TUB_HOST: 0x5a9c,
+}
+TUB_SLOTS = {(TUB_TABLE, 0x400): 0x2b40, (TUB_TABLE, 0x404): 0x16f0, (TUB_TABLE, 0x84): 0x2ef0,
+             (TUB_HOST, 0x18): 0x22c0}
+TUB_CODE = (
+    # GetSitAlignAngle draws rand2(-50, 50) ...
+    (0x16f0, "6a326aceff156c54001083c408c3"),
+    # ... and GetSitAlignPoint gives the draw point (slot +0x40) 10 pixels lower.
+    (0x2b40, "8b0183ec088d54240052ff50408b108b48048b44240c83c10a891089480483c408c20400"),
+)
+TUB_RAND2 = 0x1000546c
+# The tub's sit point in the Clothes Closet's larger and smaller layouts.
+SEATS = {True: (500, 610), False: (402, 475)}
+
+# The bath's actions in BABY: the states each plays between and its number of scripts.
+ACTIONS = {435: (6, 42, 1), 498: (42, 3, 1), 499: (3, 3, 5), 286: (3, 24, 1), 287: (24, 3, 1), 293: (3, 25, 1),
+           294: (25, 25, 4), 295: (25, 3, 1), 535: (3, 3, 2), 442: (42, 6, 1), 2: (24, 24, 4), 500: (0, 0, 4),
+           629: (0, 0, 5)}
+# Metascript 500 plays the idle goal's metascripts 11 and 12 with actions 499 and 2, and 629 the vocal metascript
+# 630 before action 2, 294 or 535.
+SIT = ["playAction2", 2, ["rand2", 2, 4]]
+VOCAL = ["playAction2", 630, 1]
+SCRIPTS = {
+    "500": [[["startBlockLoop1", ["rand2", 1, 2]], ["playAction2", 11, 1], ["playAction2", 499, ["rand2", 1, 2]],
+             ["endBlock0"]],
+            [["lookAtUser0"], SIT], [["lookAtRandomPt0"], SIT],
+            [["startBlockLoop1", ["rand2", 2, 3]], ["playAction2", 11, 1], ["playAction2", 2, 1], ["endBlock0"],
+             ["startBlockChance1", 30], ["playAction2", 12, 1], ["playAction2", 2, 1], ["cueCode1", 23],
+             ["playAction2", 2, 1], ["endBlock0"]]],
+    "629": [[["lookAtUser0"], VOCAL, SIT], [["lookAtUser0"], VOCAL, SIT], [["lookAtRandomPt0"], VOCAL, SIT],
+            [["lookAtUser0"], VOCAL, ["playAction2", 294, ["rand2", 2, 4]]], [VOCAL, ["playAction2", 535, 1]]],
+}
+# The groups of the bath (tools/babyz/entry_animation.py BATH_GROUPS): the states each plays between and its frame
+# count, and the groups of each action.
+FRAMES = {"bath-drop-": (6, 42, 26), "bath-42-3-": (42, 3, 9), "bath-499-0-": (3, 3, 16), "bath-499-1-": (3, 3, 13),
+          "bath-499-2-": (3, 3, 14), "bath-499-3-": (3, 3, 35), "bath-499-4-": (3, 3, 28), "bath-3-24-": (3, 24, 5),
+          "bath-24-3-": (24, 3, 5), "bath-3-25-": (3, 25, 17), "bath-294-0-": (25, 25, 19),
+          "bath-294-1-": (25, 25, 19), "bath-294-2-": (25, 25, 15), "bath-294-3-": (25, 25, 15),
+          "bath-25-3-": (25, 3, 9), "bath-535-0-": (3, 3, 16), "bath-535-1-": (3, 3, 17), "bath-lift-": (42, 6, 26)}
+GROUP_ACTIONS = {"435": ["bath-drop-"], "499": [f"bath-499-{index}-" for index in range(5)],
+                 "294": [f"bath-294-{index}-" for index in range(4)], "535": ["bath-535-0-", "bath-535-1-"],
+                 "442": ["bath-lift-"]}
+# A pose view that holds the crib's, the high chair's or the reach's groups plays these of the bath with those: the
+# groups left out, and the groups of actions 435 and 442.
+SHARED = {"crib": ({"bath-3-24-", "bath-24-3-"}, "bath-drop-", "bath-lift-"),
+          "chair": ({"bath-drop-", "bath-lift-"}, "chair-drop-", "chair-lift-"),
+          "reach": ({"bath-24-3-"}, "bath-drop-", "bath-lift-")}
+TRANSITIONS = {(42, 3): 498, (3, 24): 286, (24, 3): 287, (3, 25): 293, (25, 3): 295}
+
+
+@unittest.skipUnless(os.environ.get("BABYZ_GAME_DIR"), "Set BABYZ_GAME_DIR to compare with a Babyz installation")
+class InstalledBathTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = pefile.PE(str(GAME / EXE))
+        cls.base = cls.exe.OPTIONAL_HEADER.ImageBase
+        cls.exports = {symbol.name.decode(): cls.base + symbol.address
+                       for symbol in cls.exe.DIRECTORY_ENTRY_EXPORT.symbols if symbol.name}
+        cls.imports = {item.address: item.name.decode() for entry in cls.exe.DIRECTORY_ENTRY_IMPORT
+                       for item in entry.imports if item.name}
+
+    def code(self, address: int, size: int) -> bytes:
+        return self.exe.get_data(address - self.base, size)
+
+    def called(self, address: int) -> int:
+        code = self.code(address, 5)
+        self.assertEqual(code[0], 0xe8, f"{address:#x}")
+        return address + 5 + struct.unpack_from("<i", code, 1)[0]
+
+    def test_the_bath_in_the_executable(self):
+        self.assertEqual({name: self.exports[name] for name in EXPORTS}, EXPORTS)
+        for offset, name in SLOTS.items():
+            target, = struct.unpack("<I", self.code(self.exports[BABY_TABLE] + offset, 4))
+            self.assertEqual(target, self.exports[name], f"{offset:#x}")
+        for address, expected in CODE:
+            self.assertEqual(self.code(address, len(expected) // 2).hex(), expected, f"{address:#x}")
+        for address, name in CALLS.items():
+            self.assertEqual(self.called(address), self.exports[name], f"{address:#x}")
+        load = self.code(SHELL_LOAD, 6)
+        self.assertEqual((load[:2].hex(), struct.unpack_from("<I", load, 2)[0]), ("8b15", self.exports[SHELL]))
+        self.assertEqual(self.imports[RAND_SLOT], "rand")
+        for state, action in LIFTS.items():
+            case = self.code(0x59450a + state - 2, 1)[0]
+            target, = struct.unpack("<I", self.code(0x5944d2 + 4 * case, 4))
+            code = self.code(target, 11)
+            found = code[:4].hex(), code[6], struct.unpack_from("<I", code, 7)[0]
+            self.assertEqual(found, ("837d0801", 0xb8, action), f"state {state}")
+
+    def test_the_tub(self):
+        tub = pefile.PE(str(GAME / TUB))
+        base = tub.OPTIONAL_HEADER.ImageBase
+        symbols = {symbol["name"]: symbol["rva"] for symbol in coff_symbols(PeFile(GAME / TUB))}
+        self.assertEqual({name: symbols.get(name) for name in TUB_SYMBOLS}, TUB_SYMBOLS)
+        for (table, slot), rva in TUB_SLOTS.items():
+            target, = struct.unpack("<I", tub.get_data(TUB_SYMBOLS[table] + slot, 4))
+            self.assertEqual(target, base + rva, f"{table}+{slot:#x}")
+        for rva, expected in TUB_CODE:
+            self.assertEqual(tub.get_data(rva, len(expected) // 2).hex(), expected, f"{rva:#x}")
+        self.assertIn(f"83c1{SEAT_DROP:02x}", dict(TUB_CODE)[0x2b40])
+        imports = {item.address: item.name.decode() for entry in tub.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual(imports[TUB_RAND2], RAND2)
+        # The prepared scene names the sit point, and the page draws the front again, where the pose view holds the
+        # bath's frames.
+        module = room_module(GAME, CLOSET)
+        width, height, _, colors = indexed_bitmap(module.get("BMP", ROOMS[CLOSET].backdrop))
+        for larger, seat in SEATS.items():
+            with self.subTest(larger=larger):
+                layers = room_layers(GAME, CLOSET, module, colors, width, height, larger)
+                self.assertEqual(bathtub_view(GAME, colors, layers, "", width, height), ("", ""))
+                attribute, layer = bathtub_view(GAME, colors, layers, '"bath-499-0-0"', width, height)
+                self.assertEqual(attribute, ' data-bathtub="{},{}"'.format(*seat))
+                self.assertIn('<defs><g id="bathtub-front"', layer)
+
+    def test_the_bath_actions_and_groups(self):
+        library = PeFile(GAME / LIBRARY)
+        commands = command_table((GAME / EXE).read_bytes())
+        master = ScpFile(library.get("SCP", "BABY"), commands)
+        sources = [("BABY", master), ("CU", ScpFile(library.get("SCP", "CU"), commands))]
+        for number, (start, end, count) in ACTIONS.items():
+            with self.subTest(action=number):
+                action = master.actions[number]
+                self.assertEqual((action.start_state, action.end_state, len(action.scripts)), (start, end, count))
+        self.assertEqual(metascripts(sources, BATH_METASCRIPTS), SCRIPTS)
+        for (start, end), action in TRANSITIONS.items():
+            self.assertEqual(transition_action(master, start, end), action)
+        # Action 499 sends cues 6 and 7 besides 0 and 24. Without them its groups would stop before their end, and the
+        # page would have no bath.
+        self.assertEqual(table_groups(sources, master, {}, BATH_GROUPS), ([], {}))
+        groups, actions = table_groups(sources, master, {}, BATH_GROUPS, cues=BATH_CUES)
+        self.assertEqual({prefix: (start, end, len(frames)) for prefix, start, end, frames in groups}, FRAMES)
+        self.assertEqual(actions, GROUP_ACTIONS)
+        for name, rows in (("crib", CRIB_GROUPS), ("chair", CHAIR_GROUPS), ("reach", REACH_GROUPS)):
+            with self.subTest(shared=name):
+                shared, actions = table_groups(sources, master, dict.fromkeys(row[0] for row in rows), BATH_GROUPS,
+                                               cues=BATH_CUES)
+                left_out, drop, lift = SHARED[name]
+                self.assertEqual([prefix for prefix, *_ in shared],
+                                 [prefix for prefix in FRAMES if prefix not in left_out])
+                self.assertEqual((actions["435"], actions["442"]), ([drop], [lift]))
+
+
+if __name__ == "__main__":
+    unittest.main()

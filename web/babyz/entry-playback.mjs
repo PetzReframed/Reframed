@@ -112,9 +112,9 @@ export function* descentPositions(start, target, updates) {
 }
 
 // The groups an elevated release plays the rest of before the fall: the pickups, the held loops, the lifts out of the
-// high chair, the crib and the changing table, the lifts out of the idle goal's sitting states, the shaken baby's action
-// and the loops and transitions of a baby held asleep (babyz/sleep.md).
-const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24])-)(\d+)$/;
+// high chair, the tub, the crib and the changing table, the lifts out of the idle goal's sitting states, the shaken
+// baby's action and the loops and transitions of a baby held asleep (babyz/sleep.md).
+const HELD_GROUP = /^((?:held-(?:reference|repickup|still|moving|shaken|asleep-(?:still|moving|rise)|6-62|62-6)|chair-lift|bath-lift|crib-lift-(?:back|tummy|sit)|table-lift|idle-lift-[24])-)(\d+)$/;
 
 export function dropFrameIds(currentId, exists, {loop: name = "held-still-", lead = []} = {}) {
   // An awake auto drop appends action 19 to the script queue (Babyz.exe 0x53bf44-0x53bf8a,
@@ -347,9 +347,10 @@ export function drawGoal(todo, rand15) {
 
 // The goals the page plays by registry index, with the name its babyz-resume-after-held event gives, and the plan each
 // goal's Execute selects (babyz/autonomous-play.md#the-goal-manager).
-const GOAL_IDS = {babble: 0, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
+const GOAL_IDS = {babble: 0, bathtub: 1, changingTable: 3, cry: 5, dropSprite: 6, highchair: 12, idle: 14, inCrib: 15,
                   lookAroundAtToys: 17, playWithSprite: 23, poop: 24, reactToClothing: 25, sleep: 32};
-const PLAN_OF = {0: 0, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 24: 28, 25: 30, 26: 29, 32: 35};
+const PLAN_OF = {0: 0, 1: 1, 3: 3, 5: 6, 6: 8, 8: 10, 9: 11, 12: 15, 14: 21, 15: 17, 17: 19, 24: 28, 25: 30, 26: 29,
+                 32: 35};
 
 function emptyGoal() {
   // GoalToken::InternalInitialize (0x5aa24c) and the plan token's initialization (0x5a89a3, 0x5a9730). Babble keeps its
@@ -503,6 +504,11 @@ const PLANS = {
   // end the step, so the plan stays there while the baby is on the table (babyz/clothing.md#the-changing-table).
   3(goals, plan, page) {
     if (plan.step === 0) page.changingTable();
+  },
+  // BabyPlanBathtub (0x568e7d) calls Bathtub1 in step 0, which enters state 2 (0x52bae8). State 2 does not end the step
+  // either, so the plan stays there while the baby is in the tub (babyz/clothing.md#the-bath-on-the-pages).
+  1(goals, plan, page) {
+    if (plan.step === 0) page.bathtub();
   },
   35(goals, plan, page) {
     // State 43 ends step 0 with status 3 after action 572 (0x564d7a). Step 4 rewards the baby, which the page leaves
@@ -1012,10 +1018,10 @@ export function createGoalManager(page) {
     },
     held() {
       // BabyStateHeld turns goal processing off (0x539ccb-0x539ce1). A baby lifted from a seat loses an active goal 12,
-      // the high chair's, and one lifted from a ledge an active goal 15, the crib's, or 3, the changing table's
-      // (0x53a071-0x53a0ac, 0x53a183-0x53a1f8). Those goals run only there.
+      // the high chair's, or 1, the tub's, and one lifted from a ledge an active goal 15, the crib's, or 3, the
+      // changing table's (0x53a071-0x53a0ac, 0x53a183-0x53a1f8). Those goals run only there.
       manager.setProcessing(false);
-      if ([3, 12, 15].includes(slots[0].id)) deleteGoal(0);
+      if ([1, 3, 12, 15].includes(slots[0].id)) deleteGoal(0);
     },
     resumeAfterHeld(off) {
       // ResumeAfterHeld (0x53dfd9).
@@ -1047,6 +1053,12 @@ export function chairNearby([x, y], [seatX, seatY]) {
   // GetChairNearby takes a free high chair when the baby's draw point lies from 100 pixels left to 100 right of its
   // seat point and from 200 above to 10 below it (0x5d9a48-0x5d9ab9).
   return x >= seatX - 100 && x < seatX + 100 && y >= seatY - 200 && y < seatY + 10;
+}
+
+export function tubNearby([x, y], [seatX, seatY]) {
+  // Without a high chair GetChairNearby takes a free sprite of toy type 3, the tub, in the same way, from 200 to 50
+  // pixels above its sit point (0x5d9ce8-0x5d9d59).
+  return x >= seatX - 100 && x < seatX + 100 && y >= seatY - 200 && y < seatY - 50;
 }
 
 export function nextSuckleAction(current, rand15) {
@@ -1162,8 +1174,9 @@ const BOTTLE_CONCEPT = 108;
 // (babyz/autonomous-play.md#walking-toward-a-toy), each named by the states it plays between, and those from the
 // pick-up's states 17 to 21 back to state 4 and to the swat's state 40 and back, and those of the play with a held
 // toy: from the pick-up's states to state 7, between it and states 9, 12, 14 and 59, and from states 7 and 9 back to
-// states 4 and 2 (babyz/toys.md#playing-with-the-toy), and those from state 3 to the tickle's states 69, 67 and 70 and
-// back (babyz/autonomous-play.md#tickling).
+// states 4 and 2 (babyz/toys.md#playing-with-the-toy), those from state 3 to the tickle's states 69, 67 and 70 and
+// back (babyz/autonomous-play.md#tickling), and the bath's from state 42 to 3 and between states 3, 24 and 25
+// (babyz/clothing.md#the-bath-on-the-pages).
 const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-", "crib-23-49-", "crib-49-23-",
                      "crib-27-50-", "crib-50-27-", "crib-4-3-", "reach-24-3-", "reach-3-30-", "reach-30-3-",
                      "idle-3-2-", "idle-2-3-", "idle-3-4-", "idle-4-3-", "idle-2-4-", "idle-4-2-", "follow-3-13-",
@@ -1175,7 +1188,8 @@ const TRANSITIONS = ["suckle-start-", "suckle-end-", "crib-3-24-", "crib-24-3-",
                      "hold-9-12-", "hold-12-9-", "hold-9-14-", "hold-14-9-", "hold-7-59-", "hold-59-7-", "hold-7-4-",
                      "hold-9-2-", "tickle-3-69-", "tickle-69-3-", "tickle-3-67-", "tickle-67-3-", "tickle-3-70-",
                      "tickle-70-3-", "chair-42-43-", "chair-43-42-", "clothes-3-52-", "clothes-52-3-", "clothes-2-39-",
-                     "clothes-39-2-", "clothes-2-38-", "clothes-38-2-"];
+                     "clothes-39-2-", "clothes-2-38-", "clothes-38-2-", "bath-42-3-", "bath-3-24-", "bath-24-3-",
+                     "bath-3-25-", "bath-25-3-"];
 // BabySprite::WhichRegionBeingPet (VA 0x5ce90d, babyz/autonomous-play.md#tickling): the petting region of a ball, by
 // the index table at VA 0x5ce99b. Region 1 holds the head's ball 63 and the ball at its top, 35, region 7 the diaper's
 // balls 66, 67 and 70 with ball 4, and region 3 the feet's balls 59 and 60 among its own.
@@ -1581,21 +1595,22 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     unfeel(seat?.emotion);
     droppedAsleep = false;
     if (voice?.cry) askEyes("sad");
-    // The exits of the high chair's states, the crib's and sleep's free the baby to talk (0x5c5753, 0x58afbe,
-    // 0x59eaf6, 0x5c817e, 0x564c6d).
-    if (["seated", "suckle", "handfed", "crib", "sleep"].includes(seat?.state)) goals.free.talk = true;
+    // The exits of the high chair's states, the crib's, sleep's and the tub's free the baby to talk (0x5c5753,
+    // 0x58afbe, 0x59eaf6, 0x5c817e, 0x564c6d, 0x5c9451-0x5c945b).
+    if (["seated", "suckle", "handfed", "crib", "sleep", "bath"].includes(seat?.state)) goals.free.talk = true;
     // Those of the bottle's state, the hand-feeding's, the crib's, sleep's and the drop onto a ledge turn its automatic
     // look on (0x58afce, 0x59eb06, 0x5c816e, 0x564c5d, 0x5c35bb).
     if (["suckle", "handfed", "crib", "sleep", "ledgedrop"].includes(seat?.state)) goals.free.look = 2;
     // Leaving state 3 turns automatic talking on and the look mode to 2, and a baby without its bubble suit that wears
     // no diaper gets a clean White Diaper (VA 0x5c4b75-0x5c4be6, ForceADiaperOnIfNeeded at VA 0x5975d7), whose
-    // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79). The page's baby has no bubble suit.
+    // ForceFlatClothingOn sets the status to 0 (VA 0x597b5c-0x597b79).
     if (seat?.state === "table") {
       // Its exit resets the roll fudger, which stops it where it is: the fudger has no target of its own
       // (Fudger::Reset, VA 0x5c4c01, 0x4ae49d).
       Object.assign(lean, {target: null, top: 20, step: 10});
       Object.assign(goals.free, {look: 2, talk: true});
-      if (!clothes().diapered) {
+      const {diapered, suited} = clothes();
+      if (!suited && !diapered) {
         clothes({need: true});
         changeDiaper(0);
       }
@@ -1739,7 +1754,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       searchAndAdd(goalsHere(3));
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
-    reach: reachFor, reachFails, random, locomoteToCursor,
+    bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
     // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): LocomoteToSprite1 with the toy, whether
     // the toy is still shown in the room, its size adjective, whether its draw point lies less than `margin` pixels
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above
@@ -2063,6 +2078,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   const variants = {...scripts?.variants, ...chairScripts?.variants};
   const playable = {...variants, ...actions};
   const metascript = (action, variant) => ({program: {ops: actions[action][variant], pos: 0, loops: []}});
+  // The groups of the actions that the changing table and the tub play as their own.
+  const placeActions = () => seat.state === "table" ? tableActions : seat.state === "bath" ? bathActions : null;
   function expand(plays) {
     // The plays of a metascript go before the rest of the queue. Each pushes a new list whose neutral state is the
     // script state, the end state of the action shown last (PushStackList, 0x4d69c8), and its action behind the
@@ -2076,8 +2093,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     for (const [action, variant] of plays) {
       const events = doc.getElementById(`events-${action}-${variant}`);
       if (actions[action]) seat.queue.push(metascript(action, variant));
-      // On the changing table a metascript's actions play by the table's groups (pushTable).
-      else if (seat.state === "table" && tableActions[action]) push(tableActions[action][variant]);
+      // On the changing table and in the tub a metascript's actions play by their groups (pushTable, pushBath).
+      else if (placeActions()?.[action]) push(placeActions()[action][variant]);
       else if (action === 2) push(actionTwo(queuedEnd()));
       else if (variants[action]) push(variants[action][variant], events);
       else if (scripts.frames[action]) push(scripts.frames[action], events);
@@ -2094,7 +2111,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // before the rest of it, or ends.
     let entry = seat.queue.shift();
     while (entry?.program) {
-      const plays = runMetascript(entry.program, seat.state === "table" ? {...playable, ...tableActions} : playable,
+      const plays = runMetascript(entry.program, placeActions() ? {...playable, ...placeActions()} : playable,
                                   storedScripts, random,
                                   (voice || seat.state === "seated") &&
                                   {canTalk, layered: (action, count) => pushLayered(String(action), count)},
@@ -3014,12 +3031,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // table's state 3 the last emotion of the state goes. A baby that cries with the state's metascript then gets one
     // of strength rand2(1, 30), emotion 2 at a 50 percent chance and else 1. Any other gets emotion 0 of strength
     // rand2(1, 100) at a 75 percent chance (VA 0x5c7409-0x5c753c, 0x5c8ab5-0x5c8c07, 0x5c5043-0x5c5192). It stays until
-    // the next completed action or the state's exit.
+    // the next completed action or the state's exit. The answer is whether the baby got one, as the tub asks.
     unfeel(seat.emotion);
     seat.emotion = null;
-    if (!cries && !percentChance(75)) return;
+    if (!cries && !percentChance(75)) return false;
     const strength = rand2(1, cries ? 30 : 100, random);
     seat.emotion = feel(cries ? percentChance(50) ? 2 : 1 : 0, strength);
+    return true;
   }
   function leavePlace() {
     // The exit of state 25 for the bottle or the spoon takes its emotion away (0x5c5766).
@@ -3309,6 +3327,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // (Area_Nursery::RealInitArea, Nursery module RVA 0x1a29-0x1c58, and Area_ClothesCloset::RealInitArea, Clothes Closet
   // module RVA 0x26f4-0x2778). The changing table's actions come with the groups that play each of them.
   const tableActions = JSON.parse(doc.getElementById("table-actions")?.dataset.actions ?? "null");
+  // The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages): the groups that play the bath's actions, and
+  // the tub's sit point, which the scene names where the pose view holds them.
+  const bathActions = JSON.parse(doc.getElementById("bath-actions")?.dataset.actions ?? "null");
+  const tubSeat = bathActions && scene.dataset?.bathtub?.split(",").map(Number);
   const ledgeList = (places, goal) => (places ?? "").split(";").filter(Boolean).map(ledge => {
     const [left, top, right, bottom, x, y, sitTurn] = ledge.split(",").map(Number);
     return {rect: [left, top, right, bottom], point: [x, y], turn: sitTurn, goal};
@@ -3694,6 +3716,135 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const [px, py] = seat.ledge.point;
     const [bx, by] = pairOf(shownId(), "landingBall");
     roomPose.setAttribute("transform", `translate(${px - bx} ${py - by})`);
+  }
+  // The tub (babyz/clothing.md#the-bath-on-the-pages). State 12, BabyStateDroppedIntoChairTub, takes the baby into it
+  // as into a high chair, and in its tenth update the tub takes the baby's clothes off. Goal 1 then starts state 2,
+  // BabyStateBathtub, which plays the bath until the hand lifts the baby out.
+  const inTub = () => ["tubdrop", "bath"].includes(seat?.state);
+  const diaperStatus = () => baby.diaper?.status ?? Number(doc.getElementById("held-audio")?.dataset.diaperStatus);
+  function seatInTub(frameId) {
+    // BabyStateHeld enters state 12 for a tub that GetChairNearby finds as for a high chair (0x53a976-0x53aacf). The
+    // state's entry resets the queue without a transition, puts the baby in the tub (MoveAlpoInside, BathTub RVA
+    // 0x22c0), draws the turn the baby sits at, rand2(-50, 50) (GetSitAlignAngle, BathTub RVA 0x16f0), looks at the
+    // player, pushes action 435 and glides ball 70 to the tub's sit point in 18 updates (VA 0x5c3d6a-0x5c3fd4). Each of
+    // its updates aims the baby at that turn and, in a tub, counts itself, the entry's own update first
+    // (VA 0x5c3ee7-0x5c40d8).
+    if (!tubSeat || !doc.getElementById(bathActions[435][0] + "0") || !tubNearby(drawPoint(drawRect()), tubSeat)) {
+      return false;
+    }
+    const release = pairOf(frameId, "landingBall");
+    seat = {state: "tubdrop", queue: [], neutral: null, shown: null, release, ticks: 0, offered: null, chews: 0,
+            layer: null, count: 1,
+            glide: descentPositions(translation(), [tubSeat[0] - release[0], tubSeat[1] - release[1]], 18)};
+    aimTurn(rand2(-50, 50, random));
+    look("user");
+    pushBath(435);
+    pop();
+    drawParts();
+    descentTimer = clock.setTimeout(seatUpdate, 30);
+    return true;
+  }
+  function tubDrop() {
+    // The tenth update takes the clothes off before the pop (bathe). The update that finds action 435 finished adds
+    // goal 1, BabyGoalBathtub, at priority 100 and resumes the planner, whose plan 1 starts in that update
+    // (VA 0x5c4670-0x5c48e3). The page takes the glide's step after the pop, as for the high chair.
+    if (++seat.count === 10) bathe();
+    if (!pop()) {
+      glide();
+      return;
+    }
+    goals.addGoal({id: 1, priority: 100});
+    goals.resumeAfterHeld(true);
+    if (seat.state === "bath") inBath();
+  }
+  function bathe() {
+    // The bubble suit goes away without its burst, and the tub takes every garment off, the added ones and then the
+    // flat ones, each newest first (Sprite_BubbleSuit::GoAway and Clothing::RemoveAllClothingFromChrz,
+    // VA 0x5c40de-0x5c42ac). Each garment flies out of the tub (CreateClothingTakenOffBaby, VA 0x598802): its draw
+    // point lies 30 pixels below the baby's, and its speed of rand2(25, 50) points along a direction in 256ths of a
+    // turn, 0 straight down (VA 0x5988ec-0x598a03, ProjectPoint at VA 0x4f8da1). The first direction is rand2(-5, 5),
+    // and each next one lies rand2(5, 15) farther from 0, negative after a positive one and positive otherwise
+    // (VA 0x5c42b1-0x5c4365). A diaper of status 1 flies out dirty (VA 0x598a82-0x598aaa). Then the status becomes 2,
+    // and the names of the last diaper and the last socks White Diaper and none (VA 0x5c436a-0x5c43c4). The page gives
+    // each garment as a copy of the room's model of it (intercom.mjs tossGarment).
+    const dirty = diaperStatus() === 1;
+    const [x, y] = drawPoint(drawRect());
+    const {removed} = clothes({all: true});
+    let direction = rand2(-5, 5, random);
+    for (const {name, kind} of removed) {
+      const [dx, dy] = projectPoint(direction, rand2(25, 50, random));
+      const toy = (kind === 1 && dirty ? "dirty-" : "") + name.toLowerCase().replaceAll(" ", "-");
+      onFeeding?.("garment-toss", {scene, toy, point: [x, y + 30], dx, dy});
+      const next = Math.abs(direction) + rand2(5, 15, random);
+      direction = direction > 0 ? -next : next;
+    }
+    changeDiaper(2);
+  }
+  function enterBath() {
+    // Plan 1's first step calls Bathtub1, which ties the baby to the tub, keeps the rest of the current action and
+    // enters state 2 (VA 0x52bae8). The state's entry pushes action 499 and keeps metascript 500 as the action it plays
+    // next, looks at the player, clears its count and its wish to get out and draws the rand2(60, 120) seconds it waits
+    // before it wants out (BabyStateBathtub::Execute, VA 0x5c91cc-0x5c943b). Its first update runs in the same call.
+    // The frame of the baby's last crying, field 0x51b0, belongs to the baby in the original. The page counts it in the
+    // tub from the drop, as on the changing table.
+    resetStack();
+    Object.assign(seat, {state: "bath", action: 500, count: 0, wantsOut: false, lastCry: 0});
+    pushBath(499);
+    look("user");
+    seat.wait = rand2(60, 120, random);
+  }
+  function pushBath(action) {
+    // The bath's actions by their groups, and its metascripts 500 and 629, whose actions play by the same groups
+    // (expand). An action or a metascript of several scripts takes one through ScriptRand, which the page draws from
+    // its generator.
+    const groups = actions[action] ?? bathActions[action];
+    const script = groups.length > 1 ? (random() >> 2) % groups.length : 0;
+    if (actions[action]) seat.queue.push(metascript(action, script));
+    else push(groups[script]);
+  }
+  function completedInBath() {
+    // At a completed action the baby looks at each toy that floats in the tub at a 10 percent chance, which the pages
+    // do not have. Otherwise, at a 50 percent chance, it looks at the player at 70 percent and else at a random point
+    // (VA 0x5c9663-0x5c9b5c). It wants out once its wait has passed, counted at 14 updates a second, or within 30
+    // seconds of its last crying (VA 0x5c9b5f-0x5c9bb2). Then its action becomes metascript 629 at a 75 percent chance,
+    // which turns its automatic talking off and notes the frame, and 629 ends at a 20 percent chance with 500, which
+    // turns the talking on again (VA 0x5c9c13-0x5c9cd9). Its emotion changes as on the changing table, and a baby that
+    // does not cry and gets one asks for a sound of type PickFrom3(11, 5, 18) (VA 0x5c9cd9-0x5c9ff1, clothesSound).
+    if (percentChance(50)) {
+      if (percentChance(70)) look("user");
+      else lookAtRandomPoint();
+    }
+    if (!seat.wantsOut && (seat.count > seat.wait * 14 ||
+                           (seat.lastCry > 0 && Math.trunc((seat.ticks - seat.lastCry) / 14) < 30))) {
+      seat.wantsOut = true;
+    }
+    if (seat.wantsOut) {
+      if (seat.action !== 629) {
+        if (percentChance(75)) {
+          Object.assign(seat, {action: 629, lastCry: seat.ticks});
+          goals.free.talk = false;
+        }
+      } else if (percentChance(20)) {
+        seat.action = 500;
+        goals.free.talk = true;
+      }
+    }
+    if (feelInPlace(seat.action === 629) && seat.action !== 629) clothesSound();
+  }
+  function inBath() {
+    // Each update of state 2 counts itself and pops, and at a completed action the baby plays its action
+    // (VA 0x5c948a-0x5c94e8, 0x5c9ff7-0x5ca02a). After each pop ball 70 lies on the tub's sit point
+    // (VA 0x5ca02f-0x5ca107). The scrubbing and the tickle (CheckForScrubbingOrTickling, slot +0x714,
+    // VA 0x5c949c-0x5c94d6), which make metascript 501 the action (VA 0x5c9bb9-0x5c9c13), and the cues of the splashes,
+    // which play the tub's sounds and turn the baby in the water, are left out.
+    seat.count++;
+    if (pop()) {
+      completedInBath();
+      pushBath(seat.action);
+      pop();
+    }
+    const [bx, by] = pairOf(shownId(), "landingBall");
+    roomPose.setAttribute("transform", `translate(${tubSeat[0] - bx} ${tubSeat[1] - by})`);
   }
   function staysBehind() {
     // A baby in its crib stays behind when the player leaves (BabyStateInCrib, VA 0x5c8056). The Nursery stops running,
@@ -4961,7 +5112,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // What the baby wears (babyz/clothing.md#in-the-browser). The module that draws the baby live keeps it, answers about
   // it and changes it (live-models.mjs, babyz-baby-clothes). A page that shows prepared frames only, or whose
-  // installation has no White Diaper to prepare, keeps no more than whether the baby wears its diaper.
+  // installation has no White Diaper to prepare, keeps no more than whether the baby wears its diaper, which the tub
+  // also takes off.
   let bare = false;
   function clothes(request = {}) {
     const detail = {...request};
@@ -4969,8 +5121,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (detail.state) return detail;
     if (request.need) bare = false;
     const taken = !bare && request.table && DIAPER_BALLS.includes(request.take) ? WHITE_DIAPER : null;
-    if (taken) bare = true;
-    return {...detail, taken, kind: taken ? 1 : undefined, balls: bare ? [] : DIAPER_BALLS, diapered: !bare};
+    const removed = request.all && !bare ? [{name: WHITE_DIAPER, kind: 1}] : [];
+    if (taken || request.all) bare = true;
+    return {...detail, taken, kind: taken ? 1 : undefined, removed, balls: bare ? [] : DIAPER_BALLS, diapered: !bare};
   }
   function loadDiaper() {
     // LoadBabyBiorhythms (0x58bf8d) sets the poop countdown to rand2(2, 5) x 840 at percentChance(20), else to
@@ -5170,6 +5323,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     else if (seat.state === "ledgedrop") ledgeDrop();
     else if (seat.state === "crib") inCrib();
     else if (seat.state === "table") onTable();
+    else if (seat.state === "tubdrop") tubDrop();
+    else if (seat.state === "bath") inBath();
     else if (seat.state === "sleepdrop") {
       // The landing's end resumes the planner (VA 0x53cb4d-0x53cb75), whose plan 35 starts state 43 (startSleep).
       askEyes("closed");
@@ -5240,6 +5395,23 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const own = carried?.ownerSVGElement;
     if (drawPart("toy", live ? carried.id : null)) own?.setAttribute("opacity", "0");
     else own?.removeAttribute("opacity");
+    drawTubFront();
+  }
+  // The tub's front (babyz/clothing.md#the-bath-on-the-pages). Sprite_BathTub_X1::Draw draws the tub, then the baby it
+  // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub with its front, and the page draws
+  // the front, #bathtub-front, again over the baby while the tub holds it: from the release that puts the baby in
+  // (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
+  let tubFront = null;
+  function drawTubFront() {
+    const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
+    if (shown && !tubFront) {
+      tubFront = doc.createElementNS(roomPose.namespaceURI, "use");
+      tubFront.setAttribute("href", "#bathtub-front");
+      tubFront.setAttribute("data-tub-front", "");
+      roomPose.ownerSVGElement.append(tubFront);
+    }
+    if (shown) tubFront.removeAttribute("display");
+    else tubFront?.setAttribute("display", "none");
   }
   function descend(start, target, updates, releaseBall, frameAt, asleep) {
     const positions = descentPositions(start, target, updates);
@@ -5335,10 +5507,10 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     askEyes("normal");
   }
   // The baby among the room's toys (web/babyz/draw-order.mjs). Its offset is 50, and 20,000 from the lift until it has
-  // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib and the high chair draw the baby they
-  // hold, so there it takes no part.
+  // landed (BabyStateHeld and BabyStateDropped, VA 0x539c4c, 0x53bda0). The crib, the high chair and the tub draw the
+  // baby they hold, so there it takes no part.
   scene.addEventListener("babyz-draw-order", ({detail}) => {
-    if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair()) return;
+    if (roomPose.getAttribute("display") === "none" || untiedBefore !== undefined || inChair() || inTub()) return;
     const raised = heldPointer !== null || (lifted && (!seat || seat.state === "sleepdrop"));
     Object.assign(detail, {rect: drawRect(), offset: raised ? 20000 : 50, holds: carried});
   });
@@ -5413,7 +5585,20 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // sleeps on in the hand, and at 0 for any other, and the shake count at 0 (BabyStateHeld::Execute,
     // VA 0x53a328-0x53a388, 0x53a3f8). The page keeps them where the pose view holds the frames of a baby held asleep.
     const asleep = Boolean(seat?.asleep && (seat.state === "crib" || seat.state === "sleep"));
+    const fromTub = inTub();
     stopDescent();
+    // BabyStateHeld's entry puts the bubble suit on a baby whose diaper status is 2 that the hand lifts out of the tub,
+    // and a clean White Diaper on any other of that status that wears neither the suit nor a diaper
+    // (CreateBubbleSuit, slot +0x5f8, ForceADiaperOnIfNeeded, slot +0xa14, VA 0x539d9d-0x539e46,
+    // babyz/clothing.md#the-bath-on-the-pages).
+    if (diaperStatus() === 2) {
+      const {diapered, suited} = clothes();
+      if (fromTub) clothes({suit: true});
+      else if (!suited && !diapered) {
+        clothes({need: true});
+        changeDiaper(0);
+      }
+    }
     // A baby the hand lifts lets go of the toy it holds, the page's rule (babyz/toys.md#playing-with-the-toy).
     letGo();
     goals.held();
@@ -5581,7 +5766,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         // (0x53be49, 0x5c3d8d, 0x5c33f3), which their next update clears.
         goals.free.look = 2;
         baby.attention.dropped = true;
-        if (!seatInChair(frameId) && !seatOnLedge(frameId)) {
+        if (!seatInChair(frameId) && !seatInTub(frameId) && !seatOnLedge(frameId)) {
           // State 13 draws the turn it lands at, which a baby held asleep replaces by the one it has, and whether it
           // looks at a toy block near by, which the page leaves out (VA 0x53be5f, 0x53bf25, 0x53c888-0x53c891).
           landingTurn = rand2(-10, 10, random);

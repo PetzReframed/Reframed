@@ -399,11 +399,12 @@ function publishLayers(doc, form) {
 //
 // A live form that holds garments draws the baby in those it wears (clothing.mjs). babyz-baby-clothes asks about them
 // and changes them: its detail can `put` a garment on by its name, `take` off the one on a ball, with `table` on the
-// changing table, or put on a diaper the baby `need`s. The event answers `done`, whether that changed the clothes, with
-// the garment's `kind` and the name of the one `taken`, and always `state`, the `balls` the clothes restyle or bring
-// and whether the baby is `diapered`. A baby the page does not draw live answers nothing. The baby starts in the
-// clothes the storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after each
-// change.
+// changing table, put on a diaper the baby `need`s, take `all` off, as the tub does, or put the bubble `suit` on. The
+// event answers `done`, whether that changed the clothes, with the garment's `kind` and the name of the one `taken`,
+// the garments `removed`, each with its `name` and `kind`, and always `state`, the `balls` the clothes restyle or bring
+// and whether the baby is `diapered` and `suited`. A baby the page does not draw live answers nothing. The baby starts
+// in the clothes the storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after
+// each change.
 // babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
 // the movable toys that the page draws them.
 export function bindLiveModels(doc, clock = globalThis) {
@@ -437,7 +438,8 @@ export function bindLiveModels(doc, clock = globalThis) {
   const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length);
   if (wardrobe) {
     if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
-    // A baby that arrives in a room without a diaper gets one (Host::SwitchToNewEnvironment, VA 0x58e93a).
+    // A baby that arrives in a room without a diaper gets one, and the bubble suit's garments come off
+    // (BabySprite::SwitchToNewEnvironment, VA 0x58e93a-0x58ea39, babyz/clothing.md#the-bath-on-the-pages).
     wardrobe.need();
   }
   let dressed = form && dressedForm(form, wardrobe?.state().worn), dressing = 0;
@@ -568,14 +570,17 @@ export function bindLiveModels(doc, clock = globalThis) {
   }
   if (wardrobe) {
     doc.addEventListener("babyz-baby-clothes", ({detail}) => {
-      const {put, take, need} = detail, before = String(wardrobe.state().worn);
+      const {put, take, need, all, suit} = detail, before = String(wardrobe.state().worn);
       if (put !== undefined) Object.assign(detail, {done: wardrobe.put(put), kind: form.clothing.garments[put]?.kind});
       if (take !== undefined) {
         const taken = wardrobe.take(take, detail.table);
         Object.assign(detail, {done: taken !== null, taken, kind: form.clothing.garments[taken]?.kind});
       }
       if (need) wardrobe.need();
-      Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered()});
+      if (all) detail.removed = wardrobe.takeAll().map(name => ({name, kind: form.clothing.garments[name].kind}));
+      if (suit) detail.done = wardrobe.suit();
+      Object.assign(detail, {state: wardrobe.state(), balls: wardrobe.balls(), diapered: wardrobe.diapered(),
+                             suited: wardrobe.suited()});
       if (String(detail.state.worn) === before) return;
       dressed = dressedForm(form, detail.state.worn);
       dressing++;

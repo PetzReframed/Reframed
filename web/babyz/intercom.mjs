@@ -2001,6 +2001,19 @@ export function bindNurseryToy(toy, clock = globalThis) {
     positionDirty = true;
     startToyMotion(lastFreePosition, event.detail.dx, event.detail.dy);
   });
+  // A garment the tub takes off the baby flies out of the tub (babyz/clothing.md#the-bath-on-the-pages):
+  // CreateClothingTakenOffBaby moves the new garment's draw point, the middle of its draw rectangle, to `point` and
+  // sets its velocity (SetVelocity, VA 0x5988ec-0x598a03), which the page starts as the nudge's throw.
+  if (garment) {
+    toy.addEventListener("babyz-garment-tossed", ({detail: {point: [x, y], dx, dy}}) => {
+      // Its model lies in the room's template, where nothing binds it, so the copy shows no frame of its own yet
+      // (copyToy). It flies on its resting frame.
+      show(rest);
+      const [left, top, right, bottom] = drawRect(), [tx, ty] = translation();
+      place([tx + x - Math.trunc((left + right) / 2), ty + y - Math.trunc((top + bottom) / 2)]);
+      startToyMotion(lastFreePosition, dx, dy);
+    });
+  }
   // The baby's use of the toy it holds or, with `room`, of a toy in the room that its crawl touches (slot +0x354,
   // babyz/toys.md#what-a-used-toy-does, babyz/autonomous-play.md#toys-in-the-way). CharacterSprite::AttachSprite moves
   // a held toy into the baby (Oberon::MoveAlpoToHost, VA 0x5d7cea), so its host is no room.
@@ -2331,14 +2344,33 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
   return true;
 }
 
-// The hand takes a new copy of `model`, which the room keeps among its copies: a closet's toy or a box's treat.
-function giveCopy(doc, model, pointer, clock, above) {
+// A new copy of `model`, which the room keeps among its copies: a closet's toy, a box's treat or a garment the tub
+// takes off.
+function keptCopy(doc, model, clock, above) {
   let copy = 1;
   while (doc.getElementById(`${model.id}-closet-${copy}`)) copy++;
   const toy = copyToy(model, `${model.id}-closet-${copy}`, clock, above);
   const [room, entry] = toyEntry(toy);
   changeMembership(room, clock, kept => kept.copies.push(entry));
-  toy.dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
+  return toy;
+}
+
+// The hand takes a new copy of `model`: a closet's toy or a box's treat.
+function giveCopy(doc, model, pointer, clock, above) {
+  keptCopy(doc, model, clock, above).dispatchEvent(new CustomEvent("babyz-closet-grab", {detail: pointer}));
+}
+
+// The tub takes the baby's garments off and tosses each out of the tub (babyz/clothing.md#the-bath-on-the-pages): a new
+// copy of the room's model of the garment, with its draw point at `point` and the velocity (dx, dy)
+// (BabySprite::CreateClothingTakenOffBaby, VA 0x598802). It returns whether the room has the model.
+export function tossGarment(doc, {scene, toy: kind, point, dx, dy}, clock = globalThis) {
+  const selector = `.movable-toy [data-toy-kind="${kind}"]`;
+  const template = templates(scene).find(({content}) => content.querySelector(selector));
+  const model = (template?.content ?? scene).querySelector(selector);
+  if (!model || !drawable(doc, model)) return false;
+  const toy = keptCopy(doc, model, clock, template);
+  toy.dispatchEvent(new CustomEvent("babyz-garment-tossed", {detail: {point, dx, dy}}));
+  return true;
 }
 
 // A reload hides the rooms' own toys that went back in a closet and brings back the copies, each at the place it keeps.
@@ -2381,6 +2413,7 @@ export function bindMovableToys(doc, clock = globalThis) {
     restoreMembership(doc, clock);
     doc.addEventListener("babyz-garments-ready", () => restoreMembership(doc, clock));
     doc.addEventListener("babyz-closet-take", event => takeFromCloset(doc, event.detail, clock));
+    doc.addEventListener("babyz-garment-toss", event => tossGarment(doc, event.detail, clock));
     bindToyMotion(doc, clock);
   }
 }

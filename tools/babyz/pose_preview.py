@@ -348,11 +348,11 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     poses = list(zip(candidate["frames"], candidate["poses"], strict=True))
     entry_count = len(poses)
     poses.extend(candidate.get("heldFrames", []))
-    # The high chair's, the crib's, the changing table's, the reach's and the idle goal's groups, by their prefix
-    # followed by the frame's number.
+    # The high chair's, the crib's, the changing table's, the tub's, the reach's and the idle goal's groups, by their
+    # prefix followed by the frame's number.
     seat_groups = {**candidate.get("chairGroups", {}), **candidate.get("cribGroups", {}),
-                   **candidate.get("tableGroups", {}), **candidate.get("reachGroups", {}),
-                   **candidate.get("idleGroups", {})}
+                   **candidate.get("tableGroups", {}), **candidate.get("bathGroups", {}),
+                   **candidate.get("reachGroups", {}), **candidate.get("idleGroups", {})}
 
     def group_data(index: int, pose: dict) -> tuple[str, dict[str, str]]:
         """The id of a frame's group and the group's data that does not depend on where its balls lie, by attribute."""
@@ -602,6 +602,10 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     if candidate.get("tableActions"):
         reference_frames.append(f"<g id=\"table-actions\" data-actions='"
                                 f"{json.dumps(candidate['tableActions'], separators=(',', ':'))}'></g>")
+    # And of the tub's (babyz/clothing.md#the-bath-on-the-pages).
+    if candidate.get("bathActions"):
+        reference_frames.append(f"<g id=\"bath-actions\" data-actions='"
+                                f"{json.dumps(candidate['bathActions'], separators=(',', ':'))}'></g>")
     reference_frames.append(lids)
     # The idle goal's metascripts and the groups of the actions they play (babyz/autonomous-play.md#metascripts).
     if candidate.get("scripts"):

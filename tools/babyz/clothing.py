@@ -17,12 +17,12 @@ from typing import NamedTuple
 from server.petz.assets import AssetError, PeFile, default_scale_specs, numbers
 from tools.babyz.ball_raster import paint_list
 
-# The kinds of ClothingInfo::s_ClothType (VA 0x77c2a8), from 1 on: the flat ones, then those that add balls. The three
-# left out, 18 to 20, are the bubble suit's, which the pages do not show
-# (babyz/clothing.md#the-bath-and-the-bubble-suit).
+# The kinds of ClothingInfo::s_ClothType (VA 0x77c2a8), from 1 on: the flat ones, then those that add balls, and last
+# the bubble suit's, 18 to 20, which only the suit puts on (babyz/clothing.md#the-bath-and-the-bubble-suit).
 FLAT_KINDS = ("Diaper", "Coveralls", "Jumper", "Onesie", "Pants", "Shirt", "Socks")
 KINDS = (*FLAT_KINDS, "Hat", "Hat2", "NoseThing", "NoseThing2", "Glasses", "EarringL", "EarringR", "EarringL2",
          "EarringR2", "Tail")
+SUIT_KINDS = ("Bubble1", "Bubble2", "Bubble3")
 # The kinds over which a baby needs no diaper (BabySprite::ForceADiaperOnIfNeeded, VA 0x5975d7). Without one of them
 # the diaper's balls have the color of ball 8 (BabySprite::CreateClothingTakenOffBaby, VA 0x598802).
 DIAPERED = range(1, 6)
@@ -73,7 +73,7 @@ def read_garment(path: Path) -> Garment | AddedGarment:
     lines = [line for text in texts for line in (re.split(r";|//", row, maxsplit=1)[0].strip()
                                                 for row in text.splitlines()) if line and line != "##"]
     flat = lines[:1] == ["[Flat Clothing]"]
-    if (len(lines) < 2 or not flat and lines[0] != "[Add Clothing]" or lines[1] not in KINDS
+    if (len(lines) < 2 or not flat and lines[0] != "[Add Clothing]" or lines[1] not in (*KINDS, *SUIT_KINDS)
             or flat != (lines[1] in FLAT_KINDS) or lines.count("end") < 2
             or any(line.startswith("#") for line in lines)):
         raise AssetError(f"Unsupported clothing description: {path.name}")
@@ -84,7 +84,7 @@ def read_garment(path: Path) -> Garment | AddedGarment:
             parts.append([])
         else:
             parts[-1].append(line)
-    kind = KINDS.index(lines[1]) + 1
+    kind = (*KINDS, *SUIT_KINDS).index(lines[1]) + 1
     textures, rows, paints, *rest = parts
     if not flat:
         if any(rest):

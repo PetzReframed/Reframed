@@ -8,6 +8,10 @@
 // The kinds of garment the rules below name (ClothingInfo::s_ClothType, VA 0x77c2a8), and the diaper a baby gets when
 // nothing covers its diaper's balls (VA 0x5975d7).
 const DIAPER = 1, JUMPER = 3, SOCKS = 7, WHITE_DIAPER = "White Diaper";
+// The bubble suit's garments, kinds 18 to 20, in the order BabySprite::CreateBubbleSuit puts them on (VA 0x5cb385,
+// babyz/clothing.md#the-bath-on-the-pages).
+const SUIT = ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"];
+const suits = kind => kind >= 18;
 // The kinds that keep a garment of each kind from going on: its own and those Clothing::IsBeingWorn names
 // (VA 0x440afb). An added garment stops one of its own kind alone.
 const REFUSED = {1: [1, 2, 3, 4, 5], 2: [2, 3, 4, 5, 6], 3: [2, 3, 4, 5, 6], 4: [2, 3, 4, 5, 6], 5: [2, 3, 4, 5],
@@ -111,7 +115,9 @@ export function createWardrobe({garments, worn}, count) {
   const kindOf = name => garments[name].kind;
   const wears = kinds => state.worn.some(name => kinds.includes(kindOf(name)));
   const diapered = () => state.worn.some(name => diapers(kindOf(name)));
+  const suited = () => state.worn.some(name => suits(kindOf(name)));
   const without = kinds => state.worn.filter(name => !kinds.includes(kindOf(name)));
+  const unsuited = names => names.filter(name => !suits(kindOf(name)));
   // The garments worn, each with the balls it restyles or brings.
   function dressing() {
     let next = count;
@@ -122,13 +128,17 @@ export function createWardrobe({garments, worn}, count) {
   }
   return {
     diapered,
+    suited,
     state: () => ({...state, worn: [...state.worn]}),
     // The balls that the clothes restyle or bring.
     balls: () => dressing().flatMap(([, balls]) => balls),
     // Clothing::PutOnNearestEmptySlot (VA 0x441ca8): false when the baby cannot take the garment. Coveralls, a jumper,
-    // a onesie or pants take the diaper off, and a jumper also the socks. The baby keeps their names.
+    // a onesie or pants take the diaper off, and a jumper also the socks. The baby keeps their names. A garment of
+    // kinds 1 to 5 takes the bubble suit away first, whether it goes on or not (Clot::DropOnChrz,
+    // VA 0x699373-0x6993e9).
     put(name) {
       const kind = garments[name]?.kind;
+      if (diapers(kind)) state.worn = unsuited(state.worn);
       if (!kind || wears(REFUSED[kind] ?? [kind])) return false;
       state.worn = [...without(kind === JUMPER ? [DIAPER, SOCKS] : diapers(kind) ? [DIAPER] : []), name];
       if (kind === DIAPER) state.diaper = name;
@@ -137,9 +147,10 @@ export function createWardrobe({garments, worn}, count) {
     },
     // Clothing::RemoveItemFromChrz (VA 0x441ff1) and what BabySprite::RunClicks does after it (VA 0x586d17-0x586fa3):
     // takes off the garment that brought `ball`, or the newest one that restyles it, a diaper only with `table`, on the
-    // changing table, and returns its name, or null when nothing comes off.
+    // changing table, and returns its name, or null when nothing comes off. The bubble suit's garments do not come off
+    // (VA 0x442206-0x44225e).
     take(ball, table) {
-      const name = dressing().findLast(([worn, balls]) => balls.includes(ball) &&
+      const name = dressing().findLast(([worn, balls]) => balls.includes(ball) && !suits(kindOf(worn)) &&
                                                           (table || kindOf(worn) !== DIAPER))?.[0];
       if (name === undefined) return null;
       const kind = kindOf(name);
@@ -152,9 +163,26 @@ export function createWardrobe({garments, worn}, count) {
       }
       return name;
     },
-    // BabySprite::ForceADiaperOnIfNeeded (VA 0x5975d7).
+    // BabySprite::ForceADiaperOnIfNeeded (VA 0x5975d7), which then takes the bubble suit's garments off
+    // (VA 0x597764-0x597843).
     need() {
       if (!diapered() && garments[WHITE_DIAPER]) state.worn.push(WHITE_DIAPER);
+      state.worn = unsuited(state.worn);
+    },
+    // What the tub takes off (babyz/clothing.md#the-bath-on-the-pages): the bubble suit goes away, and every other
+    // garment comes off, the added ones and then the flat ones, each newest first (Clothing::RemoveAllClothingFromChrz,
+    // VA 0x44267f). The last diaper and the last socks become White Diaper and none (VA 0x5c4389-0x5c43c4). Returns
+    // the names of the garments that came off.
+    takeAll() {
+      const off = unsuited(state.worn).reverse();
+      state = {worn: [], diaper: WHITE_DIAPER, socks: ""};
+      return [...off.filter(name => kindOf(name) > SOCKS), ...off.filter(name => kindOf(name) <= SOCKS)];
+    },
+    // BabySprite::CreateBubbleSuit (VA 0x5cb385): a baby without the suit gets those of its garments the form holds,
+    // each as PutOnNearestEmptySlot takes it. Answers whether the baby wears the suit.
+    suit() {
+      if (!suited()) for (const name of SUIT) if (garments[name]) this.put(name);
+      return suited();
     },
     // Takes up a kept state. One that names a garment the form does not hold, or garments a baby cannot wear together,
     // changes nothing.

@@ -1,6 +1,7 @@
 // The baby's clothes on the pages (web/babyz/clothing.mjs, babyz/clothing.md#in-the-browser), on authored garments: the
 // form of a dressed baby, the balls and lines of a hat, what the baby can wear together, what a take-off brings back,
-// a kept state, the live drawing that shows a garment as it goes on and off, and the hat in the hand.
+// a kept state, what the tub takes off and the bubble suit (babyz/clothing.md#the-bath-on-the-pages), the live drawing
+// that shows a garment as it goes on and off, and the hat in the hand.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
@@ -179,6 +180,39 @@ test("a kept state comes back, and one the baby cannot wear changes nothing", ()
   assert.deepEqual(clothes.state(), {worn: ["Pants"], diaper: "White Diaper", socks: ""});
 });
 
+test("the tub takes every garment off but the bubble suit, which only a diaper's kinds and a new diaper take away",
+     () => {
+  // The bubble suit's three garments, kinds 18 to 20, each with a ball of its own.
+  const garments = {...GARMENTS, "Left Bubble Hip Pants": added(18), "Bubble Pants Center": added(19),
+                    "Right Bubble Hip Pants": added(20)};
+  const suit = ["Left Bubble Hip Pants", "Bubble Pants Center", "Right Bubble Hip Pants"];
+  const clothes = createWardrobe({garments, worn: ["Other Diaper", "Socks", "Hat", "Shirt", "Glasses"]}, 100);
+  // Clothing::RemoveAllClothingFromChrz takes the added garments off and then the flat ones, each newest first, and the
+  // names of the last diaper and the last socks become White Diaper and none.
+  assert.deepEqual(clothes.takeAll(), ["Glasses", "Hat", "Shirt", "Socks", "Other Diaper"]);
+  assert.deepEqual(clothes.state(), {worn: [], diaper: "White Diaper", socks: ""});
+  // The suit goes on whole, once. A press takes none of it off, and the tub sends it away without naming it.
+  assert.deepEqual([clothes.suited(), clothes.suit(), clothes.suit(), clothes.state().worn], [false, true, true, suit]);
+  assert.deepEqual(clothes.balls(), [100, 101, 102, 103, 104, 105]);
+  assert.equal(clothes.take(100, true), null);
+  clothes.put("Shirt");
+  assert.deepEqual(clothes.takeAll(), ["Shirt"]);
+  assert.deepEqual([clothes.suited(), clothes.state().worn], [false, []]);
+  // A garment of kinds 1 to 5 sends the suit away even where it does not go on, and a shirt goes on over the suit.
+  clothes.suit();
+  assert.equal(clothes.put("Shirt"), true);
+  assert.deepEqual(clothes.state().worn, [...suit, "Shirt"]);
+  assert.equal(clothes.put("Onesie"), false);
+  assert.deepEqual(clothes.state().worn, ["Shirt"]);
+  // ForceADiaperOnIfNeeded takes the suit off after it puts the diaper on, so a kept state with the suit loads without
+  // it.
+  assert.equal(clothes.wear({worn: suit, diaper: "White Diaper", socks: ""}), true);
+  clothes.need();
+  assert.deepEqual(clothes.state().worn, ["White Diaper"]);
+  // Without the suit's garments in the form the baby gets no suit.
+  assert.equal(wardrobe().suit(), false);
+});
+
 test("the page draws the baby shown in the clothes it wears as they change, and answers about them", () => {
   const ball = fields => ({diameter: 10, shown: true, fill: 40, outline: -1, outlineColor: -1, fuzz: 0, texture: null,
                            ...fields});
@@ -191,7 +225,8 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
     frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]]},
              11: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]], diameters: [10, 16]}},
     clothing: {worn: [], textures: [], garments: {Shirt: garment(6, [1]), Socks: garment(7, [0], 70),
-                                                  Hat: added(8, undefined, {parent: 1})}},
+                                                  Hat: added(8, undefined, {parent: 1}),
+                                                  "Bubble Pants Center": added(19, undefined, {parent: 1})}},
   };
   const group = number => ({dataset: {liveFrame: number}, attributes: {}, innerHTML: "", parentNode: {append() {}},
                             querySelectorAll: () => [], setAttribute(key, value) { this.attributes[key] = value; }});
@@ -228,7 +263,8 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
     assert.equal(shown.attributes["data-hit-balls"], liveFrameAttributes(dressed, number, {})["data-hit-balls"]);
   };
   check("entry-reference-0", 10, []);
-  assert.deepEqual(ask({}), {state: {worn: [], diaper: "White Diaper", socks: ""}, balls: [], diapered: false});
+  assert.deepEqual(ask({}), {state: {worn: [], diaper: "White Diaper", socks: ""}, balls: [], diapered: false,
+                             suited: false});
   const put = ask({put: "Shirt"});
   assert.deepEqual([put.done, put.kind, put.state.worn, put.balls], [true, 6, ["Shirt"], [1]]);
   check("entry-reference-0", 10, ["Shirt"]);
@@ -251,6 +287,16 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   assert.ok(elements["entry-reference-1"].attributes["data-hit-balls"].includes("[3,"));
   assert.equal(ask({take: 3, table: false}).taken, "Hat");
   check("entry-reference-1", 11, []);
+  // The tub takes everything off and names each garment with its kind, and the lift out of the tub puts the bubble
+  // suit on, which is drawn too, and which a press does not take off.
+  ask({put: "Shirt"});
+  ask({put: "Hat"});
+  assert.deepEqual(ask({all: true}).removed, [{name: "Hat", kind: 8}, {name: "Shirt", kind: 6}]);
+  const suited = ask({suit: true});
+  assert.deepEqual([suited.done, suited.suited, suited.state.worn], [true, true, ["Bubble Pants Center"]]);
+  check("entry-reference-1", 11, ["Bubble Pants Center"]);
+  assert.equal(ask({take: 3, table: false}).taken, null);
+  assert.deepEqual(ask({need: true}).state.worn, []);
   changes.splice(0);
   start({worn: ["Socks"], diaper: "White Diaper", socks: "Socks"});
   check("entry-reference-0", 10, ["Socks"]);

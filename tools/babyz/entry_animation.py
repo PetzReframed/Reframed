@@ -324,6 +324,24 @@ TABLE_CRY_GROUPS = (
     ("table-427-1-", 427, 41, 41, 1), ("table-41-27-", None, 41, 27), ("table-483-0-", 483, 27, 27, 0),
     ("table-483-1-", 483, 27, 27, 1),
 )
+# The Clothes Closet's tub (babyz/clothing.md#the-bath-on-the-pages), in the order of CHAIR_GROUPS.
+# BabyStateDroppedIntoChairTub pushes action 435 from the held state 6 to state 42 in a tub as in a high chair
+# (VA 0x5c3f26-0x5c3f33). BabyStateBathtub pushes action 499, of five scripts in state 3, as it starts, and then
+# metascript 500 or 629 at each completed action (VA 0x5c91cc-0x5c91d9, 0x5c9ff7-0x5ca009). Those play 499, action 2,
+# the idle goal's metascripts 11 and 12, the vocal metascript 630, 294, of four scripts in state 25, and 535, of two
+# scripts in state 3. BuildTransition reaches them with action 498 from state 42 to 3, 286 and 287 between states 3 and
+# 24, and 293 and 295 between states 3 and 25. GetNearestActionForCorePose lifts a baby in state 42 with action 442 and
+# one in state 3, 24 or 25 with action 17 (VA 0x5943cb-0x5943d1, case table at VA 0x59450a). A row that a group of the
+# crib, the high chair or the reach already plays is left out for it. Action 499 carries cues 6 and 7, at which the tub
+# splashes and the baby drifts in the water (VA 0x5c94fc-0x5c9663), besides cues 0 and 24.
+BATH_METASCRIPTS = (500, 629)
+BATH_CUES = (0, 6, 7, 24)
+BATH_GROUPS = (
+    ("bath-drop-", 435, 6, 42), ("bath-42-3-", None, 42, 3), *((f"bath-499-{i}-", 499, 3, 3, i) for i in range(5)),
+    ("bath-3-24-", None, 3, 24), ("bath-24-3-", None, 24, 3), ("bath-3-25-", None, 3, 25),
+    *((f"bath-294-{i}-", 294, 25, 25, i) for i in range(4)), ("bath-25-3-", None, 25, 3),
+    *((f"bath-535-{i}-", 535, 3, 3, i) for i in range(2)), ("bath-lift-", 442, 42, 6),
+)
 
 
 # The spoon's bite in a high chair: PossiblyChompDownOnFood pushes action 443, then 464 (VA 0x5a003d-0x5a0062). 443
@@ -758,16 +776,16 @@ def frame_poses(module: PeFile, numbers) -> list[dict]:
     return poses
 
 
-def table_groups(sources, master, crib_groups, rows=TABLE_GROUPS):
-    """The changing table's groups, or those of `rows`, as chair_frames gives them and the groups of each action's
-    scripts by action ID, with a crib group's prefix for a row that a crib group plays, or nothing when one of them
-    stops before its end."""
-    crib = {tuple(row[1:]): row[0] for row in CRIB_GROUPS if row[0] in crib_groups}
-    groups = chair_frames(sources, master, [row for row in rows if tuple(row[1:]) not in crib])
+def table_groups(sources, master, played, rows=TABLE_GROUPS, **options):
+    """The changing table's groups, or those of `rows`, as chair_frames gives them with `options` and the groups of
+    each action's scripts by action ID, with the prefix of a group of the crib, the high chair or the reach among the
+    groups `played` for a row that it plays, or nothing when one of them stops before its end."""
+    shared = {tuple(row[1:]): row[0] for row in (*CRIB_GROUPS, *CHAIR_GROUPS, *REACH_GROUPS) if row[0] in played}
+    groups = chair_frames(sources, master, [row for row in rows if tuple(row[1:]) not in shared], **options)
     actions = {}
     for prefix, action_id, *rest in rows if groups else ():
         if action_id is not None:
-            actions.setdefault(str(action_id), []).append(crib.get((action_id, *rest), prefix))
+            actions.setdefault(str(action_id), []).append(shared.get((action_id, *rest), prefix))
     return groups, actions
 
 
@@ -1145,6 +1163,28 @@ def entry_animation(module: PeFile, executable: bytes, adopted_index: int, load_
                                         lift = candidate["tableActions"]["429"][0]
                                         for prefix, start, end, frames in table_cry:
                                             candidate["tableGroups"][prefix] = {"states": (start, end), "pickup": lift}
+                                            for index, (frame, mask, scuffle, sound) in enumerate(frames):
+                                                if sound:
+                                                    sounds[len(held)] = sound
+                                                ids.append(f"{prefix}{index}")
+                                                held.append((frame, mask, scuffle))
+                                    # The bath joins where the cry on the changing table joined, when its groups and
+                                    # its metascripts are all there. A frame is picked up as the state its group ends
+                                    # in picks the baby up: with action 442 in state 42, and with action 17 otherwise.
+                                    played = {**candidate.get("cribGroups", {}), **candidate.get("chairGroups", {}),
+                                              **candidate.get("reachGroups", {})}
+                                    bath, bath_actions = (table_groups(sources, master, played, BATH_GROUPS,
+                                                                       cues=BATH_CUES)
+                                                          if table_vocal else ([], {}))
+                                    bath_scripts = metascripts(sources, BATH_METASCRIPTS) if bath else {}
+                                    if bath_scripts:
+                                        scripts.update(bath_scripts)
+                                        candidate["bathActions"] = bath_actions
+                                        candidate["bathGroups"] = {}
+                                        six, lift = candidate["stateSixPickup"], bath_actions["442"][0]
+                                        for prefix, start, end, frames in bath:
+                                            candidate["bathGroups"][prefix] = {"states": (start, end),
+                                                                               "pickup": lift if end == 42 else six}
                                             for index, (frame, mask, scuffle, sound) in enumerate(frames):
                                                 if sound:
                                                     sounds[len(held)] = sound

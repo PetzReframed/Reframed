@@ -12,10 +12,11 @@ from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
 from tools.babyz.back_yard import back_yard_scripts
+from tools.babyz.bathtub import bathtub_view
 from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
-from tools.babyz.clothing import WHITE_DIAPER, read_garments, saved_clothes
+from tools.babyz.clothing import KINDS, WHITE_DIAPER, read_garments, saved_clothes
 from tools.babyz.diaper_genie import GENIE, genie_view
 from tools.babyz.fireplace import FIRE, fireplace_view
 from tools.babyz.hosted_nursery import write_hosted_nursery
@@ -82,6 +83,9 @@ CLOTHES_INSTRUCTIONS = (" Drag clothes out of the closets and let go of them ove
 TABLE_INSTRUCTIONS = (" Release the baby above the changing table to lay it there. There you can press its diaper to "
                       "take it off and put another one on. A baby you lift off the table without a diaper gets a clean "
                       "one.")
+# The tub (babyz/clothing.md#the-bath-on-the-pages).
+BATH_INSTRUCTIONS = (" Release the baby above the bathtub to give it a bath. The bath takes its clothes off, and when "
+                     "you lift it out it wears a suit of soap bubbles.")
 GENIE_INSTRUCTIONS = (" Keep pressing after the diaper comes off to carry it. Carry a dirty diaper over the diaper pail to "
                       "open it, and release it slowly there to throw it away. Press the pail to open or close it.")
 # The Watering Can pours while the hand holds it over the baby or a toy (babyz/toys.md#the-watering-can).
@@ -154,8 +158,10 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     held = closet_toys(game_dir, room, module)
     models = [toy for toy in held if toy not in dict(carried)]
     # The Clothes Closet's closets and the baby give the hand garments, and the diaper genie takes a dirty diaper
-    # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages).
-    garments = read_garments(game_dir) if room == "Clothes Closet" else {}
+    # (babyz/clothing.md#in-the-browser, babyz/clothing.md#the-diaper-genie-on-the-pages). The bubble suit's garments
+    # never come into the hand (babyz/clothing.md#the-bath-on-the-pages).
+    garments = ({name: garment for name, garment in read_garments(game_dir).items() if garment.kind <= len(KINDS)}
+                if room == "Clothes Closet" else {})
     # A seed box gives the hand copies of the hidden model of its seed (babyz/toys.md#the-seed-boxes-and-their-seeds).
     seeds = [seed for seed, (box, _) in SEEDS.items() if box in {*dict(carried), *models}]
     # The Block Bucket gives the hand copies of the hidden models of its blocks, one for each filmstrip of Block.toy
@@ -230,8 +236,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
                                     saved_appearance=saved_appearance, reach=bool(carried or models),
                                     table=room == "Clothes Closet", live=True, worn=worn)
     # The Clothes Closet's changing table takes the baby when the pose view holds its frames
-    # (babyz/clothing.md#the-changing-table-on-the-pages).
+    # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose front the page draws over a baby
+    # in it (babyz/clothing.md#the-bath-on-the-pages).
     table = table_attribute(room, pose_view)
+    bathtub, tub_front = bathtub_view(game_dir, colors, layers, pose_view, width, height)
+    if tub_front:
+        content += "\n" + tub_front
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",
@@ -299,6 +309,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:
             instructions += GENIE_INSTRUCTIONS
+    if bathtub:
+        instructions += BATH_INSTRUCTIONS
     portrait_image = "".join(
         f'<img src="{image_source(png)}" alt="Saved baby portrait {index}">'
         for index, dib in enumerate(portraits, start=1) if (png := saved_baby_portrait(dib)))
@@ -316,7 +328,7 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     # (babyz/clothing.md#the-reaction-on-the-pages).
     if mirror:
         ground += f' data-mirror="{",".join(map(str, mirror["rect"]))}"'
-    scene = f'<div class="scene" data-room="{room}"{table}{ground}>{content}</div>'
+    scene = f'<div class="scene" data-room="{room}"{table}{bathtub}{ground}>{content}</div>'
     if house is not None:
         house.append(HouseRoom(RoomParts(room, (width, height), instructions, scene, data=toy_data, lines=toy_lines,
                                          scripts=record_scripts), pose_view, held_sounds))

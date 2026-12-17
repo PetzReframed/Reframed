@@ -7,7 +7,7 @@
 // and takes one back, and its Cookie Jar opens and shuts its lid and gives and takes its cookie only while open.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindMovableToys, bindNurseryToy, takeFromCloset} from "../../web/babyz/intercom.mjs";
+import {bindMovableToys, bindNurseryToy, takeFromCloset, tossGarment} from "../../web/babyz/intercom.mjs";
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 178, clientY: 80};
 
@@ -601,6 +601,23 @@ test("a Rattle from the closet starts at the resting roll the page prepared, not
   // The grab keeps the copy's roll: the resting roll of -64 that the page prepared.
   const copy = takeCopy(page, clock);
   assert.deepEqual([page.shown(copy), page.shown(page.own)], [[-64], [-63]]);
+});
+
+test("a garment the tub tosses out is a copy of the template's model and flies on its resting frame", () => {
+  // The preparer keeps the White Diaper's model, every frame hidden, in a template of the room, where nothing binds it.
+  const {clock, advance} = clockWith(keptIn(new Map()), () => 0);
+  const page = framedPlayroom("white-diaper", toyGroups(["DroppedA", 2], ["GrabbedA", 1], ["RestingA", 1]), null);
+  page.own.dataset.garment = "White Diaper";
+  const template = {content: {querySelector: () => page.own}, after: view => page.own.ownerSVGElement.after(view)};
+  const scene = {querySelectorAll: selector => selector === "template[data-toy-models]" ? [template] : []};
+  assert.equal(tossGarment(page.doc, {scene, toy: "white-diaper", point: [150, 120], dx: 0, dy: 25}, clock), true);
+  // The copy's draw point, the middle of its 36-pixel frame, lies at the point, and it shows its resting frame.
+  const copy = page.doc.getElementById("playroom-white-diaper-closet-1");
+  assert.deepEqual([copy.attributes.transform, page.shown(copy), page.shown(page.own)],
+                   ["translate(132 102)", ["RestingA 0"], []]);
+  // It flies and comes to rest on that frame.
+  for (let update = 0; update < 20; update++) advance();
+  assert.deepEqual([copy.attributes.transform, page.shown(copy)], ["translate(132 163)", ["RestingA 0"]]);
 });
 
 test("the module's copies on one page bind each movable toy once", () => {
