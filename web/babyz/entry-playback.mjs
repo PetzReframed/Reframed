@@ -1929,6 +1929,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     },
     playScript, lookAround, highchair: enterSeated, inCrib: enterCrib, sleep: startSleep, changingTable: enterTable,
     bathtub: enterBath, reach: reachFor, reachFails, random, locomoteToCursor,
+    // The emotions that the plans give the baby and take away (babyz/live-drawing.md#the-emotions).
+    feel, unfeel,
     // The walk toward a toy (babyz/autonomous-play.md#walking-toward-a-toy): LocomoteToSprite1 with the toy, whether
     // the toy is still shown in the room, its size adjective, whether its draw point lies less than `margin` pixels
     // below the horizon there (IsSpriteAboveHorizon1 with no margin, VA 0x5d68ce), and whether its location lies above

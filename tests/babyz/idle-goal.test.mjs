@@ -2306,6 +2306,24 @@ test("a dressed baby plays with its clothes on, goes to the closet's mirror and 
   assert.equal(baby.resumes().length, 2);
 });
 
+test("the clothes' reaction gives the baby emotion 4 on a page that keeps its emotions", () => {
+  // A page that shows the baby's face keeps the list of its emotions (createBabyState), here an empty one.
+  const state = poopState(null);
+  state.emotions = [];
+  const baby = idleBaby({voice: true, crawl: true, live: true, spins: true, walk: true, clothes: true, entry: "24,24",
+                         state, words: Array(3000).fill(200)});
+  baby.moveTo(200, 650);
+  baby.entered();
+  assert.equal(baby.dress(), true);
+  baby.updates(6);
+  assert.deepEqual(baby.resumes(), ["reactToClothing"]);
+  // Step 0 of plan 30 gives the baby emotion 4 at strength rand2(20, 100), 70 for word 200, at priority 75 and for as
+  // long as the plan runs (BabyPlanReactToClothing, VA 0x573d0a).
+  assert.deepEqual(state.emotions.filter(({emotion}) => emotion === 4)
+    .map(({emotion, about, priority, strength, updates}) => [emotion, about, priority, strength, updates]),
+                   [[4, null, 75, 70, null]]);
+});
+
 test("a garment put on within 30 seconds of the last reaction starts another only at its urgency", () => {
   const reacts = (seconds, ...draws) => {
     const state = poopState(null);
