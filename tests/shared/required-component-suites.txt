@@ -200,6 +200,7 @@ tests/petz/native-world-controller-destruction.test.mjs
 tests/petz/native-world-frame-actor-drawing.test.mjs
 tests/petz/native-world-frame-publication.test.mjs
 tests/petz/restored-room-weather.test.mjs
+tests/online/render.test.mjs
 tests/oddballz/oddballz-cat-sliders.test.mjs
 tests/oddballz/oddballz-cursor-sprite.test.mjs
 tests/oddballz/oddballz-look-tracking.test.mjs

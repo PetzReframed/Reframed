@@ -42,6 +42,7 @@ jobs:
             server
             tools
             tests/petz
+            tests/online
             tests/shared
             wasm
             deploy
@@ -185,7 +186,7 @@ jobs:
           test -s resources/petz/help/Petz5.hlp
           test -s resources/petz/help/Petz5.cnt
           "$READY_WORK/venv/bin/python" -m unittest tests.shared.test_help_resources
-      - name: Check File Manager, Help and Rehome with the built assets
+      - name: Check File Manager, Help, Rehome and Petz Online with the built assets
         env:
           REQUIRED_NODE_TEST: '.+'
           REQUIRED_NODE_TEST_NO_SKIPS: '1'
@@ -198,6 +199,7 @@ jobs:
             tests/petz/browser-help-find.test.mjs
             tests/petz/rehoming-bundle.test.mjs
             tests/petz/pet-picture-attachments.test.mjs
+            tests/online/render-original.test.mjs
           )
           REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
           export REQUIRED_NODE_TEST_FILES

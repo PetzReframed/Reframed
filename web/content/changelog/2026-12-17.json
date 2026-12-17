@@ -1,6 +1,10 @@
 {
   "changes": [
     {
+      "type": "add",
+      "message": "Petz Online lets up to eight players share the Family Room on servers with Discord sign-in. Bring a pet and its custom files, pet each other’s animals and throw balls together. Your saved pet stays unchanged and is deleted after seven days without signing in."
+    },
+    {
       "type": "fix",
       "message": "Send the Vase to Another Room now lists destinations for the selected Petz 4 or Petz 5 room set."
     },

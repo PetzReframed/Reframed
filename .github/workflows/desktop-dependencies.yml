@@ -7,6 +7,8 @@ on:
       - desktop/Cargo.lock
       - desktop/build.rs
       - desktop/src/**
+      - desktop/online/**
+      - tools/shared/build_online_desktop.ps1
       - desktop/*.conf.json
       - desktop/icons/**
       - web/icons/**
@@ -17,6 +19,24 @@ on:
 permissions:
   contents: read
 jobs:
+  windows:
+    name: Windows application and launch checks
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /desktop/online/
+            /tools/shared/build_online_desktop.ps1
+            /web/icons/favicon.ico
+      - name: Check the Windows app window and browser fallback settings
+        shell: powershell
+        run: ./tools/shared/build_online_desktop.ps1
+
   linux:
     name: Linux application and dependencies
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

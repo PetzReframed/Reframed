@@ -1,0 +1,8 @@
+# docker compose -f compose.yaml -f compose.online.yaml up -d
+# The app needs outbound HTTPS for Discord. Keep the same loopback-only published port.
+services:
+  app:
+    networks: [backend, online-egress]
+networks:
+  online-egress:
+    driver: bridge

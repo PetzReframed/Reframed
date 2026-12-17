@@ -13,7 +13,7 @@ REPOSITORY = 'PetzReframed/Reframed'
 WEB_SUFFIXES = {'.js', '.css', '.html', '.json', '.wasm', '.md', '.LICENSE'}
 MOD_VALIDATOR = 'tools/petz/validate_mod_package.mjs'
 ENGINE_FILES = {
-    '.dockerignore', '.env.example', 'Dockerfile', 'LICENSE', 'README.md', 'compose.yaml',
+    '.dockerignore', '.env.example', 'Dockerfile', 'LICENSE', 'README.md', 'compose.yaml', 'compose.online.yaml',
     'package.json', 'package-lock.json', 'wasm/native-wasm-kernels.ts', MOD_VALIDATOR,
     'tools/shared/build_release.py', 'tools/shared/build_web_release.mjs', 'tools/shared/prepare_http_compression.py',
     'tools/shared/http_brotli.mjs', 'tools/petz/verify-native-wasm.cjs', 'tools/shared/vendor-fflate.cjs',
@@ -36,6 +36,7 @@ def allowed(name):
     return ((p.parts[0] == 'web' and p.suffix in WEB_SUFFIXES)
             # The Intro pages' own pictures (web/content/images): JPEG XL files only, in that folder only.
             or (len(p.parts) == 4 and p.parts[:3] == ('web', 'content', 'images') and p.suffix == '.jxl')
+            or (p.parent.as_posix() in ('tools/petz/online', 'tools/petz/pet_picture') and p.suffix == '.mjs')
             or (p.parts[0] == 'server' and p.suffix == '.py'))
 
 def package(files, commit, out, *, with_breed_validator=False):

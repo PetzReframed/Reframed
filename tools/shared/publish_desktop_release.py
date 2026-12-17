@@ -1,4 +1,4 @@
-"""Publish the six checked desktop installers from a trusted GitHub Actions run."""
+"""Publish the six checked desktop installers and the Petz Online launcher from a trusted GitHub Actions run."""
 
 import argparse
 import hashlib
@@ -15,7 +15,9 @@ else:
 
 
 REPOSITORY = 'PetzReframed/Reframed'
-ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in PACKAGES)
+ASSETS = tuple(installer_name(game, platform) for game in LABELS for platform in PACKAGES) + (
+    'Petz-Online-windows-x64.exe',
+)
 
 
 def release_tag(env, event):
@@ -38,12 +40,12 @@ def release_tag(env, event):
 def asset_digests(directory, extras=()):
     names = (*ASSETS, *sorted(extras))
     if {p.name for p in directory.iterdir()} != set(names):
-        raise ValueError('Expected exactly six desktop installers: ' + ', '.join(ASSETS))
+        raise ValueError('Expected exactly six desktop installers and the Online launcher: ' + ', '.join(ASSETS))
     digests = {}
     for name in names:
         path = directory / name
         if path.is_symlink() or not path.is_file() or not path.stat().st_size:
-            raise ValueError('Invalid desktop installer: ' + name)
+            raise ValueError('Invalid desktop asset: ' + name)
         with path.open('rb') as source:
             digests[name] = 'sha256:' + hashlib.file_digest(source, 'sha256').hexdigest()
     return digests

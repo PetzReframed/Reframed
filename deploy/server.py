@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 import functools
 import gzip
 import hashlib
@@ -249,7 +250,8 @@ def requested_part(header, size):
     return (start, end) if start <= end else None
 
 
-def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None):
+def production_handler(base, proxy_host='', compression=(), releases=None, help_packet=None, babyz_nursery=None,
+                       online=None):
     class Handler(base):
         # The SHA-256 of a response body that was verified when the server started (send_verified_file).
         prepared_etag = None
@@ -402,7 +404,14 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
             # Base parse/error diagnostics can contain arbitrary request bytes.
             logging.getLogger('petz').info('HTTP diagnostic')
 
+        def do_HEAD(self):
+            if online is not None and online.handle(self):
+                return
+            self.send_error(501, "Unsupported method ('HEAD')")
+
         def do_GET(self):
+            if online is not None and online.handle(self):
+                return
             parsed = urlsplit(self.path)
             path = parsed.path
             if babyz_nursery:
@@ -461,6 +470,8 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
 
         def do_POST(self):
             self.close_connection = True
+            if online is not None and online.handle(self):
+                return
             path = urlsplit(self.path).path
             if path != '/api/crash-reports' and not path.startswith('/api/rehoming/'):
                 self.send_json(404, {'error': 'Not found'})
@@ -539,6 +550,7 @@ class GameServer(PetzHTTPServer):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--assets-dir', type=Path, default=Path('/app/assets'))
+    parser.add_argument('--online-dir', type=Path, default=Path('/data/online'), help='Private Petz Online data')
     parser.add_argument('--engine-compression-dir', type=Path, help='Verified offline engine gzip directory')
     parser.add_argument('--asset-compression-dir', type=Path, help='Verified offline application packet gzip/brotli directory (its help/ folder: the help packet)')
     parser.add_argument('--web-release-dir', type=Path, help='Validated versioned browser build')
@@ -552,6 +564,8 @@ def main():
         log_state = configure_logging()
     except (OSError, ValueError) as error:
         parser.exit(1, f'Cannot configure game logging: {error}\n')
+    cleanup = ExitStack()
+    cleanup.callback(close_logging, log_state)
     try:
         prepared = None
         if (args.assets_dir / 'runtime-manifest.json').is_file():
@@ -593,12 +607,18 @@ def main():
             base = handler_for(store, args.assets_dir / 'audio', args.assets_dir / 'textures',
                                font_packet_path=args.assets_dir / 'native-fonts.json',
                                voice_root=args.assets_dir / 'voice', kept_voice_root=voice_dir)
-        server = GameServer((args.bind, args.port), production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''), compression=compression, releases=releases,
-                                                                    help_packet=args.assets_dir / 'help' / 'petz5-help.json',
-                                                                    babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None))
+        from server.online.lobby import Lobby
+        online = Lobby((args.assets_dir / 'native-application').resolve(), args.online_dir.resolve())
+        cleanup.callback(online.close)
+        handler = production_handler(base, os.environ.get('PETZ_TRUSTED_PROXY_HOST', ''),
+                                     compression=compression, releases=releases, online=online,
+                                     help_packet=args.assets_dir / 'help' / 'petz5-help.json',
+                                     babyz_nursery=load_babyz_nursery(args.babyz_nursery_dir) if args.babyz_nursery_dir else None)
+        server = GameServer((args.bind, args.port), handler)
+        cleanup.callback(server.server_close)
     except (OSError, ValueError, KeyError, TypeError) as error:
         logging.error('Cannot start game backend: %s', error)
-        close_logging(log_state)
+        cleanup.close()
         parser.exit(1, f'Cannot start game backend: {error}\n')
     def stop(*_):
         threading.Thread(target=server.shutdown, daemon=True).start()
@@ -609,10 +629,7 @@ def main():
     try:
         server.serve_forever()
     finally:
-        try:
-            server.server_close()
-        finally:
-            close_logging(log_state)
+        cleanup.close()
 
 
 if __name__ == '__main__':

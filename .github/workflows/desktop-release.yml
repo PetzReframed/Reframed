@@ -254,6 +254,10 @@ jobs:
         run: |
           python tools/shared/check_desktop_installer.py --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist/installers --updater-config "desktop/$GAME.conf.json" --check-windows-uninstall
           python -m tools.shared.desktop_updates --game "$GAME" --platform "$PLATFORM" --target desktop/target --out dist --config "desktop/$GAME.conf.json"
+      - name: Build and check the standalone Petz Online launcher
+        if: runner.os == 'Windows' && matrix.game == 'petz'
+        shell: powershell
+        run: ./tools/shared/build_online_desktop.ps1 -OutputDirectory dist/installers
       - name: Keep the Windows installer for diagnosing a failed package
         if: failure() && runner.os == 'Windows'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -291,7 +295,7 @@ jobs:
           pattern: desktop-installer-*
           path: dist
           merge-multiple: true
-      - name: Publish the six verified installers to GitHub Releases
+      - name: Publish the six verified installers and the Petz Online launcher to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -m tools.shared.publish_desktop_release --assets dist/installers --updates dist/updates

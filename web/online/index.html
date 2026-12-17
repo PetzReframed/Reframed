@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Petz Online · Family Room</title>
+  <link rel="icon" type="image/png" href="/icons/favicon-32.png">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="online.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand"><img src="/icons/icon-192.png" alt="" width="36" height="36">Petz Online</div>
+      <nav><a href="/games/" id="games">All games</a><button id="logout" hidden>Sign out</button></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="heading">
+      <h1>Family Room</h1>
+      <div id="capacity"><span></span><b id="count">–</b> / 8 players</div>
+    </div>
+    <div class="layout">
+      <section class="stage" aria-label="Shared play area">
+        <div class="frame">
+          <canvas width="1024" height="768" aria-label="Petz and toys in the Family Room"></canvas>
+          <div id="curtain"><p id="notice" role="status">Opening the room…</p></div>
+        </div>
+        <div class="bar">
+          <div class="modes">
+            <button id="play" aria-pressed="true" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3 12C-3 5 6-1 12 6 18-1 27 5 21 12Z"/></svg>
+              Play
+            </button>
+            <button id="lift" aria-pressed="false" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 17V7L5 12 2 9 12 0 22 9 19 12 14 7V17ZM3 20H21V23H3Z"/></svg>
+              Pick up
+            </button>
+          </div>
+          <span id="hint">Pet a friend or throw a ball.</span>
+        </div>
+      </section>
+      <aside>
+        <section id="welcome">
+          <h2>Join the room</h2>
+          <p>Bring one of your Petz to play with up to seven other players. Everyone can pet them. Only you can pick them up or take them home.</p>
+          <a class="button discord" href="/api/online/login" id="login" hidden>Sign in with Discord</a>
+          <button class="primary" id="join" hidden>Join Family Room</button>
+          <p class="small">Your Discord display name and your pet’s name and appearance are visible in the room.</p>
+        </section>
+        <section id="my-pet" hidden>
+          <h2>My pet</h2>
+          <div id="saved" hidden>
+            <strong id="pet-name"></strong>
+            <span id="breed"></span>
+          </div>
+          <p id="choose">Choose one .pet file. For a hexed pet, select its breed, textures, palette or sound pack with it.</p>
+          <input type="file" id="files" accept=".pet,.cat,.dog,.bmp,.pzsound" multiple hidden>
+          <button id="bring" class="primary" hidden>Bring into room</button>
+          <button id="away" hidden>Put away</button>
+          <div class="actions">
+            <button id="upload">Upload a pet</button>
+            <button id="delete" hidden>Delete</button>
+          </div>
+          <p class="small">Your pet is saved for seven days after your last Discord sign-in. Play won’t change the upload.</p>
+        </section>
+        <section id="people" hidden>
+          <h2>In the room</h2>
+          <ul id="roster"></ul>
+          <button id="leave">Leave room</button>
+        </section>
+        <p role="status" id="message" hidden></p>
+      </aside>
+    </div>
+    <p class="foot">Drag either ball to throw it. To lift your pet, choose Pick up or use the right mouse button.</p>
+  </main>
+</body>
+</html>
