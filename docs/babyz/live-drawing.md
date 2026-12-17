@@ -639,7 +639,7 @@ A frame takes 1,440 characters in the page, where the shapes of a prepared one t
 | The playable Nursery's | 2,218 | 2,323 | 3.29 MB | 1.33 MB |
 | The house page's | 3,187 | 3,465 | 4.71 MB | 1.90 MB |
 
-Of each form 25.7 KB, 2.7 KB with gzip, are the fields that the frames share. The list of the house page's groups takes 233 KB more and its layers 181.3 KB ([the layers on the pages](#the-layers-on-the-pages)).
+Of each form 25.7 KB, 2.7 KB with gzip, are the fields that the frames share. In the house page's `#baby-live` the list of the groups takes 284.8 KB more and the three fields of the layers 189.9 KB ([the layers on the pages](#the-layers-on-the-pages)).
 
 **The packed frames.** `packed_form` in [`baby_model.py`](../../tools/babyz/baby_model.py) writes each frame's records as one text: for each base ball, in ball order, its position as three signed 16-bit little-endian words and its frame angles as three signed bytes, 9 bytes a ball, in base64. The preparer refuses a value that does not fit. `unpackFrame` in [`live-models.mjs`](../../web/babyz/live-models.mjs) reads a frame back into its records the first time the page draws it and keeps them, so the page unpacks only the frames it shows. As lists of numbers a frame took about 2.7 KB, which compresses better. The added balls are the same in every frame, so the form gives their places once ([the converted frame](#the-converted-frame)).
 
