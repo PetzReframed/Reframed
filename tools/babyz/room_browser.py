@@ -11,6 +11,7 @@ from pathlib import Path
 from server.petz.assets import AssetError
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
+from tools.babyz.back_yard import back_yard_scripts
 from tools.babyz.butterflies import butterfly_view
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.closet import closet_scripts, closet_toys, door_closets, door_sounds, room_closets
@@ -51,6 +52,9 @@ CAR_INSTRUCTIONS = (" The red toy car drives around by itself. Hold the up or do
 BUBBLE_INSTRUCTIONS = " The bubble machine blows bubbles. Move the pointer over a bubble to pop it."
 # Once in a while a butterfly comes to the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies).
 BUTTERFLY_INSTRUCTIONS = " Once in a while a butterfly comes to the window and flutters outside it."
+# The Back Yard plays birds and its other outdoor recordings now and then (babyz/rooms.md#the-outdoor-recordings).
+YARD_INSTRUCTIONS = (" Now and then you hear birds and other sounds around the yard, such as a dog barking far "
+                     "away or a lawnmower. They start after your first press on the page.")
 RECORD_INSTRUCTIONS = (" Drag a record out of the cabinet and release it slowly over the record player to play its "
                        "song. Drag the record off the player to stop it, or right-click the player to play the song "
                        "again once it has ended. Release a record slowly over the cabinet to put it back.")
@@ -199,6 +203,9 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     if any(layer["name"] == FIRE for layer in layers):
         fire_layer, fire_scripts = fireplace_view(module, colors, width, height, language)
         record_scripts += fire_scripts
+    # The Back Yard plays its outdoor recordings (babyz/rooms.md#the-outdoor-recordings).
+    yard_scripts = back_yard_scripts(module, language) if room == "Back Yard" else ""
+    record_scripts += yard_scripts
     # The other props and toys do not move, so they share one image above the backdrop.
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
@@ -286,6 +293,8 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         instructions += CLOCK_INSTRUCTIONS + (WALL_INSTRUCTIONS if room in WALLS else NO_WALL_INSTRUCTIONS)
     if butterfly_layer:
         instructions += BUTTERFLY_INSTRUCTIONS
+    if yard_scripts:
+        instructions += YARD_INSTRUCTIONS
     if table:
         instructions += TABLE_INSTRUCTIONS
         if genie_layer:

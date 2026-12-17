@@ -1,10 +1,11 @@
 """Compare the prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom with a supplied Babyz installation
-(babyz/rooms.md), and the butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies)."""
+(babyz/rooms.md), the butterflies at the Attic's window (babyz/toys.md#the-flowers-and-the-butterflies) and the Back
+Yard's outdoor recordings (babyz/rooms.md#the-outdoor-recordings)."""
 
 from hashlib import sha256
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import re
 import struct
 from tempfile import TemporaryDirectory
@@ -15,13 +16,15 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
 from tests.babyz.test_installed_rooms import FINGERPRINTS as ROOM_FINGERPRINTS
+from tools.babyz.back_yard import SOUND_LIST as YARD_SOUND_LIST, SOUNDS as YARD_SOUNDS
 from tools.babyz.butterflies import GROUPS as FLIGHT_GROUPS, KINDS as BUTTERFLY_KINDS, WINDOWS as BUTTERFLY_WINDOWS
 from tools.babyz.kitchen_fridge import frames_of
 from tools.babyz.nursery_browser import filmstrip_group
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, named_frame
 from tools.babyz.room_browser import BUTTERFLY_INSTRUCTIONS, write_room_page
-from tools.babyz.room_inventory import saved_keys
+from tools.babyz.room_inventory import saved_keys, sound_paths
 from tools.babyz.room_preview import MIRROR_STRIP, RESTING_FILMSTRIPS, ROOMS, room_layers, room_module, write_preview
+from tools.petz.assets.kinds import dialogs
 from tools.petz.assets.kinds.surface_maps import decode as decode_surface_map
 
 GAME = Path(os.environ.get("BABYZ_GAME_DIR", ""))
@@ -417,6 +420,133 @@ BUTTERFLY_FILM_RECTS = {
     "BFLY_O1": {"RestingA": (121, 64, 139, 97), "FlyA": (110, 71, 149, 99), "FlyB": (102, 80, 159, 94)},
     "BFLY_Y1": {"RestingA": (120, 60, 140, 97), "FlyA": (108, 68, 152, 100), "FlyB": (99, 78, 164, 95)},
 }
+# Area_BackYard's update and setup, by virtual address at the Back Yard module's image base 0x10000000, as capstone
+# decodes them (babyz/rooms.md#the-outdoor-recordings).
+YARD_CODE = (
+    # RunUpdate first runs DownloadArea's, then looks on every 14th update of the shell's count. On every 140th, at a
+    # chance of 5 and with no bunny out, it sends for the bunny through Host slot 0x134, CreateBunnySprite.
+    (0x10001429, "call dword ptr [0x10004188]"), (0x10001434, "mov edi, 0xe"),
+    (0x1000143b, "mov ecx, dword ptr [ecx + 0x67c]"), (0x10001444, "idiv edi"), (0x10001448, "jne 0x100019d4"),
+    (0x10001450, "mov ecx, 0x8c"), (0x1000146f, "cmp edx, 5"), (0x10001474, "mov eax, dword ptr [esi + 0xa98]"),
+    (0x10001482, "call dword ptr [edx + 0x134]"),
+    # Singing birds chirp at a chance of 30, slot 0x103 + a draw of 13, or else at a chance of 10, slot 0x110 + a draw
+    # of 5, each at rand2(-100, 100), through Host slot 0x130, PlaySoundIndexMaybe. They sing on at a chance of 90,
+    # and quiet birds start at a chance of 3.
+    (0x10001488, "mov al, byte ptr [esi + 0xa54]"), (0x100014a9, "cmp edx, 0x1e"), (0x100014b6, "push 0x64"),
+    (0x100014b8, "push -0x64"), (0x100014c6, "mov ecx, 0xd"), (0x100014db, "add edx, 0x103"),
+    (0x100014f6, "cmp edx, 0xa"), (0x10001513, "mov ecx, 5"), (0x10001528, "add edx, 0x110"),
+    (0x10001534, "call dword ptr [eax + 0x130]"), (0x1000154d, "cmp edx, 0x5a"), (0x1000155f, "cmp edx, 3"),
+    (0x1000156d, "mov byte ptr [esi + 0xa54], dl"),
+    # The sprinkler, the lawnmower and the chainsaw: on, the update kept, which moves on by its step once the count
+    # has passed it, the pan and the slot. A machine stays on at a chance of 90, and one that is off starts at a
+    # chance of 2 and 2 again.
+    (0x10001562, "mov al, byte ptr [esi + 0xa6c]"), (0x10001582, "mov ecx, dword ptr [esi + 0xa70]"),
+    (0x1000158a, "jge 0x10001604"), (0x1000158c, "add eax, 0x70"), (0x100015a4, "mov ecx, dword ptr [esi + 0xa74]"),
+    (0x100015b1, "push 0x126"), (0x100015b8, "cmp edx, 0x5a"), (0x100015de, "cmp edx, 2"),
+    (0x100015f0, "cmp edx, 2"), (0x10001604, "mov al, byte ptr [esi + 0xa60]"),
+    (0x10001614, "mov ecx, dword ptr [esi + 0xa64]"), (0x10001626, "add eax, 0x9a"),
+    (0x10001640, "mov ecx, dword ptr [esi + 0xa68]"), (0x1000164d, "push 0x124"),
+    (0x100016a0, "mov al, byte ptr [esi + 0xa55]"), (0x100016b0, "mov ecx, dword ptr [esi + 0xa58]"),
+    (0x100016c2, "add eax, 0x70"), (0x100016da, "mov ecx, dword ptr [esi + 0xa5c]"), (0x100016e7, "push 0x120"),
+    # The hammering sounds at a chance of 20, goes on at a chance of 95 and plays slot 0x121 + a draw of 3 at -90.
+    (0x1000173a, "mov al, byte ptr [esi + 0xa78]"), (0x10001751, "cmp edx, 0x14"), (0x10001767, "push -0x5a"),
+    (0x1000176c, "cmp edx, 0x5f"), (0x1000177e, "mov ecx, 3"), (0x10001787, "add edx, 0x121"),
+    # The dog barks the same way, slot 0x115 + a draw of 6 at its pan, and then, at a chance of 50, sends event 13 with
+    # the DistantDog to every character.
+    (0x100017ce, "mov al, byte ptr [esi + 0xa79]"), (0x100017e9, "cmp edx, 0x14"), (0x100017ff, "cmp edx, 0x5f"),
+    (0x1000180d, "mov ecx, dword ptr [esi + 0xa7c]"), (0x10001819, "mov ecx, 6"), (0x10001829, "add edx, 0x115"),
+    (0x10001848, "cmp edx, 0x32"), (0x10001853, "mov ecx, dword ptr [esi + 0xa84]"), (0x1000185f, "push 0xd"),
+    (0x10001861, "call dword ptr [0x1000417c]"),
+    # At a chance of 25, then of 1 each in turn: the wind, slot 0x11e + a draw of 2 in the middle, the insects, slot
+    # 0x11c + a draw of 2, and the frogs, slot 0x11b, then at a chance of 2 and 2 again the plane, slot 0x125.
+    (0x100018ac, "cmp edx, 0x19"), (0x100018c2, "cmp edx, 1"), (0x100018d5, "and eax, 0x80000001"),
+    (0x100018e1, "add eax, 0x11e"), (0x10001909, "cmp edx, 1"), (0x10001922, "and edi, 0x80000001"),
+    (0x10001934, "add edi, 0x11c"), (0x1000195d, "cmp edx, 1"), (0x10001979, "push 0x11b"),
+    (0x1000199a, "cmp edx, 2"), (0x100019ac, "cmp edx, 2"), (0x100019c8, "push 0x125"),
+    # RealInitArea: the birds at a chance of 25, then the chainsaw, the lawnmower and the sprinkler at 5 each, each with
+    # its update at 0 (ebx) and a side, rand2(-90, -50) or rand2(50, 90) at a draw of 50, the hammering at 5, and the
+    # dog at 5 with a side. The lawnmower's and the sprinkler's sides repeat the chainsaw's draws.
+    (0x10001d5b, "xor ebx, ebx"), (0x10001e47, "cmp edx, 0x19"), (0x10001e4d, "mov byte ptr [ebp + 0xa54], dl"),
+    (0x10001e5e, "mov dword ptr [ebp + 0xa58], ebx"), (0x10001e66, "cmp edx, 5"),
+    (0x10001e6c, "mov byte ptr [ebp + 0xa55], dl"), (0x10001e7f, "cmp edx, 0x32"), (0x10001e84, "push -0x32"),
+    (0x10001e86, "push -0x5a"), (0x10001e8a, "push 0x5a"), (0x10001e8c, "push 0x32"),
+    (0x10001e99, "mov dword ptr [ebp + 0xa5c], eax"), (0x10001eaa, "mov dword ptr [ebp + 0xa64], ebx"),
+    (0x10001eb2, "cmp edx, 5"), (0x10001eb8, "mov byte ptr [ebp + 0xa60], dl"),
+    (0x10001edf, "mov dword ptr [ebp + 0xa68], eax"), (0x10001ef0, "mov dword ptr [ebp + 0xa70], ebx"),
+    (0x10001ef8, "cmp edx, 5"), (0x10001efe, "mov byte ptr [ebp + 0xa6c], dl"),
+    (0x10001f25, "mov dword ptr [ebp + 0xa74], eax"), (0x10001f38, "cmp edx, 5"),
+    (0x10001f3e, "mov byte ptr [ebp + 0xa78], dl"), (0x10001f51, "cmp edx, 5"),
+    (0x10001f57, "mov byte ptr [ebp + 0xa79], dl"), (0x10001f7d, "mov dword ptr [ebp + 0xa7c], eax"),
+    # It sets the DistantDog's adjective 0 to 5 (SetAdjValue, slot 0x23c, takes the index last) and
+    # registers GoalDistantDogBarking, goal 0x4e4e.
+    (0x1000209c, "push 5"), (0x100020ac, "push ebx"), (0x100020c7, "call dword ptr [edx + 0x23c]"),
+    (0x100020e0, "push 0x4e4e"), (0x1000210b, "call dword ptr [0x10004504]"),
+    # CreateBunnySprite loads Bunny.toy as a module of load type 2, initializes the toy through slot 0x3c8 and moves it
+    # into the room.
+    (0x100023f2, "push 0x1000a654"), (0x100023f9, "push 2"), (0x100023fb, "call dword ptr [0x10004034]"),
+    (0x10002466, "call dword ptr [edx + 0x3c8]"), (0x1000247b, "call dword ptr [0x100045a8]"),
+)
+# RunUpdate whole and RealInitArea's draws, by address, size and SHA-256.
+YARD_ROUTINES = ((0x10001420, 0x5bc, "fe78940ae6e13b40139c2c3b64b3c7e7b1d5335ac38377b64102c146a3226238"),
+                 (0x10001e3a, 0x149, "1bb4f0de8c0f314bd738ae81cbacbd1d5f431e59fce9ac22d293910e22c0a3e6"))
+YARD_IMPORTS = {
+    0x10004188: "?RunUpdate@DownloadArea@@UAEXXZ", 0x10004178: "?g_ShlGlobals@@3PAVCShlGlobals@@A",
+    0x10004184: "?rand2@@YAHHH@Z", 0x100045dc: "rand",
+    0x1000417c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+    0x10004504: "?RegisterGoal@SBehaviorRegistry@@SA?AW4PetGoalName@@ABVGoal@@PBVXLibraryList@@@Z",
+    0x10004034: "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z",
+    0x100045a8: "?MoveAlpoToHere@Oberon@@QAEAAVAlpoSprite@@AAV2@H@Z",
+}
+# Babyz.exe's path for those recordings, by virtual address.
+YARD_EXE_CODE = (
+    # rand2(low, high) is low + (rand() >> 2) % (high - low + 1).
+    (0x4f9184, "add esi, 1"), (0x4f918d, "sar eax, 2"), (0x4f9191, "idiv esi"),
+    (0x4f9193, "add edx, dword ptr [ebp + 8]"),
+    # DownloadArea::PlaySoundIndexMaybe plays only while the shell's byte 0x6a9, Play Area Sounds, is set, through
+    # PlaySoundIndex, slot 0x12c, which gives XSound::XSoundPlay the slot, the volume, pan, frequency and loop, and no
+    # sprite to play them for.
+    (0x689c3a, "mov cl, byte ptr [eax + 0x6a9]"), (0x689c42, "je 0x689c7b"), (0x689c64, "call dword ptr [eax + 0x12c]"),
+    (0x689bf5, "push 0"), (0x689c0c, "call 0x4f29ff"),
+    # The globals' constructor sets Play Area Sounds, and LoadGlobals and SaveGlobals keep it under its name. General
+    # Options, dialog 128 with the procedure at 0x45b882, checks control 0x401 by it as it opens, and at OK writes
+    # whether control 0x401 is checked back into it and saves the settings
+    # (babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md).
+    (0x4caf98, "mov byte ptr [ecx + 0x6a9], 1"), (0x4cc60e, "add ecx, 0x6a9"), (0x4cc615, "push 0x78497c"),
+    (0x4cd125, "add eax, 0x6a9"), (0x4cd12b, "push 0x784d80"), (0x45b0dc, "push 0x45b882"), (0x45b0ee, "push 0x80"),
+    (0x45b0ff, "call dword ptr [0x6c86a8]"), (0x45b963, "mov dl, byte ptr [ecx + 0x6a9]"), (0x45b96a, "push 0x401"),
+    (0x45be97, "push 0x401"), (0x45bea0, "call dword ptr [0x6c86fc]"), (0x45beb1, "mov byte ptr [edx + 0x6a9], cl"),
+    (0x45c117, "call 0x4ccf3d"),
+    # XSoundPlay gives DirectSound the frequency times 10, the pan's cube over 100, which idiv truncates toward 0, and
+    # the attenuation -(100 - volume) * 100.
+    (0x4f2c7e, "imul eax, eax, 0xa"), (0x4f2c8d, "mov eax, dword ptr [ecx + 4]"),
+    (0x4f2c90, "imul eax, dword ptr [edx + 4]"), (0x4f2c97, "imul eax, dword ptr [ecx + 4]"),
+    (0x4f2c9c, "mov ecx, 0x64"), (0x4f2ca1, "idiv ecx"), (0x4f2cac, "mov eax, 0x64"),
+    (0x4f2cb1, "sub eax, dword ptr [edx]"), (0x4f2cb3, "neg eax"), (0x4f2cb5, "imul eax, eax, 0x64"),
+    # CDxSound::PlayCachedSound plays the buffer that FindCachedSound matches by the sprite it plays for, the three
+    # numbers, a buffer that is no stream and the name, without moving its position.
+    (0x45538f, "call 0x4587eb"), (0x458825, "mov eax, dword ptr [edx + 0x7b751c]"),
+    (0x458854, "cmp edx, dword ptr [ecx]"), (0x458861, "cmp edx, dword ptr [ecx + 4]"),
+    (0x45886f, "cmp edx, dword ptr [ecx + 8]"), (0x458899, "cmp dword ptr [ecx + 0x7b7524], 0"),
+    (0x4588b6, "call 0x6b4fcc"), (0x455428, "call dword ptr [ecx + 0x30]"),
+    # DownloadArea::RealExitArea stops every sound. CDxSound::Stop stops each buffer and sets one that is no stream back
+    # to its start.
+    (0x689bc1, "call 0x4f32d3"), (0x4f32e9, "call 0x457a71"), (0x457ac2, "call 0x457445"),
+    (0x457483, "call dword ptr [eax + 0x48]"), (0x45749c, "cmp dword ptr [edx + 0x154], 1"),
+    (0x4574bc, "call dword ptr [edx + 0x34]"),
+)
+# The recordings of the slots RunUpdate plays, by the kind the pages name them.
+YARD_RECORDINGS = {
+    "birds": [f"ENV_BIRDSCHIRP{n:02}" for n in (3, 18, 19)] + [f"ENV_BIRDSCHIRPING{n}" for n in range(23, 33)],
+    "other-birds": [f"ENV_BIRDSCHIRPING{n:02}" for n in (0, 14, 15, 20, 21)],
+    "barks": [f"ENV_DISTANTBARKS{n:02}" for n in (1, 2, 3, 4, 5, 11)], "frogs": ["ENV_FROGS00"],
+    "insects": ["ENV_INSECTBUZZ00", "ENV_INSECTBUZZ01"], "wind": ["ENV_OUTDOORWIND01", "ENV_OUTDOORWIND05"],
+    "chainsaw": ["ENV_CHAINSAW00"], "hammering": [f"ENV_HAMMERING{n:02}" for n in (2, 10, 11)],
+    "lawnmower": ["ENV_LAWNMOWERS03"], "plane": ["ENV_PLANEOVERHEAD00"], "sprinkler": ["ENV_SPRINKLER00"],
+}
+# The check boxes of General Options, dialog 128, by control. None is control 0x401.
+GENERAL_OPTIONS = {0x3fd: "Show &On-screen Tips", 0x3f8: "Babyz &Sounds On",
+                   0x409: "Play Sound &Effects Only if Front Window", 0x3fa: "&Auto Save Photos",
+                   0x3ff: "Start Babyz When &Windows Starts", 0x3f9: "Turn off bubbles"}
 
 
 def text_at(pe: pefile.PE, address: int) -> str:
@@ -571,6 +701,15 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     surface = room_module(GAME, room).get("SRF", ROOMS[room].backdrop)
                     self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1],
                                      ",".join(map(str, decode_surface_map(surface)["horizon"])))
+                    # Only the Back Yard plays its outdoor recordings, each slot a recording of its own and a file of
+                    # the site (babyz/rooms.md#the-outdoor-recordings).
+                    yard = re.search(r'id="back-yard-audio">(.*?)</script>', html)
+                    self.assertEqual(bool(yard), room == "Back Yard")
+                    if yard:
+                        bank = json.loads(yard[1])
+                        self.assertEqual([clip for kind in YARD_SOUNDS for clip in bank[kind]], list(range(36)))
+                        self.assertEqual(len(bank["clips"]), 36)
+                        self.assertTrue(all((site / clip).is_file() for clip in bank["clips"]))
                     # Where the pose view holds the poop, the script bank holds the farts' recordings (slots 158-161
                     # and 162-165), and the pose view's one listener, a script file of its own, plays them
                     # (babyz/autonomous-play.md#poop-on-the-pages).
@@ -709,6 +848,58 @@ class InstalledRoomSceneTests(unittest.TestCase):
                     self.assertEqual(len(found), 40)
                 self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
                 self.assertIn(BUTTERFLY_INSTRUCTIONS.strip(), html)
+
+    def test_back_yard_recordings_and_bunny_code(self):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        for name, rows in ((BACK_YARD, YARD_CODE), (EXE, YARD_EXE_CODE)):
+            pe = self.module(name)
+            for address, expected in rows:
+                found = next(decoder.disasm(pe.get_data(address - pe.OPTIONAL_HEADER.ImageBase, 16), address))
+                self.assertEqual(f"{found.mnemonic} {found.op_str}".strip(), expected, f"{name} {address:#x}")
+        yard = self.module(BACK_YARD)
+        base = yard.OPTIONAL_HEADER.ImageBase
+        for address, size, digest in YARD_ROUTINES:
+            self.assertEqual(sha256(yard.get_data(address - base, size)).hexdigest(), digest, hex(address))
+        imports = self.imports(BACK_YARD)
+        self.assertEqual({address: imports[address] for address in YARD_IMPORTS}, YARD_IMPORTS)
+        # The Host vtable's RunUpdate, RealInitArea, KillTempAlpo and CreateBunnySprite, and its slot 0x130, a thunk to
+        # DownloadArea::PlaySoundIndexMaybe.
+        host = {offset: struct.unpack("<I", yard.get_data(0x100046dc + offset - base, 4))[0]
+                for offset in (0x8, 0xc8, 0x120, 0x130, 0x134)}
+        thunk = yard.get_data(host.pop(0x130) - base, 6)
+        self.assertEqual(thunk[:2], b"\xff\x25")
+        self.assertEqual(imports[struct.unpack_from("<I", thunk, 2)[0]],
+                         "?PlaySoundIndexMaybe@DownloadArea@@UBE?AVDxSHandle@@H_NHHH@Z")
+        self.assertEqual(host, {0x8: 0x10001420, 0xc8: 0x10001d40, 0x120: 0x10002490, 0x134: 0x100023e0})
+        # GoalDistantDogBarking's Filter, vtable slot 0xc, answers 0 to every event, and its Execute, slot 0x4, does
+        # nothing.
+        goal_filter, execute = (struct.unpack("<I", yard.get_data(0x1000469c + offset - base, 4))[0]
+                                for offset in (0xc, 0x4))
+        self.assertEqual(yard.get_data(goal_filter - base, 5).hex(), "33c0c22400")
+        self.assertEqual(yard.get_data(execute - base, 3).hex(), "c20800")
+        goal_name, = struct.unpack("<I", yard.get_data(0x1000a11c - base, 4))
+        self.assertEqual([text_at(yard, address) for address in (goal_name, 0x1000a5cc, 0x1000a654)],
+                         ["backyard_distantDogBarking", "DistantDog", r"\Resource\Toyz\Bunny.toy"])
+        # The slots RunUpdate plays name these recordings of the room's own module.
+        room = PeFile(GAME / BACK_YARD)
+        entry = next(r for r in room.resources if (r.kind, r.name) == ("TXT", YARD_SOUND_LIST))
+        rows = [PureWindowsPath(row.strip()).stem.upper() for row in sound_paths(room, entry)[1]]
+        self.assertEqual({kind: [rows[slot] for slot in slots] for kind, slots in YARD_SOUNDS.items()},
+                         YARD_RECORDINGS)
+        self.assertLessEqual({name for names in YARD_RECORDINGS.values() for name in names},
+                             {r.name for r in room.resources if r.kind == "WAV"})
+        # Play Area Sounds is kept under its name, and General Options reads it from a control that the dialog does not
+        # have (babyz/bugs/original/confirming-the-general-options-turns-the-area-sounds-off.md).
+        exe = self.module(EXE)
+        self.assertEqual([text_at(exe, address) for address in (0x78497c, 0x784d80)], ["Play Area Sounds"] * 2)
+        exe_imports = self.imports(EXE)
+        self.assertEqual((exe_imports[0x6c86a8], exe_imports[0x6c86fc]), ("DialogBoxParamA", "IsDlgButtonChecked"))
+        dialog = dialogs.decode(PeFile(GAME / EXE).get("5", "128"))
+        controls = {control["id"]: control["text"] for control in dialog["controls"]}
+        self.assertEqual(dialog["caption"], "General Options")
+        self.assertEqual({ident: controls.get(ident) for ident in GENERAL_OPTIONS}, GENERAL_OPTIONS)
+        self.assertNotIn(0x401, controls)
 
 
 if __name__ == "__main__":
