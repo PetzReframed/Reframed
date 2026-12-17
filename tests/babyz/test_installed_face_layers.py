@@ -31,12 +31,26 @@ LAYER_SCRIPTS = {0: (297, 299, 298), 1: (320, 321, 322), 2: (244, 245, 246), 3: 
                  10: (308, 309, 310), 11: (264, 264, 264), 12: (317, 318, 319), 13: (306, 238, 239),
                  14: (329, 330, 331), 15: (241, 242, 243), 16: (332, 333, 334), 17: (345, 345, 345),
                  18: (338, 339, 340)}
-# The frames the scripts of FACE_LAYERS show, each with the frame its script names to be measured from: 4906 on the
-# mouth's slot and 626 on the brows'.
-FACE_SCRIPTS = {264: (4906, (4792,) * 6), 345: (4906, (4792,) * 6), 338: (4906, tuple(range(4659, 4665))),
-                339: (4906, (4664,) * 6), 340: (4906, tuple(range(4664, 4658, -1))),
-                244: (626, (626, 627, 628, 629)), 245: (626, (629,) * 6), 246: (626, (629, 628, 627, 626)),
-                323: (626, tuple(range(626, 632))), 324: (626, (631,) * 6), 325: (626, tuple(range(631, 637)))}
+# The frames the scripts of each layer type show: the frame all of them are measured from, then the first frame of the
+# intro, the one frame the loop shows six times and the last frame of the outro. The intro runs to the loop's frame and
+# the outro from it. The one script of types 11 and 17 shows its frame six times.
+LAYER_RUNS = {0: (615, 615, 621, 625), 1: (615, 615, 618, 615), 2: (626, 626, 629, 626), 3: (626, 626, 631, 636),
+              4: (637, 637, 642, 637), 5: (604, 604, 610, 614), 6: (659, 659, 664, 669), 7: (4906, 4766, 4770, 4766),
+              8: (4906, 4827, 4833, 4839), 9: (4906, 4779, 4785, 4791), 10: (4906, 4840, 4846, 4852),
+              11: (4906, 4792, 4792, 4792), 12: (4906, 4866, 4872, 4878), 13: (4906, 4792, 4798, 4792),
+              14: (4906, 4805, 4811, 4815), 15: (4906, 4753, 4757, 4753), 16: (4906, 4818, 4823, 4826),
+              17: (4906, 4792, 4792, 4792), 18: (4906, 4659, 4664, 4659)}
+
+
+def run(first, last):
+    """The frames from `first` through `last`, in either direction."""
+    step = 1 if last >= first else -1
+    return tuple(range(first, last + step, step))
+
+
+FACE_SCRIPTS = {script: (reference, frames) for kind, (reference, first, held, last) in LAYER_RUNS.items()
+                for script, frames in zip(LAYER_SCRIPTS[kind], ((held,) * 6,) * 3 if first == held == last
+                                          else (run(first, held), (held,) * 6, run(held, last)))}
 # The scripts that hold the master's actions for a baby: the master's and one child's.
 CHILDREN = ("CU", "CR", "SH")
 
@@ -798,8 +812,8 @@ class InstalledFaceLayerTests(unittest.TestCase):
         form = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', view, re.S)[1])
         # The mouth's and the brows' types and each script's frames, as JSON names them.
         self.assertEqual(form["face"], {
-            "mouth": {"rest": 11, "types": {"11": [264] * 3, "17": [345] * 3, "18": [338, 339, 340]}},
-            "brows": {"rest": 2, "types": {"2": [244, 245, 246], "3": [323, 324, 325]}},
+            "mouth": {"rest": 11, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7, 19)}},
+            "brows": {"rest": 2, "types": {str(kind): list(LAYER_SCRIPTS[kind]) for kind in range(7)}},
             "scripts": {str(script): f"{reference}:{','.join(map(str, frames))}"
                         for script, (reference, frames) in FACE_SCRIPTS.items()}})
         # Each layered group of the view has its scripts' frames, as many for each script as the group counts.
@@ -818,7 +832,7 @@ class InstalledFaceLayerTests(unittest.TestCase):
                  for text in (*form["face"]["scripts"].values(), *(text for group in scripts.values() for text in group))
                  for reference, frames in [text.split(":")] for frame in frames.split(",") if frame}
         self.assertLessEqual(set(form["layers"]), shown)
-        self.assertEqual(len(form["layers"]), 180)
+        self.assertEqual(len(form["layers"]), 300)
         self.assertLessEqual({"4906:4792", "4906:4664", "626:629", "626:631", "4636:4637", "4672:4673"},
                              set(form["layers"]))
         self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))

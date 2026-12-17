@@ -19,3 +19,10 @@ export function unmindful(state) {
   state.attention.noticed.set("player", Infinity);
   return state;
 }
+
+// A baby's state that keeps no emotions, as on a page that shows no face, so that a test of something else has neither
+// their draws nor the layers and the eyes of its expression (babyz/live-drawing.md#the-emotions).
+export function unfeeling(state) {
+  state.emotions = null;
+  return state;
+}

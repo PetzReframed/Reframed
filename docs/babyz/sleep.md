@@ -39,7 +39,7 @@ In the Nursery the state ties the baby to the crib sprite as state 14 does (`0x5
 2. A baby asleep or sleepy has status 1. `HandleSleepScripts(sleepy)` gives its next action, and when it returns false the action is 577. The update count and the wish to get out start again.
 3. An awake baby that does not want out has status 2 and action 577. It comes to want out when its update count passes 14 times its wait, or when its last cry was less than 30 seconds ago. `GetSecondsSinceFrame` divides the shell's updates since the cry, kept at `0x51b0`, by 14 (VA `0x5d69f0`, `0x5c8912–0x5c89b1`).
 4. A baby that wants out has status 3 (`0x5c89b1–0x5c8ab5`). Action 577 becomes 628, the crying action, at a 75 percent chance, and the state keeps the shell's update count at `0x51b0` as the time of the cry. Action 628 goes back to 577 at a 20 percent chance.
-5. An awake baby then makes an emotion token for the planner, at once for the crying action and otherwise at a 75 percent chance, after `rand2(1, 30)` or `rand2(1, 100)` (from `0x5c8ab5`). What the planner does with it was not traced.
+5. An awake baby then takes a new emotion (from `0x5c8ab5`). With the crying action it is 2 or 1, at equal chances, of strength `rand2(1, 30)`. With any other it is 0 of strength `rand2(1, 100)`, at a 75 percent chance ([the emotions](live-drawing.md#the-emotions)).
 
 The state pushes the action and pops it in the same update (`0x5c8da7–0x5c8ddf`).
 
@@ -67,7 +67,7 @@ Action 2 sits in state 24 and the yawn plays in state 3. Action 568 lies down on
 - Asleep, the baby gains two points of energy, up to 100 (`0x53ea16–0x53ea93`).
 - Awake, it moves on along the sleep (`0x53eaaa–0x53ebe6`). Action 566 goes on to lie on the back, 568, at a 66 percent chance, and on the tummy, 570, otherwise. 568 goes on to the back's sleep, 574, and 570 to the tummy's, 575, and either sets the asleep byte. A wake, 569 or 571, goes on to 572. After 572 the routine returns false. Any other action becomes 566 for a sleepy baby and stays as it is otherwise.
 - Asleep, a baby whose energy before the gain is above 95, or above 85 at a 10 percent chance, wakes (`0x53ebe6–0x53ec53`). On the tummy, after 575, it pushes 573 and goes on to 571, and on the back to 569. The asleep byte is cleared.
-- Some steps also make an emotion token for the planner (from `0x53ec77`), which was not traced.
+- Some steps also give the baby emotion 10 or 11, which show on its face ([what gives the baby an emotion](live-drawing.md#what-gives-the-baby-an-emotion)).
 
 `HandleSleepCues` (VA `0x53e64d`) runs after each pop of states 26 and 43. Cue 0 gives the turn of the body, field `0x7618`: `rand2(25, 35)` as the baby lies down with action 568 or 570, and as it wakes with 569 or 571 the turn that the state passes, the ledge's in the crib and 0 on the floor. The crib's state aims the baby at it in each update, and the floor's does not. Cue 9 (`0x53e8fc`) asks for a vocalization through `RequestBabyVocalization`, whose recording was not traced.
 
@@ -158,7 +158,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 
 ### What the pages leave out
 
-- The vocalizations that the states ask for (cue 9, the shake's and the held baby's, the cry of action 630), the emotion tokens, `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. The frames, the scripts' own sound slots and, where the pose view holds the baby's voice, the voice of `HandleVocalization` play: in the crib and in sleep on the floor an awake baby is free to talk and one asleep is not, and the hand keeps the freedom of its held sleep level for the landing ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
+- The vocalizations that the states ask for (cue 9, the shake's and the held baby's, the cry of action 630), `IncrementSoothed`, and the cursor's sounds of a baby left in its crib. The frames, the scripts' own sound slots and, where the pose view holds the baby's voice, the voice of `HandleVocalization` play: in the crib and in sleep on the floor an awake baby is free to talk and one asleep is not, and the hand keeps the freedom of its held sleep level for the landing ([the voice off the floor](autonomous-play.md#the-voice-off-the-floor)).
 - The other scripts of 577, 628 and 483, and how `PushScript` chooses among them.
 - The sleep goal's own search, `BabyGoalSleep::Filter` (VA `0x54cdad`): the page adds goal 32 only where `BabyStateDropped` adds it.
 - The [load rules](feeding.md#care-fields-in-the-save) beyond the elapsed-time energy restoration.
@@ -180,7 +180,7 @@ The preparer reads cue 9 as it reads cues 0 and 24, and plays the frames around 
 - What byte `0x760d` was meant to choose, see [A sleeping baby never takes its third sleep pose](bugs/original/a-sleeping-baby-never-takes-its-third-sleep-pose.md).
 - `BabyGoalSleep::Filter`, which tests the baby's draw rectangle against the shell, the shell's field `0x30`, a sprite's adjective 23 and the personality before it lets a baby go to sleep by itself.
 - What the list at the Nursery's offset `0x784` holds the two rectangles for.
-- The recordings of the sleep's and the hand's vocalizations, the kind of sprite and the cursor's byte `0xa21` behind the sounds of a baby left in its crib, and what the emotion tokens make the planner do.
+- The recordings of the sleep's and the hand's vocalizations, and the kind of sprite and the cursor's byte `0xa21` behind the sounds of a baby left in its crib.
 - How `PushScript` chooses a script of an action that has several.
 
 ## Bugs

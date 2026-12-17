@@ -151,7 +151,7 @@ Where the house page's pose view holds [the baby's voice](autonomous-play.md#the
 
 - Goals 28, 29 and 36 need walking to a sprite or the cursor, turning, looking at the player, the actions `PlayScript3` picks by core pose, and baby sounds by type and by word.
 - Goal 36 also needs the word memory and `GetBabyTalkWordForConcept`, `ReactToUserTeaching`, the development stages of skills, and goal 23 with the sprite it is about.
-- Negative feedback also needs the emotions of `HandleDisciplined`, which the page leaves out ([crying on the pages](autonomous-play.md#crying-on-the-pages)).
+- Negative feedback also adds goal 28, which the page leaves out ([crying on the pages](autonomous-play.md#crying-on-the-pages)).
 - The addressed baby, and every reaction in the crib, the high chair or the hand.
 
 A reaction that moves the baby would need frames at every turn, which the prepared pages do not hold ([what remains](autonomous-play.md#what-remains)), so goals 28, 29 and 36 are not built. Events 44 to 46 are not sent either: no routine that pushes them has been found.
@@ -171,7 +171,7 @@ A reaction that moves the baby would need frames at every turn, which the prepar
 - Which routine pushes events 44 to 46, if any, what the engine's field 4 that `RealRecoWordCB` checks means, and when the engine reports several words at once.
 - The range of `SmGetAudioLevel`'s level, and whether the original's meter clears when the microphone goes off: only `RealMicLevelCB` sets it.
 - Which routine writes the addressed baby at `0x7c7118`, what the routine it calls at VA `0x599ede` does, what the sprite at field `0x5430` is and how `GenericFindDesktopConceptMatch` chooses its sprite.
-- What `HandleRewarded` changes besides the soothed count, which emotions `HandleDisciplined` adds, which of these changes are saved, and what lowers the field `0x75c4`. The plans' steps were read in the reading aid only, and their visible effects were not seen.
+- What `HandleRewarded` changes besides the soothed count, which of these changes are saved, and what lowers the field `0x75c4`. The plans' steps were read in the reading aid only, and their visible effects were not seen.
 - What the extra vocabulary of indexes from 10000 holds and when the game enables it.
 
 ## Bugs

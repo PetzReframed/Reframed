@@ -43,9 +43,16 @@ def source(actions):
 
 def face_actions():
     """The actions of FACE_LAYERS as the original's scripts hold them, with shorter frame runs: each script names
-    the frame its slot is measured from, the mouth's on slot 1 and the brows' on slot 2."""
+    the frame its slot is measured from, the mouth's on slot 1 and the brows' on slot 2. The types the first five do not
+    cover show authored frames, 10 * type + 1000 and the two after it."""
     mouth, brows = ("setLayeredBaseFrame2", 4906, 1), ("setLayeredBaseFrame2", 626, 2)
-    return {264: [script(mouth, 4792, 4792)], 345: [script(mouth, 4792, 4792, 4792)],
+    others = {}
+    for base, name in ((mouth, "mouth"), (brows, "brows")):
+        for kind, (intro, loop, outro) in FACE_LAYERS[name]["types"].items():
+            first = 10 * kind + 1000
+            others.update({intro: [script(base, ("sequence2", first, first + 2))], loop: [script(base, first + 2)],
+                           outro: [script(base, ("sequence2", first + 2, first))]})
+    return {**others, 264: [script(mouth, 4792, 4792)], 345: [script(mouth, 4792, 4792, 4792)],
             338: [script(mouth, ("sequence2", 4659, 4661))], 339: [script(mouth, 4661, 4661)],
             340: [script(mouth, ("sequence2", 4661, 4659))],
             244: [script(brows, ("sequence2", 626, 628))], 245: [script(brows, 628, 628)],
@@ -143,14 +150,18 @@ class LayerScriptTests(unittest.TestCase):
 
     def test_the_face_carries_each_script_of_the_mouths_and_the_brows_layer_types(self):
         face = face_poses([("BABY", source(face_actions()))])
-        self.assertEqual(face, {
-            "mouth": {"rest": 11, "types": {11: (264, 264, 264), 17: (345, 345, 345), 18: (338, 339, 340)}},
-            "brows": {"rest": 2, "types": {2: (244, 245, 246), 3: (323, 324, 325)}},
-            "scripts": {264: (4906, (4792, 4792)), 345: (4906, (4792, 4792, 4792)),
-                        338: (4906, (4659, 4660, 4661)), 339: (4906, (4661, 4661)), 340: (4906, (4661, 4660, 4659)),
-                        244: (626, (626, 627, 628)), 245: (626, (628, 628)), 246: (626, (628, 627, 626)),
-                        323: (626, (626, 627, 628, 629, 630, 631)), 324: (626, (631, 631)),
-                        325: (626, (631, 632, 633))}})
+        self.assertEqual({name: face[name]["rest"] for name in FACE_LAYERS}, {"mouth": 11, "brows": 2})
+        self.assertEqual({name: sorted(face[name]["types"]) for name in FACE_LAYERS},
+                         {"mouth": list(range(7, 19)), "brows": list(range(7))})
+        self.assertEqual(len(face["scripts"]), 3 * 17 + 2)
+        self.assertEqual({number: face["scripts"][number] for number in (297, 299, 298)},
+                         {297: (626, (1000, 1001, 1002)), 299: (626, (1002,)), 298: (626, (1002, 1001, 1000))})
+        copied = {number: poses for number, poses in face["scripts"].items() if not 1000 <= poses[1][0] < 2000}
+        self.assertEqual(copied, {
+            264: (4906, (4792, 4792)), 345: (4906, (4792, 4792, 4792)),
+            338: (4906, (4659, 4660, 4661)), 339: (4906, (4661, 4661)), 340: (4906, (4661, 4660, 4659)),
+            244: (626, (626, 627, 628)), 245: (626, (628, 628)), 246: (626, (628, 627, 626)),
+            323: (626, (626, 627, 628, 629, 630, 631)), 324: (626, (631, 631)), 325: (626, (631, 632, 633))})
         # Each token rests on one of its types, and every script of a type is carried.
         for name, token in FACE_LAYERS.items():
             with self.subTest(name):
@@ -175,7 +186,8 @@ class LayerScriptTests(unittest.TestCase):
                 self.assertIsNone(face_poses([("BABY", source(actions))]))
 
     def test_the_playback_asks_only_for_layer_types_the_pages_carry(self):
-        # web/babyz/entry-playback.mjs asks for a layer by its type, and a type the page lacks changes nothing there.
+        # web/babyz/entry-playback.mjs asks for a layer by its type, and a type the page lacks changes nothing there. An
+        # expression asks for any of types 0 to 16 (tests/babyz/emotions.test.mjs).
         playback = (ROOT / "web/babyz/entry-playback.mjs").read_text(encoding="utf-8")
         asked = {int(number) for number in re.findall(r"setAnimLayer\(baby\.face, (\d+)\)", playback)}
         self.assertEqual(asked, {3, 11, 17, 18})

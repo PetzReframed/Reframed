@@ -853,8 +853,9 @@ test("a baby beside its toy picks it up: the hands take it at the frame that com
   // The walk ends at once, as above, and step 4 starts the pick-up. Ball 120 lies 30 pixels above the toy, which lies
   // straight below it: action 247, behind the transitions from state 24 to 4. Every later draw is word 0.
   const toy = movableToy(500, 690);
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
   const baby = idleBaby({crawl: true, live: true, spins: true, walk: true, play: true, entry: "24,24", toys: [toy],
-                         words: [...PLAY_WORDS, ...Array(200).fill(0)]});
+                         words: [...PLAY_WORDS, ...Array(200).fill(0)], state});
   baby.moveTo(500, 650);
   assert.deepEqual(baby.entered(), ["reach-24-3-0"]);
   // The first frame of the action is read for the alignment only. The third frame carries cue 2: of the two frames
@@ -862,7 +863,10 @@ test("a baby beside its toy picks it up: the hands take it at the frame that com
   // pixels of its rectangle, so the baby takes the toy in the update that shows the second.
   assert.deepEqual(baby.updates(4), [["idle-3-4-0"], ["pick-247-1"], ["pick-247-2"], ["pick-247-3"]]);
   assert.deepEqual([baby.sent("toy-baby-hold"), toy.getAttribute("transform")], [[], "translate(500 690)"]);
+  // With the toy in its hands a baby that keeps its emotions gets emotion 0 about it for rand2(2, 4) seconds.
+  state.emotions = [];
   assert.deepEqual(baby.update(), ["pick-247-4"]);
+  assert.deepEqual(state.emotions, [{emotion: 0, about: toy, priority: 75, strength: 25, updates: 28}]);
   assert.deepEqual(baby.sent("toy-baby-hold"), [{toy: "ball"}]);
   // The alignment at the action's start put the action's glue ball where the transition to state 4 left it, 7 pixels
   // right and 26 up. The middle of the toy's rectangle lies on ball 119 in each frame shown.

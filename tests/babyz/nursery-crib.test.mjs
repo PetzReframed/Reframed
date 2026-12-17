@@ -12,7 +12,7 @@ import {bindHouseTravel} from "../../web/babyz/house-travel.mjs";
 import {bindBabyzStorage} from "../../web/babyz/storage-page.mjs";
 import {encodeBabySave} from "../../web/babyz/storage.mjs";
 import {authoredBaby, memoryStorage, sha256} from "./kept-baby-fixture.mjs";
-import {lookList, unmindful} from "./looks-fixture.mjs";
+import {lookList, unfeeling, unmindful} from "./looks-fixture.mjs";
 
 const draws = words => () => {
   assert.ok(words.length, "unexpected random draw");
@@ -134,10 +134,11 @@ const TABLE_CRY_SCRIPTS = {
 // its hold and grab centers there and ball 70 five pixels below it. `entry` binds the whole pose view instead. With
 // `table` the room is the Clothes Closet, whose scene names the changing table and no crib, every frame draws ball 70
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
-// the cry on the table, without the baby's voice. The page draws the baby's eyelids, as asks() tells. With `live` it
-// draws every frame, so that the baby turns, and answers each new turn with a move of the model origin by `shift`.
+// the cry on the table, without the baby's voice. The page draws the baby's eyelids, as asks() tells. With `feels` the
+// baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every frame, so that
+// the baby turns, and answers each new turn with a move of the model origin by `shift`.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, live = false,
-                  shift = null, performance} = {}) {
+                  shift = null, feels = false, performance} = {}) {
   const handlers = {}, listeners = {}, children = [];
   const remove = node => { if (children.includes(node)) children.splice(children.indexOf(node), 1); };
   const scene = {
@@ -193,7 +194,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
-    Math: {random: () => draws(words)() / 32768},
+    Math: {random: () => (feels && !words.length ? 0 : draws(words)()) / 32768},
     Date: {now: () => time},
     performance,
   };
@@ -208,7 +209,7 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     events.push([event.type.replace(/^babyz-/, ""), event.detail]);
     return true;
   }};
-  let binding;
+  let binding, state;
   if (entry) {
     const control = {addEventListener() {}};
     Object.assign(nodes, {"pose-frame": control, "pose-play": control, "pose-number": {}, "room-entry-pose": room});
@@ -219,15 +220,16 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     });
     bindEntryPlayback(doc, clock);
   } else {
+    state = unmindful(createBabyState(doc, () => 0, () => binding));
+    if (!feels) unfeeling(state);
     binding = bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]),
                               detail => events.push(["scuffle", detail]), goal => events.push(["resume", goal]),
-                              (type, detail) => events.push([type, detail]),
-                              unmindful(createBabyState(doc, () => 0, () => binding)));
+                              (type, detail) => events.push([type, detail]), state);
   }
   const event = (type, clientX, clientY) => ({type, clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                               target: {closest: () => null}});
   const baby = {
-    room, nodes, events, timers, words, binding, listeners, looks, line: nodes["baby-energy"],
+    room, nodes, events, timers, words, binding, listeners, looks, state, line: nodes["baby-energy"],
     layers: () => children.map(node => node.name),
     href: () => attributes.get("href").slice(1), transform: () => attributes.get("transform"),
     // The turn the page shows the baby at, which it gives the place once it changes.
@@ -555,24 +557,40 @@ test("a tired baby held still falls asleep in the hand, and a rocked one at a ti
   assert.deepEqual(rocked.words, []);
 });
 
+// What the baby feels, each an emotion with its strength.
+const feelings = baby => baby.state.emotions.map(({emotion, strength}) => [emotion, strength]);
+
 test("the eyes of a baby in its crib close as it falls asleep and open as it wakes", () => {
   // With brain value 3 at 10 the tired level is four times what the energy lacks to 25, 20 at energy 20.
-  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 80, 0, 80, 0], energy: 20, brain3: 10}));
+  const baby = putToBed(nursery({energy: 20, brain3: 10, feels: true}));
+  const until = frame => { while (baby.tick() !== frame); };
+  // The hand gave the baby emotion 0, whose expression asks for normal eyes in the next update.
+  assert.deepEqual([feelings(baby), baby.asks()], [[[0, 25]], []]);
+  baby.tick();
   assert.deepEqual(baby.asks(), [["normal", 20]]);
-  baby.ticks(35);
-  assert.deepEqual(baby.asks(), []);
-  // Action 568 lays the baby down with its eyes open. The update that finds it finished puts the baby asleep, and
-  // the state asks for closed eyes in the next one.
+  // Cue 0 of metascript 566 gives the sleepy baby emotion 10. Its expression lowers the lids, and the crib, which asks
+  // for the eyes of an awake baby in each update, lifts them again in the same one.
+  until("crib-yawn-0");
+  assert.deepEqual([feelings(baby), baby.asks().slice(0, 2)], [[[10, 50]], [["normal", 100], ["normal", 20]]]);
+  // Action 568 lays the baby down with its eyes open. The update that finds it finished puts the baby asleep with
+  // emotion 11, and the state asks for closed eyes in the next one.
+  until("crib-lie-back-0");
+  baby.asks();
+  assert.equal(baby.tick(), "crib-23-49-0");
+  assert.deepEqual([feelings(baby), baby.asks()], [[[11, 100]], []]);
   assert.equal(baby.tick(), "crib-sleep-back-0");
   assert.deepEqual(baby.asks(), [["closed", 20]]);
-  // Asleep it gains energy, so the tired level each update asks with falls to 12. Awake again at energy 98, the baby is
-  // as tired as brain value 3 tells.
-  baby.ticks(3);
+  // Asleep it gains energy, so the tired level each update asks with falls to 12.
+  until("crib-stir-back-0");
+  baby.ticks(2);
   assert.equal(baby.line.dataset.energy, "22");
   assert.deepEqual(baby.asks(), [["closed", 12]]);
+  // Awake again at energy 98, the baby is as tired as brain value 3 tells. At its next completed action it feels
+  // emotion 0 again, at a strength it draws.
   baby.line.dataset.energy = "96";
-  assert.equal(baby.ticks(6).at(-1), "crib-sit-0");
+  until("crib-sit-0");
   assert.deepEqual(baby.asks(), [["closed", 10], ["normal", 10]]);
+  assert.deepEqual(feelings(baby), [[0, 1]]);
 });
 
 test("a baby in its crib looks at the player or elsewhere, nods as it grows sleepy and sleeps looking forward", () => {
@@ -601,26 +619,51 @@ test("a baby in its crib looks at the player or elsewhere, nods as it grows slee
   assert.deepEqual(other.looks().slice(1), [["scriptEyes", [500, 200]], ["aim", 3, -35], ["aim", 4, -25]]);
 });
 
-test("a yawn shuts the eyes and opens them behind it", () => {
-  const baby = putToBed(nursery({words: [...TO_SLEEP, 0, 0, ...DROP, 0, 0, 80, ...Array(11).fill(0)], energy: 20}));
-  baby.ticks(36);
+test("a baby lifted asleep keeps its eyes shut in the hand and on the floor, and a yawn shuts them", () => {
+  const baby = putToBed(nursery({energy: 20, feels: true}));
+  const until = frame => { while (baby.tick() !== frame); };
+  until("crib-sleep-back-0");
   baby.asks();
-  // Asleep in the hand and then on the floor, the baby keeps its eyes shut.
+  // The hand takes the crib's emotion away and gives the sleeping baby emotion 10.
   baby.press(785, 280);
-  assert.deepEqual(baby.asks(), [["normal", 50], ["closed", 50]]);
-  baby.ticks(4);
+  assert.deepEqual([feelings(baby), baby.asks()], [[[10, 100]], []]);
+  // Let go near the floor the baby lands asleep. The hand's emotion goes with it, and the expression that follows opens
+  // the eyes, which each update of state 13 shuts again.
+  baby.ticks(2);
   baby.move(300, 590);
-  baby.tick();
   baby.release(300, 590);
-  baby.ticks(3);
+  assert.deepEqual([baby.href(), feelings(baby)], ["drop-asleep-0", []]);
+  baby.tick();
+  assert.deepEqual(baby.asks(), [["normal", 50], ["closed", 50]]);
+  until("crib-sleep-tummy-0");
+  assert.deepEqual([feelings(baby), baby.asks()], [[[11, 100]], []]);
   baby.line.dataset.energy = "96";
-  baby.ticks(6);
+  until("crib-wake-tummy-0");
   assert.deepEqual(baby.asks(), [["normal", 50]]);
   // Metascript 572 aims both lids at 100 as its yawn, action 12, starts, and asks for normal eyes behind it.
   assert.deepEqual(baby.ticks(3), ["crib-3-24-0", "crib-sit-0", "crib-24-3-0"]);
   assert.deepEqual(baby.asks(), [[16, 100], [15, 100]]);
   assert.deepEqual(baby.ticks(2), ["crib-yawn-0", "crib-3-24-0"]);
   assert.deepEqual(baby.asks(), [["normal", 50]]);
+  // Its cue 0 takes the emotion away before its last sits.
+  assert.deepEqual(feelings(baby), [[11, 100]]);
+  baby.ticks(2);
+  assert.deepEqual(feelings(baby), []);
+});
+
+test("a baby held asleep that falls from high up keeps its eyes shut until it has landed", () => {
+  const baby = putToBed(nursery({energy: 20, feels: true}));
+  while (baby.tick() !== "crib-sleep-back-0");
+  baby.press(785, 280);
+  baby.ticks(2);
+  baby.move(300, 300);
+  baby.release(300, 300);
+  baby.asks();
+  // The expression without the hand's emotion opens them once, and each update of the fall and the landing shuts them.
+  const seen = [];
+  while (baby.kinds("resume").length < 2) seen.push([baby.tick(), baby.asks().map(([asked]) => asked)]);
+  assert.deepEqual(seen.filter(([, asks]) => asks.length), [["held-asleep-still-0", ["normal", "closed"]]]);
+  assert.equal(seen.some(([frame]) => frame === "landing-25"), true);
 });
 
 test("a baby that the returning player finds asleep in its crib has its eyes shut at once", () => {
@@ -640,7 +683,6 @@ test("the lids of a tired baby come down in the hand with its sleep level until 
   // the eyes stay as they are. Otherwise they show the level, which is above the tired level.
   const tired = nursery({words: [160, 0, 160, 0, 0], energy: 20});
   tired.press(500, 300);
-  assert.deepEqual(tired.asks(), [["normal", 50]]);
   const asked = [];
   for (let update = 0; update < 5; update++) {
     tired.tick();
@@ -956,6 +998,19 @@ test("a baby that wants off the changing table cries with metascript 633 and sto
   const quiet = layOnTable(nursery({words: Array(3000).fill(52), table: true}));
   quiet.ticks(16);
   assert.deepEqual(new Set(quiet.ticks(400)), new Set(["crib-stretch-tummy-0"]));
+});
+
+test("a baby on the changing table feels something new at a completed action, and emotion 2 as it cries", () => {
+  // Every word is 52 again. Each completed action passes the 75 percent chance of emotion 0, of strength rand2(1, 100),
+  // which is 14, in place of the one before. The cry's two draws give emotion 2, at a 50 percent chance, of strength
+  // rand2(1, 30), 14 again, and the hand takes the state's emotion away and gives the baby emotion 0 about the player.
+  const baby = layOnTable(nursery({words: Array(4000).fill(52), table: true, cry: true, feels: true}));
+  baby.ticks(16 + 391);
+  assert.deepEqual(feelings(baby), [[0, 14]]);
+  assert.equal(baby.tick(), "table-27-41-0");
+  assert.deepEqual(feelings(baby), [[2, 14]]);
+  baby.press(80, 171);
+  assert.deepEqual(baby.state.emotions.map(({emotion, about}) => [emotion, about]), [[0, "player"]]);
 });
 
 test("a baby on the changing table may play action 582, and its diaper comes off behind the transition back", () => {

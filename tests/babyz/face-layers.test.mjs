@@ -4,7 +4,7 @@ import { asksForLayer, bindBabyPicking, createBabyState, createFace, faceLayers,
          stepFace } from "../../web/babyz/entry-playback.mjs";
 import { bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup, turnShift,
          unpackLayer } from "../../web/babyz/live-models.mjs";
-import { unmindful } from "./looks-fixture.mjs";
+import { unfeeling, unmindful } from "./looks-fixture.mjs";
 
 // The baby's layers on the pages (babyz/live-drawing.md#the-layers): the tokens of the mouth and the brows, the
 // layers the baby's place names for the module that draws the live frames, and that module's part: the moves a layer
@@ -76,9 +76,10 @@ test("a layer that is asked for waits for the script that plays, then plays its 
   assert.deepEqual([update(), update(), update(), update()],
                    ["900:903 800:803", "900:903 800:803", "900:902 800:803", "900:901 800:803"]);
   assert.deepEqual([face.mouth.current, face.brows.current], [57, 64]);
-  // The rest mouth is asked for. The bite's type has one script, so the rest script follows it at once, and the
+  // Both rest types are asked for. The bite's type has one script, so the rest script follows it at once, and the
   // brows go back to their rest type through their outro and its intro.
   setAnimLayer(face, 11);
+  setAnimLayer(face, 2);
   assert.deepEqual([update(), update(), update(), update(), update()],
                    ["900:901 800:803", "900:901", "900:901", REST, REST]);
   assert.deepEqual([face.mouth.current, face.brows.current], [50, 61]);
@@ -101,13 +102,14 @@ test("an intro that ends with another type asked for goes on with that type's lo
 
 // The seated baby of kitchen-spoon.test.mjs with the spoon, on a page that carries the baby's face (#baby-face) and
 // the frames of its layered actions (data-poses). With `face` false the page carries neither. `voice` adds the baby's
-// voice and a vocal action of two scripts. The page draws the baby's eyelids, as asks() tells.
+// voice and a vocal action of two scripts. The page draws the baby's eyelids, as asks() tells. With `feels` the baby
+// keeps its emotions, and a draw past the last word takes word 0.
 const GROUPS = {
   "chair-drop-": [3, "6,42", "chair-lift-"], "chair-sit-": [2, "42,42", "chair-lift-"],
   "spoon-bite-": [2, "42,42", "chair-lift-"], "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function seatedBaby({words = [], face = true, voice = false} = {}) {
+function seatedBaby({words = [], face = true, voice = false, feels = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -166,7 +168,10 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
-    Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
+    Math: {random() {
+      assert.ok(words.length || feels, "unexpected random draw");
+      return (words.shift() ?? 0) / 32768;
+    }},
   };
   const baby = {room, scene, spoon, timers, words, shown, events: []};
   // The spoon module's part: the bite empties the spoon.
@@ -180,6 +185,7 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
   // The expressions the page asked of the eyelids since the last look.
   baby.asks = () => asked.splice(0);
   baby.state = unmindful(createBabyState(doc, () => 0, () => null));
+  if (!feels) unfeeling(baby.state);
   if (voice) baby.state.voice.wait = 1000;
   bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {}, onFeeding, baby.state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
@@ -214,9 +220,9 @@ function seatedBaby({words = [], face = true, voice = false} = {}) {
 }
 
 test("the seated baby's place names the layers of each frame of a spoonful", () => {
-  // The draws of the spoonful in kitchen-spoon.test.mjs: state 25's, the chew count (word 0 gives 4), the eyes, the
-  // repeats of action 433 (word 4 gives 2), three chews, the look's word and the last chew.
-  const baby = seatedBaby({words: [0, 0, 0, 4, 0, 0, 0, 0, 0]});
+  // The baby feels emotion 0 since the hand lifted it, whose expression is layer 2 of the brows and, for word 0, layer
+  // 13 of the mouth, which this page does not hold.
+  const baby = seatedBaby({feels: true});
   const {mouth, brows} = baby.state.face;
   // The place names the rest face from the start: every frame so far was shown with it.
   assert.equal(baby.shown.length > 0, true);
@@ -224,6 +230,9 @@ test("the seated baby's place names the layers of each frame of a spoonful", () 
   baby.hold([150, 85], "banana-food-jar");
   baby.tick();
   baby.tick();
+  // The draws of the spoonful in kitchen-spoon.test.mjs that are not 0: behind the chew count's (word 0 gives 4) and
+  // the eyes', the repeats of action 433 (word 4 gives 2).
+  baby.words.push(0, 0, 4);
   // An update: the frame it shows, the layers the place names as the frame is shown, and those at the update's end.
   const update = () => [baby.tick(), baby.shown.at(-1)[1], baby.room.dataset.layers];
   // The 7th update opens the mouth and bites at once, so the mouth asks for the bite's script before the open
@@ -246,10 +255,8 @@ test("the seated baby's place names the layers of each frame of a spoonful", () 
   ]);
   assert.equal(mouth.requested, 50);
   assert.deepEqual(baby.of("meal"), [{flavor: 13}]);
-  assert.deepEqual(baby.words, []);
-  // The swallow ends, and the brows go back to their rest type through their outro and its intro. Each completed
-  // action draws the look's word.
-  baby.words.push(...Array(8).fill(0));
+  // The bite cleared the expression, which comes back once the mouth no longer asks for the bite's script. The brows
+  // go back to layer 2 through the outro of layer 3.
   assert.deepEqual(Array.from({length: 6}, update), [
     ["chair-sit-1", "710:712 900:901 800:803", "710:712 900:901 800:803"],
     ["chair-sit-0", "900:901 800:803", "900:901 800:803"],
@@ -262,10 +269,10 @@ test("the seated baby's place names the layers of each frame of a spoonful", () 
 });
 
 test("a bite closes the baby's eyes at four chances in five, and the completed action opens them", () => {
-  // The eyes' draw follows the chew count's: word 316 (79) closes them, word 320 (80) leaves them open.
-  for (const [word, asks] of [[316, ["closed", "normal"]], [320, []]]) {
+  // The mouth that opens for the food asks for normal eyes. The bite's draw for the eyes follows the chew count's: word
+  // 316 (79) closes them, word 320 (80) leaves them open.
+  for (const [word, asks] of [[316, ["normal", "closed", "normal"]], [320, ["normal"]]]) {
     const baby = seatedBaby({words: [0, 0, word, 4, 0, 0, 0, 0, 0]});
-    assert.deepEqual(baby.asks(), ["normal"]);
     baby.hold([150, 85], "banana-food-jar");
     const seen = [];
     for (let update = 5; update <= 13; update++) {
@@ -273,7 +280,8 @@ test("a bite closes the baby's eyes at four chances in five, and the completed a
       for (const asked of baby.asks()) seen.push([frame, asked]);
     }
     assert.deepEqual(seen.map(([, asked]) => asked), asks, `word ${word}`);
-    if (asks.length) assert.deepEqual(seen.map(([frame]) => frame), ["spoon-bite-0", "chair-sit-0"]);
+    const frames = ["spoon-bite-0", "spoon-bite-0", "chair-sit-0"];
+    assert.deepEqual(seen.map(([frame]) => frame), frames.slice(0, asks.length));
     assert.deepEqual(baby.words, []);
   }
 });

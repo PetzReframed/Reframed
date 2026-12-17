@@ -98,6 +98,7 @@ tests/babyz/baby-appearance.test.mjs
 tests/babyz/eyes.test.mjs
 tests/babyz/look.test.mjs
 tests/babyz/glance.test.mjs
+tests/babyz/emotions.test.mjs
 tests/shared/eyelids.test.mjs
 tests/oddballz/oddballz-mode1-initialization.test.mjs
 tests/oddballz/oddballz-mode1-owner-construction.test.mjs

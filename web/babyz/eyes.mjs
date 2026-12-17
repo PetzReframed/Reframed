@@ -10,12 +10,13 @@ import {nativeSignedRound, normalizePetzAngle} from "../shared/native-arithmetic
 const share = (tired, part) => Math.trunc(tired * part / 100);
 // How far each expression closes both lids, in percent, and how far it slants them, in 256ths of a turn, by the baby's
 // tired level from 0 through 100: ScriptSprite's EyesNormal, EyesClosed, which leaves the slant, EyesWideOpen, EyesSad,
-// EyesPleased and ResetEyelids (VA 0x4dbc50, 0x4dbd2a, 0x4dbd6f, 0x4dbdec, 0x4dbf38 and 0x4dad43).
+// EyesMean, EyesPleased and ResetEyelids (VA 0x4dbc50, 0x4dbd2a, 0x4dbd6f, 0x4dbdec, 0x4dbe92, 0x4dbf38 and 0x4dad43).
 const EXPRESSIONS = {
   normal: tired => [32 + share(tired, 28), 15],
   closed: () => [100],
   wide: () => [20, 26],
   sad: tired => [44 + share(tired, 16), 46],
+  mean: tired => [30 + share(tired, 30), -40],
   pleased: tired => [50 + share(tired, 10), 20],
   reset: () => [20, 0],
 };

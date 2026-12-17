@@ -202,7 +202,7 @@ No slot changes a ball's frame angles, and a move is turned by nothing else, so 
 
 **In an update.** `BabySprite::RunUpdate` calls `HandleAnimLayering` (slot `+0x6a0`, VA `0x557a41`) at `0x5880b6`, before `HandleVocalization` at `0x5880d4` and the state's update at `0x5881df`, whose pop shows each slot's next frame. `HandleAnimLayering` calls `HandleBlinkingHiccupingBurping`, `HandleFacialExpressions` (slot `+0x864`, VA `0x52deef`) and `PerformAnimLayering`, in that order (`0x557a50–0x557a6c`). A type that the state or the voice asks for is so taken up in the next update at the earliest.
 
-**The expression.** `HandleFacialExpressions` keeps the baby's expression in two words at sprite offset `0x547c`. It changes nothing while the expression is the one it keeps, and nothing while the mouth's token asks for the loop of type 18 or of type 17 (`InSpecialFacialExpression`, slot `+0x868`, VA `0x52e3b5`). Otherwise it keeps the new expression and asks for the three types that `GetLayersForFacialExpression` (slot `+0x874`, VA `0x52e652`) gives it for the brows, the mouth and the eyes (`0x52dff5–0x52e24d`). The routines that open the mouth and that bite clear the kept expression (`0x52ded1`), so the expression's types come back once the mouth asks for another script. Where the expression comes from and which types each expression gives were read in the decompiled reading aid only. There it comes from the baby's emotion or else from its mood, there are 14 expressions, and the one of a middling mood gives the brows type 2 or 3, the eyes type 19 and the mouth type 11 or, at a chance that grows with the tired level, type 9.
+**The expression.** `HandleFacialExpressions` keeps the baby's expression in two words at sprite offset `0x547c`, its type and its strength. It changes nothing while the expression is the one it keeps, and nothing while the mouth's token asks for the loop of type 18 or of type 17 (`InSpecialFacialExpression`, slot `+0x868`, VA `0x52e3b5`). Otherwise it keeps the new expression and asks for the three types that `GetLayersForFacialExpression` (slot `+0x874`, VA `0x52e652`) gives it for the brows, the mouth and the eyes (`0x52dff5–0x52e24d`). The routines that open the mouth and that bite clear the kept expression (`0x52ded1`), so the expression's types come back once the mouth asks for another script. [The emotions](#the-emotions) tells where the expression comes from and which types each gives.
 
 **What feeding asks for.** Eleven instructions call `SetAnimLayer`: three in `HandleFacialExpressions` and the eight of this table ([spoon and hand feeding](feeding.md#spoon-and-hand-feeding)).
 
@@ -217,23 +217,29 @@ No slot changes a ball's frame angles, and a move is turned by nothing else, so 
 
 Before it bites, `PossiblyChompDownOnFood` tests the open-mouth byte `0x760c` and the distance of the food, and not what the mouth's slot shows (`0x5a000c–0x5a001e`). So food that is already closer than 10 when the mouth is asked to open can be bitten in the same update, and the mouth then goes from its rest script to the script of the bite without showing open.
 
-**The installed scripts.** The pages carry types 11, 17 and 18 of the mouth and types 2 and 3 of the brows. Each of their eleven actions holds one script, which names the frame its slot is measured from before its frames: frame 4906 on the mouth's slot and frame 626 on the brows'.
+**The installed scripts.** The pages carry every type of the mouth and of the brows. Each of their actions holds one script, which names the frame its slot is measured from before its frames. That is frame 4906 for the mouth, 615 for the brows' types 0 and 1, 626 for types 2 and 3, 637 for type 4, 604 for type 5 and 659 for type 6. A loop shows its one frame six times, an intro runs to that frame and an outro from it. The one script of types 11 and 17 shows frame 4792 six times.
 
-| Script | Part | Frames |
-| --- | --- | --- |
-| 264 | The rest mouth, type 11 | 4792 six times |
-| 345 | The mouth of the bite, type 17 | 4792 six times |
-| 338 | The open mouth's intro, type 18 | 4659 to 4664 |
-| 339 | The open mouth's loop | 4664 six times |
-| 340 | The open mouth's outro | 4664 back to 4659 |
-| 244 | The rest brows' intro, type 2 | 626 to 629 |
-| 245 | The rest brows' loop | 629 six times |
-| 246 | The rest brows' outro | 629 back to 626 |
-| 323 | The intro of the brows' type 3 | 626 to 631 |
-| 324 | The loop of the brows' type 3 | 631 six times |
-| 325 | The outro of the brows' type 3 | 631 to 636 |
+| Type | Intro | Loop | Outro |
+| --- | --- | --- | --- |
+| 0 | 615 to 621 | 621 | 621 to 625 |
+| 1 | 615 to 618 | 618 | 618 back to 615 |
+| 2 | 626 to 629 | 629 | 629 back to 626 |
+| 3 | 626 to 631 | 631 | 631 to 636 |
+| 4 | 637 to 642 | 642 | 642 back to 637 |
+| 5 | 604 to 610 | 610 | 610 to 614 |
+| 6 | 659 to 664 | 664 | 664 to 669 |
+| 7 | 4766 to 4770 | 4770 | 4770 back to 4766 |
+| 8 | 4827 to 4833 | 4833 | 4833 to 4839 |
+| 9 | 4779 to 4785 | 4785 | 4785 to 4791 |
+| 10 | 4840 to 4846 | 4846 | 4846 to 4852 |
+| 12 | 4866 to 4872 | 4872 | 4872 to 4878 |
+| 13 | 4792 to 4798 | 4798 | 4798 back to 4792 |
+| 14 | 4805 to 4811 | 4811 | 4811 to 4815 |
+| 15 | 4753 to 4757 | 4757 | 4757 back to 4753 |
+| 16 | 4818 to 4823 | 4823 | 4823 to 4826 |
+| 18 | 4659 to 4664 | 4664 | 4664 back to 4659 |
 
-The rest mouth's frame 4792 moves 48 balls from frame 4906, the twelve balls of the mouth's faces by up to 3, 5 and 5 units along X, Y and Z, and frame 4659 moves the same balls as far. The open mouth's frame 4664 moves 46 balls. From the rest mouth to it ball 75 goes down by 14 units and ball 113, which carries the mouth's point, up by 5. The brows' frames move balls 37 to 46 and no other: frame 629 by up to 4, 8 and 2 units, and frame 631 nine of them by up to 8, 14 and 4, upward. Frame 636 lies where frame 626 does. At the baby's scale of 100, 256 units are 100 pixels, so 14 units are about 5 pixels. A baby at rest so already has its mouth and its brows elsewhere than the frames of its action have them. With these scripts the mouth is fully open six to eleven updates after the update in which the state asks for type 18: the frames that are left of the rest script, up to five, and then the six of the intro. The scripts of the chews and the swallows, which play on slot 0, are measured from their own first frames, 4636 or 4648 for a chew and 4672 or 4685 for a swallow, and each ends on a frame that lies where its first frame does. The two bites' scripts hold sounds and no frame.
+The rest mouth's frame 4792 moves 48 balls from frame 4906, the twelve balls of the mouth's faces by up to 3, 5 and 5 units along X, Y and Z, and frame 4659 moves the same balls as far. The open mouth's frame 4664 moves 46 balls. From the rest mouth to it ball 75 goes down by 14 units and ball 113, which carries the mouth's point, up by 5. The mouth's frames move balls from 7 to 115, the cheeks' among them, and the loop of type 8, the mouth of a strong sadness, moves them the farthest, by up to 15, 19 and 11 units. The brows' frames move balls 37 to 46 and no other: frame 629 by up to 4, 8 and 2 units, frame 631 nine of them by up to 8, 14 and 4, upward, and frame 664 of type 6 by up to 5, 23 and 3. Frame 636 lies where frame 626 does. At the baby's scale of 100, 256 units are 100 pixels, so 14 units are about 5 pixels. A baby at rest so already has its mouth and its brows elsewhere than the frames of its action have them. With these scripts the mouth is fully open six to eleven updates after the update in which the state asks for type 18: the frames that are left of the rest script, up to five, and then the six of the intro. The scripts of the chews and the swallows, which play on slot 0, are measured from their own first frames, 4636 or 4648 for a chew and 4672 or 4685 for a swallow, and each ends on a frame that lies where its first frame does. The two bites' scripts hold sounds and no frame.
 
 ### The layers on the pages
 
@@ -241,19 +247,111 @@ A page that draws the baby live shows the mouth's and the brows' frames and the 
 
 - **What a page carries.** With the live frames, [`pose_preview.py`](../../tools/babyz/pose_preview.py) writes three more fields into `#baby-live` (`layer_form` in [`baby_model.py`](../../tools/babyz/baby_model.py)). `layerScripts` holds each script of the pose view's layered groups as its reference frame and its frames, `"4672:4672,4673,…"`. `face` holds the mouth's and the brows' types with the type each rests on, and their scripts in the same form. `layers` holds the moves of every frame of those scripts that moves a ball, by `"<reference>:<frame>"`: four bytes for each ball it moves, the ball and its move along X, Y and Z as signed bytes, in base64.
 - **What the preparer follows.** `layer_poses` in [`entry_animation.py`](../../tools/babyz/entry_animation.py) reads a script's frames and its `sequence2` runs, passes over its sounds and takes a `setLayeredBaseFrame2` that stands before the first frame and names the script's own slot. A script with another command is not followed: the pose view's layered groups then carry no frames, or the page carries no face. `layer_frames` converts both frames of a pair with the appearance's moves and projections, as `GenerateDiffFrame` reads them, and refuses a frame that changes a size, and a page whose layer frames do not convert carries no layers. With the reference installation every script is followed for each of the three children and every frame converts.
-- **The tokens.** When [`live-models.mjs`](../../web/babyz/live-models.mjs) starts, it writes each layered group's scripts on its `layered-` group as `data-poses` and makes a group `#baby-face` that carries `face`. The playback keeps the mouth's and the brows' tokens with the baby (`createFace` in [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs)), so on the house page they go with it from room to room. It asks for a type where the original does: 18 and the brows' 3 when the mouth opens for food, 17 at the bite, and 11 at the swallow, for a spoon 201 or more away and where the hand-fed state ends. A baby lifted out of the chair while it chews asks for type 11 too, because the page ends the chews there. In each update that it plays it gives a token whose script has run out its next script, as `PerformAnimLayering` does, and shows one frame of each.
+- **The tokens.** When [`live-models.mjs`](../../web/babyz/live-models.mjs) starts, it writes each layered group's scripts on its `layered-` group as `data-poses` and makes a group `#baby-face` that carries `face`. The playback keeps the mouth's and the brows' tokens with the baby (`createFace` in [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs)), so on the house page they go with it from room to room. It asks for a type where the original does: 18 and the brows' 3 when the mouth opens for food, 17 at the bite, 11 at the swallow, for a spoon 201 or more away and where the hand-fed state ends, and those of [the baby's expression](#the-emotions) when it changes. A baby lifted out of the chair while it chews asks for type 11 too, because the page ends the chews there. In each update, also in the hand, in a fall and during the entry, it gives a token whose script has run out its next script, as `PerformAnimLayering` does, and shows one frame of each.
 - **The layers of a frame.** The playback writes the pairs that the layered action, the mouth and the brows show on the baby's place as `data-layers`, before it shows a frame of its queue and again at the end of each update. `live-models.mjs` follows that attribute beside `href`. It draws a live frame with the layers its place names: `layeredRecords` unpacks a pair's moves the first time they are asked for, turns each move by the ball's frame angles and adds it in 16-bit words, and the added balls follow their base balls, the mouth's point, ball 123, among them. The name `tears` among the layers shows [the tears](#the-tears). The group's data that comes from the balls is worked out with the same layers, the hit list and the mouth's point among it. When the layers change while a frame is shown, the frame is drawn again on the order that its last drawing left. `turnShift` takes the layers that the frame before was shown with ([the turn](#the-turn)).
 - **Compared with Petz 5.** Petz 5's port composes the same difference frames in [`native-raw-frame-composition.js`](../../web/petz/native-raw-frame-composition.js), on the memory of the running game ([the native Cartesian cache and composition](../petz/engine/raw-frames-and-pose-composition.md#native-cartesian-cache-and-composition)). The Babyz pages hold no such memory, and their frames are converted when a page is prepared. So the preparer works the moves out, and the page turns them with `rotateRawOffset` of [`texture-orientation.js`](../../web/shared/texture-orientation.js), which that module turns its moves with, and adds them.
-- **The size.** Read with the reference installation, the three fields take 56.6 KB on the Kitchen's page, 16.2 KB with gzip: 12 layered groups with 148 scripts of 1,676 frames, and 180 pairs with moves, 16 of them the face's. They take 140.9 KB, 29.8 KB with gzip, in a pose view with the reach, as the Nursery's, with 37 groups and 411 pairs, and 155.6 KB, 34.7 KB with gzip, on the house page, with 42 groups and 452 pairs. The face alone takes 2.9 KB. The largest pair moves 58 balls, 312 characters. These are the sizes of the fields by themselves, as the preparer's functions give them for each pose view, and the gzip sizes are of that text compressed alone.
+- **The size.** Read with the reference installation, the three fields take 181.3 KB on the house page, 39.4 KB with gzip: 42 layered groups with 481 scripts, and 572 pairs with moves, 136 of them the face's, whose scripts and moves take 27 KB. The largest pair moves 58 balls, 312 characters. These are the sizes of the fields by themselves, as the preparer's functions give them for the pose view, and the gzip sizes are of that text compressed alone.
 - **The cost.** A frame with layers costs a copy of the frame's records and at most three pairs of moves. A frame whose layers change is drawn again even when the action shows the same frame, and its group's data is worked out again, as it is for a turned baby ([the cost of a frame](#the-cost-of-a-frame)). The mouth's and the brows' loops show the same pair in every frame, so a baby at rest causes neither. On a house page prepared from the reference installation a baby left alone in the Playroom took 0.14 seconds of main-thread time for each second with the layers and 0.13 without them, over 20 seconds in headless Chromium, two runs each. The runs of one page differ by as much, because the baby draws its own actions. The time of a single update with changing layers was not measured.
 
 The pages leave these parts out:
 
-- **The expression.** The page works out no expression. The mouth keeps the type that feeding asked for last, and the brows go back to type 2 once the mouth asks for neither type 18 nor type 17. No food is disliked on the pages, so the brows' type 1 is never asked for ([the spoon in the browser](feeding.md#the-spoon-in-the-browser)).
-- **In the hand.** The page steps the tokens in the updates it plays. It plays none while the hand holds the baby.
+- **A disliked food.** No food is disliked on the pages, so no food asks for the brows' type 1 ([the spoon in the browser](feeding.md#the-spoon-in-the-browser)).
 - **Other slots.** The pages play no action on slot 3, and not the six commands of actions 32 and 292 that name slots 1 and 2.
 - **Blending.** The pages blend no frame.
 - **The first drawing.** When a page starts, the module draws the frame its place shows before the playback has named the rest face, and draws it again with it. Balls of equal depth can keep the order of that first drawing, which the original never made.
+
+## The emotions
+
+What the baby feels gives its face an expression: a type of the brows, a type of the mouth and the look of the eyes. The rules of this section were read at the addresses it cites. [`entry-playback.mjs`](../../web/babyz/entry-playback.mjs) keeps the baby's emotions and asks for the layers and the eyes of its expression.
+
+### The list of emotions
+
+`EmotionManager`, at sprite field `0x4600`, keeps a list of 30 tokens, and the first one is what the baby feels now (`GetCurrentEmotion`, VA `0x5a3473`). An `EmotionToken` (VA `0x5a24f0`) holds a number from 0 to 11, which the original gives no name (`GetEmotionStringName`, VA `0x52ec3f`, prints the number), and the following fields.
+
+| Offset | Field |
+| --- | --- |
+| `0x04` | The emotion |
+| `0x14`, `0x24` | Two sprites that it is about. The second is the empty sprite in every emotion below. |
+| `0x28` | Its priority, 75 below but for a cry's 100 and one of 50 as a tickle ends |
+| `0x2c` | Its strength, up to 100 |
+| `0x30` | The updates it still lasts, 14 for each second |
+| `0x34`, `0x38` | 1 and 0 for an emotion that lasts some updates, 2 and 1 for one that stays until it is taken away |
+| `0x3c` | Its id, by which the routine that gave it takes it away |
+
+- **Adding.** `AddEmotion` (VA `0x5a2ced`) refuses an emotion of priority 100 while the first one has that priority. One like an emotion of the list, with the same number, sprites, priority and way of lasting, leaves that one the longer time and the greater strength of the two. Any other takes the place of the first one whose priority is not higher than its own, or goes behind the last one. One that stays is refused behind another. The emotion whose place is taken is gone, because the loop that should move it on never runs ([a new emotion erases the one before it](bugs/original/a-new-emotion-erases-the-one-before-it.md)).
+- **Lasting.** `UpdateEmotions` (VA `0x5a2c10`, called at `0x58818a`, before the goals) takes one from the updates of each emotion that does not stay and deletes it at 0. The ones behind it move up at once, so the next one is not counted in that update.
+- **Deleting.** `DeleteEmotionByID` (VA `0x5a30a6`) does nothing for an emotion that is no longer in the list.
+
+### The expression of an emotion
+
+`HandleFacialExpressions` takes the number and the strength of the first emotion for the type and the strength of the expression (`GetFacialExpressionForEmotion`, slot `+0x86c`, VA `0x52e42b`). For a baby that cries, or whose energy or fullness lies below 10, emotions 0, 4 and 6 give expression 1 of strength 1 instead (`0x52e495–0x52e4c3`). Without an emotion the mood gives the expression (`GetFacialExpressionForMood`, slot `+0x870`, VA `0x52e5ef`): 0 from 20 up, 1 or 2 from −20 down and 13 between. `InitEmotions` (VA `0x5a2b6c`) sets the mood to 10, and no other routine of `EmotionManager` writes it, so a baby without an emotion has expression 13.
+
+`GetLayersForFacialExpression` answers the types of [the mouth and the brows](#the-mouth-and-the-brows) and one of 19 to 24 for the eyes: normal, closed, wide, sad, mean, and normal ones of a fully tired baby. Where the table names more than one, the routine draws one of them at equal chances.
+
+| Expression | Strength | Brows | Eyes | Mouth |
+| --- | --- | --- | --- | --- |
+| 0 | Below 50 | 2, 3 | 19 | 13, 14, or 11 when tired |
+| 0 | From 50 | 2, 3 | 19 | 15, or 11 when tired |
+| 1 | Below 30 | 3, 6, 2 | 19 | 9 |
+| 1 | 30 to 59, at a 50 percent chance | 3, 4 | 22 | 7 |
+| 1 | 30 to 59, otherwise | 4 | 22 | 9 |
+| 1 | From 60 | 4 | 22 | 8 |
+| 2 | Below 30 | 1, 5 | 19 | 9 |
+| 2 | 30 to 89 | 0 | 23 | 7, 10, 12 |
+| 2 | From 90 | 0 | 23 | 8 |
+| 3 | Any | 1, 5 | 19 | 9, 10, 12 |
+| 4 | Any | 3 | 19, 22 | 11, 13, 16, or 9 when tired |
+| 5 | Any | 1 | 19 | 11, 14, or 11 when tired |
+| 6 | Any | 6 | 21, 22 | 11, 16, or 9 when tired |
+| 7 | Any | 6 | 21, 22 | 9, 16 |
+| 8 | Any, at a 30 percent chance | 5 | 19 | 11 |
+| 8 | Any, otherwise | 5, 3 | 19 | 9 |
+| 9 | Any | 6 | 19 | 9 |
+| 10 | Below 50 | 6 | 24 | 9 |
+| 10 | 50 to 99 | 6 | 24 | 11 |
+| 10 | 100 | 6 | 20 | 11 |
+| 11 | Any | 3 | 20 | 9, 13, 11 |
+| 13 | Any | 2, 3 | 19 | 11, or 9 when tired |
+
+A mouth "when tired" comes at a chance of twice the tired level in percent, drawn after the others.
+
+### What gives the baby an emotion
+
+| Where | Emotion | Strength | How long | In the original |
+| --- | --- | --- | --- | --- |
+| A new baby | 0 about the player | `rand2(25, 75)` | `rand2(2, 6)` seconds | `0x586583–0x5865fc` |
+| A cry | 1 | 50, at priority 100 | As long as the cry | `0x52edd5–0x52ee35`, `0x52efab` |
+| The hand lifts an awake baby | 0 about the player | `rand2(25, 75)` | For a while | `0x53a4cc–0x53a58d` |
+| The baby falls asleep in the hand | 10 | 100 | Until it wakes or the hand lets it go | `0x53ee78–0x53eeea` |
+| A completed action in the high chair, in the crib awake or on the changing table | 0 at a 75 percent chance | `rand2(1, 100)` | Until the next completed action or the end of the state | `0x5c740c–0x5c753c`, `0x5c8ad6–0x5c8c07`, `0x5c5043–0x5c5192` |
+| The same, as the baby starts the cry 631, 628 or 633 there | 2 at a 50 percent chance, else 1 | `rand2(1, 30)` | As above | As above |
+| The baby grows sleepy, cue 0 of action 566 | 10 | 50 | Until the next one of its sleep | `0x53e695–0x53e706` |
+| It lies down on its tummy, falls asleep on its back, or at a 50 percent chance each time a sleeping action ends | 11 | 100 | Until the next one, or cue 0 of action 572 | `0x53ec64–0x53ed05` |
+| Sleep on the floor | 11 | 100 | Until the state ends | `0x564a41–0x564a9f` |
+| The baby picks a toy up, at a 50 percent chance | 0 about the toy | `rand2(25, 75)` | `rand2(2, 4)` seconds | `0x55cb76–0x55cc20` |
+| The reach for an offered toy | 4 about the toy | 50 | As long as the plan | `0x5733e1–0x57343d`, `0x573c6f` |
+| The same after more than 7 seconds | 2 about the toy | 25 | For a while | `0x57363a–0x5736f2` |
+| The baby uses its diaper | 9 | 50 | Until it has | `0x5727d8–0x572835` |
+| It has, at a 75 percent chance, and 30 updates into step 9 | 0 | 100 | `rand2(3, 8)` seconds | `0x572b7e–0x572c0f`, `0x572d58–0x572dea` |
+| The tickle | 0 about the player | `rand2(25, 75)` | As long as state 49 | `0x5cce9f–0x5ccf0f` |
+| The tickle may end, state 30 | 4 about the player | `rand2(25, 75)` | As long as state 30 | `0x5cde88–0x5cdeef` |
+| The tickle has ended | 0 about the player | 25, at priority 50 | `rand2(4, 10)` seconds | `0x5cd04f–0x5cd0c3` |
+| The first and second no at a 90 percent chance, any no at 10 | 7 | 25 | `rand2(3, 5)` seconds | `0x5cf8ff–0x5cf96c` |
+| Any other no, at a 25 percent chance | 2 about the player | 25 | For a while | `0x5cfaaf–0x5cfb59` |
+
+"For a while" is `rand2(2, 4)` seconds at a 50 percent chance and otherwise `rand2(3, 10)`.
+
+### The emotions on the pages
+
+- **The baby's list.** The playback keeps the list with the baby's state (`createBabyState`), so on the house page it goes with the baby from room to room. `addEmotion`, `removeEmotion` and `stepEmotions` are the three routines of the list, `expressionOf` and `expressionLayers` those of the expression. The original's routines and the page's answer alike on one run of random emotions ([checks](#checks)). A baby that arrives in a room feels nothing, as `ResetCharacter` leaves it, and one that starts again feels what a new baby does.
+- **In an update.** The page works the expression out before the layers step, in each update of the baby: during the entry, on the floor, in the hand, in a fall and a landing, in the high chair, in the crib, on the table and asleep. The list steps after the energy and the fullness and before the goals.
+- **The end of a plan.** A plan of a goal that ends or that another goal displaces takes its emotion away, as `CleanUp` of plans 28 and 29 does (`0x57323b`, `0x573c6f`). A goal that is only deleted leaves the emotion to the baby, so a baby lifted while it reaches keeps emotion 4 until another one takes its place.
+- **The pages that keep none.** A page that shows neither the face nor the eyelids keeps no emotions and makes no draw for an expression. The draws that belong to the emotions alone are left out there with them.
+
+The pages leave these parts out:
+
+- **The emotions of what they do not play.** The plans for the clothes ([clothing](clothing.md)), the picture book, the blocks, the dance and the songs, the reaction to a no, the wish for a sprite and the throw, plan 14, the food fight, the food blob in the high chair, the couch, the bath, the pillow, grandma and the first steps give emotions of their own. So do a toy that the hand tugs at (`0x55b439`), a toy taken from the hand, which the pages' baby always fumbles (`0x55eaf3`, [the offer test](toys.md#the-offer-test)), a fussing walk in a dirty diaper (`0x561338`), a pause (`0x547a18`), the reach from the high chair (`0x56deb9`) and step 8 of the reach (`0x57394b`).
+- **A disliked food.** It gives the baby emotion 2 before it eats (`0x59fb9f`), and so does food that the baby throws or spits out (`0x5a0f55`). The high chair also gives emotion 2, of strength 50, where field `0x51c8` is set (`0x5c61f1`), which the pages never do.
 
 ## The eyelids
 
@@ -307,7 +405,8 @@ Four fudgers of the sprite move the lids: fudger types 15 and 16 the closure of 
 
 | Where | What the pages ask for | In the original |
 | --- | --- | --- |
-| A cry | Sad eyes, or closed ones when the last draw of the sound choice passed, in each update. Normal ones when the cry ends. | `0x52f0a0`, `0x52f0bf` |
+| The expression | Normal, closed, wide, sad or mean, when [the expression](#the-expression-of-an-emotion) changes. It opens the eyes of a baby that a state closed. | `0x52e22c` |
+| A cry | Sad eyes, or closed ones when the last draw of the sound choice passed, in each update. | `0x52f0a0`, `0x52f0bf` |
 | The hand | Closed for a baby held asleep, normal when it wakes or a shake wakes it. While it falls asleep, normal ones at its sleep level where that is above the tired level. | `0x53a927`, `0x53bc2e`, `0x53bd0c` |
 | The crib and sleep on the floor | Normal awake and closed asleep, in each update. A baby that is found asleep in its crib has them closed at once. | `0x5c84bd`, `0x5c84fc`, `0x564ccc`, `0x564d0b` |
 | The scripts of the idle goal, of the crib and of sleep | Normal at cue 23. A lid aimed by itself at `setFudgerTarget2` with a type from 15 to 18, as before a yawn. Wide at the look with an ear cocked. | `0x588b0c`, `0x4da20f`, `0x4db9e8` |
@@ -315,13 +414,11 @@ Four fudgers of the sprite move the lids: fudger types 15 and 16 the closure of 
 | The spoon and hand feeding | Normal as the mouth opens and as the feeding ends, closed at 80 percent of the bites, normal at each completed action | `0x59fa3a–0x59faa3`, `0x59eb23`, `0x5a0b15`, `0x59f60a` |
 | The tickle | Normal as it starts. At 5 percent of the updates with the button down, normal or pleased. Normal, wide or twice as often sad as it may end, and the reset at its end. | `0x5cce79`, `0x5cd31b`, `0x5cd33a`, `0x5cde3e`, `0x5cde63`, `0x5cde82`, `0x5ced7d` |
 
-The pages work out no expression of an emotion or a mood ([the mouth and the brows](#the-mouth-and-the-brows)), which in the original gives the eyes back once a state has closed them. They ask for normal eyes in its place: when the page starts, when a cry ends, when the baby leaves the state it was lifted from, when it is put in the chair, after a swallow and when a tickle ends without another state.
-
 **Checked by hand.** The original's `DrawEyeball` was run by itself in an emulator on 4,500 eyes with random turns, closures, slants and irises. `drawnEyes` gives the same place of the iris, the same lids and the same height and angle of each, for every one. `XFillRotatedCircle` was run the same way on 1,500 lids, and `eyelidHeightRows` gives its pixels. `DrawEyeball` was then run with all that it calls on 1,500 eyes, and `drawEye` gives the same picture of each, 337,433 pixels in all. The irises of those eyes had outline mode −1 or 2 to 4. One of outline mode 1 gave other pixels, and no appearance of the reference installation gives an iris that mode. No tracked check runs an emulator. [`eyes.test.mjs`](../../tests/babyz/eyes.test.mjs) holds seven of the eyes of the first run and three pictures of the last.
 
 The pages leave these parts out:
 
-- **The expressions of emotions.** The sad, mean and wide eyes that an emotion gives a baby, and the calls of the emotional plan (`0x56bf3a`, `0x56bf62`) and of the reaction to a sound (`0x57535a–0x578700`), whose plans the pages do not play.
+- **The eyes of plans that the pages do not play.** The emotional plan (`0x56bf3a`, `0x56bf62`) and the reaction to a sound (`0x57535a–0x578700`) ask for their own.
 - **The yawn, the burp and the hiccups** that come with a blink.
 - **A walk with closed eyes.** The original resets both lids when a baby starts to walk while they are shut (`0x560f3c`).
 - **A still picture.** The pictures that the preparer draws have no lids, and a page shows none until its modules run.
@@ -455,7 +552,7 @@ A baby prepared from a save is drawn live from the appearance that its save hold
 
 Read with the reference installation's save, the fields that the frames share take 29.9 KB against the stock baby's 25.4 KB, and each frame as much as the stock baby's. The save's one hair texture, a bitmap of 64 by 32 pixels that eleven balls and six paint balls show, takes 3.7 KB of that. The textured balls, the textured lines and the paint balls are drawn for each frame, and a texture breaks the pixels of a colour into short runs, so both the drawing and its markup take longer. [`benchmark_live_baby.mjs`](../../tools/babyz/benchmark_live_baby.mjs) timed the house page's 2,661 frames for each baby in Node on a desktop computer, three laps each. A frame of that saved baby took 6.3 milliseconds at the median and 11.0 at the 95th percentile, against the stock baby's 4.3 and 7.7. At turn 128 it took 7.0 and 10.8, against 4.3 and 7.2. Its markup is 19.9 KB at the median and 31.2 KB at turn 128, against 8.9 KB and 6.4 KB. Its frames so lie above the two guide values of [the cost of a frame](#the-cost-of-a-frame) and below the 16.7 milliseconds of a displayed frame. On a house page prepared for each of them, the saved baby left alone took 0.24 seconds of main-thread time for each second in the Nursery and 0.21 in the Playroom, against the stock baby's 0.18 and 0.20, over 20 seconds in headless Chromium, one run each.
 
-The house page's `index.html` takes 5.93 MB with that baby, 1.96 MB with gzip at level 9, against 5.82 MB and 1.95 MB with the stock baby. A page that keeps prepared frames takes far more, since the pixels of a texture lie in short runs of many colours: read with the same save, the 19 prepared frames of the entry take 34.2 KB each on average, in 266 paths, against the stock baby's 23.8 KB in 208.
+The house page's `index.html` takes about 0.1 MB more with that baby than with the stock baby, and 0.01 MB more with gzip at level 9. A page that keeps prepared frames takes far more, since the pixels of a texture lie in short runs of many colours: read with the same save, the 19 prepared frames of the entry take 34.2 KB each on average, in 266 paths, against the stock baby's 23.8 KB in 208.
 
 **Limits.** No tracked check reads a save ([checks](#checks)). Read by hand with the reference installation's save, the 19 frames of the entry drew the same pixels live and prepared, unturned and at the turns 8, 23 and −32. The frames of the other actions and the other turns were not compared for a textured appearance. Two of the cases where the shared rasterizers and the prepared pictures part ([not established](doll-models.md#not-established)) can arise there: the texture angles of a ball whose turned Z axis has a negative depth and no vertical part, and a paint ball moved by a pixel at an exact half.
 
@@ -491,11 +588,11 @@ A frame takes 1,440 characters in the page, where the shapes of a prepared one t
 | The playable Nursery's | 2,194 | 2,299 | 3.25 MB | 1.31 MB |
 | The house page's | 2,661 | 2,849 | 3.94 MB | 1.59 MB |
 
-Of each form 25.4 KB, 2.5 KB with gzip, are the fields that the frames share. The list of the house page's groups takes 233 KB more and its layers 155.6 KB ([the layers on the pages](#the-layers-on-the-pages)).
+Of each form 25.4 KB, 2.5 KB with gzip, are the fields that the frames share. The list of the house page's groups takes 233 KB more and its layers 181.3 KB ([the layers on the pages](#the-layers-on-the-pages)).
 
 **The packed frames.** `packed_form` in [`baby_model.py`](../../tools/babyz/baby_model.py) writes each frame's records as one text: for each base ball, in ball order, its position as three signed 16-bit little-endian words and its frame angles as three signed bytes, 9 bytes a ball, in base64. The preparer refuses a value that does not fit. `unpackFrame` in [`live-models.mjs`](../../web/babyz/live-models.mjs) reads a frame back into its records the first time the page draws it and keeps them, so the page unpacks only the frames it shows. As lists of numbers a frame took about 2.7 KB, which compresses better. The added balls are the same in every frame, so the form gives their places once ([the converted frame](#the-converted-frame)).
 
-**The whole page.** The `index.html` of a hosted house page prepared from the reference installation takes 5.82 MB, 1.95 MB with gzip at level 9. With prepared shapes for the actions that do not turn the baby, as the lift, the reach, the crib's sleep and the changing table, it took 30.7 MB and 4.44 MB. In headless Chromium, from a server on the same desktop computer, it was loaded in 7.4 and 7.8 seconds after a first visit of 13.8, against 9.4 seconds with the prepared shapes, and its document holds about 22,000 nodes against 375,000. The page prepared for the save of [a saved appearance](#a-saved-appearance) took 7.4 to 9.3 seconds in three visits, against 11.1.
+**The whole page.** The `index.html` of a hosted house page prepared from the reference installation takes 5.85 MB, 1.95 MB with gzip at level 9. With prepared shapes for the actions that do not turn the baby, as the lift, the reach, the crib's sleep and the changing table, it took 30.7 MB and 4.44 MB. In headless Chromium, from a server on the same desktop computer, it was loaded in 7.4 and 7.8 seconds after a first visit of 13.8, against 9.4 seconds with the prepared shapes, and its document holds about 22,000 nodes against 375,000. The page prepared for the save of [a saved appearance](#a-saved-appearance) took 7.4 to 9.3 seconds in three visits, against 11.1.
 
 The page carries the frames rather than fetching them by animation group, as a page opened from disk cannot fetch. A hosted page could fetch `#baby-live` as a file that the browser keeps between visits. The groups must be made before the playback's module runs, so that file would have to come through the import map as a JSON module that the hosted writer writes for each page. The pages keep the frames in the page.
 
@@ -525,6 +622,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - With `BABYZ_GAME_DIR` set, [`test_installed_eyelids.py`](../../tests/babyz/test_installed_eyelids.py) decodes instructions cited under [the eyelids](#the-eyelids): where `DrawEyeball` takes the closure, the slant and the turn, the limits and the parts of each lid, and both ends of a blink. It reads what each eye routine aims the closures and the slants at, the routine behind each slot and the slot that each cited call goes through. It reads the stock `[Eyes]`, key ball 0 and the stock child's `[256 Eyelid Color]`, and which appearances have an `[Eyelash Info]`. In Node it draws every frame that the house page shows, at the turns 0, 64 and −20, and checks that the upper lid of a shut eye covers every pixel of the eye that shows, at slants of 0, 15, 46 and −40. Run it with `python -m unittest tests.babyz.test_installed_eyelids`.
 - [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) also checks the lids on an authored page: drawn over both irises in their colours with each update, through an expression and an aimed lid that the playback asks for, on the next frame that the page shows, with nothing written while they rest, and a page that names no colours, which draws none. [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`bottle-cry.test.mjs`](../../tests/babyz/bottle-cry.test.mjs), [`face-layers.test.mjs`](../../tests/babyz/face-layers.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) check that the playback asks for the expressions of [the table](#the-lids-on-the-pages) where its states do. [`test_live_models.py`](../../tests/babyz/test_live_models.py) and [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) check the colours and the basis that the preparer writes, and that the browser's module works out the same basis for each live frame.
 - [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs) checks [the falling tears](#the-falling-tears) of a crying baby on the floor update by update: a burst that follows its eye, one that plays out once the shedding has stopped, in the hand too, a start in the update of the last frame, and an eye turned away before a burst and during one. [`bottle-cry.test.mjs`](../../tests/babyz/bottle-cry.test.mjs) checks that the high chair covers them. With `BABYZ_GAME_DIR` set, [`test_installed_falling_tears.py`](../../tests/babyz/test_installed_falling_tears.py) decodes the instructions cited there and compares each drawing of the preparer with the installed filmstrip's frame pixel for pixel.
+- [`emotions.test.mjs`](../../tests/babyz/emotions.test.mjs) checks [the emotions](#the-emotions) by themselves: what `AddEmotion` refuses, joins and puts in another's place, how an emotion lasts and ends, the expression of the first emotion, of a baby that cries or lacks energy and of one without an emotion, and the layers of an expression with their draws. The tests of each place, such as [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`glance.test.mjs`](../../tests/babyz/glance.test.mjs), follow the emotion and the face that it gives there. Run it with `node --test tests/babyz/emotions.test.mjs`. With `BABYZ_GAME_DIR` set, [`test_installed_emotions.py`](../../tests/babyz/test_installed_emotions.py) runs the original's routines by themselves in a small interpreter of their instructions and compares the page's with them: the list and the face over 1,000 random operations, and the layers of every expression at the strengths where they change. It also reads the mood, the emotion that each place of [the table](#what-gives-the-baby-an-emotion) gives and how the crib, the high chair and the changing table draw theirs. Run it with `python -m unittest tests.babyz.test_installed_emotions`.
 - [`look.test.mjs`](../../tests/babyz/look.test.mjs) checks [the turn of the head](#the-turn-of-the-head) by itself: the steps of the head toward a point and its stop at the limits, the look at the player of a turned baby, a sprite that the baby follows at its slower speed until another look begins, a script's looks, which keep the speed and the tilt, the cocked ear, a fresh look, a baby without a neck and one without limits. [`live-models.test.mjs`](../../tests/babyz/live-models.test.mjs) checks on an authored page that a look turns the head about the neck with each frame shown and the frame's data with it, that the event answers the turn, that a prepared frame keeps its head, and that the irises follow the look on both kinds of frame as far as their eyes keep them. Run them with `node --test tests/babyz/look.test.mjs tests/babyz/live-models.test.mjs`.
 - [`glance.test.mjs`](../../tests/babyz/glance.test.mjs) checks [the glance](#the-glance) on a model of the pose view: the player noticed near the baby and at the 10 percent chance, the two draws, the toys of the 42nd update and of the update after the hand let go, the toy in the hand, the wait, a glance that ends when the baby follows something else and the look that comes back after it, a toy that is gone, the look at a heard word, and a page without eyes, which draws nothing. Run it with `node --test tests/babyz/glance.test.mjs`. With `BABYZ_GAME_DIR` set, [`test_installed_glance.py`](../../tests/babyz/test_installed_glance.py) pins the instructions cited there: the slots, the distances, the chances and draws, the order of the tests, what the end clears and asks, and the mode that each state sets. Run it with `python -m unittest tests.babyz.test_installed_glance`.
 - [`test_live_models.py`](../../tests/babyz/test_live_models.py) and [`test_saved_appearance.py`](../../tests/babyz/test_saved_appearance.py) also draw an authored baby with its head at its limits and between them, on an unturned and on a turned body, and compare each picture with the one that the preparer draws with the head turned so. With `BABYZ_GAME_DIR` set, [`test_installed_live_baby.py`](../../tests/babyz/test_installed_live_baby.py) does the same with the 19 frames of the entry at six turns of the head and the body. [`idle-goal.test.mjs`](../../tests/babyz/idle-goal.test.mjs), [`nursery-crib.test.mjs`](../../tests/babyz/nursery-crib.test.mjs), [`kitchen-feeding.test.mjs`](../../tests/babyz/kitchen-feeding.test.mjs), [`tickling.test.mjs`](../../tests/babyz/tickling.test.mjs) and [`toy-offer.test.mjs`](../../tests/babyz/toy-offer.test.mjs) check that the playback asks for the looks of [the table](#the-looks-on-the-pages) where its states do.
@@ -537,7 +635,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - With `BABYZ_GAME_DIR` set, [`test_installed_face_layers.py`](../../tests/babyz/test_installed_face_layers.py) decodes the instructions cited under [the layers](#the-layers), reads the tables of the layer types through their index bytes, finds every call of `SetAnimLayer` and of `PushLayeredScript` in the code section, counts the layered commands of the installed scripts by slot, follows the installed scripts of the face and of the layered actions for each child, converts the installed layer frames to the moves named there, and builds the Kitchen's pose view to check the fields it carries and the base ball that each added ball follows. Run it with `python -m unittest tests.babyz.test_installed_face_layers`.
 - With `--turn-back-only`, and in its full run, the [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves an authored Nursery whose idle goal crawls with frames in `#baby-live` and checks in Chromium that the page turns the baby at the room's lower edge, shows its next frames at turn 128, shows the prepared frames of the goals that follow at turn 0 and keeps it in the room ([turning back into the room](autonomous-play.md#turning-back-into-the-room)). Run it with `python -m tests.babyz.check_browser_authored_nursery --turn-back-only`.
 - With `--live-baby-only`, and in its full run, the [authored browser check](../../tests/babyz/check_browser_authored_nursery.py) serves the authored Nursery through the production handler with a baby of two balls in `#baby-live` and the live module before the playback's. In Chromium the page must make the group that `#baby-live` lists, with the hit list, the hold centre, the landing ball, the frame's height, the pickup centre and the frame's number worked out from the balls, and draw the frame into it in its two balls' colours when the baby's place shows it, without a page error. It then serves a baby with two eyes and `#baby-eyes` and reads the pixels that the player sees: the upper lid of a rested baby over the top of each eye and nothing above the eye, both lids over the irises when the playback asks for closed eyes, and a blink that comes by itself, after which the eyes are open again. Run it with `python -m tests.babyz.check_browser_authored_nursery --live-baby-only`.
-- The order's threshold and slots, the added balls' levels and the fatness were read in the decompiled reading aid. So were the source of the baby's expression and the types each expression gives. No browser check shows the installation's live frames on a prepared page, and nothing on this page was compared with the running original game.
+- The order's threshold and slots, the added balls' levels and the fatness were read in the decompiled reading aid. No browser check shows the installation's live frames on a prepared page, and nothing on this page was compared with the running original game.
 
 ## Not established
 
@@ -555,13 +653,12 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 - What the original draws for a ball whose texture index lies past its `[Texture List]`. In the decompiled reading aid neither `XBallz::LoadTextures` (VA `0x4842d1`) nor `Linez::CleanupTextureInfo` (VA `0x4b879e`) compares the index with the length of the list. Both pictures draw such a ball plain.
 - How the layers look in the running original. The rules were read from the code and the moves from the installed frames, and no picture of the original's open mouth, chews or brows was compared ([the layers](#the-layers)).
 - What `GenerateBlendFrame` does to a frame and which ball states ask for it. The pages blend nothing.
-- Which expression the original gives a baby between feedings, and so which mouth and brows it shows then. The source of the expression and the types it gives were read in the decompiled reading aid only, and the pages show the rest mouth and the rest brows.
+- How a baby's expressions look in the running original, and how often each comes. The rules were read from the code, and the routines of the list and of the expression were run by themselves ([the emotions](#the-emotions)). No picture of a happy, sad or angry baby was compared.
 - How the lids look in a room of the running original. `DrawEyeball` was run by itself in an emulator and the module gives what it drew, and one saved portrait shows a lowered lid. No picture of a blink, a sleeping or a crying baby was compared ([the eyelids](#the-eyelids)).
 - What sets byte `0x2b` of the shell's settings, which keeps the tired level out of `EyesNormal` (`0x4dbc60–0x4dbc92`). The pages take it as clear.
 - How the falling tears look in the running original. Their frames come from its filmstrip, and when and where they show was read from the code ([the falling tears](#the-falling-tears)).
 - How often the running original's baby glances at something. The rules were read from the code ([the glance](#the-glance)), and no reference session was timed.
 - How a look looks in a room of the running original. The rules were read from the code, and `SetHeadTarget` was run by itself in an emulator. No picture of a baby with a turned head was compared ([the turn of the head](#the-turn-of-the-head)).
-- Which eyes an emotion or a mood gives the baby between the calls that the pages follow ([the lids on the pages](#the-lids-on-the-pages)).
 - The order of balls of equal depth after the first frame of a page is drawn twice, without the rest face and with it ([the layers on the pages](#the-layers-on-the-pages)).
 - What the layers add to the time of a single update in a browser ([the layers on the pages](#the-layers-on-the-pages)). No tracked browser check shows them. On a house page prepared from the reference installation, a seated baby that was offered a full Spoon showed the open mouth and the raised brows in Chromium, its place named the pairs `4906:4664 626:631`, and a chew's pair followed the bite. That was looked at by hand and no check repeats it.
 
@@ -572,6 +669,7 @@ The pages update every 30 milliseconds, where the original counts 14 updates a s
 | Bug | Summary |
 | --- | --- |
 | [A glance at a toy does not end](bugs/original/a-glance-at-a-toy-does-not-end.md) | A baby that glances at a toy goes on looking at it after the glance is over, because the end takes the toy that it still follows for a new interest. The pages keep this. |
+| [A new emotion erases the one before it](bugs/original/a-new-emotion-erases-the-one-before-it.md) | A baby that cries or laughs for a moment does not go back to what it felt before, because the loop that should move the older emotions down the list never runs. The pages keep this. |
 
 ### Port
 

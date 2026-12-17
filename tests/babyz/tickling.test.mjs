@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, createBabyState, petRegion} from "../../web/babyz/entry-playback.mjs";
-import {lookList, unmindful} from "./looks-fixture.mjs";
+import {lookList, unfeeling, unmindful} from "./looks-fixture.mjs";
 
 test("WhichRegionBeingPet gives each ball its petting region", () => {
   // The index table at VA 0x5ce99b: no ball gives region 0, the listed balls regions 3, 7 and 1, any other region 6.
@@ -44,8 +44,8 @@ const NO = 396, YES = 0;
 // 63, 20 wide, 30 pixels above it and ball 35, 8 wide, at the top of the head. Let go at (500, 590) the baby lands
 // where it is, so its draw rectangle is (483, 543) to (517, 607). `word` is the word every random draw gives, which a
 // test changes between updates. With `voice` the pose view holds the baby's voice, and `brain3` is brain value 3. The
-// page draws the baby's eyelids, as asks() tells.
-function tickleBaby({voice = false, brain3 = "50"} = {}) {
+// page draws the baby's eyelids, as asks() tells, and with `feels` the baby keeps its emotions.
+function tickleBaby({voice = false, brain3 = "50", feels = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -108,6 +108,7 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
                  if (event.type === "babyz-baby-eyes") asked.push(event.detail.expression);
                }};
   const state = unmindful(createBabyState(doc, () => baby.word, () => null));
+  if (!feels) unfeeling(state);
   bindBabyPicking(doc, room, () => {}, clock, () => events.push(["cue"]), detail => events.push(["scuffle", detail]),
                   goal => events.push(["resume", goal]), (type, detail) => events.push([type, detail]), state);
   const event = (type, clientX, clientY, buttons) => ({type, clientX, clientY, pointerId: 1, isPrimary: true,
@@ -128,6 +129,10 @@ function tickleBaby({voice = false, brain3 = "50"} = {}) {
       baby.move(x, y);
     },
     move: (x, y) => handlers.pointermove(event("pointermove", x, y, 1)),
+    press(x, y) {
+      delete scene.dataset.heldToy;
+      handlers.pointerdown(event("pointerdown", x, y, 1));
+    },
     release(x, y) {
       delete scene.dataset.heldToy;
       handlers.pointerup(event("pointerup", x, y, 0));
@@ -189,27 +194,51 @@ test("a Rag held on the baby's head starts the tickle, which plays by the region
 
 test("a tickled baby looks wide-eyed or pleased, and normal, wide-eyed or sad once its tickle may end", () => {
   // Each state's draw: word 0 asks for normal eyes in both. State 49 looks pleased for word 4, a 1. State 30 opens its
-  // eyes wide for word 4, and looks sad for words 8 and 12.
-  for (const [word, asks] of [[0, ["reset", "normal"]], [4, ["wide", "reset", "normal"]],
-                              [8, ["sad", "reset", "normal"]], [12, ["sad", "reset", "normal"]]]) {
-    const baby = tickleBaby();
+  // eyes wide for word 4, and looks sad for words 8 and 12. The next update's expression, of state 30's emotion 4,
+  // draws for the eyes again, normal or sad.
+  for (const [word, asks] of [[0, ["reset", "normal"]], [4, ["wide", "sad", "reset", "normal"]],
+                              [8, ["sad", "normal", "reset", "normal"]], [12, ["sad", "reset", "normal"]]]) {
+    const baby = tickleBaby({feels: true});
     baby.land();
     assert.deepEqual(baby.asks(), ["normal"]);
     baby.hold("rag", 500, 565);
     baby.word = 4;
     baby.update();
     assert.deepEqual(baby.asks(), ["pleased"]);
+    // State 49 gives the baby emotion 0 for what the hand gave it, at a strength it draws.
+    const feels = () => baby.state.emotions.map(({emotion, strength, updates}) => [emotion, strength, updates]);
+    assert.deepEqual(feels(), [[0, 26, null]]);
     baby.word = YES;
     baby.update();
     assert.deepEqual(baby.asks(), ["normal"]);
-    // The hand stops, and the percent draw below 20 enters state 30. Its end resets the lids, and the goal after it
-    // asks for normal eyes.
+    // The hand stops, and the percent draw below 20 enters state 30. Its end resets the lids and takes its emotion
+    // away, and the next update's expression asks for normal eyes.
     baby.word = word;
     baby.release(500, 565);
     while (baby.kinds("resume").length < 2) baby.update();
+    assert.deepEqual(feels(), []);
     baby.updates(2);
     assert.deepEqual(baby.asks(), asks, `word ${word}`);
   }
+});
+
+test("a tickle that the hand ends leaves the baby emotion 0 for a while", () => {
+  const baby = tickleBaby({feels: true});
+  baby.land();
+  baby.hold("rag", 500, 565);
+  baby.update();
+  // The exit of state 49: strength 25 at priority 50 about the player, for rand2(4, 10) seconds of 14 updates. The hand
+  // that lifts the baby gives it its own emotion, which takes the place of that one.
+  const felt = [];
+  baby.state.emotions = new Proxy(baby.state.emotions, {
+    set(list, at, value) {
+      if (value?.emotion !== undefined) felt.push(value);
+      return Reflect.set(list, at, value);
+    },
+  });
+  baby.press(500, 590);
+  assert.deepEqual(felt.map(({emotion, about, priority, strength, updates}) =>
+    [emotion, about, priority, strength, updates]), [[0, "player", 50, 25, 56], [0, "player", 75, 25, 28]]);
 });
 
 test("a tickled baby looks at the player as each state starts, and forward once its tickle ends", () => {

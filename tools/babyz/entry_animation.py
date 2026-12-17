@@ -337,12 +337,18 @@ TICKLE_GIGGLES = (21, 22, 24, 26)
 # 18 to the mouth, on slot 1 (VA 0x404692, its index bytes at 0x4047e8, the slots at VA 0x5852e7 and 0x585396).
 # BabySprite::GetBabyLayerScript gives a type its intro, its loop and its outro, the same script three times for a
 # type of one script (VA 0x404801). InitBabySprite starts the mouth on type 11 and the brows on type 2
-# (VA 0x5852ce-0x5852ec, 0x58537d-0x58539b). The types here are those the pages ask for: the open mouth 18 and the
-# brows 3 for offered food (PossiblyOpenMouthForFood, VA 0x59fa3a-0x59fa68), the mouth 17 of the bite
-# (PossiblyChompDownOnFood, VA 0x5a0197) and the mouth 11 that shuts it (HandleVocalization, VA 0x434137).
+# (VA 0x5852ce-0x5852ec, 0x58537d-0x58539b). The pages ask for the open mouth 18 and the brows 3 for offered food
+# (PossiblyOpenMouthForFood, VA 0x59fa3a-0x59fa68), for the mouth 17 of the bite (PossiblyChompDownOnFood, VA 0x5a0197)
+# and the mouth 11 that shuts it (HandleVocalization, VA 0x434137), and for the types of what the baby feels
+# (GetLayersForFacialExpression, VA 0x52e652, babyz/live-drawing.md#the-emotions), which are all of them but 18 and 17.
 FACE_LAYERS = {
-    "mouth": {"slot": 1, "rest": 11, "types": {11: (264, 264, 264), 17: (345, 345, 345), 18: (338, 339, 340)}},
-    "brows": {"slot": 2, "rest": 2, "types": {2: (244, 245, 246), 3: (323, 324, 325)}},
+    "mouth": {"slot": 1, "rest": 11, "types": {
+        7: (311, 313, 312), 8: (314, 315, 316), 9: (237, 296, 307), 10: (308, 309, 310), 11: (264, 264, 264),
+        12: (317, 318, 319), 13: (306, 238, 239), 14: (329, 330, 331), 15: (241, 242, 243), 16: (332, 333, 334),
+        17: (345, 345, 345), 18: (338, 339, 340)}},
+    "brows": {"slot": 2, "rest": 2, "types": {
+        0: (297, 299, 298), 1: (320, 321, 322), 2: (244, 245, 246), 3: (323, 324, 325), 4: (300, 301, 302),
+        5: (303, 304, 305), 6: (326, 327, 328)}},
 }
 
 

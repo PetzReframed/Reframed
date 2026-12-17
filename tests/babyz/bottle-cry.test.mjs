@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, createBabyState} from "../../web/babyz/entry-playback.mjs";
-import {unmindful} from "./looks-fixture.mjs";
+import {unfeeling, unmindful} from "./looks-fixture.mjs";
 
 const GROUPS = {
   "chair-drop-": [3, "6,42", "chair-lift-"], "chair-sit-": [2, "42,42", "chair-lift-"],
@@ -16,8 +16,9 @@ const GROUPS = {
 // A Kitchen 320 by 160 whose high chair seats the baby with ball 70 at (150, 100), the Milk Bottle and the baby's
 // voice: babble action 27 and vocal action 112, one script of two frames that says "112a" after its first frame. The
 // test keeps the baby's state (createBabyState) and sets its talk wait to 1000, so that the baby says nothing of its
-// own. Each draw of the page takes the next word. The page draws the baby's eyelids, as asks() tells.
-function chairBaby({words = [], fullness} = {}) {
+// own. Each draw of the page takes the next word. The page draws the baby's eyelids, as asks() tells. With `feels` the
+// baby keeps its emotions, and a draw past the last word takes word 0.
+function chairBaby({words = [], fullness, feels = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -53,7 +54,10 @@ function chairBaby({words = [], fullness} = {}) {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
-    Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
+    Math: {random() {
+      assert.ok(words.length || feels, "unexpected random draw");
+      return (words.shift() ?? 0) / 32768;
+    }},
   };
   const asked = [];
   // The drawing of a falling tear's first frame and the sprites the page puts beside the baby's place.
@@ -68,6 +72,7 @@ function chairBaby({words = [], fullness} = {}) {
                },
                dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
   const state = unmindful(createBabyState(doc, () => 0, () => null));
+  if (!feels) unfeeling(state);
   state.voice.wait = 1000;
   const events = [];
   bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {},
@@ -160,7 +165,7 @@ test("from fullness 10 to 29 the suckle state's end cries at a percentChance(30)
 });
 
 test("a crying baby's eyes turn sad or close by the sound's last draw, and open when the cry ends", () => {
-  const baby = chairBaby({words: [0], fullness: 5});
+  const baby = chairBaby({fullness: 5, feels: true});
   baby.seat();
   assert.deepEqual(baby.asks(), ["normal"]);
   // The cry's first update comes before its first sound's draw, 25 percent here, which word 80 (20) passes.
@@ -168,7 +173,9 @@ test("a crying baby's eyes turn sad or close by the sound's last draw, and open 
   baby.hold([300, 150]);
   baby.tick();
   assert.deepEqual(baby.asks(), ["sad"]);
-  baby.words.push(80, 80, 100);
+  // The next update's first two draws are those of the cry's own expression, whose eyes are sad too.
+  assert.deepEqual(baby.state.emotions.map(({emotion, strength}) => [emotion, strength]), [[1, 50]]);
+  baby.words.push(0, 0, 80, 80, 100);
   baby.hold([146, 110]);
   baby.tick();
   // Word 100 (25) fails it, so the eyes open to a sad look in the update after.
@@ -176,9 +183,11 @@ test("a crying baby's eyes turn sad or close by the sound's last draw, and open 
   baby.words.push(80, 80, 80);
   baby.tick();
   assert.deepEqual(baby.asks(), ["sad"]);
-  // The suckle state ends the cry, and the baby's eyes are normal again.
+  // The suckle state ends the cry and takes its emotion away, so that the next update's expression opens the eyes.
   baby.tick();
   assert.deepEqual(baby.stages(), [0, -1]);
+  assert.deepEqual(baby.state.emotions, []);
+  baby.tick();
   assert.deepEqual(baby.asks().at(-1), "normal");
 });
 

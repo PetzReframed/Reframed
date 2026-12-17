@@ -246,6 +246,9 @@ test("a heard word turns the baby to the player with its head cocked, and a no w
   told.words.push(YES);
   told.binding.hear(4);
   assert.equal(told.looks()[0][0], "user");
+  // It also gives the baby emotion 7 of strength 25 about nothing, in place of the one it felt.
+  assert.deepEqual(told.state.emotions.map(({emotion, about, strength}) => [emotion, about, strength]),
+                   [[7, null, 25]]);
 });
 
 test("a page that does not draw the eyes draws nothing for the glance", () => {

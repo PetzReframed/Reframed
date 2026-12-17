@@ -51,6 +51,13 @@ test("each expression aims both lids, the tired ones lower", () => {
   eyes.ask("closed");
   steps(eyes, 1);
   assert.deepEqual(eyes.lids, both(61, 46));
+  // The mean eyes slant the other way, which takes the lids more steps.
+  for (const [tired, closure] of [[0, 30], [50, 45]]) {
+    const mean = createEyes(RARE);
+    mean.ask("mean", tired);
+    steps(mean, 30);
+    assert.deepEqual(mean.lids, both(closure, -40), `mean ${tired}`);
+  }
   // Asked for at once, they are there without a step.
   eyes.ask("wide", 0, true);
   assert.deepEqual(eyes.lids, both(20, 26));
