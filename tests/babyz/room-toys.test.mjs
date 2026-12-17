@@ -11,8 +11,9 @@ import {bindMovableToys, bindNurseryToy, takeFromCloset, tossGarment} from "../.
 
 const HAND = {pointerId: 1, isPrimary: true, pointerType: "touch", button: 0, timeStamp: 1, clientX: 178, clientY: 80};
 
-// A 36-pixel ball in a 256 by 240 room over four 64-pixel floor columns, as in nursery-intercom.test.mjs.
-function ballToy(id, dataset, sounds = []) {
+// A 36-pixel ball in a 256 by 240 room over four 64-pixel floor columns, as in nursery-intercom.test.mjs. `sounds`
+// keeps the types of the events it raises, and `events` those it sends to every character, [event, id].
+function ballToy(id, dataset, sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
   const frame = {getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key], setAttribute() {}, removeAttribute() {}};
@@ -22,7 +23,11 @@ function ballToy(id, dataset, sounds = []) {
     ownerSVGElement: {viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
     querySelectorAll: () => [frame],
-    setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
+    setPointerCapture() {},
+    dispatchEvent(event) {
+      if (event.type === "babyz-event-to-all") events.push([event.detail.event, event.detail.toy.id]);
+      else sounds.push(event.type);
+    },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     addEventListener(type, fn) { this[type] = fn; listeners[type] = (listeners[type] ?? 0) + 1; },
   };
@@ -234,7 +239,7 @@ test("the Kitchen's Rag scrubs the baby it overlaps in the hand, once each time 
                    {rect: [190, 100, 226, 136], friction: 80, elasticity: 10, size: 10});
 });
 
-test("a plush plays its own recordings now and then, and keeps quiet as long as the recording asks", () => {
+test("a plush plays its own recordings now and then, each with event 13, and keeps quiet as the recording asks", () => {
   // Slot 0 keeps the Dogz Plush quiet for 65 updates and the Catz Plush for 50.
   for (const [kind, quiet] of [["dogz-plush", 65], ["catz-plush", 50]]) {
     const records = new Map(), sounds = [];
@@ -243,7 +248,8 @@ test("a plush plays its own recordings now and then, and keeps quiet as long as 
     let now = 1000;
     const {clock, advance, pagehide} = clockWith(keptIn(records), () => draws.shift());
     clock.performance = {now: () => now};
-    const toy = ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}, sounds);
+    const events = [];
+    const toy = ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom"}, sounds, events);
     bindNurseryToy(toy, clock);
     // A pickup within the 20 percent chance plays slot 0, whose count keeps the plush quiet for that many updates of
     // 30 ms.
@@ -261,6 +267,8 @@ test("a plush plays its own recordings now and then, and keeps quiet as long as 
     advance();
     pagehide();
     assert.deepEqual(sounds, ["own0", "pickup", "drop", "pickup", "own5", "drop"].map(event => `babyz-${kind}-${event}`));
+    // Each of its own recordings sends event 13 about the plush to every character.
+    assert.deepEqual(events, [[13, "playroom-" + kind], [13, "playroom-" + kind]]);
     assert.equal(draws.length, 0);
     // InitToyExtraCode draws friction 28 to 32 and bounce 25 to 35.
     assert.deepEqual(JSON.parse(records.get(`babyz:Playroom:toy:playroom-${kind}`)),

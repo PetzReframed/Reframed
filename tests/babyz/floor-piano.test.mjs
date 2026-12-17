@@ -14,7 +14,8 @@ const GROUPS = [["RestingA", 1], ["GrabbedA", 7], ["DroppedA", 9],
 // A piano at (0, 0) in a 256 by 240 room whose floor lies at 125 in each of four 64-pixel columns. Every frame covers
 // (49, 81)-(212, 125), the bounds of the installed resting frame and of each key's frame. Its keys then cover x 60 to
 // 83, 85 to 104, 106 to 124, 126 to 144, 146 to 164, 166 to 184 and 186 to 206, and its top quarter y 81 to 91.
-function pianoToy(sounds = []) {
+// `sounds` keeps the types of the events it raises, and `events` those it sends to every character, [event, id].
+function pianoToy(sounds = [], events = []) {
   const surface = {dataset: {floorCell: "64", roomFloors: "125,125,125,125", roomMaterials: "dddd,dddd,dddd,dddd"}};
   const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
                  querySelectorAll: () => []};
@@ -33,7 +34,11 @@ function pianoToy(sounds = []) {
                       createSVGPoint: () => ({matrixTransform() { return this; }})},
     querySelectorAll: selector => frames.filter(frame =>
       selector === '[data-toy-frame="' + frame.attributes["data-toy-frame"] + '"]'),
-    setPointerCapture() {}, dispatchEvent(event) { sounds.push(event.type); },
+    setPointerCapture() {},
+    dispatchEvent(event) {
+      if (event.type === "babyz-event-to-all") events.push([event.detail.event, event.detail.toy.id]);
+      else sounds.push(event.type);
+    },
     setAttribute(key, value) { this[key] = value; }, getAttribute(key) { return this[key]; },
     addEventListener(type, fn) { this[type] = fn; },
   };
@@ -87,6 +92,25 @@ test("a press on a key plays it, a slide plays each key the hand reaches, and le
   assert.equal(piano.transform, "translate(0 0)");
   assert.deepEqual(sounds, ["babyz-floor-piano-key1", "babyz-floor-piano-key2", "babyz-floor-piano-key3"]);
   assert.equal(records.size, 0);
+});
+
+test("each key sends event 13 to every character about the piano, and every third key event 17", () => {
+  const events = [];
+  const {clock, advance} = clockWith(keptIn(new Map()), noDraw);
+  const piano = pianoToy([], events);
+  bindNurseryToy(piano, clock);
+  // The first key, then a slide over the second and the third, and after letting go two more presses.
+  piano.pointerdown({...HAND, clientX: 70, clientY: 110});
+  for (const x of [95, 110]) {
+    piano.pointermove({...HAND, clientX: x, clientY: 110});
+    advance();
+  }
+  piano.pointerup({...HAND, clientX: 110, clientY: 110});
+  for (const x of [70, 95]) {
+    piano.pointerdown({...HAND, clientX: x, clientY: 110});
+    piano.pointerup({...HAND, clientX: x, clientY: 110});
+  }
+  assert.deepEqual(events, [13, 13, 17, 13, 13].map(event => [event, "playroom-floor-piano"]));
 });
 
 test("a press beside the keys or between two of them plays nothing, even when the hand slides onto a key", () => {

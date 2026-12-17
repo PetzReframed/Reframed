@@ -262,6 +262,12 @@ test("an event 13 or 17 that a sprite sends turns the baby's look to the sprite'
   // Other events leave the look as it is.
   baby.binding.pushed({event: 5, at: [300, 200]});
   assert.deepEqual(baby.looks(), []);
+  // A toy's event, as the Floor Piano's, the Drum's and a plush's, turns the look to the toy, which it follows.
+  const toys = room({toys: {piano: [700, 560]}});
+  toys.land();
+  toys.binding.pushed({event: 17, toy: toys.toy("piano")});
+  assert.deepEqual(toys.looks(), [["follow", [700, 560]]]);
+  assert.equal(toys.state.follows, toys.toy("piano"));
 });
 
 test("the baby of the room the player is in hears the events sent to every character", () => {

@@ -712,9 +712,11 @@ PLUSH_SLOTS = {"Dogz Plush": {0x100035dc: {0x354: 0x100015c0, 0x384: 0x10001640,
 PLUSH_IMPORTS = {
     "Dogz Plush": {0x10003260: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
                    0x1000346c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                   0x10003470: "?g_EmptySprite@@3PAVSprite_Util@@A",
                    0x10003480: "?RunUpdate@ToySprite@@UAEXXZ", 0x100034b4: "rand"},
     "Catz Plush": {0x10003264: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
                    0x1000346c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                   0x10003470: "?g_EmptySprite@@3PAVSprite_Util@@A",
                    0x1000347c: "?RunUpdate@ToySprite@@UAEXXZ", 0x100034b4: "rand"}}
 # The updates each slot of the plush's own list keeps it quiet for, its list, and its resting frame.
 PLUSH_QUIET = {"Dogz Plush": (65, 20, 35, 45, 15, 45), "Catz Plush": (50, 30, 35, 35, 20, 20)}

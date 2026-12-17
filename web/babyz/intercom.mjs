@@ -1484,11 +1484,24 @@ export function bindNurseryToy(toy, clock = globalThis) {
     pending.delete("filmstrip");
     if (!pending.has("motion")) savePosition();
   }
+  // An event that the toy sends to every character with PushEventToAllChrz, which entry playback gives the baby of
+  // the room (web/babyz/entry-playback.mjs pushed).
+  const pushEvent = event => toy.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
+                                                                                     detail: {event, toy}}));
+  // The keys or beats the hand played, field 0x45a0 of the piano and 0x4538 of the drum, which their constructors
+  // clear. Each key or beat sends event 13 with the cursor as the second sprite, or event 17 once the count reaches 3,
+  // which starts it again (Floor Piano RVA 0x1869-0x189d, Drum RVA 0x1579-0x15c0).
+  let played = 0;
+  function pushPlayed() {
+    played = (played + 1) % 3;
+    pushEvent(played ? 13 : 17);
+  }
   function playKey(key) {
     // play_key plays the key's recording and shows its frame, and stop_playing_keys shows the resting frame again
     // (Floor Piano RVA 0x1840-0x1afe, 0x17d0-0x183d). A piano in the hand keeps its grabbed frames.
     playedKey = key;
     toy.dispatchEvent(new Event("babyz-" + kind + "-key" + key, {bubbles: true}));
+    pushPlayed();
     if (pointer !== null) return;
     cutFilmstrip();
     show(keyFrames[key - 1]);
@@ -1528,6 +1541,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     // A beat plays the Drum's recording, cuts to its Beats group and shows each of its frames once, one in each update,
     // keeping the last (Drum RVA 0x151a-0x1573). A drum in the hand keeps its grabbed frames.
     toy.dispatchEvent(new Event("babyz-" + kind + "-beat", {bubbles: true}));
+    pushPlayed();
     if (pointer !== null) return;
     cutFilmstrip();
     function next(index) {
@@ -1537,8 +1551,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
     next(0);
   }
   // A plush's PlayFoleySound plays, for a pickup or a slow drop, at a 20 percent chance and once its quiet count is
-  // spent, one of the six recordings of its own list, which sets that count again. Its update spends the count, one
-  // in each update (Dogz Plush RVA 0x1640-0x16d7 and 0x13d6-0x13e7, babyz/toys.md#the-dogz-and-catz-plush).
+  // spent, one of the six recordings of its own list, which sets that count again, and sends event 13 about the plush
+  // with the empty sprite. Its update spends the count, one in each update (Dogz Plush RVA 0x1640-0x16d7 and
+  // 0x13d6-0x13e7, babyz/toys.md#the-dogz-and-catz-plush).
   let quietUntil = -Infinity;
   function plushFoley() {
     if (!plush || draw(100) >= 20) return;
@@ -1547,6 +1562,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     const slot = draw(6);
     quietUntil = now + PLUSH_QUIET[kind][slot] * 30;
     toy.dispatchEvent(new Event("babyz-" + kind + "-own" + slot, {bubbles: true}));
+    pushEvent(13);
   }
   // The baby the room shows, with the draw rectangle entry playback gives it: the balls of its frame plus five pixels
   // about its translation (web/babyz/entry-playback.mjs). A room the baby is not in hides it.

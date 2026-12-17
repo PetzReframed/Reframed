@@ -1479,7 +1479,8 @@ export function createBabyState(doc, random, shown) {
   // answers.
   doc.addEventListener?.("babyz-baby-blink", event => shown()?.blink(event.detail));
   // An event that a sprite of the room sends to every character (PushEventToAllChrz, VA 0x5f4c66), which the baby of
-  // the room the player is in answers: detail {event, at}, where `at` is the sprite's draw point.
+  // the room the player is in answers: detail {event, toy} for a movable toy, or {event, at} for a sprite that the page
+  // does not show, `at` being its draw point.
   doc.addEventListener?.("babyz-event-to-all", event => shown()?.pushed(event.detail));
   // The tickle's fields (babyz/autonomous-play.md#tickling): `touchedAt` is the frame of the hand's last touch
   // (0x7454), which the page starts far back, and `tickleLock` byte 0x51e5, which the reach's grab sets and only
@@ -1935,11 +1936,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     baby.follows = toy;
   }
   const inView = toy => !toy.closest?.('[display="none"]') && measurable(toy);
-  function pushed({event, at}) {
+  function pushed({event, toy, at}) {
     // BabySprite::HandleEvents turns a baby free to look, as GetFreeToAutoLook answers (slot +0x510), toward the
     // sprite of event 13 or 17 with LookAtSprite1 (VA 0x5308c6-0x53094a), whose look follows the sprite's draw point
     // (babyz/rooms.md#the-outdoor-recordings).
-    if ((event === 13 || event === 17) && goals.free.look) look("follow", {at: () => at});
+    if ((event !== 13 && event !== 17) || !goals.free.look) return;
+    if (toy) lookAt(toy);
+    else look("follow", {at: () => at});
   }
   // The glance (babyz/live-drawing.md#the-glance), on a page that draws where the baby looks. `cursor` is the pointer's
   // last event over the room (moveHeld).
