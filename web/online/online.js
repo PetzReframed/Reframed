@@ -5,8 +5,8 @@ const canvas = document.querySelector("canvas");
 const ctx = canvas.getContext("2d");
 const family = new Image();
 const sprites = new Map();
-let profile, snapshot, previous, received, rosterKey, generation = 0;
-let busy = false, lift = false, pointer, timer, pending = false;
+let profile, snapshot, previous, received, rosterKey, generation = 0, ready = false;
+let busy = false, lift = false, pointer, timer, pending = false, moved = false;
 const cursor = { x: 510, y: 260 };
 const events = [];
 
@@ -35,7 +35,7 @@ function updateControls() {
   const pet = profile?.saved;
   const here = inside && snapshot.players.find(p => p.id === snapshot.you)?.pet;
   $("login").hidden = !profile?.enabled || !!profile.display;
-  $("join").hidden = !profile?.display || inside;
+  $("join").hidden = !profile?.display || !ready || inside;
   $("logout").hidden = !profile?.display;
   $("welcome").hidden = inside;
   $("my-pet").hidden = !inside && !pet;
@@ -107,9 +107,10 @@ function sprite(token) {
 }
 
 function label(text, x, y) {
-  ctx.font = "bold 17px Segoe UI, sans-serif";
+  const size = Math.min(33, Math.max(17, Math.round(12 * canvas.width / canvas.clientWidth)));
+  ctx.font = "bold " + size + "px Segoe UI, sans-serif";
   ctx.textAlign = "center";
-  ctx.lineWidth = 4;
+  ctx.lineWidth = size / 4;
   ctx.lineJoin = "round";
   ctx.strokeStyle = "#192e39";
   ctx.fillStyle = "white";
@@ -133,7 +134,7 @@ function drawPet(pet) {
   if (pet.flip) ctx.scale(-1, 1);
   ctx.drawImage(image, frame * 224, pet.pose * 224, 224, 224, -90, -180, 180, 180);
   ctx.restore();
-  label(pet.name, 0, 18);
+  label(pet.name, 0, 26);
   if (pet.heart) {
     ctx.font = "bold 36px sans-serif";
     ctx.fillStyle = "#ea365e";
@@ -168,7 +169,12 @@ function draw() {
     const local = p.id === snapshot.you;
     const { x, y } = local ? cursor : p;
     if (!local) label(p.name, Math.max(90, Math.min(934, x)), y < 35 ? y + 48 : y - 10);
-    drawHand(ctx, x, y, p.color, p.action);
+    ctx.save();
+    ctx.translate(x, y);
+    const handScale = Math.min(1.9, Math.max(1, 630 / canvas.clientWidth));
+    ctx.scale(handScale, handScale);
+    drawHand(ctx, 0, 0, p.color, p.action);
+    ctx.restore();
   }
   requestAnimationFrame(draw);
 }
@@ -176,7 +182,7 @@ function draw() {
 function reset(text) {
   generation++;
   clearTimeout(timer);
-  pending = false;
+  pending = moved = false;
   events.length = 0;
   pointer = undefined;
   sprites.clear();
@@ -188,16 +194,20 @@ function reset(text) {
 }
 
 async function connect(text) {
+  ready = false;
   reset(text);
   try {
     profile = await request("session");
     updateControls();
-    if (!profile.enabled) return cover("Discord sign-in is unavailable on this server.");
-    if (!family.naturalWidth) {
+    if (profile.backdrop && !family.naturalWidth) {
       family.src = "family.png";
       await family.decode();
       draw();
     }
+    if (!profile.enabled) return cover("Discord sign-in is unavailable on this server.");
+    if (!family.naturalWidth) return cover("The Family Room assets are unavailable.");
+    ready = true;
+    updateControls();
     cover(profile.display ? "Join the Family Room to play" : "Sign in to play");
   } catch {
     cover("Couldn’t load the room. Reload to reconnect.");
@@ -211,7 +221,10 @@ async function poll() {
   const current = generation;
   pending = true;
   try {
-    const next = await request("input", events.shift() ?? { action: "move", ...cursor });
+    const event = events.shift();
+    const input = event ?? (moved ? { action: "move", ...cursor } : { action: "watch" });
+    if (!event) moved = false;
+    const next = await request("input", input);
     if (current === generation) accept(next);
   } catch (error) {
     if (current !== generation) return;
@@ -233,6 +246,7 @@ function send(action) {
 
 function move(event) {
   if (pointer !== undefined && event.pointerId !== pointer) return;
+  moved = true;
   const box = canvas.getBoundingClientRect();
   cursor.x = Math.round(Math.max(0, Math.min(1024, (event.clientX - box.left) * 1024 / box.width)));
   cursor.y = Math.round(Math.max(0, Math.min(768, (event.clientY - box.top) * 768 / box.height)));
@@ -274,10 +288,17 @@ async function action(name, body = {}) {
       const { prepareUpload } = await import("./upload.js");
       body = await prepareUpload(body);
     }
+    // Stop polling before leaving so the old session cannot start a
+    // reconnect while the server is freeing its seat.
+    if (name === "leave" || name === "logout") reset("Leaving…");
     const result = await request(name, body);
     message();
     if (name === "join") {
       generation++;
+      const own = result.players.find(p => p.id === result.you);
+      cursor.x = own.x;
+      cursor.y = own.y;
+      moved = false;
       accept(result);
       canvas.classList.add("active");
       cover("");
@@ -290,7 +311,7 @@ async function action(name, body = {}) {
     }
   } catch (error) {
     message(error.message);
-    if (error.status === 401) await connect("Sign in again.");
+    if (error.status === 401 || name === "leave" || name === "logout") await connect("Reconnecting…");
   } finally {
     busy = false;
     updateControls();

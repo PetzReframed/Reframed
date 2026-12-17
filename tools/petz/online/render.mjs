@@ -2,7 +2,7 @@
 import { isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLocalFile } from '../../../web/petz/browser-local-files-types.js';
-import { createPreviewModels } from '../../../web/petz/editor/preview-model.js';
+import { createPreviewModels, previewDefinition, previewTextureList } from '../../../web/petz/editor/preview-model.js';
 import { paletteFileName, readPaletteFile } from '../../../web/shared/browser-palette-file.js';
 import { encodePhotoRgbaPng } from '../../../web/shared/browser-photo-encoding.js';
 import { projectModel } from '../../../web/shared/renderer.js';
@@ -64,6 +64,40 @@ export function companions(files, appearance) {
  return result;
 }
 
+// The preview samples a 256-pixel square even when a save gives a different
+// tiling extent. Keep each bitmap at its own size. A private name per row
+// lets the whitespace-delimited preview look up filenames containing spaces.
+export function onlineTextures(saved, read) {
+ const parse = text => previewDefinition(text, 'adult', saved.species);
+ const rows = parse(saved.adult).get('texture list') ?? [];
+ if (!rows.length) return { appearance: saved, source: read };
+ if (rows.length > 256) invalid();
+ const names = new Map();
+ let active = false, index = 0;
+ const adult = saved.adult.replace(/[^\r\n]+/g, line => {
+  const text = line.split(/;|\/\//, 1)[0].trim();
+  if (text.startsWith('[')) active = !index && /^\[texture list\]/i.test(text);
+  if (!active || !text || text.startsWith('[') || index === rows.length) return line;
+  const match = /^(.{1,255}\.bmp)[ \t]+(-?\d{1,3})(?:[ \t]+(\d{1,3})(?:[ \t]*,[ \t]*|[ \t]+)(\d{1,3}))?$/i.exec(text);
+  if (!match || match.slice(3).some(size => size !== undefined && (+size < 1 || +size > 256))) invalid();
+  const name = match[1].split(/[\\/]/).at(-1).slice(0, -4);
+  if (!name || name.trim() !== name || /[\x00-\x1f]/.test(name)) invalid();
+  const alias = 'T' + index++;
+  names.set(alias, name.toUpperCase());
+  return alias + '.bmp ' + match[2] + ' 256 256';
+ });
+ if (index !== rows.length || previewTextureList(parse(adult)).length !== rows.length) invalid();
+ function source(request) {
+  if (!request?.resources) return read(request);
+  const resources = request.resources.map(item => item.type === 'BMP'
+   ? { ...item, name: names.get(item.name) } : item);
+  const result = read({ ...request, resources });
+  for (const [i, item] of (result.resources ?? []).entries()) item.name = request.resources[i].name;
+  return result;
+ }
+ return { appearance: { ...saved, adult }, source };
+}
+
 async function row(models, breed, appearance, [clip, ...frames], index) {
  const loaded = await loadClip({ models, breed, appearance, clip });
  const renderer = clipRenderer(loaded, appearance, { yaw: -48, blink: index === 0 ? frames[2] : null });
@@ -104,11 +138,11 @@ export function atlas(rows) {
 
 export async function render(directory, { pet, files = [] }) {
  if (!isAbsolute(directory)) invalid();
- const appearance = petAppearance(decode(pet, MiB)), support = companions(files, appearance);
- const bundle = await openBundleBreeds(directory), breed = await bundle.breedFor(appearance, support.breed);
+ const saved = petAppearance(decode(pet, MiB)), support = companions(files, saved);
+ const bundle = await openBundleBreeds(directory), breed = await bundle.breedFor(saved, support.breed);
  if (!breed) invalid();
  installSoftwareCanvas();
- const source = withLooseTextures(previewSource(bundle.reader), support.textures);
+ const { appearance, source } = onlineTextures(saved, withLooseTextures(previewSource(bundle.reader), support.textures));
  const models = createPreviewModels(source, { paletteOverride: support.palette });
  const rows = [];
  for (const spec of ROWS[appearance.species]) rows.push(await row(models, breed, appearance, spec, rows.length));

@@ -64,12 +64,18 @@ class Seat:
 class Room:
     def __init__(self):
         self.seats = {}
-        self.balls = [Ball('ball', 365, 605, 17, 605), Ball('beach', 682, 538, 32, 538)]
+        self.balls = self._new_balls()
         self.tick = 0
+
+    @staticmethod
+    def _new_balls():
+        return [Ball('ball', 365, 605, 17, 605), Ball('beach', 682, 538, 32, 538)]
 
     def join(self, player, now):
         if player.key in self.seats:
-            self.seats[player.key].seen = now
+            seat = self.seats[player.key]
+            self._release(seat)
+            seat.seen = now
             return
         used = {seat.slot for seat in self.seats.values()}
         slot = next((i for i in range(len(COLORS)) if i not in used), None)
@@ -86,8 +92,9 @@ class Room:
         seat = self.seats.pop(key, None)
         if seat:
             self._release(seat)
-        if not self.seats:
-            self.__init__()
+        if seat and not self.seats:
+            self.balls = self._new_balls()
+            self.tick = 0
 
     def put_away(self, key):
         seat = self.seats.get(key)
@@ -142,6 +149,9 @@ class Room:
     def input(self, key, event, now):
         seat = self.seat(key)
         action = event.get('action')
+        if action == 'watch':
+            seat.seen = now
+            return
         x, y = event.get('x'), event.get('y')
         if (action not in ('move', 'press', 'lift', 'release') or type(x) is not int
                 or type(y) is not int or not 0 <= x <= 1024 or not 0 <= y <= 768):
@@ -152,6 +162,7 @@ class Room:
             seat.moved = now
         seat.x, seat.y, seat.seen = x, y, now
         if action in ('lift', 'press') and not seat.held:
+            seat.moved = now
             self._press(seat, action == 'lift')
             return
         if isinstance(seat.held, Ball):

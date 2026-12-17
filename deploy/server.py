@@ -393,6 +393,12 @@ def production_handler(base, proxy_host='', compression=(), releases=None, help_
                 path = urlsplit(getattr(self, 'path', '')).path
             except ValueError:
                 path = '<invalid>'
+            # A full room sends up to 80 hand updates a second. Discard
+            # successful heartbeats and keep sprite identifiers out of logs.
+            if path == '/api/online/input' and str(code) == '200':
+                return
+            if path.startswith('/api/online/avatar/'):
+                path = '/api/online/avatar'
             if getattr(self, 'command', '') == 'GET' and path == '/api/health' and str(code) == '200':
                 return
             logging.getLogger('petz').info('HTTP %s %s %s %s',

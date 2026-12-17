@@ -69,6 +69,18 @@ class RoomTests(unittest.TestCase):
             self.assertTrue(ball.radius <= ball.x <= 1024 - ball.radius)
             self.assertTrue(ball.radius <= ball.y <= ball.floor)
 
+    def test_throw_starts_at_grab_and_rejoining_finishes_a_lost_drag(self):
+        ball = self.room.balls[1]
+        self.hand(self.first, 'move', ball.x, ball.y, 0)
+        self.hand(self.first, 'press', ball.x, ball.y, 10)
+        self.hand(self.first, 'release', ball.x + 32, ball.y, 10.05)
+        self.assertGreater(ball.vx, 30)
+        self.hand(self.first, 'press', ball.x, ball.y, 11)
+        self.assertTrue(ball.held)
+        self.room.join(self.players[0], 12)
+        self.assertFalse(ball.held)
+        self.assertIsNone(self.room.seat(self.first).held)
+
     def test_anyone_can_pet_another_players_pet_and_both_see_the_heart(self):
         pet = self.bring(self.first)
         self.hand(self.second, 'press', pet.x, pet.y - 60)
@@ -125,6 +137,16 @@ class RoomTests(unittest.TestCase):
         self.assertGreater(ball.vx, 0)
         self.assertLess(ball.vy, 0)
         self.assertEqual((pet.pose, pet.target), (2, ()))
+
+    def test_idle_tabs_renew_only_the_seat_without_pulling_the_hand_away(self):
+        pet = self.bring(self.first)
+        self.hand(self.first, 'lift', pet.x, pet.y - 32)
+        self.hand(self.first, 'move', 270, 272)
+        held = self.room.snapshot(self.first)
+        self.room.input(self.first, {'action': 'watch'}, TIMEOUT - 1)
+        self.assertEqual(self.room.snapshot(self.first), held)
+        self.room.step(TIMEOUT)
+        self.assertIs(self.room.seat(self.first).held, pet)
 
     def test_invalid_inputs_neither_move_the_hand_nor_refresh_the_seat(self):
         original = self.room.snapshot(self.first)

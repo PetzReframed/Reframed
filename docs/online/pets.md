@@ -21,6 +21,11 @@ A matching BMP is a texture. Another indexed BMP is treated as the palette. For 
 uses the [Local Files reader](../../web/petz/browser-local-files-types.js) to check the breed program and
 resources. A file that passes the upload checks can still depend on resources the game cannot load.
 
+The [Online renderer](../../tools/petz/online/render.mjs) recognizes saved texture paths with spaces
+and optional tiling dimensions from 1 through 256. It keeps the bitmap and color mapping intact.
+The preview samples a 256 by 256 area, so a pattern on a pet saved with a smaller tiling area may
+sit differently on its coat. This adjustment affects only the sprite. The saved file stays unchanged.
+
 ## Privacy and retention
 
 Each account has one online pet. Uploading a replacement removes the previous pet and all its companion

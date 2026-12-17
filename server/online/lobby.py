@@ -97,11 +97,14 @@ class Lobby:
         self._upload = threading.Lock()
         self._done = threading.Event()
         self.family = None
-        if not self.auth.enabled:
+        self.backdrop = (self.assets / 'manifest.json').is_file()
+        database = Path(data) / 'lobby.sqlite'
+        self._worker = None
+        # Disabling login must not suspend the expiry of existing uploads.
+        if not self.auth.enabled and not database.is_file():
             return
-        data = Path(data)
-        data.mkdir(parents=True, exist_ok=True, mode=0o700)
-        self.db = sqlite3.connect(data / 'lobby.sqlite', check_same_thread=False)
+        database.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.db = sqlite3.connect(database, check_same_thread=False)
         with self.db:
             self.db.execute('PRAGMA foreign_keys = ON')
             self.db.execute('PRAGMA secure_delete = ON')
@@ -116,7 +119,7 @@ class Lobby:
         self._worker.start()
 
     def close(self):
-        if self.auth.enabled:
+        if self._worker is not None:
             self._done.set()
             self._worker.join()
             with self._storage:
@@ -154,7 +157,7 @@ class Lobby:
                 except sqlite3.Error:
                     logging.getLogger('petz').error('Petz Online could not purge expired data. Retrying.')
                 next_purge = now + 30
-            deadline = max(deadline + 1 / HZ, now)
+            deadline = max(deadline + 1 / HZ, now) if self.auth.enabled else next_purge
             self._done.wait(max(0, deadline - time.monotonic()))
 
     def _save(self, handler, player, cookie):
@@ -244,7 +247,7 @@ class Lobby:
             name = path[len('/online/'):] or 'index.html'
             if name in STATIC:
                 return _send(handler, 200, (WEB / name).read_bytes(), STATIC[name] + '; charset=utf-8')
-            if name == 'family.png' and self.auth.enabled:
+            if name == 'family.png' and self.backdrop:
                 with self._background:
                     if self.family is None:
                         self.family = _render(self.assets)
@@ -261,7 +264,7 @@ class Lobby:
                 with self._storage:
                     saved = pets.describe(self.db, player.key)
             return _send(handler, 200, dict(enabled=self.auth.enabled, display=player and player.name,
-                                             saved=saved, count=count))
+                                             saved=saved, count=count, backdrop=self.backdrop))
         if not self.auth.enabled:
             raise RoomError(503, 'Discord login is unavailable on this server.')
         if handler.command == 'GET' and action in ('login', 'callback'):

@@ -3,6 +3,9 @@ FROM node:26-bookworm-slim AS node-tools
 WORKDIR /build
 
 FROM node-tools AS web-build
+# Node links against libatomic, absent from the Python base. Dereference
+# Debian's versioned library here so the runtime gets the actual binary.
+RUN cp -L /usr/lib/*-linux-gnu/libatomic.so.1 /build/libatomic.so.1
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY wasm/ wasm/
@@ -32,6 +35,7 @@ WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
     && mkdir -p /data/reports /app/assets /var/log/petz && chown -R petz:petz /data /var/log/petz
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
+COPY --from=web-build /build/libatomic.so.1 /usr/lib/libatomic.so.1
 COPY server/ server/
 COPY web/ web/
 COPY --from=web-build /build/online/upload.js web/online/upload.js

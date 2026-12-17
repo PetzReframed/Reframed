@@ -94,6 +94,19 @@ class LobbyTests(TestCase):
         self.discord.request.assert_not_called()
         self.render.assert_not_called()
 
+    def test_expiry_keeps_running_if_the_host_disables_discord(self):
+        self.serve()
+        self.upload(self.login())
+        # Simulate a subsequent startup with old login timestamps.
+        with self.lobby.db:
+            self.lobby.db.execute('UPDATE players SET last_login = 0')
+        with patch('server.online.auth.load_environment_values', return_value={}):
+            disabled = Lobby(self.lobby.assets, self.data)
+        self.addCleanup(disabled.close)
+        self.assertFalse(disabled.auth.enabled)
+        for table in ('players', 'pets', 'pet_files', 'avatars'):
+            self.assertEqual(disabled.db.execute(f'SELECT count(*) FROM {table}').fetchone()[0], 0)
+
     def test_room_actions_require_a_session_and_the_exact_public_origin(self):
         self.serve()
         self.request('join', data={}, status=401)

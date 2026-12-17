@@ -6,6 +6,8 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
+import { TEST_PETS } from '../petz/test-pets.js';
+import { prepareUpload } from '../../web/online/upload.js';
 import { validateEncodedPhoto } from '../../web/shared/browser-photo-encoding.js';
 import { BUILT_PET_REQUIRED, builtPetBytes, nativeBuiltPetAvailable } from '../petz/native-built-pet-fixture.js';
 
@@ -16,9 +18,11 @@ const skip = (!nativeBuiltPetAvailable() && BUILT_PET_REQUIRED)
  || (!existsSync(resolve(bundle, 'manifest.json')) && 'Build the runtime assets or set PETZ_ASSETS_DIR');
 
 for (const role of ['maleCat', 'maleDog']) test(`online poses animate a newly adopted ${role}`, { skip }, async () => {
- const pet = Buffer.from(await builtPetBytes(role)).toString('base64');
+ const bytes = Buffer.from(await builtPetBytes(role));
+ const upload = await prepareUpload([new File([bytes], TEST_PETS[role].name + '.pet')]);
+ assert.deepEqual(upload, { pet: bytes.toString('base64'), files: [] });
  const result = spawnSync(process.execPath, ['--max-old-space-size=256', renderer, bundle], {
-  input: JSON.stringify({ pet, files: [] }), encoding: 'utf8', timeout: 60000, maxBuffer: 3 * 1024 * 1024,
+  input: JSON.stringify(upload), encoding: 'utf8', timeout: 60000, maxBuffer: 3 * 1024 * 1024,
  });
  assert.ifError(result.error);
  assert.equal(result.status, 0, result.stderr || result.stdout.slice(0, 120));

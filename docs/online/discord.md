@@ -10,7 +10,7 @@ the browser window that opened Discord so it can return the login cookie.
 2. Under OAuth2, register the lobby's public HTTPS origin followed by
    `/api/online/callback`. For a site at `https://lobby.example`, the full
    redirect is `https://lobby.example/api/online/callback`.
-3. Set the following environment variables on the server and restart the service.
+3. Save these settings in the server’s private `.env` file and recreate the container.
 
 | Setting | Value |
 | --- | --- |
@@ -22,6 +22,21 @@ Missing settings disable sign-in. Serve the lobby and its API on the configured
 origin. Forward callback query parameters and preserve each `Set-Cookie` header
 separately. Disable caching for login responses and exclude callback queries,
 cookies and authorization headers from access logs, including proxy logs.
+
+For Nginx, put a location like this alongside the existing game proxy in the
+HTTPS server block. Use the same upstream address as the game. The body limit
+allows for base64 encoding. Suppress access logs for this location to keep
+temporary OAuth codes and state values out of logs.
+
+```nginx
+location ^~ /api/online/ {
+    access_log off;
+    client_max_body_size 45m;
+    proxy_read_timeout 60s;
+    proxy_pass http://127.0.0.1:8000;
+    proxy_set_header Host $http_host;
+}
+```
 
 ## What the server uses
 
