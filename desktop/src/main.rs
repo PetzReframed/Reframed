@@ -1,5 +1,6 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 mod updates;
+mod asset_editor;
 mod update_settings;
 mod resources;
 mod rehoming;
@@ -48,7 +49,7 @@ fn server_headers(response: &mut Response, path: &str) {
     headers.insert("cross-origin-embedder-policy", HeaderValue::from_static("require-corp"));
     headers.insert("cross-origin-resource-policy", HeaderValue::from_static("same-origin"));
     headers.insert("x-content-type-options", HeaderValue::from_static("nosniff"));
-    let private = path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
+    let private = path.starts_with("/__desktop_editor/") || path.starts_with("/api/rehoming/") || path == "/__desktop/rehoming/origin"
         || path == "/api/crash-reports" || path == "/__desktop/reports/origin";
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(if private { "no-store" } else { "no-cache" }));
     let content_type = match path {
@@ -159,6 +160,10 @@ fn main() {
         let routes = resources::serve(routes, app.handle(), game, &origin, scratch.as_deref())?;
         let update_path = app.path().app_config_dir()?.join("update-settings.json");
         let routes = if smoke { routes } else { update_settings::serve(routes, update_path.clone(), &origin) };
+        let editor_enabled = game == "petz" && !smoke;
+        #[cfg(windows)]
+        let editor_enabled = editor_enabled && saver.is_none();
+        let routes = if editor_enabled { asset_editor::serve(routes, &origin) } else { routes };
         let routes = if game == "petz" && !smoke { rehoming::serve(routes, &origin) } else { routes };
         // Send report goes to the server chosen in Online Options, in both games.
         let routes = if !smoke { reports::serve(routes, &origin) } else { routes };
@@ -328,6 +333,9 @@ fn main() {
             });
         if game == "petz" {
             window = window.transparent(true);
+            if editor_enabled {
+                window = window.initialization_script("if (window === window.top) window.__REFRAMED_DESKTOP_ASSET_EDITOR__ = true;");
+            }
             #[cfg(windows)]
             { window = window.initialization_script("window.__REFRAMED_WIN32_WINDOW_REGION__=true;"); }
             #[cfg(any(target_os = "macos", target_os = "linux", windows))]
