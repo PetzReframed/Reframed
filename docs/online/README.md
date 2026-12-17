@@ -20,7 +20,8 @@ the account record, pet, companion files and rendered poses.
 1. Follow the [Docker setup](../setup/docker.md) for the image, writable data
    directory and external HTTPS proxy. Use one application container for this room.
 2. Set up [Discord sign-in](discord.md). Without the three settings, the lobby
-   page explains that sign-in is unavailable and no online database is opened.
+   page explains that sign-in is unavailable. The server continues to expire
+   earlier uploads if an online database already exists.
 3. Start the service with the [online network override](../../compose.online.yaml).
    It allows outbound HTTPS to Discord. The standard backend stays private and
    the published port stays on loopback.
