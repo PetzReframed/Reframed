@@ -1,0 +1,117 @@
+"""The Clothes Closet's tub from authored resources: its front's slosh frames where Sprite_BathTub_X1::Draw shows them,
+the room's image that keeps the tub without its front, and the front's layer above that image on the room page
+(tools/babyz/bathtub.py, babyz/clothing.md#the-bath-on-the-pages)."""
+
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+from tests.babyz.test_kitchen_scene import filmstrip, module
+from tests.babyz.test_nursery_props import bitmap
+from tests.babyz.test_room_scenes import COLORS, pixel_filmstrip
+from tests.babyz.test_room_toys import Tags
+from tests.petz.fixtures.resource_pe import resource_pe
+from tools.babyz.bathtub import bathtub_view
+from tools.babyz.kitchen_preview import draw_layers
+from tools.babyz.room_browser import write_room_page
+from tools.babyz.room_preview import toy_layer
+from tools.petz.assets.kinds.surface_maps import encode as surface_map
+
+# A pose view that holds the bath's frames, and one without them.
+BATH, NO_BATH = '<section id="pose"><g id="bath-499-0-0"></g></section>', '<section id="pose"></section>'
+# The tub's back, 20 by 12 pixels, and its front's slosh groups in the installed order, each frame in a color of its
+# own: SloshSmall of two frames, the second wider and taller, SloshBig of one, and SloshInMid of three, the second
+# narrower and shorter. Flag 2 starts a group and flag 4 ends it.
+TUB = {"BATHTUB_X1_BACK": (("Back", (0, 0, 20, 12), 30, 6),),
+       "BATHTUB_X1_FRONT": (("SloshSmall", (0, 3, 20, 12), 40, 2), ("", (0, 1, 22, 12), 41, 4),
+                            ("SloshBig", (2, 4, 18, 12), 42, 6), ("SloshInMid", (0, 2, 20, 12), 43, 2),
+                            ("", (1, 4, 19, 12), 44, 0), ("", (0, 2, 20, 12), 45, 4))}
+
+
+class BathTubTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        (self.root / "Resource/Area").mkdir(parents=True)
+        (self.root / "Resource/Toyz").mkdir()
+        module(self.root / "Resource/Toyz/BathTub.toy", TUB)
+
+    def test_the_front_holds_each_slosh_frame_where_draw_shows_it(self):
+        tub = toy_layer(self.root, COLORS, "BathTub", (500, 600), 1024, 768)
+        self.assertEqual(tub["rect"], (490, 594, 510, 606))
+        # Without the bath's frames the tub keeps its front, and the page has no bath.
+        self.assertEqual(bathtub_view(self.root, COLORS, [tub], NO_BATH, 1024, 768, "1033"), ("", "", ""))
+        self.assertEqual(len(tub["draws"]), 2)
+        attributes, layer, scripts = bathtub_view(self.root, COLORS, [tub], BATH, 1024, 768, "1033")
+        # The sit point lies 10 pixels below the tub's middle, and the groups of states 0, 1 and 2, SloshSmall,
+        # SloshInMid and SloshBig, have 2, 3 and 1 frames.
+        self.assertEqual(attributes, ' data-bathtub="500,610" data-bathtub-slosh="2,3,1"')
+        self.assertTrue(layer.startswith('<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 1024 768"><defs>'
+                                         '<g id="bathtub-front" style="image-rendering:pixelated"><image '))
+        self.assertTrue(layer.endswith('</g></defs><use href="#bathtub-front"/></svg>'))
+        self.assertIn('id="bathtub-audio">{}</script>', scripts)
+        # Draw puts the first frame of the state's group 15 pixels below the tub's top-left, at (490, 609), and each
+        # other frame as far left and up of it as the frame is wider and taller than the first: SloshSmall's second
+        # frame 2 pixels each way, and SloshInMid's second 2 pixels back each way, as it is narrower and shorter. Only
+        # the first SloshSmall frame shows.
+        tags = Tags(layer).tags
+        placed = []
+        for tag, attrs in tags:
+            if tag == "image":
+                dx, dy = map(int, re.fullmatch(r"translate\((\S+) (\S+)\)", attrs["transform"]).groups())
+                placed.append((attrs["id"], int(attrs["x"]) + dx, int(attrs["y"]) + dy, int(attrs["width"]),
+                               int(attrs["height"]), attrs.get("display")))
+        self.assertEqual(placed, [("bathtub-slosh-0-0", 490, 609, 20, 9, None),
+                                  ("bathtub-slosh-0-1", 488, 607, 22, 11, "none"),
+                                  ("bathtub-slosh-1-0", 490, 609, 20, 10, "none"),
+                                  ("bathtub-slosh-1-1", 492, 611, 18, 8, "none"),
+                                  ("bathtub-slosh-1-2", 490, 609, 20, 10, "none"),
+                                  ("bathtub-slosh-2-0", 490, 609, 16, 8, "none")])
+        # Each frame is a picture of its own.
+        self.assertEqual(len({attrs["href"] for tag, attrs in tags if tag == "image"}), 6)
+        # The tub's layer now draws the back alone, so the room's image holds no front.
+        indices = bytearray(1024 * 768)
+        draw_layers(indices, 1024, 768, [tub])
+        self.assertEqual([indices[y * 1024 + x] for x, y in ((490, 594), (509, 605), (490, 609), (509, 617))],
+                         [30, 30, 0, 0])
+
+    def test_the_clothes_closet_page_draws_the_front_above_the_room_that_keeps_the_tub_alone(self):
+        # The Clothes Closet's props, with the mirror's glass over the backdrop.
+        glass = (9, 253, 253, 9)
+        (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
+            ("BMP", "CLOTHESCLOSET"): bitmap(240, 48, [bytes(240)] * 48),
+            ("SRF", "CLOTHESCLOSET"): surface_map({"cellSize": 8, "materials": ["5d" * 15], "horizon": [30] * 30,
+                                                   "lowest": [0] * 30}),
+            **filmstrip("CHANGEROOM_DIAPER_GENIE", (("Closed", (40, 2, 44, 5), 14),)),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS", (("EntireArea", (16, 3, 18, 5), 15),)),
+            **filmstrip("CHANGEROOM_CLOTHESCLOS_BOTTOM", (("EntireArea", (50, 6, 54, 10), 16),)),
+            **filmstrip("CHANGEROOM_MEDCAB", (("CabClosed", (61, 1, 64, 4), 17), ("EntireArea", (60, 1, 66, 4), 5))),
+            **pixel_filmstrip("CHANGEROOM_MIRROR", "EntireArea", (230, 2, 234, 6),
+                              (glass, glass, glass, (9,) * 4))})[0])
+        drawn = []
+
+        def record(indices, width, height, layers):
+            drawn.extend((layer["name"], len(layer["draws"])) for layer in layers)
+            draw_layers(indices, width, height, layers)
+
+        output = self.root / "clothes-closet.html"
+        with (patch("tools.babyz.room_browser.entry_pose_view", return_value=BATH),
+              patch("tools.babyz.room_browser.larger_layout", return_value=True),
+              patch("tools.babyz.room_browser.draw_layers", side_effect=record)):
+            write_room_page(self.root, "Clothes Closet", output)
+        html = output.read_text(encoding="utf-8")
+        # The room's one image above the backdrop draws the tub's back alone, the front's layer lies above that image
+        # and below the baby, and the scene names the tub's sit point and the lengths of its slosh groups.
+        self.assertEqual(drawn[-1], ("BathTub", 1))
+        front = html.index('<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 240 48"><defs>'
+                           '<g id="bathtub-front"')
+        self.assertLess(html.index('<img style="inset:0;width:100%;height:100%"'), front)
+        self.assertLess(front, html.index('aria-label="Baby in the Clothes Closet"'))
+        self.assertIn(' data-bathtub="500,610" data-bathtub-slosh="2,3,1"', html)
+
+
+if __name__ == "__main__":
+    unittest.main()

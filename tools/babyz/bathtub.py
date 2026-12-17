@@ -1,6 +1,6 @@
 """The Clothes Closet's tub on the prepared pages: the sit point that a baby let go above it glides to, its front,
-which the page draws again over a baby in the tub, its sounds, and the bubbles of the bubble suit that a baby lifted
-out of it wears (babyz/clothing.md#the-bath-on-the-pages)."""
+which shows the slosh above the room's image and again over a baby in the tub, its sounds, and the bubbles of the
+bubble suit that a baby lifted out of it wears (babyz/clothing.md#the-bath-on-the-pages)."""
 import json
 from pathlib import Path
 
@@ -28,28 +28,43 @@ SOUNDS = {"hand": range(0, 2), "splash": range(2, 4), "water": range(4, 9)}
 
 def bathtub_view(game_dir: Path, colors: list[str], layers: list[dict], pose_view: str, width: int, height: int,
                  language: str) -> tuple[str, str, str]:
-    """The scene's attributes that name the tub's sit point and the lengths of its slosh groups, a layer that defines
-    the tub's front as #bathtub-front in the room's coordinates, and the tub's sound bank and the listener that plays
-    it, when the room's `layers` hold the tub and the pose view the bath's frames.
-    The room's picture keeps the tub with its front, the first SloshSmall frame 15 pixels below the tub's top-left
-    (tools/babyz/room_preview.py toy_layer). Defined in <defs>, the front is no sprite of the layer for the camera or
-    the draw order (web/babyz/camera.mjs, web/babyz/draw-order.mjs).
+    """The scene's attributes that name the tub's sit point and the lengths of its slosh groups, a layer that draws
+    the tub's front, and the tub's sound bank and the listener that plays it, when the room's `layers` hold the tub and
+    the pose view the bath's frames.
+    The front then leaves the tub's layer in `layers`, and the layer defines it as #bathtub-front: every frame of the
+    three slosh groups at its place in the room, as bathtub-slosh-<state>-<index>, all but the first SloshSmall frame
+    hidden. The page shows the frame of the slosh that plays (web/babyz/entry-playback.mjs drawTubFront).
     Where the installation holds the bubbles' filmstrip and recordings, the layer also holds the room's bubble layer,
     and the scripts the bubbles' sound bank, the listeners that play their pops in this room and the bubble module,
     which blows the bubble suit's bubbles (web/babyz/bubbles.mjs)."""
     tub = next((layer for layer in layers if layer["name"] == TUB), None)
     if tub is None or not holds_frames(pose_view, "bath-499-0-"):
         return "", "", ""
+    # Only the tub's back remains in the room's image, so a frame of the slosh can uncover the room behind the front
+    # (tools/babyz/room_preview.py toy_layer draws the back, then the front).
+    tub["draws"] = tub["draws"][:1]
     left, top, right, bottom = tub["rect"]
     fronts = toy_filmstrip(game_dir, TUB, BATHTUB_FRONT)
-    front = fronts[named_frame(fronts, BATHTUB_FRONT, "SloshSmall")]
-    image = frame_image(front, colors, f'transform="translate({left - front["left"]} '
-                                       f'{top + BATHTUB_FRONT_DROP - front["top"]})"')
-    slosh = ",".join(str(len(filmstrip_group(fronts, named_frame(fronts, BATHTUB_FRONT, name)))) for name in SLOSH)
+    groups = [filmstrip_group(fronts, named_frame(fronts, BATHTUB_FRONT, name)) for name in SLOSH]
+    images = []
+    for state, group in enumerate(groups):
+        # Draw puts the first frame of the state's group 15 pixels below the tub's top-left, and each frame of the
+        # group with its lower right corner where the first frame has it (BathTub RVA 0x305d-0x313e).
+        corner_x, corner_y = left + group[0]["width"], top + BATHTUB_FRONT_DROP + group[0]["height"]
+        for index, frame in enumerate(group):
+            attributes = (f'id="bathtub-slosh-{state}-{index}" '
+                          f'transform="translate({corner_x - frame["right"]} {corner_y - frame["bottom"]})"')
+            images.append(frame_image(frame, colors, attributes + ("" if state == index == 0 else ' display="none"')))
+    slosh = ",".join(str(len(group)) for group in groups)
     module = PeFile(game_dir / "Resource/Toyz" / f"{TUB}.toy")
     sounds = sound_bank(module, module, language, SOUND_LIST, SOUNDS)
+    # The frames are defined once and drawn through <use>: here, above the room's image, and by the playback again over
+    # the baby while the tub holds it. The group carries its rendering to both places. Defined in <defs>, it is not one
+    # of the layer's own groups, which the camera photographs as sprites and the draw order sorts (web/babyz/camera.mjs,
+    # web/babyz/draw-order.mjs).
     layer = (f'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 {width} {height}"><defs>'
-             f'<g id="bathtub-front" style="image-rendering:pixelated">{image}</g></defs></svg>')
+             f'<g id="bathtub-front" style="image-rendering:pixelated">{"".join(images)}</g></defs>'
+             f'<use href="#bathtub-front"/></svg>')
     scripts = f"""<script type="application/json" id="bathtub-audio">{json.dumps(sounds)}</script>
 <script>
 const bathSounds = JSON.parse(document.getElementById("bathtub-audio").textContent);

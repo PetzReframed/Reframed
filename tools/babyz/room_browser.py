@@ -229,6 +229,17 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
     layers = [layer for layer in layers
               if layer["name"] not in dict(carried) and not (genie_layer and layer["name"] == GENIE)
               and layer["name"] not in doors and layer["name"] != FIRE]
+    if pose_view is None:
+        pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
+                                    saved_appearance=saved_appearance, reach=bool(carried or models),
+                                    table=room == "Clothes Closet", live=True, worn=worn)
+    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
+    # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose sounds the bath plays. The tub's
+    # front, which shows the slosh, then leaves the room's image for a layer above it, which the page draws again over
+    # a baby in the tub (babyz/clothing.md#the-bath-on-the-pages).
+    table = table_attribute(room, pose_view)
+    bathtub, tub_front, tub_scripts = bathtub_view(game_dir, colors, layers, pose_view, width, height, language)
+    record_scripts += tub_scripts
     foreground = [None] * (width * height)
     draw_layers(foreground, width, height, layers)
     backdrop = image_source(png_image(width, height, indices, colors))
@@ -239,23 +250,12 @@ def write_room_page(game_dir: Path, room: str, output: Path | None, *, smaller_l
         f'<img class="backdrop" width="{width}" height="{height}" src="{backdrop}" alt="{room}">',
         *([butterfly_layer] if butterfly_layer else []),
         f'<img style="inset:0;width:100%;height:100%" src="{props}" alt="">', *([mirror_layer] if mirror_layer else []),
+        *([tub_front] if tub_front else []),
         *([genie_layer] if genie_layer else []),
         *([fire_layer] if fire_layer else []),
         *([closets] if closets else []),
         *([toy_layer] if toy_layer else []), *([record_layer] if record_layer else []),
         entry_center_overlay(module, width, height, 0, 1, room_pose=True, play_nursery=True, room_name=room)])
-    if pose_view is None:
-        pose_view = entry_pose_view(game_dir, colors, 0, load_type, 0, room_pose=True, interactive=True,
-                                    saved_appearance=saved_appearance, reach=bool(carried or models),
-                                    table=room == "Clothes Closet", live=True, worn=worn)
-    # The Clothes Closet's changing table takes the baby when the pose view holds its frames
-    # (babyz/clothing.md#the-changing-table-on-the-pages), and so does its tub, whose front the page draws over a baby
-    # in it and whose sounds the bath plays (babyz/clothing.md#the-bath-on-the-pages).
-    table = table_attribute(room, pose_view)
-    bathtub, tub_front, tub_scripts = bathtub_view(game_dir, colors, layers, pose_view, width, height, language)
-    if tub_front:
-        content += "\n" + tub_front
-    record_scripts += tub_scripts
     # The pose view's soundPlay commands, the baby's voice among them, play from the script bank
     # (tools/babyz/pose_preview.py), as on the Kitchen's page.
     held_sounds = held_audio(game_dir, module, language, load_type, sound_list=f"SOUNDS_AREA_{backdrop_name}",

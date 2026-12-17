@@ -6441,15 +6441,25 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     drawTubFront();
   }
   // The tub's front (babyz/clothing.md#the-bath-on-the-pages). Sprite_BathTub_X1::Draw draws the tub, then the baby it
-  // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub with its front, and the page draws
-  // the front, #bathtub-front, again over the baby while the tub holds it: from the release that puts the baby in
-  // (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
-  let tubFront = null;
+  // holds and then its front (BathTub RVA 0x2ef0). The room's picture holds the tub and a layer above it the front,
+  // #bathtub-front (tools/babyz/bathtub.py), which the page draws again over the baby while the tub holds it: from the
+  // release that puts the baby in (MoveAlpoInside, BathTub RVA 0x22c0) to the press that lifts it out.
+  let tubFront = null, sloshShown = "0-0";
   function drawTubFront() {
     // From the same release the tub is the baby's container, field 0x5444, which the Rag's and the Towel's update
     // read (web/babyz/intercom.mjs bathed).
     if (inTub()) roomPose.dataset.container = "bathtub";
     else delete roomPose.dataset.container;
+    // The front shows the frame of the slosh's count in the group of the slosh's state, and the group's first frame
+    // from the update whose count reaches the group's frames, which stops the slosh, and while none plays. The state
+    // stays from the last slosh (BathTub RVA 0x2fb0-0x305b).
+    const count = slosh.started === null ? 0 : baby.ticks - slosh.started;
+    const frame = `${slosh.state}-${count < sloshFrames[slosh.state] ? count : 0}`;
+    if (frame !== sloshShown && doc.getElementById("bathtub-slosh-" + frame)) {
+      doc.getElementById("bathtub-slosh-" + sloshShown).setAttribute("display", "none");
+      doc.getElementById("bathtub-slosh-" + frame).removeAttribute("display");
+      sloshShown = frame;
+    }
     const shown = inTub() && roomPose.getAttribute("display") !== "none" && doc.getElementById("bathtub-front");
     if (shown && !tubFront) {
       tubFront = doc.createElementNS(roomPose.namespaceURI, "use");

@@ -169,13 +169,13 @@ const SCRUB_GROUPS = {
 // `table` the room is the Clothes Closet, whose scene names the changing table and no crib, every frame draws ball 70
 // with a radius of 6 in front of ball 81, and the baby starts in a dirty diaper. With `cry` as well the pose view holds
 // the cry on the table, without the baby's voice. With `bath` the room is the Clothes Closet too, whose scene names the
-// tub's sit point, the pose view holds the bath and the tub's front, which the page draws over the baby (front()), and
-// the baby starts in a dirty diaper. With `scrub` as well the page plays metascript 501 for a baby scrubbed in the tub.
-// The page draws the baby's eyelids, as asks() tells. With `feels` the
-// baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every frame, so that
-// the baby turns, and answers each new turn with a move of the model origin by `shift`. `clothes` holds the clothes the
-// live drawing keeps, as createWardrobe gives them, and answers about them. `bubbles` is the room's bubble layer, into
-// which the bubble suit of a baby lifted out of the tub blows.
+// tub's sit point, the pose view holds the bath and the tub's front, which the page draws over the baby (front()) and
+// which shows a frame of its slosh groups (slosh()), and the baby starts in a dirty diaper. With `scrub` as well the
+// page plays metascript 501 for a baby scrubbed in the tub. The page draws the baby's eyelids, as asks() tells. With
+// `feels` the baby keeps its emotions, and a draw past the last word takes word 0. With `live` the page draws every
+// frame, so that the baby turns, and answers each new turn with a move of the model origin by `shift`. `clothes` holds
+// the clothes the live drawing keeps, as createWardrobe gives them, and answers about them. `bubbles` is the room's
+// bubble layer, into which the bubble suit of a baby lifted out of the tub blows.
 function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = false, cry = false, bath = false,
                   scrub = false, live = false, shift = null, feels = false, performance, clothes, bubbles} = {}) {
   const handlers = {}, listeners = {}, children = [], closet = table || bath;
@@ -234,6 +234,15 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
   if (bath) {
     nodes["bath-actions"] = {dataset: {actions: JSON.stringify(BATH_ACTIONS)}};
     nodes["bathtub-front"] = {};
+    // The front's frames of each slosh state, the first SloshSmall frame shown (tools/babyz/bathtub.py).
+    SLOSH.split(",").forEach((count, state) => {
+      for (let index = 0; index < Number(count); index++) {
+        const shown = new Map(state || index ? [["display", "none"]] : []);
+        nodes[`bathtub-slosh-${state}-${index}`] = {getAttribute: key => shown.get(key) ?? null,
+                                                    setAttribute: (key, value) => shown.set(key, String(value)),
+                                                    removeAttribute: key => shown.delete(key)};
+      }
+    });
     nodes["held-audio"] = {dataset: {diaperStatus: "1"}};
   }
   if (live) for (const node of Object.values(nodes)) if (node.dataset?.hitBalls) node.dataset.liveFrame = "0";
@@ -307,6 +316,10 @@ function nursery({words = [], energy = 60, brain3 = 50, entry = false, table = f
     touch: () => nodes["baby-touch"].textContent, diaper: () => nodes["held-audio"]?.dataset.diaperStatus,
     // What the page draws over the baby, each by what it shows and whether it is hidden.
     front: () => overlay.drawn.map(node => [node.getAttribute("href"), node.getAttribute("display")]),
+    // The frames of the tub's front that the page shows, each as its state and index.
+    slosh: () => Object.entries(nodes).filter(([id, node]) => id.startsWith("bathtub-slosh-") &&
+                                              node.getAttribute("display") !== "none")
+      .map(([id]) => id.replace("bathtub-slosh-", "")),
     later: seconds => { time += 1000 * seconds; },
     press: (x, y) => handlers.pointerdown(event("pointerdown", x, y)),
     // A garment let go with its draw point at (x, y): whether the baby takes it.
@@ -1379,6 +1392,37 @@ test("in the tub cue 7 plays moving water and drifts the baby, and cue 6 splashe
   assert.deepEqual(baby.kinds("bathtub-sound"), [{sound: "water", index: 3}, {sound: "splash", index: 1},
                                                  {sound: "hand", index: 0}, {sound: "splash", index: 0}]);
   assert.deepEqual(baby.words, []);
+});
+
+test("the tub's front shows the slosh's frame in each update and its group's first frame once the slosh ends", () => {
+  // The frames of the front that the page shows at the release and after each of `updates` updates, and those that a
+  // slosh of `state` shows in the updates of its group's `frames`.
+  const shown = (baby, updates) => [baby.slosh(), ...Array.from({length: updates}, () => {
+    baby.tick();
+    return baby.slosh();
+  })];
+  const group = (state, frames) => Array.from({length: frames}, (_, index) => [`${state}-${index}`]);
+  // As in the first bath test, with action 499's third script 40 frames long, so that no completed action draws in
+  // the updates looked at. The drop starts a slosh of state rand2(1, 2) = 1 for word 0, whose SloshInMid has 24
+  // frames. The script's eighth frame, in update 28, carries cue 6: word 0 passes the 50 percent chance, word 0 takes
+  // splash slot 0, and as the drop's slosh has ended word 0 starts one of state rand2(0, 1) = 0, whose SloshSmall has
+  // 22 frames.
+  const baby = putInTub(nursery({words: [0, 200, 20, 0, 0, 8, 0, 0, 0, 0], bath: true}));
+  lengthen(baby, "bath-499-2-", 40);
+  const first = baby.nodes["bath-499-2-0"];
+  baby.nodes["bath-499-2-7"] = {...first, dataset: {...first.dataset, cueMask: String(1 << 6)}};
+  // The release shows the slosh's first frame and each update the next one. The update whose count reaches the
+  // group's frames shows the first frame again and ends the slosh, and the front then rests on the first frame of the
+  // last state's group (Sprite_BathTub_X1::Draw, BathTub RVA 0x2fb0-0x305b).
+  assert.deepEqual(shown(baby, 55), [...group(1, 24), ...Array(4).fill(["1-0"]), ...group(0, 22),
+                                     ...Array(6).fill(["0-0"])]);
+  assert.deepEqual(baby.kinds("bathtub-sound"), [{sound: "splash", index: 0}]);
+  assert.deepEqual(baby.words, []);
+  // A drop whose slosh takes state rand2(1, 2) = 2 for word 4 plays SloshBig's 21 frames.
+  const big = putInTub(nursery({words: [4, 200, 20, 0, 0, 8, 0], bath: true}));
+  lengthen(big, "bath-499-2-", 40);
+  assert.deepEqual(shown(big, 25), [...group(2, 21), ...Array(5).fill(["2-0"])]);
+  assert.deepEqual(big.words, []);
 });
 
 test("a Rag held over the baby in the tub scrubs it with metascript 501 until the hand takes it away", () => {
