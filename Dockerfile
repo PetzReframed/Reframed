@@ -39,8 +39,9 @@ COPY --from=web-build /build/libatomic.so.1 /usr/lib/libatomic.so.1
 COPY server/ server/
 COPY web/ web/
 COPY --from=web-build /build/online/upload.js web/online/upload.js
-COPY tools/petz/online/ tools/petz/online/
-COPY tools/petz/pet_picture/ tools/petz/pet_picture/
+COPY tools/petz/online/render.mjs tools/petz/online/room.mjs tools/petz/online/
+COPY tools/petz/pet_picture/attachments.mjs tools/petz/pet_picture/bundle.mjs tools/petz/pet_picture/canvas.mjs \
+    tools/petz/pet_picture/gif.mjs tools/petz/pet_picture/render.mjs tools/petz/pet_picture/set.mjs tools/petz/pet_picture/
 COPY deploy/server.py deploy/healthcheck.py deploy/compression.py deploy/web_releases.py deploy/
 COPY LICENSE ./
 COPY --from=web-build /build/web/petz/*.wasm web/petz/

@@ -243,10 +243,27 @@ jobs:
             --label "org.petzreframed.assets.sha256=$READY_ASSET_SHA" \
             -t "$READY_IMAGE" .
           test "$(docker image inspect --format '{{.Config.User}}' "$READY_IMAGE")" = '10001:10001'
-          # What /app holds: the validated runtime export (load_runtime_assets refuses an unlisted or altered file), the
-          # server, the browser code, its release and their compressed forms, nothing else; no original installation or
-          # source tree, no .env, nothing of local/, build/ or Git; and no player file in the data folder.
-          docker run --rm --network none --entrypoint python "$READY_IMAGE" -c "from pathlib import Path; from server.petz.runtime_assets import load_runtime_assets; load_runtime_assets(Path('/app/assets')); assert not any(Path(p).exists() for p in ['/app/assets/source', '/app/.env', '/app/local', '/app/.git']); top = sorted(p.name for p in Path('/app').iterdir()); assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets', 'deploy', 'server', 'web', 'web-compression', 'web-release'], top; assert not list(Path('/app').rglob('.env')); assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]"
+          # Only the Online renderer and its shared drawing dependencies belong in /app/tools.
+          docker run --rm -i --network none --entrypoint python "$READY_IMAGE" - <<'PY'
+          from pathlib import Path
+          from server.petz.runtime_assets import load_runtime_assets
+          from server.online.lobby import _render
+          root = Path('/app')
+          load_runtime_assets(root / 'assets')
+          assert not any((root / name).exists() for name in ['assets/source', '.env', 'local', '.git'])
+          top = sorted(p.name for p in root.iterdir())
+          assert top == ['LICENSE', 'asset-compression', 'asset-compression-brotli-verified', 'assets',
+                         'deploy', 'server', 'tools', 'web', 'web-compression', 'web-release'], top
+          expected = {'petz/online/render.mjs', 'petz/online/room.mjs'}
+          expected.update(f'petz/pet_picture/{name}.mjs'
+                          for name in ('attachments', 'bundle', 'canvas', 'gif', 'render', 'set'))
+          tools = root / 'tools'
+          actual = {str(p.relative_to(tools)) for p in tools.rglob('*') if p.is_symlink() or not p.is_dir()}
+          assert expected == actual, expected ^ actual
+          assert not list(root.rglob('.env'))
+          assert not [p for p in Path('/data').rglob('*') if not p.is_dir()]
+          _render(root / 'assets/native-application')
+          PY
       - name: Start the image and verify Oddballz and HTTP readiness
         id: ready
         run: |
