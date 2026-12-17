@@ -213,15 +213,13 @@ class LayerFrameTests(unittest.TestCase):
             with self.subTest(pairs=pairs), self.assertRaises(AssetError):
                 layer_frames(self.module, pairs)
 
-    def test_the_page_carries_the_scripts_their_moves_and_the_balls_that_follow(self):
+    def test_the_page_carries_the_scripts_and_their_moves(self):
         groups = {"chew": [(1, (1, 2, 3)), (2, (1,))], "bite": [(0, ())]}
         face = {"mouth": {"rest": 11, "types": {11: (264, 264, 264)}},
                 "brows": {"rest": 2, "types": {2: (244, 245, 246)}}, "scripts": {264: (1, (3, 3))}}
-        parents = {"16": 10, "mouth": 1}
-        form = layer_form(self.module, groups, face, parents)
-        self.assertEqual(set(form), {"layers", "layerParents", "layerScripts", "face"})
+        form = layer_form(self.module, groups, face)
+        self.assertEqual(set(form), {"layers", "layerScripts", "face"})
         self.assertEqual(form["layerScripts"], {"chew": ["1:1,2,3", "2:1"], "bite": ["0:"]})
-        self.assertEqual(form["layerParents"], parents)
         self.assertEqual(form["face"], {"mouth": face["mouth"], "brows": face["brows"], "scripts": {264: "1:3,3"}})
         self.assertEqual({pair: moves(text) for pair, text in form["layers"].items()}, {
             "1:2": [(12, 4, 0, 0)], "1:3": [(1, -3, 2, 1), (10, 4, 4, 0)], "2:1": [(12, -4, 0, 0)]})
@@ -230,14 +228,13 @@ class LayerFrameTests(unittest.TestCase):
         self.assertEqual(read["face"]["mouth"], {"rest": 11, "types": {"11": [264, 264, 264]}})
         self.assertEqual(read["face"]["scripts"], {"264": "1:3,3"})
         # The layered groups without a face, the face without a group, and neither.
-        self.assertEqual(set(layer_form(self.module, groups, None, parents)),
-                         {"layers", "layerParents", "layerScripts"})
-        only_face = layer_form(self.module, {}, face, parents)
+        self.assertEqual(set(layer_form(self.module, groups, None)), {"layers", "layerScripts"})
+        only_face = layer_form(self.module, {}, face)
         self.assertEqual(only_face["layerScripts"], {})
         self.assertEqual(set(only_face["layers"]), {"1:3"})
-        self.assertEqual(layer_form(self.module, {}, None, parents), {})
+        self.assertEqual(layer_form(self.module, {}, None), {})
         with self.assertRaises(AssetError):
-            layer_form(self.module, {"chew": [(1, (4,))]}, None, parents)
+            layer_form(self.module, {"chew": [(1, (4,))]}, None)
 
 
 if __name__ == "__main__":

@@ -60,7 +60,7 @@ export function drawEye(half, {x, y, radius, color, ring, ringColor}, lids) {
   return {width: size, height: size, data};
 }
 
-export function projectActorPoint(model, position, actor) {
+function projectActorPoint(model, position, actor) {
   return transformNativeActorPoint(position, model.scales.points, model.pointTransform, actor).map(short);
 }
 let lookups = null;

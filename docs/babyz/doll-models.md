@@ -187,7 +187,7 @@ The browser does not pose the doll. `ModifyRawBallzData`'s moves and projections
 The live drawing does not draw:
 
 - The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). The faces of `[Polygons]`, which no doll declares either, are drawn for the baby ([faces](live-drawing.md#faces)).
-- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw the frames of one action ([the baby drawn live](live-drawing.md#on-the-pages)).
+- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw every frame they show ([the baby drawn live](live-drawing.md#on-the-pages)).
 - Depth shading, which no stock model enables ([depth shading](nursery.md#depth-shading)).
 
 ### On the Nursery page

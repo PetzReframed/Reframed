@@ -2,8 +2,8 @@
 
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_eyelids`. Each case decodes the
 instructions at addresses named under "The eyelids" in `docs/babyz/live-drawing.md`, so a different build fails instead
-of passing silently. The last case draws the frames that the playable Nursery draws live, in Node. The installation is
-read, never written.
+of passing silently. The last case draws every frame the house page shows, in Node. The installation is read, never
+written.
 """
 import json
 import os
@@ -13,10 +13,8 @@ import subprocess
 import unittest
 
 from server.petz.assets import PeFile, lnz_sections
-from server.petz.textures import indexed_bitmap
 from tests.babyz.test_doll_drawing import NODE, ROOT
-from tools.babyz.baby_model import live_frames, packed_form
-from tools.babyz.nursery_inventory import NURSERY_MODULE
+from tools.babyz.baby_model import house_form
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
@@ -179,8 +177,7 @@ class InstalledEyelidTests(unittest.TestCase):
 
     @unittest.skipUnless(NODE, "Node.js draws the baby's live frames with web/babyz/live-models.mjs")
     def test_closed_lids_cover_both_eyes_of_every_live_frame(self):
-        colors = indexed_bitmap(PeFile(Path(GAME_DIR) / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        form = packed_form(live_frames(self.module, self.exe.data, colors, crawl=True))
+        form = house_form(Path(GAME_DIR))
         modules = [(ROOT / "web/babyz" / name).as_uri() for name in ("live-models.mjs", "eyes.mjs")]
         done = subprocess.run([NODE, "--input-type=module", "-e", COVER, *modules], input=json.dumps(form), cwd=ROOT,
                               capture_output=True, text=True, check=True, timeout=900)

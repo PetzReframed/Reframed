@@ -333,19 +333,22 @@ const drawnBall = fill => ({diameter: 10, shown: true, fill, outline: -1, outlin
 // signed bytes for its move, in base64.
 const packLayer = moves => btoa(String.fromCharCode(...moves.flat().map(value => value & 255)));
 
-// A live form of the kind tools/babyz/baby_model.py live_frames and layer_form prepare: three base balls and an added
-// ball, both scales 256 so that points keep their coordinates. Ball 1's frame angles turn a quarter about the upright
-// axis, which takes a move (x, y, z) to (z, y, -x). The added ball 3 is attached to ball 1, and so is the mouth's
-// point. The layers are the two of the rest face above and one that takes ball 0 far to the left.
+// A live form of the kind tools/babyz/baby_model.py live_frames and layer_form prepare: three base balls and two added
+// balls, both scales 256 so that points keep their coordinates. Ball 1's frame angles turn a quarter about the upright
+// axis, which takes a move (x, y, z) to (z, y, -x). Both added balls are attached to ball 1: ball 3, which comes to lie
+// 6 to its right, and the hidden ball 4, 8 below it, whose point the page reads as the mouth's. The layers are the two
+// of the rest face above and one that takes ball 0 far to the left.
+const MOUTH = {"data-suckle-ball": 4};
 function liveForm(fields = {}) {
   return {name: "Authored baby", palette: PALETTE, roll: 0, scales: {points: 256, balls: 256}, drawSmallBalls: false,
-          drawLinesBeforeBalls: false, balls: [40, 90, 140, 190].map(fill => drawnBall(fill)), lines: [],
-          paintBalls: [], textures: [], polygons: [], eyes: [], baseBallCount: 3, addedGroups: [0], origin: [0, 0],
-          frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [40, 0, 0, 0, 64, 0], [-20, 40, 30, 0, 0, 0],
-                                [46, 0, 0, 0, 64, 0]], mouth: [40, 8, 0]}},
+          drawLinesBeforeBalls: false,
+          balls: [...[40, 90, 140, 190].map(fill => drawnBall(fill)), {...drawnBall(0), shown: false}], lines: [],
+          paintBalls: [], textures: [], polygons: [], eyes: [], baseBallCount: 3, addedGroups: [0, 0],
+          attached: {3: [1, 0, 0, 6], 4: [1, 0, 8, 0]}, tears: [], origin: [0, 0],
+          frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [40, 0, 0, 0, 64, 0], [-20, 40, 30, 0, 0, 0]]}},
           layers: {"900:901": packLayer([[0, 3, -2, 0], [1, 0, 0, 5]]),
                    "800:801": packLayer([[1, 2, 0, 0], [2, 0, 1, 0]]), "700:701": packLayer([[0, -40, 0, 0]])},
-          layerParents: {3: 1, mouth: 1}, ...fields};
+          ...fields};
 }
 
 test("a packed layer frame unpacks to its moves", () => {
@@ -361,7 +364,7 @@ test("a layer moves each ball by its move turned by the ball's own frame angles"
   const baby = liveForm();
   // Where each drawn ball lies on the screen, and the mouth's point.
   const places = (layers, yaw = 0, form = baby) => {
-    const data = liveFrameAttributes(form, 10, {}, yaw, layers);
+    const data = liveFrameAttributes(form, 10, MOUTH, yaw, layers);
     return [Object.fromEntries(JSON.parse(data["data-hit-balls"]).map(([index, x, y]) => [index, [x, y]])),
             data["data-suckle-ball"]];
   };
@@ -377,7 +380,7 @@ test("a layer moves each ball by its move turned by the ball's own frame angles"
   // A pair the form does not hold adds nothing, and a form without layers draws its frames as they are.
   assert.deepEqual(places("1:2 900:901"), places("900:901"));
   assert.deepEqual(places(REST, 0, liveForm({layers: undefined})), places(""));
-  // The frame's own records and the mouth's point stay as they are, and a pair's moves are unpacked once and kept.
+  // The frame's own records stay as they are, and a pair's moves are unpacked once and kept.
   assert.deepEqual(baby.frames[10], liveForm().frames[10]);
   assert.deepEqual(baby.layers["900:901"], [[0, 3, -2, 0], [1, 0, 0, 5]]);
   // The drawing places the balls the same way.
@@ -404,7 +407,8 @@ test("a new turn works the frame before out with the layers it was shown with", 
 test("the page hands the playback the layers' scripts and draws a live frame with the layers its place names", () => {
   // The pose view leaves a second group of frame 10 to the page. The form names the scripts of two layered actions,
   // one of which the page holds no group for, and the mouth's and the brows' layers.
-  const baby = liveForm({origin: [3, -2], groups: [["planner-0", 10, {}]], ballPoints: {"data-landing-ball": 2},
+  const baby = liveForm({origin: [3, -2], groups: [["planner-0", 10, {}]],
+                         ballPoints: {"data-landing-ball": 2, ...MOUTH},
                          layerScripts: {chew: ["700:700,701", "900:901"], swallow: ["800:801"]}, face: FACE});
   const made = (dataset = {}) => ({attributes: {}, dataset, innerHTML: "", setAttribute(key, value) {
     this.attributes[key] = value;
@@ -456,7 +460,7 @@ test("the page hands the playback the layers' scripts and draws a live frame wit
     assert.equal(group.attributes[key], value, key);
   }
   assert.equal(group.attributes["data-suckle-ball"], "42,10");
-  assert.equal(elements["planner-0"].attributes["data-suckle-ball"], "37,10");
+  assert.equal(elements["planner-0"].attributes["data-suckle-ball"], undefined);
   // The same layers again leave the drawing as it is.
   group.innerHTML = "kept";
   name(REST);
@@ -485,11 +489,10 @@ test("the page hands the playback the layers' scripts and draws a live frame wit
 });
 
 test("a page whose form holds no layers gets none and draws its frames as they are", () => {
-  const baby = liveForm({origin: [3, -2], layers: undefined, layerParents: undefined});
-  const untouched = what => ({setAttribute() { assert.fail(`${what} gets no data`); }});
-  const elements = {"entry-reference-0": {...untouched("the frame's group"), dataset: {liveFrame: "10"}, innerHTML: "",
+  const baby = liveForm({origin: [3, -2], layers: undefined});
+  const elements = {"entry-reference-0": {setAttribute() {}, dataset: {liveFrame: "10"}, innerHTML: "",
                                           parentNode: {append() { assert.fail("no group is made"); }}},
-                    "layered-chew": untouched("the layered group"),
+                    "layered-chew": {setAttribute() { assert.fail("the layered group gets no data"); }},
                     "baby-live": {textContent: JSON.stringify(baby)}};
   const place = {attributes: {href: "#entry-reference-0"}, getAttribute(name) { return this.attributes[name] ?? null; }};
   const doc = {getElementById: id => elements[id] ?? null, querySelectorAll: () => [place], addEventListener() {}};

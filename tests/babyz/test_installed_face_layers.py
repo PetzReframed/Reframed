@@ -823,11 +823,12 @@ class InstalledFaceLayerTests(unittest.TestCase):
                              set(form["layers"]))
         self.assertFalse({"626:626", "626:636", "4636:4636", "4636:4647"} & set(form["layers"]))
         self.assertEqual(moves(form["layers"]["4906:4664"])[113], (-1, -3, 1))
-        # The added balls with a record follow their base balls, and the mouth's point follows ball 113.
-        count = len(lnz_sections(self.module.get("LNZ", "CU"))["ballz info"])
-        self.assertEqual(form["layerParents"], {"120": 119, "121": 119, "130": 83, "131": 83, "mouth": 113})
-        self.assertEqual({str(index) for index in form["recorded"] if index >= count},
-                         set(form["layerParents"]) - {"mouth"})
+        # The layers move the base balls, and an added ball follows its base ball: balls 120 and 121, which place a toy
+        # at the hands, follow ball 119, the mouth's point, ball 123, follows ball 113, the tufts 130 and 131 ball 83
+        # and the tears the two eyes.
+        self.assertEqual({ball: parent for ball, (parent, *_) in form["attached"].items()},
+                         {"120": 119, "121": 119, "123": 113, "130": 83, "131": 83, "132": 35, "133": 35, "134": 35,
+                          "135": 36, "136": 36, "137": 36})
 
 
 if __name__ == "__main__":

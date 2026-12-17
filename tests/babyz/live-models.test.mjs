@@ -1,8 +1,8 @@
 // The live drawing on the pages (web/babyz/live-models.mjs, babyz/live-drawing.md#on-the-pages): the SVG a drawing
-// becomes, the baby's depth order carried from frame to frame, a fresh baby's order state, a group's data worked out
-// from its frame's ball points, the turn, the binding that makes the live frames' groups and follows the places
-// showing the baby, and the part of a high chair frame drawn after the tray's ball, on authored forms of the kind
-// tools/babyz/baby_model.py live_frames prepares.
+// becomes, the baby's depth order carried from frame to frame, a fresh baby's order state, the added balls and the
+// tears, a group's data worked out from its frame's ball points, the turn, the binding that makes the live frames'
+// groups and follows the places showing the baby, and the part of a high chair frame drawn after the tray's ball, on
+// authored forms of the kind tools/babyz/baby_model.py live_frames prepares.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {afterTilt, drawBallModel, drawEye} from "../../web/babyz/ball-model-drawing.mjs";
@@ -22,7 +22,7 @@ function ball(fields = {}) {
 function form(fields = {}) {
   return {name: "Authored baby", palette: PALETTE, roll: 0, scales: {points: 256, balls: 256}, drawSmallBalls: false,
           drawLinesBeforeBalls: false, balls: [ball(), ball({fill: 90})], lines: [], paintBalls: [], textures: [],
-          polygons: [], eyes: [], baseBallCount: 2, addedGroups: [], origin: [0, 0],
+          polygons: [], eyes: [], baseBallCount: 2, addedGroups: [], attached: {}, tears: [], origin: [0, 0],
           frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]]},
                    11: {frame: [[0, 0, 5, 0, 0, 0], [4, 0, 5, 0, 0, 0]]}}, ...fields};
 }
@@ -97,10 +97,56 @@ test("the baby's balls of one depth keep the order the frame before left them in
   assert.equal(drawBallModel({...baby, frame: baby.frames[11].frame}).depthOrder, null);
 });
 
-test("a fresh baby sorts its base balls and the added balls up to the last of group 0", () => {
-  const state = babyDepthOrder(form({balls: Array.from({length: 6}, () => ball()), addedGroups: [0, 1, 0, 3]}));
+test("a fresh baby sorts its base balls and the added balls up to the last of group 0 or of the head's tears", () => {
+  const baby = form({balls: Array.from({length: 7}, () => ball()), addedGroups: [0, 1, 0, 3, 5]});
+  const state = babyDepthOrder(baby);
   assert.equal(state.activeCount, 5);
-  assert.deepEqual(state.groupActivity, [100, 0, -1, 0, ...Array(12).fill(-1)]);
+  assert.deepEqual(state.groupActivity, [100, 0, -1, 0, -1, 0, ...Array(10).fill(-1)]);
+  // Ball 5 of group 3 is a tear, which takes part in the order before it is up.
+  const tearful = babyDepthOrder({...baby, tears: [5]});
+  assert.equal(tearful.activeCount, 6);
+  assert.deepEqual(tearful.groupActivity, state.groupActivity);
+});
+
+test("an added ball lies at its offset from its base ball, turned by that ball's frame angles", () => {
+  // A quarter turn about the upright axis takes the offset (6, 0, 0) to (0, 0, -6).
+  const baby = form({balls: [ball(), ball({fill: 90}), ball({fill: 120, diameter: 4}), ball({shown: false})],
+                     addedGroups: [0, 0], attached: {2: [1, 6, 0, 0], 3: [0, 0, -9, 0]}});
+  assert.deepEqual(drawBabyFrame(baby, 10).balls, [[1, 4, 0, 5], [2, 10, 0, 2], [0, 0, 0, 5]]);
+  baby.frames[10].frame[1][4] = 64;
+  assert.deepEqual(drawBabyFrame(baby, 10).balls, [[1, 4, 0, 5], [2, 4, 0, 2], [0, 0, 0, 5]]);
+  // Another base ball carries it elsewhere.
+  assert.deepEqual(drawBabyFrame({...baby, attached: {2: [0, 6, 0, 0]}}, 10).balls,
+                   [[1, 4, 0, 5], [0, 0, 0, 5], [2, 6, 0, 2]]);
+  // Ball 3 is hidden: no pixel and no square of it, but its point is known.
+  const data = liveFrameAttributes(baby, 10, {"data-suckle-ball": 3});
+  assert.equal(data["data-suckle-ball"], "0,-9");
+  assert.equal(JSON.parse(data["data-hit-balls"]).some(([index]) => index === 3), false);
+});
+
+test("the tears' balls are drawn and hit where the place names them, and nowhere else", () => {
+  // Ball 2 is a tear on ball 0, in front of it, and ball 3 an added ball of another group that no page shows.
+  const baby = form({balls: [ball(), ball({fill: 90}), ball({fill: 120, diameter: 4, shown: false}),
+                             ball({shown: false})],
+                     addedGroups: [4, 2], attached: {2: [0, 0, 8, -6]}, tears: [2], ballPoints: {}});
+  const dry = form();
+  const same = (first, second) => ["balls", "bounds", "data"].forEach(part =>
+    assert.deepEqual(first[part], second[part], part));
+  same(drawBabyFrame(baby, 10), drawBabyFrame(dry, 10));
+  const wet = drawBabyFrame(baby, 10, null, 0, null, "tears");
+  assert.deepEqual(wet.balls, [[1, 4, 0, 5], [0, 0, 0, 5], [2, 0, 8, 2]]);
+  const hit = layers => JSON.parse(liveFrameAttributes(baby, 10, {}, 0, layers)["data-hit-balls"]);
+  assert.deepEqual(hit(""), [[1, 4, 0, 5], [0, 0, 0, 5]]);
+  assert.deepEqual(hit("tears"), [[1, 4, 0, 5], [0, 0, 0, 5], [2, 0, 8, 2]]);
+  // They turn with the baby, and a layer's name beside theirs changes nothing.
+  assert.deepEqual(drawBabyFrame(baby, 10, null, 64, null, "5:6 tears").balls.find(([index]) => index === 2),
+                   [2, -6, 8, 2]);
+  // The form keeps its balls, so the next frame without the tears is the dry one again.
+  same(drawBabyFrame(baby, 10), drawBabyFrame(dry, 10));
+  // A frame with its own diameters keeps the tears' size, which no frame changes.
+  baby.frames[12] = {frame: baby.frames[10].frame, diameters: [10, 30, 4, 10]};
+  assert.deepEqual(drawBabyFrame(baby, 12, null, 0, null, "tears").balls.map(([index, , , half]) => [index, half]),
+                   [[1, 15], [0, 5], [2, 2]]);
 });
 
 test("a frame's own diameters replace the form's", () => {
@@ -112,11 +158,11 @@ test("a frame's own diameters replace the form's", () => {
 
 test("a packed frame unpacks to its balls' records and draws as the records do", () => {
   // tools/babyz/baby_model.py pack_frame: three little-endian words of position and three signed bytes of angles for
-  // each recorded ball, in base64. A ball that is not recorded has no record.
-  assert.deepEqual(unpackFrame("AID/fwIBgH//AQD+/wMAAEDA", [0, 2], 3),
-                   [[-32768, 32767, 258, -128, 127, -1], null, [1, -2, 3, 0, 64, -64]]);
-  assert.throws(() => unpackFrame("AAAA", [0, 2], 3), /does not hold/);
-  const baby = form(), packed = form({recorded: [0, 1]});
+  // each base ball, in base64.
+  assert.deepEqual(unpackFrame("AID/fwIBgH//AQD+/wMAAEDA", 2),
+                   [[-32768, 32767, 258, -128, 127, -1], [1, -2, 3, 0, 64, -64]]);
+  assert.throws(() => unpackFrame("AAAA", 2), /does not hold/);
+  const baby = form(), packed = form();
   packed.frames[10] = {frame: "AAAAAAAAAAAABAAAAAoAAAAA"};
   for (const yaw of [0, 64]) {
     const [drawn, expected] = [drawBabyFrame(packed, 10, null, yaw), drawBabyFrame(baby, 10, null, yaw)];
@@ -146,15 +192,16 @@ test("the page works out a group's data from its frame's ball points as the pose
 });
 
 test("the high chair's mouth point follows the turn without becoming a drawn or hittable ball", () => {
-  const baby = form({origin: [3, -2]});
-  const before = drawBabyFrame(baby, 10, null, 64);
-  baby.frames[10].mouth = [4, 0, 10];
+  const before = drawBabyFrame(form({origin: [3, -2]}), 10, null, 64);
+  // The mouth's ball is an added ball that no frame draws, here at the place of its base ball.
+  const baby = form({origin: [3, -2], balls: [...form().balls, ball({shown: false})], addedGroups: [0],
+                     attached: {2: [1, 0, 0, 0]}});
   for (const yaw of [0, 30, 64]) {
-    const data = liveFrameAttributes(baby, 10, {"data-landing-ball": 1}, yaw);
+    const data = liveFrameAttributes(baby, 10, {"data-landing-ball": 1, "data-suckle-ball": 2}, yaw);
     assert.equal(data["data-suckle-ball"], data["data-landing-ball"]);
     assert.equal(JSON.parse(data["data-hit-balls"]).length, 2);
   }
-  assert.equal(liveFrameAttributes(baby, 10, {}, 64)["data-suckle-ball"], "7,2");
+  assert.equal(liveFrameAttributes(baby, 10, {"data-suckle-ball": 2}, 64)["data-suckle-ball"], "7,2");
   assert.deepEqual(drawBabyFrame(baby, 10, null, 64).data, before.data);
 });
 
@@ -197,12 +244,18 @@ test("the after-tilt turns a frame's balls in y and z after its turn and moves t
   assert.deepEqual(turnShift(baby, 10, 0, 0), [0, 0]);
 });
 
-test("the page draws its dolls and each live frame a place shows, carrying the order until a prepared frame", () => {
+test("the page draws its dolls and each live frame a place shows, carrying the baby's order", () => {
   // The pose view leaves the group of frame 11 that the planner shows to the page, with its pickup.
   const baby = form({origin: [3, -2], groups: [["planner-1", 11, {"data-pickup-sequence": "held-reference-"}]],
                      ballPoints: {"data-landing-ball": 1}});
   const defs = {append(child) { elements[child.attributes.id] = child; }};
-  const element = (dataset = {}) => ({dataset, innerHTML: "", parentNode: defs});
+  const made = (dataset = {}) => ({attributes: {}, dataset, innerHTML: "", setAttribute(key, value) {
+    this.attributes[key] = value;
+    if (key.startsWith("data-")) {
+      this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
+    }
+  }});
+  const element = (dataset = {}) => ({...made(dataset), parentNode: defs});
   const frames = {"entry-reference-0": element({liveFrame: "10"}), "entry-reference-1": element({liveFrame: "11"}),
                   "held-reference-0": element()};
   const doll = element({liveModel: "Authored doll"});
@@ -216,12 +269,7 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
                querySelectorAll: selector => selector === "[data-live-model]" ? [doll] : [place],
                createElementNS(namespace, name) {
                  assert.deepEqual([namespace, name], ["http://www.w3.org/2000/svg", "g"]);
-                 return {attributes: {}, dataset: {}, innerHTML: "", setAttribute(key, value) {
-                   this.attributes[key] = value;
-                   if (key.startsWith("data-")) {
-                     this.dataset[key.slice(5).replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())] = value;
-                   }
-                 }};
+                 return made();
                }};
   const observers = [];
   globalThis.MutationObserver = class {
@@ -238,11 +286,14 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   const markup = (id, picture, lookAtUser = false) => pictureMarkup(picture, {dx: -3, dy: 2, clipId: `live-eye-${id}`,
                                                                               lookAtUser});
   assert.equal(doll.innerHTML, pictureMarkup(drawBallModel({...form(), frame: baby.frames[10].frame})));
-  // The planner's group carries its pickup, the data of frame 11's ball points and the frame's number.
-  assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", ...liveFrameAttributes(baby, 11,
-    {"data-landing-ball": 1}), "data-pickup-sequence": "held-reference-", "data-live-frame": "11"});
+  // The planner's group carries its pickup and the frame's number. The data of frame 11's ball points waits until the
+  // frame is shown, as the frame the place starts with has its own.
+  assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", "data-pickup-sequence": "held-reference-",
+                                                      "data-live-frame": "11"});
   const first = drawBabyFrame(baby, "10");
   assert.equal(frames["entry-reference-0"].innerHTML, markup("entry-reference-0", first));
+  assert.deepEqual(frames["entry-reference-0"].attributes, liveFrameAttributes(baby, 10, {"data-landing-ball": 1}));
+  assert.deepEqual(frames["entry-reference-1"].attributes, {});
   const show = href => {
     place.href = href;
     observers[0].callback([{target: place}]);
@@ -250,27 +301,32 @@ test("the page draws its dolls and each live frame a place shows, carrying the o
   show("#entry-reference-1");
   const carried = drawBabyFrame(baby, "11", first.depthOrder);
   assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", carried));
-  // The same frame again is left as it is. A prepared frame ends the order, so the next live frame starts afresh.
+  // The same frame again is left as it is. A live frame after a prepared one goes on from the order of the live frame
+  // before it.
   frames["entry-reference-1"].innerHTML = "kept";
   show("#entry-reference-1");
   assert.equal(frames["entry-reference-1"].innerHTML, "kept");
+  frames["held-reference-0"].innerHTML = "prepared";
   show("#held-reference-0");
-  assert.equal(frames["held-reference-0"].innerHTML, "");
+  assert.equal(frames["held-reference-0"].innerHTML, "prepared");
   show("#entry-reference-1");
-  assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", drawBabyFrame(baby, "11")));
-  // A group the page made is drawn when shown, as the pose view's are.
+  assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", carried));
+  // A group the page made is drawn when shown, as the pose view's are. A live frame that no place shows any more has
+  // given its shapes up, and a prepared one keeps them.
   show("#planner-1");
-  assert.equal(elements["planner-1"].innerHTML,
-               markup("planner-1", drawBabyFrame(baby, 11, drawBabyFrame(baby, "11").depthOrder)));
+  assert.deepEqual(Object.values(frames).map(({innerHTML}) => innerHTML), ["", "", "prepared"]);
+  assert.equal(elements["planner-1"].innerHTML, markup("planner-1", carried));
+  assert.deepEqual(elements["planner-1"].attributes, {id: "planner-1", "data-pickup-sequence": "held-reference-",
+                                                      "data-live-frame": "11",
+                                                      ...liveFrameAttributes(baby, 11, {"data-landing-ball": 1})});
   show("#entry-reference-1");
   assert.notEqual(markup("entry-reference-1", carried), markup("entry-reference-1", drawBabyFrame(baby, "11")));
   // The gaze control draws the frame shown again with the irises on their eyes' centers, and leaves a prepared frame.
   frames["entry-reference-1"].innerHTML = "";
   gaze.checked = true;
   gaze.listeners.forEach(listener => listener());
-  assert.equal(frames["entry-reference-1"].innerHTML,
-               markup("entry-reference-1", drawBabyFrame(baby, "11"), true));
-  assert.equal(frames["held-reference-0"].innerHTML, "");
+  assert.equal(frames["entry-reference-1"].innerHTML, markup("entry-reference-1", carried, true));
+  assert.equal(frames["held-reference-0"].innerHTML, "prepared");
 });
 
 test("a frame the playback shows at a turn is drawn there at once, with its data, and answers how far the origin moves", () => {
@@ -304,8 +360,11 @@ test("a frame the playback shows at a turn is drawn there at once, with its data
     listeners["babyz-baby-frame"]({detail});
     return detail.shift;
   };
-  // At turn 0 nothing moves, and the data stays as the page made it.
+  // At turn 0 nothing moves, and the group takes its data as it is shown.
+  assert.equal(elements["crawl-0"].attributes["data-hit-balls"], undefined);
   assert.deepEqual(show("#crawl-0", 0), [0, 0]);
+  assert.equal(elements["crawl-0"].attributes["data-hit-balls"],
+               liveFrameAttributes(baby, 10, {"data-landing-ball": 1})["data-hit-balls"]);
   const first = drawBabyFrame(baby, 10);
   assert.equal(elements["crawl-0"].innerHTML, markup("crawl-0", first));
   // At turn 64 the next frame is drawn turned on the order the frame before left, carries its data at that turn, and

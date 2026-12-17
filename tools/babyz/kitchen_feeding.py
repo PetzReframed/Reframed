@@ -12,6 +12,7 @@ from tools.babyz.milk_materials import milk_materials, toy_materials
 from tools.babyz.nursery_browser import script_sounds, sound_bank  # noqa: F401
 from tools.babyz.nursery_preview import resting_3d_toy
 from tools.babyz.page_modules import inline_module
+from tools.babyz.pose_preview import holds_frames
 
 WEB = Path(__file__).resolve().parents[2] / "web/babyz"
 # Sprite_HighChair_X1::GetSitAlignPoint puts the seat 50 pixels above the chair's draw point (VA 0x62c3a0-0x62c3db).
@@ -127,7 +128,7 @@ def spoon_view(game_dir: Path, colors: list[str], width: int, height: int, point
 
 def scene_attribute(chair: tuple[int, int, int, int] | None, pose_view: str) -> str:
     """Seat and tray drop region of the first, unreversed high chair (FixRects, VA 0x62e057-0x62e08d)."""
-    if not chair or 'id="chair-drop-0"' not in pose_view:
+    if not chair or not holds_frames(pose_view, "chair-drop-"):
         return ""
     x, y = draw_point(chair)
     left, top, right, _ = chair

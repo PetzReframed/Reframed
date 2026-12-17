@@ -171,12 +171,6 @@ CRAWL_GROUPS = (("idle-4-5-", None, 4, 5), ("idle-crawl-0-", 15, 5, 5, 0), ("idl
                 ("idle-5-4-", None, 5, 4))
 CRAWL_ACTION = 15
 CRAWL_SCRIPTS = ("idle-crawl-0-", "idle-crawl-0-", "idle-crawl-2-")
-# A baby that the page turns back into the room idles at its turn (babyz/autonomous-play.md#turning-back-into-the-room),
-# and the prepared frames exist at turn 0 only. A page that holds the crawl draws live the frames of the idle goal's
-# sitting actions and of the transitions between their states as well, but the lifts, with transitions 286 and 287
-# between states 3 and 24, which action 2 takes. The last two rows name no group of the page's.
-TURNED_GROUPS = (*(row for row in IDLE_GROUPS if row[3] != 6), ("idle-3-24-", None, 3, 24),
-                 ("idle-24-3-", None, 24, 3))
 # The spins in place (babyz/autonomous-play.md#turning-in-place): BabyStateSpinOnAFoot pushes action 363 for a turn
 # above the aim and action 364 otherwise (VA 0x563655), both in state 4. A page that holds the crawl holds them too.
 SPIN_STATE = 4
@@ -723,66 +717,10 @@ def tickle_groups(sources, master):
     return groups, ({str(action_id): f"tickle-{action_id}-" for action_id in TICKLE_ACTIONS} if groups else {})
 
 
-def _load_type_0_sources(module: PeFile, executable: bytes):
-    """The baby's scripts for load type 0, BABY and its child script CU where the module holds it, and BABY."""
-    specs = command_table(executable)
-    master = ScpFile(module.get("SCP", "BABY"), specs)
-    sources = [("BABY", master)]
-    if any((r.kind, r.name) == ("SCP", "CU") for r in module.resources):
-        sources.append(("CU", ScpFile(module.get("SCP", "CU"), specs)))
-    return sources, master
-
-
-def crawl_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames the crawl's groups show for load type 0, whose child script is CU, in their order and each once, or
-    nothing when the crawl does not play (crawl_groups)."""
-    groups, _ = crawl_groups(*_load_type_0_sources(module, executable))
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def spin_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames the spins' groups show for load type 0 in their order and each once, or nothing when the spins do not
-    play (spin_groups)."""
-    groups, _ = spin_groups(_load_type_0_sources(module, executable)[0])
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def walk_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames the walk's groups show for load type 0 in their order and each once, or nothing when the walk does
-    not play (walk_groups)."""
-    groups, _ = walk_groups(*_load_type_0_sources(module, executable))
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def play_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames the pick-up's and the swat's groups show for load type 0 in their order and each once. Either's are
-    left out when it does not play (pick_groups, swat_groups)."""
-    sources, master = _load_type_0_sources(module, executable)
-    groups = pick_groups(sources, master)[0] + swat_groups(sources, master)[0]
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def hold_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames that the groups of the play with a held toy and of its drop show for load type 0 in their order and
-    each once, or nothing when they do not play (hold_groups)."""
-    sources, master = _load_type_0_sources(module, executable)
-    groups = hold_groups(sources, master, pick_groups(sources, master)[1])[0]
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def turned_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames of TURNED_GROUPS for load type 0 in their order and each once, or nothing when one of the groups stops
-    before its end."""
-    sources, master = _load_type_0_sources(module, executable)
-    groups = chair_frames(sources, master, TURNED_GROUPS)
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
-
-
-def tickle_frames(module: PeFile, executable: bytes) -> list[int]:
-    """The frames the tickle's groups show for load type 0 in their order and each once, or nothing when the tickle
-    does not play (tickle_groups)."""
-    groups, _ = tickle_groups(*_load_type_0_sources(module, executable))
-    return list(dict.fromkeys(frame for *_, frames in groups for frame, *_ in frames))
+def candidate_poses(candidate: dict) -> dict[int, dict]:
+    """The pose of each frame that a candidate of entry_animation holds, its entry's and its held groups', by the
+    frame's number."""
+    return {**dict(zip(candidate["frames"], candidate["poses"], strict=True)), **dict(candidate.get("heldFrames", []))}
 
 
 def frame_poses(module: PeFile, numbers) -> list[dict]:

@@ -19,9 +19,8 @@ import pefile
 
 from server.petz.assets import PeFile
 from server.petz.textures import indexed_bitmap
-from tests.babyz.test_baby_drawing import entry_frame, live_frame, prepared_frame
+from tests.babyz.test_baby_drawing import all_records, converted_entry, entry_frame, live_frame, prepared_frame
 from tests.babyz.test_doll_drawing import NODE, live_pictures
-from tools.babyz.baby_model import baby_model
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.nursery_preview import DOLLS
 from tools.babyz.pose_preview import entry_pose_view
@@ -270,15 +269,15 @@ class InstalledBabyDrawingTests(unittest.TestCase):
         game = Path(GAME_DIR)
         # The pictures take the Nursery backdrop's palette, as the page does.
         colors = indexed_bitmap(PeFile(game / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        model = baby_model(game, colors)
+        model, action, number = converted_entry(game, colors)
         # The baby enters a fresh Nursery with the sitting action 2, whose first variant starts on frame 5691.
-        self.assertEqual(model["entry"], {"action": 2, "frame": 5691})
+        self.assertEqual((action, number), (2, 5691))
         prepared = prepared_frame(entry_frame(entry_pose_view(game, colors, 0, 0, 0, room_pose=True,
                                                               interactive=True)))
         # The converted form asks for the baby's outline, which the prepared frame takes too
         # (tools/babyz/baby_model.py baby_form).
         self.assertIs(model["outline"], True)
-        live, = live_pictures([model])
+        live, = live_pictures([{**model, "frame": all_records(model, number)}])
         moved = live_frame(live, prepared["hits"])
         self.assertEqual(moved["hits"], prepared["hits"])
         self.assertEqual(moved["pixels"], prepared["pixels"])

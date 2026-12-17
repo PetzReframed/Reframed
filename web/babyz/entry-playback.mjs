@@ -1214,9 +1214,10 @@ export function createBabyState(doc, random, shown) {
   // to -1 and clears the three counts (0x5854a3, 0x585645-0x585665). A frame field the original clears to 0 lies far
   // back by the time the page reads it, so the page keeps -Infinity there, as for `soundAt`. `wanted` is the concept of
   // the word the baby wants to say (0x74d8), -1 for none, which a fresh baby has. `tears` keeps what TearsWellUp keeps
-  // (tearsWellUp in bindBabyPicking): the level the tears aim at (0x54c8), their level (0x54cc), the level their balls
-  // were last sized at and whether they are up (0x54c5). They outlast the cry, as they dry after it. `dramaThree` keeps
-  // the frames of drama variable 3, which the cry's goal reads.
+  // (tearsWellUp in bindBabyPicking): the level the tears aim at (0x54c8), their level (0x54cc), whether they are up
+  // (0x54c5) and whether their balls are due, and then whether the last frame shown has those balls (showFrame). They
+  // outlast the cry, as they dry after it. `dramaThree` keeps the frames of drama variable 3, which the cry's goal
+  // reads.
   //
   // `diaper` is the baby's diaper and poop countdown, which its first update on a page whose pose view holds the poop
   // loads (biorhythms in bindBabyPicking, babyz/autonomous-play.md#poop-on-the-pages).
@@ -1224,7 +1225,7 @@ export function createBabyState(doc, random, shown) {
   const voice = babble ? {babble: babble.split(",").map(Number), token: -1, drama: -1, wait: rand2(10, 30, random),
                           dramaOne: [], loud: false, soundAt: -Infinity, heardSound: false, handled: false,
                           cry: null, soothed: 0, soothedAt: -Infinity, disciplined: 0, wanted: -1,
-                          tears: {aim: 0, level: 0, drawn: 0, up: false}, dramaThree: []} : null;
+                          tears: {aim: 0, level: 0, up: false, due: false, shown: false}, dramaThree: []} : null;
   if (voice) {
     voice.said = babySound(random);
     doc.addEventListener("babyz-voice-word", event => {
@@ -1274,9 +1275,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The baby's turn, the rotation fudger's value in 256ths of a turn, 0 facing the player
   // (babyz/autonomous-play.md#turning-back-into-the-room). The rule that turns a baby crawling out of the room back
   // into it sets another (animateOnscreen), the spins of state 45 turn it step by step (locomote), and the alignment
-  // of two actions whose headings differ adds the difference (alignWith). The prepared frames exist at turn 0 only, so
-  // the page turns the baby back to 0 before it shows one (pop), on a lift from the floor or chair (stopDescent) and, on
-  // a page without the spins, where a plan turns the baby toward the player (faceUserFirst). Byte 0x7568, which keeps
+  // of two actions whose headings differ adds the difference (alignWith). The page turns the baby back to 0 on a lift
+  // from the floor or chair (stopDescent), on a page without the spins where a plan turns the baby toward the player
+  // (faceUserFirst), and before it shows a prepared frame, which exists at turn 0 only (pop). Byte 0x7568, which keeps
   // the rule from turning the baby again until state 31 starts again (turnedBack).
   let turn = 0;
   let turnedBack = false;
@@ -1293,12 +1294,14 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   }
   // The layers the place shows the baby with (babyz/live-drawing.md#the-layers): the frame of the layered action on
   // slot 0, then the mouth's and the brows' (faceLayers), each as the pair that names the moves it adds to the frame
-  // shown. The place carries them as its data-layers for the module that draws the live frames
-  // (web/babyz/live-models.mjs). A page that holds no layer frames never gets the attribute.
+  // shown, and "tears" for the tears' balls (babyz/live-drawing.md#the-tears). The place carries them as its
+  // data-layers for the module that draws the live frames (web/babyz/live-models.mjs). A page that holds no layer
+  // frames names the tears alone.
   let shownLayers = "";
   function showLayers() {
     const layer = seat?.layer;
-    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face)].filter(Boolean).join(" ");
+    const layers = [layer?.pairs[layer.shown], ...faceLayers(baby.face), voice?.tears.shown && "tears"]
+      .filter(Boolean).join(" ");
     if (layers === shownLayers) return;
     shownLayers = layers;
     roomPose.dataset.layers = layers;
@@ -1306,7 +1309,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function stopDescent() {
     if (descentTimer !== null) clock.clearTimeout(descentTimer);
     descentTimer = null;
-    // A lift ends the chair turn or a locomotion on the floor. The held frames are prepared at turn 0.
+    // A lift ends the chair turn or a locomotion on the floor. The page shows a held baby at turn 0.
     turn = 0;
     showTurn();
     Object.assign(rotation, {target: null, on: false});
@@ -1340,7 +1343,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
     seat = null;
     tieToCrib(false);
-    drawTears();
     drawTray();
     showLayers();
   }
@@ -1372,13 +1374,13 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     if (clock.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       let index = 0;
       while (doc.getElementById(prefix + (index + 1))) index++;
-      roomPose.setAttribute("href", "#" + prefix + index);
+      showFrame(prefix + index);
       if (done) descentTimer = clock.setTimeout(done, 30);
       return;
     }
     function advance(index, frame) {
       descentTimer = null;
-      roomPose.setAttribute("href", "#" + prefix + index);
+      showFrame(prefix + index);
       if (Number(frame.dataset.cueMask) & (1 << 24)) onCue?.();
       const next = doc.getElementById(prefix + (index + 1));
       if (next) descentTimer = clock.setTimeout(() => advance(index + 1, next), 30);
@@ -1735,11 +1737,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
       if (seat.shown) seat.neutral = seat.shown.action.end;
       return true;
     }
-    // On the floor the frame rectangle before the pop, which the clipping measures the paws in, where the pose view
-    // gives the paws (moveWithFrame).
+    // On the floor the frame rectangle before the pop, which the clipping measures the paws in (moveWithFrame).
     const before = seat.state === "floor" ? seat.shown : null;
-    const rect = before && doc.getElementById(reduced() ? entry.action.last : entry.id).dataset.paws ? drawRect()
-      : null;
+    const rect = before && drawRect();
     let aligned = null;
     while (before && !seat.noAlign && doc.getElementById(entry.id).dataset.align !== undefined) {
       alignWith(entry);
@@ -1800,10 +1800,12 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     }
   }
   function showFrame(id) {
-    // Shows a frame of the script queue at the baby's turn. The module that draws the live frames
-    // (web/babyz/live-models.mjs) draws it as the event is sent, with its data at that turn, and answers how far a new
-    // turn moves the model origin. Without that module the turn stays 0 (animateOnscreen) and nothing moves. The
-    // place names the layers the frame is shown with before that (showLayers).
+    // Shows a frame at the baby's turn. The module that draws the live frames (web/babyz/live-models.mjs) draws it as
+    // the event is sent, gives its group the data its balls have at that turn, which the group lacks before, and
+    // answers how far a new turn moves the model origin. Without that module the turn stays 0 (animateOnscreen) and
+    // nothing moves. The place names the layers the frame is shown with before that (showLayers). The tears' balls come
+    // and go with a frame, as UpdateFudgers sets them in the pop of one (0x4e6f16-0x4e7023).
+    if (voice) voice.tears.shown = voice.tears.due;
     showTurn();
     showLayers();
     roomPose.setAttribute("href", "#" + id);
@@ -1833,7 +1835,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     } else if (shift?.[0] || shift?.[1]) {
       roomPose.setAttribute("transform", `translate(${x + shift[0]} ${y + shift[1]})`);
     }
-    if (old) clip(old);
+    if (doc.getElementById(shownId()).dataset.paws) clip(old);
   }
   function clip(old) {
     // ScriptSprite::DoLocationClipping (slot +0x150, VA 0x4e7031) after the move. While byte 0x51ec is set
@@ -2226,8 +2228,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // baby, on the floor or in the high chair. Stage 0 starts a cry only for a baby that does not cry: sub-stage 0 from
     // this frame, the concept the cry is about (0x54b0), a sound chance of 100, no sound and no play, the tears and the
     // eyes cleared, the frame of its last word at 0 and the soothed count at 0 (0x52ed01-0x52edcb). Clearing the tears'
-    // aim, level and byte does not size their balls again, so tears still drying from an earlier cry stay as they are
-    // until the tears next well up (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also
+    // aim, level and byte leaves their balls, so tears still drying from an earlier cry stay until tears have next
+    // welled up and dried (babyz/bugs/original/a-new-cry-keeps-the-tears-of-the-last-one.md). Stage 0 also
     // adds emotion 1 at strength 100 for a cry about a concept above 0 and 50 otherwise (0x52eddd-0x52ede8, 0x52ee62),
     // and stage -1 removes it (0x52efab), which the page leaves out. Without it the original's expression changes and
     // opens the eyes again, and the page asks for normal ones. The page sends babyz-crying-stage when the stage
@@ -2244,17 +2246,18 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     onFeeding?.("crying-stage", {stage});
   }
   function tearsWellUp(on) {
-    // TearsWellUp (slot +0x5f4, 0x52f857): the tears aim at 100 or 0 and their level moves 10 toward it at each call,
-    // which sizes the six tear balls by it. Tears that start to well up are up (byte 0x54c5) until their level is back
-    // at 0. The page draws the tears of the level their balls were sized at (drawTears).
+    // TearsWellUp (slot +0x5f4, 0x52f857): the tears aim at 100 or 0 and their level moves 10 toward it at each call.
+    // Tears that start to well up are up (byte 0x54c5) until their level is back at 0. Their six balls are due for the
+    // same time: the routine sets the balls' two fudgers to 100 as the tears start and to 0 as the level is back at 0,
+    // and the next frame shown takes the balls up or drops them (showFrame). It writes new sizes for the balls at each
+    // level, but only the first ones, of level 10, are ever used (babyz/live-drawing.md#the-tears).
     const tears = voice.tears;
     const welling = on && tears.aim === 0;
     if (welling) tears.aim = 100;
     else if (!on && tears.aim === 100) tears.aim = 0;
     tears.level += Math.sign(tears.aim - tears.level) * 10;
-    tears.drawn = tears.level;
-    if (welling) tears.up = true;
-    else if (tears.level === 0) tears.up = false;
+    if (welling) tears.up = tears.due = true;
+    else if (tears.level === 0) tears.up = tears.due = false;
   }
   function handleCrying() {
     // HandleCrying (slot +0x5e4, 0x52efbe), in each update of a crying baby
@@ -3582,7 +3585,8 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   // The pick-up and the swat (babyz/toys.md#playing-with-the-toy), where the pose view holds their groups and the
   // page draws them live: the pick-up's group of each of its actions, with the ball the baby holds a toy at and the
   // ball it measures the toy from, whose points the frames carry with the pivot balls', and the swat's groups of
-  // actions 422 and 421 with the block of action 422 (frameCommands).
+  // actions 422 and 421 with the block of action 422 (frameCommands). The swat reads the point of the hand, which the
+  // frames carry where the pose view holds the reach.
   const pick = scripts?.pickUp;
   const liveGroup = prefix => doc.getElementById(prefix + "0")?.dataset.liveFrame !== undefined;
   const picksLive = walksLive && Boolean(pick) && Boolean(scripts.frames?.["3"]) &&
@@ -3590,7 +3594,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     Object.values(pick.groups).every(liveGroup);
   const swat = scripts?.swat;
   const swatsLive = walksLive && Boolean(swat) && [swat.group, swat.again].every(liveGroup) &&
-    doc.getElementById(swat.group + "0").dataset.handBall !== undefined;
+    Boolean(doc.getElementById("reach-0"));
   function pivotAt(id, ball) {
     // The point of a pivot ball of a frame in the room, at the baby's place.
     const point = pivotPoint(id, ball);
@@ -4276,9 +4280,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
   function seatUpdate() {
     descentTimer = null;
     // The page runs the baby's layer, HandleMiscEnvironment's offer, search and tears, HandleBiorhythms, UpdateGoals,
-    // the state and HandleVoiceRecognition before HandleVocalization: its chew, or the baby's voice. The tears it then
-    // draws are those of the frame shown. The mouth's and the brows' layers step with the baby's layer (stepFace), and
-    // the place names the layers again at the end, for a layered action that started after the state showed its frame.
+    // the state and HandleVoiceRecognition before HandleVocalization: its chew, or the baby's voice. The mouth's and
+    // the brows' layers step with the baby's layer (stepFace), and the place names the layers again at the end, for a
+    // layered action that started after the state showed its frame.
     seat.ticks++;
     baby.ticks++;
     advanceLayer();
@@ -4312,7 +4316,6 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     // The toy the baby holds follows the frame shown (carryToy).
     carryToy();
     if (!seat) {
-      drawTears();
       drawTray();
       showLayers();
       return;
@@ -4320,34 +4323,9 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     voiceRecognition();
     chew();
     vocalization();
-    drawTears();
     drawTray();
     showLayers();
     descentTimer = clock.setTimeout(seatUpdate, 30);
-  }
-  // The tears (babyz/autonomous-play.md#crying-on-the-pages): the pose view holds, for each floor frame, an overlay of
-  // the tears' visible pixels for each set of their sizes, and #baby-tears the set of each level from 0 to 100 in tens.
-  // A <use> after the baby's shows the overlay of the frame shown and the level the tear balls were sized at, on the
-  // floor, where the page cries.
-  const tearSets = doc.getElementById("baby-tears")?.dataset.levels.split(",").map(Number);
-  let tearsShown = null;
-  function drawTears() {
-    const set = tearSets && voice && seat?.state === "floor" && roomPose.getAttribute("display") !== "none"
-      ? tearSets[voice.tears.drawn / 10] : -1;
-    // The overlays lie on the frames at turn 0.
-    const overlay = set >= 0 && !turn ? doc.getElementById(`tears-${shownId()}-${set}`) : null;
-    if (!overlay) {
-      tearsShown?.setAttribute("display", "none");
-      return;
-    }
-    if (!tearsShown) {
-      tearsShown = doc.createElementNS(roomPose.namespaceURI, "use");
-      tearsShown.setAttribute("data-baby-tears", "");
-      roomPose.after(tearsShown);
-    }
-    tearsShown.setAttribute("href", "#" + overlay.id);
-    tearsShown.setAttribute("transform", roomPose.getAttribute("transform"));
-    tearsShown.removeAttribute("display");
   }
   // The high chair's tray (babyz/kitchen.md#high-chairs). While the chair holds the baby, the original draws the tray
   // inside the baby's drawing: after ball 4 with its paint balls and faces, and before the rest of the baby
@@ -4386,7 +4364,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     function draw([x, y], tick) {
       const id = frameAt(tick);
       if (id) {
-        roomPose.setAttribute("href", "#" + id);
+        showFrame(id);
         const [bx, by] = doc.getElementById(id).dataset.landingBall.split(",").map(Number);
         x += releaseBall[0] - bx;
         y += releaseBall[1] - by;
@@ -4426,7 +4404,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const target = highDropPosition(x, y, Number(frame.frameHeight), floor, ...ball);
     if (!target) return false;
     const [cx, cy] = frame.holdCenter.split(",").map(Number);
-    const exists = id => Boolean(doc.getElementById(id)?.dataset.landingBall);
+    const exists = id => Boolean(doc.getElementById(id));
     // A baby held asleep falls with action 638, behind the transition from state 6 where the held action ends there,
     // and an awake one whose held action ends in state 62 falls with action 19 behind the transition back
     // (BabyStateDropped::Execute, VA 0x53bf38-0x53bf90).
@@ -4608,7 +4586,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
         const id = sequence + index;
         const layer = doc.getElementById(id);
         if (!layer) return;
-        roomPose.setAttribute("href", "#" + id);
+        showFrame(id);
         const data = layer.dataset;
         if (data.scuffle === "true") {
           const percent = (Math.floor(clock.Math.random() * 32768) >> 2) % 100;
@@ -4679,7 +4657,7 @@ export function bindBabyPicking(doc, roomPose, onHold, clock = globalThis, onCue
     const updates = arrivalUpdates(random);
     let last = 0;
     while (doc.getElementById("entry-reference-" + (last + 1))) last++;
-    roomPose.setAttribute("href", "#entry-reference-" + last);
+    showFrame("entry-reference-" + last);
     roomPose.setAttribute("transform", "translate(0 0)");
     const box = roomPose.ownerSVGElement.viewBox.baseVal;
     const {start, end, turn: inward, inset, target} = arrivalPlacement(

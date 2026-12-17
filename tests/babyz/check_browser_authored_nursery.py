@@ -285,30 +285,33 @@ LIVE_BABY = {
     "balls": [{"diameter": 10, "shown": True, "fill": fill, "outline": -1, "outlineColor": -1, "fuzz": 0,
                "texture": None} for fill in (40, 90)],
     "lines": [], "paintBalls": [], "textures": [], "polygons": [], "eyes": [], "baseBallCount": 2, "addedGroups": [],
+    "attached": {}, "tears": [],
     "origin": [0, 0], "frames": {"11": {"frame": [[0, 0, 5, 0, 0, 0], [4, 0, 5, 0, 0, 0]]}},
     "groups": [["entry-reference-1", 11, {}]], "ballPoints": {"data-landing-ball": 1, "data-grab-center": 0}}
 
 
 def check_live_baby(browser, url):
-    """The page makes the group of a live frame that the pose view lists, with the data that comes from the frame's
-    balls, and draws the frame into it when the baby's place shows it."""
+    """The page makes the group of a live frame that the pose view lists. When the baby's place shows the frame, it
+    draws the frame into its group and gives the group the data that comes from the frame's balls."""
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
     try:
         page.goto(url, wait_until="load")
-        made = page.evaluate("""() => Object.fromEntries([...document.getElementById('entry-reference-1').attributes]
-          .map(attribute => [attribute.name, attribute.value]))""")
-        # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
-        # (14, 10), ball 1 for the landing and ball 0 for the pickup center.
-        assert made == {"id": "entry-reference-1", "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]",
-                        "data-hold-center": "2,0", "data-landing-ball": "4,0", "data-frame-height": "20",
-                        "data-grab-center": "0,0", "data-live-frame": "11"}, made
+        attributes = """() => Object.fromEntries([...document.getElementById('entry-reference-1').attributes]
+          .map(attribute => [attribute.name, attribute.value]))"""
+        made = page.evaluate(attributes)
+        assert made == {"id": "entry-reference-1", "data-live-frame": "11"}, made
         page.evaluate("document.getElementById('room-entry-pose').setAttribute('href', '#entry-reference-1')")
         fills = ("[...document.querySelectorAll('#entry-reference-1 path')]"
                  ".map(path => path.getAttribute('fill')).sort()")
         poll(page, lambda: page.evaluate(fills), message="The page did not draw the live frame")
         assert page.evaluate(fills) == ["#282828", "#5a5a5a"]
+        # The balls deepest first, ball order for one depth, their squares widened by five pixels from (-10, -10) to
+        # (14, 10), ball 1 for the landing and ball 0 for the pickup center.
+        shown = page.evaluate(attributes)
+        assert shown == {**made, "data-hit-balls": "[[0,0,0,5],[1,4,0,5]]", "data-hold-center": "2,0",
+                         "data-landing-ball": "4,0", "data-frame-height": "20", "data-grab-center": "0,0"}, shown
         assert not errors, errors
     finally:
         page.close()
@@ -3051,8 +3054,12 @@ def authored_yard_server():
 
 
 def toy_centre(page, toy_id):
-    box = page.locator(f"#{toy_id} image:not([display])").bounding_box()
-    return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    """The middle of the frame that a toy shows. The page finds the frame and measures it in one step, because a toy
+    that was just set down can change its frame between the two."""
+    return page.locator(f"#{toy_id}").evaluate("""toy => {
+      const box = toy.querySelector('image:not([display])').getBoundingClientRect();
+      return [box.x + box.width / 2, box.y + box.height / 2];
+    }""")
 
 
 def throw_toy(page, toy_id, move):

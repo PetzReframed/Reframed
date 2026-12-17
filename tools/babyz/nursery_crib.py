@@ -1,6 +1,8 @@
 """The parts of the prepared Nursery that put the baby to bed: the crib's three places on the scene and the energy the
 page shows below the room (babyz/sleep.md)."""
 
+from tools.babyz.pose_preview import holds_frames
+
 # Area_Nursery::RealInitArea appends three tall ledges to the Area's table and couch list at offset 0x790 (Nursery
 # module RVA 0x1a29-0x1c58): the bounds that must hold ball 70 when the hand lets the baby go, and the sit point ball 70
 # glides to. BabyStateHeld tests them in this order (BabySprite::GetTableCouchNearby, Babyz.exe VA 0x592a56). Each ledge
@@ -17,9 +19,7 @@ FRESH_BRAIN = 50
 
 def crib_attribute(pose_view: str) -> str:
     """The scene's crib places, when the pose view holds the crib's frames."""
-    # The crib's sitting group is the pose view's, or one the page makes from the live frames' list, which names it in
-    # quotes too (babyz/live-drawing.md#on-the-pages).
-    if '"crib-sit-0"' not in pose_view:
+    if not holds_frames(pose_view, "crib-sit-"):
         return ""
     places = ";".join(",".join(map(str, (*rect, *point))) for rect, point in CRIB_LEDGES)
     return f' data-crib-ledges="{places}"'

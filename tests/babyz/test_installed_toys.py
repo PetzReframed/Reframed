@@ -1351,8 +1351,11 @@ class InstalledToyTests(unittest.TestCase):
                         self.assertEqual((rest["left"] + dx, rest["top"] + dy, rest["right"] + dx, rest["bottom"] + dy),
                                          PLAYROOM_BALL)
                         # The pose view holds the reach, picked up as the landing is, and the states the page's queue
-                        # needs to put a reach or the goal after a fumble behind its transitions.
-                        poses = {attrs["id"]: attrs for tag, attrs in tags if tag == "g" and "data-hit-balls" in attrs}
+                        # needs to put a reach or the goal after a fumble behind its transitions. The page makes the
+                        # groups from the live frames' list (babyz/live-drawing.md#on-the-pages).
+                        live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>',
+                                                    html)[1])
+                        poses = {name: data for name, _, data in live["groups"]}
                         for prefix, (states, count) in REACH_GROUPS.items():
                             ids = [name for name in poses if name.startswith(prefix) and name[len(prefix):].isdigit()]
                             self.assertEqual(len(ids), count, prefix)
@@ -1361,10 +1364,10 @@ class InstalledToyTests(unittest.TestCase):
                                              {"held-reference-"}, prefix)
                         self.assertEqual((poses["landing-0"]["data-states"], poses["planner-0"]["data-states"]),
                                          ("6,3", "3,24"))
-                        # Every frame carries the head's ball, from which the offer measures, and the hand's ball, which
-                        # the reach tests against the toy.
-                        self.assertEqual({("data-head-ball" in attrs, "data-hand-ball" in attrs)
-                                          for attrs in poses.values()}, {(True, True)})
+                        # Every frame gets the points of the head's ball, from which the offer measures, and of the
+                        # hand's ball, which the reach tests against the toy.
+                        self.assertEqual([live["ballPoints"][name] for name in ("data-head-ball", "data-hand-ball")],
+                                         [63, 91])
                         # The Firetruck of the larger layout lies at its saved rectangle too, with its size of 100.
                         group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-firetruck"]
                         self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),

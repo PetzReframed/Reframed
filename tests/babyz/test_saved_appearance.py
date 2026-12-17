@@ -316,17 +316,17 @@ class SavedBabyDrawingTests(unittest.TestCase):
         # show it: the hair for the head's color 65, the tuft's 66 and the two paint balls' 70 and 75, and the
         # spots, which do not recolor, once for the ball and the paint ball that show them.
         self.assertEqual([(texture["width"], texture["height"]) for texture in form["textures"]],
-                         [(4, 4), (4, 4), (8, 4), (4, 4), (4, 4)])
-        self.assertEqual([ball["texture"] for ball in form["balls"]], [None, 0, *[None] * 11, 1, 2, None, None])
+                         [(4, 4), (8, 4), (4, 4), (4, 4), (4, 4)])
+        self.assertEqual([ball["texture"] for ball in form["balls"]], [None, 2, *[None] * 11, 0, 1, None, None])
         self.assertEqual([(paint["ball"], paint["size"], paint["fill"], paint["fuzz"], paint["texture"],
                            paint["project"]) for paint in form["paintBalls"]],
-                         [(1, 40, 80, 0, 2, True), (1, 30, 90, 2, None, False), (0, 35, 100, 0, None, True),
+                         [(1, 40, 80, 0, 1, True), (1, 30, 90, 2, None, False), (0, 35, 100, 0, None, True),
                           (13, 50, 70, 0, 3, True), (1, 20, 120, 0, None, False), (10, 60, 75, 0, 4, True)])
-        # Ball 12 names the hair on color 245 and is drawn plain. Added ball 15, which does so too, and ball 16 of
-        # group 1 are not drawn and have no record.
+        # Ball 12 names the hair on color 245 and is drawn plain. Added ball 15, which does so too, is not drawn and
+        # keeps its place on the head. Ball 16, of group 1, is not drawn and has none.
         self.assertEqual([(ball["diameter"], ball["shown"]) for ball in form["balls"][12:]],
                          [(16, True), (24, True), (12, True), (0, False), (0, False)])
-        self.assertEqual(form["recorded"], list(range(15)))
+        self.assertEqual(form["attached"], {"13": [1, 0, -22, 2], "14": [10, 8, 0, -4], "15": [1, 4, 8, 10]})
         self.assertEqual((form["balls"][0]["outline"], form["balls"][13]["fuzz"], form["balls"][14]["outline"]),
                          (3, 2, 1))
         # The lines keep their draw modes. The line of outline mode 2 draws nothing and is left out.

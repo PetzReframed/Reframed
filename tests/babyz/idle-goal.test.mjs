@@ -300,9 +300,8 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // `followUps` it holds all three scripts of follow-up 73 and the groups of the actions they play. With `poop` it holds
 // the poop, whose layered actions have one script of two frames with its sound "<action>a" after its first frame, and
 // the movement sounds' diaper status `diaper`. With `cry` it holds the cry's metascripts and groups and the vocal
-// actions its plan asks for, and with `tears` the set of tear overlays of each level, as the preparer writes them, and
-// the overlays the list names, each by "<frame>-<set>". With `state` the room shares the baby's state with other rooms
-// (createBabyState), as on the house page. `now` is the clock's Date.now(). With `crawl` it holds the crawl, and with
+// actions its plan asks for. With `state` the room shares the baby's state with other rooms (createBabyState), as on
+// the house page. `now` is the clock's Date.now(). With `crawl` it holds the crawl, and with
 // `live` the page draws the crawl's frames live: the document takes the playback's babyz-baby-frame as
 // web/babyz/live-models.mjs does, here without moving the baby at a new turn. With `align` the first frame of each of
 // the crawl's groups and of the transition from state 3 to 4 carries the preparer's mark of a frame the queue reads for
@@ -313,8 +312,8 @@ const HOLD_FRAMES = {36: "hold-36-", 56: "hold-56-", 58: "hold-58-", 262: "hold-
 // the first frame of each of their actions marked. With `hold` it also holds the play with a held toy and its drop,
 // drawn live.
 function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, followUps = false, poop = false,
-                   cry = false, tears = null, diaper = "0", now = () => 0, state, crawl = false, live = false,
-                   align = false, spins = false, walk = false, play = false, hold = false} = {}) {
+                   cry = false, diaper = "0", now = () => 0, state, crawl = false, live = false, align = false,
+                   spins = false, walk = false, play = false, hold = false} = {}) {
   const handlers = {};
   const scene = {
     dataset: {}, addEventListener: (type, handler) => { handlers[type] = handler; },
@@ -328,16 +327,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
   };
   const attributes = new Map([["href", "#entry-reference-0"], ["transform", "translate(500 300)"]]);
   const shown = [];
-  // The elements the page puts after the baby's, as the <use> of its tears.
-  const after = [];
-  const element = () => {
-    const own = new Map();
-    return {getAttribute: name => own.get(name) ?? null, setAttribute: (name, value) => own.set(name, String(value)),
-            removeAttribute: name => own.delete(name)};
-  };
   const room = {
     dataset: {floorCell: "1024", roomFloors: "600"}, closest: () => scene, ownerSVGElement: overlay,
-    namespaceURI: "http://www.w3.org/2000/svg", after: node => after.push(node),
     getAttribute: name => attributes.get(name) ?? null,
     setAttribute(name, value) {
       if (name === "href") shown.push(String(value).slice(1));
@@ -364,10 +355,6 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     ...(followUps || poop || cry || crawl ? {variants: {...(followUps ? VARIANTS : {}), ...(poop ? POOP_VARIANTS : {}),
                                                         ...(cry ? CRY_VARIANTS : {}),
                                                         ...(crawl ? CRAWL_VARIANTS : {})}} : {})})}}};
-  if (tears) {
-    nodes["baby-tears"] = {dataset: {levels: "-1,0,1,1,1,1,1,1,1,1,2"}};
-    for (const name of tears) nodes[`tears-${name}`] = {id: `tears-${name}`};
-  }
   if (voice) {
     nodes["baby-voice"] = {dataset: {babble: BABBLE.join(",")}};
     for (const action of [22, 23, 24, 25, 26, 111, 112, ...BABBLE, 105, 106, 107, ...(cry ? [108, 118, 109] : [])]) {
@@ -462,7 +449,7 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     Date: {now},
   };
   const events = [];
-  const doc = {getElementById: id => nodes[id] ?? null, createElementNS: element,
+  const doc = {getElementById: id => nodes[id] ?? null,
                addEventListener: (type, handler) => { docHandlers[type] = handler; },
                ...(live ? {dispatchEvent: event => assert.equal(event.detail.place, room)} : {})};
   const binding = bindBabyPicking(doc, room, () => {}, clock,
@@ -521,12 +508,8 @@ function idleBaby({words = [], sit = 1, toys = [], entry = null, voice = false, 
     // The start or the end of a loud sound without a word, as voice.mjs sends it.
     noise: (loud = true) => docHandlers["babyz-voice-sound"]({detail: {loud}}),
     moveTo: (x, y) => room.setAttribute("transform", `translate(${x} ${y})`),
-    // The overlay the <use> after the baby's shows, or null while it shows none, and its transform.
-    tears() {
-      const use = after[0];
-      return use && use.getAttribute("display") !== "none" ? [use.getAttribute("href"), use.getAttribute("transform")]
-        : null;
-    },
+    // Whether the baby's place names the tears among its layers, for the frame it shows.
+    tears: () => (room.dataset.layers ?? "").split(" ").includes("tears"),
   };
   return baby;
 }
@@ -1311,10 +1294,12 @@ test("a baby told no often enough cries with sounds 112, 106 and 105 until sooth
   cry([0, 0, 0], []);
   cry([0, 0, 0], ["112a"]);
   cry([0, 0, 0, 0], ["112a"]);
+  assert.equal(baby.tears(), false);
   // Sub-stage 2: the tears stay for word 40, which fails their percentChance(2), and the sound chance is 10, then 25.
   // Sound 105 becomes 106 at a percentChance(75) (word 0), which the percentChance(80) keeps (word 0), and word 40
-  // fails the percentChance(5) of a change of sub-stage.
+  // fails the percentChance(5) of a change of sub-stage. The frame this update shows is the first with the tears.
   cry([40, 0, 0, 0, 40, 0, 0], ["112a"]);
+  assert.equal(baby.tears(), true);
   cry([40, 0, 0, 40, 0, 0], ["106a"]);
   // After two plays of 106 a percentChance(50) (word 0) and a percentChance(80) (word 0) make it 105, with tears shed.
   cry([40, 0, 0, 0, 40, 0, 0], ["106a"]);
@@ -1325,8 +1310,15 @@ test("a baby told no often enough cries with sounds 112, 106 and 105 until sooth
   for (let shh = 0; shh < 3; shh++) baby.hear(7);
   cry([0, 200, 0, 0, 0], ["105a"]);
   assert.deepEqual(baby.stages(), [0, -1]);
-  // The baby that no longer cries says that sound and draws nothing while goal 8 keeps it from talking.
+  // The baby that no longer cries says that sound and draws nothing while goal 8 keeps it from talking. The tears had
+  // welled up to level 60, and the end of the cry took them down to 50. They dry in five updates, the last of which
+  // shows its frame without them.
   cry([], ["112a"]);
+  assert.equal(baby.tears(), true);
+  for (const wet of [true, true, true, false]) {
+    cry([], []);
+    assert.equal(baby.tears(), wet);
+  }
 });
 
 // The baby's state for a room with the poop, with `diaper` as its loaded diaper, or null for the first update to load
@@ -1656,23 +1648,49 @@ test("every 70th update a crying baby searches for a goal, and the cry's goal ta
   assert.deepEqual(baby.words, []);
 });
 
-test("tears dry after the cry, and the page lays the overlay of their size on the frame shown", () => {
+test("tears dry after the cry, and their balls stay on the baby until their level is back at 0", () => {
   // The tears aim at 100 at level 30 when the cry is over. Action 2's 400 frames keep the entry's goal 8, which keeps
   // the baby from talking, and the follow-up plays as in the test of the baby's voice (words 0, 0 and 0).
-  const state = cryingState(null, {aim: 100, level: 30, drawn: 30, up: true});
-  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: [0, 0, 0],
-                         tears: ["idle-sit-1-1", "idle-sit-2-0"]});
+  const up = {aim: 100, level: 30, up: true, due: true, shown: true};
+  const state = cryingState(null, up);
+  const baby = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, state, words: [0, 0, 0]});
   baby.entered();
-  assert.equal(baby.tears(), null);
-  // Each update dries them by 10 without a draw: level 20 shows the second set's overlay of the frame, and level 10
-  // the first set's, where the baby is.
+  assert.equal(baby.tears(), true);
+  // Each update dries them by 10 without a draw.
   assert.deepEqual(baby.update(), ["idle-sit-1"]);
-  assert.deepEqual(baby.tears(), ["#tears-idle-sit-1-1", "translate(500 300)"]);
+  assert.equal(baby.tears(), true);
   assert.deepEqual(baby.update(), ["idle-sit-2"]);
-  assert.deepEqual(baby.tears(), ["#tears-idle-sit-2-0", "translate(500 300)"]);
-  // At level 0 the tears are down, and the overlay is hidden.
+  assert.equal(baby.tears(), true);
+  // At level 0 the tears are down, and the frame of that update is shown without them.
   baby.update();
-  assert.equal(baby.tears(), null);
-  assert.deepEqual(state.voice.tears, {aim: 0, level: 0, drawn: 0, up: false});
+  assert.equal(baby.tears(), false);
+  assert.deepEqual(state.voice.tears, {aim: 0, level: 0, up: false, due: false, shown: false});
+  assert.deepEqual(baby.words, []);
+  // The hand takes the baby with the tears it has.
+  const held = idleBaby({voice: true, cry: true, entry: "24,24", sit: 400, words: [0, 0, 0],
+                         state: cryingState(null, up)});
+  held.entered();
+  held.press();
+  assert.equal(held.href(), "#held-reference-0");
+  assert.equal(held.tears(), true);
+});
+
+test("a new cry keeps the tears that were still drying", () => {
+  // The tears of the last cry have dried to level 40 when the fourth no starts a cry, as in the test of the cry's
+  // stages (words 40 and 0). Setting the stage clears their aim, level and byte, but nothing takes their balls away.
+  const state = cryingState(null, {aim: 0, level: 50, up: true, due: true, shown: true});
+  state.voice.disciplined = 3;
+  const baby = idleBaby({voice: true, entry: "24,24", sit: 400, state, words: [0, 0, 0]});
+  baby.entered();
+  baby.update();
+  assert.equal(state.voice.tears.level, 40);
+  baby.words.push(40, 0);
+  baby.binding.hear(4);
+  assert.deepEqual(baby.stages(), [0]);
+  assert.deepEqual(state.voice.tears, {aim: 0, level: 0, up: false, due: true, shown: true});
+  // The new cry's updates leave them as they are (its sound chance and its eyes draw word 0, its first sound word 0).
+  baby.words.push(0, 0, 0, 0, 0);
+  baby.updates(2);
+  assert.equal(baby.tears(), true);
   assert.deepEqual(baby.words, []);
 });

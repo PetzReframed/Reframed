@@ -2,21 +2,23 @@
 (web/babyz/ball-model-drawing.mjs, babyz/live-drawing.md).
 
 The form is the dolls' (tools/babyz/doll_model.py) with the faces of [Polygons] and the eye and iris pairs of [Eyes]:
-a frame's ball records after BabyModifyRawBallzData's moves and projections and the added balls' attachment, the LNZ
-fields the renderer reads and the palette. It holds what the prepared picture of the same frame draws
-(tools/babyz/pose_preview.py entry_pose_view), from the sections tools/babyz/baby_appearance.py reads for the stock
-baby or for a saved one: the textures, the paint balls and, of the added balls, those of group 0 that are untextured
-or show their texture, and no tear. The page draws the eyelids over the frame (web/babyz/eyes.mjs). baby_model
-converts the first frame of the baby's entry into the Nursery. live_frames converts the frames the pages draw live
-(babyz/live-drawing.md#on-the-pages): the fields they share once, with the number of base balls and each added ball's
-group for the depth order, and each frame's records by its number. layer_form converts the frames the baby's layers
-show to the moves they add to a frame (babyz/live-drawing.md#the-layers).
+the base balls' records of each frame after BabyModifyRawBallzData's moves and projections, the LNZ fields the renderer
+reads and the palette. It holds what the prepared picture of the same frame draws (tools/babyz/pose_preview.py
+entry_pose_view), from the sections tools/babyz/baby_appearance.py reads for the stock baby or for a saved one: the
+textures, the paint balls and, of the added balls, those of group 0 that are untextured or show their texture and the
+tears, which the page shows while the baby's tears are up. The page places the added balls itself, from the base ball
+and the offset that the form names for each, and draws the eyelids over the frame (web/babyz/eyes.mjs). live_frames
+converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the fields they share once, with the
+number of base balls and each added ball's group for the depth order, and each frame's records by its number.
+layer_form converts the frames the baby's layers show to the moves they add to a frame
+(babyz/live-drawing.md#the-layers).
 
-Run as a program with BABYZ_GAME_DIR set, it writes the frames that the playable Nursery page draws live, the crawl's
-and those of the turned baby among them, in the Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
+Run as a program with BABYZ_GAME_DIR set, it writes the frames that the house page draws live, in the Nursery's
+palette, as JSON for tools/babyz/benchmark_live_baby.mjs.
 """
 import argparse
 import base64
+from contextlib import suppress
 import json
 import os
 import struct
@@ -27,20 +29,23 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
 from server.petz.textures import indexed_bitmap
 from tools.babyz.baby_appearance import baby_attachments, baby_paints, baby_sections, baby_textures, shown_texture
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
-from tools.babyz.entry_animation import (crawl_frames, entry_animation, frame_poses, hold_frames, play_frames,
-                                        spin_frames, tickle_frames, turned_frames, walk_frames)
+from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_poses
 from tools.babyz.milk_materials import frame_angles
 from tools.babyz.nursery_inventory import NURSERY_MODULE
 from tools.babyz.pose_lines import base_lines, base_polygons
-from tools.babyz.pose_preview import moved_pose_balls
-from tools.babyz.pose_tears import AFTER_TILT_BASE, attached_position
+from tools.babyz.pose_preview import added_ball, moved_pose_balls
+from tools.babyz.pose_tears import AFTER_TILT_BASE, tear_balls
+
+# The level TearsWellUp has moved the tears to when their balls are sized, the first from 0 (VA 0x52f857): the balls
+# keep the sizes of that level while the tears are up (babyz/poses-and-saves.md).
+TEAR_LEVEL = 10
 
 
 def baby_form(module: PeFile, colors: list[str], poses: list[dict],
               sections: dict | None = None) -> tuple[dict, list[dict]]:
-    """The fields the frames of `poses` share, in the palette `colors`, and each pose's frame: its ball records and,
-    where they differ from the first pose's, the balls' diameters. `sections` holds the appearance the baby is drawn
-    from (tools/babyz/baby_appearance.py baby_sections), the stock baby's without it."""
+    """The fields the frames of `poses` share, in the palette `colors`, and each pose's frame: its base balls' records
+    and, where they differ from the first pose's, the balls' diameters. `sections` holds the appearance the baby is
+    drawn from (tools/babyz/baby_appearance.py baby_sections), the stock baby's without it."""
     sections = sections or baby_sections(module, colors)
     if not sections.get("default scales"):
         raise AssetError("BABYMASTER does not declare reference scales")
@@ -81,6 +86,24 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
         if len(fields) < 13 or not fields[12].is_integer() or not 0 <= fields[12] < 16:
             raise AssetError("A CU added ball names no group from 0 to 15")
         groups.append(int(fields[12]))
+    # The added balls are the same in every frame: `attached` names the base ball and the offset of each that has a
+    # place, for the page to put it there (web/babyz/live-models.mjs). InitAddedBallz clears the balls of the groups
+    # other than 0 until they are morphed (VA 0x4840b9), which the pages do for the tears alone, and the prepared
+    # pictures leave out a ball of group 0 whose texture they do not draw (tools/babyz/baby_appearance.py
+    # baby_attachments). That one keeps its place, as the mouth's ball 123 does, which food and drink are measured from.
+    tears = {}
+    with suppress(AssetError):
+        tears = {ball.index: ball for ball in tear_balls(sections, count, colors, TEAR_LEVEL)
+                 if ball.index not in omitted}
+    added_balls, attached = [], {}
+    for index, (row, group) in enumerate(zip(added, groups), count):
+        fields, ball = numbers(row), attachments.get(index) or tears.get(index)
+        added_balls.append(model_ball(0, False, -1, -1, -1, 0) if ball is None else
+                           model_ball(ball.diameter, index not in omitted and index not in tears, int(fields[4]),
+                                      ball.outline, int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
+        place = added_ball(sections, count, index) if ball or group == 0 else None
+        if place:
+            attached[str(index)] = [place[0], *place[1]]
     balls, frames = None, []
     for pose in poses:
         if count != len(pose["balls"]):
@@ -94,26 +117,12 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             pose_balls.append(model_ball(ball["size"] + difference + changes.get(index, 0), index not in omitted, fill,
                                          outline, edge, fuzz, texture(listed, fill)))
             frame.append([*ball["position"], *frame_angles(ball["words"])])
-        for index in range(count, count + len(added)):
-            ball = attachments.get(index)
-            if ball is None:
-                # InitAddedBallz clears the balls of the other groups until they are morphed (VA 0x4840b9), and the
-                # prepared pictures leave out a ball of group 0 whose texture they do not draw
-                # (tools/babyz/baby_appearance.py baby_attachments). Neither has a position.
-                pose_balls.append(model_ball(0, False, -1, -1, -1, 0))
-                frame.append(None)
-                continue
-            fields = numbers(added[index - count])
-            parent = moved[ball.parent]
-            pose_balls.append(model_ball(ball.diameter, index not in omitted, int(fields[4]), ball.outline,
-                                         int(fields[5]), ball.fuzz, texture(ball.texture, ball.color)))
-            # An added ball takes its parent's record and adds its offset turned by the parent's angles.
-            frame.append([*attached_position(parent, ball.offset), *frame_angles(parent["words"])])
+        pose_balls += added_balls
         balls = balls or pose_balls
         diameters = [ball["diameter"] for ball in pose_balls]
         frames.append({"frame": frame} if diameters == [ball["diameter"] for ball in balls]
                       else {"frame": frame, "diameters": diameters})
-    rows = base_lines(sections, max([count, *(index + 1 for index in attachments)]))
+    rows = base_lines(sections, max([count, *(index + 1 for index in (*attachments, *tears))]))
     before = sections.get("draw linez before ballz", [])
     if rows and (len(before) != 1 or numbers(before[0]) not in ([0], [1])):
         raise AssetError("Missing or invalid BABYMASTER line draw order")
@@ -150,72 +159,23 @@ def baby_form(module: PeFile, colors: list[str], poses: list[dict],
             "actorTilt": {"base": AFTER_TILT_BASE, "referenceBall": facer}, "scales": default_scale_specs(sections),
             "drawSmallBalls": draw_small_balls(sections), "drawLinesBeforeBalls": bool(rows and numbers(before[0])[0]),
             "balls": balls or [], "lines": lines, "paintBalls": paints, "textures": form_textures,
-            "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups,
-            "outline": True}, frames
+            "polygons": polygons, "eyes": eyes, "baseBallCount": count, "addedGroups": groups, "attached": attached,
+            "tears": list(tears), "outline": True}, frames
 
 
-def baby_model(game_dir: Path, colors: list[str]) -> dict:
-    """The converted form of the first frame of the baby's entry into the Nursery, in the palette `colors`."""
-    module = PeFile(game_dir / "Resource/BabyzRez.dll")
-    # The Nursery page enters the baby as adopted index 0 with load type 0, whose entry is the sitting action 2, and
-    # shows the action's first variant (babyz/poses-and-saves.md).
-    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
-    candidate = entry["candidates"][0]
-    form, (first,) = baby_form(module, colors, candidate["poses"][:1])
-    return {**form, "entry": {"action": entry["action"], "frame": candidate["frames"][0]}, "frame": first["frame"]}
-
-
-def live_frames(module: PeFile, executable: bytes, colors: list[str], crawl: bool = False,
-                tickle: bool = False, chair_poses: dict[int, dict] | None = None,
-                sections: dict | None = None) -> dict:
-    """The form of the frames the pages draw live, in the palette `colors`: those of the first script of the sitting
-    action 2, which a fresh baby enters with and the idle goal, the babble and the crib's sitting group play again. The
-    baby's master script holds the action for every load type. With `crawl` they include the frames of the idle goal's
-    crawl, the transitions to state 5 and back and the scripts of action 15 (babyz/autonomous-play.md#the-crawl),
-    those the baby idles with at another turn (TURNED_GROUPS, babyz/autonomous-play.md#turning-back-into-the-room) and
-    those of the spins that turn it in place, actions 363 and 364 (babyz/autonomous-play.md#turning-in-place), and
-    those of the walk toward a toy, action 432 and the transitions to its state 26 and back
-    (babyz/autonomous-play.md#walking-toward-a-toy), those of the pick-up and the swat that follow the walk and those
-    the baby plays with the toy in its hands and puts it down with (babyz/toys.md#playing-with-the-toy). With `tickle`
-    they include the frames of the tickle's actions 686, 683 and 689 and of the transitions to their states and back
-    (babyz/autonomous-play.md#tickling). The Kitchen supplies the high chair's poses so the baby can turn toward
-    the seat and keep that turn while feeding. `sections` holds the appearance the baby is drawn from
+def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], sections: dict | None = None) -> dict:
+    """The form of the frames a page draws live, in the palette `colors`: each frame of `poses`, its pose by its number
+    (tools/babyz/entry_animation.py candidate_poses). `sections` holds the appearance the baby is drawn from
     (tools/babyz/baby_appearance.py baby_sections), the stock baby's without it."""
-    entry = entry_animation(module, executable, 0, 0, pose_variant=0)
-    candidate = entry["candidates"][0]
-    numbers, poses = list(candidate["frames"]), list(candidate["poses"])
-    crawling = crawl_frames(module, executable) if crawl else []
-    if crawling:
-        turned = turned_frames(module, executable)
-        spins = spin_frames(module, executable)
-        walk = walk_frames(module, executable) if spins else []
-        play = play_frames(module, executable) if walk else []
-        hold = hold_frames(module, executable) if play else []
-        added = [number for number in dict.fromkeys([*crawling, *turned, *spins, *walk, *play, *hold])
-                 if number not in numbers]
-        numbers += added
-        poses += frame_poses(module, added)
-    if tickle:
-        added = [number for number in tickle_frames(module, executable) if number not in numbers]
-        numbers += added
-        poses += frame_poses(module, added)
-    if chair_poses:
-        added = [number for number in chair_poses if number not in numbers]
-        numbers += added
-        poses += [chair_poses[number] for number in added]
-    form, frames = baby_form(module, colors, poses, sections)
-    return {**form, "frames": {str(number): frame for number, frame in zip(numbers, frames)}}
+    form, frames = baby_form(module, colors, list(poses.values()), sections)
+    return {**form, "frames": {str(number): frame for number, frame in zip(poses, frames)}}
 
 
-def pack_frame(records: list, recorded: list[int]) -> str:
-    """A frame's ball records as text: for each ball of `recorded`, in order, its position as three signed 16-bit
-    little-endian words and its frame angles as three signed bytes, in base64. The balls it leaves out have no
-    record."""
-    if [index for index, record in enumerate(records) if record is not None] != recorded:
-        raise AssetError("A live frame gives other balls a record than the first one")
+def pack_frame(records: list) -> str:
+    """A frame's base balls' records as text: for each ball, in order, its position as three signed 16-bit
+    little-endian words and its frame angles as three signed bytes, in base64."""
     data = bytearray()
-    for index in recorded:
-        record = records[index]
+    for record in records:
         if (len(record) != 6 or any(type(value) is not int for value in record)
                 or not all(-0x8000 <= value < 0x8000 for value in record[:3])
                 or not all(-0x80 <= value < 0x80 for value in record[3:])):
@@ -224,29 +184,19 @@ def pack_frame(records: list, recorded: list[int]) -> str:
     return base64.b64encode(bytes(data)).decode("ascii")
 
 
-def unpack_frame(text: str, recorded: list[int], count: int) -> list:
-    """The ball records pack_frame packed, for a model of `count` balls."""
+def unpack_frame(text: str, count: int) -> list:
+    """The records pack_frame packed, of a model of `count` base balls."""
     data = base64.b64decode(text)
-    if len(data) != 9 * len(recorded):
+    if len(data) != 9 * count:
         raise AssetError("A packed live frame does not hold its balls' records")
-    records = [None] * count
-    for place, index in enumerate(recorded):
-        records[index] = list(struct.unpack_from("<3h3b", data, 9 * place))
-    return records
+    return [list(record) for record in struct.iter_unpack("<3h3b", data)]
 
 
 def packed_form(form: dict) -> dict:
     """The form live_frames gives as the pages carry it (babyz/live-drawing.md#the-size-of-the-pages): each frame's
-    records packed by pack_frame, and `recorded`, the balls that have a record, which are the same in every frame.
-    web/babyz/live-models.mjs unpacks a frame when it draws it."""
-    frames = form["frames"]
-    if not frames:
-        return form
-    first = next(iter(frames.values()))["frame"]
-    recorded = [index for index, record in enumerate(first) if record is not None]
-    return {**form, "recorded": recorded,
-            "frames": {number: {**frame, "frame": pack_frame(frame["frame"], recorded)}
-                       for number, frame in frames.items()}}
+    records packed by pack_frame. web/babyz/live-models.mjs unpacks a frame when it draws it."""
+    return {**form, "frames": {number: {**frame, "frame": pack_frame(frame["frame"])}
+                               for number, frame in form["frames"].items()}}
 
 
 def pack_layer(moves: list[tuple[int, int, int, int]]) -> str:
@@ -295,14 +245,12 @@ def layer_frames(module: PeFile, pairs, sections: dict | None = None) -> dict[st
     return layers
 
 
-def layer_form(module: PeFile, groups: dict, face: dict | None, parents: dict, sections: dict | None = None) -> dict:
+def layer_form(module: PeFile, groups: dict, face: dict | None, sections: dict | None = None) -> dict:
     """The baby's layers as a page that draws the baby live carries them beside its frames
     (babyz/live-drawing.md#the-layers): `layerScripts`, each script of the layered groups `groups`
     (tools/babyz/entry_animation.py layered_poses) as "<reference>:<frame>,<frame>,...", `face`, the mouth's and the
-    brows' layer types with their scripts in the same form (face_poses), `layers`, the moves of every frame those
-    scripts show (layer_frames, of the appearance `sections` holds), and `layerParents`, `parents`: the base ball that
-    each added ball with a record, and the mouth's point, is attached to and moves with. Nothing for a page without
-    such a script."""
+    brows' layer types with their scripts in the same form (face_poses), and `layers`, the moves of every frame those
+    scripts show (layer_frames, of the appearance `sections` holds). Nothing for a page without such a script."""
     if not groups and not face:
         return {}
     listed = [*(script for scripts in groups.values() for script in scripts),
@@ -313,15 +261,24 @@ def layer_form(module: PeFile, groups: dict, face: dict | None, parents: dict, s
 
     form = {"layers": layer_frames(module, [(reference, frame) for reference, frames in listed for frame in frames],
                                    sections),
-            "layerParents": parents,
             "layerScripts": {name: [text(script) for script in scripts] for name, scripts in groups.items()}}
     if face:
         form["face"] = {**face, "scripts": {script: text(poses) for script, poses in face["scripts"].items()}}
     return form
 
 
+def house_form(game_dir: Path) -> dict:
+    """The packed form of every frame the house page shows of a fresh baby, in the Nursery's palette."""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    colors = indexed_bitmap(PeFile(game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
+    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0, include_held=True,
+                            include_chair=True, include_crib=True, include_reach=True, include_table=True,
+                            include_crawl=True, include_tickle=True)
+    return packed_form(live_frames(module, colors, candidate_poses(entry["candidates"][0])))
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Write the baby's frames the pages draw live, converted in the "
+    parser = argparse.ArgumentParser(description="Write the baby's frames the house page draws live, converted in the "
                                                  "Nursery's palette, as JSON for tools/babyz/benchmark_live_baby.mjs")
     parser.add_argument("output", type=Path)
     parser.add_argument("--game-dir", type=Path, default=os.getenv("BABYZ_GAME_DIR"))
@@ -329,10 +286,7 @@ def main() -> None:
     if not args.game_dir:
         parser.error("Set BABYZ_GAME_DIR or pass --game-dir to identify the Babyz installation")
     try:
-        module = PeFile(args.game_dir / "Resource/BabyzRez.dll")
-        colors = indexed_bitmap(PeFile(args.game_dir / NURSERY_MODULE).get("BMP", "NURSERY"))[3]
-        # A Nursery page that holds the crawl draws the crawl's frames and those the turned baby idles with live too.
-        form = packed_form(live_frames(module, (args.game_dir / "Babyz.exe").read_bytes(), colors, crawl=True))
+        form = house_form(args.game_dir)
     except (OSError, AssetError) as exc:
         parser.exit(1, f"{exc}\n")
     args.output.write_text(json.dumps(form, separators=(",", ":")), encoding="utf-8")

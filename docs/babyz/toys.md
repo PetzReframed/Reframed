@@ -824,7 +824,7 @@ The state's update pops a frame, and a refused pop ends it. The pop that reads c
 
 **The held toy on the pages.** A toy the baby holds is placed in every update, after the frame is shown. A toy drawn from a filmstrip, whose pictures the page places in the filmstrip's coordinates, is moved so that the point (128, 90) of those coordinates lies on ball 119's point of the frame shown, as the original places it. A toy without such pictures, and the Rattle, whose frames carry their own hold point, is moved so that the middle of its rectangle lies on the ball.
 
-Where the pose view also holds the groups of the held toy's actions, the drops and plan 27's metascripts with their layered vocal actions (`hold_groups` in [the preparer](../../tools/babyz/entry_animation.py)), the page plays on after the pick-up. Their 446 frames that no other group shows are drawn live, which brings the playable Nursery to 1,177 live frames ([the size of the pages](live-drawing.md#the-size-of-the-pages)). Each group is needed for a path the baby takes:
+Where the pose view also holds the groups of the held toy's actions, the drops and plan 27's metascripts with their layered vocal actions (`hold_groups` in [the preparer](../../tools/babyz/entry_animation.py)), the page plays on after the pick-up. They show 446 frames that no other group shows ([the size of the pages](live-drawing.md#the-size-of-the-pages)). Each group is needed for a path the baby takes:
 
 | Groups | Frames | Why the page holds them |
 | --- | --- | --- |

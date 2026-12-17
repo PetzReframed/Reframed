@@ -328,26 +328,30 @@ class InstalledKitchenTests(unittest.TestCase):
         self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
                   "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
+        # The page makes these groups from the live frames' list and works out the points of the balls the form names
+        # for every frame it shows, the suckle ball and the head's ball among them (babyz/live-drawing.md#on-the-pages).
+        live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
+        frames = {name: data for name, _, data in live["groups"]}
+        self.assertEqual((live["ballPoints"]["data-suckle-ball"], live["ballPoints"]["data-head-ball"]), (123, 63))
+
+        def frame_count(prefix: str) -> int:
+            return sum(name.startswith(prefix) and name[len(prefix):].isdigit() for name in frames)
+
         for prefix, states in groups.items():
             with self.subTest(prefix=prefix):
-                self.assertIsNotNone(re.search(rf'<g id="{prefix}0"[^>]* data-states="{states}" '
-                                               r'data-suckle-ball="-?\d+,-?\d+"', html))
+                self.assertEqual(frames[f"{prefix}0"]["data-states"], states)
         # Action 435 has 26 frames, 433 16, 466 and 467 9 each, 62 13, 651 16 and 442 26.
-        counts = {prefix: len(re.findall(rf'<g id="{prefix}\d+"', html)) for prefix in groups}
+        counts = {prefix: frame_count(prefix) for prefix in groups}
         self.assertEqual(counts, {"chair-drop-": 26, "chair-sit-": 16, "suckle-start-": 9, "suckle-a-": 13,
                                   "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
         # Action 62 plays one of the five suckle sounds after its third frame.
-        self.assertIsNotNone(re.search(r'<g id="suckle-a-3"[^>]* data-sound="2395,2396,2397,2398,2399"', html))
+        self.assertEqual(frames["suckle-a-3"]["data-sound"], "2395,2396,2397,2398,2399")
         self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
         # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
         # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
-        self.assertIsNotNone(re.search(r'<g id="spoon-bite-0"[^>]* data-states="42,42" data-suckle-ball="-?\d+,-?\d+"',
-                                       html))
-        self.assertEqual(len(re.findall(r'<g id="spoon-bite-\d+"', html)), 19)
-        self.assertEqual([len(re.findall(rf'<g id="chair-444-{i}-\d+"', html)) for i in range(5)],
-                         [24, 24, 16, 16, 24])
-        self.assertRegex(html, r'<g id="chair-sit-0"[^>]* data-head-ball="-?\d+,-?\d+"')
+        self.assertEqual((frames["spoon-bite-0"]["data-states"], frame_count("spoon-bite-")), ("42,42", 19))
+        self.assertEqual([frame_count(f"chair-444-{script}-") for script in range(5)], [24, 24, 16, 16, 24])
         self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
                       'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
         self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)

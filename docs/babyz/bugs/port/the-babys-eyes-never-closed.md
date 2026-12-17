@@ -20,7 +20,7 @@ In every room the baby looked out of two round open eyes. It never blinked. It s
 - [`live-models.test.mjs`](../../../../tests/babyz/live-models.test.mjs) checks the lids drawn on a page, and the playback's own tests check each expression where it is asked for ([checks](../../live-drawing.md#checks)).
 - [`test_live_models.py`](../../../../tests/babyz/test_live_models.py) checks what the pose view writes and that the module gives each live frame the same basis of its eyes as the preparer.
 - The [authored browser check](../../../../tests/babyz/check_browser_authored_nursery.py) reads the pixels of both eyes in Chromium: the lids of a rested baby, shut lids and a blink that comes by itself.
-- With `BABYZ_GAME_DIR` set, [`test_installed_eyelids.py`](../../../../tests/babyz/test_installed_eyelids.py) compares the rules with the instructions of `Babyz.exe` and checks that shut lids cover both eyes of every frame that the playable Nursery draws live.
+- With `BABYZ_GAME_DIR` set, [`test_installed_eyelids.py`](../../../../tests/babyz/test_installed_eyelids.py) compares the rules with the instructions of `Babyz.exe` and checks that shut lids cover both eyes of every frame that the house page shows.
 
 Run them with `node --test tests/babyz/eyes.test.mjs tests/shared/eyelids.test.mjs tests/babyz/live-models.test.mjs`, `python -m unittest tests.babyz.test_live_models tests.babyz.test_installed_eyelids` and `python -m tests.babyz.check_browser_authored_nursery --live-baby-only`.
 

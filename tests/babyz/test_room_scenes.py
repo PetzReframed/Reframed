@@ -183,6 +183,9 @@ class RoomSceneTests(unittest.TestCase):
         self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187"')
         self.assertEqual(table_attribute("Clothes Closet", '<section><g id="crib-sit-0"></g></section>'), "")
         self.assertEqual(table_attribute("Back Yard", pose), "")
+        # A table's group drawn live is one the page makes from the live frames' list.
+        live = '<script type="application/json" id="baby-live">{"groups":[["table-drop-0",5691,{}]]}</script>'
+        self.assertEqual(table_attribute("Clothes Closet", live), table_attribute("Clothes Closet", pose))
 
     def test_page_places_the_baby_on_the_room_floor_and_keeps_it_in_that_room(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
