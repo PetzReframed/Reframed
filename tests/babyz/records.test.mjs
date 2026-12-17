@@ -96,7 +96,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
                                {textContent: JSON.stringify(data)});
   const doc = new FakeNode("document", {children: [scene, source]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
-  const pending = new Set(), audios = [], saves = [], events = [];
+  const pending = new Set(), audios = [], saves = [], events = [], pushes = [];
   class Audio {
     constructor(src) { Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
     play() { this.paused = false; return Promise.resolve(); }
@@ -118,6 +118,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   for (const type of ["pickup", "drop", "scratch", "cabinet"]) {
     doc.addEventListener(`babyz-record-${type}`, () => events.push(type));
   }
+  doc.addEventListener("babyz-event-to-all", event => pushes.push([event.detail.event, event.detail.at]));
   bindRecords(doc, clock);
   // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
   bindToyMotion(doc, clock);
@@ -128,7 +129,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     return event;
   };
   return {
-    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events,
+    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events, pushes,
     press: (point, time) => pointer("pointerdown", point, time),
     pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
     rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
@@ -270,6 +271,34 @@ test("a record released gently on the player plays its song, and a press on the 
   room.rightPress([100, 200]);
   assert.equal(room.audios.length, 2);
   assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
+});
+
+test("the player sends event 17 as a song starts and event 13 every 98th update while it plays", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  // The player's draw point is the middle of (40, 150)-(120, 210).
+  assert.deepEqual(room.pushes.splice(0), [[17, [80, 180]]]);
+  room.update(97);
+  assert.deepEqual(room.pushes, []);
+  room.update();
+  assert.deepEqual(room.pushes.splice(0), [[13, [80, 180]]]);
+  room.update(98);
+  assert.deepEqual(room.pushes.splice(0), [[13, [80, 180]]]);
+  // A room that the house page hides sends nothing, and an ended song nothing more.
+  room.scene.attributes.hidden = "";
+  room.scene.matches = selector => selector === "[hidden]" || FakeNode.prototype.matches.call(room.scene, selector);
+  room.update(98);
+  assert.deepEqual(room.pushes, []);
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  room.update(98);
+  assert.deepEqual(room.pushes, []);
+  // A right press plays the song again, with event 17, and counts from its start again.
+  delete room.scene.matches;
+  room.rightPress([100, 200]);
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
 });
 
 test("a player that holds a record takes no other, and a fast release throws a record without the drop", () => {

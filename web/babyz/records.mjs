@@ -168,6 +168,20 @@ export function bindRecords(doc, clock = globalThis) {
     needleNode.setAttribute("transform", `translate(${x} ${y})`);
   }
   const playing = () => Boolean(audio) && !audio.paused && !audio.ended;
+  // The player sends events about itself to every character with the empty sprite as the second sprite, which entry
+  // playback gives the baby of the room the player is in (web/babyz/entry-playback.mjs pushed). Its draw point is the
+  // middle of its drawn rectangle (XSprite::GetDrawPoint, VA 0x42c6e0).
+  const playerPoint = [Math.trunc((player[0] + player[2]) / 2), Math.trunc((player[1] + player[3]) / 2)];
+  const push = event => svg.dispatchEvent(new CustomEvent("babyz-event-to-all", {bubbles: true,
+                                                                                detail: {event, at: playerPoint}}));
+  // Sprite_Record_Player_X1::RunUpdate sends event 13 while the song plays, in each update whose number the game's
+  // count divides by 98 (VA 0x639b14-0x639b4e). Only the room the player is in runs its update (Oberon::Run,
+  // VA 0x5f3287). The page counts its updates from the song's start.
+  let updates = 0, updateTimer = null;
+  function playerUpdate() {
+    updateTimer = playing() ? clock.setTimeout(playerUpdate, UPDATE) : null;
+    if (updateTimer && ++updates % 98 === 0 && !scene?.closest("[hidden]")) push(13);
+  }
   function needlePlays() {
     // Sprite_Record_Player_X1::RunAlways pushes Playing again when the group ends while the song plays
     // (VA 0x639707). Once the song has ended the needle keeps the group's last frame.
@@ -192,13 +206,19 @@ export function bindRecords(doc, clock = globalThis) {
     audio = new clock.Audio(onTurntable.audio);
     audio.play().catch(error => console.warn("Family Room song:", error));
     needlePlays();
+    // It then sends event 17 about the player (VA 0x639615-0x639627).
+    push(17);
+    clock.clearTimeout(updateTimer);
+    updates = 0;
+    updateTimer = clock.setTimeout(playerUpdate, UPDATE);
   }
   function stopPlaying() {
     // stop_playing rests the needle and stops the song (VA 0x639633).
     audio?.pause();
     audio = null;
     clock.clearTimeout(needleTimer);
-    needleTimer = null;
+    clock.clearTimeout(updateTimer);
+    needleTimer = updateTimer = null;
     showNeedle(needle.resting[0]);
   }
   function putOnPlayer(record) {
