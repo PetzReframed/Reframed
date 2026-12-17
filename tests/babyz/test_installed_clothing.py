@@ -69,6 +69,9 @@ HIT_CLOTHES = "?HitTestForClothes@XBallz@@QAEHABU?$XTRect@HJ@@AAVBallState@@ABU?
 HIT = "?HitTest@XBallz@@QAEHABU?$XTRect@HJ@@AAVBallState@@ABU?$XTPoint@H@@@Z"
 JUMP_CUT = "?JumpCutToCursor@XCursor@@QAEXW4CursorType@@_N@Z"
 TO_NEUTRAL = "?PushTransitionToNeutral@XCursor@@QAEXW4CursorType@@@Z"
+UPDATE_SWING = "?UpdateSwing@ScriptSprite@@UAEXXZ"
+SET_SWING = "?SetSwingTarget@Fudger@@QAEXJ_NHN@Z"
+RESTING_ROLL = "?GetRestingZ@ToySprite3D@@UAEH_N@Z"
 TAKEN_OFF = "?CreateClothingTakenOffBaby@BabySprite@@UAEXVClothingSpec@@_NH1@Z"
 DLL_NEW = "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z"
 RAND2 = "?rand2@@YAHHH@Z"
@@ -122,6 +125,13 @@ EXPORTS = {
     "?InitToyResources@ToySprite3D@@UAEXXZ": 0x67a635,
     "?InitToy@Sprite_Clot_More@@UAEX_NPAVHost@@@Z": 0x699f27,
     "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z": 0x67a820,
+    "?FixupAddBalls@Linez@@QAEXABVBallAttachInfo@@ABV?$pfvector@UBallAdd@@PBD@@H@Z": 0x4c063b,
+    "?DoDrawLine@XBallz@@QAEXPAVXDrawPort@@PBVBallState@@PBVBallFrameEx@@HABU?$XTPoint@H@@@Z": 0x4906fb,
+    "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ": 0x642140,
+    "?GetHoldPoint@ScriptSprite@@UBE?AU?$XTPoint@H@@XZ": 0x4d5df6,
+    UPDATE_SWING: 0x4dd238,
+    SET_SWING: 0x4ae77c,
+    RESTING_ROLL: 0x58b890,
     ADD_TO: 0x44071e,
     PUT_ON_ALL: 0x44023e,
     XSOUND_INIT: 0x4f20e1,
@@ -259,6 +269,9 @@ VTABLES = {
         0x3e4: "?InitToyResources@ToySprite3D@@UAEXXZ",
         0x348: SPRITE_IS_DIAPER,
         0x424: "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z",
+        0x19c: UPDATE_SWING,
+        0x48: "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ",
+        0x43c: RESTING_ROLL,
     },
     "??_7Sprite_Clot_Diaper@@6BXSound@@@": {
         0x250: "?RunClicksGrabbed@Sprite_Clot_Diaper@@UAEXPBD@Z",
@@ -301,6 +314,12 @@ CODE = (
     (0x67a68e, "68000100008d85f4fdffff5068ea0300008b8ddcfdffff8b1152ff15c8866c00"),
     # ... and builds only the _Away filmstrip's path.
     (0x67a6b4, "8d85f4fdffff508d8df4fdffff516870a57a006884a57a008d95f4feffff52ff15e0836c00"),
+    # Sprite_Clot_More::InitToy sets adjective 0 to 1 and adjective 21, the gravity, to 15 ...
+    (0x699f71, "6a016a008b8decfeffff8b85ecfeffff8b10ff923c0200006a0f6a158b8decfeffff8b85ecfeffff8b10ff923c020000"),
+    # ... ScriptSprite::UpdateSwing swings the roll by the hand's x with the sign turned, and ToySprite3D::GetRestingZ
+    # draws the resting roll from -8 to 8.
+    (0x4dd310, "8b4df8f7d951ba0100000069d2b80000008b45cc8d8c10d0010000e84c14fdff"),
+    (0x58b890, "558bec51894dfcff152c846c00c1f80299b911000000f7f98bc283e8088be55dc20400"),
     # Sprite_Clot_More::InitToy loads the Clothes model through slot +0x424 and, when the species 2 reading has a part,
     # dresses the model with Clothing::AddTo and Clothing::PutOnAll.
     (0x69a04d, "6a00682c4600006870257b008b8decfeffff8b85ecfeffff8b10ff92240400008b85ecfeffffc68081390000018b8decfeff"
@@ -786,6 +805,7 @@ CODE = (
 # The calls the cited code makes to exported routines, by call instruction. PetModule::CreateBaby takes every garment
 # off the new baby at 0x6103dc, and XSound::XSoundInit loads the sound list at 0x4f23d4.
 CALLS = {
+    0x4dd32b: SET_SWING,
     0x440179: REMOVE_BALLS, 0x698ec6: INIT_FROM_FILE, 0x698ef1: INIT_FROM_FILE, 0x698f1c: INIT_FROM_FILE,
     0x69a0cb: ADD_TO, 0x69a0fd: PUT_ON_ALL, 0x6793fa: XSOUND_INIT, 0x67a7b6: XSOUND_INIT,
     0x699ceb: TOY_DROPPED, 0x69a19b: TOY3D_DROPPED, 0x6abf07: FLAT_DROPPED, 0x589ab1: DROP_ON,
@@ -835,6 +855,7 @@ THUNK_CALLS = {
 IMPORT_CALLS = {
     0x698ea0: "sprintf", 0x67921f: "LoadStringA", 0x67924a: "sprintf", 0x679317: "sprintf", 0x67a6a8: "LoadStringA",
     0x67a6d3: "sprintf", 0x6793e4: "sprintf", 0x67a7a0: "sprintf", 0x44239f: "memmove", 0x442650: "memmove",
+    0x58b897: "rand",
     0x5742f5: "rand", 0x574879: "rand", 0x590bbe: "time", 0x572ab7: "rand", 0x572b04: "rand", 0x5c4a8e: "rand",
     0x5c4abf: "rand", 0x5978a9: "sprintf", 0x5e8a2e: WRITE, 0x5e8a4c: WRITE, 0x5e8a6a: WRITE, 0x5e8aa4: WRITE,
     0x5e8acd: WRITE, 0x5e8ae0: WRITE, 0x6013e7: WRITE, 0x6013fc: WRITE, 0x601410: WRITE, 0x6017c2: WRITE,

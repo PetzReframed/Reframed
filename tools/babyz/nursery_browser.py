@@ -16,7 +16,7 @@ from server.petz.audio import decode_wave
 from server.petz.legacy_filmstrip import decode_legacy_filmstrip
 from server.petz.textures import indexed_bitmap, png_image
 from server.petz.ui_assets import sprite_png
-from tools.babyz.clothing import KINDS, WHITE_DIAPER, Garment, saved_clothes
+from tools.babyz.clothing import KINDS, WHITE_DIAPER, AddedGarment, Garment, saved_clothes
 from tools.babyz.doll_model import doll_model
 from tools.babyz.hosted_nursery import write_hosted_nursery
 from tools.babyz.nursery_crib import CRIB_SOUNDS, crib_attribute, energy_output
@@ -266,8 +266,8 @@ FIRST_FILL_SIZES = {("Nursery", "Intercom"): 100, ("Nursery", "Rubber Star Ball"
                     ("Attic", "White Pillow"): 100, ("Attic", "Blue Pillow"): 100,
                     ("Back Yard", "Watering Can"): 100, ("Back Yard", "Tulip Seeds"): 100}
 # The Beach Ball's InitToyExtraCode sets adjective 21, the gravity, to 30 where other toys keep 50 (Beach Ball RVA
-# 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy sets a garment's to 15 (VA
-# 0x699a8d-0x699a9f, babyz/clothing.md#a-garment-in-the-hand).
+# 0x1356-0x135e, babyz/toys.md#the-beach-ball), and Sprite_Clot_Flat::InitToy and Sprite_Clot_More::InitToy set a
+# garment's to 15 (VA 0x699a8d-0x699a9f, 0x699f27, babyz/clothing.md#a-garment-in-the-hand).
 NEW_TOY_GRAVITY, GARMENT_GRAVITY = {"Beach Ball": 30}, 15
 # The size that InitToyExtraCode gives a new toy of these modules (babyz/toys.md), for a toy that a closet gives the
 # hand in a room whose first fill does not place one. A new Rubber Duo Ball, Rag and Blue Brush draw their size, which
@@ -560,6 +560,15 @@ def movable_toy_element(width: int, height: int, toy_name: str, toy_id: str, ins
             + "".join(images) + "</g></svg>")
 
 
+def garment_model(width: int, height: int, garment: str, room: str) -> str:
+    """The model of the copies that the hand takes of an added garment, a 3D toy without pictures of its own: the page
+    draws it as it draws the baby (web/babyz/live-models.mjs, babyz/clothing.md#a-garment-in-the-hand)."""
+    # closet imports this module, so it is imported here.
+    from tools.babyz.closet import slug
+    settings = f' data-gravity="{GARMENT_GRAVITY}" data-garment="{garment}" data-model=""'
+    return movable_toy_element(width, height, garment, slug(garment), "", room, settings, width // 2, height // 2, [])
+
+
 def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: list[str]) -> str:
     """The layer a room's bubbles are drawn in, above its toys (web/babyz/bubbles.mjs): hidden, one group for each size
     class with the frames of its Used group and its Pop group, the models of the bubbles the page makes. Sprite_Bubble::
@@ -587,7 +596,7 @@ def bubble_layer(game_dir: Path, room: str, width: int, height: int, colors: lis
 
 def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]], width: int, height: int,
               colors: list[str], language: str, models: list[str] = (),
-              garments: dict[str, Garment] | None = None) -> tuple[str, str, str]:
+              garments: dict[str, Garment | AddedGarment] | None = None) -> tuple[str, str, str]:
     """The carried toys of a room's first fill, each at its point and in the given draw order, carried, thrown and kept
     as the Nursery's ball (babyz/toys.md#the-hand-and-a-toy): their layers with the module that binds them, the data
     block of their sounds and the page lines that play them. The lines listen on the room's own scene, so that on the
@@ -602,6 +611,7 @@ def room_toys(game_dir: Path, room: str, toys: list[tuple[str, tuple[int, int]]]
         worn = [(name, name) for name in garments] + [(f"Dirty {name}", name) for name, garment in garments.items()
                                                       if garment.kind == KINDS.index("Diaper") + 1]
         views.append('<template data-toy-models="">' + "".join(
+            garment_model(width, height, garment, room) if isinstance(garments[garment], AddedGarment) else
             movable_toy_view(game_dir, width, height, colors, toy, None, "", (width // 2, height // 2), room,
                              garment=garment) for toy, garment in worn) + "</template>")
     intercom = Path(__file__).resolve().parents[2] / "web/babyz/intercom.mjs"
@@ -1120,8 +1130,8 @@ p {{ margin:.4em 0 1em }}
 .scene img[hidden] {{ display:none }}
 .scene canvas {{ position:absolute; pointer-events:none; image-rendering:pixelated }}
 .scene .movable-toy {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
-.movable-toy image {{ pointer-events:all; cursor:grab }}
-.movable-toy [aria-pressed=true] image {{ cursor:grabbing }}
+.movable-toy image, .movable-toy [data-toy-frame] rect {{ pointer-events:all; cursor:grab }}
+.movable-toy [aria-pressed=true] :is(image, rect) {{ cursor:grabbing }}
 .movable-toy [data-clock-swing] {{ pointer-events:none }}
 .scene .toy-bubbles {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; image-rendering:pixelated }}
 .scene .nursery-prop {{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; shape-rendering:crispEdges }}

@@ -1,27 +1,34 @@
 // The baby's clothes on the pages (web/babyz/clothing.mjs, babyz/clothing.md#in-the-browser), on authored garments: the
-// form of a dressed baby, what the baby can wear together, what a take-off brings back, a kept state, and the live
-// drawing that shows a garment as it goes on and off.
+// form of a dressed baby, the balls and lines of a hat, what the baby can wear together, what a take-off brings back,
+// a kept state, the live drawing that shows a garment as it goes on and off, and the hat in the hand.
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createWardrobe, dressedForm} from "../../web/babyz/clothing.mjs";
+import {drawBallModel} from "../../web/babyz/ball-model-drawing.mjs";
+import {createWardrobe, dressedForm, garmentModel} from "../../web/babyz/clothing.mjs";
 import {bindLiveModels, drawBabyFrame, liveFrameAttributes, pictureMarkup} from "../../web/babyz/live-models.mjs";
 
 // A garment of `kind` that restyles the balls `balls` in palette color `fill`.
 const garment = (kind, balls, fill = 100) => ({kind, balls: balls.map(ball => [ball, fill, 53, 0, -1, 1, -1]),
                                                paintBalls: []});
-// One garment of each flat kind, two diapers and two pairs of socks. A shirt and pants share no ball.
+// A garment of `kind` that brings balls of its own, the first one without a size, from ball 0 of the baby.
+const added = (kind, balls = [[0, 0, 0, 0, 100, 53, 0, -1, -1], [10, -5, 3, 8, 100, 53, 0, -1, -1]], more = {}) =>
+  ({kind, balls: [], paintBalls: [], parent: 0, head: false, size: 10, scales: [1, 1, 5], lines: [], added: balls,
+    ...more});
+// One garment of each flat kind, two diapers and two pairs of socks, two hats and glasses. A shirt and pants share no
+// ball.
 const GARMENTS = {
   "White Diaper": garment(1, [66, 67, 70], 15), "Other Diaper": garment(1, [66, 67, 70]),
   Coveralls: garment(2, [4, 59, 66, 67, 70]), Jumper: garment(3, [4, 59, 60, 66, 67, 70]),
   Onesie: garment(4, [4, 66, 67, 70]), Pants: garment(5, [1, 66, 67, 70]), Shirt: garment(6, [4]),
-  Socks: garment(7, [59, 60]), "Other Socks": garment(7, [59, 60]),
+  Socks: garment(7, [59, 60]), "Other Socks": garment(7, [59, 60]), Hat: added(8), "Other Hat": added(8),
+  Glasses: added(12),
 };
-const wardrobe = (...worn) => createWardrobe({garments: GARMENTS, worn});
+const wardrobe = (...worn) => createWardrobe({garments: GARMENTS, worn}, 100);
 
 test("a dressed baby's balls take the garments' styles, sizes, textures and paint balls", () => {
   const ball = fields => ({diameter: 10, fill: 40, outlineColor: 244, fuzz: 2, outline: 1, texture: null, ...fields});
   const form = {
-    balls: [ball(), ball({fill: 45}), ball({texture: 0})], textures: ["skin"],
+    balls: [ball(), ball({fill: 45}), ball({texture: 0})], textures: ["skin"], lines: [], attached: {}, addedGroups: [],
     paintBalls: [{ball: 0, size: 50, texture: 0}, {ball: 2, size: 60, texture: null}],
     clothing: {worn: ["Shirt"], textures: ["plaid"], garments: {
       Shirt: {kind: 6, balls: [[2, 100, 53, 0, -1, 3, 0]], paintBalls: [{ball: 2, size: 70, texture: 0}]},
@@ -45,12 +52,48 @@ test("a dressed baby's balls take the garments' styles, sizes, textures and pain
 
 test("a baby with nothing over its diaper's balls shows them in the color of ball 8", () => {
   const balls = Array.from({length: 71}, (_, index) => ({diameter: 10, fill: index === 8 ? 45 : 15}));
-  const form = {balls, textures: [], paintBalls: [], clothing: {worn: [], textures: [], garments: GARMENTS}};
+  const form = {balls, textures: [], paintBalls: [], lines: [], attached: {}, addedGroups: [],
+                clothing: {worn: [], textures: [], garments: GARMENTS}};
   const fills = worn => [66, 67, 69, 70].map(ball => dressedForm(form, worn).balls[ball].fill);
   assert.deepEqual(fills([]), [45, 45, 15, 45]);
   assert.deepEqual(fills(["Shirt", "Socks"]), [45, 45, 15, 45]);
   assert.deepEqual(fills(["White Diaper"]), [15, 15, 15, 15]);
   assert.deepEqual(fills(["Pants"]), [100, 100, 15, 100]);
+});
+
+test("an added garment brings balls and lines of its own, fitted to the ball it hangs from", () => {
+  const ball = {diameter: 10, shown: true, fill: 40, outline: -1, outlineColor: 244, fuzz: 0, texture: null};
+  const line = {start: 0, end: 1, fill: -1, left: 244, right: 244, startWidth: 100, endWidth: 100, outline: 0, fuzz: 0,
+                mode: 0};
+  const hat = added(8, [[0, -10, 0, 0, 58, 53, 0, -1, -1], [5, -7, 3, 12, 83, 54, 2, 1, 0]],
+                    {parent: 1, head: true, size: 40, scales: [.5, .8, 10],
+                     lines: [[0, 1, -1, 244, 244, 100, 100, 0, 0, 0]]});
+  const tail = added(17, [[0, 0, 8, 4, 60, 53, 0, -1, -1]], {size: 10, scales: [1, 1, 5]});
+  const form = {
+    balls: [ball, {...ball, diameter: 40}, ball], lines: [{...line, end: 2}], textures: ["skin"], paintBalls: [],
+    attached: {2: [0, 1, 2, 3]}, addedGroups: [0], head: {neck: 0, balls: [1, 2], yaw: [-40, 40]},
+    clothing: {worn: [], textures: ["felt"], garments: {Hat: hat, Tail: tail, Shirt: garment(6, [1])}},
+  };
+  const before = structuredClone(form), dressed = dressedForm(form, ["Hat"]);
+  // Half of ball 1, 20, stands for the base ball size 10 in the ball scale 0.8: 2.5 times the garment's sizes in that
+  // scale, and 1.25 times its offsets in the point scale 0.5. A half goes away from zero (VA 0x4c063b, 0x492cb0).
+  assert.deepEqual(dressed.balls.slice(3), [{...ball, diameter: 0, fill: 58, outlineColor: 53},
+                                            {diameter: 24, shown: true, fill: 83, outlineColor: 54, fuzz: 2, outline: 1,
+                                             texture: 1}]);
+  assert.deepEqual(dressed.attached, {2: [0, 1, 2, 3], 3: [1, 0, -13, 0], 4: [1, 6, -9, 4]});
+  assert.deepEqual([dressed.lines, dressed.addedGroups, dressed.head, dressed.textures],
+                   [[form.lines[0], {...line, start: 3, end: 4}], [0, 0, 0], {...form.head, balls: [1, 2, 3, 4]},
+                    ["skin", "felt"]]);
+  // The balls of two added garments follow each other as they were put on. One that hangs from a ball of the body does
+  // not turn with the head. A shirt that grows ball 1 by one leaves half of it at 20, by two makes it 21.
+  const both = dressedForm(form, ["Tail", "Shirt", "Hat"]);
+  assert.deepEqual([both.attached[3], both.balls[3].diameter, both.head.balls], [[0, 0, 0, 8], 4, [1, 2, 4, 5]]);
+  assert.deepEqual([both.lines[1].start, both.attached[5], both.balls[5].diameter], [4, [1, 6, -9, 4], 24]);
+  form.clothing.garments.Shirt.balls[0][5] = 2;
+  const grown = dressedForm(form, ["Hat", "Shirt"]);
+  assert.deepEqual([grown.attached[4], grown.balls[4].diameter, grown.balls[1].diameter], [[1, 7, -9, 4], 25, 42]);
+  form.clothing.garments.Shirt.balls[0][5] = 1;
+  assert.deepEqual(form, before);
 });
 
 test("a garment goes on only over the kinds it can be worn with", () => {
@@ -65,6 +108,23 @@ test("a garment goes on only over the kinds it can be worn with", () => {
   assert.deepEqual(refusing("Shirt"), ["Coveralls", "Jumper", "Onesie", "Shirt"]);
   assert.deepEqual(refusing("Other Socks"), ["Jumper", "Socks"]);
   assert.equal(wardrobe().put("Unknown"), false);
+  // A garment that brings balls of its own keeps only its own kind off, and goes on over every flat one.
+  assert.deepEqual(refusing("Hat"), []);
+  assert.equal(wardrobe("Hat").put("Other Hat"), false);
+  const clothes = wardrobe("Hat");
+  for (const name of ["Jumper", "Glasses"]) assert.equal(clothes.put(name), true);
+  assert.deepEqual(clothes.state().worn, ["Hat", "Jumper", "Glasses"]);
+});
+
+test("a press on a ball that a garment brought takes that garment off", () => {
+  const clothes = wardrobe("White Diaper", "Hat", "Shirt", "Glasses");
+  // The baby's own 100 balls come first, then the hat's two and the glasses' two.
+  assert.deepEqual(clothes.balls(), [66, 67, 70, 100, 101, 4, 102, 103]);
+  assert.equal(clothes.take(101, false), "Hat");
+  assert.deepEqual(clothes.balls(), [66, 67, 70, 4, 100, 101]);
+  assert.equal(clothes.take(103, false), null);
+  assert.equal(clothes.take(101, false), "Glasses");
+  assert.deepEqual(clothes.state().worn, ["White Diaper", "Shirt"]);
 });
 
 test("a garment over the diaper takes it off, and the diaper comes back with the garment's take-off", () => {
@@ -130,7 +190,8 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
     // The second frame gives its balls sizes of its own.
     frames: {10: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]]},
              11: {frame: [[0, 0, 0, 0, 0, 0], [4, 0, 10, 0, 0, 0]], diameters: [10, 16]}},
-    clothing: {worn: [], textures: [], garments: {Shirt: garment(6, [1]), Socks: garment(7, [0], 70)}},
+    clothing: {worn: [], textures: [], garments: {Shirt: garment(6, [1]), Socks: garment(7, [0], 70),
+                                                  Hat: added(8, undefined, {parent: 1})}},
   };
   const group = number => ({dataset: {liveFrame: number}, attributes: {}, innerHTML: "", parentNode: {append() {}},
                             querySelectorAll: () => [], setAttribute(key, value) { this.attributes[key] = value; }});
@@ -147,19 +208,22 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
       bindLiveModels({getElementById: id => elements[id] ?? null, querySelectorAll: selector => selector
         .startsWith("#room-entry-pose") ? [place] : [], createElementNS: () => group("0"),
         addEventListener: (type, listener) => { listeners[type] = listener; },
-        dispatchEvent: ({type, detail}) => changes.push([type, detail.worn])});
+        dispatchEvent: ({type, detail}) => changes.push([type, ...detail ? [detail.worn] : []])});
     } finally {
       globalThis.MutationObserver = globalObserver;
     }
   };
   start();
+  // The movable toys hear that the page draws the garments that the hand takes.
+  assert.deepEqual(changes.splice(0), [["babyz-garments-ready"]]);
   const ask = detail => { listeners["babyz-baby-clothes"]({detail}); return detail; };
   // The shown frame is the picture of the dressed form, and its data that picture's.
   const check = (id, number, worn) => {
     const dressed = dressedForm(form, worn), shown = elements[id];
     assert.equal(shown.innerHTML, pictureMarkup(drawBabyFrame(dressed, number), {clipId: `live-eye-${id}`}));
     for (const name of worn) {
-      assert.ok(shown.innerHTML.includes(form.palette[form.clothing.garments[name].balls[0][1]]), name);
+      const {balls, added} = form.clothing.garments[name];
+      assert.ok(shown.innerHTML.includes(form.palette[added ? added[1][4] : balls[0][1]]), name);
     }
     assert.equal(shown.attributes["data-hit-balls"], liveFrameAttributes(dressed, number, {})["data-hit-balls"]);
   };
@@ -179,12 +243,53 @@ test("the page draws the baby shown in the clothes it wears as they change, and 
   assert.deepEqual([taken.taken, taken.kind, taken.state.worn], ["Shirt", 6, []]);
   check("entry-reference-1", 11, []);
   // Each change is told, for the storage to keep, and the next load starts with the clothes kept.
-  assert.deepEqual(changes, [["babyz-clothes", ["Shirt"]], ["babyz-clothes", []]]);
+  assert.deepEqual(changes.splice(0), [["babyz-clothes", ["Shirt"]], ["babyz-clothes", []]]);
+  // A hat's ball is drawn too, in a frame that gives the baby's own balls their sizes, and the depth order starts
+  // afresh with it.
+  assert.deepEqual(ask({put: "Hat"}).balls, [2, 3]);
+  check("entry-reference-1", 11, ["Hat"]);
+  assert.ok(elements["entry-reference-1"].attributes["data-hit-balls"].includes("[3,"));
+  assert.equal(ask({take: 3, table: false}).taken, "Hat");
+  check("entry-reference-1", 11, []);
+  changes.splice(0);
   start({worn: ["Socks"], diaper: "White Diaper", socks: "Socks"});
   check("entry-reference-0", 10, ["Socks"]);
   // A baby without a diaper gets one as it loads, where the page has one.
   form.clothing.garments["White Diaper"] = garment(1, [1]);
   start({worn: ["Socks"], diaper: "White Diaper", socks: "Socks"});
   check("entry-reference-0", 10, ["Socks", "White Diaper"]);
-  assert.equal(changes.length, 2);
+  assert.deepEqual(changes, [["babyz-garments-ready"], ["babyz-garments-ready"]]);
+  // A hat in the hand is drawn at the roll asked for, in a frame that its toy shows and the hand holds by the middle.
+  const asked = {garment: "Hat", roll: 64, frame: null};
+  listeners["babyz-garment-frame"]({detail: asked});
+  const picture = drawBallModel({...garmentModel(form, "Hat"), roll: 64}), {attributes, innerHTML} = asked.frame;
+  const [x, y] = [-(picture.width >> 1), -(picture.height >> 1)];
+  assert.deepEqual(attributes, {"data-toy-frame": "Turn", "data-roll": "64", "data-hold": "0,0", x: String(x),
+                                y: String(y), width: String(picture.width), height: String(picture.height),
+                                display: "none"});
+  assert.equal(innerHTML, `<rect x="${x}" y="${y}" width="${picture.width}" height="${picture.height}" fill="none"/>` +
+    pictureMarkup(picture, {dx: x - picture.bounds[0], dy: y - picture.bounds[1]}));
+});
+
+test("a garment in the hand keeps its own size and place, and its balls take the third color of their ramps", () => {
+  // The baby is drawn at 60 and 70 percent, and the form holds the garment's scales by the baby's.
+  const form = {
+    palette: [], scales: {points: 60, balls: 70}, textures: ["skin"],
+    clothing: {worn: [], textures: ["straw"], garments: {
+      Hat: added(8, [[4, -20, 2, 0, 244, 53, 0, -1, -1], [14, -25, 5, 8, 100, 229, 3, 1, 0],
+                     [-6, -20, 2, 6, 9, 230, 0, -1, -1]],
+                 {size: 80, scales: [1.5, 1.2, 40], lines: [[0, 2, 57, 10, 255, 90, 80, 0, 0, 1]]})}}};
+  const {balls, frame, lines, textures, scales} = garmentModel(form, "Hat");
+  // Points by 1.5 * 60 / 100 = 0.9 and sizes by 1.2 * 70 / 130 = 0.646, over the 0.646 by which the garment's own
+  // scales fit its base ball of 40 to itself. The first ball's place is the hand's, and the model's own ball has no
+  // size.
+  assert.deepEqual(frame, [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0], [14, -7, 4, 0, 0, 0], [-14, 0, 0, 0, 0, 0]]);
+  assert.deepEqual(balls.map(({diameter}) => diameter), [0, 0, 8, 6]);
+  // Colors 10 through 229 take the third of their ramp's ten.
+  assert.deepEqual(balls.slice(1).map(({fill, outlineColor}) => [fill, outlineColor]),
+                   [[244, 52], [102, 222], [9, 230]]);
+  assert.deepEqual([balls[2].fuzz, balls[2].outline, balls[2].texture, balls[3].texture], [3, 1, 0, null]);
+  assert.deepEqual([textures, scales], [["straw"], {points: 100, balls: 130}]);
+  assert.deepEqual(lines, [{start: 1, end: 3, fill: 57, left: 10, right: 255, startWidth: 90, endWidth: 80, outline: 0,
+                            fuzz: 0, mode: 1}]);
 });

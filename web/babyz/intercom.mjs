@@ -519,6 +519,9 @@ export function bindNurseryToy(toy, clock = globalThis) {
   // babyz/clothing.md#a-garment-in-the-hand). Every garment has the same initializer and the same foley.
   const garment = toy.dataset?.garment !== undefined;
   const dirtyDiaper = garment && kind.startsWith("dirty-");
+  // An added garment is a Sprite_Clot_More, a 3D toy without pictures of its own, which the page draws as it turns
+  // (garmentFrame).
+  const modelled = garment && toy.dataset.model !== undefined;
   const foley = garment ? "garment" : kind;
   // The White and Blue Pillow are Sprite_Pills, with ToySprite's grab and release, and their own rest, update and drop
   // test (babyz/toys.md#the-white-and-blue-pillow).
@@ -556,8 +559,14 @@ export function bindNurseryToy(toy, clock = globalThis) {
   const suffix = dirtyDiaper ? "Dirty" : car ? CAR_HEADINGS[heading] : bottle ? "CapOn" : "A";
   const frames = group => Array.from(toy.querySelectorAll('[data-toy-frame="' + group + '"]'));
   // The Rattle holds one frame for each roll, and the one it shows first is the roll it rests at
-  // (babyz/toys.md#the-rattle).
-  const turning = kind === "rattle";
+  // (babyz/toys.md#the-rattle). Of an added garment the page keeps the upright frame and draws each other one when the
+  // garment turns there.
+  const turning = kind === "rattle" || modelled;
+  if (modelled) {
+    const upright = garmentFrame(toy, 0);
+    upright.removeAttribute("display");
+    toy.append(upright);
+  }
   const turns = turning ? frames("Turn") : [];
   const byRoll = new Map(turns.map(frame => [Number(frame.getAttribute("data-roll")), frame]));
   let [rest] = turning ? turns.filter(frame => frame.getAttribute("display") !== "none")
@@ -710,7 +719,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
       return {elasticity, friction};
     }
     // The Rattle's initializer sets friction 40 and draws elasticity 45 to 55 (Rattle RVA 0x11e9-0x1264).
-    if (turning) {
+    if (kind === "rattle") {
       const keep = Number.isInteger(stored.elasticity) && stored.elasticity >= 45 && stored.elasticity <= 55;
       return {friction: 40, elasticity: keep ? stored.elasticity : 45 + draw(11)};
     }
@@ -912,7 +921,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     return [Math.floor(local.x), Math.floor(local.y)];
   }
   function holdPoint(frame) {
-    // ToySprite3D::PutToyInHand holds the Rattle by ball 0, which each frame places (VA 0x67c125).
+    // ToySprite3D::PutToyInHand holds the Rattle by ball 0, which each frame places (VA 0x67c125), and an added garment
+    // has no such ball and hangs from its middle.
     if (turning) return frame.getAttribute("data-hold").split(",").map(Number);
     // AlpoSprite's default GetHoldMagic is (128,90); Intercom overrides it with (300,300), and so do Sprite_Drum
     // (VA 0x598b90) and the Train's and the Plane's own (module RVA 0x11f0, babyz/toys.md#the-train-and-the-plane), and
@@ -991,12 +1001,19 @@ export function bindNurseryToy(toy, clock = globalThis) {
       place(carry(at));
     }
   }
+  // Shows a frame of a turning toy. Of a garment's frames only the upright one stays in the page.
+  function showTurn(frame) {
+    const last = current;
+    if (modelled) toy.append(frame);
+    show(frame);
+    if (modelled && last !== rest && last !== frame) last.remove();
+  }
   function turnTo(next) {
     shownRoll = next;
-    const frame = byRoll.get(((next + 128) & 255) - 128);
-    if (frame === current) return;
-    const before = frameBounds(current);
-    show(frame);
+    const roll = ((next + 128) & 255) - 128;
+    if (Number(current.getAttribute("data-roll")) === roll) return;
+    const frame = byRoll.get(roll) ?? garmentFrame(toy, roll), before = frameBounds(current);
+    showTurn(frame);
     if (pointer !== null) {
       place(carry(heldAt));
       return;
@@ -1010,8 +1027,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
     place([Math.max(-left, Math.min(width - right, x)), Math.max(-top, Math.min(height - bottom, y))]);
   }
   function restTurn() {
-    // ToySprite3D::Rest sets friction 40 and aims the roll at the Rattle's GetRestingZ, -8 to 8 (VA 0x67d3bf,
-    // Rattle RVA 0x1630).
+    // ToySprite3D::Rest sets friction 40 and aims the roll at GetRestingZ, which the Rattle and the garments draw from
+    // -8 to 8 (VA 0x67d3bf, 0x58b890, Rattle RVA 0x1630).
     friction = 40;
     aimRoll(fudger, draw(17) - 8);
   }
@@ -1022,7 +1039,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     driftRoll(fudger, (16 + draw(16)) * way);
   }
   function letGo(throwSpeed) {
-    // ToySprite3D::RunClicksDropped rests the Rattle when it leaves the hand at 30 or slower and tosses it otherwise
+    // ToySprite3D::RunClicksDropped rests a toy that leaves the hand at 30 or slower and tosses it otherwise
     // (VA 0x67b00a-0x67b02c).
     speed = throwSpeed;
     if (throwSpeed <= 30) restTurn();
@@ -1031,14 +1048,15 @@ export function bindNurseryToy(toy, clock = globalThis) {
   function turnTick() {
     turnTimer = null;
     // While the hand holds it, the Rattle swings toward upright under the hand's moves (Rattle RVA 0x1350-0x13d8).
-    if (pointer !== null) swingRoll(fudger, heldAt[0]);
+    // ScriptSprite::UpdateSwing, which a garment keeps, passes the hand's x with the other sign (VA 0x4dd238).
+    if (pointer !== null) swingRoll(fudger, modelled ? -heldAt[0] : heldAt[0]);
     else {
       // Sprite_Rattle::RunUpdate aims the roll at the resting roll while the speed is below 20 (VA 0x6a81db), then
       // ToySprite3D::RunUpdate rests a tossed toy that slowed to 30 or tosses a faster one that has bounced
       // (VA 0x67ac1e-0x67ac8c).
       // A toy that no motion moves is still.
       const pace = pending.has("motion") ? speed : 0;
-      if (pace < 20) aimRoll(fudger, restRoll);
+      if (pace < 20 && !modelled) aimRoll(fudger, restRoll);
       if (pace <= 30) {
         if (friction === 3) restTurn();
       } else if (bounced) tossTurn();
@@ -1046,7 +1064,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     turnTo(updateRoll(fudger, shownRoll));
     // The Rattle shakes when its draw point moved more than 25 pixels since the last update (VA 0x6a82e6-0x6a843f).
     const [x, y] = translation();
-    if (roundAway(Math.hypot(x - drawn[0], y - drawn[1])) > 25) {
+    if (!modelled && roundAway(Math.hypot(x - drawn[0], y - drawn[1])) > 25) {
       toy.dispatchEvent(new Event("babyz-" + kind + "-shake", {bubbles: true}));
     }
     drawn = [x, y];
@@ -1447,7 +1465,8 @@ export function bindNurseryToy(toy, clock = globalThis) {
         phase = phaseBeforeGrab;
         seedLook();
       }
-      show(previousFrame);
+      if (turning) showTurn(previousFrame);
+      else show(previousFrame);
       queue = queueBeforeGrab;
       if (turning) {
         ({shownRoll, friction, speed, drawn} = beforeGrab);
@@ -1790,6 +1809,7 @@ export function bindNurseryToy(toy, clock = globalThis) {
     lastFreePosition = translation();
     positionDirty = true;
     release(pointer, false);
+    if (modelled) letGo(0);
     startToyMotion(lastFreePosition, 0, 0);
   });
   // A baby that bites a treat from the hand deletes it, and the hand holds nothing (PossiblyChompDownOnFood,
@@ -2151,6 +2171,22 @@ function changeMembership(room, clock, change) {
 // browser loads their pictures with the first copy (tools/babyz/nursery_browser.py room_toys).
 const templates = root => Array.from(root.querySelectorAll?.("template[data-toy-models]") ?? []);
 
+// The frame of an added garment at a roll, which the page's live drawing makes (web/babyz/live-models.mjs), or null on
+// a page that does not draw the baby live.
+function garmentFrame(toy, roll) {
+  const detail = {garment: toy.dataset.garment, roll, frame: null};
+  toy.dispatchEvent(new CustomEvent("babyz-garment-frame", {bubbles: true, detail}));
+  return detail.frame;
+}
+
+// Whether the page can draw a model: the live drawing starts after the toys, and tells them with babyz-garments-ready.
+function drawable(doc, model) {
+  if (model.dataset.model === undefined) return true;
+  const detail = {garment: model.dataset.garment, roll: 0, frame: null};
+  doc.dispatchEvent(new CustomEvent("babyz-garment-frame", {detail}));
+  return detail.frame !== null;
+}
+
 // A copy of a room's toy under `id`, drawn above it and bound as a toy of its own. A copy of a template's model is
 // drawn above the template.
 function copyToy(model, id, clock, above = model.ownerSVGElement) {
@@ -2180,7 +2216,7 @@ export function takeFromCloset(doc, {toy: kind, pointer}, clock = globalThis) {
   if (!scene) return false;
   const template = templates(scene).find(({content}) => content.querySelector(selector));
   const model = (template?.content ?? scene).querySelector(selector);
-  if (!model) return false;
+  if (!model || !drawable(doc, model)) return false;
   giveCopy(doc, model, pointer, clock, template);
   return true;
 }
@@ -2215,7 +2251,7 @@ export function restoreMembership(doc, clock = globalThis) {
     }
     for (const entry of copies) {
       const model = toys.get(room + "\n" + entry.replace(/-closet-\d+(?=:|$)/, ""));
-      if (model && entry.includes("-closet-") && !toys.has(room + "\n" + entry)) {
+      if (model && entry.includes("-closet-") && !toys.has(room + "\n" + entry) && drawable(doc, model)) {
         toys.set(room + "\n" + entry, copyToy(model, entry.split(":")[0], clock, holders.get(model)));
       }
     }
@@ -2233,6 +2269,7 @@ export function bindMovableToys(doc, clock = globalThis) {
   if (doc.documentElement && !("closetToys" in doc.documentElement.dataset)) {
     doc.documentElement.dataset.closetToys = "";
     restoreMembership(doc, clock);
+    doc.addEventListener("babyz-garments-ready", () => restoreMembership(doc, clock));
     doc.addEventListener("babyz-closet-take", event => takeFromCloset(doc, event.detail, clock));
     bindToyMotion(doc, clock);
   }

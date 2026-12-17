@@ -450,7 +450,7 @@ class InstalledCrawlTests(unittest.TestCase):
         self.assertEqual(house["frames"], {**nursery["frames"], **kitchen["frames"], **reacting})
         self.assertEqual(house["clothing"], kitchen["clothing"])
         self.assertEqual([(view["clothing"]["worn"], len(view["clothing"]["garments"])) for view in (house, nursery)],
-                         [(["White Diaper"], 84), (["White Diaper"], 1)])
+                         [(["White Diaper"], 120), (["White Diaper"], 1)])
         self.assertEqual(set(house["layerScripts"]) - set(nursery["layerScripts"]),
                          {"bite", "chew", "swallow", "hand-bite", "113"})
         self.assertEqual({key: value for key, value in house["ballPoints"].items() if key not in nursery["ballPoints"]},

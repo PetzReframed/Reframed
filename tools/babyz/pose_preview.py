@@ -15,6 +15,7 @@ from server.petz.assets import _key_ball_references
 from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
                                          shown_texture)
 from tools.babyz.ball_raster import Material, texture_turn
+from tools.babyz.base_pose import animation_layout
 from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
 from tools.babyz.entry_animation import (BABBLE_ACTIONS, LANDING_STATES, PLANNER_STATES, candidate_poses,
                                         entry_animation)
@@ -187,12 +188,13 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
     # The appearance the baby is drawn from: the stock baby's, or the saved baby's own for each section of
     # `saved_appearance` that reads (tools/babyz/baby_appearance.py baby_sections, babyz/poses-and-saves.md).
     undressed = baby_sections(module, colors, saved_appearance)
-    # The prepared frames show the baby in the flat garments `worn`, by their modules' names. The live frames' form
+    # The prepared frames show the baby in the garments `worn`, by their modules' names. The live frames' form
     # keeps the baby without clothes and the garments beside it, every one where the baby can change them, on the
     # Clothes Closet's `table` (tools/babyz/clothing.py, babyz/clothing.md#in-the-browser).
     garments = read_garments(game_dir, None if table else worn)
     worn = [name for name in worn if name in garments]
-    sections = dressed_sections(undressed, [garments[name] for name in worn]) if garments else undressed
+    sections = dressed_sections(undressed, [garments[name] for name in worn],
+                                animation_layout(module.get("BHD", "BABY"))[0]) if garments else undressed
     # With `live` the page draws the baby's frames itself, unturned and without a gaze the frames do not convert
     # (below). The crawl turns the baby back into the room, and the prepared frames exist at turn 0 only, so a
     # pose view that draws live holds the crawl only for a baby it draws live
@@ -340,7 +342,7 @@ def entry_pose_view(game_dir: Path, colors: list[str], entry_index: int, load_ty
         with suppress(AssetError):
             live_form = live_frames(module, colors, candidate_poses(candidate), undressed)
             if garments:
-                live_form["clothing"] = clothing_form(module, colors, garments, worn)
+                live_form["clothing"] = clothing_form(module, colors, garments, worn, undressed)
     # The groups the page makes, each as [id, frame number, data that does not depend on where its balls lie].
     live_groups = []
     poses = list(zip(candidate["frames"], candidate["poses"], strict=True))

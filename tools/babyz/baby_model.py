@@ -12,7 +12,7 @@ converts the frames a page draws live (babyz/live-drawing.md#on-the-pages): the 
 number of base balls and each added ball's group for the depth order, the head that the page turns, and each frame's
 records by its number.
 layer_form converts the frames the baby's layers show to the moves they add to a frame
-(babyz/live-drawing.md#the-layers), and clothing_form the flat garments the page dresses the baby in
+(babyz/live-drawing.md#the-layers), and clothing_form the garments the page dresses the baby in
 (babyz/clothing.md#in-the-browser).
 
 Run as a program with BABYZ_GAME_DIR set, it writes the frames that the house page draws live, in the Nursery's
@@ -31,7 +31,8 @@ from server.petz.assets import (AssetError, PeFile, _key_ball_references, defaul
 from server.petz.textures import indexed_bitmap
 from tools.babyz.baby_appearance import (baby_attachments, baby_head, baby_paints, baby_sections, baby_textures,
                                          shown_texture)
-from tools.babyz.clothing import Garment
+from tools.babyz.base_pose import animation_layout
+from tools.babyz.clothing import AddedGarment, Garment
 from tools.babyz.doll_model import model_ball, model_line, texture_entry
 from tools.babyz.entry_animation import candidate_poses, entry_animation, frame_poses
 from tools.babyz.milk_materials import frame_angles
@@ -175,12 +176,23 @@ def live_frames(module: PeFile, colors: list[str], poses: dict[int, dict], secti
     return {**form, "frames": {str(number): frame for number, frame in zip(poses, frames)}}
 
 
-def clothing_form(module: PeFile, colors: list[str], garments: dict[str, Garment], worn: list[str]) -> dict:
-    """The garments for the live form of a baby in the palette `colors`: the names of those it starts with, `worn`,
-    each garment's kind, the balls it restyles, as [ball, color, outline color, fuzz, outline mode, size difference,
-    texture], and the paint balls it brings, as the form's own, and the textures they show, each once for each mapping
-    of its pixel values (tools/babyz/baby_model.py baby_form). `module` holds the textures' bitmaps."""
+def clothing_form(module: PeFile, colors: list[str], garments: dict[str, Garment | AddedGarment], worn: list[str],
+                  sections: dict) -> dict:
+    """The garments for the live form of a baby in the palette `colors`, whose sections without clothes are `sections`:
+    the names of those it starts with, `worn`, each garment's kind, the balls it restyles, as [ball, color, outline
+    color, fuzz, outline mode, size difference, texture], and the paint balls it brings, as the form's own, and the
+    textures they show, each once for each mapping of its pixel values (baby_form). `module` holds the textures'
+    bitmaps.
+
+    An added garment restyles no ball. `added` holds the balls it brings, as [x, y, z, size, color, outline color, fuzz,
+    outline mode, texture], `lines` its lines, as [start, end, color, left color, right color, two widths, outline mode,
+    fuzz, draw mode] with its balls counted from 0, `parent` the baby's ball it hangs from, `head` whether it turns with
+    the head, `size` the size of that ball without clothes, and `scales` the garment's point and ball scale by the
+    baby's own and its base ball size, which the page fits it to the ball with (tools/babyz/clothing.py
+    placed_balls)."""
     entries, textures, converted = {}, [], {}
+    sizes, scales = animation_layout(module.get("BHD", "BABY"))[0], default_scale_specs(sections)
+    heads = {int(numbers(row)[0]) for row in sections.get("head balls", [])}
     for name, garment in garments.items():
         bitmaps = baby_textures(module, colors, {"texture list": garment.textures})
 
@@ -195,6 +207,16 @@ def clothing_form(module: PeFile, colors: list[str], garments: dict[str, Garment
                 textures.append(entry)
             return entries[key]
 
+        if isinstance(garment, AddedGarment):
+            parent, (points, balls, base) = garment.parent, garment.scales
+            lines = [[start, end, *style, fuzz, mode] for start, end, fuzz, *style, mode in garment.lines]
+            converted[name] = {
+                "kind": garment.kind, "balls": [], "paintBalls": [], "parent": parent, "head": parent in heads,
+                "size": sizes[parent] + int(numbers(sections["ballz info"][parent])[5]),
+                "scales": [points / scales["points"], balls / scales["balls"], base], "lines": lines,
+                "added": [[x, y, z, size, fill, edge, fuzz, outline, texture(number, fill)]
+                          for x, y, z, fill, edge, fuzz, outline, size, _, number in garment.balls]}
+            continue
         paints = baby_paints({"paint ballz": garment.paints}, max(row[0] for row in garment.balls) + 1, colors)
         converted[name] = {"kind": garment.kind, "balls": [
             [ball, fill, edge, fuzz, outline, difference, texture(number, fill)]

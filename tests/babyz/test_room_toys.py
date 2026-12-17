@@ -14,7 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from tests.babyz.test_kitchen_scene import filmstrip, string_block
-from tests.babyz.clothing_fixture import write_garment
+from tests.babyz.clothing_fixture import HAT, write_garment
 from tests.babyz.test_nursery_inventory import pcm_clip
 from tests.babyz.test_nursery_props import RATTLE, bitmap, single_pose
 from tests.babyz.test_room_inventory import catalogue
@@ -558,7 +558,7 @@ class RoomToyTests(unittest.TestCase):
 
     def test_clothes_closet_gives_the_hand_its_diapers_and_draws_the_diaper_genie_above_the_room(self):
         # The Clothes Closet's props, the diaper genie with both its frames and the window's sound list, four rows that
-        # open it and three that shut it, the White Diaper with a clean and a dirty diaper's groups, and a shirt.
+        # open it and three that shut it, the White Diaper with a clean and a dirty diaper's groups, a shirt and a hat.
         glass = (9, 253, 253, 9)
         (self.root / "Resource/Area/Clothes Closet.env").write_bytes(resource_pe({
             ("BMP", "CLOTHESCLOSET"): bitmap(240, 48, [bytes(240)] * 48),
@@ -578,6 +578,7 @@ class RoomToyTests(unittest.TestCase):
         # The shirt's filmstrip names its resting frame DroppedA, as those of three installed garments do.
         write_garment(self.root, "Plaid Shirt", "Clot_Plaid", "Shirt", ("4 15 53 0 -1 1 0 -1",), flags=0x102003,
                       number=15002, groups=("DroppedA", "GrabbedA", "DroppedA"))
+        write_garment(self.root, "Party Hat", "Clot_Hat", "Hat", flags=0x102003, number=15003, **HAT)
         # The global list's cloth drops of slots 16 to 22 and cloth pickups of slots 35 to 38, each with its recording.
         rows = (["Sounds root path=."] + ["unused.wav"] * 16 + [f"cloth{n}.wav" for n in range(7)] + ["unused.wav"] * 12
                 + [f"lift{n}.wav" for n in range(4)])
@@ -612,12 +613,13 @@ class RoomToyTests(unittest.TestCase):
         self.assertLess(html.index('class="movable-toy"'), html.index('aria-label="Baby in the Clothes Closet"'))
         self.assertIn(".scene .diaper-genie", html)
         # A closet or the baby gives the hand copies of the garments' models, each with the groups of its kind and the
-        # gravity 15 of a flat garment. They lie in a template, so that a browser loads none of their pictures before.
+        # gravity 15 of a garment. They lie in a template, so that a browser loads none of their pictures before.
         models, = re.findall(r'<template data-toy-models="">(.*?)</template>', html, re.DOTALL)
         self.assertEqual(html.count('class="movable-toy"'), models.count('class="movable-toy"'))
         groups = re.findall(r'<g id="clothes-closet-([^"]+)" data-toy-kind="([^"]+)".*? aria-label="([^"]+)".*?</g>',
                             models)
-        self.assertEqual(groups, [("plaid-shirt",) * 2 + ("Plaid Shirt",), ("white-diaper",) * 2 + ("White Diaper",),
+        self.assertEqual(groups, [("party-hat",) * 2 + ("Party Hat",), ("plaid-shirt",) * 2 + ("Plaid Shirt",),
+                                  ("white-diaper",) * 2 + ("White Diaper",),
                                   ("dirty-white-diaper",) * 2 + ("Dirty White Diaper",)])
         for kind, name, state in (("plaid-shirt", "Plaid Shirt", "A"), ("white-diaper", "White Diaper", "A"),
                                   ("dirty-white-diaper", "White Diaper", "Dirty")):
@@ -628,14 +630,23 @@ class RoomToyTests(unittest.TestCase):
             start = html.index(f'id="clothes-closet-{kind}"')
             self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', html[start:html.index("</svg>", start)]),
                              [group + state for group in ("Resting", "Grabbed", "Dropped")])
+        # The hat's model holds no picture: the page draws its frames, whose rectangles take the pointer.
+        _, hat = next(tag for tag in tags if tag[1].get("data-toy-kind") == "party-hat")
+        self.assertEqual((hat["data-garment"], hat["data-model"], hat["data-gravity"], hat["transform"]),
+                         ("Party Hat", "", "15", "translate(120 24)"))
+        self.assertRegex(models, r'<g id="clothes-closet-party-hat" [^>]*></g>')
+        self.assertIn(".movable-toy image, .movable-toy [data-toy-frame] rect { pointer-events:all; cursor:grab }",
+                      html)
         # The shirt rests on the last frame of its drop.
         start = html.index('id="clothes-closet-plaid-shirt"')
         pictures = re.findall(r'data-toy-frame="(\w+)"[^>]* href="([^"]+)"', html[start:html.index("</svg>", start)])
         self.assertEqual(dict(pictures)["RestingA"], dict(pictures)["DroppedA"])
         self.assertNotEqual(dict(pictures)["RestingA"], dict(pictures)["GrabbedA"])
-        # The clothes closet's slot gives the shirt, and both closets for clothes take it back, but no diaper.
-        self.assertIn('data-closet-item="plaid-shirt" data-slot="0" data-entry="0" data-takes="plaid-shirt"', html)
-        self.assertEqual(re.findall(r'data-keeps="([^"]+)"', html), ["plaid-shirt"] * 2)
+        # The clothes closet's slots give the shirt and the hat, and both closets for clothes take them back, but no
+        # diaper.
+        self.assertIn('data-closet-item="plaid-shirt" data-slot="1" data-entry="1" data-takes="plaid-shirt"', html)
+        self.assertIn('data-closet-item="party-hat" data-slot="0" data-entry="0" data-takes="party-hat"', html)
+        self.assertEqual(re.findall(r'data-keeps="([^"]+)"', html), ["party-hat,plaid-shirt"] * 2)
         self.assertIn("Drag clothes out of the closets and let go of them over the baby to dress it.", html)
         # Flavor 10's cloth pickup, drop and contact for every garment.
         sounds = json.loads(re.search(r'id="clothes-closet-toy-audio">(.*?)</script>', html)[1])

@@ -14,7 +14,7 @@ import {createNativeDepthOrder, createNativeDepthOrderState, stepNativeDepthOrde
   from "../shared/renderer.js";
 import {rotateRawOffset, rotationBasis} from "../shared/texture-orientation.js";
 import {afterTilt, drawBallModel, drawEye, headTurns, keptIris, projectBallModel} from "./ball-model-drawing.mjs";
-import {createWardrobe, dressedForm} from "./clothing.mjs";
+import {createWardrobe, dressedForm, garmentModel} from "./clothing.mjs";
 import {createEyes, drawnEyes} from "./eyes.mjs";
 import {createLook} from "./look.mjs";
 
@@ -222,10 +222,12 @@ function babyFrameModel(form, number, yaw, layers = "", headTurn = null) {
   if (!entry) throw new Error(`The baby's live form holds no frame ${number}.`);
   if (typeof entry.frame === "string") entry.frame = unpackFrame(entry.frame, form.baseBallCount);
   const records = layeredRecords(form, entry.frame, names);
+  // A frame's own sizes are those of the baby without clothes: its balls keep what a garment adds, and the balls that
+  // the clothes bring keep their size.
+  const sized = (ball, index) => entry.diameters?.[index] === undefined ? ball.diameter
+    : entry.diameters[index] + (form.grown?.[index] ?? 0);
   const balls = entry.diameters || tears.length ? form.balls.map((ball, index) => ({
-    ...ball, diameter: entry.diameters ? entry.diameters[index] + (form.grown?.[index] ?? 0) : ball.diameter,
-    shown: ball.shown || tears.includes(index)}))
-    : form.balls;
+    ...ball, diameter: sized(ball, index), shown: ball.shown || tears.includes(index)})) : form.balls;
   const frame = balls.map((_, index) => {
     if (index < form.baseBallCount) return records[index];
     const place = form.tears.includes(index) && !tears.length ? null : form.attached[index];
@@ -300,6 +302,21 @@ export function turnShift(form, number, fromYaw, toYaw, next = number, layers = 
   return [before[0] - after[0], before[1] - after[1]];
 }
 
+// One frame of a turning toy at its model's roll, as the movable toys show the Rattle's prepared ones
+// (web/babyz/intercom.mjs): centred on the toy's point, which is where the hand holds it (ScriptSprite::GetHoldPoint
+// gives the middle of the draw rectangle of a toy without a hold ball, VA 0x4d5df6). The whole rectangle takes the
+// pointer, as a prepared picture's does.
+function toyFrame(doc, model) {
+  const picture = drawBallModel(model), {bounds: [left, top], width, height} = picture;
+  const x = -(width >> 1), y = -(height >> 1), frame = doc.createElementNS(SVG, "g");
+  const attributes = {"data-toy-frame": "Turn", "data-roll": model.roll, "data-hold": "0,0", x, y, width, height,
+                      display: "none"};
+  for (const [name, value] of Object.entries(attributes)) frame.setAttribute(name, String(value));
+  frame.innerHTML = `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill="none"/>` +
+    pictureMarkup(picture, {dx: x - left, dy: y - top});
+  return frame;
+}
+
 // Makes the groups of the frames the pose view leaves to the page, `form.groups` as [id, frame number, data], beside
 // the first entry frame's group: each with that data and the frame's number. The playback finds them by their ids as
 // it finds prepared groups. The data of a frame's balls joins when the frame is first shown or read (bindLiveModels):
@@ -356,9 +373,12 @@ function publishLayers(doc, form) {
 // A live form that holds garments draws the baby in those it wears (clothing.mjs). babyz-baby-clothes asks about them
 // and changes them: its detail can `put` a garment on by its name, `take` off the one on a ball, with `table` on the
 // changing table, or put on a diaper the baby `need`s. The event answers `done`, whether that changed the clothes, with
-// the garment's `kind` and the name of the one `taken`, and always `state`, the `balls` the clothes restyle and whether
-// the baby is `diapered`. A baby the page does not draw live answers nothing. The baby starts in the clothes the
-// storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after each change.
+// the garment's `kind` and the name of the one `taken`, and always `state`, the `balls` the clothes restyle or bring
+// and whether the baby is `diapered`. A baby the page does not draw live answers nothing. The baby starts in the
+// clothes the storage put on #baby-live (storage-page.mjs), and a babyz-clothes event tells it the state after each
+// change.
+// babyz-garment-frame asks for the `frame` of an added garment in the hand at a `roll`, and babyz-garments-ready tells
+// the movable toys that the page draws them.
 export function bindLiveModels(doc, clock = globalThis) {
   const dolls = doc.getElementById("live-dolls");
   if (dolls) {
@@ -381,7 +401,7 @@ export function bindLiveModels(doc, clock = globalThis) {
   const written = new WeakMap();
   let depthOrder = null;
   // The baby's clothes, its form in them and how often they changed.
-  const wardrobe = form?.clothing && createWardrobe(form.clothing);
+  const wardrobe = form?.clothing && createWardrobe(form.clothing, form.balls.length);
   if (wardrobe) {
     if (data.dataset?.clothes) wardrobe.wear(JSON.parse(data.dataset.clothes));
     // A baby that arrives in a room without a diaper gets one (Host::SwitchToNewEnvironment, VA 0x58e93a).
@@ -513,9 +533,15 @@ export function bindLiveModels(doc, clock = globalThis) {
       if (String(detail.state.worn) === before) return;
       dressed = dressedForm(form, detail.state.worn);
       dressing++;
+      // XBallz::ClothesAddBallzChanged starts the depth order afresh with the new number of balls (VA 0x48480a).
+      depthOrder = null;
       for (const place of Array.from(shown.keys())) show(place);
       doc.dispatchEvent(new CustomEvent("babyz-clothes", {detail: detail.state}));
     });
+    doc.addEventListener("babyz-garment-frame", ({detail}) => {
+      detail.frame = toyFrame(doc, {...garmentModel(form, detail.garment), roll: detail.roll});
+    });
+    doc.dispatchEvent(new Event("babyz-garments-ready"));
   }
   gaze?.addEventListener("change", () => {
     for (const frame of shown.values()) {

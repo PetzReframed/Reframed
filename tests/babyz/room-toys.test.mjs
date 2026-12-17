@@ -326,12 +326,16 @@ test("a gentle release over a closet that keeps the toy puts it back, and a copy
 
 // A Playroom page whose document lists its toys in page order, the room's own toy of `kind` first. A toy's view clones
 // it as the browser clones the toy's svg, and puts the clone after itself or leaves the page. With `garment`, the name
-// of a garment's module, the toy is that garment's model, which lies in a template after the toys instead.
-function playroomPage(kind = "firetruck", garment) {
-  const toys = [];
+// of a garment's module, the toy is that garment's model, which lies in a template after the toys instead. With
+// `drawn`, an object, it is an added garment's, which the document draws while `drawn.ready` is set.
+function playroomPage(kind = "firetruck", garment, drawn) {
+  const toys = [], listeners = {};
   const doc = {
-    documentElement: {dataset: {}},
-    addEventListener() {},
+    documentElement: {dataset: {}}, listeners,
+    addEventListener(type, listener) { listeners[type] = listener; },
+    dispatchEvent(event) {
+      if (event.type === "babyz-garment-frame" && drawn.ready) event.detail.frame = upright();
+    },
     getElementById: id => toys.find(toy => toy.id === id) ?? null,
     querySelectorAll: selector => selector === "template[data-toy-models]" ? (garment ? [template] : [])
       : selector.endsWith(":not([data-bound])") ? toys.filter(toy => !("bound" in toy.dataset)) : [...toys],
@@ -342,6 +346,11 @@ function playroomPage(kind = "firetruck", garment) {
   };
   function viewed(toy) {
     toy.removeAttribute = key => { delete toy[key]; };
+    if (drawn) {
+      const frames = [];
+      Object.assign(toy, {transform: "translate(128 120)", dispatchEvent: event => doc.dispatchEvent(event),
+                          querySelectorAll: () => frames, append: frame => frames.push(frame)});
+    }
     Object.assign(toy.ownerSVGElement, {
       querySelector: () => toy,
       setAttribute(key, value) { this[key] = value; },
@@ -355,7 +364,14 @@ function playroomPage(kind = "firetruck", garment) {
     });
     return toy;
   }
-  const own = viewed(ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom", ...(garment ? {garment} : {})}));
+  const upright = () => {
+    const attributes = {"data-toy-frame": "Turn", "data-roll": "0", "data-hold": "0,0", x: "-18", y: "-18", width: "36",
+                        height: "36", display: "none"};
+    return {getAttribute: key => attributes[key] ?? null, removeAttribute: key => { delete attributes[key]; },
+            setAttribute: (key, value) => { attributes[key] = value; }};
+  };
+  const own = viewed(ballToy("playroom-" + kind, {toyKind: kind, room: "Playroom", ...(garment ? {garment} : {}),
+                                                  ...(drawn ? {model: ""} : {})}));
   if (!garment) toys.push(own);
   return {doc, own, toys};
 }
@@ -413,6 +429,34 @@ test("a garment is copied from its model in the room's template, also on the nex
   bindMovableToys(second.doc, clockWith(store, () => 0).clock);
   assert.deepEqual(second.toys.map(toy => [toy.id, toy.transform]),
                    [[names[0], "translate(100 100)"], [names[1], undefined]]);
+});
+
+test("the closet gives an added garment once the page draws it, and a kept one comes back then", () => {
+  const records = new Map();
+  const store = {...keptIn(records), removeItem: key => records.delete(key)};
+  const open = ready => {
+    const page = playroomPage("hat", "Hat", {ready}), {clock} = clockWith(store, () => 0);
+    bindMovableToys(page.doc, clock);
+    const scene = {querySelector: () => null, querySelectorAll: page.doc.querySelectorAll};
+    const pointer = {...HAND, clientX: 400, clientY: 400, target: {closest: () => scene}};
+    return {...page, take: () => takeFromCloset(page.doc, {toy: "hat", pointer}, clock)};
+  };
+  // A page that draws no baby live has no picture of it.
+  const still = open(false);
+  assert.equal(still.take(), false);
+  assert.deepEqual([still.toys, records.size], [[], 0]);
+  const first = open(true);
+  assert.equal(first.take(), true);
+  assert.deepEqual(first.toys.map(toy => toy.id), ["playroom-hat-closet-1"]);
+  // The toys are bound before the live drawing starts, which tells them when it draws.
+  const drawn = {ready: false}, second = playroomPage("hat", "Hat", drawn);
+  bindMovableToys(second.doc, clockWith(store, () => 0).clock);
+  assert.deepEqual(second.toys, []);
+  drawn.ready = true;
+  second.doc.listeners["babyz-garments-ready"]();
+  assert.deepEqual(second.toys.map(toy => toy.id), ["playroom-hat-closet-1"]);
+  second.doc.listeners["babyz-garments-ready"]();
+  assert.equal(second.toys.length, 1);
 });
 
 // The toy goes back in the room's closet at a gentle release: the room holds a closet that keeps toys, and it takes
