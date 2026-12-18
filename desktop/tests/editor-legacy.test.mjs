@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {createAssetTools,changedResources} from '../src/editor-assets.js';
-import {verifyLegacyBreed} from '../src/editor-legacy.js';
+import {verifyLegacyTemplate} from '../src/editor-legacy.js';
 import {NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
 import {readBreedModule} from '../../web/petz/custom-breed-file.js';
 
@@ -32,7 +32,7 @@ test('an upload cannot name itself as a trusted breed or use a different target'
   assert.equal(drafts.size,0);
  }
  const fake={kind:'cat',petz4:true,name:NATIVE_PETZ4_BREED_CODE_EVIDENCE[0].name,bytes};
- assert.throws(()=>verifyLegacyBreed(fake),/verified/);
+ assert.throws(()=>verifyLegacyTemplate(fake),/verified/);
  const {call,drafts}=editor(bytes);
  drafts.set('forged',fake);
  await assert.rejects(call('inspect_asset',{kind:'cat',assetId:'forged'}),/verified/);
@@ -40,6 +40,59 @@ test('an upload cannot name itself as a trusted breed or use a different target'
  const other=editor(bytes,'petz5');
  other.drafts.set('forged',fake);
  await assert.rejects(other.call('inspect_asset',{kind:'cat',assetId:'forged'}),/different game/);
+});
+
+test('the Petz 4 item catalog uses original names and rejects unrecognized programs',async()=>{
+ const {call,drafts}=editor(new Uint8Array(1024));
+ const names=new Set();
+ for(const [kind,count] of [['toy',145],['clothes',168]]){
+  const {templates}=await call('list_asset_templates',{kind});
+  assert.equal(templates.length,count);
+  for(const {name,importTool} of templates){
+   assert.equal(importTool,'import_item_template');
+   assert.ok(name.endsWith(kind==='toy'?'.toy':'.clo'));
+   assert.ok(!names.has(name));
+   names.add(name);
+  }
+ }
+ await assert.rejects(call('import_item_template',{uploadId:'input'}),/unmodified/);
+ assert.equal(drafts.size,0);
+});
+
+test('a verified original toy and garment stay exportable after a one-pixel filmstrip edit',async t=>{
+ const root=process.env.PETZ4_GAME_DIR;
+ if(!root){t.skip('Set PETZ4_GAME_DIR to an original Petz 4 installation.');return;}
+ for(const [dir,name] of [['Toyz','Tennis Ball.toy'],['Clothes','Mohawk.clo']]){
+  const bytes=new Uint8Array(readFileSync(join(root,'Resource',dir,name)));
+  const palette=async()=>new Uint8Array(1024);
+  const workspace=createWorkspace({templates:{palette},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}});
+  workspace.setTarget('petz4');
+  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+  let uploadId;
+  for(let offset=0;offset<bytes.length;offset+=100000){
+   const data=Buffer.from(bytes.subarray(offset,offset+100000)).toString('base64');
+   const result=await call('upload_chunk',{data,offset,...(offset?{uploadId}:{size:bytes.length})});
+   uploadId=result.uploadId;
+  }
+  const source=await call('import_item_template',{uploadId});
+  assert.equal(source.name,name);
+  const {assetId}=source;
+  const {resources}=await call('inspect_filmstrip',{assetId});
+  const {resource}=resources[0];
+  const {frames}=await call('inspect_filmstrip',{assetId,resource});
+  const {frame}=frames.find(row=>row.width&&row.height);
+  const info=await call('inspect_filmstrip',{assetId,resource,frame});
+  const pixels=Buffer.from(info.pixels,'base64');
+  pixels[0]^=1;
+  const edit=await call('edit_filmstrip',{assetId,resource,frame,pixels:pixels.toString('base64')});
+  const file=await workspace.exportFile(edit.assetId);
+  assert.equal(file.name,name);
+  assert.equal(file.bytes.filter((byte,i)=>byte!==bytes[i]).length,1);
+  await assert.rejects(call('request_install',{assetId:edit.assetId}),/export only/);
+  bytes[0]^=1;
+  const other=editor(bytes);
+  await assert.rejects(other.call('import_item_template',{uploadId:'input'}),/unmodified/);
+ }
 });
 
 test('original Petz 4 breed templates retain every byte outside the selected definition',async t=>{
@@ -55,7 +108,7 @@ test('original Petz 4 breed templates retain every byte outside the selected def
   assert.equal(source.kind,kind);
   assert.equal(source.petz4,true);
   const {assetId}=source,original=drafts.get(assetId);
-  verifyLegacyBreed(original);
+  verifyLegacyTemplate(original);
   if(seen.has(kind))continue;
   seen.add(kind);
   const summary=await call('inspect_asset',{kind,assetId});
@@ -65,7 +118,7 @@ test('original Petz 4 breed templates retain every byte outside the selected def
   const changes=[{resource,section,row:0,field:'color',value}];
   const result=await call('edit_asset',{kind,assetId,changes});
   const edited=drafts.get(result.assetId);
-  verifyLegacyBreed(edited);
+  verifyLegacyTemplate(edited);
   assert.throws(()=>changedResources(edited,bytes),/installed appearance/);
   const page=await call('inspect_asset',{kind,assetId:result.assetId,resource,section});
   assert.equal(page.rows[0].color,value);
@@ -77,10 +130,10 @@ test('original Petz 4 breed templates retain every byte outside the selected def
   assert.deepEqual(original.bytes,bytes);
   await assert.rejects(call('edit_asset',{kind,assetId,changes,breedName:'Renamed',breedId:22001}),/numeric/);
   await assert.rejects(call('edit_asset',{kind,assetId,changes,textures:[]}),/numeric/);
-  assert.throws(()=>verifyLegacyBreed({...edited,name:'Other.cat'}),/verified/);
-  assert.throws(()=>verifyLegacyBreed({...edited,kind:'toy'}),/verified/);
+  assert.throws(()=>verifyLegacyTemplate({...edited,name:'Other.cat'}),/verified/);
+  assert.throws(()=>verifyLegacyTemplate({...edited,kind:'toy'}),/verified/);
   edited.bytes[32]^=1;
-  assert.throws(()=>verifyLegacyBreed(edited),/verified/);
+  assert.throws(()=>verifyLegacyTemplate(edited),/verified/);
   bytes[32]^=1;
   await assert.rejects(call('import_breed_template',{uploadId:'input'}),/unmodified/);
  }

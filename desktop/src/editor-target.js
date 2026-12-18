@@ -1,4 +1,4 @@
-import {verifyLegacyBreed} from './editor-legacy.js';
+import {verifyLegacyTemplate} from './editor-legacy.js';
 import {BROWSER_EXPORT_TARGETS,PETZ4_BREEDS,savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
@@ -20,6 +20,8 @@ export function profile(target){
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
   'Templates preserve the original behavior. Use list_asset_templates to find available modules.',
+  'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is transparent. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
+  'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];
  if(target!=='reframed'){
   files.sound='ZIP containing the sound list and WAV files. Extract into the game folder.';
@@ -29,11 +31,13 @@ export function profile(target){
   files.bunny='Catz/Bunny.cat';
  }
  if(target==='petz4'){
-  for(const kind of ['toy','clothes','playscene','skin'])delete files[kind];
+  files.wallpaper='Playpen wallpaper (Resource/Wallpaper/*.bmp)';
+  for(const kind of ['playscene','skin'])delete files[kind];
+  notes.push('Use list_asset_templates to check original filenames. For .toy or .clo use import_item_template and inspect_filmstrip. The Test Pen can preview original filmstrip frames but cannot run Petz 4 programs.');
   notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified appearance replacements are export only.');
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
- return {target,game:targetNames[target],files,notes,limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024}};
+ return {target,game:targetNames[target],files,notes,limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
 
 export function checkKind(target,kind){
@@ -43,21 +47,31 @@ export function checkKind(target,kind){
 export function forTarget(tools,target){
  const {game,files}=profile(target);
  const result=tools.filter(tool=>target==='petz4'
-  ?!['list_asset_templates','pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
-  :tool.name!=='import_breed_template');
+  ?!['pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
+  :!['import_breed_template','import_item_template','inspect_filmstrip','edit_filmstrip','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
   if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for formats, limits and compatibility. The player selects the target before starting MCP.'};
+  if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching file through upload_chunk and the listed import tool.'};
+  if(target==='petz4'&&tool.name==='pen_run'){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.toyId;
+   copy.description='Try a compatible pet in the Reframed Test Pen. Linked palettes, voices and textures follow it. Original Petz 4 breed and item programs cannot run here.';
+   return copy;
+  }
+  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Only pets have an embedded filename.',
+   inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,kind:{type:'string',enum:tool.inputSchema.properties.kind.enum.filter(k=>Object.hasOwn(files,k))}}}};
+  if(target==='petz4'&&tool.name==='pen_place')return {...tool,description:'Arrange staged drafts in the Reframed still preview. For Petz 4 filmstrips supply resource and frame from inspect_filmstrip, without sequence.'};
   const kind=tool.inputSchema.properties?.kind;
   if(!kind?.enum)return tool;
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
   if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap'].includes(tool.name)){
-   for(const key of ['templateId','textures','breedName','breedId'])delete copy.inputSchema.properties[key];
+   for(const key of ['templateId','textures','breedName','breedId','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
-    inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 breed draft.',
-    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 breed. Keep its filename and breed identity. Export only.',
-    extract_bitmap:'Copy a bitmap from a verified Petz 4 breed draft into a texture.'
+    inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 template. Use inspect_filmstrip for the animation frames.',
+    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Keep its filename and identity. Use edit_filmstrip for animation pixels. Export only.',
+    extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'
    }[tool.name];
   }
   return copy;
@@ -91,10 +105,10 @@ export function petOutput(bytes,target){
  return target==='petz4'?savedPetForPetz4(original):{bytes:original,lost:[]};
 }
 
-async function voiceFiles(asset){
+export function retailVoiceEntries(asset){
  const clips=readBrowserPetSoundFolder(asset.bytes),list=clips.list;
  if(!list)throw Error('A retail voice needs a sound list.');
- const directory=asset.name.slice(0,-8),writer=createBackupArchiveWriter();
+ const directory=asset.name.slice(0,-8);
  const root='Resource/'+(list.path.startsWith('\\ptzfiles\\dog\\')?'Dogz':'Catz')+'/'+directory;
  const names=new Map(clips.map(clip=>[clip.name.toLowerCase(),clip.name]));
  const rows=list.rows.map(row=>{
@@ -103,8 +117,13 @@ async function voiceFiles(asset){
   return name;
  });
  const body=['Sounds root path='+root.replaceAll('/','\\'),...rows,''].join('\r\n');
- for(const row of [...clips,{name:list.name,bytes:new TextEncoder().encode(body)}])writer.add(root+'/'+row.name,{bytes:row.bytes});
- return {name:directory+'.zip',bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
+ return [...clips,{name:list.name,bytes:new TextEncoder().encode(body)}].map(row=>({name:root+'/'+row.name,bytes:row.bytes}));
+}
+
+async function voiceFiles(asset){
+ const writer=createBackupArchiveWriter();
+ for(const {name,bytes} of retailVoiceEntries(asset))writer.add(name,{bytes});
+ return {name:asset.name.slice(0,-8)+'.zip',bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
 }
 
 export async function targetFile(asset,target){
@@ -112,7 +131,7 @@ export async function targetFile(asset,target){
  const output={name:asset.name,bytes:asset.bytes};
  if(asset.petz4||target==='petz4'&&modules.includes(asset.kind)){
   if(target!=='petz4')throw Error('Switch to Petz 4 to export this template.');
-  verifyLegacyBreed(asset);
+  verifyLegacyTemplate(asset);
   return output;
  }
  if(asset.kind==='pet')return {...output,...petOutput(asset.bytes,target)};

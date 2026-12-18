@@ -1,20 +1,73 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {crc32,deflateSync} from 'node:zlib';
+import {browserPngToBmp,browserPngToRgba} from '../../web/shared/browser-picture-png.js';
 import {createAssetTools,renderAsset} from '../src/editor-assets.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
 import {previewTextureSources} from '../../web/petz/editor/preview-model.js';
 import {copyNativeTextureSpan,withNativeTransparentPalette} from '../../web/petz/native-palette-spans.js';
 
-function editor(){
+function editor(uploads={}){
  const drafts=new Map(),game=new Uint8Array(1024);
  for(let i=0;i<256;i++)game[i*4]=i;
  const {call}=createAssetTools({
-  palette:async()=>game,get:id=>drafts.get(id),
+  palette:async()=>game,get:id=>drafts.get(id),upload:id=>uploads[id],
   stage(asset){const assetId='draft-'+drafts.size;drafts.set(assetId,asset);return {assetId};}
  });
  return {drafts,call,game};
 }
 const raw=values=>Buffer.from(values).toString('base64');
+
+function png(width,height,scanlines,table){
+ function chunk(type,data=[]){
+  const bytes=Buffer.alloc(12+data.length);
+  bytes.writeUInt32BE(data.length,0);bytes.write(type,4);bytes.set(data,8);
+  bytes.writeUInt32BE(crc32(bytes.subarray(4,-4)),bytes.length-4);
+  return bytes;
+ }
+ const header=Buffer.alloc(13);
+ header.writeUInt32BE(width,0);header.writeUInt32BE(height,4);header[8]=8;header[9]=table?3:6;
+ const parts=[Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header)];
+ if(table)parts.push(chunk('PLTE',table.colors),chunk('tRNS',table.alpha));
+ return new Uint8Array(Buffer.concat([...parts,chunk('IDAT',deflateSync(Buffer.from(scanlines))),chunk('IEND')]));
+}
+
+test('a PNG upload keeps its original alpha and top-down texture rows, while photo BMPs stay white-backed',async()=>{
+ const top=[99,98,27,0,0,0,77,255],bottom=[0,0,61,255,0,0,12,255];
+ const tile=png(2,2,[0,...top,0,...bottom]),{call}=editor({tile});
+ assert.deepEqual([...browserPngToRgba(tile).rgba],[...top,...bottom]);
+ assert.deepEqual([...browserPngToBmp(tile).subarray(54)],[61,0,0,12,0,0,0,0,255,255,255,77,0,0,0,0]);
+ const made=await call('create_texture',{name:'Lace',uploadId:'tile'});
+ assert.equal(made.transparentIndex,253);
+ const result=await call('inspect_texture',{assetId:made.assetId});
+ assert.deepEqual([result.width,result.height,result.pixels],[2,2,raw([253,77,61,12])]);
+});
+
+test('a palette PNG patch requires an explicit threshold and matches unblended colors to the chosen palette',async()=>{
+ const tile=png(2,1,[0,0,1],{colors:[0,0,22,238,119,68],alpha:[127,128]});
+ const {call}=editor({tile});
+ const {assetId:paletteId}=await call('create_palette',{name:'Copper',changes:[{index:61,color:'#ee7744'}]});
+ const {assetId}=await call('create_texture',{name:'Tile',rows:['xxx','xxx'],colors:{x:46}});
+ const patch={assetId,x:1,y:1,uploadId:'tile',paletteId};
+ await assert.rejects(call('edit_texture',patch),/alphaThreshold/);
+ const updated=await call('edit_texture',{...patch,alphaThreshold:128});
+ assert.equal(updated.transparentIndex,253);
+ const data=await call('inspect_texture',{assetId:updated.assetId});
+ assert.equal(data.pixels,raw([46,46,46,46,253,61]));
+ assert.equal((await call('inspect_texture',{assetId})).pixels,raw([46,46,46,46,46,46]));
+ await assert.rejects(call('edit_texture',{...patch,alphaThreshold:128,x:2}),/bounds/);
+});
+
+test('PNG uploads reject oversized headers, corruption, mixed sources and invalid thresholds',async()=>{
+ const {call,drafts}=editor({wide:png(257,1,[]),tall:png(1,257,[]),tile:png(1,1,[0,0,0,12,255]),bad:new Uint8Array(20)});
+ const create=input=>call('create_texture',{name:'Tile',uploadId:'tile',...input});
+ for(const uploadId of ['wide','tall'])await assert.rejects(create({uploadId}),/dimensions/);
+ await assert.rejects(create({uploadId:'bad'}),/corrupt/);
+ for(const input of [{width:1},{colors:{}},{rows:['x']},{pixels:'AAAA'},{alphaThreshold:0},{alphaThreshold:256},{alphaThreshold:12.5}]){
+  await assert.rejects(create(input));
+ }
+ assert.equal(drafts.size,0);
+});
 
 test('a palette can be inspected, shaded in ramps and edited again without changing the first draft',async()=>{
  const {drafts,call}=editor();

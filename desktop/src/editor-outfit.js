@@ -110,7 +110,7 @@ export function createOutfitTools(context){
   const clothingDrafts={...source.clothingDrafts};
   if(clothesId)clothingDrafts[slot]=clothesId;
   else delete clothingDrafts[slot];
-  const pet={kind:'pet',name:source.name,bytes,clothingDrafts,textureDrafts:source.textureDrafts};
+  const pet={...source,bytes,clothingDrafts};
   const result=await context.stage(pet);
   return {...result,worn:wornBy(pet,start)};
  }

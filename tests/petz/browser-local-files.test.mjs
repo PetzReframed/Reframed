@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-import {identifyLocalFile,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
+import {identifyLocalFile,preparePetFolders,checkLocalFile,localFileName,LocalFileError,LOCAL_FILE_FOLDERS,LOCAL_FILE_LIMITS,LOCAL_FILE_KINDS,localFilesOff,localFileOffKey,localFileKept,loadLocalBreedTools,localFileNeedsBreedTools,localFolderNeedsBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {browserLocalFileBackupEntries,browserLocalFileBackupPath,localFileKey,setBrowserLocalFilesActive,BROWSER_LOCAL_FILES_ACTIVE_KEY,BROWSER_LOCAL_FILES_OFF_KEY,readBrowserLocalFilesOff,writeBrowserLocalFilesOff,setBrowserLocalBreedsActive,BROWSER_LOCAL_BREEDS_ACTIVE_KEY,loadBrowserLocalBreedFiles} from '../../web/petz/browser-local-files-store.js';
 import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
 import {createBrowserLocalFilesRuntime,listLocalFilesFolder} from '../../web/petz/browser-local-files-runtime.js';
@@ -201,6 +201,24 @@ async function stored(folder,name,bytes){return{key:localFileKey(folder,name),fo
 // store leaves out, as its records() names them.
 function store(files,damaged=[]){const opened=[];return{opened,open:async()=>{const entry={closed:false};opened.push(entry);return{loadFiles:async()=>({files:files.map(f=>({...f})),damaged}),records:async()=>({rows:files.map(({bytes,...row})=>row).sort((a,b)=>a.key<b.key?-1:a.key>b.key?1:0),damaged:damaged.map(d=>({...d}))}),read:async key=>{const f=files.find(f=>f.key===key);return f?{...f}:null;},close(){entry.closed=true;}};}};}
 const song=name=>identifyLocalFile(name,wav({seconds:0.05,hertz:900,bits:16})).bytes;
+
+test('a texture folder routes BMPs without a voice pack and preserves other destinations',async()=>{
+ await loadLocalBreedTools();
+ const file={name:'Pattern.BMP'},bytes=paletteBitmap(CHECK_PALETTE);
+ const rows=[
+  {file,path:['Resource','Textures'],archive:'assets'},
+  {file,path:['textures']},
+  {file,path:['RESOURCE','TEXTURES'],folder:'palettes'},
+  {file,path:['Palettes']},
+  {file,path:[]},
+  {file,path:['Other','Textures']},
+  {file:{name:'Notes.txt'},path:['Textures']}
+ ];
+ preparePetFolders(rows);
+ assert.deepEqual(rows.map(row=>row.folder),['textures','textures','palettes',undefined,undefined,undefined,undefined]);
+ assert.deepEqual(rows.slice(0,6).map(({folder})=>identifyLocalFile(file.name,bytes,{folder}).kind),
+  ['texture','texture','palette','palette','palette','palette']);
+});
 
 test('a short texture palette expands without changing color entries, indices or row padding',()=>{
  const original=paletteBitmap(CHECK_PALETTE,{width:3,height:2});

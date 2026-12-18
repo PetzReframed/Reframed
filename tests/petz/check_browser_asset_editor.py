@@ -270,9 +270,19 @@ async def check(page, origin, bundle, out):
     texture = await call('create_texture', name='Fin', colors={'a': 143}, rows=['.aa.', 'aaaa'], transparent='.')
     assert texture['transparentIndex'] == 253
     palette = await call('create_palette', name='Ocean', ramps=[
+        {'start': 120, 'end': 129, 'from': '#345988', 'to': '#0D2349'},
+        {'start': 130, 'end': 139, 'from': '#F0FCFF', 'to': '#8DC5E5'},
         {'start': 140, 'end': 149, 'from': '#82edea', 'to': '#144768'}])
     table = await call('inspect_palette', paletteId=palette['assetId'])
     assert len(table['colors']) == 256 and table['colors'][140].lower() == '#82edea'
+    original_palette = (await call('inspect_palette'))['colors']
+
+    def marine_color(index):
+        rgb = bytes.fromhex(original_palette[index][1:])
+        brightness = sum(rgb) / 3
+        band = 120 if brightness < 85 else 130 if brightness > 175 else 140
+        return band + 9 - int(brightness * 9 / 255)
+
     source = await call('validate_asset', assetId=draft)
     current = draft
     for stage in ('adult', 'juvenile'):
@@ -280,11 +290,11 @@ async def check(page, origin, bundle, out):
         coat = await call('pet_inspect', assetId=current, stage=stage, section='colors')
         groups = info['anatomy']
         spec = {'stage': stage, 'irises': {'left': 142, 'right': 142},
-                'remap': [{'from': c, 'to': 140 + c % 10} for c in coat['colors'] if 0 <= c <= 255],
+                'remap': [{'from': c, 'to': marine_color(c)} for c in coat['colors'] if 0 <= c <= 255],
                 'textures': [{'assetId': texture['assetId'], 'mode': 0}],
                 'addBalls': [], 'lines': []}
-        for group, x, y in (('body', 0, -26), ('right arm', 19, -4),
-                            ('left arm', -19, -4), ('tail', 0, -14)):
+        for group, x, y in (('body', 0, -45), ('right arm', 31, -4),
+                            ('left arm', -31, -4), ('tail', 0, -21)):
             parent = groups[group][-1 if group == 'tail' else 0]
             tip = info['total'] + len(spec['addBalls'])
             spec['addBalls'].append({'parent': parent, 'x': x, 'y': y, 'size': 13, 'color': 143,
@@ -317,14 +327,28 @@ async def check(page, origin, bundle, out):
     scene = await call('create_playscene', name='Lagoon', backdrop={'textureId': texture['assetId']},
                        floor={'growable': True}, ambience=[{'sounds': [song['assetId']], 'rate': 40}])
     assert (await call('validate_asset', assetId=scene['assetId']))['kind'] == 'playscene'
+    current = (await call('pet_set_traits', assetId=current, adult={'ears': 112}, juvenile={'head': 110},
+                          soundId=voice['assetId'], paletteId=palette['assetId']))['assetId']
+    traits = await call('pet_traits', assetId=current)
+    assert traits['adult']['ears'] == 112 and traits['juvenile']['head'] == 110
+    assert traits['soundId'] == voice['assetId'] and traits['paletteId'] == palette['assetId']
     wardrobe = (await call('list_asset_templates', kind='clothes'))['templates']
     sweater = next(row for row in wardrobe if row['name'] == 'Black Sweater.clo')
     garment = await call('edit_asset', kind='clothes', templateId=sweater['id'], colors=[{'from': 35, 'to': 145}])
     slots = (await call('pet_outfit', assetId=current, clothesId=garment['assetId']))['slots']
     dressed = await call('pet_dress', assetId=current, slot=slots[0], clothesId=garment['assetId'])
     assert (await call('export_bundle', assetIds=[dressed['assetId']]))['size'] > data['size']
-    await call('pen_run', assetId=dressed['assetId'], supportIds=[palette['assetId'], voice['assetId']])
+    deps = (await call('validate_asset', assetId=dressed['assetId']))['dependencies']
+    assert {item['kind'] for item in deps} == {'texture', 'palette', 'sound', 'clothes'}
+    await dialog.get_by_role('button', name='Export…', exact=True).click()
+    bundle = dialog.get_by_role('dialog').filter(has_text='Include these linked files')
+    assert 'Ocean.bmp' in await bundle.inner_text()
+    await bundle.get_by_role('button', name='Cancel').click()
+    await bundle.wait_for(state='detached')
+    await call('pen_run', assetId=dressed['assetId'])
     await call('pen_watch', picture=(640, 400), label='outfit')
+    if out:
+        await page.screenshot(path=out / 'outfit-live.png')
     await call('pen_end')
     assert await primary.evaluate(ROOM) == empty
     assert await page.evaluate(SAVED) == 0
@@ -423,6 +447,9 @@ async def check(page, origin, bundle, out):
         await stop.wait_for()
         assert (await call('editor_target'))['target'] == game
         assert ('create_skin' in tools) == (game == 'petz5')
+        assert ('inspect_filmstrip' in tools) == (game == 'petz4')
+        if game == 'petz4':
+            assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 168
         assert (await call('export_asset', assetId=pet['assetId']))['target'] == game
         await stop.click()
         await asyncio.wait_for(stopped.wait(), timeout=10)

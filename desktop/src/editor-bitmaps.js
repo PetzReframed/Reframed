@@ -1,3 +1,4 @@
+import {browserPngToRgba} from '../../web/shared/browser-picture-png.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
 import {checkLocalFile} from '../../web/petz/browser-local-files-types.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
@@ -97,20 +98,27 @@ function nearest(table,r,g,b,count=256){
  return result;
 }
 
-function rawPixels({width,height,pixels,format},display){
- const stride={indices:1,indexAlpha:2,rgba:4}[format],length=width*height*stride;
+function pixelBytes(pixels,length){
  check(typeof pixels==='string'&&pixels.length===4*Math.ceil(length/3)&&/^[A-Za-z0-9+/]+={0,2}$/.test(pixels),
   'Use top-down base64 indices, indexAlpha pairs or RGBA bytes matching the dimensions.');
- const raw=atob(pixels);
- check(raw.length===length,'Wrong texture pixel count.');
+ const binary=atob(pixels);
+ check(binary.length===length,'Wrong texture pixel count.');
+ const bytes=new Uint8Array(length);
+ for(let i=0;i<length;i++)bytes[i]=binary.charCodeAt(i);
+ return bytes;
+}
+
+function rawPixels({width,height,pixels,format,alphaThreshold},display,rgba){
+ const stride={indices:1,indexAlpha:2,rgba:4}[format];
+ const raw=rgba??pixelBytes(pixels,width*height*stride);
  const result=new Uint8Array(width*height);
  for(let i=0;i<result.length;i++){
-  const at=i*stride,alpha=stride===1?255:raw.charCodeAt(at+stride-1);
-  check(alpha===0||alpha===255,'Coat textures support only fully clear or opaque pixels.');
-  if(alpha===0)result[i]=key;
-  else if(stride===4)result[i]=nearest(display,raw.charCodeAt(at),raw.charCodeAt(at+1),raw.charCodeAt(at+2));
+  const at=i*stride,alpha=stride===1?255:raw[at+stride-1];
+  check(alpha===0||alpha===255||alphaThreshold!==undefined,'Choose alphaThreshold from 1 to 255 for partially transparent pixels.');
+  if(alpha<(alphaThreshold??1))result[i]=key;
+  else if(stride===4)result[i]=nearest(display,raw[at],raw[at+1],raw[at+2]);
   else{
-   result[i]=raw.charCodeAt(at);
+   result[i]=raw[at];
    check(stride===1||result[i]!==key,'Index 253 is reserved for transparent pixels.');
   }
  }
@@ -145,7 +153,16 @@ function grid({rows,colors={},transparent},display){
 }
 
 export async function makeTexture(context,args,source){
- const {x=0,y=0,paletteId,colorTable:table,rows}=args;
+ const {x=0,y=0,paletteId,colorTable:table,rows,uploadId,alphaThreshold}=args;
+ let image;
+ if(uploadId!==undefined){
+  check(typeof uploadId==='string'&&uploadId&&[rows,args.colors,args.transparent,args.width,args.height,args.format,args.pixels,table].every(v=>v===undefined),
+   'Supply a PNG uploadId without other pixel sources or dimensions.');
+  image=browserPngToRgba(context.upload(uploadId),256);
+  args={...args,width:image.width,height:image.height,format:'rgba'};
+ }
+ check(alphaThreshold===undefined||index(alphaThreshold)&&alphaThreshold>0&&['indexAlpha','rgba'].includes(args.format),
+  'Use alphaThreshold from 1 to 255 with PNG, RGBA or indexAlpha pixels.');
  const symbols=rows!==undefined;
  if(symbols)check(Array.isArray(rows)&&typeof rows[0]==='string'&&[args.width,args.height,args.format,args.pixels,table].every(v=>v===undefined),
   'Choose symbol rows or raw pixels.');
@@ -160,7 +177,7 @@ export async function makeTexture(context,args,source){
  check(table===undefined||!base&&args.format==='indices'&&paletteId===undefined,'Use colorTable only with new raw indices.');
  check(paletteId===undefined||symbols||args.format==='rgba','Supply paletteId to match RGB colors to a staged palette.');
  const display=paletteId!==undefined||args.format==='rgba'?await palette(context,paletteId):null;
- const values=symbols?grid(args,display):rawPixels(args,display);
+ const values=symbols?grid(args,display):rawPixels(args,display,image?.rgba);
  const pixels=base?.indices??new Uint8Array(width*height);
  // Reserve every slot used outside the patch. Adding a symbol must never
  // change an earlier pixel just because both patches used the same letter.

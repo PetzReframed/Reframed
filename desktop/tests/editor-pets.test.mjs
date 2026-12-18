@@ -315,6 +315,26 @@ test("a replaced texture stays linked only while a life stage still uses its fil
   }
 });
 
+test("same-name texture revisions cannot change an untouched stage or neighboring slot", async () => {
+  const { call, staged } = fixture("", undefined, coloredDefinition);
+  const { assetId } = await call("pet_create", request);
+  const assets = createAssetTools({ stage: asset => ({ assetId: String(staged.push(asset) - 1) }) });
+  const texture = (name, color) => assets.call("create_texture", { name, rows: ["x"], colors: { x: color } });
+  const first = await texture("Coat", "#8790ab"), second = await texture("cOat", "#fff0ab");
+  const edit = (id, textures, stage = "both") => call("pet_edit", { assetId: id, appearance: { stage, textures } });
+  const old = { assetId: first.assetId }, revised = { assetId: second.assetId, index: 0 };
+  const single = await edit(assetId, [old]);
+  const shared = await edit(single.assetId, [old]);
+  const count = staged.length;
+  await assert.rejects(edit(single.assetId, [revised], "juvenile"), /another slot/);
+  await assert.rejects(edit(shared.assetId, [revised]), /another slot/);
+  await assert.rejects(edit(single.assetId, [{ assetId: second.assetId }]), /another slot/);
+  assert.equal(staged.length, count);
+  const next = await edit(shared.assetId, [revised, { ...revised, index: 1 }]);
+  assert.deepEqual(staged[shared.assetId].textureDrafts, { COAT: first.assetId });
+  assert.deepEqual(staged[next.assetId].textureDrafts, { COAT: second.assetId });
+});
+
 test("body groups identify attachment points and projection and whisker edits preserve ball numbers", async () => {
   const named = stage => coloredDefinition(stage) + "[Lnz Version]\r\n2\r\n[Tail Balls]\r\n0\r\n";
   const { call, staged } = fixture("", undefined, named);

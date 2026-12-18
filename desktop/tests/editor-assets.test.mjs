@@ -165,7 +165,12 @@ test('clothing texture slots stay local to each group and accept only safe stage
  corrupt.set(new TextEncoder().encode('../.bmp'),640+updated.indexOf('Wet.bmp'));
  assert.throws(()=>changedResources({...linked,bytes:corrupt},bytes));
  const newer=await call('edit_texture',{assetId:texture.id,rows:['x'],colors:{x:34}});
- const second=await call('edit_asset',{kind,assetId:first.id,textures:[{...link,textureId:newer.id}]});
+ const both=await call('edit_asset',{kind,assetId:first.id,textures:[{...link,row:2}]});
+ const relink={...link,textureId:newer.id};
+ await assert.rejects(call('edit_asset',{kind,assetId:both.id,textures:[relink]}),/every slot/);
+ const all=await call('edit_asset',{kind,assetId:both.id,textures:[relink,{...relink,row:2}]});
+ assert.deepEqual(staged.get(all.id).textureDrafts,{WET:newer.id});
+ const second=await call('edit_asset',{kind,assetId:first.id,textures:[relink]});
  assert.deepEqual(staged.get(second.id).textureDrafts,{WET:newer.id});
  staged.delete(newer.id);
  await assert.rejects(call('edit_asset',{kind,assetId:second.id,colors:[{from:35,to:55}]}),/missing texture/);

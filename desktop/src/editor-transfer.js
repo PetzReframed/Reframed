@@ -1,5 +1,5 @@
 import {assetHash,folders} from './editor-install.js';
-import {checkKind,targetFile} from './editor-target.js';
+import {checkKind,retailVoiceEntries,targetFile} from './editor-target.js';
 import {inspectExtra} from './editor-extras.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
@@ -20,7 +20,7 @@ export const transferTools=[
   kind:{type:'string',enum:['pet','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
  tool('export_asset','Read a shared draft in the selected game format. Returns base64, total byte size and SHA-256. Continue at nextOffset until null. No file paths or installed library access.',{assetId:id,...read},['assetId']),
- tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked textures are included. Add other dependencies by ID. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
+ tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked textures, garments, palettes and voices are included. Add other dependencies by ID. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
 ];
 
 function decode(value){
@@ -93,17 +93,33 @@ export function petDraft(bytes){
  return {kind:'pet',name:savedPetFilename(data),bytes:data};
 }
 
-async function bundle(context,ids){
+const retailFolders={
+ pet:'Adopted Petz',music:'Resource/Songz',skin:'Skinz',playscene:'Resource/Area',
+ cat:'Resource/Catz',bunny:'Resource/Catz',dog:'Resource/Dogz',pig:'Resource/Dogz',
+ wallpaper:'Resource/Wallpaper',toy:'Resource/Toyz',clothes:'Resource/Clothes',palette:'Resource/Palettes',texture:'Resource/Textures'
+};
+
+export async function bundle(context,ids){
  if(!Array.isArray(ids)||!ids.length||ids.length>32||new Set(ids).size!==ids.length)throw Error('Choose distinct draft IDs.');
  const writer=createBackupArchiveWriter(),seen=new Set(),lost=[];
  const drafts=ids.map(id=>context.get(id)),selected=new Set(drafts);
  for(const draft of drafts)for(const file of context.supportFor(draft))selected.add(file);
+ function add(path,bytes){
+  if(path.split('/').some(name=>!name||/[\\:*?"<>|\x00-\x1f]|[. ]$/.test(name))||seen.has(path.toLowerCase()))
+   throw Error('Choose distinct, safe filenames for the bundle.');
+  seen.add(path.toLowerCase());
+  writer.add(path,{bytes});
+ }
  for(const asset of selected){
+  if(context.target!=='reframed'&&asset.kind==='sound'){
+   for(const {name,bytes} of retailVoiceEntries(asset))add(name,bytes);
+   continue;
+  }
   const {name,bytes,lost:omitted=[]}=await targetFile(asset,context.target);
   for(const code of omitted)lost.push({code,name});
-  if(!name||/[\\/:*?"<>|\x00-\x1f]/.test(name)||seen.has(name.toLowerCase()))throw Error('Choose distinct, safe filenames for the bundle.');
-  seen.add(name.toLowerCase());
-  writer.add(name,{bytes});
+  if(name.includes('/'))throw Error('Choose a filename without directories.');
+  const folder=context.target==='reframed'&&asset.kind!=='texture'?'':retailFolders[asset.kind]+'/';
+  add(folder+name,bytes);
  }
  return {name:context.target+'-assets.zip',lost,bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
 }

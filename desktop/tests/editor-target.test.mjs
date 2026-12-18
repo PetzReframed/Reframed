@@ -8,7 +8,7 @@ import {portraitDraft,portraitPixels} from '../src/editor-portrait.js';
 import {assetHash} from '../src/editor-install.js';
 
 function fixture(){
- const workspace=createWorkspace({templates:{},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}});
+ const workspace=createWorkspace({templates:{palette:async()=>new Uint8Array(1024)},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}});
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  return {workspace,call};
 }
@@ -24,7 +24,9 @@ test('a selected game changes the MCP contract and the exported bytes without re
   const tools=workspace.tools.map(row=>row.name);
   assert.equal(tools.includes('import_breed_template'),target==='petz4');
   const modules=workspace.tools.find(t=>t.name==='edit_asset').inputSchema;
-  assert.equal(modules.properties.kind.enum.includes('toy'),target!=='petz4');
+  assert.ok(modules.properties.kind.enum.includes('toy'));
+  assert.equal(tools.includes('edit_filmstrip'),target==='petz4');
+  assert.equal(tools.includes('edit_toy_sprites'),target!=='petz4');
   assert.equal(!!modules.properties.templateId,target!=='petz4');
   assert.equal(tools.includes('create_skin'),target!=='petz4');
   assert.equal(tools.includes('create_playscene'),target!=='petz4');
@@ -43,6 +45,67 @@ test('a selected game changes the MCP contract and the exported bytes without re
   assert.deepEqual(workspace.get(assetId).bytes,bytes);
  }
  assert.throws(()=>workspace.setTarget('other'),/Choose a game/);
+});
+
+test('linked files survive discard attempts and export together until the dependent pet is removed',async()=>{
+ const {workspace,call}=fixture(),bytes=visitor();
+ const {assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const {assetId:musicId}=await call('create_music',{name:'Chime',notes:[{pitch:69,beats:0.25}]});
+ const voice=await call('create_sound_pack',{name:'Chorus',species:'cat',clips:[{musicId,name:'one.wav'}]});
+ const pet=await call('pet_set_traits',{assetId,soundId:voice.assetId});
+ await call('discard_draft',{assetId:musicId});
+ await assert.rejects(call('discard_draft',{assetId:voice.assetId}),new RegExp(pet.assetId));
+ const bundle=await workspace.exportBundle(pet.assetId);
+ assert.ok(Buffer.from(bundle.bytes).includes(Buffer.from(voice.name)));
+ assert.equal((await workspace.exportFile(pet.assetId)).name,pet.name);
+ workspace.drop(pet.assetId);
+ await call('discard_draft',{assetId:voice.assetId});
+ assert.deepEqual(workspace.list().map(row=>row.assetId),[assetId]);
+});
+
+test('a Reframed bundle identifies loose textures by folder while keeping single files flat',async()=>{
+ const {workspace,call}=fixture();
+ const texture=await call('create_texture',{name:'Tile',rows:['a.','.a'],colors:{a:'#218565'},transparent:'.'});
+ const zip=await workspace.exportBundle(texture.assetId);
+ assert.ok(Buffer.from(zip.bytes).includes(Buffer.from('Resource/Textures/Tile.bmp')));
+ assert.equal((await workspace.exportFile(texture.assetId)).name,'Tile.bmp');
+});
+
+test('exported retail sound lists use exactly the folders and clips in the bundle',async()=>{
+ const {workspace,call}=fixture();
+ const {assetId:musicId}=await call('create_music',{name:'Chime',notes:[{pitch:69,beats:0.25}]});
+ for(const [species,folder] of [['cat','Catz'],['dog','Dogz']]){
+  const voice=await call('create_sound_pack',{name:'Short',species,clips:[{musicId,name:'one.wav'},{name:'ONE.wav'}]});
+  for(const target of ['petz4','petz5']){
+   workspace.setTarget(target);
+   const file=await call('export_asset',{assetId:voice.assetId});
+   const bundle=await call('export_bundle',{assetIds:[voice.assetId,musicId]});
+   for(const {data} of [file,bundle]){
+    const bytes=Buffer.from(data,'base64');
+    assert.ok(bytes.includes(Buffer.from('Resource/'+folder+'/Short/one.wav')));
+    assert.ok(bytes.includes(Buffer.from('Resource/'+folder+'/Short/Shortsnd.txt')));
+    assert.ok(bytes.includes(Buffer.from('Sounds root path=Resource\\'+folder+'\\Short\r\none.wav\r\none.wav\r\n')));
+   }
+   assert.ok(Buffer.from(bundle.data,'base64').includes(Buffer.from('Resource/Songz/Chime.wav')));
+  }
+ }
+});
+
+test('only Petz 4 gets the opaque Playpen wallpaper tool and archive directory',async()=>{
+ const {workspace,call}=fixture();
+ const rows=Array(128).fill('a'.repeat(128));
+ const texture=await call('create_texture',{name:'Tile',rows,colors:{a:'#218565'}});
+ const args={name:'Lagoon',textureId:texture.assetId};
+ await assert.rejects(call('create_wallpaper',args),/Unknown tool/);
+ workspace.setTarget('petz4');
+ const {assetId}=await call('create_wallpaper',args);
+ assert.equal((await call('validate_asset',{assetId})).kind,'wallpaper');
+ const bundle=await workspace.exportBundle(assetId);
+ assert.ok(Buffer.from(bundle.bytes).includes(Buffer.from('Resource/Wallpaper/Lagoon.bmp')));
+ await assert.rejects(call('request_install',{assetId}),/export only/);
+ await assert.rejects(call('create_wallpaper',{...args,name:'Logo'}),/reserved/);
+ workspace.setTarget('petz5');
+ await assert.rejects(call('export_asset',{assetId}),/wallpaper/);
 });
 
 test('unsupported Petz 4 assets fail before staging or export',async()=>{

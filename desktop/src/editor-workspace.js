@@ -1,10 +1,11 @@
 import {createAssetTools,inspectAsset,renderAsset,changedResources} from './editor-assets.js';
+import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,petOutput,profile,targetFile} from './editor-target.js';
-import {createTransfers,petDraft,transferTools} from './editor-transfer.js';
+import {bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
@@ -23,14 +24,14 @@ const penTools=[
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional edited starter toy or seed packet in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked textures and clothing are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+ tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
   assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
- tool('discard_draft','Discard a staged copy. This cannot remove a file kept by the player.',{assetId},['assetId']),
+ tool('discard_draft','Discard an unlinked staged copy. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
  tool('request_install','Select a verified draft for player review. Only the player can click Install. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
@@ -48,14 +49,18 @@ export function createWorkspace({application,templates,pen,trial,change}){
   return asset;
  }
  function drop(id){
-  get(id);
+  const item=get(id);
+  const users=[...drafts.values()].filter(draft=>supportFor(draft).includes(item));
+  if(users.length)throw Error('Still linked to '+users.map(draft=>draft.name+' ('+draft.assetId+')').join(', ')+'. Discard those drafts first.');
   drafts.delete(id);
   clear(id);
-  for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id||Object.values(get(other).textureDrafts??{}).includes(id))clear(other);
+  for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
   change('removed',id);
  }
  function supportFor(asset,ids=[],toy){
   const support=new Set([...ids,...Object.values(asset.clothingDrafts??{})]);
+  if(asset.paletteDraft&&!ids.some(id=>get(id).kind==='palette'))support.add(asset.paletteDraft);
+  if(asset.soundDraft&&!ids.some(id=>get(id).kind==='sound'))support.add(asset.soundDraft);
   for(const draft of [asset,toy,...[...support].map(id=>get(id))]){
    for(const id of Object.values(draft?.textureDrafts??{}))support.add(id);
   }
@@ -80,7 +85,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
  }
  const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
- const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools].map(create=>({create,tools:create(context).tools}));
+ const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools,createTraitTools].map(create=>({create,tools:create(context).tools}));
  const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
  const tools=forTarget(catalog,target);
  function setTarget(value){
@@ -98,7 +103,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
    if(!asset.petz4&&overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
   }
   const file=await targetFile(asset,target);
-  return {...describe(asset),target,name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
+  const dependencies=supportFor(asset).map(describe);
+  return {...describe(asset),target,dependencies,name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
  async function place(args,signal=idle){
   const asset=get(args.assetId);
@@ -109,18 +115,20 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
   if(args.resource!==undefined||args.sequence!==undefined){
-   if(asset.kind!=='toy'||!args.resource||!args.sequence)throw Error('Choose a toy resource and sequence.');
+   if(asset.petz4&&['toy','clothes'].includes(asset.kind)){
+    if(!args.resource||args.sequence!==undefined)throw Error('Choose a Petz 4 filmstrip resource and frame.');
+   }else if(asset.kind!=='toy'||!args.resource||!args.sequence)throw Error('Choose a toy resource and sequence.');
    options.frame=args.frame??0;
   }else if(args.frame!==undefined){
    delete options.resource;
    delete options.sequence;
   }
-  const {size,paletteId,textureId,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll}=options;
+  const {size,paletteId=asset.paletteDraft,textureId,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll}=options;
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const image=asset.kind==='pet'
    ?await pet.renderPet(asset,{width:size,height:size,stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
-   :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId?await templates.palette():undefined,
+   :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
       templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);
@@ -175,7 +183,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    const details=await validate(get(id));
    abortIfClosed(signal);
    if(name==='request_install'){
-    if(get(id).petz4)throw Error('Petz 4 breed templates are for export only.');
+    if(get(id).petz4||get(id).kind==='wallpaper')throw Error('Petz 4 templates are for export only.');
     change('review',id);
     details.status='Awaiting player approval';
    }
@@ -186,7 +194,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   return {content};
  }
  return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,clearUploads:transfers.clear,
-  exportFile:id=>targetFile(get(id),target),importPet(name,bytes){
+  exportFile:id=>targetFile(get(id),target),exportBundle:id=>bundle({...context,target},[id]),importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the
   // name in the save for both its roster and the Test Pen.

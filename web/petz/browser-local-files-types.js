@@ -175,13 +175,14 @@ function textureHeader(head,size){
     size!==start+Math.ceil(width*bits/32)*4*height)reject('texture-format');
  return {width,height,bits};
 }
-// Legacy hex packs put a pet and loose textures beside a ptzfiles or Resource voice.
-// Only infer destinations for that tree. Ordinary BMPs can be skins or palettes.
+// Indexed BMPs can also be palettes. Route explicit texture folders even without
+// a voice. Only infer loose textures for legacy ptzfiles or Resource voice packs.
 export function preparePetFolders(rows){
  const key=(row,path=row.path)=>JSON.stringify([row.archive,path]).toLowerCase();
  const roots=new Set(),sets=new Set(),lists=new Map();
  for(const row of rows){
   const {file,path}=row;
+  if(/\.bmp$/i.test(file.name)&&/^(?:resource\/)?textures$/i.test(path.join('/')))row.folder??='textures';
   if(/snd\.txt$/i.test(file.name))lists.set(key(row),path);
   if(/(?:\.wav|snd\.txt)$/i.test(file.name)&&/^(?:ptzfiles\/(?:cat|dog)|resource\/(?:cat|dog)z)$/i.test(path.slice(-3,-1).join('/'))){
    sets.add(key(row));
@@ -199,7 +200,7 @@ export function preparePetFolders(rows){
   }
   const here=key(row);
   if(sets.has(here)&&/(?:\.wav|snd\.txt)$/i.test(row.file.name))row.soundSet=row.path.at(-1);
-  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder='textures';
+  if(/\.bmp$/i.test(row.file.name)&&(sets.has(here)||roots.has(here)&&pets.has(here)))row.folder??='textures';
  }
  // Load dependencies before the running game's legacy pet import.
  rows.sort((a,b)=>Number(/\.pet$/i.test(a.file.name))-Number(/\.pet$/i.test(b.file.name)));

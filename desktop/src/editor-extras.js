@@ -14,6 +14,7 @@ const hex={type:'string',pattern:'^#[A-Fa-f0-9]{6}$'};
 const record=(properties,required=[])=>({type:'object',properties,required,additionalProperties:false});
 const tool=(name,description,properties,required)=>({name,description,inputSchema:record(properties,required)});
 const tools=[
+ tool('create_wallpaper','Make a Petz 4 Playpen wallpaper from an opaque indexed texture, 128 or 256 pixels square. Export to Resource/Wallpaper.',{name,textureId:assetId},['name','textureId']),
  tool('inspect_skin','Read the default Case or a staged skin. Returns its most common RGB colors and the game frame rectangles. Use frame 0 for the sheet in pen_place.',{assetId}),
  tool('create_skin','Make an 800 by 600 Case skin. Start from the default, a skin draft or an uploaded BMP or PNG. Swap exact colors, then apply picture patches at top-left sheet coordinates.',{
   name,assetId,uploadId,
@@ -126,9 +127,15 @@ function makeSkin(source,{colors=[],patches=[]},picture){
  return bitmap({width,height,rgba});
 }
 
-export const isExtraKind=kind=>['skin','music','playscene'].includes(kind);
+export const isExtraKind=kind=>['skin','music','playscene','wallpaper'].includes(kind);
 
 export function inspectExtra({kind,name,bytes}){
+ if(kind==='wallpaper'){
+  const {width,height,indices}=indexedBitmap(bytes);
+  if(width!==height||![128,256].includes(width)||indices.includes(253))throw Error('Use an opaque indexed texture of 128 or 256 pixels square.');
+  if(/^logo\.bmp$/i.test(name))throw Error('Logo is reserved by the Playpen.');
+  return {width,height};
+ }
  if(kind==='playscene'){
   if(localFileName(name,kind)!==name)throw Error('Invalid playscene name.');
   const {files,...scene}=readEditorPlayscene(bytes);
@@ -145,6 +152,10 @@ export function inspectExtra({kind,name,bytes}){
 export function renderExtra(asset,{frame=0}={}){
  const {bytes,kind}=asset;
  if(!Number.isInteger(frame)||frame<0)throw Error('Choose a picture frame.');
+ if(kind==='wallpaper'){
+  if(frame)throw Error('A wallpaper has one frame.');
+  return {...image(bytes),frame,frames:1,source:'wallpaper'};
+ }
  if(kind==='playscene'){
   const {frames}=inspectExtra(asset),file=frames[frame];
   if(!file)throw Error('Choose a picture from inspect_playscene.');
@@ -176,9 +187,12 @@ export function createExtraTools(context){
   const skin=async()=>assetId?context.get(assetId,'skin').bytes:context.skin();
   if(action==='inspect_skin')return skinInfo(await skin());
   if(action==='inspect_playscene')return inspectExtra(context.get(assetId,'playscene'));
-  const kind=action.slice('create_'.length),name=localFileName(args.name,kind);
+  const kind=action.slice('create_'.length),name=localFileName(args.name,kind==='wallpaper'?'texture':kind);
   let bytes;
-  if(kind==='skin'){
+  if(kind==='wallpaper'){
+   if(context.target!=='petz4')throw Error('Choose Petz 4 for Playpen wallpaper.');
+   bytes=context.get(args.textureId,'texture').bytes.slice();
+  }else if(kind==='skin'){
    if(uploadId&&assetId)throw Error('Use a skin draft or an uploaded sheet.');
    if(!uploadId&&!args.colors&&!args.patches)throw Error('Choose colors, picture patches or an uploaded sheet.');
    if(name.toLowerCase()==='default.bmp')throw Error('Choose a new name for your skin.');

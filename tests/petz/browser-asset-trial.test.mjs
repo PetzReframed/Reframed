@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {createBrowserAssetTrial,prepareTrialPlaypen} from '../../web/petz/browser-asset-trial.js';
+import {createBrowserAssetTrial,prepareTrialPlaypen,trialToy} from '../../web/petz/browser-asset-trial.js';
+import {spawnTrialToy} from '../../web/petz/browser-asset-trial-scene.js';
+import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
+import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
 import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
 import {createNativeAlpoDrawPoint} from '../../web/petz/native-alpo-draw-point.js';
 import {createNativeAreaStorage} from '../../web/petz/native-area-construction.js';
@@ -53,6 +56,36 @@ function fixture(){
  return {configuration,context,shell,events,area};
 }
 
+test('the Test Pen selects the primary actor of portable floor toys and seed packets',()=>{
+ const {context:{world}}=fixture();
+ world.getNativeHostToyInitializationScratch=(_,n)=>new Uint8Array(n);
+ const kinds=new Set();
+ for(const module of NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY){
+  const name=trialToy(module.container);
+  if(!name)continue;
+  assert.equal('Toyz/'+name+'.toy',module.container);
+  assert.equal(trialToy(name+'.toy'),name);
+  const table=nativeFamilyRoomToyTables(module).root;
+  const toy={execution:{field0:table}};
+  kinds.add(nativeFamilyRoomToyKind(table));
+  world.loadNativeHostToyDownload=(type,path,selector)=>{
+   assert.equal(type,2);
+   assert.equal(String.fromCharCode(...path.slice(0,path.indexOf(0))),'\\Resource\\Toyz\\'+name+'.toy');
+   assert.equal(selector,0);
+   return toy;
+  };
+  world.invokeNativeHostToyVirtual=()=>{};
+  world.invokeNativeHostToyParentVirtual=(_,parent,slot,item)=>{
+   assert.equal(parent,NATIVE_PLAYPEN_AREA_TABLES.root);
+   assert.equal(slot,0x14);
+   assert.equal(item,toy);
+  };
+  assert.equal(spawnTrialToy(world,name,{field0:150,field4:240}),toy);
+ }
+ assert.deepEqual(kinds,new Set(['brush','pillow','post','shel','tbox','wcan','wwfind']));
+ assert.equal(trialToy('Toyz/Tennis Ball.toy'),'Tennis Ball');
+});
+
 test('the Test Pen rejects invalid colors and unavailable games before switching rooms',async()=>{
  const {context,configuration,events}=fixture();
  context.canStart=()=>false;
@@ -76,9 +109,10 @@ test('opening the editor borrows the window once and keeps the empty Test Pen be
  assert.equal(trial.ready,false);
  assert.deepEqual([...heap.bytes(world.global668e30.field4.field94)],[99,75,49,0]);
  await assert.rejects(trial.open('#314B63'),/already open/);
- for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy']){
+ for(const toy of ['../Toyz/Tennis Ball.toy','Petz 5 Rez.dll','Toyz/Hermit Crab.toy',
+  'Toyz/../Red Pillow.toy','Toyz/Fake Shell.toy','Toyz/Paint Can.toy','Toyz/Flowers.toy','Toyz/Cuckoo Clock.toy']){
   configuration.assetTrial.toy=toy;
-  await assert.rejects(trial.run(configuration),/supported starter toy/);
+  await assert.rejects(trial.run(configuration),/supports live trials/);
  }
  assert.deepEqual(events,['resize']);
  delete configuration.assetTrial.toy;

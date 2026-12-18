@@ -2,18 +2,21 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
-import {isNativeSeedFileName} from './native-family-room-toy-construction.js';
+import {isNativeSeedFileName,nativeFamilyRoomToyFileKind} from './native-family-room-toy-construction.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
 import {prepareDesktopAssetTrial} from './browser-asset-trial-files.js';
 import {openTrialScene,spawnTrialToy,removeTrialToy} from './browser-asset-trial-scene.js';
 
+// These primary sprites can be placed on the floor and removed with their
+// actor. Fixtures and toys with their own room state need separate setup.
+const floorToys=new Set(['pillow','post','brush','shel','wwfind','wcan']);
 export function trialToy(name){
  if(typeof name!=='string')return;
  const file=name.startsWith('Toyz/')?name.slice(5):name;
  // The Hermit Crab has no away strip and cannot go back into the Case.
- if(isNativeSeedFileName(file)||file!=='Hermit Crab.toy'&&
+ if(floorToys.has(nativeFamilyRoomToyFileKind(file))||isNativeSeedFileName(file)||file!=='Hermit Crab.toy'&&
     NATIVE_TOY_RESOURCE_INVENTORY.some(({container})=>container==='Toyz/'+file))return file.slice(0,-4);
 }
 
@@ -53,7 +56,7 @@ export function createBrowserAssetTrial(context){
  }
  async function enter(s,configuration){
   const draft=await prepareDesktopAssetTrial(configuration),toy=trialToy(draft.toy);
-  if(draft.toy!==undefined&&!toy)throw Error('Choose a supported starter toy or seed packet for the Test Pen.');
+  if(draft.toy!==undefined&&!toy)throw Error('Choose a toy that supports live trials in the Test Pen.');
   if(s.stopping)return;
   await atRest(async()=>{
    if(s.stopping)return;

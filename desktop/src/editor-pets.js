@@ -8,7 +8,7 @@ import { individualRenderer } from "../../web/petz/individual-model.js";
 import { nativeAdoptionNameAllows } from "../../web/petz/native-adoption-dialogs.js";
 import { nativeAnsiByte, nativeAnsiText } from "../../web/petz/native-ansi-text.js";
 import { NATIVE_ADOPTED_PET_NAME_MAX } from "../../web/petz/native-pet-save-path.js";
-import { clearPetEyelidOverride, inspectPetAppearance, inspectPetBehavior, PET_HEADER_BYTES, replacePetLnz } from "../../web/petz/pet-save.js";
+import { clearPetEyelidOverride, inspectPetAppearance, inspectPetBehavior, replacePetLnz, sealPetCopy } from "../../web/petz/pet-save.js";
 import { decodeRawFrameDirectory } from "../../web/petz/raw-frame-directory.js";
 import {
   appearanceSchema, checkAppearance, editAppearance, inspectAppearance, linkedTextures, outlineToken, remapColors, sections,
@@ -98,11 +98,7 @@ function renamed(bytes, encoded) {
   copy.set(bytes.subarray(at + 4 + oldLength), at + 4 + encoded.length);
   copy.fill(0, 2, 0x102);
   copy.set(encoded, 2);
-  const sum = (start, end) => copy.subarray(start, end).reduce((a, b) => a + b, 0) & 0xffff;
-  view.setUint16(0x31e, sum(payloadOffset, payloadOffset + payloadBytes + delta), true);
-  view.setUint16(0x31c, 0, true);
-  view.setUint16(0x31c, sum(0, PET_HEADER_BYTES), true);
-  return copy;
+  return sealPetCopy(copy, payloadOffset + payloadBytes + delta);
 }
 
 function inspect(asset) {
@@ -182,15 +178,35 @@ async function edited(bytes, pet, { changes, eyelids: lids, appearance }, get, t
   if (appearance !== undefined) {
     checkAppearance(appearance);
     if (Object.keys(appearance).every(key => key === "stage")) throw new Error("Choose an appearance change.");
-    const map = remapColors(appearance), textures = await linkedTextures(appearance, get, textureDrafts);
+    const map = remapColors(appearance), textures = await linkedTextures(appearance, get);
+    const changedSlots = new Set(textures.map(file => file.index)), retained = new Set();
     for (const stage of stages) {
-      if (appearance.stage && !["both", stage].includes(appearance.stage)) continue;
-      const entry = forStage(stage);
+      const selected = !appearance.stage || appearance.stage === "both" || appearance.stage === stage;
+      const entry = selected ? forStage(stage) : null;
+      if (textures.length) {
+        // Both ages share the same bitmap directory. Every untouched slot must
+        // keep its original binding, including an unlinked stock filename.
+        const lnz = entry?.lnz ?? inspectLnzFields(definition(bytes, pet, stage));
+        const rows = lnz.sections.get("texture list") ?? [];
+        rows.forEach((row, index) => {
+          if (!selected || !changedSlots.has(index)) retained.add(textureKey(row));
+        });
+      }
+      if (!selected) continue;
       const lid = entry.lnz.sections.get("256 eyelid color")?.[0]?.tokens[0];
       const visible = nativeCircleColor(pet.appearance.eyelidOverride ?? (lid ? nativeDefinitionColor(lid.value) : null));
       if (map.has(visible)) lids = { ...lids, [stage]: { color: map.get(visible), ...lids?.[stage] } };
       entry.work = editAppearance(entry.before, entry.lnz, appearance, map, textures);
       entry.lnz = inspectLnzFields(entry.work);
+    }
+    if (textures.length) {
+      for (const key of Object.keys(textureDrafts)) if (!retained.has(key)) delete textureDrafts[key];
+      for (const { base, assetId } of textures) {
+        if (retained.has(base) && textureDrafts[base] !== assetId) {
+          throw new Error(base + ".bmp is still used by another slot. Use a distinct filename or replace all its slots together.");
+        }
+        textureDrafts[base] = assetId;
+      }
     }
   }
   for (const { stage, ball, field, value } of changes ?? []) {
@@ -214,14 +230,6 @@ async function edited(bytes, pet, { changes, eyelids: lids, appearance }, get, t
       if (overrideColorIndex(value) !== value) throw new Error("This color override reserves that index.");
       edits.push({ token, value: overrideColorIndex(token.value) === value ? token.value : value });
     } else edits.push({ token, value });
-  }
-  if (appearance?.textures) {
-    // An old BMP still belongs in the bundle while either stage names it.
-    const linked = new Set(stages.flatMap(stage => {
-      const lnz = replacements.get(stage)?.lnz ?? inspectLnzFields(definition(bytes, pet, stage));
-      return (lnz.sections.get("texture list") ?? []).map(textureKey);
-    }));
-    for (const key of Object.keys(textureDrafts)) if (!linked.has(key)) delete textureDrafts[key];
   }
   if (appearance?.moves) {
     // During growth the native table holds every adult move plus each juvenile
@@ -414,7 +422,7 @@ export function createPetTools(context) {
       if (!ready) throw new Error("Wait for Petz to finish loading or saving.");
       return { breeds: breeds.map(({ index, name, kind }) => ({ index, name, kind })) };
     }
-    let bytes, textureDrafts, clothingDrafts;
+    let bytes, textureDrafts, source;
     if (tool === "pet_create") {
       const encoded = nameBytes(args.name);
       const { breed, age, sex } = args;
@@ -423,16 +431,15 @@ export function createPetTools(context) {
       if (!BROWSER_PET_EDITOR_SEXES.includes(sex)) throw new Error("Choose male or female.");
       const answer = await (await editor()).template({ breed, age, sex });
       if (!answer.made) throw new Error("Cannot generate this pet (" + (answer.refused?.code ?? "game busy") + ").");
-      const source = answer.made.bytes;
-      readLocalSavedPet(source);
-      bytes = renamed(source, encoded);
+      readLocalSavedPet(answer.made.bytes);
+      bytes = renamed(answer.made.bytes, encoded);
     } else {
       if (typeof args.assetId !== "string" || !args.assetId) throw new Error("Choose a staged pet ID.");
       const asset = await context.get(args.assetId), pet = inspect(asset);
       if (tool === "pet_inspect") return describe(asset.bytes, pet, args, asset.textureDrafts);
       if (tool === "pet_poses") return poses(pet, args);
       textureDrafts = { ...asset.textureDrafts };
-      clothingDrafts = asset.clothingDrafts;
+      source = asset;
       const appearance = args.changes !== undefined || args.eyelids !== undefined || args.appearance !== undefined;
       if (args.name === undefined && !appearance) throw new Error("Provide a new name or appearance changes.");
       bytes = appearance ? await edited(asset.bytes, pet, args, context.get, textureDrafts) : asset.bytes;
@@ -441,7 +448,9 @@ export function createPetTools(context) {
     const pet = inspect({ kind: "pet", bytes });
     return context.stage({ kind: "pet", name: petFilename(pet.name), bytes,
       ...(textureDrafts && Object.keys(textureDrafts).length ? { textureDrafts } : {}),
-      ...(clothingDrafts ? { clothingDrafts } : {}) });
+      ...(source?.clothingDrafts ? { clothingDrafts: source.clothingDrafts } : {}),
+      ...(source?.paletteDraft ? { paletteDraft: source.paletteDraft } : {}),
+      ...(source?.soundDraft ? { soundDraft: source.soundDraft } : {}) });
   }
   return { tools, call, renderPet, clearPreview };
 }

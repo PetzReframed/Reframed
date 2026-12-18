@@ -52,7 +52,7 @@ export async function petPictures(tool,args,{get,stage},pet,signal){
  const asset=get(assetId,'pet');
  if(pose.stage!==undefined&&!['adult','juvenile'].includes(pose.stage))throw Error('Choose adult or juvenile.');
  if(typeof regenerate!=='boolean')throw Error('Use true or false for regenerate.');
- const palette=paletteId===undefined?null:get(paletteId,'palette');
+ const palette=(paletteId??asset.paletteDraft)===undefined?null:get(paletteId??asset.paletteDraft,'palette');
  const texture=textureId===undefined?null:get(textureId,'texture');
  async function render(width,height,yaw=0){
   const result=await pet.renderPet(asset,{eyeClosure:0,...pose,width,height,yaw,palette,texture});

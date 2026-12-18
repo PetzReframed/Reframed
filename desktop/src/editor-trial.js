@@ -6,7 +6,7 @@ export const PEN_SIZE=Object.freeze({width:640,height:400});
 export async function trialConfiguration(pet,toy,templates,support=[]){
  const files=[],names=new Set(),assetOverrides=new Map();
  for(const asset of toy?[toy,...support]:support){
-  if(asset.petz4)throw Error('Petz 4 breed templates are for export only.');
+  if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
   if(overrideKind(kind)){
    if((kind==='toy'&&asset!==toy)||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');

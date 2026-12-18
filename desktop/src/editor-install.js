@@ -60,7 +60,7 @@ export function editorInstaller({storage,files,configuration,application},templa
   return result;
  }
  async function install(asset){
-  if(asset.petz4)throw Error('Petz 4 breed templates are for export only.');
+  if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,bytes,templateId}=asset;
   const game=application()?.localFiles;
   if(!game)throw Error('Return to a running Petz room to install.');

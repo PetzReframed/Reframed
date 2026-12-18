@@ -195,7 +195,7 @@ function recolor(before, lnz, options, map) {
   return changes.length ? inspectLnzFields(changeLnzNumbers(before, changes)) : lnz;
 }
 
-export async function linkedTextures(options, get, textureDrafts) {
+export async function linkedTextures(options, get) {
   const files = [];
   for (const { assetId, index, mode = 0 } of options.textures ?? []) {
     const draft = await get(assetId, "texture");
@@ -207,7 +207,6 @@ export async function linkedTextures(options, get, textureDrafts) {
     }
     const base = draft.name.slice(0, -4).toUpperCase();
     if (files.some(file => file.base === base && file.assetId !== assetId)) throw new Error("Use distinct texture filenames.");
-    textureDrafts[base] = assetId;
     files.push({ base, assetId, index, text: "\\art\\textures\\" + draft.name + " " + mode + " 256 256" });
   }
   return files;

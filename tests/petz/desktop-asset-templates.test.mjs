@@ -7,7 +7,7 @@ import {trialConfiguration} from '../../desktop/src/editor-trial.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {createAssetTools,changedResources,inspectAsset,renderAsset} from '../../desktop/src/editor-assets.js';
-import {inspectCustomBreedFile,readBreedModule} from '../../web/petz/custom-breed-file.js';
+import {inspectCustomBreedFile,lnzSections,readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 
 test('desktop template edits retain the stock program and pass the intended importer',{
@@ -49,6 +49,64 @@ test('desktop template edits retain the stock program and pass the intended impo
   const frame=renderAsset(output,{palette:new Uint8Array(1024)});
   assert.equal(frame.rgba.length,frame.width*frame.height*4,name);
   assert.ok(frame.rgba.some((byte,index)=>index%4===3&&byte===255),name);
+ }
+});
+
+test('new cat and dog breed rows keep the original program and every variation branch',{
+ skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
+},async()=>{
+ const ids=['Catz/Calico.cat','Dogz/Poodle.dog'];
+ const files=gameFiles(...ids.map(id=>'Resource/'+id));
+ await loadLocalBreedTools();
+ for(const [index,templateId] of ids.entries()){
+  const name=templateId.split('/')[1],kind=name.slice(-3),template=files[index],target=index?'petz5':'reframed';
+  const source={kind,templateId},staged=new Map();
+  const {call}=createAssetTools({
+   target,templates:()=>[{id:templateId,name}],template:()=>template,get:id=>staged.get(id),
+   stage(asset){const assetId=String(staged.size);staged.set(assetId,asset);return {assetId};}
+  });
+  const info=await call('inspect_asset',source);
+  const {resource,baseCount,total,textureCount,append}=info.appearances[0];
+  assert.equal(baseCount,67);
+  assert.ok(append.includes('moves')&&append.includes('paint')&&append.includes('projections'),name);
+  const appearance={resource,moves:[{ball:2,x:3}],projections:[{anchor:0,target:1,percent:91}],
+   paint:[{ball:2,x:1,size:20,color:85}]};
+  if(kind==='cat'){
+   assert.ok(append.includes('addBalls')&&append.includes('textures'));
+   staged.set('fur',{kind:'texture',name:'NewFur.bmp',transparentIndex:253});
+   appearance.textures=[{assetId:'fur',mode:0}];
+   appearance.addBalls=[{parent:2,z:30,size:10,color:85,texture:textureCount}];
+   appearance.paint[0].ball=total;
+  }else{
+   assert.equal(total,null);
+   await assert.rejects(call('edit_asset',{...source,appearance:{resource,paint:[{...appearance.paint[0],ball:baseCount}]}}),/valid ball/);
+  }
+  const {assetId}=await call('edit_asset',{...source,appearance});
+  const output=staged.get(assetId);
+  const breed=inspectCustomBreedFile(name,output.bytes);
+  assert.equal(breed.parent,name);
+  assert.equal(checkLocalFile(kind+'z',name,output.bytes).info.id,breed.id);
+  const tables=bytes=>{
+   const row=readBreedModule(bytes).resources.find(row=>row.type==='LNZ'&&row.name===resource);
+   const data=bytes.subarray(row.offset,row.offset+row.size);
+   return {rows:lnzSections(data),branches:new TextDecoder().decode(data).match(/^[ \t]*#[^\r\n]*/gm)};
+  };
+  const before=tables(template),after=tables(output.bytes);
+  assert.deepEqual(after.branches,before.branches);
+  assert.equal(after.rows.get('move').at(-1),'2 3 0 0 2');
+  assert.equal(after.rows.get('project ball').at(-1),'0 1 91');
+  assert.equal(after.rows.get('paint ballz').at(-1),appearance.paint[0].ball+' 20 1 0 0 85 -1 0 -1 -1 -1 1');
+  if(kind==='cat'){
+   assert.equal(output.textureDrafts.NEWFUR,'fur');
+   assert.equal(after.rows.get('texture list')[textureCount],'\\art\\textures\\NewFur.bmp 0 256 256');
+   assert.equal(after.rows.get('add ball')[total-baseCount],'2 0 0 30 85 -1 0 0 -1 -1 10 0 0 '+textureCount+' -1');
+   const again=await call('inspect_asset',{kind,assetId});
+   assert.equal(again.appearances.find(item=>item.resource===resource).total,total+1);
+  }
+  for(const section of readBreedModule(template).sections.filter(section=>section.flags&0x20000000)){
+   const part=bytes=>bytes.subarray(section.offset,section.offset+section.rawSize);
+   assert.deepEqual(part(output.bytes),part(template),name);
+  }
  }
 });
 

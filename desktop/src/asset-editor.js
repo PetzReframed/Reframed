@@ -203,7 +203,7 @@ function openEditor(env,templates,installer){
   view.hidden=live;
   background.disabled=live;
   save.disabled=live||!list.value;
-  keep.disabled=save.disabled||workspace.get(list.value).petz4===true;
+  keep.disabled=save.disabled||workspace.get(list.value).petz4===true||workspace.get(list.value).kind==='wallpaper';
   discard.disabled=!list.value;
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
@@ -226,14 +226,30 @@ function openEditor(env,templates,installer){
  const status=element(root,'div','Choose a game, then start MCP. Only install work you trust.','status');
  status.setAttribute('role','status');
  const bottom=bar(root);
- const save=button(bottom,'Export…',async()=>{
-  const file=await workspace.exportFile(list.value);
+ async function exportDraft(asset,pack){
+  const file=await (pack?workspace.exportBundle(asset.assetId):workspace.exportFile(asset.assetId));
   if(file.lost?.length&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
   env.download(file);
+ }
+ const save=button(bottom,'Export…',async()=>{
+  const asset=workspace.get(list.value),linked=workspace.supportFor(asset);
+  if(!linked.length)return exportDraft(asset,false);
+  const prompt=element(root,'dialog');
+  element(prompt,'b','Export '+asset.name+' for '+targetNames[target.value]);
+  element(prompt,'p','Include these linked files in a ZIP?');
+  const files=element(prompt,'ul');
+  for(const item of linked)element(files,'li',item.name);
+  const buttons=bar(prompt);
+  const choose=pack=>{prompt.close();return exportDraft(asset,pack);};
+  button(buttons,'Include files',()=>choose(true));
+  button(buttons,'File only',()=>choose(false));
+  button(buttons,'Cancel',()=>prompt.close());
+  prompt.onclose=()=>prompt.remove();
+  prompt.showModal();
  });
  const keep=button(bottom,'Install…',async()=>{
   const asset=workspace.get(list.value);
-  await workspace.validate(asset);
+  const {dependencies}=await workspace.validate(asset);
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
   const prompt=element(root,'dialog');
   element(prompt,'b','Install '+asset.name+'?');
@@ -241,6 +257,7 @@ function openEditor(env,templates,installer){
    ['cat','dog'].includes(asset.kind)?'Install this breed in File Manager. A replacement will affect every pet that uses that breed.':
    'Keep this draft in File Manager. Existing files with the same name will be left alone.';
   element(prompt,'p',action);
+  if(dependencies.length)element(prompt,'p','Install these linked files separately for this appearance or voice to work. '+dependencies.map(item=>item.name).join(', '));
   const buttons=bar(prompt);
   button(buttons,'Install',async()=>{
    prompt.close();

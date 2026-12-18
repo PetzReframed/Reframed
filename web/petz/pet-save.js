@@ -199,7 +199,7 @@ export function inspectPetAppearance(bytes, options = {}) {
     undecodedPayloadBytes: payloadEnd - position };
 }
 
-function sealPetCopy(result, payloadEnd, options) {
+export function sealPetCopy(result, payloadEnd, options) {
   const view = new DataView(result.buffer);
   view.setUint16(0x31e, sum16(result.subarray(PET_HEADER_BYTES, payloadEnd)), true);
   view.setUint16(CHECKSUM_OFFSET, headerChecksum(result), true);
