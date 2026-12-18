@@ -1,6 +1,6 @@
 import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
-import {authoredChildBinding, originalBreedBinding} from './admitted-breed-fixture.mjs';
+import {authoredChildBinding, breedFilesAvailable, originalBreedBinding} from './admitted-breed-fixture.mjs';
 import {createNativeBreedVocalActions} from '../../web/petz/native-breed-vocal-actions.js';
 import {createNativePetActionMapping} from '../../web/petz/native-pet-action-mapping.js';
 import {NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
@@ -8,7 +8,7 @@ import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.
 import {createNativeActorStorage} from '../../web/petz/native-actor-storage.js';
 
 for (const [source,bind] of [['authored breed children',authoredChildBinding],['original breed files',originalBreedBinding]]) {
- describe(source,{skip:bind===originalBreedBinding&&!process.env.PETZ_GAME_DIR},()=>{
+ describe(source,{skip:bind===originalBreedBinding&&!breedFilesAvailable},()=>{
   async function setup(name){
    const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)}),world={...heap.hostServices};
    const actor=createNativeActorStorage(heap,world.allocateNativePetConstruction(0x4be4),'pet');

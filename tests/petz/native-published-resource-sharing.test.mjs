@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {gameFile,gameFilesAvailable} from './game-files.mjs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {createBrowserRuntimeFilesystem,shareNativeEnvironmentResourceSnapshots,shareNativePublishedResourceSnapshots} from '../../web/petz/browser-runtime-filesystem.js';
@@ -40,10 +41,10 @@ test('internally valid custom TOY/CLO and other extensions are not fixed publish
  }
 });
 for(const ext of ['toy','clo'])test(`original fixed ${ext}: independent leases, immutable replacement, exclusions and pinning`,async t=>{
- if(!process.env.PETZ_GAME_DIR){t.skip('Set PETZ_GAME_DIR to the original game directory');return;}
+ if(!process.env.PETZ_GAME_DIR&&!gameFilesAvailable){t.skip('Provide the converted assets or set PETZ_GAME_DIR.');return;}
  const module=catalog.get((ext==='toy'?'Toyz/Tennis Ball.toy':'Clothes/Argyle Sweater.clo').toLowerCase());
  assert.ok(module);if(ext==='clo')assert.equal(fixtureRows(module)[0].type,'CLZ');
- const bytes=new Uint8Array(readFileSync(path.join(process.env.PETZ_GAME_DIR,'Resource',module.container)));
+ const bytes=process.env.PETZ_GAME_DIR?new Uint8Array(readFileSync(path.join(process.env.PETZ_GAME_DIR,'Resource',module.container))):gameFile('Resource/'+module.container);
  assert.equal(bytes.length,module.size);assert.equal(hash(bytes),module.sha256);
  const a=setup(module,bytes),before=a.sources.map(b=>b.slice());
  retainNativeResourceModule(a.registry,a.module);const oldLease=a.lease(0);a.h.lockResource(oldLease)[0]^=255;

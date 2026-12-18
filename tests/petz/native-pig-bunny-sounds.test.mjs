@@ -7,6 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {gameFiles,gameFilesAvailable} from './game-files.mjs';
 import {createNativeSoundPlayback} from '../../web/petz/native-sound-playback.js';
 import {createNativeBreedStartupValues} from '../../web/petz/native-breed-startup-values.js';
 import {nativePigBunnySoundRow,NATIVE_PIG_BUNNY_YOUNG_PITCH,NATIVE_BUNNY_SOUND_FILES} from '../../web/petz/native-pig-bunny-sounds.js';
@@ -44,9 +45,16 @@ function play(table,on,row,{frequency=0,line='sharedsnd\\all\\x.WAV'}={}){
   getSoundName:(_a,id)=>{seen.row=id;return{value:`ptzfiles\\cat\\${line}`};},
   playCachedSound:(_a,_m,n,fx)=>{seen.name=n.value;seen.frequency=fx.field8;return[0,0,1,0,0];},isSoundHandleValid:()=>1};
  createNativeSoundPlayback(actor,world).play(Array(5).fill(0),row,actor.execution,0);return seen;}
-const bytes=name=>readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name));
+const original={skip:!process.env.PETZ_GAME_DIR&&!gameFilesAvailable&&'Set PETZ_GAME_DIR or provide the tracked Petz assets and PETZ_TEST_PYTHON.'};
+const breeds=['Dogz/Pig.dog','Catz/Bunny.cat','Catz/Tabby.cat'];
+let tracked;
+function bytes(name){
+ if(process.env.PETZ_GAME_DIR)return readFileSync(join(process.env.PETZ_GAME_DIR,'Resource',name));
+ tracked??=gameFiles(...breeds.map(file=>'Resource/'+file));
+ return tracked[breeds.indexOf(name)];
+}
 
-test('XSoundPlay plays the mapped row with the raised frequency only for a pig or bunny with the switch on',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+test('XSoundPlay plays the mapped row with the raised frequency only for a pig or bunny with the switch on',original,async()=>{
  const pig=(await createNativeBreedStartupValues({},bytes('Dogz/Pig.dog'),{})).vtable,tabby=(await createNativeBreedStartupValues({},bytes('Catz/Tabby.cat'),{})).vtable;
  const name='ptzfiles\\cat\\sharedsnd\\all\\x.WAV';
  assert.deepEqual(play(pig,true,296),{row:424,name,frequency:Math.round(22050*NATIVE_PIG_BUNNY_YOUNG_PITCH)});
@@ -56,7 +64,7 @@ test('XSoundPlay plays the mapped row with the raised frequency only for a pig o
  assert.deepEqual(play(tabby,true,296),{row:296,name,frequency:0});
 });
 
-test('XSoundPlay plays a bunny its own rabbit recording with the switch on, the cat recording with it off',{skip:!process.env.PETZ_GAME_DIR},async()=>{
+test('XSoundPlay plays a bunny its own rabbit recording with the switch on, the cat recording with it off',original,async()=>{
  const bunny=(await createNativeBreedStartupValues({},bytes('Catz/Bunny.cat'),{})).vtable,tabby=(await createNativeBreedStartupValues({},bytes('Catz/Tabby.cat'),{})).vtable;
  const kitten={line:'sharedsnd\\kitten\\ks_infant01.WAV'},cooing={line:'sharedsnd\\all\\lowcat_cooing01.WAV'};
  assert.deepEqual(play(bunny,true,203,kitten),{row:203,name:'ptzfiles\\cat\\sharedsnd\\kitten\\BN_OINK01.wav',frequency:Math.round(22050*NATIVE_PIG_BUNNY_YOUNG_PITCH)});

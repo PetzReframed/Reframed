@@ -20,8 +20,9 @@ Two requirements run through every section:
   target.
 
 All tests are Node tests. Those marked "assets" need `resources/oddballz` and skip without it; the others make
-everything themselves. The units, rules, play and page files are in the asset-free list of the GitHub build
-(`tests/petz/game-build-components.txt`), where the asset cases skip.
+everything themselves. The [required suites](../../../tests/shared/required-component-suites.txt) include the
+unit tests. The [component suites](../../../tests/shared/component-suites.txt) include the rules, play and page
+files, where the asset cases skip in the asset-free build.
 
 ```powershell
 node --test tests/oddballz/oddballz-units.test.mjs tests/oddballz/oddballz-units-rules.test.mjs
@@ -285,7 +286,7 @@ creatures out". Its server allows five creatures, which the sixth-egg step needs
   press on a sixth leaves five, and the first two hatch again.
 - The egg-copy steps of the next section.
 
-The hosted Oddballz workflow runs the check with `--include-food`; no local run of this scope is recorded here.
+The `oddballz` browser job runs the check with `--include-food`. No local run of this scope is recorded here.
 
 ## Egg copies
 

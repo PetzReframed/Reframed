@@ -16,6 +16,7 @@ defaults:
     shell: bash
 jobs:
   prepared:
+    name: Container build and browser validation
     outputs:
       published_image: ${{ steps.registry.outputs.image }}
     runs-on: ubuntu-24.04
@@ -178,11 +179,30 @@ jobs:
           # The build writes the bundle's byte files that hold pictures only as their JPEG XL forms (Node checks each);
           # the export copies them, so neither the image nor the sidecars hold a plain copy of those files.
           "$READY_WORK/venv/bin/python" -m tools.petz.assets build --out "$READY_WORK/built-assets"
-      - name: Check custom breeds in Rehome installs and pictures
+      - name: Check the original help files and converted topics
+        run: |
+          test -s resources/oddballz/help/ODDZHELP.HLP
+          test -s resources/petz/help/Petz5.hlp
+          test -s resources/petz/help/Petz5.cnt
+          "$READY_WORK/venv/bin/python" -m unittest tests.shared.test_help_resources
+      - name: Check File Manager, Help and Rehome with the built assets
+        env:
+          REQUIRED_NODE_TEST: '.+'
+          REQUIRED_NODE_TEST_NO_SKIPS: '1'
         run: |
           test -s "$READY_WORK/built-assets/native-application/manifest.json"
-          PETZ_ASSETS_DIR="$READY_WORK/built-assets" node --test --test-concurrency=1 \
-            tests/petz/browser-rehoming-install.test.mjs tests/petz/pet-picture-attachments.test.mjs
+          export PETZ_ASSETS_DIR="$READY_WORK/built-assets" PETZ_TEST_PYTHON="$READY_WORK/venv/bin/python"
+          suites=(
+            tests/petz/browser-container-form.test.mjs
+            tests/petz/browser-local-files.test.mjs
+            tests/petz/browser-help-find.test.mjs
+            tests/petz/rehoming-bundle.test.mjs
+            tests/petz/pet-picture-attachments.test.mjs
+          )
+          REQUIRED_NODE_TEST_FILES="$(printf '%s\n' "${suites[@]}")"
+          export REQUIRED_NODE_TEST_FILES
+          node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=./tools/shared/required-node-test.mjs --test-reporter-destination=stderr "${suites[@]}"
       - name: Build and validate the Oddballz bundle
         run: |
           "$READY_WORK/venv/bin/python" -m tools.oddballz.assets bundle --include-food --out "$READY_WORK/oddballz"

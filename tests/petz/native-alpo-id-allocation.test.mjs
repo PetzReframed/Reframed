@@ -2,7 +2,7 @@ import {NATIVE_CURSOR_TABLES} from '../../web/petz/native-cursor-construction.js
 import {NATIVE_HART_TABLES} from '../../web/petz/native-hart-construction.js';
 import test from "node:test";
 import assert from "node:assert/strict";
-import {authoredChildBinding} from './admitted-breed-fixture.mjs';
+import {authoredChildBinding, breedFilesAvailable, originalBreedBytes} from './admitted-breed-fixture.mjs';
 import {createNativeBreedStartupValues, NATIVE_BREED_STARTUP_EVIDENCE} from '../../web/petz/native-breed-startup-values.js';
 import { createNativeAlpoIdAllocation } from "../../web/petz/native-alpo-id-allocation.js";
 import { createNativeRuntimeMemory } from "../../web/shared/native-runtime-memory.js";
@@ -216,10 +216,8 @@ test('an admitted breed and Adoption/Door screening use live native unavailable 
   checkBreedAndDoorScreening(await authoredChildBinding(parent));
 });
 
-test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!process.env.PETZ_GAME_DIR}, async()=>{
-  const {readFileSync}=await import('node:fs');
-  const {join}=await import('node:path');
-  const bytes=readFileSync(join(process.env.PETZ_GAME_DIR,'Resource/Catz/Alley Cat.cat'));
+test('canonical breed and Adoption/Door screening use live native unavailable bytes', {skip:!breedFilesAvailable}, async()=>{
+  const bytes=originalBreedBytes('Alley Cat.cat');
   checkBreedAndDoorScreening(await createNativeBreedStartupValues({},bytes,{}));
 });
 

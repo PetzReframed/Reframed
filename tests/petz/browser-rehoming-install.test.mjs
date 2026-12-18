@@ -1,60 +1,16 @@
 import test from 'node:test';
-import {existsSync} from 'node:fs';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
-import {makeHexedBreed} from './custom-breed-fixture.mjs';
-import {openBundleBreeds} from '../../tools/petz/pet_picture/bundle.mjs';
-import {collectRehomingFiles} from '../../web/petz/browser-rehoming-files.js';
 import assert from 'node:assert/strict';
-import {authoredCurrentSave} from './native-authored-save-fixture.mjs';
-import {memoryIndexedDB} from './local-files-idb-model.mjs';
 import {wav} from './local-files-fixture.mjs';
 import {prepareRehomingInstall} from '../../web/petz/browser-rehoming-install.js';
 import {applyRehomingAppearance} from '../../web/petz/browser-local-files-live.js';
-import {BROWSER_LOCAL_FILES_ACTIVE_KEY,localFileKey,openBrowserLocalFilesStore,writeBrowserLocalFilesOff} from '../../web/petz/browser-local-files-store.js';
+import {BROWSER_LOCAL_FILES_ACTIVE_KEY,localFileKey,writeBrowserLocalFilesOff} from '../../web/petz/browser-local-files-store.js';
 import {prepareBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {browserHexPetKey} from '../../web/petz/browser-hex-pets.js';
 import {createBrowserHexSettings} from '../../web/petz/browser-hex-options.js';
 import {inspectPetAppearance,replacePetLnz} from '../../web/petz/pet-save.js';
+import {fixture,visitor} from './rehoming-install-fixture.mjs';
 
-function visitor(breed='Calico'){
- const thumbnail=new Uint8Array(4+40+108*80*3),d=new DataView(thumbnail.buffer);
- d.setUint32(0,thumbnail.length-4,true);d.setUint32(4,40,true);
- d.setInt32(8,108,true);d.setInt32(12,80,true);d.setUint16(16,1,true);d.setUint16(18,24,true);
- return authoredCurrentSave(undefined,{breed,thumbnail});
-}
 const voice=(hertz=440)=>prepareBrowserPetSoundFolder('Voice',[new File([wav({seconds:0.1,hertz})],'call.wav')]);
-function fixture(limits){
- const {indexedDB,data}=memoryIndexedDB(),open=()=>openBrowserLocalFilesStore({indexedDB,limits});
- const values=new Map(),mounted=[],assignments=[],hidden=[];
- const storage={getItem:key=>values.get(key),setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
- const localFiles={
-  snapshot:async()=>({folders:[],hidden,mounted}),
-  sync:async({folder,name})=>{mounted.push(data.files.get(localFileKey(folder,name)));return {applied:true};},
-  rehomeAppearance:async request=>assignments.push(request),
- };
- return {storage,open,localFiles,data,assignments,mounted,hidden};
-}
-
-const bundleDir=join(process.env.PETZ_ASSETS_DIR||fileURLToPath(new URL('../../build/resources/petz/',import.meta.url)),'native-application');
-
-test('a new breed travels from one File Manager to an empty one with its saved pet',
- {skip:!existsSync(join(bundleDir,'manifest.json'))&&'Requires the built native application bundle'},async()=>{
- const breed='Hexcat',name=breed+'.cat',pet=visitor(breed);
- const bundle=await openBundleBreeds(bundleDir),parent=await bundle.breedFor({species:'cat',breedName:'Calico'});
- const bytes=makeHexedBreed(bundle.reader.read(parent.id,{module:true}).module,{parentName:'Calico',name:breed,id:21001});
- const source=fixture(),recipient=fixture();
- const store=await source.open();
- try{await store.put({folder:'catz',name,bytes,stat:{ctime:1,mtime:1}});}finally{store.close();}
- const files=await collectRehomingFiles(pet,source);
- assert.deepEqual(files.map(f=>[f.folder,f.name]),[['catz',name]]);
- const install=await prepareRehomingInstall(pet,files,recipient);
- assert.equal(recipient.data.files.size,0);
- await install();
- assert.equal(recipient.mounted.length,1);
- const installed=await recipient.open();
- try{assert.deepEqual((await installed.read(localFileKey('catz',name))).bytes,bytes);}finally{installed.close();}
-});
 
 test('confirmation installs the checked sound bank once and assigns only the visiting identity',async()=>{
  const f=fixture(),bytes=visitor(),file=await voice(),copy=file.bytes.slice();
