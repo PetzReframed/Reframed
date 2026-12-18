@@ -13,7 +13,7 @@ opens the remaining commands and export settings. Tap a folder in the path
 to go back to it. Storage information scrolls with the list so the controls at
 the bottom remain accessible.
 
-In desktop Petz, each category supported by the [AI Asset Editor](../petz/interface/asset-editor.md) has an **Editor** folder. For example, **Clothes > Editor** lists saved garment drafts and installed garments from the editor. It includes drafts saved in older subfolders. Look under **Playscenes > Editor** for Petz 4 wallpaper. Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
+In desktop Petz, each category supported by the [AI Asset Editor](../petz/interface/asset-editor.md) has an **Editor** folder. For example, **Clothes > Editor** lists saved garment drafts and installed garments from the editor. It includes drafts saved in older subfolders. Look under **Wallpapers > Editor** for Petz 4 Playpen wallpaper drafts. Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
 
 ## File Manager implementation plan
 
@@ -73,9 +73,8 @@ an error the page recovered from, and the page, Run included, stays as it was
 ### The window
 
 **Layout.** On the left are the folders: Petz (the player's pets, first, and the
-folder the window opens on), then the content folders Skinz, Songz, Sounds, Breeds: Catz,
-Breeds: Dogz, Breeds: Pigz, Breeds: Bunnyz, Palettes, Textures, Toyz, Clothes, Playscenes and
-Hosts, and last Voice Commands Engine, which is no folder of the game's; a folder
+folder the window opens on), then the content folders Skinz, Songz, Sounds, Breeds,
+Palettes, Textures, Toyz, Clothes, Playscenes, Wallpapers and Hosts, and last Voice Commands Engine, which is no folder of the game's; a folder
 that holds files of the player's shows their number. Above the lists are **Upload...**, **Upload Folder...**,
 **Download**, **Rename** and **Delete**. On the right are the files of
 the chosen folder: a check box column, then name, type, size and whose they are:
@@ -349,7 +348,9 @@ only the parts and lines they replace or add. Indexed frames use the selected
 palette directly. Full-color frames use the game's color lookup to find a
 palette index before applying the original transparency.
 
-**Breeds and palettes.** Breeds: Catz and Breeds: Dogz take breed files: a `.cat` or
+**Breeds and palettes.** Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**.
+Each species keeps its own subfolders, switches and desktop **Editor** link.
+**Catz** and **Dogz** take breed files including a `.cat` or
 `.dog` made from one of the game's breeds, for Petz 5 or Petz 4, by changing its
 looks, sounds and name ([what is accepted](../petz/interface/file-storage.md#players-breed-files)).
 File Manager checks the breed’s parent program and species before saving it.
@@ -400,8 +401,7 @@ can use the built-in definition. Select the file to see a compatibility notice.
 **Pigz and Bunnyz.** Add a pig or bunny breed as `.pig` or `.bunny`. A breed made
 from the original Pig.dog or Bunny.cat can also use its original extension.
 The loader checks the actual parent before assigning the file to its folder.
-Breeds: Pigz always lists the pig (`Pig.pig`) and Breeds:
-Bunnyz the bunny (`Bunny.bunny`), and each row's box says whether that animal is
+**Breeds > Pigz** always lists the pig (`Pig.pig`) and **Breeds > Bunnyz** the bunny (`Bunny.bunny`), and each row's box says whether that animal is
 adoptable ([the port's deviation](../petz/pets/pigs-and-bunnies.md#adoptable-pigs-and-bunnies-port-addition-deliberate-deviation)):
 ticked, Pick A Pet lists it, it arrives able to breed and a pair of it can have
 litters; unticked, the game is the original for that animal. The two are
@@ -414,7 +414,7 @@ nowhere to load that pet from. Each choice is kept per browser
 Options box kept (`petz-port.pigs-bunnies`) sets both the same, once; without one the
 deployment's default applies to each. With an animal off the game keeps the pig as
 `Dogz\Pig.dog` or the bunny as `Catz\Bunny.cat`; the window lists them in Pigz
-and Bunnyz all the same, and not in Breeds: Dogz or Breeds: Catz. A deployment that
+and Bunnyz in either case. A deployment that
 hides the key `menu.options.general_options.pigs_bunnies` shows both rows without a
 box; one that disables it refuses a change ("Pigs and bunnies cannot be turned on or
 off in this game.").
@@ -571,8 +571,8 @@ has its original two-letter breed code, such as `mc`, the game can use the
 matching Base Game list with your recordings. Put the pet away and take it
 out again to initialize its voice with a new list. A supplied list takes priority.
 
-Select a pet under **Petz** or open a breed row under **Breeds: Catz** or
-**Breeds: Dogz** and choose **Sound Folder**. Pet assignments follow the
+Select a pet under **Petz** or open a breed row under **Breeds > Catz** or
+**Breeds > Dogz** and choose **Sound Folder**. Pet assignments follow the
 saved pet identifier. A folder with a sound list matches the action by its
 position in that list, even when the breed uses a different filename.
 If the pet's original list is missing, an assigned Base Game voice or
@@ -692,7 +692,7 @@ The folders are switched in two ways (`browser-local-files-types.js`):
 - **At the roster** (Petz). A pet out in a room goes back to the Case
   before its roster entry is released. The game saves every affected pet
   before removing any of the entries. Re-enabling scans the saved files.
-- **At the offer** (`offer`: Breeds: Catz and Dogz, Toyz, Clothes, Playscenes, Hosts). No file
+- **At the offer** (`offer`: Catz and Dogz under Breeds, Toyz, Clothes, Playscenes, Hosts). No file
   leaves any folder, no module is left unadmitted and no catalog row is removed, so
   whatever a saved game names loads exactly as before: this is why no combination
   of unticked boxes can keep a saved game from loading or the game from starting.
@@ -951,8 +951,9 @@ and [catalog registration](../../web/petz/native-starter-toy-module-platform.js)
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
 a supported parent program. Hosts belong to their room. The Playscenes folder
 takes [scenes saved by the Editor](../petz/interface/file-storage.md#playscenes)
-and cannot load a new Windows playscene program. Wallpapers (the
-original hides the choice), picture-frame pictures (kept by content, one per frame)
+and cannot load a new Windows playscene program. Open **Wallpapers > Base Game** to see the built-in Playpen wallpapers.
+Choose one in **General Options**. The desktop editor also lists saved drafts in **Wallpapers > Editor**.
+Picture-frame pictures (kept by content, one per frame)
 and the Editor's sounds and `C:\Uploads` (tracked by the running game) are not in
 the window.
 

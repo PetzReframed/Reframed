@@ -131,18 +131,67 @@ test('Only matching desktop categories offer an Editor link, even before a first
  assert.ok(!view.folder('editor'));
  view.one('[data-file-home]').click();
  assert.ok(!view.one('[data-file-shortcut=editor]'));
- for(const {id,accepts} of LOCAL_FILE_FOLDERS){
+ for(const {id,accepts,editorKind,parent} of LOCAL_FILE_FOLDERS){
+  if(parent&&!view.folder(id))view.folder(parent).click();
   view.folder(id).click();
-  assert.equal(view.names().includes('Editor'),Boolean(accepts),id);
+  assert.equal(view.names().includes('Editor'),Boolean(accepts||editorKind),id);
  }
  panel.close();
 });
 
-test('Petz 4 wallpaper stays accessible alongside other room drafts',async()=>{
+test('Breeds opens the four species and preserves the category under Editor and Back',async()=>{
+ const cat={...draft,kind:'cat',name:'Spotted.cat'};
+ const {panel,view,errors}=fixture({allowed:()=>true,list:async()=>[cat]});
+ const nav=id=>view.one('[data-file-nav='+id+']').click(),crumbs=()=>view.all('[data-file-crumb]').map(el=>el.textContent);
+ await panel.open();
+ assert.equal(view.folder('catz'),null);
+ view.one('[data-file-home]').click();
+ assert.equal(view.one('[data-file-shortcut=dogz]'),null);
+ view.one('[data-file-shortcut=breeds]').click();
+ assert.deepEqual(view.names(),['Catz','Dogz','Pigz','Bunnyz']);
+ assert.equal(view.one('[data-file-nav=newFolder]').disabled,true);
+ view.row('Catz').click();
+ assert.equal(view.button('Delete').disabled,true);
+ view.row('Catz').fire('keydown',{key:'Enter'});
+ assert.deepEqual(crumbs(),['My Files','Breeds','Catz']);
+ openEditorFolder(view,'catz');
+ assert.deepEqual(view.names(),[cat.name]);
+ assert.deepEqual(crumbs(),['My Files','Breeds','Catz','Editor']);
+ nav('up');nav('up');
+ assert.deepEqual(crumbs(),['My Files','Breeds']);
+ nav('back');
+ assert.deepEqual(crumbs(),['My Files','Breeds','Catz']);
+ view.folder('dogz').click();
+ assert.deepEqual(crumbs(),['My Files','Breeds','Dogz']);
+ panel.close();
+ await panel.open({folder:'editor',subfolder:'link/catz'});
+ assert.deepEqual(crumbs(),['My Files','Breeds','Catz','Editor']);
+ assert.deepEqual(view.names(),[cat.name]);
+ assert.deepEqual(errors,[]);
+ panel.close();
+});
+
+test('Wallpapers lists the built-in files even without an editor',async()=>{
+ const {panel,view,game}=fixture();
+ game.folders.push({id:'wallpapers',originals:[{name:'Plain.bmp',size:2048}]});
+ await panel.open({folder:'wallpapers'});
+ assert.deepEqual(view.names(),['Base Game']);
+ view.openBase();
+ assert.equal(view.cells('Plain.bmp').type,'Wallpaper');
+ view.row('Plain.bmp').click();
+ assert.equal(view.button('Delete').disabled,true);
+ assert.equal(view.button('Upload...').disabled,true);
+ panel.close();
+});
+
+test('Petz 4 wallpaper drafts have their own Wallpapers folder',async()=>{
  const wallpaper={...draft,kind:'wallpaper',name:'Wallpaper.bmp',target:'Petz 4'};
  const {panel,view}=fixture({allowed:()=>true,list:async()=>[draft,wallpaper]});
  await panel.open();
  openEditorFolder(view,'area');
+ assert.deepEqual(view.names(),[]);
+ openEditorFolder(view,'wallpapers');
+ assert.deepEqual(view.all('[data-file-crumb]').map(el=>el.textContent),['My Files','Wallpapers','Editor']);
  assert.deepEqual(view.names(),[wallpaper.name]);
  panel.close();
 });

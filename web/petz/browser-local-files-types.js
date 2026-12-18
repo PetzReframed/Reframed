@@ -60,19 +60,20 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'skinz',path:'C:\\Petz\\Skinz',backup:'Skinz',accepts:'skin',live:true},
  {id:'songz',path:'C:\\Petz\\Resource\\Songz',backup:'Resource\\Songz',accepts:'music',live:true,switch:true},
  {id:'sounds',path:'C:\\Petz\\Resource\\Sounds',backup:'Resource\\Sounds',accepts:'sound',live:true},
- ...PETZ_SPECIES.map(s=>({id:s.key,path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,
+ ...PETZ_SPECIES.map(s=>({id:s.key,parent:'breeds',path:'C:\\Petz\\Resource\\'+s.folder,backup:'Resource\\'+s.folder,
   accepts:s.animal,live:true,prepared:true,offer:true,...(s.breed?{pigsBunnies:s.breed+s.extension}:{})})),
  {id:'palettes',path:'C:\\Petz\\Resource\\palettes',backup:'Resource\\palettes',accepts:'palette',live:true,prepared:true,switch:true},
  {id:'textures',path:'C:\\Petz\\Resource\\Textures',backup:'Resource\\Textures',accepts:'texture',live:true,switch:true},
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',backup:'Resource\\Toyz',accepts:'toy',item:true,offer:true,live:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',backup:'Resource\\Clothes',accepts:'clothes',item:true,offer:true,live:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
+ {id:'wallpapers',path:'C:\\Petz\\Resource\\Wallpaper',unsupported:'wallpapers',editorKind:'wallpaper',fixed:true,uploads:false},
  {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
-// Playpen wallpaper is a Petz 4 room background with no separate upload category.
-export const editorFileCategory=kind=>kind==='wallpaper'?'area':LOCAL_FILE_FOLDERS.find(folder=>folder.accepts===kind)?.id;
+// An editor kind can have drafts even where the game only lists bundled files.
+export const editorFileCategory=kind=>LOCAL_FILE_FOLDERS.find(folder=>(folder.accepts??folder.editorKind)===kind)?.id;
 export function editorFileType(t,kind){
- const type=kind==='wallpaper'?kind:editorFileCategory(kind);
+ const type=editorFileCategory(kind);
  return type?t('localFiles.type.'+type):kind;
 }
 export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;

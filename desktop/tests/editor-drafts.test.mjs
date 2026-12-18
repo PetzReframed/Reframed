@@ -53,7 +53,7 @@ test('File Manager paths and the reopened draft use the matching category',()=>{
  assert.equal(row(texture).hidden,true);
  assert.equal(drafts.value,item);
  assert.equal(drafts.location('clothes'),'File Manager → Clothes → Editor');
- assert.equal(drafts.location('wallpaper'),'File Manager → Playscenes → Editor');
+ assert.equal(drafts.location('wallpaper'),'File Manager → Wallpapers → Editor');
  home();assert.equal(row(texture).hidden,false);
 });
 
@@ -90,12 +90,36 @@ test('A new draft opens its folder without triggering a player preview',()=>{
  assert.equal(drafts.value,'');
 });
 
+test('Breeds expands into the four species, counts their drafts and reopens a saved breed',()=>{
+ const {drafts,stage,row,folder,count,home}=fixture();
+ const cat=stage('cat','Spotted.cat'),dog=stage('dog','Spotted.dog'),toy=stage('toy','Roller.toy');
+ const species=['catz','dogz','pigz','bunnyz'];
+ assert.equal(folder('breeds').textContent,'Breeds (2)');
+ assert.ok(species.every(id=>folder(id).hidden));
+ folder('breeds').click();
+ assert.ok(species.every(id=>!folder(id).hidden));
+ assert.equal(count.textContent,'2 items');
+ assert.equal(row(toy).hidden,true);
+ folder('catz').click();
+ assert.equal(row(cat).hidden,false);
+ assert.equal(row(dog).hidden,true);
+ assert.equal(drafts.location('cat'),'File Manager → Breeds → Catz → Editor');
+ home();
+ assert.ok(species.every(id=>folder(id).hidden));
+ drafts.setTarget('reframed','dog');
+ assert.equal(folder('dogz').hidden,false);
+ assert.equal(row(dog).hidden,false);
+ assert.equal(row(cat).hidden,true);
+ drafts.setTarget('petz4');
+ assert.equal(folder('wallpapers').textContent,'Wallpapers');
+});
+
 test('The selected game determines the available draft folders',()=>{
  const {drafts,folder}=fixture();
  const visible=id=>folder(id)?.hidden===false;
  for(const target of ['petz4','petz5','reframed']){
   drafts.setTarget(target);
-  assert.equal(visible('wallpaper'),target==='petz4');
+  assert.equal(visible('wallpapers'),target==='petz4');
   assert.equal(visible('skinz'),target!=='petz4');
   assert.equal(visible('area'),target!=='petz4');
   assert.ok(visible('toyz')&&visible('petz'));

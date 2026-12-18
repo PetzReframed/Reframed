@@ -91,7 +91,7 @@ function reopenedPlace(value){
  if(!value||typeof value!=='object')return null;
  const number=n=>Number.isFinite(n)?Math.max(0,Math.min(100000,Math.round(n))):0,text=(v,n)=>typeof v==='string'?v.slice(0,n):'';
  const results=(Array.isArray(value.results)?value.results:[]).slice(-RESULTS_KEPT).filter(r=>r&&typeof r==='object'&&typeof r.kind==='string'&&typeof r.text==='string').map(r=>({kind:text(r.kind,20),name:text(r.name,300),text:text(r.text,600),...(typeof r.code==='string'?{code:text(r.code,80)}:{}),...(localFileFolder(r.folder)?{folder:r.folder}:{}),...(typeof r.ready==='boolean'?{ready:r.ready}:{})}));
- return{...(typeof value.subfolder==='string'&&value.subfolder.length<=128?{subfolder:value.subfolder}:{}),folder:localFileFolder(value.folder)||value.folder===VOICE||value.folder===EDITOR?value.folder:LOCAL_FILE_FOLDERS[0].id,chosen:typeof value.chosen==='string'&&value.chosen.length<=600?value.chosen:null,list:number(value.list),folders:number(value.folders),results};
+ return{...(typeof value.subfolder==='string'&&value.subfolder.length<=128?{subfolder:value.subfolder}:{}),folder:localFileFolder(value.folder)||[VOICE,EDITOR,'breeds'].includes(value.folder)?value.folder:LOCAL_FILE_FOLDERS[0].id,chosen:typeof value.chosen==='string'&&value.chosen.length<=600?value.chosen:null,list:number(value.list),folders:number(value.folders),results};
 }
 // The codes with a sentence of their own (localFiles.refused.<code>); any other code reads as "could not be stored".
 export const BROWSER_LOCAL_FILE_REFUSALS=new Set(['folder-count','folder-quota','sound-size','sound-list','sound-list-name','sound-list-root','sound-list-count','sound-list-duplicate','sound-list-size','too-large','empty','unreadable','skin-size','skin-format','texture-format','png-unreadable','wave-damaged','wave-compressed','wave-channels','wave-bits','wave-rate','wave-empty','wave-long','wave-large','item','item-id','playscene-unsupported','playscene-damaged','playscene-picture','playscene-sound','scene-original','scene-current','scene-editing','scene-toys','busy','game-unavailable','pet','program','archive','mod-pack','unknown','exists','original-name','missing','store-count','store-quota','store-count-over','store-over','browser-quota','store','skin-refused','skin-not-allowed','switch-not-allowed','pigs-not-allowed','off-pig-pet','off-bunny-pet','off-scene-current','off-scene-editing','off-scene-toys','off-toy-out','off-clothes-worn','off-breed-pet','off-breed-last','off-other','breed-tools','pet-damaged','pet-unknown','pet-exists','pet-adopted','pet-store','pet-waiting','pet-not-loaded','pet-window','pet-newborn','pet-mother','pet-put-away','pet-delete-failed','pet-delete-not-allowed','import-not-allowed','dogz-companion','dogz-one','petz4-kind','petz4-breed','petz4-dressed','petz4-litter','petz4-newborn','petz4-unreadable','petz5-hosted']);
@@ -131,7 +131,9 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
  // refused for its form.
  const ignore={box:null},greyed=()=>{if(ignore.box)ignore.box.disabled=readBrowserExportTarget(storage)!=='petz4';};
  // The desktop editor uses the same accepts values to group drafts, across all build targets.
- const categories=LOCAL_FILE_FOLDERS.map(folder=>editor&&folder.accepts
+ const folders=[...LOCAL_FILE_FOLDERS];
+ folders.splice(folders.findIndex(f=>f.parent==='breeds'),0,{id:'breeds',unsupported:'breeds',fixed:true});
+ const categories=folders.map(folder=>editor&&(folder.accepts||folder.editorKind)
   ?{...folder,link:{to:EDITOR,matches:entry=>editorFileCategory(entry.editor.kind)===folder.id}}:folder);
  const listed=[...categories,...(editor?[{id:EDITOR,unsupported:EDITOR,uploads:false,linkedOnly:true}]:[]),...(voiceEngine?[Object.freeze({id:VOICE,unsupported:VOICE})]:[])];
  function openEditor(entry,run){
@@ -278,6 +280,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    return folders;
   }
   function entries(id){
+   if(id==='breeds')return [];
    if(id==='sounds'&&p.folder===id&&p.subfolder.startsWith('base/')){
     const bank=recordings?.find(bank=>'base/'+bank.id.slice(5)===p.subfolder);
     if(bank){
@@ -783,7 +786,8 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    folderCheck:(id,files)=>folderAction(id,files)?.checked??null,folderSpace,
    addBegin:()=>{dogz=[];},
    // The number beside a folder's name: the player's files there (the engine's size is in its row and in the usage line).
-   count:f=>f.id===VOICE?0:petsFolder(f.id)?petEntries(f.id).length:p.rows.filter(r=>r.folder===f.id).length,
+   count:f=>f.id===VOICE?0:f.id==='breeds'?p.rows.filter(r=>localFileFolder(r.folder)?.parent==='breeds').length:
+    f.id==='wallpapers'?editorRows.filter(row=>row.editor.kind==='wallpaper').length:petsFolder(f.id)?petEntries(f.id).length:p.rows.filter(r=>r.folder===f.id).length,
    opened:folder=>folder===VOICE?'voice:engine':null, //its one row
    fileKey:entry=>entry.editor?.id??entry.file??entry.name,
    rowName:entry=>entry.collection?entry.label:entry.file??entry.name,

@@ -35,7 +35,7 @@ After switching games, call `validate_asset` to check linked files too. For exam
 
 **Open File** lists the formats available for the selected game. For Petz 4, open an original toy (.toy), garment (.clo) or breed (.cat or .dog) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. A custom Petz 4 toy with a recognized game template can play in the Test Pen. Other toys and garments with readable filmstrips can still show a picture. Opening a custom item for preview keeps it read-only. The editor never executes the supplied program.
 
-To open a bitmap, select **Palettes**, **Skinz** or **Wallpaper** first if that folder applies. Other folders open bitmaps as textures. You can also open songs (.wav), sound packs (.pzsound) and, for Petz 5 or Reframed, custom scenes (.env).
+To open a bitmap, select **Palettes**, **Skinz** or **Wallpapers** first if that folder applies. Other folders open bitmaps as textures. You can also open songs (.wav), sound packs (.pzsound) and, for Petz 5 or Reframed, custom scenes (.env).
 
 To send a Petz 4 template through MCP, choose a filename from `list_asset_templates`. Send the matching original through `upload_chunk`. Use `import_breed_template` for a `.cat` or `.dog` and `import_item_template` for a `.toy` or `.clo`. The editor checks the complete file against the [breed hashes](../../../web/petz/native-breed-code-evidence.js) or [item hashes](../../../desktop/src/editor-item-templates.js). A replacement keeps the original name, identity and program. You can export it for Petz 4 and test supported toys in Reframed.
 
@@ -69,7 +69,7 @@ A connected client can call `save_draft` with the finished `assetId`. The reply 
 
 Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
 
-Open **File > File Manager** in a running desktop game. Choose the category shown when you saved the draft, then open **Editor**. For example, **Toyz > Editor** lists saved toy drafts and installed toys. Petz 4 Playpen wallpaper is under **Playscenes > Editor**. **Up** returns to the category.
+Open **File > File Manager** in a running desktop game. Choose the category shown when you saved the draft, then open **Editor**. For example, **Toyz > Editor** lists saved toy drafts and installed toys. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Petz 4 Playpen wallpaper drafts are under **Wallpapers > Editor**. **Up** returns to the category.
 
 Double-click a row or select it and choose **Open in Editor**. A saved draft opens in its matching editor folder. Choose **All Drafts** to see the linked files too. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
 

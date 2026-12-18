@@ -114,6 +114,10 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .panel [data-file-sidebar]>button[aria-expanded=false]::after{content:'▾'}
 .panel [data-local-files-folders]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:clamp(65px,100vh - 590px,166px);overflow:auto}
 .panel [data-local-files-folder]{padding-left:5px!important}
+.panel [data-local-files-folder][data-subfolder]{padding-left:17px!important}
+.panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
+.panel [data-local-files-folder=breeds]::after{content:' ▸'}
+.panel [data-local-files-folder=breeds][data-expanded=true]::after{content:' ▾'}
 .drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
 .drafts [data-column=name]{display:flex;gap:3px}
 .drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}

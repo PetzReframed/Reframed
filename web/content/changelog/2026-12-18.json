@@ -83,6 +83,10 @@
     {
       "type": "add",
       "message": "Connected apps can save drafts in File Manager and set toy and clothing traits such as color, material and weight. Look in the Editor folder under Toyz or Clothes."
+    },
+    {
+      "type": "tweak",
+      "message": "File Manager and the AI Asset Editor now group Catz, Dogz, Pigz and Bunnyz under Breeds. The new Wallpapers folder lists built-in Playpen wallpapers under Base Game and saved desktop drafts under Editor."
     }
   ]
 }

@@ -190,7 +190,7 @@ test('sound folder changes use the saved pet key or breed container and preserve
  };
  view.row(pets[0].file).click();await select('pets',name);
  assert.equal(snapshot.petSounds.pets[key],name);
- view.folder('catz').click();view.openBase();view.row(file).click();await select('breeds',name);
+ view.folder('breeds').click();view.folder('catz').click();view.openBase();view.row(file).click();await select('breeds',name);
  assert.equal(snapshot.petSounds.breeds['Catz/'+file],name);
  view.folder('petz').click();view.row(pets[0].file).click();await select('pets','');
  assert.deepEqual(snapshot.petSounds.pets,{});

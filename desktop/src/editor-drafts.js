@@ -3,6 +3,9 @@ import {createFileList,fileListDestination,fileOption,localFilesSize,selectFileO
 import {editorFileCategory,editorFileType,LOCAL_FILE_FOLDERS} from '../../web/petz/browser-local-files-types.js';
 import {profile} from './editor-target.js';
 
+const parentOf=kind=>LOCAL_FILE_FOLDERS.find(f=>f.accepts===kind)?.parent;
+const matches=(folder,kind)=>!folder||folder===kind||folder===parentOf(kind);
+
 // A folder filters the workspace. Draft IDs and links between files are
 // independent of the folder and survive switching the export target.
 export function editorDrafts(parent,count,preview){
@@ -27,30 +30,41 @@ export function editorDrafts(parent,count,preview){
  empty.className='empty';
  list.append(header,empty);
  parent.append(pane,list);
- let folder='',value='',search='',last=0;
+ let folder='',value='',search='',last=0,breedsOpen=false;
  function refresh(){
   const counts=new Map();
   for(const row of rows.values()){
    const kind=row.dataset.kind;
    counts.set(kind,(counts.get(kind)??0)+1);
-   row.hidden=!!folder&&folder!==kind;
+   const parent=parentOf(kind);
+   if(parent)counts.set(parent,(counts.get(parent)??0)+1);
+   row.hidden=!matches(folder,kind);
   }
   for(const [kind,option] of folders){
+   option.hidden=!!parentOf(kind)&&!breedsOpen;
+   if(kind==='breeds')option.dataset.expanded=String(breedsOpen);
    const n=kind?counts.get(kind):rows.size;
    option.textContent=option.dataset.label+(n?' ('+n+')':'');
    selectFileOption(option,kind===folder);
   }
   const total=folder?counts.get(folder)??0:rows.size;
   count.textContent=t('localFiles.explorer.items',{count:total});
-  toggle.textContent=t('localFiles.explorer.folders')+'  ›  '+folders.get(folder).dataset.label;
+  toggle.textContent=[t('localFiles.explorer.folders'),...(parentOf(folder)?[folders.get('breeds').dataset.label]:[]),folders.get(folder).dataset.label].join(' › ');
   empty.hidden=total>0;
   empty.textContent=folder?'No drafts in this folder.':'Open a file or create a draft with MCP.';
   list.tabIndex=value?-1:0;
  }
+ function revealFolder(){
+  if(breedsOpen){
+   const last=[...folders.values()].filter(option=>option.dataset.subfolder).at(-1);
+   last?.scrollIntoView?.({block:'nearest'});
+  }
+  folders.get(folder)?.scrollIntoView?.({block:'nearest'});
+ }
  function expand(open){
   tree.hidden=!open;
   toggle.setAttribute('aria-expanded',String(open));
-  if(open)folders.get(folder)?.scrollIntoView?.({block:'nearest'});
+  if(open)revealFolder();
  }
  toggle.addEventListener('click',()=>expand(tree.hidden));
  // A short sidebar starts with the tree folded. Keep the active row in
@@ -64,10 +78,12 @@ export function editorDrafts(parent,count,preview){
  expand(true);
  resize();
  function browse(kind){
-  if(kind===folder)return;
+  if(kind==='breeds')breedsOpen=!breedsOpen;
+  else if(!parentOf(kind))breedsOpen=false;
+  if(kind===folder){refresh();return;}
   folder=kind;
   const previous=rows.get(value);
-  if(previous&&kind&&previous.dataset.kind!==kind){
+  if(previous&&!matches(kind,previous.dataset.kind)){
    select('');
    preview();
   }else refresh();
@@ -81,23 +97,28 @@ export function editorDrafts(parent,count,preview){
   function addFolder(kind,id,label){
    const option=fileOption(node,'',false,event=>{
     browse(kind);
-    if(compact&&event.detail){expand(false);toggle.focus();}
+    if(kind==='breeds'&&breedsOpen)revealFolder();
+    if(compact&&event.detail&&kind!=='breeds'){expand(false);toggle.focus();}
    });
    if(kind)option.dataset.localFilesFolder=id;
    else option.dataset.fileHome='true';
    option.dataset.label=label;
-   option.title=kind?files[kind]:label;
+   if(parentOf(kind))option.dataset.subfolder='true';
+   option.title=files[kind]??label;
    tree.append(option);
    folders.set(kind,option);
   }
   addFolder('','','All Drafts');
-  for(const {id,accepts} of LOCAL_FILE_FOLDERS){
-   if(Object.hasOwn(files,accepts))addFolder(accepts,id,t('localFiles.folder.'+id));
+  for(const {id,accepts:kind,editorKind,parent} of LOCAL_FILE_FOLDERS){
+   const accepts=kind??editorKind;
+   if(!Object.hasOwn(files,accepts))continue;
+   if(parent&&!folders.has(parent))addFolder(parent,parent,t('localFiles.folder.'+parent));
+   addFolder(accepts,id,t('localFiles.folder.'+id));
   }
-  if(files.wallpaper)addFolder('wallpaper','wallpaper',t('localFiles.type.wallpaper'));
   folder=folders.has(initialFolder)?initialFolder:'';
+  breedsOpen=folder==='breeds'||!!parentOf(folder);
   refresh();
-  folders.get(folder).scrollIntoView?.({block:'nearest'});
+  revealFolder();
  }
  function select(id){
   if(value===id)return;
@@ -105,11 +126,12 @@ export function editorDrafts(parent,count,preview){
   if(previous)selectFileOption(previous,false);
   value=id;
   const row=rows.get(id);
-  if(row&&folder&&row.dataset.kind!==folder){
+  if(row&&!matches(folder,row.dataset.kind)){
    folder=folders.has(row.dataset.kind)?row.dataset.kind:'';
-   folders.get(folder).scrollIntoView?.({block:'nearest'});
+   breedsOpen=!!parentOf(folder);
   }
   refresh();
+  folders.get(folder).scrollIntoView?.({block:'nearest'});
   if(row){
    selectFileOption(row,true);
    row.scrollIntoView?.({block:'nearest'});
@@ -146,10 +168,13 @@ export function editorDrafts(parent,count,preview){
  }
  const focus=()=>(rows.get(value)??list).focus({preventScroll:true});
  tree.addEventListener('keydown',event=>{
-  const items=[...folders.values()],at=items.indexOf(event.target);
+  const items=[...folders.values()].filter(item=>!item.hidden),at=items.indexOf(event.target);
   if(at===-1)return;
   const columns=items[0].offsetTop===items[1].offsetTop?2:1;
-  const delta={ArrowDown:columns,ArrowUp:-columns,ArrowLeft:-1,ArrowRight:1,Home:-at,End:items.length-1-at}[event.key];
+  const parent=items.indexOf(folders.get('breeds'));
+  const down=breedsOpen&&at===parent?1:columns;
+  const up=breedsOpen&&at>parent?Math.min(at-parent,columns):columns;
+  const delta={ArrowDown:down,ArrowUp:-up,ArrowLeft:-1,ArrowRight:1,Home:-at,End:items.length-1-at}[event.key];
   if(!Number.isInteger(delta))return;
   event.preventDefault();
   const item=items[Math.max(0,Math.min(items.length-1,at+delta))];
@@ -175,6 +200,6 @@ export function editorDrafts(parent,count,preview){
   event.preventDefault();
   choose(items[to].dataset.assetId);
  });
- const location=kind=>[t('localFiles.title'),t('localFiles.folder.'+editorFileCategory(kind)),t('localFiles.folder.editor')].join(' → ');
+ const location=kind=>[t('localFiles.title'),...[parentOf(kind),editorFileCategory(kind),'editor'].filter(Boolean).map(id=>t('localFiles.folder.'+id))].join(' → ');
  return {location,get value(){return value;},get folder(){return folder;},add,select,remove,setTarget,focus,element:list,resize};
 }

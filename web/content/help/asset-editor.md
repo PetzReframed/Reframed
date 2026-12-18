@@ -4,7 +4,7 @@ Choose **Build for**, then click **Open File** to see the file types for that ga
 
 For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). You can try supported custom toys without installing them. Some older items have only a picture available.
 
-For a .bmp file, select **Palettes**, **Skinz** or **Wallpaper** first if available. In other folders the editor opens it as a texture.
+For a .bmp file, select **Palettes**, **Skinz** or **Wallpapers** first if available. In other folders the editor opens it as a texture.
 
 **Save Draft** shows where to find your work in **File Manager**. Closing the editor clears unsaved drafts.
 
@@ -54,7 +54,7 @@ Ask your connected app to save a finished draft with `save_draft`. Each save mak
 
 The app can set a toy or garment’s game traits, including color, material and weight, separately from its artwork. **Save Draft** keeps these changes. They apply to new items in the Test Pen and to approved Reframed appearances. A .toy or .clo export keeps the original game traits.
 
-Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpaper in **Playscenes → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
+Click **Save Draft** to keep the selected version with its linked files. In **File → File Manager**, open the matching category and then **Editor**. Open **Breeds** to choose **Catz**, **Dogz**, **Pigz** or **Bunnyz**. Each has its own **Editor** folder. Look for garments in **Clothes → Editor** and Petz 4 Playpen wallpapers in **Wallpapers → Editor**. Double-click a saved draft or an installed item to open a copy. Choose **All Drafts** to see its linked files. MCP stays off until you start it.
 
 ## Export or install
 

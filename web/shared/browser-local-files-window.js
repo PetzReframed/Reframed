@@ -89,9 +89,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   overlay.dataset.browserOptions='local-files';dialog.style.width='760px';dialog.dataset.fileManager='true';
   Object.assign(overlay.style,{position:'absolute',inset:`${BROWSER_GAME_TOP}px 0 0`,zIndex:'10000',display:'flex',alignItems:'center',justifyContent:'center',padding:'12px',boxSizing:'border-box',background:'transparent'});
   dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label',t('localFiles.title'));dialog.tabIndex=-1;
-  const roots=listed.filter(f=>!f.linkedOnly);
-  const links=new Map(roots.filter(f=>f.link).map(f=>['link/'+f.id,{from:f.id,...f.link}]));
-  const restored=back&&(roots.some(f=>f.id===back.folder)||links.get(back.subfolder)?.to===back.folder);
+  // A parent groups categories for navigation only. Each child still owns
+  // its uploads, folder tree and links to the editor.
+  const categories=listed.filter(f=>!f.linkedOnly),roots=categories.filter(f=>!f.parent);
+  const byId=new Map(listed.map(f=>[f.id,f]));
+  const children=new Map(categories.filter(f=>f.parent).map(f=>['category/'+f.id,f]));
+  const links=new Map(categories.filter(f=>f.link).map(f=>['link/'+f.id,{from:f.id,...f.link}]));
+  const restored=back&&(categories.some(f=>f.id===back.folder)||links.get(back.subfolder)?.to===back.folder);
   const p={overlay,dialog,previous,root:false,subfolder:restored?back.subfolder??'':'',store:null,busy:false,rows:[],folder:restored?back.folder:roots[0].id,chosen:null,question:null,renaming:null,results:back?.results??[],adding:false,next:null,loaded:false,drawn:0,ticking:null,clicked:null};
   let hooks=null;
   for(const type of ['pointerdown','pointerup','pointermove','click','wheel','keyup'])overlay.addEventListener(type,e=>e.stopPropagation());
@@ -104,7 +108,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const original=entry=>entry.status==='original'||entry.status==='host';
   const linked=()=>{const link=links.get(p.subfolder);return link?.to===p.folder?link:null;};
   const parentFolder=()=>linked()?.from??p.folder;
-  const base=id=>id==='base'||id.startsWith('base/')||id.startsWith('pack/')||links.has(id);
+  const base=id=>children.has(id)||id==='base'||id.startsWith('base/')||id.startsWith('pack/')||links.has(id);
   const fixed=entry=>entry.directory?base(entry.directory):original(entry)||Boolean(entry.inside);
   // Game hooks expect a single chosen file. Keep that contract separate from
   // the range anchor and the keyboard cursor, which can be on an unselected row.
@@ -140,6 +144,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   function navigate(folder,subfolder='',restore=null){
    if(p.busy||p.question||p.renaming)return;
    if(dialog.dataset.fileDrawer)setDrawer('');
+   const child=children.get(subfolder);
+   if(child&&child.parent===folder){folder=child.id;subfolder='';}
    folder=links.get(subfolder)?.to??folder;
    if(!restore){
     if((p.root?null:p.folder)===folder&&p.subfolder===subfolder)return;
@@ -149,11 +155,15 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(!p.root)p.folder=folder;
    p.subfolder=subfolder;p.expanded=restore?.expanded??null;p.clicked=null;p.scrollTo=null;
    single(p.root?null:restore?.chosen??hooks.opened?.(folder)??null);
-   list.scrollTop=restore?.scroll??0;render();
+   list.scrollTop=restore?.scroll??0;render(true);
+  }
+  function revealFolder(){
    const selected=folders.querySelector('[aria-selected=true]');
    if(selected?.getBoundingClientRect){
     const item=selected.getBoundingClientRect(),area=folders.getBoundingClientRect();
-    folders.scrollTop+=Math.min(0,item.top-area.top)||Math.max(0,item.bottom-area.bottom);
+    const last=[...children.values()].filter(f=>f.parent===parentFolder()).at(-1);
+    const bottom=last?folders.querySelector('[data-local-files-folder="'+last.id+'"]').getBoundingClientRect().bottom:item.bottom;
+    folders.scrollTop+=Math.min(0,item.top-area.top)||Math.max(0,Math.min(bottom,item.top+area.height)-area.bottom);
    }
   }
   function travel(from,to){
@@ -165,7 +175,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    while(id){const item=all.find(row=>row.id===id);if(!item){p.subfolder='';return [];}parts.unshift(item);id=item.parent;}
    return parts;
   }
-  const up=()=>p.subfolder?navigate(parentFolder(),path().at(-2)?.id??''):navigate(null);
+  const up=()=>p.subfolder?navigate(parentFolder(),path().at(-2)?.id??''):navigate(byId.get(p.folder)?.parent??null);
   const available=()=>p.loaded&&!p.question&&!p.renaming;
   // Whether the chosen row has a file and its folder the action (downloads, renames, deletes).
   const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
@@ -195,7 +205,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    }
    crumb(caption('root'),null,'',p.root);
    if(!p.root){
-    const parts=path(),folder=parentFolder();crumb(folderName(folder),folder,'',!parts.length);
+    const parts=path(),folder=parentFolder(),parent=byId.get(folder)?.parent;
+    if(parent)crumb(folderName(parent),parent);
+    crumb(folderName(folder),folder,'',!parts.length);
     for(const part of parts)crumb(part.name,p.folder,part.id,part.id===p.subfolder);
    }
    address.scrollLeft=address.scrollWidth;
@@ -207,7 +219,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(files.length&&alive())void add(files);
   });
   const toolbar=row(uploadButton,...(tree?[uploadFolder]:[]),downloadButton,renameButton,deleteButton,fileInput);toolbar.dataset.localFilesToolbar='true';toolbar.style.margin='0 0 6px';
-  const createButton=tree?nav('newFolder',()=>askRename(true),()=>available()&&!p.root&&!base(p.subfolder)):null;
+  const createButton=tree?nav('newFolder',()=>askRename(true),()=>available()&&!p.root&&!byId.get(p.folder)?.fixed&&!base(p.subfolder)):null;
   const moveButton=tree?nav('moveTo',askMove,()=>{
    const entries=targets();
    return available()&&!linked()&&entries.length&&!entries.some(fixed)&&(Boolean(p.subfolder)||category().list().some(item=>!item.parent&&!picked('directory:'+item.id)));
@@ -591,7 +603,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    if(alive())focusList();
   }
   async function save(){const entry=chosen();if(!entry?.key||typeof download!=='function'||hooks.downloads?.(p.folder)===false)return;await run(async()=>{const file=await hooks.read(entry);if(!file)throw new LocalFileError('missing');download({name:file.name,bytes:file.bytes});return file.done??t('localFiles.done.downloaded',{name:file.name});});if(alive())focusList();}
-  function render(){
+  function render(reveal=false){
    if(!alive())return;
    p.stopPreview?.();
    hideMenu();
@@ -602,6 +614,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
    const link=linked(),destination=p.root?null:links.get('link/'+p.folder);
    catalog=link?[{id:p.subfolder,parent:'',name:folderName(p.folder)}]:contents?.list()??[];
+   for(const [id,child] of children)if(!p.root&&child.parent===p.folder)
+    catalog.push({id,parent:'',name:folderName(child.id)});
    if(destination){
     const name=folderName(destination.to),duplicate=catalog.some(item=>!item.parent&&item.name.toLowerCase()===name.toLowerCase());
     catalog.unshift({id:'link/'+p.folder,parent:'',name:duplicate?name+' ('+folderName(p.folder)+')':name});
@@ -639,7 +653,15 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const listTop=p.scrollTo?.list??list.scrollTop,foldersTop=p.scrollTo?.folders??folders.scrollTop; //scrollTo: where a reopened window's lists were
    folders.replaceChildren();
    const home=option(caption('root'),p.root,()=>navigate(null));home.dataset.fileHome='true';folders.append(home);
-   for(const f of roots){const mine=hooks.count?.(f)??0,b=option(t('localFiles.folder.'+f.id)+(mine?' ('+mine+')':''),!p.root&&f.id===parentFolder(),()=>navigate(f.id));b.dataset.localFilesFolder=f.id;if(f.id===p.folder)dropTarget(b,'');folders.append(b);}
+   const current=p.root?null:parentFolder(),openParent=byId.get(current)?.parent??current;
+   for(const f of categories){
+    if(f.parent&&f.parent!==openParent)continue;
+    const mine=hooks.count?.(f)??0,b=option(folderName(f.id)+(mine?' ('+mine+')':''),f.id===current,()=>navigate(f.id));
+    b.dataset.localFilesFolder=f.id;
+    if(f.parent)b.style.marginLeft='14px';
+    if(f.id===p.folder&&!f.fixed)dropTarget(b,'');
+    folders.append(b);
+   }
    // A folder with expandable controls is a group of buttons. A listbox can only contain options.
    const details=p.root?null:hooks.details?.(p.folder);
    const groupedRows=Boolean(details)||rows.some(entry=>entry.preview);
@@ -726,7 +748,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    // The lists keep their place and show the chosen row; again two frames later, once a phone layout has resized the rows.
    // A reopened window's place (scrollTo) is applied again each frame until the list is tall enough to hold it: a phone
    // layout sizes the rows only once it has laid out the game area, which at a start can take longer.
-   const put=()=>{folders.scrollTop=foldersTop;list.scrollTop=listTop;const shown=list.querySelector('[data-file-cursor]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
+   const put=()=>{folders.scrollTop=foldersTop;if(reveal===true)revealFolder();list.scrollTop=listTop;const shown=list.querySelector('[data-file-cursor]');if(shown){const top=shown.offsetTop-header.offsetHeight,bottom=shown.offsetTop+shown.offsetHeight+(list.querySelector('[data-local-files-details]')?.offsetHeight??0);if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+list.clientHeight)list.scrollTop=Math.min(top,bottom-list.clientHeight);}},drawn=++p.drawn;
    const again=()=>{if(!alive()||drawn!==p.drawn)return;put();if(p.scrollTo&&Math.abs(list.scrollTop-listTop)>1&&Date.now()<p.scrollTo.until)view.requestAnimationFrame(again);else p.scrollTo=null;};
    put();view.requestAnimationFrame(()=>view.requestAnimationFrame(again));
    if(focusFolders)folders.querySelector('[aria-selected=true]')?.focus({preventScroll:true});else if(focusFiles)focusList();

@@ -183,7 +183,7 @@ test('a stored file must already be exactly what the window stores, in a folder 
  code(()=>checkLocalFile('skinz','p.bmp',png(800,600)),'stored','bytes');
 });
 test('the folder table: every kind has one folder that takes it, the others say why they take nothing',()=>{
- assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','hostz']);
+ assert.deepEqual(LOCAL_FILE_FOLDERS.map(f=>f.id),['petz','returned','skinz','songz','sounds','catz','dogz','pigz','bunnyz','palettes','textures','toyz','clothes','area','wallpapers','hostz']);
  for(const [kind,row]of Object.entries(LOCAL_FILE_KINDS))assert.equal(LOCAL_FILE_FOLDERS.find(f=>f.id===row.folder).accepts,kind);
  // Petz, first: the player's pets, in the game's pet storage (Adopted Petz). Nothing of it is this store's or its backup's,
  // a pet is never a stored kind. Its switch belongs to the roster.
@@ -448,6 +448,12 @@ test('all breed and closet folders route modules to the appropriate reader befor
   assert.ok(t('localFiles.works.'+id).includes(LOCAL_FILE_KINDS[folder.accepts].extension));
  }
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.pigsBunnies).map(f=>[f.id,f.pigsBunnies]),[['pigz','Pig.pig'],['bunnyz','Bunny.bunny']]);
+});
+test('the Wallpapers category reads the original singular Wallpaper directory',()=>{
+ const filesystem=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Wallpaper\\Plain.bmp',bytes:Uint8Array.of(1,2)}],directories:['C:\\Petz'],currentDirectory:'C:\\Petz'});
+ const {folders}=createBrowserLocalFilesRuntime({filesystem,open:store([]).open}).snapshot();
+ assert.deepEqual(folders.find(f=>f.id==='wallpapers').originals,[{name:'Plain.bmp',size:2}]);
+ code(()=>checkLocalFile('wallpapers','Plain.bmp',Uint8Array.of(1)),'folder','wallpapers');
 });
 test('the pig and bunny folders list what the game holds: nothing with the switch off, the moved breed file with it on',async()=>{
  const off=createBrowserRuntimeFilesystem({files:[{path:'C:\\Petz\\Resource\\Dogz\\Pig.dog',bytes:Uint8Array.of(1,2)},{path:'C:\\Petz\\Resource\\Catz\\Bunny.cat',bytes:Uint8Array.of(1,2,3)}],directories:['C:\\Petz','C:\\Petz\\Skinz','C:\\Petz\\Resource\\Songz','C:\\Petz\\Resource\\Area'],currentDirectory:'C:\\Petz'});
