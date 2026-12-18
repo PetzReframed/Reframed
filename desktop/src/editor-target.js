@@ -1,10 +1,9 @@
 import {verifyLegacyTemplate} from './editor-legacy.js';
-import {BROWSER_EXPORT_TARGETS,PETZ4_BREEDS,savedPetForPetz4} from '../../web/petz/browser-export-target.js';
+import {BROWSER_EXPORT_TARGETS,PETZ4_BREEDS,originalBreedPet,savedPetForPetz4} from '../../web/petz/browser-export-target.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {createBackupArchiveWriter} from '../../web/shared/browser-file-backup.js';
-import {PET_HEADER_BYTES} from '../../web/petz/pet-save.js';
 
 export const targets=BROWSER_EXPORT_TARGETS;
 export const targetNames={reframed:'Reframed',petz5:'Petz 5',petz4:'Petz 4'};
@@ -140,25 +139,11 @@ export function breedsForTarget(breeds,target){
  return breeds.filter(({name,kind})=>PETZ4_BREEDS[kind==='dog'||kind==='pig'?'dogz':'catz'].includes(name.toLowerCase()));
 }
 
-// The two hosted species use stock breed modules under different paths in
-// Reframed. Only their exact original files can move back to the retail paths.
-function retailPet(bytes){
- const path=String.fromCharCode(...bytes.subarray(0x202,0x306)).split('\0')[0].toLowerCase();
- if(!/^\\resource\\(?:pigz|bunnyz)\\/.test(path))return bytes;
- const species=PETZ_HOSTED_SPECIES.find(row=>row.path.slice(7).toLowerCase()===path);
- if(!species)throw Error('This pet needs a custom Pigz or Bunnyz breed available only in Reframed.');
- const copy=bytes.slice(),header=new DataView(copy.buffer);
- copy.fill(0,0x202,0x306);
- copy.set(new TextEncoder().encode(species.originalPath.slice(7)),0x202);
- header.setUint16(0x31c,0,true);
- header.setUint16(0x31c,copy.subarray(0,PET_HEADER_BYTES).reduce((n,b)=>n+b,0)&65535,true);
- readLocalSavedPet(copy);
- return copy;
-}
-
 export function petOutput(bytes,target){
  if(target==='reframed')return {bytes,lost:[]};
- const original=retailPet(bytes);
+ const original=originalBreedPet(bytes);
+ if(!original)throw Error('This pet needs a valid stock Pigz or Bunnyz breed to export to an original game.');
+ if(original!==bytes)readLocalSavedPet(original);
  return target==='petz4'?savedPetForPetz4(original):{bytes:original,lost:[]};
 }
 

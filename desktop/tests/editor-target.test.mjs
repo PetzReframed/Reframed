@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {createWorkspace} from '../src/editor-workspace.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
-import {readSavedPetSections} from '../../web/petz/browser-export-target.js';
+import {exportTargetFile,readSavedPetSections} from '../../web/petz/browser-export-target.js';
+import {TEST_PETS} from '../../tests/petz/test-pets.js';
+import {petOutput} from '../src/editor-target.js';
 import {portraitDraft,portraitPixels} from '../src/editor-portrait.js';
 import {inspectPetAppearance,replacePetLnz} from '../../web/petz/pet-save.js';
 import {assetHash} from '../src/editor-install.js';
@@ -52,6 +54,17 @@ test('a selected game changes the MCP contract and the exported bytes without re
   assert.deepEqual(workspace.get(assetId).bytes,bytes);
  }
  assert.throws(()=>workspace.setTarget('other'),/Choose a game/);
+});
+
+test('editor and File Manager export the same stock pig and bunny for each target',()=>{
+ for(const [pet,definitionPath] of [[TEST_PETS.sow,'/resource/PIGZ/pig.PIG'],[TEST_PETS.doe,'\\Resource\\Bunnyz\\Bunny.bunny']]){
+  const bytes=visitor(pet.breed,{pet,definitionPath}),before=bytes.slice();
+  for(const target of ['reframed','petz5','petz4']){
+   const file=exportTargetFile(target,'petz',{name:pet.name+'.pet',bytes});
+   assert.deepEqual(petOutput(bytes,target).bytes,file.bytes);
+  }
+  assert.deepEqual(bytes,before);
+ }
 });
 
 test('every target can create a palette and a transparent texture, link both ages and export both files',async()=>{

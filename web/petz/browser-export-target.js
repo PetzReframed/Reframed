@@ -156,7 +156,7 @@ const headerSum=data=>(sum16(data.subarray(0,HEADER))-data[0x31c]-data[0x31d])&0
 const HOSTED_BREED=new RegExp('^\\\\Resource\\\\(?:'+PETZ_HOSTED_SPECIES.map(s=>s.folder).join('|')+')\\\\','i');
 // Both original games ship the hidden breeds in Catz and Dogz. Only the saved
 // LoadInfo path and checksum change. A null result means no safe stock mapping.
-function originalBreedPet(data){
+export function originalBreedPet(data){
  const path=cstring(data,0x202,260).replaceAll('/','\\');
  if(!HOSTED_BREED.test(path))return data;
  const key=('C:\\Petz'+path).toLowerCase(),breed=PETZ_HOSTED_SPECIES.find(s=>s.path.toLowerCase()===key);
