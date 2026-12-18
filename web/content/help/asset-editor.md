@@ -8,6 +8,8 @@ Try out a pet, outfit or toy in the Test Pen. To start with your own pet, click 
 
 Use your own work or the built-in game assets. Get the creator's explicit permission before using anyone else's work with generative AI. This includes pets, breeds, textures and sounds. If the creator hasn't approved that use, leave the file out.
 
+Your AI app can choose from built-in breeds. To share a custom breed, use **Open File** to open its .cat or .dog file with Reframed or Petz 5 selected. Installing a breed in File Manager alone does not share it.
+
 Your AI app can read open drafts and may send files and previews to its provider. Petz has no built-in AI model and does not train on your files. Results depend on the model you connect.
 
 ## Connect your AI app

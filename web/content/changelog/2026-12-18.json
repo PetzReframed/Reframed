@@ -22,7 +22,7 @@
     },
     {
       "type": "add",
-      "message": "The desktop AI Asset Editor now opens a page in Petz Help with steps for connecting an AI app, trying a draft and saving your work. Starting MCP now asks you to confirm that you’ll get the creator’s permission to use their work with generative AI."
+      "message": "Petz Help now explains how to connect an AI app and save drafts. Before starting MCP, agree to get the creator’s permission for generative AI use. Installed custom breeds stay out of the AI app’s breed list. Open a breed as a draft to share it."
     },
     {
       "type": "add",

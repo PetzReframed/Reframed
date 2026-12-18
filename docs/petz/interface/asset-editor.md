@@ -177,7 +177,7 @@ Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_
 
 For a new breed, set both `breedName` and an unused `breedId` in `edit_asset`. The name can be longer than the original. Without both fields, editing a stock breed keeps its identity.
 
-For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
+The `pet_breeds` list contains enabled built-in breeds. A custom replacement hides its stock entry while installed. To share a custom breed, open the file as a draft or supply it to the editor through your client. For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
 
 Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Use `pet_outfit` to find the slots for a garment. With `pet_dress` choose a slot and a clothing draft or stock template. View clothes in live play with `pen_run`. A saved pet refers to its garments by name.
 
@@ -196,6 +196,8 @@ The [editor](../../../desktop/src/asset-editor.js) docks beside the main game wi
 The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover staged files and session isolation. The [template test](../../../tests/petz/desktop-asset-templates.test.mjs) checks edits against the converted game files. The [browser check](../../../tests/petz/check_browser_asset_editor.py) supplies desktop host responses and checks that the trial uses the original game worker, hides the Case and returns to the previous room without adding a saved pet. Rust tests exercise the actual loopback listener.
 
 ## Bugs
+
+- [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
 
 - [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)

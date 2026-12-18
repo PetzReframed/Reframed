@@ -1,3 +1,4 @@
+tests/petz/browser-asset-trial.test.mjs
 tests/petz/browser-picture-jxl-assets.test.mjs
 tests/petz/custom-breed-file.test.mjs
 tests/petz/desktop-asset-templates.test.mjs

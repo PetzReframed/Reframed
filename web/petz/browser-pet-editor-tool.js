@@ -4,7 +4,7 @@ import {createNativeAlpoIdAllocation} from './native-alpo-id-allocation.js';
 import {createNativeSavedGuid} from './native-saved-guid.js';
 import {createNativeDownloadLoading} from './native-download-loading.js';
 import {isNativeBreedVtable} from './native-breed-startup-values.js';
-import {nativePigsBunniesSkip} from './native-pigs-bunnies.js';
+import {nativePigsBunniesSkip,nativePigsBunniesFilePath} from './native-pigs-bunnies.js';
 import {nativePetzInfoTraits} from './native-petz-info-storage.js';
 import {createNativePetBiorhythmUpdate} from './native-pet-biorhythm-update.js';
 import {createNativePetLnzGeometry} from './native-pet-lnz-geometry.js';
@@ -53,8 +53,16 @@ const refuse=(code,args={})=>{throw Object.assign(Error('Editor: '+code),{petEdi
 // The kind of a catalog or roster row: +310 is the species, +314 bit 3 marks the pig and the bunny.
 export const browserPetEditorKind=row=>(row.field314>>>3)&1?(row.field310===0?'bunny':'pig'):(row.field310===0?'cat':'dog');
 const text=bytes=>{const end=bytes.indexOf(0);return nativeAnsiText(end<0?bytes:bytes.subarray(0,end));};
+// A custom addition, replacement or pack can have the same name as a
+// shipped breed. The provider identifies which file will actually load.
+export function penBreedProviders(breeds,overrides,trialOverrides){
+ return breeds.filter(({provider,custom})=>{
+  const file=provider.modules[0].container;
+  return !custom&&(!overrides?.has(file)||trialOverrides?.has(file));
+ });
+}
 // drive: the game's pet storage, as Tools > Breed gets it (browser-native-application.js cheatDrive).
-export function createBrowserPetEditorTool(world,{drive=null}={}){
+export function createBrowserPetEditorTool(world,{drive=null,penBreeds=()=>null}={}){
  const call=(n,...a)=>{if(typeof world[n]!=='function')throw Error(`The Editor tool requires ${n}.`);const r=world[n](...a);if(r?.then)throw Error(`The Editor tool requires synchronous ${n}.`);return r;};
  const known=t=>isNativeBreedVtable(t)||[0x5b7e28,0x5b88c0,0x5b92d8].includes(t?.address);
  const freeId=()=>world.getUniqueNativeAdoptionPetId===undefined?createNativeAlpoIdAllocation(null,world).getUniqueId(3000):call('getUniqueNativeAdoptionPetId',3000);
@@ -72,15 +80,31 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   if(!isNativeBreedVtable(table))return call('invokeUnknownNativeAdoptNowVirtual',pet,table,0x474,0xf3);
   return createNativePetPicture(world).capture(pet);
  }
- // The breeds Pick A Pet offers (native-adoption-pet-menu.js): every catalog row but the pig and the bunny while their
- // switch is off, and none the player switched off in Local Files. {index, name, kind}; index is the catalog row.
- function breeds(){
+ // A catalog index can change hands when a breed is mounted. Match the
+ // actual path, never the label or an earlier pet_breeds result.
+ function penPaths(){
+  const available=penBreeds();
+  if(!available)return null;
+  return new Set(available.map(({provider})=>{
+   const path='C:\\Petz\\Resource\\'+provider.modules[0].container.replaceAll('/','\\');
+   return nativePigsBunniesFilePath(path,world.nativePigsBunniesPaths??world.nativePigsBunnies).slice(7).toLowerCase();
+  }));
+ }
+ // Keep the original Pick A Pet indices and File Manager switches. Only the
+ // verified temporary mount can supply a draft path for a single creation.
+ function breeds(draftPath){
+  const paths=penPaths();
   const rows=world.global66a598,count=(world.global66a59c|0)-nativePigsBunniesSkip(world,world.getShlGlobals().field278),list=[];
   if(nil(rows)||count<=0)return list;
   const table=nativeLoadInfoRows(rows),off=world.nativeContentSwitch;
   for(let index=0;index<count;index++){
    if(off?.breedOff(index))continue;
-   const row=table[index];list.push({index,name:text(row.field330)||text(row.field102),kind:browserPetEditorKind(row)});
+   const row=table[index];
+   if(paths){
+    const path=text(row.field202).toLowerCase();
+    if(!paths.has(path)&&path!==draftPath?.toLowerCase())continue;
+   }
+   list.push({index,name:text(row.field330)||text(row.field102),kind:browserPetEditorKind(row)});
   }
   return list;
  }
@@ -96,7 +120,7 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   if(typeof drive!=='function')refuse('storage');
   // Mounting a breed refreshes and sorts the catalog. Resolve its new row
   // by the module path and respect the same disabled breeds as Pick A Pet.
-  const offered=breeds().find(row=>breedPath===undefined?row.index===breed:
+  const offered=breeds(breedPath).find(row=>breedPath===undefined?row.index===breed:
    text(nativeLoadInfoRows(world.global66a598)[row.index].field202).toLowerCase()===breedPath.toLowerCase());
   if(!offered)refuse('breed');
   const rows=world.global66a598,heap=nativeRuntimeMemoryFor(rows);
@@ -289,7 +313,13 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   if(typeof drive!=='function')refuse('storage');
   return{bytes:await trial(bytes,descriptor=>{if(rosterIndex(descriptor)<0)refuse('gone');})};
  }
- return Object.freeze({breeds,make,adopt,replace,openTrial:bytes=>trial(bytes,null,true)});
+ function openTrial(bytes,supplied=[]){
+  return trial(bytes,descriptor=>{
+   const paths=penPaths(),path=text(descriptor.field202).toLowerCase();
+   if(paths&&!paths.has(path)&&!supplied.includes(path))throw Error('Open the matching breed in the editor and include it in the trial.');
+  },true);
+ }
+ return Object.freeze({breeds,make,adopt,replace,openTrial});
 }
 
 // Tools > Editor: what the editor's preview reads of a breed (editor/preview-model.js), from the resource packets the
@@ -302,7 +332,8 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
 // - read(id, {module, resources}): {breed, module, resources: [{type, name, bytes}]}, module the breed module's bytes
 //   when asked, bytes one entry per module of the provider (the breed module, the species library, Petz 5 Rez.dll),
 //   null where that module has no such resource; null for an id the game does not hold.
-export function createBrowserPetEditorPreview({breeds,registry}){
+export function createBrowserPetEditorPreview({breeds,registry,penBreeds=()=>null}){
+ const available=()=>penBreeds()??breeds;
  if(!Array.isArray(breeds)||typeof registry?.hostServices?.findResource!=='function')throw TypeError('The Editor preview requires the game\'s breeds and its resources.');
  const host=registry.hostServices,stem=container=>container.slice(container.lastIndexOf('/')+1).replace(/\.[^.]*$/,'');
  const row=provider=>({id:provider.breedId,name:stem(provider.modules[0].container),species:provider.species,container:provider.modules[0].container});
@@ -312,9 +343,9 @@ export function createBrowserPetEditorPreview({breeds,registry}){
   try{return host.lockResource(handle);}finally{host.freeResource(handle);}
  }
  function read(id,{module=false,resources=[]}={}){
-  const provider=breeds.find(entry=>entry.provider.breedId===id)?.provider;if(!provider)return null;
+  const provider=available().find(entry=>entry.provider.breedId===id)?.provider;if(!provider)return null;
   return{breed:row(provider),module:module?provider.breedModuleBytes.slice():null,
    resources:resources.map(({type,name})=>({type,name,bytes:provider.modules.map(handle=>copy(handle,type,name))}))};
  }
- return Object.freeze({breeds:()=>breeds.map(entry=>row(entry.provider)),read});
+ return Object.freeze({breeds:()=>available().map(entry=>row(entry.provider)),read});
 }

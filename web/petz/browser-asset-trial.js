@@ -100,7 +100,7 @@ export function createBrowserAssetTrial(context){
    for(const [name,rows] of draft.assetOverrides??[])trialOverrides.set(name,rows);
    s.unmount=await mount(draft);
    if(s.stopping)return;
-   s.pet=await openPet(draft.pet.bytes);
+   s.pet=await openPet(draft.pet.bytes,draft.breedPaths);
    if(s.stopping)return;
    const {actor}=s.pet;
    createNativeWorldAdmissionRealization(world).restore(actor);

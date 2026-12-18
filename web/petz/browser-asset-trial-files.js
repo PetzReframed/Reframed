@@ -225,5 +225,7 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  // Only the pet palette needs a name in the breed registry. With no
  // explicit choice a lone palette keeps its original pet-wide meaning.
  const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
- return {pet:{name,bytes},toy,background,assetOverrides,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
+ const breedPaths=mounted.filter(file=>file.folder==='catz'||file.folder==='dogz')
+  .map(({info})=>('\\Resource\\'+info.folder+'\\'+info.fileName).toLowerCase());
+ return {pet:{name,bytes},toy,background,assetOverrides,breedPaths,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
 }

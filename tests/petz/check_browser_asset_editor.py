@@ -504,6 +504,11 @@ async def check(page, origin, bundle, out):
     assert [row['assetId'] for row in links] == [custom['assetId']]
     await call('pen_run', assetId=changed_pet['assetId'])
     await call('pen_watch', picture=(640, 400), label='custom-live')
+    # Check the worker while the breed is mounted. Asking MCP for a fresh
+    # catalog would first end the trial and remove the temporary provider.
+    previews = await primary.evaluate('() => self.nativeApplicationRuntime.petEditor.preview().breeds')
+    assert any(row['name'] == 'Calico' for row in previews)
+    assert all(row['name'] != 'Midnight Dapple' for row in previews)
     await call('pen_end')
     assert (await call('pet_breeds'))['breeds'] == breeds
     assert await primary.evaluate(ROOM) == empty

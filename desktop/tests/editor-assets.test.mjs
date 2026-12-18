@@ -113,6 +113,8 @@ test('embedded bitmap edits retain DIB orientation, stride padding, palette and 
    try{return host.lockResource(handle);}finally{host.freeResource(handle);}
   }
   assert.deepEqual(read(),expected);
+  trial.set(templateId,[]);
+  assert.deepEqual(read(),data,'an unchanged draft does not use an installed bitmap');
   trial.set(templateId,[{...entry,bytes:data}]);
   assert.deepEqual(read(),data);
   trial.clear();

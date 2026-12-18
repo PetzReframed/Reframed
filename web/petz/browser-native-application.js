@@ -39,7 +39,7 @@ import {createBrowserCheatPets} from './browser-cheat-pets.js';
 import {createBrowserBreedOptions} from './browser-breed-options.js';
 import {createBrowserBreedTool} from './browser-breed-tool.js';
 import {createBrowserPetEditorOptions} from './browser-pet-editor-options.js';
-import {createBrowserPetEditorTool,createBrowserPetEditorPreview,browserPetEditorKind} from './browser-pet-editor-tool.js';
+import {createBrowserPetEditorTool,createBrowserPetEditorPreview,browserPetEditorKind,penBreedProviders} from './browser-pet-editor-tool.js';
 import {createNativeShellTimer} from './native-shell-timer.js';
 import {NATIVE_INDEPENDENCE_DIALOG,initializeNativeIndependenceDialogGlobals,createNativeIndependenceDialog} from './native-independence-dialog.js';
 import {NATIVE_FAMILY_TREE_WINDOW,createNativeFamilyTree} from './native-petz-family-tree.js';
@@ -676,7 +676,9 @@ const breedOptions=createBrowserBreedOptions({runtimeSnapshot:snapshot,isBusy:de
 // Tools > Editor (port addition, browser-pet-editor-tool.js): a template pet is made at the same boundary and through the same pet
 // storage as Breed's kids; the pets offered are File > Local Files' Petz folder's (localFilePets). The editor's preview
 // reads copies of the breeds' resources from the providers above (createBrowserPetEditorPreview).
-const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive});
+// Resolve again after each temporary breed mount and removal.
+const penBreeds=()=>assetTrial?.active?penBreedProviders(breeds,uiConfiguration.assetOverrides,trialOverrides):null;
+const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive,penBreeds});
 if(editorEnabled){
  const {createDesktopAssetTrial}=await import('./browser-asset-trial.js');
  assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,bindPalettes,
@@ -684,7 +686,7 @@ if(editorEnabled){
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
   running:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2});
 }
-const petEditorOptions=createBrowserPetEditorOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserPetEditorState(cheatPolicy).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:editorTool,makeDraft:assetTrial?.makeTemplate,pets:()=>localFilePets('list'),preview:createBrowserPetEditorPreview({breeds,registry})});
+const petEditorOptions=createBrowserPetEditorOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserPetEditorState(cheatPolicy).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:editorTool,makeDraft:assetTrial?.makeTemplate,pets:()=>assetTrial?.active?[]:localFilePets('list'),preview:createBrowserPetEditorPreview({breeds,registry,penBreeds})});
 // Port addition: Rehome a Pet at the Adoption Center (native-adoption-rehome.js; the page's dialogs, browser-rehoming.js).
 {const adoptionRehome=createNativeAdoptionRehome(world,{policy:world.nativeUiAvailability,playerEnabled:()=>rehome?.enabled!==false,shared:()=>uiConfiguration?.rehoming?.enabled===true||rehome?.usesCustomServer===true,visitSeconds:uiConfiguration?.rehoming?.visitSeconds,open:kind=>onRehomeRequest?.(kind)});if(adoptionRehome)world.nativeAdoptionRehome=adoptionRehome;}
 const rehoming=createNativeRehomingOperations(world,{manager,filesystem:fs,run:task=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(()=>{

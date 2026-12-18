@@ -42,8 +42,8 @@ const eyelidSchema = {
   description: "When recoloring a coat, check both stages. Both lids share one palette color per stage (0, 8, 9 and 255 are reserved). Setting color clears the shared saved override and preserves the other stage's visible color. Set colorGroup to -1 to detach from coat dyes or 0–14 to follow a group. Omitted groups stay unchanged.",
 };
 const tools = [
-  { name: "pet_breeds", description: "List enabled Petz breeds and their creation indices in the running game.", inputSchema: object({}) },
-  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (installed pet_breeds index) or breedAssetId (staged cat or dog breed). A staged breed and its files stay linked to the new pet.",
+  { name: "pet_breeds", description: "List enabled built-in breeds and their creation indices. For a custom breed, use a draft opened in the editor.", inputSchema: object({}) },
+  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (built-in pet_breeds index) or breedAssetId (staged cat or dog breed). A staged breed and its files stay linked to the new pet.",
     inputSchema: object({ name, breed: integer(0, 65535), breedAssetId: { type: "string", minLength: 1 },
       sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
@@ -350,7 +350,13 @@ export function createPetTools(context) {
     const name = linked ? linked.info.parent.slice(0, -4) : pet.breedName;
     const { breeds } = await provider.preview();
     const matches = breeds.filter(b => b.species === pet.species && b.name.toLowerCase() === name.toLowerCase());
-    if (matches.length !== 1) throw new Error("The preview requires one installed breed matching this pet.");
+    // A replacement may hide the draft's stock parent. The animation library
+    // is shared by the species, while the draft supplies the breed resources.
+    if (linked && !matches.length) {
+      const parent = breeds.find(b => b.species === pet.species);
+      if (parent) return { breed: parent, draft: linked.draft };
+    }
+    if (matches.length !== 1) throw new Error("The preview requires a built-in breed or a linked breed draft.");
     return { breed: matches[0], draft: linked?.draft };
   }
 

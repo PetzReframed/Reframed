@@ -100,15 +100,18 @@ test("custom cat and dog templates use private files and keep their breed after 
       assert.equal(info.breedAssetId, breedAssetId);
       assert.equal(info.breed, breed);
       assert.equal(info.textures[0].assetId, coat);
-      // The only remaining preview provider is the original parent's. Its
-      // missing skeleton is reached after the draft supplies the palette.
+      // A replacement can hide the parent's stock provider. The sibling
+      // supplies the same species library, while the draft supplies its palette.
+      let visible = parentName;
       petEditor.preview = async value => {
-        if (!value) return { breeds: [{ name: parentName, species: actor.species, id: "parent", container: file }] };
+        if (!value) return { breeds: [{ name: visible, species: actor.species, id: "parent", container: file }] };
         assert.equal(value.breed, "parent");
         assert.equal(value.module, false);
         if (value.resources.length === 1) return { resources: [{ bytes: [null, poseDirectory()] }] };
         return { ready: true, resources: value.resources.map(row => ({ ...row, bytes: [null, null, null] })) };
       };
+      assert.equal((await call("pet_poses", { assetId: next.assetId })).total, 2);
+      visible = "Sibling";
       assert.equal((await call("pet_poses", { assetId: next.assetId })).total, 2);
       await assert.rejects(renderPet(staged[next.assetId]), error => error.code === "model.noResource");
     }

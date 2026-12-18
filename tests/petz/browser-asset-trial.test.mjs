@@ -204,6 +204,9 @@ test('a temporary breed and its textures leave the catalog before the original r
   return pet;
  });
  const request=file=>({age:20,sex:'male',draftFiles:[file,fur]});
+ const approved=await prepareDesktopAssetTrial({...configuration,assetTrial:{pet,files:[added,fur]}});
+ assert.deepEqual(approved.breedPaths,['\\resource\\catz\\'+added.name.toLowerCase()]);
+ assert.deepEqual((await prepareDesktopAssetTrial(configuration)).breedPaths,[]);
  await trial.open('#314B63');
  conflict=true;
  await assert.rejects(editor.template(request(replacement)),/cannot replace an installed file/);

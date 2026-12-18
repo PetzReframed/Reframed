@@ -149,9 +149,10 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     const source=value.bytes ?? fail(`deferred resource ${value.resource.container ?? ""}:${value.resource.type}:${value.resource.name} is not loaded`);
     // Trial bytes take precedence even for a previously drawn toy. Never
     // cache them on a module shared with the player's room.
-    if(trialOverrides?.size){
-      const trial=appearance(trialOverrides.get(module.container),value.resource,source);
-      if(trial)return trial;
+    // A staged appearance is a delta against the original. Even unchanged
+    // resources must not pick up a player's installed edits to this module.
+    if(trialOverrides?.has(module.container)){
+      return appearance(trialOverrides.get(module.container),value.resource,source)??source;
     }
     if(value.appearanceBytes)return value.appearanceBytes;
     if(appearanceOverrides instanceof Map){
