@@ -26,7 +26,7 @@ try{
  const configuration={...uiConfiguration,introPages};
  if(saver){configuration.desktopSaverMode='showcase';configuration.desktopSaverSound=saver.readScreenSaverSettings(languageStorage).sound;}
  applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:configuration,helpMenu,introPictures:configuration.skipPregame===true||saver?null:Promise.all(later.map(work=>work()))});
- if(!uiConfiguration.desktopBuild)notifyPetzUpdateFeed(window,introPages);
+ if(!uiConfiguration.desktopBuild)notifyPetzUpdateFeed(window,introPages,uiConfiguration.updateFeedUrl);
  }
 }catch(error){
  // The reason follows the message, so a player can pass it on without opening the browser's console.

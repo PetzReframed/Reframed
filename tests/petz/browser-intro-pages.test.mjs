@@ -3,39 +3,42 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {INTRO_PAGES,notifyPetzUpdateFeed,introPageFile,parseIntroPage,loadIntroPages,decodeIntroPicture,introPictureDib,INTRO_PICTURE_FACE,createIntroPictureDraw,introHowToOrderLayout,introNextLayout,introPageLayout,introHelpLayout,introPageLabels,createIntroWelcomeExtension,introFilesAccess,introLogoLayout,INTRO_WELCOME_LOGO_SCALE,introWelcomeSizeLayout,INTRO_WELCOME_EXTRA_WIDTH,INTRO_WELCOME_EXTRA_HEIGHT,INTRO_DISCORD_URL,INTRO_GAMES_URL,introGamesAddress,INTRO_CHANGELOG_FILE,parseIntroChangelog,loadIntroChangelog,introDateLine,INTRO_CHANGE_TYPES,INTRO_CHANGE_MARKS} from '../../web/petz/browser-intro-pages.js';
 import {createUiAvailability} from '../../web/shared/ui-availability.js';
 const content=name=>name===INTRO_CHANGELOG_FILE?JSON.stringify({entries:readdirSync(new URL('../../web/content/changelog/',import.meta.url)).filter(n=>n.endsWith('.json')).sort().reverse().map(n=>({date:n.slice(0,-5),...JSON.parse(readFileSync(new URL('../../web/content/changelog/'+n,import.meta.url),'utf8'))}))}):readFileSync(new URL('../../web/content/'+name,import.meta.url),'utf8');
-const officialSite='https://reframed.petzonline.party/petz/';
+const publicPage='https://game.example:8443/petz/',feedUrl='https://directory.example/frame.php',listing='A & B';
 function feedPage(){
  const frames=[],storage=new Map(),view={
-  location:new URL(officialSite+'?private=1#local'),
-  document:{readyState:'complete',querySelector:()=>({content:officialSite}),
+  location:new URL(publicPage+'?private=1#local'),
+  document:{readyState:'complete',querySelector:selector=>({content:selector.includes('og:url')?publicPage:listing}),
    createElement:()=>({credentialless:false,setAttribute(name,value){this[name]=value;}}),body:{append:frame=>frames.push(frame)}},
   localStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}
  };
  view.top=view;
  return {view,frames};
 }
-test('the official Petz page announces each new Welcome changelog version once after load',()=>{
+test('a configured Petz page announces each new Welcome changelog version once after load',()=>{
  const {view,frames}=feedPage(),changelog=parseIntroChangelog(content(INTRO_CHANGELOG_FILE));
  const pages={[INTRO_PAGES[1]]:{changelog}},latest=changelog[0];
  let loaded;
  view.document.readyState='interactive';
  view.addEventListener=(name,fn,options)=>{assert.equal(name,'load');assert.ok(options.once);loaded=fn;};
- notifyPetzUpdateFeed(view,pages);
+ notifyPetzUpdateFeed(view,pages,feedUrl);
  assert.equal(frames.length,0);
  view.document.readyState='complete';
  loaded();
- notifyPetzUpdateFeed(view,pages);
+ notifyPetzUpdateFeed(view,pages,feedUrl);
  assert.equal(frames.length,1);
  const [frame]=frames,url=new URL(frame.src);
  assert.ok(frame.hidden&&frame.credentialless);
  assert.equal(frame.referrerPolicy,'no-referrer');
  assert.equal(frame.sandbox,'allow-scripts allow-same-origin');
- assert.equal(url.origin+url.pathname,'https://fantazzled.com/directory/puf/beacon-frame.php');
+ assert.equal(url.origin+url.pathname,feedUrl);
  const ver=latest.date.replaceAll('-','')+String(latest.changes.length).padStart(3,'0');
- assert.deepEqual(Object.fromEntries(url.searchParams),{site:officialSite,name:'Petz Reframed',ver});
+ assert.deepEqual(Object.fromEntries(url.searchParams),{site:publicPage,name:listing,ver});
+ const moved='https://other.example/beacon';
+ notifyPetzUpdateFeed(view,pages,moved);
+ assert.equal(new URL(frames[1].src).origin,'https://other.example');
  latest.changes.push({type:'add',message:'Another change'});
- notifyPetzUpdateFeed(view,pages);
- assert.equal(new URL(frames[1].src).searchParams.get('ver'),String(Number(ver)+1));
+ notifyPetzUpdateFeed(view,pages,moved);
+ assert.equal(new URL(frames[2].src).searchParams.get('ver'),String(Number(ver)+1));
 });
 test('the feed skips other sites, subframes, unsupported browsers and unavailable data',()=>{
  const pages={[INTRO_PAGES[1]]:{changelog:[{date:'2000-01-01',changes:['change']}]}};
@@ -46,11 +49,12 @@ test('the feed skips other sites, subframes, unsupported browsers and unavailabl
  ]){
   const {view,frames}=feedPage();
   modify(view);
-  notifyPetzUpdateFeed(view,pages);
+  notifyPetzUpdateFeed(view,pages,feedUrl);
   assert.equal(frames.length,0);
  }
  const {view,frames}=feedPage();
- notifyPetzUpdateFeed(view,{});
+ notifyPetzUpdateFeed(view,{},feedUrl);
+ notifyPetzUpdateFeed(view,pages);
  assert.equal(frames.length,0);
 });
 test('pages are numbered in the Startup Screens order (Intro string 1013)',()=>{

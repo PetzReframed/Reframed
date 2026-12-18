@@ -1608,6 +1608,30 @@ keep these headers. If a proxy
 drops `'wasm-unsafe-eval'`, the game still runs on its JavaScript loops. The
 microphone needs a secure context: `localhost` or HTTPS.
 
+## Petz Update Feed
+
+To list the Petz page in the [Petz Update Feed](https://fantazzled.com/directory/puf/pufinfo.html),
+set `PETZ_PUBLIC_URL` to the site's public origin and add this line to `.env`.
+
+```dotenv
+PETZ_UPDATE_FEED_URL=https://fantazzled.com/directory/puf/beacon-frame.php
+```
+
+Restart the server and visit the public Petz page in a browser that supports
+[credentialless frames](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/IFrame_credentialless).
+Leaving either setting empty disables notifications. Desktop builds skip them.
+The endpoint must be a public HTTPS frame URL without credentials, a query or a
+fragment. The server shares it through `/api/runtime-config` and permits that
+frame only on the Petz entry page.
+
+The hidden frame uses the page's `og:url` and `og:title` for the listing.
+The version combines the newest Welcome changelog date and its change count.
+Appending a change on the same day advances the version. Correcting wording
+alone leaves it unchanged. The directory receives the visitor's IP address
+but no referrer or existing cookies. Local storage records the last attempted
+notification to skip repeat visits. Blocking storage or the frame leaves the
+game playable.
+
 ## Public address for the link preview
 
 `PETZ_PUBLIC_URL` is the site's public origin, for example
@@ -1620,21 +1644,6 @@ and take `og:url` as the link's own address. The server cannot learn its public
 address from a request: behind a proxy or CDN it is reached under an internal
 name and scheme, and a `Host` header is the caller's to choose. No request
 header is used for it.
-
-The official [Petz Reframed page](https://reframed.petzonline.party/petz/)
-also uses this setting to join the [Petz Update Feed](https://fantazzled.com/directory/puf/pufinfo.html).
-Only that public origin gets permission to load the feed frame on the Petz entry
-page. After deployment, opening the page in a browser that supports
-[credentialless frames](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/IFrame_credentialless)
-triggers the notification. Desktop builds and other sites skip it.
-
-The hidden frame sends Fantazzled the public page URL, project name and a version
-formed from the newest Welcome page changelog date and its change count. Appending
-a change on the same day advances the version. Correcting wording alone leaves it
-unchanged. The browser sends ordinary network information such as the IP address,
-but omits the referrer and existing cookies. Local storage records the last
-attempted version to skip repeat visits. A blocked request or disabled storage
-does not interrupt play.
 
 | `PETZ_PUBLIC_URL` | Petz entry page (`/petz/`) |
 | --- | --- |
