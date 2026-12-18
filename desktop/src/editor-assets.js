@@ -627,13 +627,13 @@ export const assetEditorTools=[
   breedName:string,breedId:{type:'integer',minimum:1,maximum:32767},appearance:breedAppearanceSchema,
  },['kind'])},
  {name:'inspect_palette',description:'Read all 256 #RRGGBB entries of a staged palette or the built-in palette when paletteId is omitted.',inputSchema:object({paletteId:string},[])},
- {name:'create_palette',description:'Stage a 256-color BMP. Name it without an extension. Start with colors in index order, an existing paletteId, or the game palette. Edit entries and/or fill inclusive linear RGB ramps. Use each index once.',inputSchema:object({
+ {name:'create_palette',description:'Stage a 256-color BMP. Name it without an extension. Start with colors in index order, an existing paletteId, or the game palette. Edit entries and/or fill inclusive linear RGB ramps. Use each index once. Pass the result as paletteId to create_texture for RGB matching or pet_set_traits to link it to the pet.',inputSchema:object({
   name:string,colors:fullTable,paletteId:string,
   changes:{type:'array',minItems:1,maxItems:256,items:object({index:indexSchema,color:colorSchema})},
   ramps:{type:'array',minItems:1,maxItems:128,items:object({start:indexSchema,end:indexSchema,from:colorSchema,to:colorSchema})}
  },['name'])},
  {name:'inspect_texture',description:'Read a texture draft as top-down base64 indices with colorTable or RGBA bytes. The transparentIndex appears for keyed designs.',inputSchema:object({assetId:string})},
- {name:'create_texture',description:'Stage an indexed BMP up to 256 by 256. Name it without an extension. A separate transparent symbol can mark holes. Supply colorTable only to copy raw indices. '+pixelHelp,inputSchema:object({name:string,...pixels,colorTable:fullTable},['name'])},
+ {name:'create_texture',description:'Stage an indexed BMP up to 256 by 256. Name it without an extension. A separate transparent symbol can mark holes. Link the resulting assetId in pet_edit.appearance.textures. Supply colorTable only to copy raw indices. '+pixelHelp,inputSchema:object({name:string,...pixels,colorTable:fullTable},['name'])},
  {name:'edit_texture',description:'Stage a copy of an indexed texture with a patch at x,y from the top left (default 0,0). Choose a new name without extension to save it separately. '+pixelHelp,inputSchema:object({assetId:string,name:string,x:indexSchema,y:indexSchema,...pixels},['assetId'])},
 ];
 
@@ -666,7 +666,7 @@ export function createAssetTools(context){
   if(asset.petz4)result.petz4=true;
   if(asset.transparentIndex===253){
    result.transparentIndex=253;
-   result.transparency='Use texture mode 0 and enable transparency for the pet. Original games require a compatible patch.';
+   result.transparency='Use mode 0 or 10–149. Check editor_target.hexOptions for target support and test with pen_run.hexOptions.enableTransparency.';
   }
   return result;
  }

@@ -104,13 +104,22 @@ Send base64 chunks of up to 384 KiB each. Supply the total byte size on the firs
 
 ### Colors and textures
 
-Read the 256 game colors with `inspect_palette`. Make a new palette with a complete table, selected changes or color ramps. For a small cutout texture, try the following arguments to `create_texture`.
+Start with `editor_target.hexOptions` for the selected game's support and setup instructions. Use `inspect_palette` to read the 256 game colors and `create_palette` to make a new palette from a complete table, selected changes or color ramps. Use its `assetId` as `paletteId` in **both** calls below when you want the pet and texture to use the same colors.
+
+- `create_texture` matches RGB pixels to indices in that palette.
+- `pet_set_traits` assigns the palette to the pet at both ages. This also links the palette for export.
+
+For a small cutout texture, try the following arguments to `create_texture`.
 
 ```json
 {"name":"Fin","colors":{"a":143},"rows":[".aa.","aaaa"],"transparent":"."}
 ```
 
 Petz uses index 253 as a transparent color key. Each pixel is transparent or opaque. To use a PNG up to 256 × 256, pass its `uploadId` to `create_texture`. Choose `paletteId` to map RGB colors to a staged palette. For soft edges in PNG, RGBA or index and alpha pairs, set `alphaThreshold` from 1 to 255. Pixels below the threshold become transparent. Without a threshold the editor rejects partial opacity. Turn on transparency for the installed pet in File Manager. The Test Pen enables it temporarily for a linked keyed texture.
+
+For each age, append the texture ID to `pet_edit.appearance.textures` with mode 0 and use its index in `changes` to texture a ball. For irises, get each iris ball number from `pet_inspect.eyes`. Try `pen_run` with `"hexOptions":{"texturedIrises":true}` and check the live view with `pen_watch`. You can also set `enableTransparency` and `enablePaletteSwaps` to true or false to compare the result. These switches last for one trial. For a permanent choice, select the pet in File Manager.
+
+Check `validate_asset.hexOptions` for linked files and setup instructions. Use `export_bundle` to keep them together. The Test Pen always uses Reframed. For unpatched Petz 4 and 5, stick to opaque textures, ordinary iris colors and the game's own palette. See [PetzA features](../original-game/petza-features.md) for the specific Petz 4 patch with support for these effects.
 
 To replace a built-in bitmap, use `inspect_asset` and `extract_bitmap`, edit the texture and supply its ID through `edit_asset.bitmaps`. Embedded replacements preserve the size and palette. Use `edit_asset.textures` to point an existing texture row to a loose file instead. Keep external names short and distinct from the game's own textures.
 

@@ -165,6 +165,9 @@ async def check(page, origin, bundle, out):
 
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     await page.route(origin + '/__desktop_editor/**', desktop)
+    # File Manager also asks the desktop service for the installed speech engines.
+    await page.route(origin + '/__desktop/voice', lambda route: route.fulfill(
+        json={'files': 0, 'bytes': 0, 'engines': {}}))
     await page.add_init_script("""if (self === top) {
         window.__REFRAMED_DESKTOP__ = true;
         window.__REFRAMED_DESKTOP_ASSET_EDITOR__ = true;
@@ -287,14 +290,15 @@ async def check(page, origin, bundle, out):
 
     # Build both life stages using the active editor connection. Group membership
     # comes from the staged definition, so the attachment points follow that pet.
-    texture = await call('create_texture', name='Fin', colors={'a': 143}, rows=['.aa.', 'aaaa'], transparent='.')
-    assert texture['transparentIndex'] == 253
     palette = await call('create_palette', name='Ocean', ramps=[
         {'start': 120, 'end': 129, 'from': '#345988', 'to': '#0D2349'},
         {'start': 130, 'end': 139, 'from': '#F0FCFF', 'to': '#8DC5E5'},
         {'start': 140, 'end': 149, 'from': '#82edea', 'to': '#144768'}])
     table = await call('inspect_palette', paletteId=palette['assetId'])
     assert len(table['colors']) == 256 and table['colors'][140].lower() == '#82edea'
+    texture = await call('create_texture', name='Fin', paletteId=palette['assetId'],
+                         colors={'a': table['colors'][143]}, rows=['.aa.', 'aaaa'], transparent='.')
+    assert texture['transparentIndex'] == 253
     original_palette = (await call('inspect_palette'))['colors']
 
     def marine_color(index):
@@ -320,7 +324,12 @@ async def check(page, origin, bundle, out):
             spec['addBalls'].append({'parent': parent, 'x': x, 'y': y, 'size': 13, 'color': 143,
                                      'texture': len(info['textures'])})
             spec['lines'].append({'start': parent, 'end': tip, 'color': 143})
-        current = (await call('pet_edit', assetId=current, appearance=spec))['assetId']
+        irises = [{'stage': stage, 'ball': eye['iris'], 'field': 'texture', 'value': len(info['textures'])}
+                  for eye in info['eyes'].values()]
+        current = (await call('pet_edit', assetId=current, appearance=spec, changes=irises))['assetId']
+        for iris in irises:
+            eye = await call('pet_inspect', assetId=current, stage=stage, offset=iris['ball'], limit=1)
+            assert eye['balls'][0]['texture'] == iris['value']
         edited = await call('pet_inspect', assetId=current, stage=stage, section='colors')
         assert edited['total'] == info['total'] + 4
         assert edited['eyes']['right']['color'] == edited['eyes']['left']['color'] == 142
@@ -392,10 +401,12 @@ async def check(page, origin, bundle, out):
         {'start': 140, 'end': 149, 'from': '#ffe1a8', 'to': '#b71f56'}])
     toys = (await call('list_asset_templates', kind='toy'))['templates']
     tug = next(t['id'] for t in toys if t['name'] == 'Tug Toy.toy' and t['liveTrial'])
-    await call('pen_run', assetId=outfit['assetId'], toyTemplateId=tug, itemPalettes=[
+    trial = await call('pen_run', assetId=outfit['assetId'], toyTemplateId=tug,
+                       hexOptions={'texturedIrises': True}, itemPalettes=[
         {'templateId': sweater['id'], 'paletteId': palette['assetId']},
         {'templateId': hat, 'paletteId': 'original', 'addballzId': coral['assetId']},
         {'templateId': tug, 'paletteId': palette['assetId'], 'addballzId': 'original'}])
+    assert trial['hexOptions'] == {'texturedIrises': True, 'enablePaletteSwaps': True, 'enableTransparency': True}
     await call('pen_watch', picture=(640, 400), label='outfit')
     if out:
         await page.screenshot(path=out / 'outfit-live.png')
@@ -575,6 +586,7 @@ async def check(page, origin, bundle, out):
         await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
         await manager.locator('[data-local-files-folder=editor]').click()
         await manager.locator('[data-local-files-row][data-status=savedDraft]').wait_for()
+        assert not await page.locator('[data-recovered-error=true]').count()
 
     await editor_folder()
     saved = manager.locator('[data-local-files-row][data-status=savedDraft]')

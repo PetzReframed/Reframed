@@ -689,6 +689,7 @@ tests/shared/browser-local-files-store-core.test.mjs
 tests/oddballz/oddballz-local-files.test.mjs
 tests/oddballz/oddballz-local-files-migration.test.mjs
 tests/shared/browser-file-manager-folders.test.mjs
+tests/petz/browser-local-files-editor.test.mjs
 tests/petz/browser-local-files-hex.test.mjs
 tests/petz/browser-pet-sounds.test.mjs
 tests/shared/browser-local-files-window.test.mjs

@@ -1,7 +1,7 @@
 import {changedResources,reopenBreed} from './editor-assets.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
-import {checkKind,retailVoiceEntries,targetFile} from './editor-target.js';
+import {checkKind,hexSetup,retailVoiceEntries,targetFile} from './editor-target.js';
 import {inspectExtra} from './editor-extras.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
@@ -87,6 +87,7 @@ export function createTransfers(){
   if(offset>=file.bytes.length)throw Error('Offset is outside this file.');
   const end=Math.min(offset+length,file.bytes.length);
   return {target:context.target,name:file.name,size:file.bytes.length,sha256:await assetHash(file.bytes),lost:file.lost,
+   hexOptions:offset===0?(tool==='export_bundle'?file.hexOptions:hexSetup(context.target,[context.get(args.assetId)])):undefined,
    offset,nextOffset:end===file.bytes.length?null:end,data:encode(file.bytes.subarray(offset,end))};
  }
  return {call,upload,clear:()=>uploads.clear()};
@@ -142,5 +143,5 @@ export async function bundle(context,ids){
   const folder=context.target==='reframed'?(asset.kind==='texture'?'Resource/Textures/':''):retailFolders[asset.kind]+'/';
   add(folder+name,bytes);
  }
- return {name:context.target+'-assets.zip',lost,bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
+ return {name:context.target+'-assets.zip',lost,hexOptions:hexSetup(context.target,[...selected]),bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};
 }

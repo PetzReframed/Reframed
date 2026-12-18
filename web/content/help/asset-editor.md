@@ -22,6 +22,12 @@ Keep the token private. Your AI app can read files you open here.
 - Click **Rotate View** and drag the pet to turn or tilt it. Hold Shift to spin it.
 - Click **Run in Game** to play again. **End Trial** stops play and keeps the draft.
 
+## Try custom colors and textures
+
+Ask your AI app to “Make a sea-green palette, use it to make a scale texture with clear gaps, and apply both to my cat at both ages.”
+
+The Test Pen can try these effects without changing your settings. After installing, select the pet in **File Manager → Petz** to turn on **Enable Transparency** or **Textured Irises**. The original games may need a patch for these effects and custom palettes.
+
 ## Reopen a draft
 
 Click **Save Draft** to keep the selected version with its linked files. Later, go to **File → File Manager → Editor**. Double-click a saved draft or an installed item to open a copy. MCP stays off until you start it.

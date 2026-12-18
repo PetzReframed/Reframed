@@ -15,12 +15,51 @@ const formats={
  cat:'Catz (.cat)',dog:'Dogz (.dog)',pig:'Pigz (.pig)',bunny:'Bunnyz (.bunny)',toy:'Toyz (.toy)',clothes:'Clothes (.clo)'
 };
 
+// A format can carry a palette name or an indexed BMP even when the target
+// game needs additional rendering support. Never assume a patch is installed.
+function hexOptions(target){
+ const reframed=target==='reframed';
+ return {
+  compatibility:reframed
+   ?'Reframed supports palette swaps, textured irises and color 253 transparency. Only palette swaps start enabled.'
+   :target==='petz4'
+    ?'The reviewed PetzA fork for English Petz 4.2 supports palette swaps, textured irises and color 253 transparency. Confirm the player uses a compatible build and has enabled them.'
+    :'Petz 5 file compatibility does not guarantee custom palettes, textured irises or transparency. Confirm compatible rendering support with the player.',
+  ...(reframed?{
+   shared:'Options > Hex Options controls palette defaults. Unlock Palette uses petz.bmp. Alternate eyelid gene colors remap 91 to 45 and 30 to 115 globally without changing genes.',
+   perPet:'File > File Manager > Petz > select the pet. Enable Palette Swaps uses the named palette unless overridden. Turn on Enable Transparency or Textured Irises for pets that use them.',
+   items:'Test toy and clothing palettes with pen_run.itemPalettes. Choose permanent item and Addballz palettes in File Manager.'
+  }:{stock:'For an unpatched game use normal palette indices, opaque textures and iris colors. Offer a separate enhanced version if requested.'}),
+  modules:target==='petz4'
+   ?'Use edit_asset.bitmaps for supported embedded textures. Keep the original dimensions and palette.'
+   :'Use inspect_asset before edit_asset. Replace embedded textures with bitmaps or supply loose files through textures to replace existing rows. For breeds check appearances for appendable texture rows.',
+  palette:'Inspect the game colors with inspect_palette. Use create_palette to edit individual indices or ramps. Pass its assetId as paletteId to create_texture for RGB matching and to pet_set_traits to link the palette to the pet at both ages. Keep the palette filename and case.',
+  texture:'Make an indexed BMP with create_texture using PNG uploadId, raw pixels or rows and colors. Use edit_texture for patches. Inspect each age with pet_inspect. In pet_edit append appearance.textures with the texture assetId, then assign its zero-based index to a ball, marking or attachment. Use the returned pet ID for the next edit.',
+  transparency:'For cutouts use a transparent grid symbol or alpha below alphaThreshold. The result is fully clear (253) or opaque. Use mode 0 to preserve color bands or 10–149 to remap one band. Mode 1 is for opaque textures only.',
+  eyes:'For solid colors use appearance.irises. To texture an eye, use its pet_inspect eyes.left.iris or eyes.right.iris ball number in changes with field texture. Check each age and the blink separately.',
+  trial:'Use pen_run.hexOptions to test enableTransparency, texturedIrises and enablePaletteSwaps, then pen_watch. Check iris textures in live play. The Test Pen uses Reframed and never saves these switches.',
+  files:'Use validate_asset then export_bundle for linked assets. Install adds one file at a time. '+(reframed?'In File Manager use Textures for loose BMPs and Palettes for palettes.':'Use Art/Textures for loose textures and Resource/Palettes for palette files.')
+ };
+}
+
+export function hexSetup(target,assets){
+ const palettes=assets.filter(a=>a.kind==='palette').map(a=>a.name);
+ const textures=assets.filter(a=>a.kind==='texture');
+ if(!palettes.length&&!textures.length)return;
+ const keyed=textures.filter(a=>a.transparentIndex===253).map(a=>a.name);
+ const guide=hexOptions(target);
+ return {palettes,textures:textures.map(a=>a.name),transparentTextures:keyed,
+  ...(assets.some(a=>a.kind==='pet')?{trial:{...(palettes.length?{enablePaletteSwaps:true}:{}),...(keyed.length?{enableTransparency:true}:{})}}:{}),
+  setup:target==='reframed'?guide.perPet:guide.compatibility,
+  files:guide.files};
+}
+
 export function profile(target){
  if(!targets.includes(target))throw Error('Choose a game in the editor.');
  const files={...formats},notes=[
   'The Test Pen runs Reframed. Install always requires player confirmation in Reframed. Export uses the selected game.',
   'Templates preserve the original behavior. Use list_asset_templates to find available modules.',
-  'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is transparent. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
+  'Create transparent textures with create_texture. Send a PNG uploadId or supply a pixel grid. Index 253 is the transparency key when enabled. Set alphaThreshold for partial alpha and use mode 0 or 10 to 149.',
   'Use validate_asset to check linked files and export_bundle to include them. Only the player can approve installation.',
  ];
  if(target!=='reframed'){
@@ -37,7 +76,7 @@ export function profile(target){
   notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified appearance replacements are export only.');
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
- return {target,game:targetNames[target],files,notes,limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
+ return {target,game:targetNames[target],files,notes,hexOptions:hexOptions(target),limits:{drafts:32,draftBytes:32*1024*1024,chunkBytes:384*1024,uploadBytes:16*1024*1024,textureSide:256,transparentIndex:253}};
 }
 
 export function checkKind(target,kind){
@@ -50,7 +89,7 @@ export function forTarget(tools,target){
   ?!['import_appearance','pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
   :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
-  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for formats, limits and compatibility. The player selects the target before starting MCP.'};
+  if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for formats, limits and hexOptions. Learn how to create and apply palettes, transparent textures and iris textures for this game. The player selects the target before starting MCP.'};
   if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching file through upload_chunk and the listed import tool.'};
   if(target==='petz4'&&['inspect_filmstrip','edit_filmstrip'].includes(tool.name)){
    const copy=structuredClone(tool);
@@ -72,7 +111,7 @@ export function forTarget(tools,target){
    delete copy.inputSchema.properties.toyId;
    delete copy.inputSchema.properties.toyTemplateId;
    delete copy.inputSchema.properties.itemPalettes;
-   copy.description='Try a compatible pet in the Reframed Test Pen. Linked palettes, voices and textures follow it. Original Petz 4 breed and item programs cannot run here.';
+   copy.description='Try a compatible pet in the Reframed Test Pen. Linked palettes, voices and textures follow it. Use hexOptions for temporary display switches. Original Petz 4 breed and item programs cannot run here.';
    return copy;
   }
   if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Only pets have an embedded filename.',

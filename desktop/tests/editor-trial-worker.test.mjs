@@ -120,6 +120,41 @@ test('the live pet uses its trial palette, voice and keyed texture only until th
  assert.equal(world.nativePetSounds,sounds);
 });
 
+test('explicit trial flags override inferred transparency and palette swaps for the staged pet only',async()=>{
+ const settings=config(),context=await resources(),{world}=context;
+ const original=Object.freeze({enableTransparency:true,texturedIrises:false,enablePaletteSwaps:true,unlockPalette:true});
+ const normal=world.nativeHexForPet=()=>original;
+ const bytes=paletteBitmap(CHECK_PALETTE);
+ settings.assetTrial.files=[{folder:'palettes',name:'Coat.bmp',bytes},{folder:'textures',name:'Pattern.bmp',bytes,transparentIndex:253}];
+ const flags=settings.assetTrial.hexOptions={enableTransparency:false,texturedIrises:true,enablePaletteSwaps:false};
+ const preparing=prepareDesktopAssetTrial(settings);
+ flags.enableTransparency=true;
+ const trial=await preparing,release=await trial.mount(context);
+ const actor=guid=>({execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:guid}}}});
+ const guid=settings.assetTrial.pet.bytes.slice(0x320,0x330);
+ assert.deepEqual(world.nativeHexForPet(actor(guid)),{enableTransparency:false,texturedIrises:true,enablePaletteSwaps:false,unlockPalette:true});
+ const other=guid.slice();other[0]^=1;other[1]=1;
+ assert.equal(world.nativeHexForPet(actor(other)),original);
+ await release();
+ assert.equal(world.nativeHexForPet,normal);
+ assert.deepEqual(context.customBreeds.snapshot().palettes,[]);
+});
+
+test('iris and transparency overrides can be tried without support files and never persist',async()=>{
+ const settings=config(),context=await resources(),{world}=context;
+ world.nativeHexOptions={enablePaletteSwaps:true,texturedIrises:true};
+ const hexOptions=settings.assetTrial.hexOptions={enableTransparency:true,texturedIrises:false};
+ const trial=await prepareDesktopAssetTrial(settings),release=await trial.mount(context);
+ assert.deepEqual(world.nativeHexForPet({}),{...world.nativeHexOptions,...hexOptions});
+ await release();
+ assert.equal(world.nativeHexForPet,undefined);
+ assert.deepEqual(world.nativeHexOptions,{enablePaletteSwaps:true,texturedIrises:true});
+ for(const value of [false,null,[],{texturedIrises:'true'},{enableTransparency:0},{enablePaletteSwaps:1},{unlockPalette:true}]){
+  settings.assetTrial.hexOptions=value;
+  await assert.rejects(prepareDesktopAssetTrial(settings),/hexOptions/);
+ }
+});
+
 test('a failed palette binding also undoes the in-memory palette change',async()=>{
  const settings=config(),context=await resources();
  settings.assetTrial.files=[{folder:'palettes',name:'Coat.bmp',bytes:paletteBitmap(CHECK_PALETTE)}];

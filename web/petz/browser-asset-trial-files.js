@@ -1,5 +1,5 @@
 import {browserStorageName} from '../shared/browser-storage-filename.js';
-import {browserHexPetKey} from './browser-hex-pets.js';
+import {browserHexActorKey,browserHexPetKey} from './browser-hex-pets.js';
 import {createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {isolateTrialTextureCache} from './native-texture-sources.js';
 import {localFileDigest,localFileKey} from '../shared/browser-local-files-store-core.js';
@@ -9,6 +9,18 @@ import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
 import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
 import {readSavedPetSections} from './browser-export-target.js';
 import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inventory.js';
+
+// Only the trial may override these appearance switches. Derive defaults
+// from its own support files, never from the player's saved preferences.
+export function copyTrialHexOptions(value={},files=[]){
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+    Object.keys(value).some(key=>!['enableTransparency','texturedIrises','enablePaletteSwaps'].includes(key)||typeof value[key]!=='boolean'))
+  throw Error('Use only boolean enableTransparency, texturedIrises and enablePaletteSwaps in hexOptions.');
+ const result={...value};
+ if(files.some(file=>file.folder==='textures'&&file.transparentIndex===253))result.enableTransparency??=true;
+ if(files.some(file=>file.folder==='palettes'))result.enablePaletteSwaps??=true;
+ return result;
+}
 
 // Snapshot bytes before a template request waits for the game to become idle.
 function copyTrialFiles(files=[],petPalette){
@@ -71,7 +83,7 @@ async function prepareTrialFiles(files){
  if(files.length)await loadLocalBreedTools();
  return files.map(({folder,name,bytes,transparentIndex})=>{
   const entry=checkLocalFile(folder,name,bytes);
-  if(folder==='textures'&&transparentIndex===253)entry.transparent=true;
+  if(folder==='textures'&&transparentIndex===253)entry.transparentIndex=253;
   return entry;
  });
 }
@@ -93,7 +105,7 @@ export function prepareDraftBreed(draftFiles){
 
 // The worker holds its save boundary during installation and removal. Only the
 // in-memory loaders run here, without publishing changes to File Manager.
-async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,bindPalettes},items){
+async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,bindPalettes},items,hexOptions){
  const undo=[],textures=new Map();
  async function cleanup(){
   let failure;
@@ -149,19 +161,22 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
    undo.push(world.nativePetPalettes.trialItems(items));
   }
   const palette=files.find(file=>file.folder==='palettes')?.info.palette;
-  const transparent=files.some(file=>file.transparent);
-  if(palette||transparent){
+  const appearance=copyTrialHexOptions(hexOptions,files);
+  const key=pet&&browserHexPetKey(pet.subarray(0x320,0x330));
+  if(palette&&appearance.enablePaletteSwaps)appearance.petPalette=palette;
+  if(Object.keys(appearance).length){
    const previous=world.nativeHexForPet;
-   world.nativeHexForPet=actor=>({
-    ...(previous?.(actor)??world.nativeHexOptions),
-    ...(palette?{enablePaletteSwaps:true,petPalette:palette}:{}),
-    ...(transparent?{enableTransparency:true}:{})
-   });
+   world.nativeHexForPet=actor=>{
+    const normal=previous?.(actor)??world.nativeHexOptions;
+    const identity=pet&&browserHexActorKey(actor);
+    if(identity&&identity!==key)return normal;
+    return {...normal,...appearance};
+   };
    undo.push(()=>{if(previous===undefined)delete world.nativeHexForPet;else world.nativeHexForPet=previous;});
   }
   const voice=files.find(file=>file.folder==='sounds');
   if(voice){
-   const id=voice.name,key=browserHexPetKey(pet.subarray(0x320,0x330));
+   const id=voice.name;
    if(!key)throw Error('The staged pet needs a saved identity for its voice.');
    const clips=readBrowserPetSoundFolder(voice.bytes);
    for(const clip of clips)clip.sha256=await localFileDigest(clip.bytes);
@@ -186,6 +201,7 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  const background=caseTextRgb(assetTrial.background);
  if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
  const {toy,petPalette}=assetTrial,items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
+ const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);
  const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette));
  const palettes=files.filter(file=>file.folder==='palettes');
  if(petPalette!==undefined&&petPalette!==''&&!palettes.some(file=>file.info.palette===petPalette))
@@ -207,5 +223,5 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  // Only the pet palette needs a name in the breed registry. With no
  // explicit choice a lone palette keeps its original pet-wide meaning.
  const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
- return {pet:{name,bytes},toy,background,assetOverrides,mount:context=>mountFiles(mounted,bytes,context,items)};
+ return {pet:{name,bytes},toy,background,assetOverrides,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
 }

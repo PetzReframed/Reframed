@@ -9,11 +9,12 @@ import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
-import {breedsForTarget,checkKind,forTarget,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
+import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
 import {appearanceDraft,bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
+import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
@@ -31,8 +32,12 @@ const penTools=[
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live pet.',{
-  assetId,toyId:assetId,toyTemplateId:{type:'string',maxLength:128},itemPalettes:{type:'array',maxItems:18,items:{type:'object',additionalProperties:false,
+ tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+  assetId,hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
+   properties:{enableTransparency:{type:'boolean',description:'Leave palette index 253 transparent.'},
+    texturedIrises:{type:'boolean',description:'Apply the iris ball texture behind the eyelid.'},
+    enablePaletteSwaps:{type:'boolean',description:'Allow pet palette swaps. Item palettes are independent.'}}},
+  toyId:assetId,toyTemplateId:{type:'string',maxLength:128},itemPalettes:{type:'array',maxItems:18,items:{type:'object',additionalProperties:false,
    properties:{templateId:{type:'string',maxLength:128},paletteId:paletteChoice,addballzId:paletteChoice},
    required:['templateId'],anyOf:[{required:['paletteId']},{required:['addballzId']}]}
   },supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
@@ -42,10 +47,10 @@ const penTools=[
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
  tool('discard_draft','Discard an unlinked staged copy. Remove dependent drafts first. Files kept by the player are unaffected.',{assetId},['assetId']),
- tool('request_install','Select a verified draft for player review. Only the player can click Install. No files are written by this call.',{assetId},['assetId'])
+ tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
-const describe=({assetId,kind,name,bytes,templateId})=>({assetId,kind,name,size:bytes.length,templateId});
+const describe=({assetId,kind,name,bytes,templateId,transparentIndex})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex});
 const idle=new AbortController().signal;
 const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session ended.');};
 
@@ -257,7 +262,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
     else await targetFile(item,game);
    }catch(error){throw Error(item.name+': '+error.message+' Export the main file alone or change the target.');}
   }
-  return {...describe(asset),target:game,dependencies:linked.map(describe),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
+  return {...describe(asset),target:game,dependencies:linked.map(describe),hexOptions:hexSetup(game,[asset,...linked]),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
  async function place(args,signal=idle){
   const asset=get(args.assetId);
@@ -319,6 +324,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const {assetId:id}=args;
   if(name==='pen_run'){
    const {toyId,toyTemplateId,supportIds=[]}=args;
+   const hexOptions=copyTrialHexOptions(args.hexOptions);
    if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
     throw Error('Choose up to 16 distinct supporting drafts.');
    if(toyTemplateId!==undefined&&toyId!==undefined)throw Error('Use either toyId or toyTemplateId.');
@@ -335,7 +341,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
        Object.keys(row).some(key=>!['templateId','paletteId','addballzId'].includes(key)))throw Error('Choose an item template and palette.');
     return {templateId,palette:resolve(paletteId),addballz:resolve(addballzId)};
    });
-   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy),items))]};
+   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy),items,hexOptions))]};
   }
   if(name==='pen_watch'){
    const {tick,data}=trial.view();

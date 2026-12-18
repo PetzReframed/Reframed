@@ -1,10 +1,11 @@
 import {folders,overrideKind} from './editor-install.js';
 import {paletteFileName} from '../../web/shared/browser-palette-file.js';
+import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {changedResources} from './editor-assets.js';
 
 export const PEN_SIZE=Object.freeze({width:640,height:400});
 
-export async function trialConfiguration(pet,toy,templates,support=[],items=[]){
+export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
  const files=[],names=new Set(),assetOverrides=new Map();
  for(const asset of toy&&!toy.stock?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
@@ -22,6 +23,9 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[]){
   }
  }
  const assetTrial={files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId};
+ // A palette staged only for a garment or toy never enables pet swaps.
+ const overrides=copyTrialHexOptions(hexOptions,files);
+ if(Object.keys(overrides).length)assetTrial.hexOptions=overrides;
  if(items.length){
   const petColors=support.find(file=>file.kind==='palette');
   assetTrial.petPalette=petColors?paletteFileName(petColors.name):'';
@@ -75,7 +79,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   if(!source?.width||!source.height)throw Error('The Playpen frame is not ready.');
   return source;
  }
- async function run(pet,toy,signal,support,items){
+ async function run(pet,toy,signal,support,items,hexOptions){
   if(current)await stop();
   signal.throwIfAborted();
   if(current)throw Error('Another trial is already starting.');
@@ -99,7 +103,7 @@ export function createTrial({container:canvas,application,templates,report,activ
    active(true);
    report('Opening the Test Pen…');
    trial.timeout=setTimeout(()=>ended('Trial startup timed out.'),60000);
-   const configuration=await trialConfiguration(pet,toy,templates,support,items);
+   const configuration=await trialConfiguration(pet,toy,templates,support,items,hexOptions);
    trial.background=configuration.assetTrial.background=getBackground();
    session.throwIfAborted();
    trial.started=true;
@@ -111,7 +115,8 @@ export function createTrial({container:canvas,application,templates,report,activ
    clearTimeout(trial.timeout);
    trial.timeout=setTimeout(()=>ended('Five-minute trial finished.'),300000);
    report('Watching '+pet.name+' in the Test Pen. Changes here are discarded.');
-   return {ready:true,pet:pet.assetId,toy:toy?.assetId??toy?.templateId};
+   const {hexOptions:overrides}=configuration.assetTrial;
+   return {ready:true,pet:pet.assetId,toy:toy?.assetId??toy?.templateId,...(overrides?{hexOptions:overrides}:{})};
   }catch(error){
    if(current===trial)await stop();
    throw error;

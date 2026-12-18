@@ -59,11 +59,13 @@ test('a trial can share one palette across garments and choose separate Addballz
   {templateId:'Clothes/Black Sweater.clo',paletteId:body.assetId,addballzId:'original'}];
  await call('pen_run',{assetId,itemPalettes});
  assert.equal(trial.petPalette,'');
+ assert.equal(trial.hexOptions,undefined);
  assert.deepEqual(trial.itemPalettes,[{templateId,palette:'Sea',addballz:'Sand'},
   {templateId:'Clothes/Black Sweater.clo',palette:'Sea',addballz:''}]);
  assert.deepEqual(trial.files.map(file=>file.name),['Sea.bmp','Sand.bmp']);
  await call('pen_run',{assetId,itemPalettes,supportIds:[body.assetId]});
  assert.equal(trial.petPalette,'Sea');
+ assert.deepEqual(trial.hexOptions,{enablePaletteSwaps:true});
  assert.equal(trial.files.length,2);
  const clash=await call('create_palette',{name:'Sea',colors});
  await assert.rejects(call('pen_run',{assetId,itemPalettes,supportIds:[clash.assetId]}),/distinct filenames/);
@@ -72,6 +74,28 @@ test('a trial can share one palette across garments and choose separate Addballz
  }
  workspace.setTarget('petz4');
  await assert.rejects(call('pen_run',{assetId,itemPalettes}),/Unexpected/);
+});
+
+test('every target exposes strict trial appearance flags without changing the staged pet',async()=>{
+ const seen=[];
+ const {workspace,call}=fixture({async run(pet,toy,signal,support,items,hexOptions){
+  seen.push((await trialConfiguration(pet,toy,{},support,items,hexOptions)).assetTrial.hexOptions);
+  return {ready:true};
+ }});
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const hexOptions={texturedIrises:true,enableTransparency:false,enablePaletteSwaps:false};
+ for(const game of ['reframed','petz5','petz4']){
+  workspace.setTarget(game);
+  const schema=workspace.tools.find(tool=>tool.name==='pen_run').inputSchema.properties.hexOptions;
+  assert.equal(schema.additionalProperties,false);
+  for(const key of Object.keys(hexOptions))assert.equal(schema.properties[key].type,'boolean');
+  await call('pen_run',{assetId,hexOptions});
+  assert.deepEqual(seen.at(-1),hexOptions);
+ }
+ for(const value of [null,[],false,'true',{texturedIrises:1},{enableTransparency:'false'},{enablePaletteSwaps:null},{petPalette:'Other'}])
+  await assert.rejects(call('pen_run',{assetId,hexOptions:value}),/hexOptions/);
+ assert.equal(seen.length,3);
+ assert.deepEqual(workspace.get(assetId).bytes,bytes);
 });
 
 test('a stock trial toy takes an optional palette without requiring a dummy appearance edit',async()=>{
@@ -133,6 +157,10 @@ test('the live pen fits the game client only on request and waits for the room t
  restored.resolve();
  await end;
  assert.deepEqual(activity,[true,false]);
+ const hexOptions={texturedIrises:true,enableTransparency:false};
+ assert.deepEqual(await call('pen_run',{assetId,hexOptions}),{ready:true,pet:assetId,hexOptions});
+ assert.deepEqual(configuration.assetTrial.hexOptions,hexOptions);
+ await call('pen_end');
 });
 
 test('only the player installer submits checked copies to the running game',async()=>{

@@ -258,6 +258,7 @@ async fn mcp(State(endpoint): State<Endpoint>, request: Request) -> Response {
             let requested = message["params"]["protocolVersion"].as_str().unwrap_or("");
             let version = if VERSIONS.contains(&requested) { requested } else { VERSIONS[0] };
             json!({"protocolVersion":version,"capabilities":{"tools":{}},
+                "instructions":"Call editor_target first. Check hexOptions for this game before editing. Create palettes and transparent textures with create_palette and create_texture, link them to the draft, then use validate_asset and the live Test Pen. Only the player can install files.",
                 "serverInfo":{"name":"petz-reframed-editor","version":env!("CARGO_PKG_VERSION")}})
         }
         "ping" => json!({}),
@@ -389,6 +390,7 @@ mod tests {
         let result: Value = rpc(&client, &start, init).send().await.unwrap().json().await.unwrap();
         assert_eq!(result["result"]["protocolVersion"], "2025-06-18");
         assert_eq!(result["result"]["capabilities"], json!({"tools":{}}));
+        assert!(result["result"]["instructions"].as_str().unwrap().contains("editor_target"));
         let notice = json!({"jsonrpc":"2.0","method":"notifications/initialized"});
         assert_eq!(rpc(&client, &start, notice).send().await.unwrap().status(), StatusCode::ACCEPTED);
         let result: Value = rpc(&client, &start, list.clone()).send().await.unwrap().json().await.unwrap();

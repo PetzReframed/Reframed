@@ -27,6 +27,14 @@
     {
       "type": "add",
       "message": "Save a draft with its linked files in the desktop AI Asset Editor. Reopen it or an installed item from File Manager > Editor. Deleting a draft leaves your installed copy alone."
+    },
+    {
+      "type": "add",
+      "message": "Your AI app can try transparent textures, textured eyes and custom palettes together in the desktop Test Pen without changing your saved settings. The editor lists the files and settings your pet needs for the game you choose."
+    },
+    {
+      "type": "fix",
+      "message": "Clothes and their extra balls now keep transparent areas when they use a different palette from the pet. Toys the pet holds keep their own colors."
     }
   ]
 }

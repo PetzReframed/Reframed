@@ -91,7 +91,7 @@ export function createNativePetPalettes({world,heap,palette=()=>null,items=()=>n
    if(color<0||ballz.field78e9?.[a]||ballz.field78e9?.[b])lines[id]=balls[color===-1?a:b];
    else if(balls[a]===balls[b])lines[id]=balls[a];
   }
-  return {balls,lines,base};
+  return {balls,lines,base,worn:!!actor};
  }
  function worn(c,firstAdded,balls,lines){
   for(const [kind,offset,count] of [['flat',0,c.field4],['added',12,c.field10]]){

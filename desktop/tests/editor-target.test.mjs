@@ -5,6 +5,7 @@ import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readSavedPetSections} from '../../web/petz/browser-export-target.js';
 import {portraitDraft,portraitPixels} from '../src/editor-portrait.js';
+import {inspectPetAppearance,replacePetLnz} from '../../web/petz/pet-save.js';
 import {assetHash} from '../src/editor-install.js';
 
 function fixture(){
@@ -51,6 +52,49 @@ test('a selected game changes the MCP contract and the exported bytes without re
   assert.deepEqual(workspace.get(assetId).bytes,bytes);
  }
  assert.throws(()=>workspace.setTarget('other'),/Choose a game/);
+});
+
+test('every target can create a palette and a transparent texture, link both ages and export both files',async()=>{
+ for(const target of ['reframed','petz4','petz5']){
+  const {workspace,call}=fixture();
+  workspace.setTarget(target);
+  const guide=(await call('editor_target')).hexOptions;
+  assert.match(guide.palette,/create_palette/);
+  assert.match(guide.texture,/create_texture/);
+  assert.match(guide.compatibility,target==='reframed'?/Reframed/:target==='petz4'?/PetzA/:/Petz 5/);
+  assert.equal(!!guide.stock,target!=='reframed');
+  const pen=workspace.tools.find(tool=>tool.name==='pen_run');
+  assert.equal(pen.inputSchema.properties.hexOptions.properties.texturedIrises.type,'boolean');
+  const palette=await call('create_palette',{name:'Ocean',changes:[{index:143,color:'#00aabb'}]});
+  const texture=await call('create_texture',{name:'Fin',paletteId:palette.assetId,colors:{a:'#00aabb'},rows:['a.','.a'],transparent:'.'});
+  const bitmap=await call('inspect_texture',{assetId:texture.assetId});
+  assert.deepEqual([...Buffer.from(bitmap.pixels,'base64')],[143,253,253,143]);
+  const original=visitor(),{appearance}=inspectPetAppearance(original);
+  const bytes=replacePetLnz(original,['adult','juvenile'].map(stage=>{
+   const {offset,byteLength}=appearance[stage];
+   const after=new TextEncoder().encode('[Species]\r\n1\r\n[Ballz Info]\r\n52 15 0 0 0 10 0 -1\r\n');
+   return {stage,before:original.subarray(offset,offset+byteLength),after};
+  }));
+  let {assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+  for(const stage of ['adult','juvenile']){
+   const {textures}=await call('pet_inspect',{assetId,stage});
+   const appearance={stage,textures:[{assetId:texture.assetId,mode:0}]};
+   const changes=[{stage,ball:0,field:'texture',value:textures.length}];
+   ({assetId}=await call('pet_edit',{assetId,appearance,changes}));
+   const linked=await call('pet_inspect',{assetId,stage});
+   assert.equal(linked.textures.at(-1).assetId,texture.assetId);
+   assert.equal(linked.balls[0].texture,textures.length);
+  }
+  const pet=await call('pet_set_traits',{assetId,paletteId:palette.assetId});
+  const check=await call('validate_asset',{assetId:pet.assetId});
+  assert.deepEqual(check.hexOptions.trial,{enableTransparency:true,enablePaletteSwaps:true});
+  assert.deepEqual(check.hexOptions.transparentTextures,[texture.name]);
+  assert.equal(check.dependencies.find(file=>file.kind==='texture').transparentIndex,253);
+  const zip=await call('export_bundle',{assetIds:[pet.assetId]});
+  assert.deepEqual(zip.hexOptions,check.hexOptions);
+  const result=Buffer.from(zip.data,'base64');
+  for(const name of [pet.name,texture.name,palette.name])assert.ok(result.includes(Buffer.from(name)));
+ }
 });
 
 test('linked files survive discard attempts and export together until the dependent pet is removed',async()=>{
