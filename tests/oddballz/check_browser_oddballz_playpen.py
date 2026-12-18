@@ -2522,6 +2522,14 @@ def verify_walret_grub_reward(before, after, again=False):
     return dict(event=event, response=response, before=weight, after=new[2])
 
 
+def walret_ready_for_grub(data):
+    # After chasing a favorite (14), Walret can keep targeting it during
+    # navigation (7). The food poll ignores another Grub until that clears.
+    # A loose eye (27) or an existing trick (41) also owns the response.
+    state, local = data['states'].split(',')
+    return bool(data['creature']) and state not in ('7', '14', '27', '28', '41') and local != '92'
+
+
 def walret_offer_point(data, after_update, width, height):
     """Find a point near the visible Cat while the hand holds an object."""
     if int(data['updates']) <= after_update or data['cursor'] != '1004' or not data.get('frame'):
@@ -2690,12 +2698,8 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 seen_from, pickup_states = len(history), []
                 if day == 19:
                     move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    # A returning creature can still be finishing an earlier food response.
-                    # Observe it settle before attributing a new response to the Jar.
-                    before_jar = until(lambda d: d['states'].split(',')[0] not in ('14', '41'),
-                                       'Walret ready for a new Grub offer')
-                    assert before_jar['cursor'] != '1004' and before_jar['states'].split(',')[0] not in ('14', '41'), (
-                        'a Grub response or holding hand was already active before pressing the Jar', before_jar)
+                    before_jar = until(walret_ready_for_grub, 'Walret ready for a new Grub offer')
+                    assert before_jar['cursor'] != '1004', ('already holding something before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])
                     page.mouse.down()
                     held = until(lambda d: walret_offer_point(d, pressed_at, width, height),
