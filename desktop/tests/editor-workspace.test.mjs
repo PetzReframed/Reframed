@@ -134,7 +134,7 @@ test('the live pen fits the game client only on request and waits for the room t
   }
  };
  const trial=createTrial({container:canvas,application:()=>game,templates:{},report(){},
-  active:on=>activity.push(on),ready:on=>readiness.push(on),getBackground:()=>'#314b63'});
+  active:(on,lock)=>activity.push(on&&lock?'locked':on),ready:on=>readiness.push(on),getBackground:()=>'#314b63'});
  const {workspace,call}=fixture(trial);
  const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
  assert.deepEqual(await call('pen_run',{assetId}),{ready:true,pet:assetId});
@@ -147,7 +147,22 @@ test('the live pen fits the game client only on request and waits for the room t
  await call('pen_watch',{zoom:4,x:240,y:160});
  assert.deepEqual(frames.pop(),[source,-640,-280,2560,1280]);
  assert.equal(ctx.imageSmoothingEnabled,false);
- await assert.rejects(call('pen_watch',{zoom:17}),/range/);
+ await assert.rejects(call('pen_watch',{zoom:33}),/range/);
+ await assert.rejects(call('pen_watch',{zoom:0,x:10}),/center/);
+ await assert.rejects(call('pen_run',{assetId,lockInput:'false'}),/boolean/);
+ // A moving target, with the room letterboxed 40 pixels above and below it.
+ let x=80;
+ ctx.getImageData=(left,top,w,h)=>{
+  assert.deepEqual([left,top,w,h],[0,40,640,320]);
+  const pixels=new Uint32Array(w*h).fill(0xff634b31);
+  for(let y=60;y<80;y++)pixels.fill(0xff1414ed,y*w+x,y*w+x+20);
+  return {data:new Uint8ClampedArray(pixels.buffer)};
+ };
+ await call('pen_watch',{zoom:0});
+ assert.deepEqual(frames.splice(1),[[source,0,40,640,320],[source,320-90*15,200-70*15,640*15,320*15]]);
+ x=510;
+ await call('pen_watch',{zoom:8});
+ assert.deepEqual(frames.splice(1),[[source,0,40,640,320],[source,320-520*8,200-70*8,5120,2560]]);
  source.width=600;source.height=800;
  await call('pen_watch');
  assert.deepEqual(frames[1],[source,170,0,300,400]);
@@ -168,6 +183,14 @@ test('the live pen fits the game client only on request and waits for the room t
  const hexOptions={texturedIrises:true,enableTransparency:false};
  assert.deepEqual(await call('pen_run',{assetId,hexOptions}),{ready:true,pet:assetId,hexOptions});
  assert.deepEqual(configuration.assetTrial.hexOptions,hexOptions);
+ await call('pen_end');
+ await call('pen_run',{assetId,lockInput:true});
+ assert.equal(activity.at(-1),'locked');
+ t.mock.timers.tick(300000);
+ await trial.stop();
+ assert.equal(activity.at(-1),false);
+ await call('pen_run',{assetId});
+ assert.equal(activity.at(-1),true);
  await call('pen_end');
 });
 

@@ -53,8 +53,22 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
  return {desktopBuild:true,desktopAssetEditor:true,assetOverrides,assetTrial};
 }
 
-// Live play uses the main game window. Only pen_watch needs a fixed-size
-// image. Fit the whole client in its frame without stretching the pet.
+// Locate the subjects in the same frame we will crop. A moving toy may have
+// already left the position from the last game tick. The pen has a solid
+// background, and only the small overview needs a readback.
+function subjects(ctx,left,top,width,height,background){
+ const {data}=ctx.getImageData(left,top,width,height),color=parseInt(background.slice(1),16);
+ const red=color>>16,green=color>>8&255,blue=color&255;
+ let x0=width,y0=height,x1=-1,y1=-1;
+ for(let i=0;i<data.length;i+=4){
+  if(Math.abs(data[i]-red)<=3&&Math.abs(data[i+1]-green)<=3&&Math.abs(data[i+2]-blue)<=3)continue;
+  const pixel=i/4,x=pixel%width,y=Math.floor(pixel/width);
+  x0=Math.min(x,x0);x1=Math.max(x,x1);y0=Math.min(y,y0);y1=Math.max(y,y1);
+ }
+ if(x1<0)return null;
+ return {x:left+(x0+x1+1)/2,y:top+(y0+y1+1)/2,width:x1-x0+1,height:y1-y0+1};
+}
+
 export function createTrial({container:canvas,application,templates,report,active,ready,getBackground}){
  const page=canvas.ownerDocument.defaultView,ctx=canvas.getContext('2d');
  canvas.width=PEN_SIZE.width;
@@ -85,7 +99,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   if(!source?.width||!source.height)throw Error('The Playpen frame is not ready.');
   return source;
  }
- async function run(pet,toy,signal,support,items,hexOptions){
+ async function run(pet,toy,signal,support,items,hexOptions,lockInput=false){
   if(current)await stop();
   signal.throwIfAborted();
   if(current)throw Error('Another trial is already starting.');
@@ -106,7 +120,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   }
   signal.addEventListener('abort',()=>ended('Trial cancelled.'),{once:true,signal:session});
   try{
-   active(true);
+   active(true,lockInput);
    report('Opening the Test Pen…');
    trial.timeout=setTimeout(()=>ended('Trial startup timed out.'),60000);
    const configuration=await trialConfiguration(pet,toy,templates,support,items,hexOptions);
@@ -129,17 +143,31 @@ export function createTrial({container:canvas,application,templates,report,activ
    throw error;
   }
  }
- function view({zoom=1,x=canvas.width/2,y=canvas.height/2}={}){
+ function view({zoom=1,x,y}={}){
   if(!current||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
   const source=client(current),scale=Math.min(canvas.width/source.width,canvas.height/source.height);
   const width=Math.round(source.width*scale),height=Math.round(source.height*scale);
-  ctx.fillStyle=current.background;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
   const left=Math.floor((canvas.width-width)/2),top=Math.floor((canvas.height-height)/2);
-  ctx.imageSmoothingEnabled=zoom===1;
-  const dx=zoom===1?left:canvas.width/2+(left-x)*zoom;
-  const dy=zoom===1?top:canvas.height/2+(top-y)*zoom;
-  ctx.drawImage(source,dx,dy,width*zoom,height*zoom);
+  function draw(factor,cx,cy){
+   ctx.fillStyle=current.background;
+   ctx.fillRect(0,0,canvas.width,canvas.height);
+   ctx.imageSmoothingEnabled=factor===1;
+   const dx=canvas.width/2+(left-cx)*factor,dy=canvas.height/2+(top-cy)*factor;
+   ctx.drawImage(source,Math.round(dx),Math.round(dy),width*factor,height*factor);
+  }
+  const midX=canvas.width/2,midY=canvas.height/2;
+  if(zoom===0&&(x!==undefined||y!==undefined))throw Error('Automatic zoom chooses its own center.');
+  if(zoom===1)draw(1,midX,midY);
+  else if(x!==undefined||y!==undefined)draw(zoom,x??midX,y??midY);
+  else{
+   draw(1,midX,midY);
+   const box=subjects(ctx,left,top,width,height,current.background);
+   if(box){
+    const fit=Math.floor(.75*Math.min(canvas.width/box.width,canvas.height/box.height));
+    const factor=zoom||Math.min(32,Math.max(1,fit));
+    if(factor>1)draw(factor,box.x,box.y);
+   }
+  }
   return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view,get running(){return !!canvas.dataset.trialReady;}};

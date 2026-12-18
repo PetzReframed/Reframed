@@ -75,6 +75,10 @@
     {
       "type": "fix",
       "message": "The AI Asset Editor can share fresh Test Pen pictures while the tab is in the background. Connected clients can zoom in on a toy or pet without changing its size in the game."
+    },
+    {
+      "type": "add",
+      "message": "Test Pen close-ups can follow moving toys and pets. A connected client can lock the pen during a trial. Click Unlock Pen to take control at any time."
     }
   ]
 }

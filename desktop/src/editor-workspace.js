@@ -34,7 +34,8 @@ const penTools=[
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
  tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
-  assetId,hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
+  assetId,lockInput:{type:'boolean',description:'Block player pointer input in the live Test Pen until Unlock Pen or the trial ends. Off by default.'},
+  hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
    properties:{enableTransparency:{type:'boolean',description:'Leave palette index 253 transparent.'},
     texturedIrises:{type:'boolean',description:'Apply the iris ball texture behind the eyelid.'},
     enablePaletteSwaps:{type:'boolean',description:'Allow pet palette swaps. Item palettes are independent.'}}},
@@ -43,8 +44,8 @@ const penTools=[
    required:['templateId'],anyOf:[{required:['paletteId']},{required:['addballzId']}]}
   },supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
- tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. For a close-up use zoom (2 to 16) around x,y in the unzoomed image. Defaults to the center.',{
-  zoom:integer(1,16),x:integer(0,639),y:integer(0,399)
+ tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. Use zoom 0 to fit the visible subjects, 1 for the full room (default), or 2 to 32 to follow them at fixed magnification. For a fixed center with zoom 2 to 32 supply x,y from the full image.',{
+  zoom:integer(0,32),x:integer(0,639),y:integer(0,399)
  }),
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
@@ -353,7 +354,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
   }
   const {assetId:id}=args;
   if(name==='pen_run'){
-   const {toyId,toyTemplateId,supportIds=[]}=args;
+   const {toyId,toyTemplateId,supportIds=[],lockInput=false}=args;
+   if(typeof lockInput!=='boolean')throw Error('Expected a boolean for lockInput.');
    const hexOptions=copyTrialHexOptions(args.hexOptions);
    if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
     throw Error('Choose up to 16 distinct supporting drafts.');
@@ -376,7 +378,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    });
    const support=supportFor(asset,supportIds,toy);
    if(alone&&support.some(file=>file.kind!=='texture'))throw Error('Only textures can support a toy on its own. Use itemPalettes for colors.');
-   const result=await trial.run(alone?null:asset,toy,signal,support,items,hexOptions);
+   const result=await trial.run(alone?null:asset,toy,signal,support,items,hexOptions,lockInput);
    const content=[text(result)];
    if(alone)content.push({type:'image',mimeType:'image/png',data:trial.view().data});
    return {content};

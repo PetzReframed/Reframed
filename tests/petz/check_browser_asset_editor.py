@@ -639,12 +639,17 @@ async def check(page, origin, bundle_path, out):
         {'start': 140, 'end': 149, 'from': '#ffe1a8', 'to': '#b71f56'}])
     toys = (await call('list_asset_templates', kind='toy'))['templates']
     tug = next(t['id'] for t in toys if t['name'] == 'Tug Toy.toy' and t['liveTrial'])
-    trial = await call('pen_run', assetId=outfit['assetId'], toyTemplateId=tug,
+    trial = await call('pen_run', assetId=outfit['assetId'], toyTemplateId=tug, lockInput=True,
                        hexOptions={'texturedIrises': True}, itemPalettes=[
         {'templateId': sweater['id'], 'paletteId': palette['assetId']},
         {'templateId': hat, 'paletteId': 'original', 'addballzId': coral['assetId']},
         {'templateId': tug, 'paletteId': palette['assetId'], 'addballzId': 'original'}])
     assert trial['hexOptions'] == {'texturedIrises': True, 'enablePaletteSwaps': True, 'enableTransparency': True}
+    unlock = dialog.get_by_role('button', name='Unlock Pen')
+    await unlock.wait_for()
+    await call('pen_watch', picture=(640, 400), label='outfit-close', zoom=0)
+    await unlock.click()
+    await unlock.wait_for(state='hidden')
     await call('pen_watch', picture=(640, 400), label='outfit')
     if out:
         await page.screenshot(path=out / 'outfit-live.png')

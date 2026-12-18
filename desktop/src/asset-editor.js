@@ -286,7 +286,7 @@ function openEditor(env,templates,installer,library,snapshot){
   update(false);
   return {control,update};
  }
- // Shield the stopped game from clicks that would otherwise replay on resume.
+ // Pausing and MCP input locking share a shield over the room only.
  const shield=element(root,'div',undefined,'view');
  shield.hidden=true;
  let paused=false,muted=false;
@@ -297,7 +297,7 @@ function openEditor(env,templates,installer,library,snapshot){
     await game.assetTrial.setPaused(!paused);
     if(!live.dataset.trialReady)return;
     paused=!paused;
-    shield.hidden=!paused;
+    shield.hidden=!paused&&unlock.hidden;
     pause.update(paused);
    }finally{pause.control.disabled=!live.dataset.trialReady;}
   });
@@ -324,6 +324,16 @@ function openEditor(env,templates,installer,library,snapshot){
  actions.classList.add('actions');
  const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
  background.classList.add('nd-push');
+ const unlock=button(actions,'Unlock Pen',()=>{
+  setLocked(false);
+  report('Player input restored. The trial is still running.');
+ });
+ function setLocked(locked){
+  unlock.hidden=!locked;
+  background.hidden=locked;
+  shield.hidden=!paused&&!locked;
+ }
+ unlock.hidden=true;
  const reset=button(actions,'Reset View',()=>{setZoom(1);input.reset();});
  const zoomBar=bar(scene);
  zoomBar.classList.add('zoom');
@@ -394,13 +404,14 @@ function openEditor(env,templates,installer,library,snapshot){
   save.disabled=live||saveDraft.disabled;
   keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
- const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
+ const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on,lockInput=false){
   if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
   controls(on);
+  setLocked(on&&lockInput);
  },ready(on){
   pause.control.disabled=!on;
   paused=false;
-  shield.hidden=true;
+  if(!on)setLocked(false);
   pause.update(false);
  }});
  const play=button(actions,'Play Sound',playSound);

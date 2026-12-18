@@ -36,6 +36,7 @@ Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows e
 - Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
 - Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.
 - Click the pause icon beside **Test Pen** to freeze the action. Click the play icon to resume. The five-minute limit still applies.
+- If a connected client locks the Test Pen for a trial, click **Unlock Pen** to play with the pet or toy again. You can also end the trial.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
