@@ -278,10 +278,14 @@ async def check(page, origin, bundle, out):
     if out:
         await page.screenshot(path=out / 'selected.png')
     await page.keyboard.press('Escape')
+    # Capture stops immediately. The preview and the worker snapshot follow
+    # once the draft is unloaded and the next update reaches the page.
     await frame.wait_for(state='detached')
+    await pen.wait_for(state='visible', timeout=5000)
+    await page.wait_for_function(
+        "() => entryModule.applicationSession.snapshot().application.assetTrial === false", timeout=5000)
     assert await primary.evaluate(ROOM) == empty
     assert workers() == [primary]
-    assert not await page.evaluate("entryModule.applicationSession.snapshot().application.assetTrial === true")
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
     await dialog.get_by_role('button', name='Close', exact=True).last.click()
