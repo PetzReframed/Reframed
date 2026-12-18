@@ -242,7 +242,7 @@ async def check_imported_items(page, manager, workers, errors, out):
             await page.screenshot(path=out / ('imported-' + Path(name).suffix[1:] + '.png'))
 
 
-async def check(page, origin, bundle, out):
+async def check(page, origin, bundle_path, out):
     calls, replies = asyncio.Queue(), asyncio.Queue()
     tools, errors = set(), []
     stopped = asyncio.Event()
@@ -253,7 +253,7 @@ async def check(page, origin, bundle, out):
         request = route.request
         endpoint = request.url.rsplit('/', 1)[-1]
         if endpoint == 'editor.js' and request.method == 'GET':
-            await route.fulfill(path=bundle, content_type='text/javascript')
+            await route.fulfill(path=bundle_path, content_type='text/javascript')
             return
         if request.method != 'POST' or request.headers.get('x-reframed-editor') != '1':
             await route.fulfill(status=403)
