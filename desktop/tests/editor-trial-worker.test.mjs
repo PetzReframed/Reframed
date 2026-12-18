@@ -135,6 +135,8 @@ test('explicit trial flags override inferred transparency and palette swaps for 
  assert.deepEqual(world.nativeHexForPet(actor(guid)),{enableTransparency:false,texturedIrises:true,enablePaletteSwaps:false,unlockPalette:true});
  const other=guid.slice();other[0]^=1;other[1]=1;
  assert.equal(world.nativeHexForPet(actor(other)),original);
+ const toy={execution:{field0:{module:{container:settings.assetTrial.toy}}}};
+ assert.equal(world.nativeHexForPet(toy),original);
  await release();
  assert.equal(world.nativeHexForPet,normal);
  assert.deepEqual(context.customBreeds.snapshot().palettes,[]);
@@ -145,7 +147,9 @@ test('iris and transparency overrides can be tried without support files and nev
  world.nativeHexOptions={enablePaletteSwaps:true,texturedIrises:true};
  const hexOptions=settings.assetTrial.hexOptions={enableTransparency:true,texturedIrises:false};
  const trial=await prepareDesktopAssetTrial(settings),release=await trial.mount(context);
- assert.deepEqual(world.nativeHexForPet({}),{...world.nativeHexOptions,...hexOptions});
+ const guid=settings.assetTrial.pet.bytes.slice(0x320,0x330);
+ const actor={execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:guid}}}};
+ assert.deepEqual(world.nativeHexForPet(actor),{...world.nativeHexOptions,...hexOptions});
  await release();
  assert.equal(world.nativeHexForPet,undefined);
  assert.deepEqual(world.nativeHexOptions,{enablePaletteSwaps:true,texturedIrises:true});

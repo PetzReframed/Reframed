@@ -1,5 +1,5 @@
 import {browserStorageName} from '../shared/browser-storage-filename.js';
-import {browserHexActorKey,browserHexPetKey} from './browser-hex-pets.js';
+import {browserHexActorKey,browserHexPetKey,browserHexPetState} from './browser-hex-pets.js';
 import {createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
 import {isolateTrialTextureCache} from './native-texture-sources.js';
 import {localFileDigest,localFileKey} from '../shared/browser-local-files-store-core.js';
@@ -169,7 +169,9 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
    world.nativeHexForPet=actor=>{
     const normal=previous?.(actor)??world.nativeHexOptions;
     const identity=pet&&browserHexActorKey(actor);
-    if(identity&&identity!==key)return normal;
+    // A breed preview can draw its pet before it has a saved identity.
+    // Toys also lack an identity and must retain their own rendering.
+    if(identity?identity!==key:!browserHexPetState(actor))return normal;
     return {...normal,...appearance};
    };
    undo.push(()=>{if(previous===undefined)delete world.nativeHexForPet;else world.nativeHexForPet=previous;});

@@ -114,7 +114,8 @@ test('the trial rolls back the pet palette and item colors on a failed pet load'
  const color=()=>tables.aroundFile(assetTrial.toy,()=>world.global662cd8[0]);
  context.mount=trial=>trial.mount({world,prepareLocalResource(folder,name,file){events.push([folder,name,!!file]);}});
  context.openPet=async()=>{
-  assert.equal(world.nativeHexForPet({}).petPalette,'Coat');
+  const pet={execution:{field0:NATIVE_PET_CONSTRUCTION_VTABLES.root}};
+  assert.equal(world.nativeHexForPet(pet).petPalette,'Coat');
   assert.equal(color(),4);
   throw Error('Draft load failed');
  };
@@ -195,7 +196,8 @@ test('a temporary breed and its textures leave the catalog before the original r
   assert.equal(busy,true);
   assert.deepEqual(command,{age:20,sex:'male',breedPath:'\\Resource\\Catz\\'+mounted});
   assert.equal(texture,true);
-  assert.equal(world.nativeHexForPet({}).enableTransparency,true);
+  const preview={execution:{field0:NATIVE_PET_CONSTRUCTION_VTABLES.root}};
+  assert.equal(world.nativeHexForPet(preview).enableTransparency,true);
   if(mounted===replacement.name)throw Error('Template load failed');
   started.resolve();
   await finish.promise;
