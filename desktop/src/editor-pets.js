@@ -279,7 +279,7 @@ function penRotation(yaw, pitch, roll) {
   return rotation.yaw || rotation.pitch || rotation.roll ? rotation : null;
 }
 
-function renderFrame(renderer, width, height, frame) {
+function renderFrame(renderer, width, height, frame, nativeView) {
   const model = renderer.model;
   bounded(frame, 0, model.frames.length - 1, "Frame");
   let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
@@ -296,7 +296,21 @@ function renderFrame(renderer, width, height, frame) {
   const viewScale = Math.min(4, (width - 16) / Math.max(1, right - left), (height - 16) / Math.max(1, bottom - top));
   // drawModel anchors its visible bounds at bottom center.
   renderer.draw(ctx, frame, true, { x: width / 2, y: (height + (bottom - top) * viewScale) / 2, viewScale });
-  return ctx.getImageData(0, 0, width, height).data;
+  const image = { width, height, rgba: ctx.getImageData(0, 0, width, height).data };
+  // The MCP thumbnail fits its requested box. Rotate View draws the same
+  // prepared pose at game scale, including room for whiskers and the shadow.
+  if (nativeView) {
+    const native = document.createElement("canvas");
+    native.width = Math.min(1024, Math.max(80, Math.ceil(right - left) + 64));
+    native.height = Math.min(1024, Math.ceil(bottom - top) + 48);
+    const scale = Math.min(1, (native.width - 64) / Math.max(1, right - left),
+      (native.height - 48) / Math.max(1, bottom - top));
+    renderer.draw(native.getContext("2d"), frame, true, {
+      x: native.width / 2, y: (native.height + (bottom - top) * scale) / 2, viewScale: scale,
+    });
+    image.nativeView = native;
+  }
+  return image;
 }
 
 export function createPetTools(context) {
@@ -417,7 +431,7 @@ export function createPetTools(context) {
     return { base: { ...base, eyes }, pixels, pet };
   }
 
-  async function renderPet(asset, { width = 256, height = 256, animation = 0, frame = 0, eyeClosure = 20,
+  async function renderPet(asset, { width = 256, height = 256, nativeView = false, animation = 0, frame = 0, eyeClosure = 20,
     yaw = 0, pitch = 0, roll = 0, palette = null, texture = null, textureIndex = 0, stage } = {}) {
     if (stage !== undefined && !stages.includes(stage)) throw new Error("Choose adult or juvenile.");
     bounded(width, 32, 1024, "Width"); bounded(height, 32, 1024, "Height");
@@ -440,7 +454,7 @@ export function createPetTools(context) {
     const renderer = individualRenderer({ ...base }, pixels, age, pet.biorhythms[2].value, null,
       { eyelids, actorRotation, furSeed: pet.lnzVariationSeed });
     try {
-      return { width, height, rgba: renderFrame(renderer, width, height, frame), ...summary(pet, asset.bytes) };
+      return { ...renderFrame(renderer, width, height, frame, nativeView), ...summary(pet, asset.bytes) };
     } finally { renderer.dispose(); }
   }
 

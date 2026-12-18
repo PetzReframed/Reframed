@@ -35,6 +35,10 @@
     {
       "type": "fix",
       "message": "Clothes and their extra balls now keep transparent areas when they use a different palette from the pet. Toys the pet holds keep their own colors."
+    },
+    {
+      "type": "fix",
+      "message": "Rotate View in the desktop AI Asset Editor opens at game size and keeps the pet the same size when you resize the window. Use the zoom buttons or mouse wheel to see details."
     }
   ]
 }

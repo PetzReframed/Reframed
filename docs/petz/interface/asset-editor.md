@@ -37,7 +37,7 @@ For either original game, unpack the ZIP into the game folder. Pet textures go u
 
 > List the cat breeds. Make a female Calico and ask me what to name her. Show her in the test pen. Make a second draft with a different coat color and place both side by side. Try my choice in the live Playpen, then ask me before installing anything.
 
-Select a pet to play with it. Choose **Rotate View** for a still preview. Drag the pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
+Select a pet to play with it. Choose **Rotate View** to see the current pose at game size. Use the zoom buttons or the mouse wheel to inspect details at up to 400%. Click the percentage to return to 100%. Drag the pet to turn or tilt it. Hold Shift while dragging or drag with the right button to spin it. **Reset View** restores the original orientation. Click to place a flat item. **Background** opens the Case color picker for the pen. This solid color also applies to the next live trial and leaves the Case settings alone. The client can ask for different poses, frames, a staged palette or a replacement texture. Breed portraits are the icons in the file. They do not show how a new litter will look. Clothing previews show a sprite or a color key. Use **Play Sound** to listen to a selected recording.
 
 ### Run a live trial
 
@@ -191,5 +191,6 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 
 ## Bugs
 
+- [Rotate View enlarged the pet when the window grew](bugs/port/asset-editor-preview-scale.md)
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
 - [Pets moved outside the live Test Pen](bugs/port/asset-editor-playpen-bounds.md)

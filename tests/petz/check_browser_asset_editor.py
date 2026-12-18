@@ -261,8 +261,45 @@ async def check(page, origin, bundle, out):
         return image
 
     front = await changed(blank)
+    # The same pose must retain every pixel across a resize. Only the margin changes.
+    async def subject():
+        return await pen.evaluate("""async canvas => {
+            await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+            const {width, height, clientWidth, clientHeight} = canvas;
+            if (width !== clientWidth || height !== clientHeight) throw Error("Stretched Test Pen");
+            const data = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+            const pixels = new Uint32Array(data.buffer);
+            let l = width, t = height, r = 0, b = 0;
+            for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+                if (pixels[y * width + x] === pixels[0]) continue;
+                l = Math.min(l, x); r = Math.max(r, x);
+                t = Math.min(t, y); b = Math.max(b, y);
+            }
+            if (r <= l || b <= t) throw Error("No pet in Rotate View");
+            const crop = document.createElement("canvas");
+            crop.width = r - l + 1;
+            crop.height = b - t + 1;
+            crop.getContext('2d').drawImage(canvas, -l, -t);
+            return [crop.width, crop.height, crop.toDataURL()];
+        }""")
+
+    actual = dialog.get_by_role('button', name='Actual size', exact=True)
+    assert await actual.inner_text() == '100%'
+    native = await subject()
+    assert 50 < max(native[:2]) < 200
     if out:
         await page.screenshot(path=out / 'preview.png')
+    await page.set_viewport_size({'width': 1620, 'height': 994})
+    assert await subject() == native
+    await dialog.get_by_role('button', name='Zoom in', exact=True).click()
+    assert (await subject())[:2] == [2 * side for side in native[:2]]
+    if out:
+        await page.screenshot(path=out / 'zoom.png')
+    await call('pen_view', picture=(640, 400))
+    await actual.click()
+    assert await subject() == native
+    await page.set_viewport_size({'width': 1280, 'height': 920})
+    assert await subject() == native
     area = await pen.bounding_box()
     x, y = area['x'] + area['width'] / 2, area['y'] + area['height'] / 2
     await page.mouse.move(x, y)

@@ -9,34 +9,63 @@ import {editorLibrary} from './editor-library.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
-// The still preview has its own layers. During a trial the game is the view.
+// MCP placement and captures use a fixed coordinate system. A single pet in
+// Rotate View gets the whole pane, with one game pixel per canvas pixel.
 function testPen(canvas){
- canvas.width=PEN_SIZE.width;
- canvas.height=PEN_SIZE.height;
- let background='#9bc8bc';
+ let background='#9bc8bc',zoom=1;
  const ctx=canvas.getContext('2d'),layers=new Map();
- function draw(){
-  ctx.imageSmoothingEnabled=false;
-  ctx.fillStyle=background;
-  ctx.fillRect(0,0,canvas.width,canvas.height);
+ function nativeView(){
+  if(layers.size===1)return layers.values().next().value.nativeView;
+ }
+ function paint(target,pet){
+  const {width,height}=target.canvas;
+  target.imageSmoothingEnabled=false;
+  target.fillStyle=background;
+  target.fillRect(0,0,width,height);
+  if(pet){
+   const w=pet.width*zoom,h=pet.height*zoom;
+   target.drawImage(pet,Math.round((width-w)/2),Math.round((height-h)/2),w,h);
+   return;
+  }
   for(const {image,x,y,width,height} of [...layers.values()].sort((a,b)=>a.y-b.y)){
-   ctx.drawImage(image,x-width/2,y-height,width,height);
+   target.drawImage(image,x-width/2,y-height,width,height);
   }
  }
+ function draw(){
+  const pet=nativeView();
+  canvas.classList.toggle('native',!!pet);
+  const width=pet?canvas.clientWidth:PEN_SIZE.width,height=pet?canvas.clientHeight:PEN_SIZE.height;
+  if(!width||!height)return;
+  if(canvas.width!==width)canvas.width=width;
+  if(canvas.height!==height)canvas.height=height;
+  paint(ctx,pet);
+ }
+ const observer=new ResizeObserver(()=>{if(nativeView())draw();});
+ observer.observe(canvas.parentElement);
  draw();
  return {
   get background(){return background;},
   set background(color){background=color;draw();},
-  place({assetId,x,y,size},{width,height,rgba}){
+  get native(){return !!nativeView();},
+  get zoom(){return zoom;},
+  set zoom(value){zoom=Math.max(1,Math.min(4,value));draw();},
+  place({assetId,x,y,size},{width,height,rgba,nativeView}){
    const image=document.createElement('canvas');
    image.width=width;image.height=height;
    image.getContext('2d').putImageData(new ImageData(rgba,width,height),0,0);
    const scale=size/Math.max(width,height);
-   layers.set(assetId,{image,x,y,width:Math.round(width*scale),height:Math.round(height*scale)});
+   layers.set(assetId,{image,x,y,nativeView,width:Math.round(width*scale),height:Math.round(height*scale)});
    draw();
   },
-  clear(id){if(id===undefined)layers.clear();else layers.delete(id);draw();},
-  image:()=>canvas.toDataURL('image/png').split(',')[1]
+  clear(id){if(id===undefined)layers.clear();else layers.delete(id);zoom=1;draw();},
+  image(){
+   if(!nativeView())return canvas.toDataURL('image/png').split(',')[1];
+   const capture=document.createElement('canvas');
+   capture.width=PEN_SIZE.width;capture.height=PEN_SIZE.height;
+   paint(capture.getContext('2d'));
+   return capture.toDataURL('image/png').split(',')[1];
+  },
+  dispose(){observer.disconnect();}
  };
 }
 
@@ -62,6 +91,8 @@ section:last-child{order:-1;border-bottom:2px groove #eee;padding-bottom:8px}
 .actions>button,.actions select,.details select{flex:auto}
 .view{position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;display:grid;place-items:center;container-type:size}
 canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+canvas.native{width:100%;height:100%;max-width:4096px;max-height:4096px}
+.zoom button{flex:1}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
 .status{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
@@ -179,7 +210,31 @@ function openEditor(env,templates,installer,library,snapshot){
  const actions=bar(scene);
  actions.classList.add('actions');
  const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
- const reset=button(actions,'Reset View',()=>input.reset());
+ const reset=button(actions,'Reset View',()=>{setZoom(1);input.reset();});
+ const zoomBar=bar(scene);
+ zoomBar.classList.add('zoom');
+ element(zoomBar,'span','Zoom');
+ const smaller=button(zoomBar,'−',()=>setZoom(pen.zoom-1));
+ const actual=button(zoomBar,'100%',()=>setZoom(1));
+ const larger=button(zoomBar,'+',()=>setZoom(pen.zoom+1));
+ smaller.setAttribute('aria-label','Zoom out');
+ actual.setAttribute('aria-label','Actual size');
+ larger.setAttribute('aria-label','Zoom in');
+ function showZoom(){
+  zoomBar.hidden=view.hidden||!pen.native;
+  actual.textContent=pen.zoom*100+'%';
+  smaller.disabled=pen.zoom===1;
+  larger.disabled=pen.zoom===4;
+ }
+ function setZoom(value){
+  pen.zoom=value;
+  showZoom();
+ }
+ canvas.onwheel=event=>{
+  if(!pen.native||event.ctrlKey||!event.deltaY)return;
+  event.preventDefault();
+  setZoom(pen.zoom-Math.sign(event.deltaY));
+ };
  async function playPet(){
   input.cancel();
   const asset=workspace.get(list.value,'pet');
@@ -216,6 +271,7 @@ function openEditor(env,templates,installer,library,snapshot){
   run.hidden=reset.hidden=hint.hidden=live||!pet;
   rotate.hidden=end.hidden=!live;
   view.hidden=live;
+  showZoom();
   background.disabled=live;
   save.disabled=live||!list.value;
   keep.disabled=save.disabled||workspace.get(list.value).petz4===true||workspace.get(list.value).kind==='wallpaper';
@@ -323,6 +379,7 @@ function openEditor(env,templates,installer,library,snapshot){
  helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
  const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
+  showZoom();
   if(event==='added')list.add(new Option(workspace.get(id).name+' ('+id.slice(6)+')',id));
   if(event==='removed'){
    const selected=list.value===id;
@@ -355,7 +412,11 @@ function openEditor(env,templates,installer,library,snapshot){
    select();
   }
   report('Client requested '+args[0]+'.');
-  try{return await workspace.invoke(...args);}
+  try{
+   const result=await workspace.invoke(...args);
+   if(args[0]==='pen_clear')showZoom();
+   return result;
+  }
   catch(error){fail(error);throw error;}
  },disconnected(error){
   connected(null);
@@ -406,6 +467,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(preview){
    input.cancel();
    workspace.clear();
+   showZoom();
    void trial.stop().then(()=>{
     if(closing||selection!==next||!asset||sound)return;
     if(live&&asset.kind==='pet')return playPet();
@@ -448,6 +510,7 @@ function openEditor(env,templates,installer,library,snapshot){
   window.removeEventListener('keydown',trialKeys,true);
   window.removeEventListener('keyup',trialKeys,true);
   input.cancel();
+  pen.dispose();
   workspace.clear();
   connected(null);
   void trial.stop().catch(fail);

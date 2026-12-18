@@ -19,7 +19,8 @@ Keep the token private. Your AI app can read files you open here.
 ## Check the result
 
 - Choose a pet under **Drafts** to play with a copy for up to five minutes.
-- Click **Rotate View** and drag the pet to turn or tilt it. Hold Shift to spin it.
+- Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
+- Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
 - Click **Run in Game** to play again. **End Trial** stops play and keeps the draft.
 
 ## Try custom colors and textures

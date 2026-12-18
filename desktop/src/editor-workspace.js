@@ -102,6 +102,7 @@ function checkTextureNames(files){
 
 export function createWorkspace({application,templates,pen,trial,change}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers();
+ const centeredPet={x:320,y:352,size:234};
  let target='reframed';
  let serial=0;
  function get(id,kind){
@@ -271,7 +272,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   abortIfClosed(signal);
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
-  const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
+  const options={...centeredPet,size:asset.kind==='pet'?centeredPet.size:asset.kind==='toy'?72:148,...previous,...args};
   if(args.resource!==undefined||args.sequence!==undefined){
    if(!['toy','clothes'].includes(asset.kind)||!args.resource)throw Error('Choose a toy or clothing resource.');
    // renderAsset checks the sequence against the actual sprite or filmstrip format.
@@ -285,7 +286,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const image=asset.kind==='pet'
-   ?await pet.renderPet(asset,{width:size,height:size,stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
+   ?await pet.renderPet(asset,{width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
+     stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
    :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
       templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
