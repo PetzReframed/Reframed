@@ -46,10 +46,15 @@ test("the page's boxes map to room pixels, a sprite's to the whole pixels it tou
 });
 
 test("the photo draws the scene's pictures, canvases and drawings in order, without the bar and what is hidden", () => {
-  const node = (localName, id = "", shown = true) => ({localName, id, shown});
-  const children = [node("img"), node("input"), node("img", "", false), node("canvas"), node("button"),
-    node("svg"), node("script"), node("div", "house-controls"), node("svg", "", false)];
-  assert.deepEqual(photoLayers({children}, element => element.shown), [children[0], children[3], children[5]]);
+  const node = (localName, id = "", {shown = true, level = "", opacity = null} = {}) =>
+    ({localName, id, shown, style: {zIndex: level}, getAttribute: name => name === "opacity" ? opacity : null});
+  const children = [node("img"), node("input"), node("img", "", {shown: false}), node("canvas"), node("button"),
+    node("svg", "", {level: "2"}), node("script"), node("div", "house-controls"), node("svg", "", {shown: false}),
+    node("svg", "", {level: "1"}), node("svg"), node("svg", "", {level: "3", opacity: "0"})];
+  // The toys and the baby come after the other layers, by their levels, without the own drawing of a toy that the
+  // baby's drawing shows.
+  assert.deepEqual(photoLayers({children}, element => element.shown),
+                   [0, 3, 10, 9, 5].map(index => children[index]));
   // A drawing's references: the baby's pose, and paints and clips by url().
   assert.deepEqual(referencedIds([{name: "href", value: "#entry-reference-2"}, {name: "fill", value: "url(#shade)"},
     {name: "clip-path", value: "url('#edge')"}, {name: "href", value: "./assets/toy.png"}]),

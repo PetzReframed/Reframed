@@ -8,8 +8,8 @@
 //   the diaper genie (diaper-genie.mjs),
 //   the picture frames (tools/babyz/picture_frame.mjs), the toys the hand carries (intercom.mjs), the Kitchen's foods
 //   (kitchen-fridge.mjs), the colours of the Family Room's records (records.mjs), the Baby Books (book-plan.mjs),
-//   whether a kept baby's diaper is dirty (storage-page.mjs) and, on the house page, the room the player is in
-//   (house-travel.mjs). The
+//   what a kept baby wears, whether its diaper is dirty and its illness (storage-page.mjs) and, on the house page,
+//   the room the player is in (house-travel.mjs). The
 //   Picture Gallery's choices (babyzPreferences) and the voice option (BABYZ_VOICE_KEY) are kept and backed up with
 //   them.
 // The photos of the Picture Gallery are in an IndexedDB database of Babyz's own, BABYZ_GALLERY_DATABASE (photos.mjs).
@@ -28,6 +28,12 @@ export const BABYZ_VOICE_KEY = BABYZ_STORAGE_PREFIX + "voice";
 // Whether the diaper of the baby kept under an id is dirty, "1", or clean, "0", as the original saves its dirty flag
 // beside the poop countdown (babyz/autonomous-play.md#poop-on-the-pages).
 export const babyzDiaperKey = id => BABYZ_STORAGE_PREFIX + "diaper:" + id;
+// What the baby kept under an id wears, the state of its wardrobe in JSON (clothing.mjs).
+export const babyzClothesKey = id => BABYZ_STORAGE_PREFIX + "clothes:" + id;
+// The illness of the baby kept under an id beside its brain values (babyz/illness.md#on-the-pages), in JSON
+// {"sick":true or false,"spots":null or seventeen "0" or "1"}: whether it has caught the illness and which of its
+// spots show, as the original keeps a byte and the spots' sizes in the baby's information.
+export const babyzIllnessKey = id => BABYZ_STORAGE_PREFIX + "illness:" + id;
 const BABY = BABYZ_STORAGE_PREFIX + "baby:";
 const ID = /^[0-9a-f]{64}$/;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;

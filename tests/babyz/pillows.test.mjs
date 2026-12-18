@@ -206,7 +206,8 @@ test("of the pillows under a toy the last drawn takes it, and one pressed again 
   const blue = page.add("attic-blue-pillow", "blue-pillow", "translate(100 154)");
   const white = page.add("attic-white-pillow", "white-pillow", "translate(104 154)");
   const truck = page.add("attic-firetruck", "firetruck", "translate(20 150)");
-  // The page's order decides, not the order the module binds them in.
+  // The order the room draws them in decides, not the order the module binds them in.
+  [blue, white, truck].forEach((toy, index) => { toy.ownerSVGElement.style = {zIndex: String(index + 9)}; });
   for (const toy of [white, truck, blue]) bindNurseryToy(toy, clock);
   carry(truck, [110, 150]);
   assert.deepEqual([page.shown(blue), page.shown(white)], [["RestingA 0"], ["UsedA 0"]]);

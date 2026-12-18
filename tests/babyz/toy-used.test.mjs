@@ -1,7 +1,9 @@
 // What a toy does when the baby that holds it uses it (web/babyz/intercom.mjs, babyz/toys.md#what-a-used-toy-does):
 // AlpoSprite::SetUsed pushes UsedA or DroppedA and then RestingA and plays a slow drop, a plush pushes one of its Chew
 // groups, the Rubber Ducky squeaks, the Rag only sounds, and the Blue Brush and the Medicine Bottle answer nothing.
-// The balls' answer is in ball-roll.test.mjs and the pillows' in pillows.test.mjs.
+// The balls' answer is in ball-roll.test.mjs and the pillows' in pillows.test.mjs. A toy that lies in the room moves
+// with the crawl's nudge, and the crawl's use of it (babyz/autonomous-play.md#toys-in-the-way) leaves a toy without
+// UsedA quiet.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindNurseryToy} from "../../web/babyz/intercom.mjs";
@@ -21,7 +23,8 @@ function heldToy(kind, groups, draws = []) {
     clearTimeout(fn) { timers.delete(fn); },
   };
   const surface = {dataset: {floorCell: "64", roomFloors: "90,130,90,90", roomMaterials: "dddd,d55d,dddd,dddd"}};
-  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null, querySelectorAll: () => []};
+  const scene = {dataset: {}, querySelector: s => s === "[data-room-floors]" ? surface : null,
+                 querySelectorAll: () => [], addEventListener() {}};
   const frames = Object.fromEntries(groups.map(([group, count]) => [group, Array.from({length: count}, (_, index) => ({
     getAttribute: key => ({x: 0, y: 0, width: 36, height: 36})[key] ?? null,
     setAttribute() {}, removeAttribute() { shown.push(group + " " + index); },
@@ -130,4 +133,38 @@ test("a toy the hand has taken from the baby ignores the baby's use", () => {
   shown.length = sounds.length = 0;
   use();
   assert.deepEqual([shown, sounds], [[], []]);
+});
+
+// The toy let go by the baby, at rest on the floor after its fall, and its place.
+function roomToy(kind, groups) {
+  const made = heldToy(kind, groups, [0, 0]);
+  made.tell("babyz-toy-baby-drop");
+  for (let update = 0; update < 100; update++) made.advance();
+  made.shown.length = made.sounds.length = 0;
+  return made;
+}
+const at = toy => /^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number);
+
+test("the crawl's nudge slides a toy that lies on the floor from its place, without a sound", () => {
+  const {toy, sounds, advance, tell} = roomToy("firetruck", A);
+  const [x, y] = at(toy);
+  advance();
+  assert.deepEqual(at(toy), [x, y]);
+  // The nudge's velocity, 5 to the right, carries the toy 5 pixels in the next update.
+  tell("babyz-toy-nudge", {dx: 5, dy: 0});
+  advance();
+  assert.deepEqual([at(toy), sounds], [[x + 5, y], []]);
+});
+
+test("a toy the crawl uses in the room shows UsedA as a held one does, and one without UsedA answers nothing", () => {
+  // AlpoSprite::SetUsed answers a toy whose filmstrip names UsedA whatever its host. Another toy whose host is the
+  // room plays its slow drop only at a speed of 30 or more, and pushes no DroppedA.
+  const train = roomToy("train", [...A, ["UsedA", 2]]);
+  train.tell("babyz-toy-used", {room: true});
+  for (let update = 0; update < 4; update++) train.advance();
+  assert.deepEqual([train.shown, train.sounds], [["UsedA 0", "UsedA 1", "RestingA 0"], ["babyz-train-drop"]]);
+  const firetruck = roomToy("firetruck", A);
+  firetruck.tell("babyz-toy-used", {room: true});
+  firetruck.advance();
+  assert.deepEqual([firetruck.shown, firetruck.sounds], [[], []]);
 });

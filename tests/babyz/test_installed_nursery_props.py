@@ -347,8 +347,11 @@ class InstalledNurseryPropTests(unittest.TestCase):
         bottom = max(y for _, y in body)
         self.assertEqual({color for (_, y), color in body.items() if y == bottom}, {colors[244]})
         rattle = drawn(colors, "Rattle", width, height)
-        # The Rattle lies with its knob left of the head. The handle line precedes ball 2.
-        self.assertEqual([name for name, _ in rattle], ["ball 0", "ball 1", "line 2 3", "ball 2", "ball 3"])
+        # The Rattle lies with its knob left of the head. The handle line precedes ball 2, and the outline around the
+        # model comes last, in the outline color.
+        self.assertEqual([name for name, _ in rattle],
+                         ["ball 0", "ball 1", "line 2 3", "ball 2", "ball 3", "outline "])
+        self.assertEqual(set(rattle[-1][1].values()), {colors[244]})
         # The head shows HERRING in its own colors (texture list mode 0) inside its edges. Its 35-pixel window sits
         # at column 110 of the 256-pixel tile and, moved three rows by the after-tilt's lean of -13, at row 107; row k
         # from the bottom of the circle reads tile row 107 + k.

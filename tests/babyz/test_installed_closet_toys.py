@@ -712,9 +712,11 @@ PLUSH_SLOTS = {"Dogz Plush": {0x100035dc: {0x354: 0x100015c0, 0x384: 0x10001640,
 PLUSH_IMPORTS = {
     "Dogz Plush": {0x10003260: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
                    0x1000346c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                   0x10003470: "?g_EmptySprite@@3PAVSprite_Util@@A",
                    0x10003480: "?RunUpdate@ToySprite@@UAEXXZ", 0x100034b4: "rand"},
     "Catz Plush": {0x10003264: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
                    0x1000346c: "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z",
+                   0x10003470: "?g_EmptySprite@@3PAVSprite_Util@@A",
                    0x1000347c: "?RunUpdate@ToySprite@@UAEXXZ", 0x100034b4: "rand"}}
 # The updates each slot of the plush's own list keeps it quiet for, its list, and its resting frame.
 PLUSH_QUIET = {"Dogz Plush": (65, 20, 35, 45, 15, 45), "Catz Plush": (50, 30, 35, 35, 20, 20)}
@@ -736,6 +738,129 @@ CLOTH_ROWS = {**{slot: f"fo_dropcloth0{slot - 15}.wav" for slot in range(16, 23)
               **{slot: f"fo_pickcloth0{slot - 34}.wav" for slot in range(35, 39)}}
 DUCKY_DRAWS = {8: range(35, 46), 9: range(35, 46), 10: range(28, 33), 11: range(65, 76), 19: range(90, 101),
                23: range(15, 26), 24: range(35, 46), 26: range(15, 26)}
+
+# The Flowers' module, by virtual address at its image base 0x10000000 (babyz/toys.md#the-flowers-and-the-butterflies).
+FLOWERS_CODE = (
+    # The constructor runs Sprite_Bowl's, keeps rand in edi and gives the bowl the module's vtables, the main one at
+    # 0x10005ba4 and the Host part's at 0x10005b6c. It sets fields 0x4528 to 100 and 0x452c to 98, the level 0x4530 to
+    # 2, byte 0x4534 to 1 and field 0x4540 to 10, and draws 0xe0 + (rand() >> 2) % 0x380 into 0x453c and 0x46 +
+    # (rand() >> 2) % 0x46 into 0x4558, which only the butterfly branch of the update reads.
+    (0x10002c5d, "ff153c5500108b86300100008b3d78550010c706a45b0010c786503b00006c5b0010c786883d00005c5b00108b4804c78431"
+                 "300100004c5b0010c7862845000064000000c7863045000002000000c7862c45000062000000c6863445000001ffd7c1f802"
+                 "99b980030000c786404500000a000000f7f981c2e000000089963c450000ffd7c1f80299b9460000005ff7f98bc603d18b4c"
+                 "240c899658450000"),
+    # IsThisAFoodContainer answers false.
+    (0x10002d10, "32c0c3"),
+    # InitToyExtraCode, for a new bowl only: type 8 (adjective 2), adjective 6 at 3, flavor 12 and size 100
+    # (SetAdjValue, slot +0x23c), adjective 9 from 55 to 65 and the friction from 30 to 34, each its lowest value plus
+    # (rand() >> 2) % its count, then adjective 12 at 0 and 28 at 100. It sets no bounce, adjective 26.
+    (0x10002d90, "8a4424045684c08bf10f84960000008b0653576a086a02ff903c0200008b166a036a068bceff923c0200008b066a0c6a078b"
+                 "ceff903c0200008b166a646a088bceff923c0200008b3d785500108b1effd7c1f80299b90b000000f7f98bce83c237526a09"
+                 "ff933c0200008b1effd7c1f80299b905000000f7f98bce83c21e526a0aff933c0200008b166a006a0c8bceff923c0200008b"
+                 "066a646a1c8bceff903c0200005f5b5ec20800"),
+    # RunUpdate of the Host part, 0x3b50 into the bowl: AlpoSprite::RunUpdate, then while something grabs the bowl
+    # (slot +0x28c) that is g_CursorSprite, or field 0x3a10 is set, and its filmstrip (0x44b4) has no frame to come,
+    # its count at 0x90 not above its read position at 0x98, it pushes its level's name in the table at 0x1000b144,
+    # GrabbedA. Otherwise only a bowl below level 2 runs the butterfly branch.
+    (0x10002e40, "6aff68d347001064a100000000506489250000000083ec40535556578bf1ff15e85400108b86b0c4ffff8d9eb0c4ffff8bcb"
+                 "895c2410ff908c02000085c074718b138bcbff928c0200008b0dd45400103b01740a8b86c0feffff85c074538bbe64090000"
+                 "8b47188b90900000008b88980000003bd10f8f730200008b86e00900008b2d805400108bcf8b348544b1001056ffd56685c0"
+                 "0f8c520200006a00568bcfffd5508bcfff157c540010e93d02000083bee0090000020f8d30020000"),
+    # Every path ends in UpdateFilmstripAndRect (slot +0x2d4).
+    (0x1000312e, "8b138bcbff92d4020000"),
+    # The thunks of Sprite_Bowl::SetUsed and Sprite_Bowl::Draw.
+    (0x100045a8, "ff2518550010"),
+    (0x100045de, "ff2538550010"),
+    # The table of the six levels' grab names, each GrabbedA.
+    (0x1000b144, "c0b10010" * 6),
+)
+FLOWERS_STRINGS = {0x1000b1c0: "GrabbedA"}
+FLOWERS_SLOTS = {0x10005ba4: {0x84: 0x100045de, 0x354: 0x100045a8, 0x3e8: 0x10002d90, 0x3fc: 0x10002d10},
+                 0x10005b6c: {0x8: 0x10002e40}}
+FLOWERS_IMPORTS = {0x1000547c: "?PushGroup@Filmstrip@@QAEXF_N@Z", 0x10005480: "?GetCommentIndex@Filmstrip@@QBEFPBD@Z",
+                   0x100054d4: "?g_CursorSprite@@3PAVCursorSprite@@A", 0x100054e8: "?RunUpdate@AlpoSprite@@UAEXXZ",
+                   0x10005518: "?SetUsed@Sprite_Bowl@@UAEXPAVAlpoSprite@@@Z", 0x1000553c: "??0Sprite_Bowl@@QAE@XZ",
+                   0x10005538: "?Draw@Sprite_Bowl@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z",
+                   0x10005578: "rand"}
+# Babyz.exe, by virtual address: the routines the bowl keeps from Sprite_Bowl.
+BOWL_CODE = (
+    # Sprite_Bowl's constructor sets the level 0x4530 to 0, clears byte 0x4534 and field 0x4538 and draws 0x380 +
+    # (rand() >> 2) % 0x70 into 0x453c, before the Flowers' constructor runs.
+    (0x6963d5, "c78030450000000000008b4de8c68134450000008b55e8c7823845000000000000ff152c846c00c1f80299b970000000f7f981"
+               "c2800300008b45e889903c450000"),
+    # RunClicksGrabbed passes its level's name in the table at 0x7b1658 to ToySprite::RunClicksGrabbed.
+    (0x696572, "558bec51894dfc8b45fc8b88304500008b148d58167b00528b4dfce83c37feff8be55dc20400"),
+    # RunClicksDropped passes its level's names at 0x7b165c and 0x7b1660 to ToySprite::RunClicksDropped.
+    (0x696598, "558bec51894dfc8b45fc8b88304500008b148d60167b00528b45fc8b88304500008b148d5c167b00528b4dfce8f837feff8be5"
+               "5dc20800"),
+    # SetUsed: when its filmstrip has no frame to come, it pushes those of its level's names at 0x7b165c and 0x7b1660
+    # that the filmstrip holds (GetCommentIndex, PushGroup). Either way it plays foley type 1 (slot +0x384).
+    (0x6965cf, "558bec83ec18894de88b45e88b88b44400008b51188955fc8b45fc8b4dfc8b909000000033c03b91980000000f9ec025ff00"
+               "000085c00f84920000008b4de88b91304500008b04955c167b008945f48b4de88b91b44400008955f88b45f4508b4df8e83d"
+               "4ae1ff0fbfc885c97c176a008b55f4528b4df8e8284ae1ff508b4df8e8434ce1ff8b45e88b88304500008b148d60167b0089"
+               "55ec8b45e88b88b4440000894df08b55ec528b4df0e8f449e1ff0fbfc085c07c176a008b4dec518b4df0e8df49e1ff508b4d"
+               "f0e8fa4be1ff6aff6a018b55e88b028b4de8ff90840300008be55dc20400"),
+    # RemInHostExtraCode passes its level's names at 0x7b1658 and 0x7b1660 to ToySprite::RemInHostExtraCode.
+    (0x696940, "558bec51894dfc8b45fc8b88304500008b148d60167b00528b45fc8b88304500008b148d58167b00528b4508508b4dfce834"
+               "38feff8be55dc20c00"),
+    # The table the four routines read: none of its names ends in a letter.
+    (0x7b1658, "c4187b00d0187b00d8187b00e0187b00ec187b00f8187b0004197b0010197b001c197b00"),
+    # Filmstrip::GetCommentIndex compares a name with _stricmp, so Grabbed does not find GrabbedA.
+    (0x4ab0e6, "518b550852ff156c846c0083c40885c0"),
+    # ToySprite::InitToyResources shows the filmstrip's first frame.
+    (0x6792e0, "8b91b44400008995dcfdffff8b85dcfdffff66c7401e0000"),
+    # Draw runs AlpoSprite::Draw for stacked layers 0 and 1, and for layer 2 looks up FrontA and RestingA to draw
+    # FrontA over a bowl that shows RestingA or a later frame.
+    (0x69697b, "558bec83ec2456894de08b45148945dc837ddc000f8cf0000000837ddc017e0b837ddc027422e9df0000008b4d14518b5510"
+               "528b450c508b4d08518b4de0e8842ffbffe9c20000008b55e08b82b4440000668b481e66894dec6828197b008b55e08b8ab4"
+               "440000e88c46e1ff668945e80fbf75ec6830197b008b45e08b88b4440000e87146e1ff0fbfc83bf17c7c0fbf55e883faff"
+               "7473"),
+    # Filmstrip::Reset sets the count at 0x90 and the read position at 0x98 to 0, which drops the frames to come, and
+    # keeps the frame shown, field 0x1e.
+    (0x4ab41f, "558bec83ec08894df88b45f88b4818894dfc8b55fcc78298000000000000008b45fcc78090000000000000008b4df88a5508"
+               "88511c8be55dc20400"),
+    # ToySprite::RunClicksGrabbed drops the frames to come and pushes the name it is given only when GetCommentIndex
+    # finds it. ToySprite::RunClicksDropped does the same with its two names, and RemInHostExtraCode with the hand's
+    # name for a toy the hand holds and the rest's name for any other.
+    (0x679d19, "6a018b45ec8b88b4440000e8f616e3ff837d080074088b4d08894df8eb07c745f82ca57a008b55ec8b82b44400008945fc8b"
+               "4df8518b4dfce81d13e3ff0fbfd085d27c176a008b45f8508b4dfce80813e3ff508b4dfce82315e3ff"),
+    (0x679e16, "6a008b4dec8b89b4440000e8f915e3ff837d080074088b55088955f8eb07c745f838a57a008b45ec8b88b4440000894dfc8b"
+               "55f8528b4dfce82012e3ff0fbfc085c07c176a008b4df8518b4dfce80b12e3ff508b4dfce82614e3ff837d0c0074088b550c"
+               "8955f0eb07c745f044a57a008b45ec8b88b4440000894df48b55f0528b4df4e8d511e3ff0fbfc085c07c176a008b4df0518b"
+               "4df4e8c011e3ff508b4df4e8db13e3ff"),
+    (0x67a25d, "6a008b55e88b8ab4440000e8b211e3ff837d0c0074088b450c8945f4eb07c745f458a57a008b4de88b91b44400008955f88b"
+               "45f4508b4df8e8d90de3ff0fbfc885c97c176a008b55f4528b4df8e8c40de3ff508b4df8e8df0fe3ff8b45e88b108b4de8ff"
+               "928c0200003b05a0717c00750e8b45e88b108b4de8ff9258020000eb5b6a008b45e88b88b4440000e83111e3ff837d100074"
+               "088b4d10894deceb07c745ec64a57a008b55e88b82b44400008945f08b4dec518b4df0e8580de3ff0fbfd085d27c176a008b"
+               "45ec508b4df0e8430de3ff508b4df0e85e0fe3ff"),
+    # AlpoSprite::RunClicks makes g_CursorSprite the grabber (slot +0x290) and then runs the grab (slot +0x250).
+    (0x640641, "6a00a1a0717c00508b8d18ffffff81e9503b00008b9518ffffff8b82b0c4ffffff9090020000"),
+    (0x640bab, "6a008b8d18ffffff81e9503b00008b8518ffffff8b90b0c4ffffff9250020000"),
+    # Oberon::Run calls slots +0x0, +0x4 and +0x8 of the host at its field 0x10: the clicks, RunAlways and RunUpdate.
+    (0x5f32a3, "8b4db88b51108955b48b45b48b108b4db4ff128b45d08945b08b4db88b51108955b08b45b08b108b4db0ff52048b45cc8945ac"
+               "8b4db88b51108955ac8b45ac8b108b4dacff5208"),
+)
+BOWL_STRINGS = {0x7b18c4: "Grabbed", 0x7b18d0: "Dropped", 0x7b18d8: "Resting",
+                **{address: "Dropped" for address in range(0x7b18e0, 0x7b1928, 12)},
+                0x7b1928: "FrontA", 0x7b1930: "RestingA"}
+BOWL_IMPORTS = {0x6c842c: "rand", 0x6c846c: "_stricmp"}
+BOWL_EXPORTS = {"??0Sprite_Bowl@@QAE@XZ": 0x6962b8, "?RunClicksGrabbed@Sprite_Bowl@@UAEXPBD@Z": 0x696572,
+                "?RunClicksDropped@Sprite_Bowl@@UAEXPBD0@Z": 0x696598,
+                "?SetUsed@Sprite_Bowl@@UAEXPAVAlpoSprite@@@Z": 0x6965cf,
+                "?RemInHostExtraCode@Sprite_Bowl@@UAEXAAVHost@@PBD1@Z": 0x696940,
+                "?GetCommentIndex@Filmstrip@@QBEFPBD@Z": 0x4ab073, "?InitToyResources@ToySprite@@UAEXXZ": 0x6791ac,
+                "?load_contained_sprites@Host@@UAEXXZ": 0x5e4ce8, "?Reset@Filmstrip@@QAEX_N@Z": 0x4ab41f,
+                "?RunClicksGrabbed@ToySprite@@UAEXPBD@Z": 0x679cce, "?RunClicksDropped@ToySprite@@UAEXPBD0@Z": 0x679dc1,
+                "?RemInHostExtraCode@ToySprite@@UAEXAAVHost@@PBD1@Z": 0x67a1a9,
+                "?RunClicks@AlpoSprite@@UAEXXZ": 0x64029f, "?Run@Oberon@@QAEXXZ": 0x5f3287,
+                "?Draw@Sprite_Bowl@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x69697b}
+# The bowl's filmstrip: its frames, the groups the page reads with their first frames and counts, and GrabbedA's
+# rectangles.
+BOWL_FRAMES = 243
+BOWL_GROUPS = {"GrabbedA": (0, 12), "DroppedA": (61, 15), "RestingA": (144, 1), "UsedA": (150, 12)}
+BOWL_GRABBED = [(102, 18, 158, 104), (102, 18, 160, 104), (103, 19, 161, 104), (103, 20, 162, 104),
+                (103, 21, 162, 104), (102, 21, 162, 104), (100, 21, 159, 104), (98, 21, 157, 104), (97, 21, 155, 104),
+                (97, 19, 154, 104), (98, 18, 155, 104), (99, 18, 156, 104)]
 
 
 def short(name: str) -> str:
@@ -1251,6 +1376,74 @@ class InstalledClosetToyTests(unittest.TestCase):
                                  ["RestingA", "GrabbedA", *["DroppedA"] * 6,
                                   *(group for group in ("ChewA", "ChewB", "ChewC") for _ in range(PLUSH_GROUPS[group]))])
                 self.assertIn(f'data-takes="{kind}"', html)
+
+    def test_flowers_bowl_by_its_own_code_and_from_the_attic_closet(self):
+        game = Path(GAME_DIR)
+        base = 0x10000000
+        module = pefile.PE(str(game / "Resource/Toyz/Flowers.toy"))
+        self.assertEqual(module.OPTIONAL_HEADER.ImageBase, base)
+        for address, expected in FLOWERS_CODE:
+            self.assertEqual(module.get_data(address - base, len(expected) // 2).hex(), expected, hex(address))
+        for address, text in FLOWERS_STRINGS.items():
+            self.assertEqual(module.get_data(address - base, len(text) + 1), text.encode("ascii") + b"\0")
+        for table, slots in FLOWERS_SLOTS.items():
+            for slot, routine in slots.items():
+                self.assertEqual(struct.unpack("<I", module.get_data(table - base + slot, 4))[0], routine,
+                                 f"{table:#x}+{slot:#x}")
+        imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                   for item in entry.imports if item.name}
+        self.assertEqual({address: imports.get(address) for address in FLOWERS_IMPORTS}, FLOWERS_IMPORTS)
+        exe = pefile.PE(str(game / "Babyz.exe"))
+        exe_base = exe.OPTIONAL_HEADER.ImageBase
+        for address, expected in BOWL_CODE:
+            self.assertEqual(exe.get_data(address - exe_base, len(expected) // 2).hex(), expected, hex(address))
+        for address, text in BOWL_STRINGS.items():
+            self.assertEqual(exe.get_data(address - exe_base, len(text) + 1), text.encode("ascii") + b"\0",
+                             hex(address))
+        exe_imports = {item.address: item.name.decode() for entry in exe.DIRECTORY_ENTRY_IMPORT
+                       for item in entry.imports if item.name}
+        self.assertEqual({address: exe_imports.get(address) for address in BOWL_IMPORTS}, BOWL_IMPORTS)
+        exports = {symbol.name.decode(): exe_base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        self.assertEqual({name: exports.get(name) for name in BOWL_EXPORTS}, BOWL_EXPORTS)
+        toy = PeFile(game / "Resource/Toyz/Flowers.toy")
+        # The bowl's LoadInfo flags hold the Attic closet's category, 0x40000, and the butterfly's no closet's.
+        bowl, butterfly = catalogue(toy)
+        self.assertEqual((bowl["name"], bowl["id"], bowl["flags"]), ("Sprite_Bowl_F1", 10008, 0x40083))
+        self.assertEqual(bowl["flags"] & CLOSETS_BY_KEY["attic-closet"].category, 0x40000)
+        self.assertEqual((butterfly["name"], butterfly["id"], butterfly["flags"]), ("Sprite_BFly_X1", 10009, 1))
+        # Its own list names no recording.
+        own = next(r for r in toy.resources if (r.kind, r.name) == ("TXT", "SOUNDS_BOWL_F1"))
+        self.assertEqual(sound_paths(toy, own)[1], [])
+        # GrabbedA starts the filmstrip, and no name of the filmstrip is one of Sprite_Bowl's table or FrontA, which
+        # Sprite_Bowl::Draw draws over the bowl.
+        frames = decode_legacy_filmstrip(toy.get("FLH", "BOWL_F1"), toy.get("FLM", "BOWL_F1"))["frames"]
+        self.assertEqual(len(frames), BOWL_FRAMES)
+        self.assertEqual({group: (named_frame(frames, "BOWL_F1", group),
+                                  len(filmstrip_group(frames, named_frame(frames, "BOWL_F1", group))))
+                          for group in BOWL_GROUPS}, BOWL_GROUPS)
+        self.assertFalse({frame["name"].lower() for frame in frames} & {"grabbed", "dropped", "resting", "fronta"})
+        self.assertEqual([(frame["left"], frame["top"], frame["right"], frame["bottom"])
+                          for frame in filmstrip_group(frames, 0)], BOWL_GRABBED)
+        # The Attic's page carries a hidden bowl with the size 100 and GrabbedA alone, the closet's slot gives the hand
+        # one, and flavor 12's wooden sounds play for it.
+        with TemporaryDirectory() as temp:
+            page = Path(temp) / "attic.html"
+            write_room_page(game, "Attic", page)
+            html = page.read_text(encoding="utf-8")
+        start = html.index('id="attic-flowers"')
+        element = html[start:html.index("</svg>", start)]
+        self.assertIn('display="none"', html[html.rindex("<svg", 0, start):start])
+        self.assertIn('data-toy-kind="flowers" tabindex="0" role="button" aria-label="Flowers" aria-pressed="false" '
+                      'data-room="Attic" data-toy-size="100" ', element)
+        self.assertEqual(re.findall(r'data-toy-frame="([^"]+)"', element), ["GrabbedA"] * len(BOWL_GRABBED))
+        self.assertIn('data-closet-item="flowers"', html)
+        self.assertIn('data-takes="flowers"', html)
+        sounds = json.loads(re.search(r'id="attic-toy-audio">(.*?)</script>', html)[1])
+        self.assertEqual((len(sounds["woodPickup"]["clips"]), len(sounds["wood"]["clips"])), (3, 3))
+        for event, call in (("pickup", 'toySounds.woodPickup, "pickup"'), ("drop", 'toySounds.wood, "contact"'),
+                            ("contact", 'toySounds.wood, "contact"')):
+            self.assertIn(f'toyScene.addEventListener("babyz-flowers-{event}", () => playFoley({call}));', html)
 
 
 if __name__ == "__main__":

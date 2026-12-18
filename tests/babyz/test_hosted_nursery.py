@@ -20,6 +20,13 @@ from tools.babyz.hosted_nursery import write_hosted_nursery
 
 
 class HostedNurseryTests(unittest.TestCase):
+    def test_only_a_page_prepared_with_a_baby_offers_its_download(self):
+        from tests.babyz.check_browser_authored_nursery import authored_kept_save
+        from tools.babyz.nursery_browser import storage_panel
+        self.assertNotIn('id="babyz-download-baby"', storage_panel("Kitchen", None))
+        self.assertIn('id="babyz-download-baby" disabled>Download .baby</button>',
+                      storage_panel("Kitchen", authored_kept_save()))
+
     def test_backdrop_url_and_conditional_response_identify_the_served_png(self):
         from tests.babyz.check_browser_authored_nursery import authored_nursery_server
         with authored_nursery_server() as url:

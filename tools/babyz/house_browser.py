@@ -68,6 +68,9 @@ VOICE_LINE = ('<p id="babyz-voice" hidden>Press the microphone on the bar and ta
               '<output id="babyz-voice-heard" aria-live="polite"></output></p>')
 INSTRUCTIONS = ("Press the House Navigation button on the bar in the corner to open the house, then press a room to go "
                 "there. The baby comes along.")
+# The pose view steps through the baby's frames one by one, a tool for checking its drawing. The house page keeps it
+# closed below the rooms, which draw the baby from its frames whether it is open or not.
+POSE_VIEW = "<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>{}</details>"
 
 
 def centred(rect: tuple[int, int, int, int], point: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -290,7 +293,7 @@ def write_house_page(game_dir: Path, output: Path, *, hosted: bool = False, save
     rooms_html = "\n".join(sections)
     main = f"""<main><h1 id="house-room">{FIRST_ROOM}</h1>{portrait_image}{named}<p>{INSTRUCTIONS}</p>{VOICE_LINE if voice else ''}{module_script(HOUSE_MODULE)}{storage_panel(FIRST_ROOM, save)}{book_artwork(game_dir)}{photo_palette(colors)}
 {rooms_html}
-{controls}<output id="baby-touch" aria-live="polite"></output>{pose_view}{save_copy_panel()}</main>"""
+{controls}<output id="baby-touch" aria-live="polite"></output>{POSE_VIEW.format(pose_view)}{save_copy_panel()}</main>"""
     data, scripts = "".join(part.data for part in order), "".join(part.scripts for part in order)
     lines = "\n".join(part.lines for part in order if part.lines)
     voice_data = ""

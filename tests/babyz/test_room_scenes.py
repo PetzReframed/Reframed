@@ -1,5 +1,6 @@
 """The prepared Attic, Back Yard, Clothes Closet, Family Room and Playroom from authored resources (babyz/rooms.md)."""
 
+import json
 from pathlib import Path
 import re
 import struct
@@ -8,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from server.petz.assets import PeFile
-from tests.babyz.test_installed_rooms import ENTRY_TOYS, FIRST_FILL
+from tests.babyz.test_installed_rooms import ENTRY_TOYS, FIRST_FILL, LEDGE_LIST, LEDGES
 from tests.babyz.test_kitchen_scene import filmstrip, module
 from tests.babyz.test_nursery_props import DOLL, bitmap, doll_skeleton
 from tests.petz.fixtures.resource_pe import resource_pe
@@ -16,17 +17,21 @@ from tests.shared.scp_fixture import END, START, descriptors, fixture as script_
 from tools.babyz.changing_table import table_attribute
 from tools.babyz.kitchen_preview import draw_layers
 from tools.babyz.nursery_preview import RESTING_3D_TOYS, resting_3d_toy
+from tools.babyz.pose_preview import SHORT_LEDGES
 from tools.babyz.room_browser import write_room_page
 from tools.babyz.room_preview import ROOMS, first_fill_points, room_layers, toy_layer
 from tools.petz.assets.kinds.surface_maps import encode as surface_map
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 # Family Room props, each in its own color, with a decoy frame where the drawn frame is not the first. Rectangle
-# bottoms: the mask 6, the window and the fire 8.
+# bottoms: the mask 6, the window and the fire 8. The fire has a frame for each of its groups, and the fireplace switch
+# its one frame, which the room's image leaves out.
 FAMILY_ROOM = {
     "RECORD_CLOSET_MASK": (("Mask", (10, 0, 12, 6), 11),),
     "FAMILYROOM_WIND": (("Window_State1", (0, 0, 4, 8), 1), ("Window_State0", (1, 1, 5, 9), 12)),
-    "FAMILYROOM_FIRE": (("FireA", (20, 2, 30, 8), 2), ("FireNormal", (20, 4, 30, 8), 13)),
+    "FAMILYROOM_FIRE": (("FireA", (20, 2, 30, 8), 2), ("FireB", (20, 2, 30, 8), 3), ("FireOn", (20, 3, 30, 8), 4),
+                        ("FireOff", (20, 3, 30, 8), 5), ("FireNormal", (20, 4, 30, 8), 13)),
+    "FAMILYROOM_FIREPLACE_KEY": (("Key_State1", (14, 1, 17, 4), 14),),
 }
 
 
@@ -74,6 +79,12 @@ class RoomSceneTests(unittest.TestCase):
         # The entry toys follow the first fill, at the point of the chosen layout.
         self.assertEqual(first_fill_points("Clothes Closet", False)[-1], ("BathTub", (402, 465)))
         self.assertEqual(first_fill_points("Family Room", True)[-1], ("Record Player", (629, 490)))
+
+    def test_pages_carry_the_short_ledges_each_room_appends(self):
+        # The installed comparison checks LEDGES against each room's RealInitArea. The rooms without a short ledge,
+        # the Back Yard among them, carry none.
+        ledges = {room: tuple(row[1] for row in rows if row[0] == LEDGE_LIST) for room, rows in LEDGES.items()}
+        self.assertEqual(SHORT_LEDGES, {room: rows for room, rows in ledges.items() if rows})
 
     def test_family_room_props_draw_at_rest_by_bottom_then_creation(self):
         room = self.room("Family Room", FAMILY_ROOM)
@@ -180,9 +191,12 @@ class RoomSceneTests(unittest.TestCase):
     def test_the_clothes_closet_scene_names_the_changing_table_only_with_its_frames(self):
         # Area_ClothesCloset::RealInitArea's ledge: its bounds and its sit point (babyz/rooms.md).
         pose = '<section><g id="table-drop-0"></g></section>'
-        self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187"')
+        self.assertEqual(table_attribute("Clothes Closet", pose), ' data-changing-table="0,0,265,235,80,187,60"')
         self.assertEqual(table_attribute("Clothes Closet", '<section><g id="crib-sit-0"></g></section>'), "")
         self.assertEqual(table_attribute("Back Yard", pose), "")
+        # A table's group drawn live is one the page makes from the live frames' list.
+        live = '<script type="application/json" id="baby-live">{"groups":[["table-drop-0",5691,{}]]}</script>'
+        self.assertEqual(table_attribute("Clothes Closet", live), table_attribute("Clothes Closet", pose))
 
     def test_page_places_the_baby_on_the_room_floor_and_keeps_it_in_that_room(self):
         surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
@@ -208,6 +222,8 @@ class RoomSceneTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-first-x="([^"]+)"', html)[1], "-17")
         self.assertEqual(re.search(r'data-entry-floors="([^"]+)"', html)[1], ",".join(["6"] * 25 + ["2"] * 26))
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], "6,2")
+        # The Back Yard has no short ledge for a falling toy to land on.
+        self.assertNotIn("data-room-ledges", html)
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Back Yard audio:", error)', html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
@@ -215,6 +231,61 @@ class RoomSceneTests(unittest.TestCase):
         self.assertIsNotNone(backdrop)
         self.assertTrue((site / "assets" / f"{backdrop[1]}.png").is_file())
         self.assertNotIn("data:image/png", hosted)
+
+    def test_attic_page_flies_the_flowers_butterflies_behind_its_props(self):
+        surface = surface_map({"cellSize": 8, "materials": ["00"], "horizon": [6, 2], "lowest": [0, 0]})
+        self.room("Attic", {"ATTIC_WINDOW": (("Window_State1", (0, 0, 4, 4), 1), ("Window_State0", (0, 0, 4, 4), 2))},
+                  {("BMP", "ATTIC"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "ATTIC"): surface})
+        self.room("Back Yard", {"BACKYARD_DINO": (("Dino", (2, 2, 6, 6), 9),)},
+                  {("BMP", "BACKYARD"): bitmap(16, 8, [bytes(16)] * 8), ("SRF", "BACKYARD"): surface})
+
+        def page(room, name):
+            with patch("tools.babyz.room_browser.entry_pose_view", return_value='<section id="pose"></section>'):
+                write_room_page(self.root, room, self.root / name)
+            return (self.root / name).read_text(encoding="utf-8")
+
+        sentence = "Once in a while a butterfly comes to the window and flutters outside it."
+        # Without Flowers.toy no butterfly comes.
+        bare = page("Attic", "attic-bare.html")
+        # The room's floor names the Attic's three short ledges, on which a falling toy lands.
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', bare)[1],
+                         "158,90,313,110;433,161,580,181;818,225,867,245")
+        for text in ('class="butterflies"', "babyz/butterflies.mjs", sentence):
+            self.assertNotIn(text, bare)
+        # Each kind's filmstrip: a resting group, which a shut window never shows, then FlyA's two frames and FlyB's
+        # one, each frame in its own color.
+        films = {}
+        for kind, color in (("BFLY_O1", 40), ("BFLY_Y1", 50)):
+            films.update(filmstrip(kind, (("RestingA", (0, 0, 3, 5), color, 6), ("FlyA", (1, 2, 5, 6), color + 1, 2),
+                                          ("", (0, 2, 6, 6), color + 2, 4), ("FlyB", (0, 1, 8, 4), color + 3, 6))))
+        (self.toys / "Flowers.toy").write_bytes(resource_pe(films)[0])
+        html = page("Attic", "attic.html")
+        # The layer lies between the room's picture and its props, as wide as the room, and names the window's
+        # rectangle and the points on its sill.
+        layer = html.index('<svg class="butterflies" viewBox="0 0 16 8" aria-hidden="true"><g id="attic-butterflies" '
+                           'data-butterfly-layer="" data-room="Attic" data-window="395,18,631,180" '
+                           'data-sill="465,176 512,176 565,176">')
+        self.assertLess(html.index('<img class="backdrop"'), layer)
+        self.assertLess(layer, html.index('<img style="inset:0;width:100%;height:100%"'))
+        models = re.findall(r'<g data-butterfly-variety="(\d)" display="none">(.*?)</g>', html)
+        self.assertEqual([variety for variety, _ in models], ["0", "1"])
+        frame = re.compile(r'<image data-butterfly-frame="(\w+)" display="none" x="(\d+)" y="(\d+)" width="(\d+)" '
+                           r'height="(\d+)" href="([^"]+)"/>')
+        kinds = [frame.findall(images) for _, images in models]
+        for images in kinds:
+            # FlyA's frames, then FlyB's, each hidden at its own rectangle.
+            self.assertEqual([image[:5] for image in images],
+                             [("FlyA", "1", "2", "4", "4"), ("FlyA", "0", "2", "6", "4"), ("FlyB", "0", "1", "8", "3")])
+        # Each kind draws its own pictures.
+        self.assertTrue({image[5] for image in kinds[0]}.isdisjoint(image[5] for image in kinds[1]))
+        self.assertIn('<script type="module">import "babyz-module/babyz/butterflies.mjs";</script>', html)
+        imports = json.loads(re.search(r'<script type="importmap">(.*?)</script>', html)[1])["imports"]
+        self.assertLessEqual({"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"}, set(imports))
+        self.assertIn(sentence, html)
+        # The pages carry the butterflies only to the Attic's window.
+        back_yard = page("Back Yard", "back-yard.html")
+        self.assertNotIn('class="butterflies"', back_yard)
+        self.assertNotIn("babyz/butterflies.mjs", back_yard)
 
 
 if __name__ == "__main__":

@@ -10,9 +10,9 @@ from base64 import b64encode
 from pathlib import Path
 
 from server.petz.assets import AssetError, PeFile, draw_small_balls, lnz_sections
-from tools.babyz.ball_raster import TILE, load_texture
+from tools.babyz.ball_raster import TILE, Texture, load_texture
 from tools.babyz.milk_materials import doll_materials
-from tools.babyz.nursery_preview import DOLLS, RESTING_3D_TOYS
+from tools.babyz.nursery_preview import DOLLS, OUTLINED_TOYS, RESTING_3D_TOYS
 
 
 def _index(color: dict | None) -> int:
@@ -38,6 +38,14 @@ def model_line(start: int, end: int, fill: int, left: int, right: int, start_wid
             "endWidth": end_width, "outline": outline, "fuzz": fuzz}
 
 
+def texture_entry(bitmap: Texture, color: int) -> dict:
+    """One texture of the form: the bitmap's pixel values and the palette index each takes on a ball of palette
+    index `color`, -1 where the texture is transparent."""
+    return {"width": bitmap.width, "height": bitmap.height, "pixels": b64encode(bitmap.pixels).decode("ascii"),
+            "colors": [-1 if index is None else index
+                       for index in (bitmap.color(value, color) for value in range(256))]}
+
+
 def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     """The converted form of one doll at its resting action, in the palette `colors`."""
     if toy not in DOLLS:
@@ -45,6 +53,12 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
     model, _, roll = RESTING_3D_TOYS[toy]
     module = PeFile(game_dir / "Resource/BabyzRez.dll")
     report = doll_materials(module, (game_dir / "Babyz.exe").read_bytes(), colors, model, toy, roll)
+    return toy_model(module, colors, toy, report)
+
+
+def toy_model(module: PeFile, colors: list[str], toy: str, report: dict) -> dict:
+    """The resting model shared by the Nursery's dolls and the Kitchen's Spoon and Milk Bottle."""
+    model, _, roll = RESTING_3D_TOYS[toy]
     loaded, entries, textures = {}, {}, []
 
     def texture(number: int, color: int) -> int | None:
@@ -63,10 +77,7 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
             return None
         if (key, color) not in entries:
             entries[key, color] = len(textures)
-            textures.append({"width": bitmap.width, "height": bitmap.height,
-                             "pixels": b64encode(bitmap.pixels).decode("ascii"),
-                             "colors": [-1 if index is None else index
-                                        for index in (bitmap.color(value, color) for value in range(256))]})
+            textures.append(texture_entry(bitmap, color))
         return entries[key, color]
 
     balls, frame = [], []
@@ -91,7 +102,9 @@ def doll_model(game_dir: Path, colors: list[str], toy: str) -> dict:
         paints.append({"ball": paint["ball"], "size": paint["diameterPercent"], "direction": paint["direction"],
                        "project": paint["project"], "fill": paint["fill"]["index"], "fuzz": paint["fuzz"],
                        "texture": texture(paint["texture"], paint["fill"]["index"])})
+    # A doll's ball state asks for the outline, and so do the Rattle's and the Spoon's (OUTLINED_TOYS).
     return {"name": toy, "palette": list(colors), "roll": roll, "actorTilt": report["actorTilt"],
             "scales": report["scales"], "drawSmallBalls": draw_small_balls(lnz_sections(module.get("LNZ", model))),
-            "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report["restingAction"],
-            "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures}
+            "drawLinesBeforeBalls": report["drawLinesBeforeBalls"], "restingAction": report.get("restingAction"),
+            "frame": frame, "balls": balls, "lines": lines, "paintBalls": paints, "textures": textures,
+            "outline": toy in OUTLINED_TOYS}

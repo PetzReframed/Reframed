@@ -102,11 +102,13 @@ export const covered = ([l, t, r, b]) => [Math.floor(l + EPSILON), Math.floor(t 
   Math.ceil(b - EPSILON)];
 export const snapped = rect => rect.map(Math.round);
 
-// The layers of a room's scene the photo draws, in the page's order: its pictures, canvases and drawings that show,
-// without the bar and the house (house-controls) that lie over the room.
+// The layers of a room's scene the photo draws, in the order the page draws them (web/babyz/draw-order.mjs): its
+// pictures, canvases and drawings that show, without the bar and the house (house-controls) that lie over the room.
+// The drawing of a toy in the baby's hands has opacity 0, as the baby's own drawing shows that toy.
 const DRAWN = new Set(["img", "canvas", "svg"]);
 export const photoLayers = (scene, visible) => Array.from(scene.children).filter(node =>
-  node.id !== "house-controls" && DRAWN.has(node.localName) && visible(node));
+  node.id !== "house-controls" && DRAWN.has(node.localName) && node.getAttribute("opacity") !== "0" && visible(node))
+  .sort((a, b) => a.style.zIndex - b.style.zIndex);
 
 // The ids that an element's references name: href and xlink:href "#id", and url(#id) in any attribute.
 export function referencedIds(attributes) {

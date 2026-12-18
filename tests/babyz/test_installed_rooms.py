@@ -202,6 +202,66 @@ LEDGE_READERS = {
     "?GetTableCouchList@Area@@UBEXAAV?$pfvector@V?$XTSmartPtr@PAVLedge@@@@PBD@@@Z":
         (0x68695f, 0x6869aa, "8b9190070000"),
 }
+# What a falling toy meets (babyz/nursery.md#what-a-falling-toy-meets): instructions of AlpoSprite::DoDefaultPhysics
+# (VA 0x644b0c), AlpoSprite::IsLevitatingOverCase (VA 0x6449f7) and the pillow's constructor, as capstone decodes them.
+# The physics state is the dword at 0x44a0.
+FALL_INSTRUCTIONS = (
+    # The case: the room's sprites but the hand's that the room draws before the toy (slot +0x270), slower than 1.0
+    # (slot +0x358), whose adjective 0 is not 4 or 5, that are not rooted (slot +0x334), whose adjective 2 is not 40,
+    # the pillows', and that the hand does not hold, joined by their levitate rectangles (slot +0x2c4).
+    (0x644ea7, "cmp", "ecx, dword ptr [0x7c71a0]"), (0x644ed7, "call", "dword ptr [edx + 0x270]"),
+    (0x644ef9, "call", "dword ptr [edx + 0x358]"), (0x644eff, "fcomp", "qword ptr [0x6caee8]"),
+    (0x644f27, "cmp", "eax, 4"), (0x644f60, "cmp", "eax, 5"), (0x644f92, "call", "dword ptr [edx + 0x334]"),
+    (0x644fbc, "cmp", "eax, 0x28"), (0x644fc6, "mov", "eax, dword ptr [0x7c8574]"),
+    (0x6450a1, "call", "dword ptr [edx + 0x2c4]"),
+    # Let go in the air slower than 15 in front of the case, the toy takes state 3. Otherwise, slower than 100, it
+    # takes state 2 on the first ledge whose band, 27 above the top to 15 below the bottom, holds its bottom.
+    (0x6456d4, "fcomp", "qword ptr [0x6daa20]"), (0x6456f3, "call", "dword ptr [edx + 0x3c0]"),
+    (0x64571a, "mov", "dword ptr [edx + 0x44a0], 3"), (0x645741, "mov", "dl, byte ptr [ecx + 0x3dd5]"),
+    (0x64575b, "fcomp", "qword ptr [0x6c9df0]"), (0x6457af, "call", "dword ptr [edx + 0x5c]"),
+    (0x645830, "sub", "eax, 0x1b"), (0x64583f, "add", "ecx, 0xf"), (0x64593d, "mov", "dword ptr [ecx + 0x44a0], 2"),
+    # Let go on the floor in front of the case, it takes state 3 with a third of its way to the case's bottom as depth
+    # and 0.4 of its speed across. A toss from the floor is state 0.
+    (0x645965, "call", "dword ptr [edx + 0x3c0]"), (0x645990, "mov", "dword ptr [edx + 0x44a0], 3"),
+    (0x645a12, "mov", "ecx, 3"), (0x645c58, "fmul", "qword ptr [0x6cc2b0]"),
+    (0x645d34, "mov", "dword ptr [eax + 0x44a0], 0"),
+    # State 2 keeps the toy's bottom on the ledge's bottom and takes half the friction factor.
+    (0x646134, "mov", "eax, dword ptr [edx + 0x3e04]"), (0x6461b2, "fmul", "qword ptr [0x6cae98]"),
+    # In the air the toy looks for the ledge below it, past either end by a third of its width at most.
+    (0x64642f, "mov", "al, byte ptr [edx + 0x3dd5]"), (0x646449, "idiv", "ecx"),
+    (0x64647f, "call", "dword ptr [eax + 0x5c]"),
+    # A soft contact in front of the case turns state 0 into state 3, with a quarter of the way to the case's bottom.
+    (0x6467a9, "call", "dword ptr [edx + 0x3c0]"), (0x6467c2, "cmp", "dword ptr [eax + 0x44a0], 0"),
+    (0x6467d5, "mov", "dword ptr [ecx + 0x44a0], 3"), (0x6468e0, "sar", "eax, 2"),
+    # A hard contact in front of the case does not bounce, and the floor holds a toy only in state 0.
+    (0x6470e7, "call", "dword ptr [eax + 0x3c0]"), (0x6475a7, "cmp", "dword ptr [edx + 0x44a0], 0"),
+    # The bounce on a ledge: the heading turned, 0.7 of the speed, a band 4 high at least, rand(), the contact and
+    # state 2 below 12.
+    (0x647a1f, "call", "dword ptr [eax + 0x3c0]"), (0x647b3e, "fmul", "qword ptr [0x6dae78]"),
+    (0x647b5c, "fmul", "qword ptr [0x6daec0]"), (0x647b7a, "cmp", "ecx, 4"), (0x647b8e, "call", "dword ptr [0x6c842c]"),
+    (0x647c05, "mov", "byte ptr [ecx + 0x442a], 1"), (0x647c18, "fcomp", "qword ptr [0x6daea8]"),
+    (0x647c2f, "mov", "dword ptr [eax + 0x44a0], 2"),
+    # A toy that rests on the floor in front of the case is let go again.
+    (0x64899b, "call", "dword ptr [eax + 0x3c0]"), (0x6489aa, "mov", "byte ptr [ebp + 8], 1"),
+    # IsLevitatingOverCase: the case's bottom 10 or more below the toy's, and the shell's rectangle at 0x5c0.
+    (0x644a8e, "add", "edx, 0xa"), (0x644aa3, "add", "ecx, 0x5c0"),
+    # The pillow's constructor clears byte 0x3dd5, so a pillow looks for no ledge (Sprite_Pill, VA 0x6a5758).
+    (0x6a584e, "mov", "byte ptr [eax + 0x3dd5], 0"),
+    # Sprite_Block_X1::RunUpdate knocks a block for a sprite in any physics mode but 3, and a sprite in mode 1 rolls
+    # (slot +0x21c, VA 0x6168d0).
+    (0x616ef8, "call", "dword ptr [edx + 0x21c]"), (0x616efe, "cmp", "eax, 3"), (0x616fb9, "sub", "eax, 1"),
+)
+# The doubles those instructions read.
+FALL_CONSTANTS = {0x6caee8: 1.0, 0x6daa20: 15.0, 0x6c9df0: 100.0, 0x6cc2b0: 0.4, 0x6cae98: 0.5, 0x6dae78: -1.0,
+                  0x6daec0: 0.7, 0x6daea8: 12.0}
+# The slots those calls take, in AlpoSprite's table: GetPhysicsMode, which answers the dword at 0x44a0,
+# GetIsBefore, GetLevitateRect, GetRooted, GetSpeed and IsLevitatingOverCase, and DoPhysics, which BabySprite's table
+# holds empty, so the baby never moves by the physics.
+FALL_SLOTS = {0x21c: "?GetPhysicsMode@AlpoSprite@@UBE?AW4PhysicsMode@@XZ",
+              0x270: "?GetIsBefore@AlpoSprite@@UBE_NABV1@@Z",
+              0x2c4: "?GetLevitateRect@AlpoSprite@@UBEABU?$XTRect@HJ@@XZ", 0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
+              0x358: "?GetSpeed@AlpoSprite@@UAENXZ", 0x398: "?DoPhysics@AlpoSprite@@UAEXXZ",
+              0x3c0: "?IsLevitatingOverCase@AlpoSprite@@UAE_NAAU?$XTRect@HJ@@@Z"}
 
 
 def immediate(code: bytes, offset: int) -> int:
@@ -378,6 +438,35 @@ class InstalledRoomTests(unittest.TestCase):
             with self.subTest(routine=name):
                 self.assertEqual(exports[name], routine)
                 self.assertEqual(exe.get_data(read - base, len(expected) // 2).hex(), expected)
+
+    def test_a_falling_toy_meets_the_short_ledges_and_the_case(self):
+        import capstone
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        exe = pefile.PE(str(GAME / "Babyz.exe"), fast_load=True)
+        exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        base = exe.OPTIONAL_HEADER.ImageBase
+        exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
+                   if symbol.name}
+        self.assertEqual((exports["?DoDefaultPhysics@AlpoSprite@@UAEX_N@Z"], exports[FALL_SLOTS[0x3c0]]),
+                         (0x644b0c, 0x6449f7))
+        for va, mnemonic, operands in FALL_INSTRUCTIONS:
+            with self.subTest(va=f"{va:#x}"):
+                instruction = next(decoder.disasm(exe.get_data(va - base, 16), va))
+                self.assertEqual((instruction.mnemonic, instruction.op_str), (mnemonic, operands))
+        self.assertEqual({va: struct.unpack("<d", exe.get_data(va - base, 8))[0] for va in FALL_CONSTANTS},
+                         FALL_CONSTANTS)
+
+        def slot(table, offset):
+            return struct.unpack("<I", exe.get_data(exports[table] - base + offset, 4))[0]
+
+        self.assertEqual({offset: slot("??_7AlpoSprite@@6BXSound@@@", offset) for offset in FALL_SLOTS},
+                         {offset: exports[name] for offset, name in FALL_SLOTS.items()})
+        self.assertEqual(slot("??_7BabySprite@@6BXSound@@@", 0x398), exports["?DoPhysics@CharacterSprite@@UAEXXZ"])
+        # The release and the air push 1 and 0 for GetLedgeList's two flags. With the last one set GetLedgeList takes
+        # every ledge of the list without testing the ledge's second flag (VA 0x68676b-0x686798).
+        for push in (0x64578a, 0x64645a):
+            self.assertEqual(exe.get_data(push - base, 4).hex(), "6a016a00", f"{push:#x}")
+        self.assertEqual(exe.get_data(0x68676b - base, 13).hex(), "8b4d1081e1ff00000085c97526")
 
     def test_saved_rooms_hold_the_larger_first_fill(self):
         for room, rows in FIRST_FILL.items():

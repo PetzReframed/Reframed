@@ -1,0 +1,323 @@
+"""Compare the baby's play at an instrument on the Babyz pages with a supplied Babyz installation
+(babyz/autonomous-play.md#playing-music).
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_play_music`. Each case decodes the
+instructions at the addresses that `searchEventGoals`, `PLANS[26]`, `playMusic` and `musicUpdate` in
+`web/babyz/entry-playback.mjs` and the section of the documentation cite, or reads the metascripts and the toy modules
+they rely on, so a different build fails instead of passing silently.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile
+from server.petz.scp import ScpFile, command_table
+from tools.babyz.entry_animation import MUSIC_METASCRIPTS, metascripts
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+GOAL_MANAGER_VTABLE = 0x6c9b30
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to compare the play at an instrument with a Babyz installation")
+class InstalledPlayMusicTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import capstone
+        game = Path(GAME_DIR)
+        cls.exe = PeFile(game / "Babyz.exe")
+        cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        module = PeFile(game / "Resource/BabyzRez.dll")
+        specs = command_table((game / "Babyz.exe").read_bytes())
+        cls.master = ScpFile(module.get("SCP", "BABY"), specs)
+        cls.sources = [("BABY", cls.master), ("CU", ScpFile(module.get("SCP", "CU"), specs))]
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def at(self, *addresses):
+        """The instruction that starts at each address, as (mnemonic, operands)."""
+        found = []
+        for address in addresses:
+            instruction = next(self.decoder.disasm(self.read(address, 15), address))
+            found.append((instruction.mnemonic, instruction.op_str))
+        return found
+
+    def slot(self, table, offset):
+        return struct.unpack("<I", self.read(table + offset, 4))[0]
+
+    def test_table_slots_name_the_routines_of_the_play(self):
+        # GetDrawRect, GetDrawPoint, GetAdjValue, AlpoSprite::percentChance, GetSpriteLocation1,
+        # GetSpriteHoldingSprite1, GetWhatThisSpriteIsHolding1, IsSpriteInStrongContainer1, GetSpriteRotation1,
+        # SetFreeToAutoTalk, PopScript, FilterCryingForIt, GetDevelopmentStageForSkill, SetDevelopmentStageForSkill,
+        # HandleMusicalInstrumentTapped, PickNextSoloMusicalScript, HandleJamming, UpdateJamSessionPartners,
+        # ComposeAndStartANewJam, CheckForScrubbingOrTickling, DockToDrum1, LocomoteToSprite1, PlayMusic2,
+        # GetBabyBiorhythm2, ResetLocomoteVariables0, EventMusicalInstrument, AmIOKToDoStuff, GotPlayedWith,
+        # IFeelOKAbout, HandleRewarded, PushScript and GetMusicalInstrumentNearby of BabySprite, and
+        # ScriptSprite::SetHeadTracking.
+        for offset, target in ((0x38, 0x42c660), (0x40, 0x42c6e0), (0x238, 0x40f340), (0x394, 0x4113d0),
+                               (0x420, 0x5d5961), (0x444, 0x5d6979), (0x448, 0x5d699c), (0x464, 0x5d6646),
+                               (0x47c, 0x5d6aa5), (0x524, 0x5db168), (0x578, 0x588a4d), (0x588, 0x551748),
+                               (0x624, 0x44a03c), (0x628, 0x44a074), (0x6fc, 0x6068bf), (0x700, 0x60732b),
+                               (0x704, 0x607624), (0x708, 0x6076c7), (0x710, 0x607b77), (0x714, 0x5cb095),
+                               (0x7c4, 0x52bcc7), (0x7ec, 0x52c36c), (0x810, 0x52cc65), (0x84c, 0x52dc30),
+                               (0x858, 0x52d84a), (0x8bc, 0x532701), (0x8c8, 0x560933), (0x8cc, 0x560c66),
+                               (0x8d0, 0x560a68), (0x8dc, 0x5cf0e8), (0x8e8, 0x58baf8), (0x9a8, 0x593667),
+                               (0x13c, 0x4dae26)):
+            self.assertEqual(self.slot(BABY_VTABLE, offset), target, hex(offset))
+        # PlanSuccess, PlanFailure, SetPlanStepStatus and SetupGoToStep of the goal manager.
+        for offset, target in ((0x54, 0x5ac328), (0x58, 0x5ac391), (0x5c, 0x5ac2fb), (0x68, 0x5ae165)):
+            self.assertEqual(self.slot(GOAL_MANAGER_VTABLE, offset), target, hex(offset))
+
+    def test_goal_22_s_filter(self):
+        # The filter answers contexts 0 and 3. Before any draw it refuses a sprite whose adjective 34 is not above 0,
+        # a baby whose active goal is goal 22 and, through FilterCryingForIt, a crying baby. AmIOKToDoStuff must then
+        # pass, adjective 0 must be neither 4 nor 5, and GetBabyBiorhythm2(0), the energy, must be at least 15.
+        self.assertEqual(self.at(0x5492e0, 0x5492e6, 0x54930b, 0x54931b, 0x549323, 0x549343, 0x549364, 0x5493d3,
+                                 0x54942d, 0x549460, 0x549491, 0x54949f, 0x5494a5),
+                         [("cmp", "dword ptr [ebp + 0xc], 0"), ("cmp", "dword ptr [ebp + 0xc], 3"), ("push", "0x22"),
+                          ("call", "dword ptr [edx + 0x238]"), ("jg", "0x54932c"), ("cmp", "dword ptr [eax + 4], 0x16"),
+                          ("call", "dword ptr [eax + 0x588]"), ("call", "dword ptr [eax + 0x8c8]"), ("cmp", "eax, 4"),
+                          ("cmp", "eax, 5"), ("push", "0"), ("call", "dword ptr [eax + 0x84c]"), ("cmp", "eax, 0xf")])
+        # It refuses the empty sprite, at 0x7c8c10, and at development stage 7 in skill 2 looks for another baby whose
+        # active goal is goal 22 with the sprite as its interactor, and then at a percent draw below 90 for another
+        # instrument nearby. It tests the strong container and IFeelOKAbout, and keeps at [ebp - 0x28] the baby's
+        # attitude match for the sprite, Personality::MatchAttitude with a DataValue of 100 and 100. The weight's
+        # multiplier starts at 1.0.
+        self.assertEqual(self.at(0x5494dd, 0x5494f6, 0x549500, 0x549509, 0x549621, 0x54963c, 0x549671, 0x549684,
+                                 0x54969f, 0x5497d6, 0x549807, 0x54991b, 0x54991d, 0x549925, 0x549961, 0x549969,
+                                 0x54997a, 0x5492d9),
+                         [("cmp", "edx, dword ptr [0x7c8c10]"), ("push", "2"), ("call", "dword ptr [edx + 0x624]"),
+                          ("cmp", "dword ptr [ebp - 0x14], 7"), ("cmp", "dword ptr [eax + 4], 0x16"),
+                          ("mov", "edx, dword ptr [ecx + 0x540c]"), ("call", "dword ptr [0x6c842c]"),
+                          ("cmp", "edx, 0x5a"), ("call", "dword ptr [edx + 0x9a8]"),
+                          ("call", "dword ptr [edx + 0x464]"), ("call", "dword ptr [edx + 0x8d0]"), ("push", "0x64"),
+                          ("push", "0x64"),
+                          ("call", "0x5e1fd1"), ("call", "dword ptr [eax + 0x3f0]"), ("call", "0x5b647e"),
+                          ("mov", "dword ptr [ebp - 0x28], ecx"), ("mov", "dword ptr [ebp - 0x1c], 0x3ff00000")])
+        # In context 0 the priority is 25 for an event other than 20, 5, 6, 21 and 4, and 75, or 98 with the cursor as
+        # the second sprite, for those, and event 17 sets 98. The weight is 200 for a baby that cries for the sprite,
+        # and otherwise 500 for event 17 and 100 for any other, plus a third of the match, times the multiplier.
+        self.assertEqual(self.at(0x549ca4, 0x549cc8, 0x549cdc, 0x549cee, 0x549cf1, 0x549d05, 0x549d0e, 0x549d21,
+                                 0x549d2d, 0x549d34, 0x549d3a, 0x549d93, 0x549db7, 0x549dbd, 0x549dc0),
+                         [("cmp", "dword ptr [ebp + 0xc], 0"), ("mov", "dword ptr [ebp - 0x150], 0x19"),
+                          ("cmp", "edx, dword ptr [0x7c71a0]"), ("and", "eax, 0x17"), ("add", "eax, 0x4b"),
+                          ("cmp", "dword ptr [ebp + 0x10], 0x11"), ("mov", "dword ptr [eax], 0x62"),
+                          ("mov", "dword ptr [ebp - 0x18], 0xc8"), ("sub", "edx, 0x11"), ("and", "edx, 0xfffffe70"),
+                          ("add", "edx, 0x1f4"), ("mov", "esi, 3"), ("fild", "dword ptr [ebp - 0x15c]"),
+                          ("fmul", "qword ptr [ebp - 0x20]"), ("call", "0x6b4fe4")])
+
+    def test_goal_22_s_execute_and_byte_0x17(self):
+        # Execute sets bytes 0x15c and 0x15f and selects plan 26 at status 0, and turns statuses 3 and 4 into 5. The
+        # constructor, which RegisterDefaultGoals calls, sets byte 0x17, which AddGoal reads for a goal whose sprite the
+        # baby holds.
+        self.assertEqual(self.at(0x549e00, 0x549e0a, 0x549e14, 0x549e20, 0x549249, 0x5a5874),
+                         [("mov", "byte ptr [edx + 0x15c], 1"), ("mov", "byte ptr [eax + 0x15f], 1"),
+                          ("mov", "dword ptr [ecx + 0x44], 0x1a"), ("mov", "dword ptr [edx + 0x34], 5"),
+                          ("mov", "byte ptr [edx + 0x17], 1"), ("call", "0x54921c")])
+
+    def test_plan_26_s_steps(self):
+        # The jump table: counters 0, 4, 5, 6, 8, 12 and 16 and the jam's 68, 70, 72 and 74 have code of their own, and
+        # every other one up to 74 and any above it goes to the tail.
+        self.assertEqual(self.at(0x5716e9, 0x5716f0), [("cmp", "dword ptr [ebp - 0x124], 0x4a"), ("ja", "0x5721ff")])
+        cases = {0: 0x57170b, 4: 0x571c8f, 5: 0x571d93, 6: 0x571dfa, 8: 0x571f01, 12: 0x571f68, 16: 0x571f95,
+                 68: 0x572000, 70: 0x57206e, 72: 0x572087, 74: 0x57219c}
+        targets = [struct.unpack("<I", self.read(0x57228b + 4 * case, 4))[0] for case in self.read(0x5722bb, 75)]
+        self.assertEqual(targets, [cases.get(counter, 0x5721ff) for counter in range(75)])
+        # Counter 0 goes to step 12 for a baby that holds the instrument or keeps it at field 0x47b8, and to step 68,
+        # the jam, while another baby's active goal is goal 22.
+        self.assertEqual(self.at(0x571723, 0x571740, 0x57175b, 0x571775, 0x5718be, 0x571a02, 0x571a1c),
+                         [("call", "dword ptr [edx + 0x448]"), ("mov", "eax, dword ptr [edx + 0x47b8]"),
+                          ("push", "0xc"), ("call", "dword ptr [edx + 0x68]"), ("cmp", "dword ptr [eax + 4], 0x16"),
+                          ("push", "0x44"), ("call", "dword ptr [edx + 0x68]")])
+        # Otherwise it takes the instrument's location, moves it 100 pixels toward the baby's side when it lies less
+        # than 75 pixels below the baby's draw point and 100 pixels up, but to at least 20 below the horizon there, puts
+        # the location sprite at field 0x53dc there, resets the locomotion variables, watches the instrument and goes
+        # to the location sprite in locomotion mode 9.
+        self.assertEqual(self.at(0x571aa5, 0x571ad7, 0x571add, 0x571afb, 0x571afe, 0x571aff, 0x571b01, 0x571b21,
+                                 0x571b56, 0x571b59, 0x571ba7, 0x571bd6, 0x571be1, 0x571bf1, 0x571bf7, 0x571bff,
+                                 0x571c27),
+                         [("call", "dword ptr [eax + 0x420]"), ("sub", "edx, 0x4b"), ("jle", "0x571b18"),
+                          ("setge", "al"), ("dec", "eax"), ("and", "al, 0x38"), ("add", "eax, 0x64"),
+                          ("sub", "edx, 0x64"), ("call", "dword ptr [edx + 0x78]"), ("add", "eax, 0x14"),
+                          ("mov", "eax, dword ptr [edx + 0x53dc]"), ("call", "dword ptr [eax + 0x44]"),
+                          ("call", "dword ptr [edx + 0x858]"), ("add", "ecx, 0x4684"), ("call", "0x611ef0"),
+                          ("mov", "dword ptr [edx + 0x462c], 9"), ("call", "dword ptr [edx + 0x7ec]")])
+        # Counter 4 fails the plan for an instrument whose location lies less than 100 pixels below the horizon, and
+        # otherwise goes to the instrument in locomotion mode 4 with an angle tolerance of 32 and a reach of two thirds
+        # of field 0x46b0. Counter 5 fails it for a baby whose draw point lies below the instrument's.
+        self.assertEqual(self.at(0x571cc6, 0x571ccf, 0x571d06, 0x571d09, 0x571d0b, 0x571d21, 0x571d31, 0x571d3a,
+                                 0x571d47, 0x571d54, 0x571d5a, 0x571d5d, 0x571d67, 0x571d88, 0x571db7, 0x571dce,
+                                 0x571dd4, 0x571dd7, 0x571ded),
+                         [("call", "dword ptr [eax + 0x420]"), ("sub", "esi, 0x64"), ("call", "dword ptr [edx + 0x78]"),
+                          ("cmp", "esi, eax"), ("jge", "0x571d29"), ("call", "dword ptr [edx + 0x58]"),
+                          ("call", "dword ptr [edx + 0x858]"), ("mov", "dword ptr [eax + 0x462c], 4"),
+                          ("mov", "dword ptr [ecx + 0x4614], 0x20"), ("mov", "eax, dword ptr [edx + 0x46b0]"),
+                          ("shl", "eax, 1"), ("mov", "ecx, 3"), ("mov", "dword ptr [edx + 0x4608], eax"),
+                          ("call", "dword ptr [edx + 0x7ec]"), ("call", "dword ptr [edx + 0x40]"),
+                          ("call", "dword ptr [edx + 0x40]"), ("cmp", "ecx, dword ptr [eax + 4]"),
+                          ("jle", "0x571df5"), ("call", "dword ptr [eax + 0x58]")])
+        # Counter 6 goes on to step 8 for the Drum, toy type 25, and otherwise to step 12 for a baby turned at most 32
+        # either way the bottom of whose draw rectangle lies at most 10 pixels below the instrument's, and to step 16.
+        self.assertEqual(self.at(0x571e12, 0x571e22, 0x571e28, 0x571e2b, 0x571e3d, 0x571e6e, 0x571e75, 0x571e97,
+                                 0x571eaa, 0x571ead, 0x571eb0, 0x571eb3, 0x571eb6, 0x571eb8, 0x571ed2, 0x571eda,
+                                 0x571ef4),
+                         [("push", "2"), ("call", "dword ptr [edx + 0x238]"), ("cmp", "eax, 0x19"),
+                          ("je", "0x571efc"), ("call", "dword ptr [edx + 0x47c]"),
+                          ("cmp", "dword ptr [ebp - 0x144], 0x20"), ("jg", "0x571eb8"),
+                          ("call", "dword ptr [eax + 0x38]"), ("call", "dword ptr [edx + 0x38]"),
+                          ("mov", "ecx, dword ptr [esi + 0xc]"), ("sub", "ecx, dword ptr [eax + 0xc]"),
+                          ("cmp", "ecx, 0xa"), ("jle", "0x571eda"), ("push", "0x10"),
+                          ("call", "dword ptr [edx + 0x68]"), ("push", "0xc"), ("call", "dword ptr [edx + 0x68]")])
+        # Counter 8 fails the plan for a drum that something holds and otherwise docks to it, counter 12 plays the
+        # instrument with the empty sprite, and counter 16 rewards the baby and succeeds.
+        self.assertEqual(self.at(0x571f1c, 0x571f3a, 0x571f5d, 0x571f74, 0x571f8a, 0x571fde, 0x571ff8),
+                         [("call", "dword ptr [edx + 0x444]"), ("call", "dword ptr [edx + 0x58]"),
+                          ("call", "dword ptr [edx + 0x7c4]"), ("mov", "edx, dword ptr [0x7c8c10]"),
+                          ("call", "dword ptr [edx + 0x810]"), ("call", "dword ptr [edx + 0x8dc]"),
+                          ("call", "dword ptr [edx + 0x54]")])
+        # The tail ends a step that succeeded with status 5 and updates the plan, and fails the plan in phase 3.
+        # CleanUp clears field 0x54e8, the jam's.
+        self.assertEqual(self.at(0x57221f, 0x572227, 0x572246, 0x57225e, 0x572277, 0x57232f),
+                         [("cmp", "ecx, 2"), ("mov", "dword ptr [edx + 0x34], 5"), ("call", "dword ptr [edx + 0x50]"),
+                          ("cmp", "ecx, 3"), ("call", "dword ptr [eax + 0x58]"),
+                          ("mov", "dword ptr [ecx + 0x54e8], 0")])
+
+    def test_state_39_s_entry(self):
+        # PlayMusic2 keeps the rest of the shown action and enters state 39, which first checks for scrubbing or
+        # tickling and reads the development stage in skill 2. The entry turns automatic talking off, clears the count
+        # of the hand's events for the jam, notes the instrument's draw point, clears the emotion, its countdown and the
+        # counts of the updates, and draws byte 0x760c at a percent below 25. At development stage 0 it keeps metascript
+        # 536, or 537 for the Drum, at field 0x5420, draws the countdown as rand2(1, 10) and pushes the metascript.
+        self.assertEqual(self.at(0x52cddb, 0x52cde1, 0x52cde6, 0x60570e, 0x605714, 0x60571e, 0x605724, 0x605737,
+                                 0x605741, 0x60574a, 0x6058d4, 0x6058df, 0x6058e5, 0x6058ee, 0x6058fb, 0x605908,
+                                 0x60592c, 0x605936, 0x605949, 0x605952, 0x605958, 0x605977, 0x605983, 0x605996,
+                                 0x60599c, 0x60599e, 0x6059a0, 0x6059ab, 0x605a69),
+                         [("call", "dword ptr [edx + 0x98]"), ("push", "0x27"), ("call", "0x5885da"),
+                          ("call", "dword ptr [edx + 0x714]"), ("push", "2"), ("call", "dword ptr [edx + 0x624]"),
+                          ("mov", "dword ptr [ebp - 0x14], eax"), ("push", "0"), ("call", "dword ptr [edx + 0x524]"),
+                          ("mov", "dword ptr [eax + 0x7440], 0"), ("call", "dword ptr [edx + 0x40]"),
+                          ("mov", "dword ptr [eax + 0x75d4], ecx"), ("mov", "dword ptr [eax + 0x75d8], edx"),
+                          ("mov", "dword ptr [ecx + 0x7614], 0xffffffff"),
+                          ("mov", "dword ptr [edx + 0x7618], 0xffffffff"), ("mov", "dword ptr [eax + 0x761c], 0"),
+                          ("mov", "dword ptr [eax + 0x7564], 0"), ("call", "dword ptr [0x6c842c]"),
+                          ("cmp", "edx, 0x19"), ("mov", "byte ptr [ecx + 0x760c], al"),
+                          ("cmp", "dword ptr [ebp - 0x14], 0"), ("mov", "dword ptr [ebp - 0x180], 0x218"),
+                          ("mov", "dword ptr [ebp - 0x180], 0x219"), ("mov", "dword ptr [ecx + 0x5420], edx"),
+                          ("push", "0xa"), ("push", "1"), ("call", "0x4f9165"),
+                          ("mov", "dword ptr [ecx + 0x7618], eax"), ("call", "dword ptr [eax + 0x8e8]")])
+        # The entry attaches an interactor of toy type 25, the Drum, at universal ball 24.
+        self.assertEqual(self.at(0x60563d, 0x605864, 0x605869, 0x605881, 0x60588b, 0x6058a1),
+                         [("cmp", "eax, 0x19"), ("je", "0x6058a7"), ("mov", "edx, dword ptr [ecx + 0x540c]"),
+                          ("push", "0x18"), ("call", "dword ptr [edx + 0x154]"), ("call", "dword ptr [edx + 0x49c]")])
+
+    def test_state_39_s_update(self):
+        # Each update counts fields 0x7564 and 0x761c up, looks for partners to jam with, counts the countdown down
+        # until it lies below 0 and, in the update that takes it from 0, takes the state's emotion away and gives a baby
+        # at development stage 0 or 1 emotion 4 at priority 75 and strength 10 that stays (EmotionToken, VA 0x5a24f0:
+        # decay type 2 and 1). It then asks HandleMusicalInstrumentTapped and pops, and a pop that shows a frame ends
+        # the update.
+        self.assertEqual(self.at(0x605bc7, 0x605bcd, 0x605bdc, 0x605be2, 0x605bf6, 0x605d64, 0x605d6b, 0x605d83,
+                                 0x605d91, 0x605db5, 0x605db8, 0x605dbe, 0x605dc8, 0x605dca, 0x605dcc, 0x605dce,
+                                 0x605dd0, 0x605e1e, 0x605e2d, 0x605e66, 0x605e6c, 0x606058, 0x60606a, 0x606079),
+                         [("mov", "ecx, dword ptr [eax + 0x7564]"), ("add", "ecx, 1"),
+                          ("mov", "ecx, dword ptr [eax + 0x761c]"), ("add", "ecx, 1"),
+                          ("call", "dword ptr [edx + 0x704]"), ("cmp", "dword ptr [ecx + 0x7618], 0"),
+                          ("jl", "0x606050"), ("sub", "edx, 1"), ("jne", "0x606050"),
+                          ("call", "dword ptr [edx + 0x18]"), ("cmp", "dword ptr [ebp - 0x14], 0"),
+                          ("cmp", "dword ptr [ebp - 0x14], 1"), ("push", "1"), ("push", "2"), ("push", "1"),
+                          ("push", "0xa"), ("push", "0x4b"), ("push", "4"), ("call", "0x5a24f0"),
+                          ("call", "dword ptr [eax + 0x10]"), ("mov", "dword ptr [ecx + 0x7614], eax"),
+                          ("call", "dword ptr [edx + 0x6fc]"), ("call", "dword ptr [edx + 0x578]"),
+                          ("jmp", "0x606710")])
+        # It ends the step with status 4, and the update, for an instrument that a holder other than the baby holds
+        # (GetSpriteHoldingSprite1) or whose draw point is no longer the one the entry noted at fields 0x75d4 and
+        # 0x75d8.
+        self.assertEqual(self.at(0x605c7e, 0x605c90, 0x605c95, 0x605cab, 0x605cae, 0x605cd1, 0x605cee, 0x605d05,
+                                 0x605d18, 0x605d43, 0x605d59, 0x605d5c),
+                         [("call", "dword ptr [edx + 0x444]"), ("cmp", "eax, dword ptr [ebp - 0x28]"), ("push", "4"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("jmp", "0x606710"), ("add", "eax, 0x75d4"),
+                          ("call", "dword ptr [eax + 0x40]"), ("cmp", "eax, dword ptr [edx]"),
+                          ("cmp", "eax, dword ptr [edx + 4]"), ("push", "4"), ("call", "dword ptr [eax + 0x5c]"),
+                          ("jmp", "0x606710")])
+        # The exit frees the baby to talk on its own and lets go of what it holds, DetachSprites(-1, 666).
+        self.assertEqual(self.at(0x605a80, 0x605a8a, 0x605b89, 0x605b8e, 0x605b98),
+                         [("push", "1"), ("call", "dword ptr [eax + 0x524]"), ("push", "0x29a"), ("push", "-1"),
+                          ("call", "dword ptr [eax + 0x4a8]")])
+        # Cue 4 turns the head to the instrument and cue 6 sounds it (ScriptSprite::IsCued, VA 0x4d4774,
+        # Sprite_Piano::HitPiano, VA 0x633b97). A pop that completes the script ends the step with status 3 after more
+        # than 420 updates at a percent draw below 3, which ends the update, and otherwise, without a jam,
+        # PickNextSoloMusicalScript runs and the state pushes and pops the metascript at field 0x5420.
+        self.assertEqual(self.at(0x6064b0, 0x6064b5, 0x60651f, 0x606525, 0x60652a, 0x60665d, 0x606675, 0x606683,
+                                 0x60668d, 0x60668f, 0x6066a2, 0x6066b1, 0x6066c7, 0x6066ca, 0x6066cf, 0x6066e0,
+                                 0x6066e9, 0x6066f8, 0x60670a),
+                         [("push", "4"), ("call", "0x4d4774"), ("call", "dword ptr [eax + 0x13c]"), ("push", "6"),
+                          ("call", "0x4d4774"), ("call", "0x633b97"), ("and", "ecx, 1"),
+                          ("cmp", "dword ptr [edx + 0x7564], 0x1a4"), ("jle", "0x6066cc"),
+                          ("call", "dword ptr [0x6c842c]"), ("cmp", "edx, 3"), ("push", "3"),
+                          ("call", "dword ptr [edx + 0x5c]"), ("jmp", "0x606710"),
+                          ("cmp", "dword ptr [eax + 0x54e8], 0"),
+                          ("call", "dword ptr [edx + 0x700]"), ("mov", "ecx, dword ptr [eax + 0x5420]"),
+                          ("call", "dword ptr [eax + 0x8e8]"), ("call", "dword ptr [eax + 0x578]")])
+        # At development stage 0 in skill 2, PickNextSoloMusicalScript ends the step with status 3 after more than 140
+        # updates of field 0x761c at percentChance(10), and otherwise takes metascript 536 or 537 again. HandleJamming
+        # looks for partners in every 14th update, and UpdateJamSessionPartners finds them only at development stage 7.
+        # HandleMusicalInstrumentTapped reads byte 0x51df, which a press on the played instrument sets, clears field
+        # 0x761c and reads byte 0x760c.
+        self.assertEqual(self.at(0x607378, 0x607382, 0x60739e, 0x6073ab, 0x6073b5, 0x6073b7, 0x6073c1, 0x6073d0,
+                                 0x6073e6, 0x607407, 0x607410, 0x60765b, 0x60775b, 0x606976, 0x60698a, 0x60727c),
+                         [("push", "2"), ("call", "dword ptr [eax + 0x624]"), ("cmp", "dword ptr [ebp - 4], 0"),
+                          ("cmp", "dword ptr [eax + 0x761c], 0x8c"), ("jle", "0x6073ee"), ("push", "0xa"),
+                          ("call", "dword ptr [edx + 0x394]"), ("push", "3"), ("call", "dword ptr [edx + 0x5c]"),
+                          ("mov", "dword ptr [ebp - 0x20], 0x218"), ("mov", "dword ptr [ebp - 0x20], 0x219"),
+                          ("mov", "ecx, 0xe"), ("cmp", "dword ptr [ebp - 0x10], 7"),
+                          ("mov", "cl, byte ptr [eax + 0x51df]"), ("mov", "dword ptr [edx + 0x761c], 0"),
+                          ("mov", "al, byte ptr [edx + 0x760c]")])
+        # AlpoSprite::percentChance draws (rand() >> 2) % 100 below its argument.
+        self.assertEqual(self.at(0x4113d7, 0x4113dd, 0x4113e1, 0x4113ea, 0x4113ed),
+                         [("call", "dword ptr [0x6c842c]"), ("sar", "eax, 2"), ("mov", "ecx, 0x64"),
+                          ("cmp", "edx, dword ptr [ebp + 8]"), ("setl", "al")])
+
+    def test_metascript_536_sits_without_the_cue_that_sounds_the_instrument(self):
+        # Metascript 536 looks at the instrument with cue 4 and plays action 3, and 537, the Drum's, action 2. Neither
+        # carries cue 6, and neither action carries a cue: they are single sequences of frames, action 3 in state 4.
+        self.assertIn(536, MUSIC_METASCRIPTS)
+        scripts = metascripts(self.sources, (536, 537))
+        for name, action in (("536", 3), ("537", 2)):
+            script, = scripts[name]
+            self.assertEqual(script[0], ["cueCode1", 4])
+            self.assertEqual({op[1] for op in script if op[0] == "playAction2"}, {action})
+            self.assertEqual({op[1] for op in script if op[0] == "cueCode1"}, {4})
+        for action in (2, 3):
+            self.assertEqual({tuple(ins.command for ins in self.master.scripts[offset].instructions)
+                              for offset in self.master.actions[action].scripts}, {("startPos", "sequence2", "endPos")})
+        self.assertEqual((self.master.actions[3].start_state, self.master.actions[3].end_state), (4, 4))
+
+    def test_only_the_floor_piano_and_the_drum_are_noisy(self):
+        # Of the installed toy modules only the Floor Piano and the Drum call SetAdjValue (slot +0x23c) with adjective
+        # 34, NiceNoisy, as the last argument they push, so they are the only toys goal 22 answers.
+        import capstone
+        import pefile
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.skipdata = True
+        found = set()
+        for path in sorted((Path(GAME_DIR) / "Resource/Toyz").glob("*.toy")):
+            module = pefile.PE(str(path), fast_load=True)
+            base = module.OPTIONAL_HEADER.ImageBase
+            for section in module.sections:
+                if not section.Characteristics & 0x20000000:
+                    continue
+                code = list(decoder.disasm(section.get_data(), base + section.VirtualAddress))
+                for index, instruction in enumerate(code):
+                    if instruction.mnemonic == "call" and instruction.op_str.endswith("+ 0x23c]"):
+                        pushes = [ins.op_str for ins in code[max(0, index - 8):index] if ins.mnemonic == "push"]
+                        if pushes and pushes[-1] == "0x22":
+                            found.add(path.name)
+        self.assertEqual(found, {"Drum.toy", "Floor Piano.toy"})
+
+
+if __name__ == "__main__":
+    unittest.main()

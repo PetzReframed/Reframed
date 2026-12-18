@@ -1,8 +1,10 @@
 // The Clothes Closet's medicine cabinet and its toys (web/babyz/closet.mjs, web/babyz/intercom.mjs,
 // babyz/rooms.md#the-medicine-cabinet): the doors open at a press and shut at a press on their left or right seventh,
 // the open cabinet gives the hand a toy and takes one back, the Towel scrubs the baby as the Rag does, held by its own
-// anchor, the Blue Brush strokes only the top of the baby's head, the Thermometer shows Off in the hand, and the
-// Medicine Bottle is taken by its bottom 40 rows.
+// anchor, the Blue Brush strokes only the top of the baby's head, the Thermometer reads the illness of the baby
+// whose head it is held over, the Medicine Bottle is taken by its bottom 40 rows while it holds its Medicine Dropper,
+// a press on its upper part gives the hand the dropper, which a baby's dose empties, and the dropper let go over the
+// bottle goes back in.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {TAKEN_UPDATES, bindDoorCloset, closetTaking} from "../../web/babyz/closet.mjs";
@@ -163,8 +165,10 @@ function clockWith(records) {
 
 // A toy of the Clothes Closet with the given groups, each frame `size` pixels, in a room whose baby shows a frame with
 // one ball of radius 20 at (200, 100) and its ball 35 of radius 5 ten pixels above. The baby's draw rectangle, its
-// balls plus 5 pixels, is (175, 75)-(225, 125), and the top of its head ends at 90 - 20 = 70.
-function cabinetToy(id, kind, groups, sounds, {size = [36, 36], transform = "translate(0 0)", toySize} = {}) {
+// balls plus 5 pixels, is (175, 75)-(225, 125), and the top of its head ends at 90 - 20 = 70. `values` are the
+// baby's kept brain values (web/babyz/storage-page.mjs).
+function cabinetToy(id, kind, groups, sounds, {size = [36, 36], transform = "translate(0 0)", toySize,
+                                              values} = {}) {
   const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
                                   setAttribute: (key, value) => { attributes[key] = String(value); },
                                   removeAttribute: key => { delete attributes[key]; }});
@@ -181,7 +185,8 @@ function cabinetToy(id, kind, groups, sounds, {size = [36, 36], transform = "tra
   const toy = {
     ...element({transform}), id, dataset: {toyKind: kind, room: "Clothes Closet", ...(toySize ? {toySize} : {})},
     listeners,
-    ownerDocument: {addEventListener() {}, getElementById: name => name === "entry-reference-3" ? babyFrame : null},
+    ownerDocument: {addEventListener() {}, getElementById: name => name === "entry-reference-3" ? babyFrame
+      : name === "babyz-storage" && values ? {dataset: values} : null},
     closest: () => scene, setPointerCapture() {}, addEventListener(type, fn) { listeners[type] = fn; },
     dispatchEvent(event) { sounds.push(event.type); },
     querySelectorAll(selector) {
@@ -227,6 +232,26 @@ test("the Towel scrubs the baby it overlaps in the hand as the Rag does, held by
   assert.deepEqual([sounds.at(-1), shown()], ["babyz-towel-drop", ["RestingA 0"]]);
   assert.deepEqual(JSON.parse(records.get("babyz:Clothes Closet:toy:clothes-closet-towel")),
                    {rect: [190, 100, 226, 136], friction: 80, elasticity: 10});
+});
+
+test("a Towel scrubs only the upper half of a baby that the tub holds", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance} = clockWith(records);
+  const {toy, pose} = cabinetToy("clothes-closet-towel", "towel",
+                                 [["RestingA", 1], ["GrabbedA", 1], ["DroppedA", 1], ["Scrubbing", 3]], sounds,
+                                 {toySize: "100"});
+  pose.dataset = {container: "bathtub"};
+  bindNurseryToy(toy, clock);
+  // The baby's draw rectangle (175, 75)-(225, 125) counts down to row 100, so less 5 a Towel whose top is on row 95
+  // scrubs nothing, where out of the tub it would scrub.
+  toy.listeners.pointerdown({...HAND, clientX: 490, clientY: 445});
+  advance();
+  advance();
+  assert.deepEqual([toy.attributes.transform, sounds], ["translate(190 95)", ["babyz-towel-pickup"]]);
+  // One row higher it scrubs.
+  toy.listeners.pointermove({...HAND, clientX: 490, clientY: 444});
+  advance();
+  assert.deepEqual(sounds, ["babyz-towel-pickup", "babyz-towel-scrub"]);
 });
 
 test("the Blue Brush strokes the top of the baby's head, once each time its UsedA frames end", () => {
@@ -276,29 +301,90 @@ test("the Blue Brush strokes the top of the baby's head, once each time its Used
                    {rect: [190, 60, 226, 96], friction: 29, elasticity: 15, size: 40});
 });
 
-test("the Thermometer shows Off in the hand, also over the baby, and lies down after a release", () => {
+test("the Thermometer held over the baby's head reads its illness, one beep for each step it climbs", () => {
   const records = new Map(), sounds = [];
   const {clock, advance, pagehide} = clockWith(records);
+  const steps = Array.from({length: 7}, (_, step) => ["On" + (step + 1), 1]);
   const {toy, shown} = cabinetToy("clothes-closet-thermometer-closet-1", "thermometer",
-                                  [["RestingA", 1], ["Off", 1], ["DroppedA", 1], ["On1", 1]], sounds, {toySize: "100"});
+                                  [["RestingA", 1], ["Off", 1], ["DroppedA", 1], ...steps], sounds,
+                                  {toySize: "100", values: {brain5: "60"}});
   bindNurseryToy(toy, clock);
-  // The hand holds it by (330, 300), over the baby's head.
+  const beeps = () => sounds.filter(type => type === "babyz-thermometer-beep").length;
+  const run = updates => { for (let update = 0; update < updates; update++) advance(); };
+  // The hand holds it by (330, 300). Its drawn rectangle (190, 60)-(226, 96) reaches above the line 20 rows above
+  // ball 35 and below the top of the baby's draw rectangle: the first update starts at step 0, and the update whose
+  // count passes 15 takes step 1, On1, with a beep, which the next update shows.
   toy.listeners.pointerdown({...HAND, clientX: 520, clientY: 360});
   assert.deepEqual([toy.attributes.transform, shown()], ["translate(190 60)", ["Off 0"]]);
-  // The pages do not read the baby's health, so the Thermometer stays off however long it is held there.
-  for (let update = 0; update < 40; update++) advance();
+  run(16);
   assert.deepEqual([sounds, shown()], [["babyz-thermometer-pickup"], ["Off 0"]]);
-  toy.listeners.pointermove({...HAND, timeStamp: 1500, clientX: 520, clientY: 360});
-  toy.listeners.pointerup({...HAND, timeStamp: 2000, clientX: 520, clientY: 360});
+  run(1);
+  assert.deepEqual([beeps(), shown()], [1, ["Off 0"]]);
+  run(1);
+  assert.deepEqual(shown(), ["On1 0"]);
+  // Moved off the head before the reading, it starts over and keeps showing On1. Back over the head, the first
+  // update starts at step 0 again and the seventeenth takes step 1 with another beep.
+  toy.listeners.pointermove({...HAND, clientX: 620, clientY: 360});
+  run(1);
+  toy.listeners.pointermove({...HAND, clientX: 520, clientY: 360});
+  run(16);
+  assert.deepEqual([beeps(), shown()], [1, ["On1 0"]]);
+  run(1);
+  assert.equal(beeps(), 2);
+  // Sixteen updates later it reads the illness, 60 / 30 + 4 = 6. Once it has read it, off the head it climbs on, one
+  // step with a beep every 4 updates, to On6.
+  run(16);
+  assert.equal(beeps(), 2);
+  toy.listeners.pointermove({...HAND, clientX: 620, clientY: 360});
+  run(3);
+  assert.equal(beeps(), 2);
+  run(1);
+  assert.equal(beeps(), 3);
+  run(1);
+  assert.deepEqual(shown(), ["On2 0"]);
+  run(16);
+  assert.deepEqual([beeps(), shown()], [7, ["On6 0"]]);
+  run(20);
+  assert.deepEqual([beeps(), shown()], [7, ["On6 0"]]);
+  // The release lies it down through DroppedA to RestingA. It keeps the friction 60 to 64 and bounce 50 to 60 it
+  // draws.
+  toy.listeners.pointermove({...HAND, timeStamp: 1500, clientX: 620, clientY: 360});
+  toy.listeners.pointerup({...HAND, timeStamp: 2000, clientX: 620, clientY: 360});
   assert.deepEqual(shown(), ["DroppedA 0"]);
   advance();
   advance();
   pagehide();
-  assert.deepEqual([sounds, shown()], [["babyz-thermometer-pickup", "babyz-thermometer-drop"], ["RestingA 0"]]);
-  // It keeps the friction 60 to 64 and bounce 50 to 60 it draws.
+  assert.deepEqual([sounds.at(-1), beeps(), shown()], ["babyz-thermometer-drop", 7, ["RestingA 0"]]);
   const record = records.get("babyz:Clothes Closet:toy:clothes-closet-thermometer-closet-1");
   const {friction, elasticity} = JSON.parse(record);
   assert.deepEqual([friction, elasticity], [60, 50]);
+});
+
+test("a new baby, whose illness is 0, reads 4 on the Thermometer, and a grab after a release starts over", () => {
+  const records = new Map(), sounds = [];
+  const {clock, advance} = clockWith(records);
+  const steps = Array.from({length: 7}, (_, step) => ["On" + (step + 1), 1]);
+  const {toy, shown} = cabinetToy("clothes-closet-thermometer-closet-1", "thermometer",
+                                  [["RestingA", 1], ["Off", 1], ["DroppedA", 1], ...steps], sounds, {toySize: "100"});
+  bindNurseryToy(toy, clock);
+  const beeps = () => sounds.filter(type => type === "babyz-thermometer-beep").length;
+  const run = updates => { for (let update = 0; update < updates; update++) advance(); };
+  toy.listeners.pointerdown({...HAND, clientX: 520, clientY: 360});
+  run(33);
+  assert.equal(beeps(), 1);
+  run(13);
+  assert.deepEqual([beeps(), shown()], [4, ["On4 0"]]);
+  run(20);
+  assert.equal(beeps(), 4);
+  // Let go and taken again over the head, it shows Off and needs its seventeen updates to step 1 again.
+  toy.listeners.pointerup({...HAND, timeStamp: 2000, clientX: 520, clientY: 360});
+  run(2);
+  toy.listeners.pointerdown({...HAND, timeStamp: 3000, clientX: 520, clientY: 360});
+  assert.deepEqual(shown(), ["Off 0"]);
+  run(16);
+  assert.equal(beeps(), 4);
+  run(1);
+  assert.equal(beeps(), 5);
 });
 
 test("the hand takes the Medicine Bottle only by its bottom 40 rows, and it shows its CapOn groups", () => {
@@ -309,8 +395,8 @@ test("the hand takes the Medicine Bottle only by its bottom 40 rows, and it show
                                          [["RestingCapOn", 1], ["GrabbedCapOn", 1], ["DroppedCapOn", 1]], sounds,
                                          {size: [36, 81], transform: "translate(100 100)", toySize: "100"});
   bindNurseryToy(toy, clock);
-  // A press above the bottom 40 rows is the one that takes the dropper out in the original. The pages carry no
-  // dropper, so it takes nothing.
+  // A press above the bottom 40 rows takes the dropper out of a bottle that holds it, in a room that carries the
+  // dropper's model (takeFromCloset). This press has no target in a room, so it takes nothing.
   toy.listeners.pointerdown({...HAND, clientX: 110, clientY: 100});
   toy.listeners.pointerdown({...HAND, clientX: 110, clientY: 140});
   assert.deepEqual([scene.dataset.heldToy, sounds, shown()], [undefined, [], ["RestingCapOn 0"]]);
@@ -324,4 +410,145 @@ test("the hand takes the Medicine Bottle only by its bottom 40 rows, and it show
                    [undefined, "babyz-medicine-bottle-drop", ["DroppedCapOn 0"]]);
   advance();
   assert.deepEqual(shown(), ["RestingCapOn 0"]);
+});
+
+// A Clothes Closet 256 by 240 whose floor lies at 180 across its four 64-pixel columns, over quiet ground, with no
+// closet that keeps toys, and its toys in page order: the Medicine Bottle, 36 wide and 81 tall over (100, 100)-(136,
+// 181), and the hidden model of the Medicine Dropper. The dropper's frames, Full and Empty, lie 10 wide and 40 tall
+// about its point, which the hand holds it 15 above, by its ball 4, and its tip, ball 0, lies 18 below. An event a toy
+// raises runs the toy's own listener and then the scene's, and `tell` sends a document event that names a toy.
+function medicineRoom() {
+  const toys = [], sounds = [], heard = {}, told = {};
+  const surface = {dataset: {floorCell: "64", roomFloors: "180,180,180,180", roomMaterials: "dddd,dddd,dddd,dddd"}};
+  const doc = {addEventListener(type, fn) { (told[type] ??= []).push(fn); },
+               getElementById: id => toys.find(toy => toy.id === id) ?? null};
+  const scene = {
+    dataset: {},
+    addEventListener(type, fn) { (heard[type] ??= []).push(fn); },
+    querySelector(selector) {
+      if (selector === "[data-room-floors]") return surface;
+      const [, kind] = /data-toy-kind="([\w-]+)"/.exec(selector) ?? [];
+      return kind ? toys.find(toy => toy.dataset.toyKind === kind) ?? null : null;
+    },
+    querySelectorAll: selector => selector === ".movable-toy [role=button]" ? [...toys] : [],
+  };
+  const element = attributes => ({attributes, getAttribute: key => attributes[key] ?? null,
+                                  setAttribute: (key, value) => { attributes[key] = String(value); },
+                                  removeAttribute: key => { delete attributes[key]; }});
+  function made(id, dataset, specs, transform) {
+    const listeners = {};
+    const frames = specs.map(({group, ...attributes}, index) => ({
+      name: `${group} 0`,
+      ...element({"data-toy-frame": group, ...attributes, ...(index ? {display: "none"} : {})}),
+    }));
+    const toy = {
+      ...element({transform}), id, dataset: {room: "Clothes Closet", ...dataset}, frames, listeners,
+      ownerDocument: doc, closest: () => scene, setPointerCapture() {},
+      addEventListener(type, fn) { listeners[type] = fn; },
+      dispatchEvent(event) {
+        sounds.push(event.type);
+        listeners[event.type]?.(event);
+        for (const fn of heard[event.type] ?? []) fn(event);
+      },
+      querySelectorAll(selector) {
+        const [, key, value] = /^\[([\w-]+)(?:="(.*)")?\]$/.exec(selector);
+        return frames.filter(({attributes}) => key in attributes && (value === undefined || attributes[key] === value));
+      },
+    };
+    toy.ownerSVGElement = {
+      ...element({}), viewBox: {baseVal: {width: 256, height: 240}}, getScreenCTM: () => ({inverse() {}}),
+      createSVGPoint: () => ({matrixTransform() { return this; }}), querySelector: () => toy,
+      // The browser's clone keeps the dataset and every attribute, the frames' too.
+      cloneNode() {
+        const {bound, ...kept} = toy.dataset;
+        const copy = made(id, kept, specs, toy.getAttribute("transform"));
+        Object.assign(copy.ownerSVGElement.attributes, toy.ownerSVGElement.attributes);
+        copy.frames.forEach((frame, index) => {
+          for (const key of Object.keys(frame.attributes)) delete frame.attributes[key];
+          Object.assign(frame.attributes, frames[index].attributes);
+        });
+        return copy.ownerSVGElement;
+      },
+      after(view) { toys.splice(toys.indexOf(toy) + 1, 0, view.querySelector()); },
+      remove() { toys.splice(toys.indexOf(toy), 1); },
+    };
+    return toy;
+  }
+  const bottleGroups = ["RestingCapOn", "GrabbedCapOn", "DroppedCapOn", "RestingCapOff", "GrabbedCapOff",
+                        "DroppedCapOff"].map(group => ({group, x: "0", y: "0", width: "36", height: "81"}));
+  const dropperGroups = ["Full", "Empty"].map(group => ({group, x: "-5", y: "-20", width: "10", height: "40",
+                                                         "data-hold": "0,-15", "data-tip": "0,18"}));
+  const bottle = made("clothes-closet-medicine-bottle-closet-1", {toyKind: "medicine-bottle", toySize: "100"},
+                      bottleGroups, "translate(100 100)");
+  // The preparer's dropper can suckle, its medicine is 100, it holds its dose and it is not saveable.
+  const model = made("clothes-closet-medicine-dropper", {toyKind: "medicine-dropper", suckle: "", medicine: "100",
+                                                         dose: "1", unsaved: ""}, dropperGroups, "translate(128 120)");
+  model.ownerSVGElement.setAttribute("display", "none");
+  toys.push(bottle, model);
+  return {
+    doc, scene, bottle, model,
+    shown: toy => toy.frames.filter(({attributes}) => !("display" in attributes)).map(({name}) => name),
+    foley: () => sounds.filter(type => /^babyz-medicine-(bottle|dropper)-/.test(type)),
+    tell: (type, toy) => (told[type] ?? []).forEach(fn => fn({detail: {toy: toy.id}})),
+    // A press on the bottle, whose target lies in the room's scene.
+    press: ([clientX, clientY], timeStamp = 1) => bottle.listeners.pointerdown(
+      {...HAND, timeStamp, clientX, clientY, target: {closest: () => scene}}),
+  };
+}
+const DROPPER = "clothes-closet-medicine-dropper-closet-1";
+
+test("a press on the upper part of the capped bottle gives the hand a full dropper, which goes back in", () => {
+  const records = new Map();
+  const {clock} = clockWith(records);
+  const room = medicineRoom();
+  bindNurseryToy(room.bottle, clock);
+  bindNurseryToy(room.model, clock);
+  // The hand holds a new dropper by its ball 4. The bottle stays where it is and shows RestingCapOff, and the
+  // dropper plays its foley type 5 and the bottle its type 1.
+  room.press([110, 120]);
+  const dropper = room.doc.getElementById(DROPPER);
+  assert.deepEqual([room.scene.dataset.heldToy, dropper.getAttribute("transform"), room.shown(dropper)],
+                   [DROPPER, "translate(110 135)", ["Full 0"]]);
+  assert.deepEqual([room.shown(room.bottle), room.foley()],
+                   [["RestingCapOff 0"], ["babyz-medicine-dropper-in", "babyz-medicine-bottle-drop"]]);
+  // A new dropper draws its size, 55 to 65, and holds its dose. The room keeps no record of it.
+  assert.deepEqual([dropper.dataset.toySize, dropper.dataset.dose, records.size], ["55", "1", 0]);
+  // The baby's dose empties it, and the end of the suckle plays its foley type 5.
+  room.tell("babyz-suckle-sprite-dose", dropper);
+  assert.deepEqual([room.shown(dropper), dropper.dataset.dose], [["Empty 0"], "0"]);
+  room.tell("babyz-suckle-sprite-end", dropper);
+  assert.equal(room.foley().at(-1), "babyz-medicine-dropper-in");
+  // Let go where its draw rectangle (105, 115)-(115, 155) overlaps the bottle's, it plays its foley type 7 and goes,
+  // and the bottle puts its cap on again with its foley type 1.
+  dropper.listeners.pointerup({...HAND, timeStamp: 1000, clientX: 110, clientY: 120});
+  assert.deepEqual([room.scene.dataset.heldToy, room.doc.getElementById(DROPPER), room.shown(room.bottle)],
+                   [undefined, null, ["RestingCapOn 0"]]);
+  assert.deepEqual(room.foley().slice(3), ["babyz-medicine-dropper-out", "babyz-medicine-bottle-drop"]);
+  // The next press gives the hand a new dropper with its dose.
+  room.press([110, 120], 2000);
+  const again = room.doc.getElementById(DROPPER);
+  assert.notEqual(again, dropper);
+  assert.deepEqual([room.shown(again), again.dataset.dose, room.shown(room.bottle), records.size],
+                   [["Full 0"], "1", ["RestingCapOff 0"], 0]);
+});
+
+test("a dropper let go away from the bottle stays out, and the bottle without it goes to the hand at any press", () => {
+  const records = new Map();
+  const {clock} = clockWith(records);
+  const room = medicineRoom();
+  bindNurseryToy(room.bottle, clock);
+  bindNurseryToy(room.model, clock);
+  room.press([110, 120]);
+  const dropper = room.doc.getElementById(DROPPER);
+  // Let go gently with its draw rectangle at (195, 115)-(205, 155), clear of the bottle, it drops as ToySprite3D's
+  // toys do and keeps no record.
+  dropper.listeners.pointermove({...HAND, timeStamp: 31, clientX: 200, clientY: 120});
+  dropper.listeners.pointerup({...HAND, timeStamp: 61, clientX: 200, clientY: 120});
+  assert.deepEqual([room.scene.dataset.heldToy, room.foley().at(-1), room.shown(room.bottle), records.size],
+                   [undefined, "babyz-medicine-dropper-drop", ["RestingCapOff 0"], 0]);
+  // A press on the upper part of the bottle without its dropper lifts it by (300, 300), and it shows GrabbedCapOff.
+  room.press([110, 120], 91);
+  assert.deepEqual([room.scene.dataset.heldToy, room.foley().at(-1), room.shown(room.bottle),
+                    room.bottle.getAttribute("transform")],
+                   [room.bottle.id, "babyz-medicine-bottle-pickup", ["GrabbedCapOff 0"], "translate(-190 -180)"]);
 });

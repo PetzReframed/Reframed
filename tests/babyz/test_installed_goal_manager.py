@@ -424,6 +424,10 @@ class InstalledGoalManagerTests(unittest.TestCase):
                            ["playAction2", 285, 1]]])
         # BuildTransition from state 71 back to 3 plays action 693.
         self.assertEqual(transition_action(master, 71, 3), 693)
+        # Actions 691 and 692 look forward and shut both lids before every sixth frame, 691 not behind its last one and
+        # 692 before its last.
+        shut = lambda at: [(at, "look"), (at, "aim", 16, 100), (at, "aim", 15, 100)]
+        aims = {"691-0": [*shut(0), *shut(6), (12, "look")], "692-0": [*shut(0), *shut(6), *shut(11)]}
         for variants, sobs in (({"390": ["follow-390-0-", "follow-390-1-"]}, {}), ({}, CRY_SOB_FRAMES)):
             groups, frames, cry_variants, events = cry_groups(sources, master, variants)
             self.assertEqual({prefix: len(shown) for prefix, _, _, shown in groups}, {**CRY_FRAMES, **sobs})
@@ -431,7 +435,7 @@ class InstalledGoalManagerTests(unittest.TestCase):
             self.assertEqual(cry_variants["280"], ["cry-280-0-", "cry-280-0-", "cry-280-2-", "cry-280-2-",
                                                    "cry-280-4-"])
             self.assertEqual(cry_variants.get("390"), list(sobs) or None)
-            self.assertEqual(events, {})
+            self.assertEqual(events, aims)
         # The sounds the plan asks for with action 347: 108, 118 and 109 hold 12, 20 and 6 scripts, each with one
         # recording.
         vocal = vocal_actions(sources, CRY_REQUESTS)

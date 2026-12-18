@@ -164,7 +164,7 @@ Two helpers that these modules imported from Petz 5's game modules moved with th
 Original formats are read only at preparation. [`doll_model.py`](../../tools/babyz/doll_model.py) converts a doll at its resting action into the form that the shared modules read, from the same report as the prepared pictures ([`milk_materials.py`](../../tools/babyz/milk_materials.py)):
 
 - **The frame.** Each base and added ball's position in the resting frame after `ModifyRawBallzData`'s moves and projections and the added balls' attachment, with its frame angles, the signed bytes 6, 7 and 8 of its record. An added ball takes its parent's angles. An added ball of an inactive group has no position, as `GetCartesianCoordinates` parks it (VA `0x487a00–0x487a1f`).
-- **The model's fields.** Each ball's diameter, colour, outline mode and colour, fuzz and texture, and whether it is shown. Each line's balls, colours, widths, outline mode and fuzz. Each paint ball's ball, size, direction, projection, colour, fuzz and texture. With them come the two scales, the resting roll, the after-tilt's base and facer ball as `actorTilt`, −1 for no facer ([the after-tilt](live-drawing.md#the-after-tilt)), and the values of `[Draw Small Balls]` and `[Draw Linez Before Ballz]`.
+- **The model's fields.** Each ball's diameter, colour, outline mode and colour, fuzz and texture, and whether it is shown. Each line's balls, colours, widths, outline mode and fuzz. Each paint ball's ball, size, direction, projection, colour, fuzz and texture. With them come the two scales, the resting roll, the after-tilt's base and facer ball as `actorTilt`, −1 for no facer ([the after-tilt](live-drawing.md#the-after-tilt)), and the values of `[Draw Small Balls]` and `[Draw Linez Before Ballz]`. The field `outline` says whether the model's whole shape takes an outline, which a doll's does ([the outline around the baby](live-drawing.md#the-outline-around-the-baby)).
 - **The textures and the palette.** Each texture that a ball or a paint ball shows, once for each ball colour that shows it, with the palette index that each pixel value takes on that colour, or none where the texture is transparent. Babyz's recolouring ([textures](nursery.md#textures)) therefore happens at preparation. The palette is the room backdrop's 256 colours, as for the prepared pictures.
 
 The converter leaves out a line of another outline mode than −1, 0 and 1, which draws nothing. It refuses what the shared modules do not draw: a texture tile other than 256 by 256 pixels, a ball outline mode below −2, and a paint ball with an outline or a size above 100 percent.
@@ -178,6 +178,7 @@ The converter leaves out a line of another outline mode than −1, 0 and 1, whic
 - Each shown ball with a positive half-width is drawn, then its paint balls inside its circle, from its last `[Paint Ballz]` row to its first (VA `0x48b8a0–0x48b8f6`, `0x48d9eb–0x48da50`). A line of colour −1 or −2 takes the colour and texture of its first or second ball.
 - A textured ball's texture angles come from its frame angles, the roll and the after-tilt (`SetBallTextureInfo`, VA `0x48b33a`), and a paint ball's texture moves with its textured parent's (VA `0x48bb79–0x48bbd4`).
 - The fuzz tables come from `rand()` seeded with 1, as for the prepared pictures. The game seeds it from the system timer ([fuzz](nursery.md#drawing-balls-lines-and-paint)).
+- A model whose `outline` is set then takes the outline of one pixel in colour 244 on the outermost pixels of its whole shape, as a doll's prepared picture does ([the outline around the baby](live-drawing.md#the-outline-around-the-baby)).
 
 ### The trade-off
 
@@ -185,15 +186,15 @@ The browser does not pose the doll. `ModifyRawBallzData`'s moves and projections
 
 The live drawing does not draw:
 
-- The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). The faces of `[Polygons]`, which no doll declares either, are drawn for the baby ([faces](live-drawing.md#faces)).
-- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw the frames of one action ([the baby drawn live](live-drawing.md#on-the-pages)).
+- The eyelashes of `[Eyelash Info]` (`DrawEyelashes`, VA `0x48fa56`), which no doll declares and for which Petz 5 has no routine ([compared with Petz 5](#compared-with-petz-5)). They are drawn for a baby whose appearance has them ([the lashes](live-drawing.md#the-lashes)), and so are the faces of `[Polygons]`, which no doll declares either ([faces](live-drawing.md#faces)).
+- The frames of a doll's other poses and transitions and the turn of fudger 0 in the hand ([the dolls](toys.md#the-dolls)). Of the baby the pages draw every frame they show ([the baby drawn live](live-drawing.md#on-the-pages)).
 - Depth shading, which no stock model enables ([depth shading](nursery.md#depth-shading)).
 
 ### On the Nursery page
 
 The playable Nursery, on its own page and in the house page, draws its resting dolls live: the Panda Bear and the Pink Rag Doll of its first fill, and any of the five dolls that a saved Nursery holds. [`nursery_browser.py`](../../tools/babyz/nursery_browser.py) writes each doll's element in its place among the toys, with its id, its name and its hit rectangle (`data-hit-rect`), names its model in `data-live-model` and leaves its shapes out. The page carries the models of the dolls it shows in a JSON data block, `#live-dolls`, by name and with the palette once, and the module [`live-models.mjs`](../../web/babyz/live-models.mjs), which draws each doll into its element when the page's modules run. The drawing becomes SVG in the form of the prepared shapes, a path of one-pixel runs for each colour ([the markup](live-drawing.md#on-the-pages)), so the camera copies a doll as before. Until the modules have run, the dolls are not shown. The converter refuses a doll that the live drawing cannot draw, and the page's preparation stops with it. The five stock dolls convert.
 
-On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 bytes, the Panda Bear's 10,182 and the Pink Rag Doll's 33,149, and their models take about 35 KB with the palette once. The modules come with the baby's live frames ([the size of the pages](live-drawing.md#the-size-of-the-pages)). The preview, where the player does not play, draws the dolls into its picture as before.
+On the 1024 by 768 Nursery the two dolls' prepared shapes would take 43,331 bytes, the Panda Bear's 10,182 and the Pink Rag Doll's 33,149, and their models take about 35 KB with the palette once. These sizes are of dolls without their outline. The modules come with the baby's live frames ([the size of the pages](live-drawing.md#the-size-of-the-pages)). The preview, where the player does not play, draws the dolls into its picture as before.
 
 ## Checks
 

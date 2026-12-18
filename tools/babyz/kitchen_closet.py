@@ -1,12 +1,12 @@
 """The prepared Kitchen's food closet: the right cabinet door a press opens and shuts, the closet's toys and buttons,
-which it shares with every category closet (closet.py), and the Spoon and the foods the hand takes from it
+which it shares with every category closet (closet.py), and the Spoon, Milk Bottle and foods the hand takes from it
 (babyz/kitchen.md#the-food-closet)."""
 
 from pathlib import Path
 
 from server.petz.assets import PeFile
 from tools.babyz.closet import (CLOSETS, TOY_KINDS, closet_buttons, closet_entries, closet_items, closet_keeps,
-                                closet_sounds)
+                                closet_sounds, door_sounds)
 # The voice words read a module's strings through this module.
 from tools.babyz.closet import module_string  # noqa: F401
 from tools.babyz.closet import slot_rects as closet_slots
@@ -25,7 +25,7 @@ CATEGORY, COLUMNS, ROWS = CLOSETS[KEY].category, CLOSETS[KEY].columns, CLOSETS[K
 SLOT_EDGES = CLOSETS[KEY].slots
 # SpriteKitchenFoodCloset::get_away_frame_offset gives 2 in every slot (VA 0x67f70e).
 AWAY_OFFSET = 2
-# The page lets the hand take the Spoon and the foods from the closet. The closet needs the Spoon.
+# The food closet needs the Spoon for the feeding loop.
 TAKEN = "Spoon"
 # The closet's toys that the hand carries as the other rooms' toys (web/babyz/intercom.mjs): the Sponge, whose update
 # scrubs only stains (babyz/toys.md#the-sponge), the Rag, whose update scrubs the baby (babyz/toys.md#the-rag), and the
@@ -74,7 +74,7 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
     shut = layers_image([closet], colors, width, height, ' data-closet-shown="shut"')
     opened = layers_image([{"rect": container, "draws": [(draw_frame, (area, 0, 0))]}], colors, width, height,
                           ' data-closet-shown="open" hidden')
-    takes = {TAKEN: "spoon", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
+    takes = {TAKEN: "spoon", "Milk Bottle": "milk-bottle", **CARRIED, **{toy: slug(toy) for toy in FOODS}}
     defs, items, limit = closet_items(game_dir, colors, KEY, slots, takes)
     return (f'{shut}{opened}<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 {width} {height}" '
             f'data-open="false" data-opening="{rect_list([opening])}" data-closing="{rect_list(closing)}" '
@@ -85,6 +85,8 @@ def closet_view(game_dir: Path, room: PeFile, colors: list[str], width: int, hei
             f'{closet_buttons(room, colors, CLOSETS[KEY])}</svg>')
 
 
-def closet_script(game_dir: Path, language: str) -> str:
-    """The closets' sounds and the food closet's module. It follows the page's script, whose playFoley it uses."""
-    return closet_sounds(game_dir, language) + inline_module(WEB / "kitchen-closet.mjs")
+def closet_script(game_dir: Path, room: PeFile, language: str) -> str:
+    """The closets' sounds, the right cabinet door's and the food closet's module. It follows the page's script,
+    whose playFoley it uses."""
+    return closet_sounds(game_dir, language) + door_sounds("Kitchen", room, language) + inline_module(
+        WEB / "kitchen-closet.mjs")

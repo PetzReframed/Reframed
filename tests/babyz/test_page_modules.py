@@ -8,7 +8,8 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from tools.babyz.hosted_nursery import write_hosted_nursery
-from tools.babyz.page_modules import ROOM_MODULES, SPECIFIER, import_map, module_script, module_sources
+from tools.babyz.page_modules import (BUTTERFLY_MODULE, HOUSE_MODULES, ROOM_MODULES, SPECIFIER, import_map,
+                                      module_script, module_sources)
 
 ENTRY = """import {b} from "./b.mjs";
 import words from '../c/words.json' with {type: 'json'};
@@ -119,6 +120,14 @@ class PageModuleTests(unittest.TestCase):
                 with self.subTest(name=name):
                     # What stays relative is a dynamic import outside the graph, which the Babyz pages never reach.
                     self.assertTrue(all("(" in match[1] for match in SPECIFIER.finditer(text)))
+
+    def test_the_butterflies_reach_the_bubbles_walks_through_a_bare_name(self):
+        # The house page's map carries the Attic's butterflies, which take their random walks from the bubbles'
+        # module (babyz/toys.md#the-flowers-and-the-butterflies).
+        self.assertIn(BUTTERFLY_MODULE, HOUSE_MODULES)
+        sources = module_sources((BUTTERFLY_MODULE,))
+        self.assertEqual(set(sources), {"babyz-module/babyz/butterflies.mjs", "babyz-module/babyz/bubbles.mjs"})
+        self.assertIn('from "babyz-module/babyz/bubbles.mjs";', sources["babyz-module/babyz/butterflies.mjs"][1])
 
 
 if __name__ == "__main__":

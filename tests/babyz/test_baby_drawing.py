@@ -9,12 +9,17 @@ from tempfile import TemporaryDirectory
 import unittest
 import xml.etree.ElementTree as ET
 
+from server.petz.assets import PeFile
 from tests.babyz.test_doll_drawing import NODE, live_pictures
 from tests.petz.fixtures.resource_pe import resource_pe
 from tests.shared.scp_fixture import END, START, descriptors, fixture as script_fixture
-from tools.babyz.baby_model import baby_model
+from tools.babyz.baby_appearance import baby_sections
+from tools.babyz.baby_model import live_frames, unpack_frame
 from tools.babyz.ball_raster import run_pixels
+from tools.babyz.clothing import WHITE_DIAPER, dressed_sections, read_garments
+from tools.babyz.entry_animation import candidate_poses, entry_animation
 from tools.babyz.pose_preview import entry_pose_view
+from tools.babyz.pose_tears import attached_position
 
 COLORS = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
 # The authored baby's balls as x, y, z, the two frame words and the skeleton size. The points scale halves the
@@ -82,6 +87,27 @@ CU = b"""[Ballz Info]
 2, 3
 4, 5
 """
+# What lets the baby's head turn (tools/babyz/baby_appearance.py baby_head): the key balls, of which the third is the
+# neck, here the body, the base balls of the head, and how far it turns and nods.
+HEAD = b"""[Key Balls]
+1
+1
+0
+[Head Balls]
+1
+2
+3
+4
+5
+6
+7
+8
+9
+[Head Rotation Limits]
+-35, 35
+[Head Tilt Limits]
+-20 25
+"""
 
 
 def write_baby(root: Path, frames=(0,)) -> None:
@@ -105,25 +131,77 @@ def write_baby(root: Path, frames=(0,)) -> None:
     (root / "Babyz.exe").write_bytes(descriptors())
 
 
+def converted_entry(game_dir: Path, colors: list[str]) -> tuple[dict, int, int]:
+    """The converted form of the frames the baby enters a fresh Nursery with, in the palette `colors` and in the White
+    Diaper of an installation that has it, as the prepared frames show the baby, and the action they play and the number
+    of the first. The page enters the baby as adopted index 0 with load type 0 and shows its entry action's first
+    variant (babyz/poses-and-saves.md)."""
+    module = PeFile(game_dir / "Resource/BabyzRez.dll")
+    entry = entry_animation(module, (game_dir / "Babyz.exe").read_bytes(), 0, 0, pose_variant=0)
+    candidate = entry["candidates"][0]
+    sections, worn = baby_sections(module, colors), [*read_garments(game_dir, [WHITE_DIAPER]).values()]
+    if worn:
+        sections = dressed_sections(sections, worn)
+    return live_frames(module, colors, candidate_poses(candidate), sections), entry["action"], candidate["frames"][0]
+
+
+def frame_words(record) -> tuple[int, int]:
+    """A ball's frame record words, whose signed bytes 6, 7 and 8 its converted record keeps as angles."""
+    first, second, third = (angle & 255 for angle in record[3:])
+    return second << 8 | first, third
+
+
+def all_records(form: dict, number) -> list:
+    """The records of every ball of a converted or packed frame drawn without tears: the base balls' and, for each
+    added ball the form has a place for, its base ball's moved by the ball's offset, which that record's frame angles
+    turn. The tears and a ball without a place have none."""
+    base = form["frames"][str(number)]["frame"]
+    if isinstance(base, str):
+        base = unpack_frame(base, form["baseBallCount"])
+    records = [list(record) for record in base]
+    for index in range(len(base), len(form["balls"])):
+        parent, *offset = [None] if index in form["tears"] else form["attached"].get(str(index), [None])
+        records.append(None if parent is None else
+                       [*attached_position({"position": base[parent][:3], "words": frame_words(base[parent])}, offset),
+                        *base[parent][3:]])
+    return records
+
+
 def entry_frame(html: str) -> ET.Element:
     """The first frame of the baby's entry in a prepared pose view."""
     defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + len("</defs>")])
     return defs.find("g[@id='entry-reference-0']")
 
 
+def primitives(group: ET.Element):
+    """A frame's primitives in drawing order. A group with an id, the part of a high chair frame drawn after the
+    chair's tray (babyz/kitchen.md#the-prepared-kitchen), holds primitives of its own."""
+    for item in group:
+        if item.tag == "g" and item.get("id"):
+            yield from primitives(item)
+        else:
+            yield item
+
+
 def prepared_frame(group: ET.Element) -> dict:
     """A prepared frame's drawn balls deepest first, its pixels' colors, later primitives over earlier ones, and its
-    irises, each with the pixels of its eye that no primitive drawn after it paints."""
+    irises, each with its eye's half-width and its own, its ring's color and width and the pixels of its eye that no
+    primitive drawn after it paints. An iris with a ring is a circle whose stroke is the ring, inside the iris's
+    half-width."""
     pixels, clips, irises = {}, {}, []
-    for item in group:
+    for item in primitives(group):
         if item.tag == "clipPath":
             clips[item.get("id")] = {f"{x},{y}" for x, y in run_pixels(item.find("path").get("d"))}
-        elif item.tag == "circle":
+        elif item.get("data-eye"):
+            # The group of an eye: the iris, clipped with whatever else the page draws there.
+            (iris,), (eye, half) = item, map(int, item.get("data-eye").split())
             clip = item.get("clip-path").removeprefix("url(#").removesuffix(")")
-            irises.append({"eye": int(clip.rsplit("-", 1)[1]), "iris": int(item.get("data-iris")),
-                           "eyeCenter": item.get("data-eye-center"), "x": int(item.get("cx")),
-                           "y": int(item.get("cy")), "radius": int(item.get("r")), "color": item.get("fill"),
-                           "clip": set(clips[clip])})
+            ring = int(iris.get("stroke-width", 0))
+            irises.append({"eye": eye, "half": half, "iris": int(iris.get("data-iris")),
+                           "eyeCenter": iris.get("data-eye-center"), "from": iris.get("data-iris-from"),
+                           "x": int(iris.get("cx")),
+                           "y": int(iris.get("cy")), "radius": float(iris.get("r")) + ring / 2,
+                           "color": iris.get("fill"), "ring": (iris.get("stroke"), ring), "clip": set(clips[clip])})
         else:
             for path in item.iter("path"):
                 for x, y in run_pixels(path.get("d")):
@@ -145,9 +223,11 @@ def live_frame(live: dict, hits: list) -> dict:
 
     return {"hits": [[ball, bx - dx, by - dy, half] for ball, bx, by, half in live["balls"]],
             "pixels": {moved(point): color for point, color in live["pixels"].items()},
-            "irises": [{"eye": iris["eye"], "iris": iris["iris"],
-                        "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}", "x": iris["x"] - dx,
+            "irises": [{"eye": iris["eye"], "half": iris["half"], "iris": iris["iris"],
+                        "eyeCenter": f"{iris['eyeX'] - dx},{iris['eyeY'] - dy}",
+                        "from": ",".join(map(str, iris["from"])), "x": iris["x"] - dx,
                         "y": iris["y"] - dy, "radius": iris["radius"], "color": iris["color"],
+                        "ring": (iris.get("ringColor"), iris.get("ring", 0)),
                         "clip": {moved(point) for point in iris["clip"]}} for iris in live["irises"]]}
 
 
@@ -157,15 +237,20 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder)
             write_baby(root)
-            model = baby_model(root, COLORS)
+            model, action, number = converted_entry(root, COLORS)
             group = entry_frame(entry_pose_view(root, COLORS, 0, 0, 0, room_pose=True, interactive=True))
-        self.assertEqual(model["entry"], {"action": 2, "frame": 0})
+        self.assertEqual((action, number), (2, 0))
         self.assertEqual((model["scales"], model["drawSmallBalls"], model["drawLinesBeforeBalls"]),
                          ({"points": 128, "balls": 256}, True, False))
-        # The hand moved by CU's [Move] in its own frame, ball 12 projected, the added balls of group 1 and the textured
-        # one without a record, the omitted one at its parent and the hand's turned by the hand's frame words.
-        self.assertEqual(model["frame"][10:], [[-52, 16, -8, 0, 0, 64], [40, 20, 0, 0, 0, 0], [30, 44, 10, 0, 0, 0],
-                                               None, None, [0, -32, 0, 0, 0, 0], [-52, 6, -10, 0, 0, 64]])
+        # The hand moved by CU's [Move] in its own frame and ball 12 projected.
+        self.assertEqual(model["frames"]["0"]["frame"][10:],
+                         [[-52, 16, -8, 0, 0, 64], [40, 20, 0, 0, 0, 0], [30, 44, 10, 0, 0, 0]])
+        # The added balls of group 0 have a place, the textured one that no frame draws and the omitted one among them.
+        self.assertEqual(model["attached"], {"14": [1, -4, 8, 10], "15": [1, 0, 0, 0], "16": [10, 10, 0, -2]})
+        self.assertEqual((model["baseBallCount"], model["addedGroups"], model["tears"]), (13, [1, 0, 0, 0], []))
+        records = all_records(model, 0)
+        # The omitted one lies at its parent, and the hand's is turned by the hand's frame words.
+        self.assertEqual(records[13:], [None, [-4, -24, 10, 0, 0, 0], [0, -32, 0, 0, 0, 0], [-52, 6, -10, 0, 0, 64]])
         self.assertEqual([(ball["diameter"], ball["shown"]) for ball in model["balls"][10:]],
                          [(14, True), (10, False), (16, True), (0, False), (0, False), (50, False), (12, True)])
         self.assertEqual(model["balls"][16], {"diameter": 12, "shown": True, "fill": 47, "outline": -1,
@@ -190,8 +275,19 @@ class AuthoredBabyDrawingTests(unittest.TestCase):
                           for iris in prepared["irises"]], [(4, 1), (5, 2)])
         eye = {f"{x},{y}" for x, y in run_pixels(group.find("clipPath/path").get("d"))}
         self.assertLess(prepared["irises"][0]["clip"], eye)
+        # The baby's ball state asks for the outline (babyz/live-drawing.md#the-outline-around-the-baby): the frame
+        # ends with it, in palette color 244, on every pixel of the baby's shape that has none of the shape to one of
+        # its sides.
+        self.assertEqual((group[-1].get("data-outline"), group[-1].get("fill")), ("", COLORS[244]))
+        drawn = prepared["pixels"]
+        sides = lambda x, y: (f"{x - 1},{y}", f"{x + 1},{y}", f"{x},{y - 1}", f"{x},{y + 1}")
+        self.assertEqual({f"{x},{y}" for x, y in run_pixels(group[-1].get("d"))},
+                         {point for point in drawn
+                          if any(side not in drawn for side in sides(*map(int, point.split(","))))})
 
-        live, = live_pictures([model])
+        # The converted form asks for the outline too (tools/babyz/baby_model.py baby_form).
+        self.assertIs(model["outline"], True)
+        live, = live_pictures([{**model, "frame": records}])
         moved = live_frame(live, prepared["hits"])
         self.assertEqual(moved["hits"], prepared["hits"])
         self.assertEqual(moved["pixels"], prepared["pixels"])

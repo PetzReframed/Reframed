@@ -200,9 +200,259 @@ EXE_CODE = (
     # ... plan 27 with metascript 53 below a size of 75 and 289 otherwise, plan 41 and plan 2.
     (0x54b129, "c740441b000000"),
     (0x54b145, "6a088b8d38ffffff8b118b8d38ffffffff923802000033c983f84b0f9cc14981e1ec00000083c1358b550c894a68"),
-    (0x54b187, "c7404429000000"), (0x54b70e, "c7404402000000"),
+    # Plan 41 throws at what FindABabyOrWallToThrowAt (slot +0x718), with its third argument set, finds for the held
+    # sprite below a percent draw of 50, and otherwise at the cursor, g_CursorSprite at 0x7c71a0, without a value or a
+    # flag (+0x68, +0x6c). Plan 2 brings the toy to the cursor (babyz/toys.md#throwing-the-toy).
+    (0x54b187, "c7404429000000ff152c846c00c1f80299b964000000f7f933c083fa320f9cc025ff00000085c00f847d030000"),
+    (0x54b20c, "6a018d45d8508b4de8518b55f08b028b4df0ff9018070000"), (0x54b531, "8b0da0717c00"),
+    (0x54b6f2, "8b4d0cc74168000000008b550cc7426c00000000"), (0x54b70e, "c74044020000008b0da0717c00"),
+    # FindABabyOrWallToThrowAt needs a held sprite of kind 6 (GetAdjValue(0), slot +0x238) and notes one of type 28
+    # (adjective 2). In its loop over the babies it passes over the thrower, draws percentChance(50) (slot +0x394) for
+    # each other baby, and draws again, skipping the baby on a failed draw, only with its third argument clear. With
+    # that argument set it returns after the loop.
+    (0x5cb8a5, "6a008b45088b108b4d08ff923802000083f806740732c0"),
+    (0x5cb961, "6a028b45dc8b108b4ddcff923802000083f81c75068b45dc8945e0"),
+    (0x5cbb18, "8b4dec8b55d08b048a3b8570feffff0f84d6060000"),
+    (0x5cbb59, "6a328b8570feffff8b108b8d70feffffff9294030000"),
+    (0x5cbc38, "8b4d1081e1ff00000085c975236a328b9570feffff8b028b8d70feffffff909403000025ff00000085c00f849b050000"),
+    (0x5cc208, "8b4d1081e1ff00000085c97471"),
     # BabyPlanPlayWithHeldSprite::Execute plays that metascript through PlayScript3 (slot +0x814).
     (0x572555, "8b450c8b4828518b55f88b028b4df8ff9014080000"),
+    # Its step 0 resets the locomotion variables (slot +0x858), sets the range of turns to -64 and 64 (fields 0x460c and
+    # 0x4610) and goes to the point it drew (+0x94, +0x98) with LocomoteToPoint2 (slot +0x7e8).
+    (0x5724dc, "8b45f88b108b4df8ff92580800008b45f8c7800c460000c0ffffff8b4df8c78110460000400000008b550c8b829800000050"
+               "8b4d0c8b9194000000528b45f88b108b4df8ff92e8070000"),
+    # GoalManager::AddGoal has a baby put a held sprite (slot +0x448) away before another goal with goal 6 at priority
+    # 99 at a percent draw below 25, and otherwise with goal 37 at priority 99 and that sprite.
+    (0x5abe20, "ff152c846c00c1f80299b964000000f7f933c083fa190f9cc025ff00000085c00f8499010000"),
+    (0x5abe99, "6a636a06"), (0x5ac014, "8b958cfcffff8b4210508b8d8cfcffff8b49108b958cfcffff8b42108b10ff9248040000"),
+    (0x5ac04f, "6a636a25"),
+    # BabyGoalThrowSpriteAtSprite::Execute selects plan 41 with a value its token holds (+0x28). Otherwise a sprite in a
+    # strong container that is not rooted (slots +0x464 and +0x334) or of size 100 ends the goal, and one in a
+    # container (slot +0x460) or rooted takes phase 0, which ends it, the baby's control sprite (field 0x39fc) phase 2
+    # and any other phase 1. Phase 1 sets byte 0x15d and selects plan 23 without a value. Phase 2 clears the byte and
+    # selects plan 41, and for a goal without a target (+0x24) draws a percent: below 50 FindABabyOrWallToThrowAt looks
+    # for one for the held sprite, and otherwise the plan's target stays g_EmptySprite (0x7c8c10).
+    (0x54f895, "8b450c33c9837828000f95c181e1ff00000085c9743b8b550cc6825d010000008b450cc6805e010000008b4d0cc741442900"
+               "00008b550c8b450c8b4828894a688b550c8b450c8b482c894a6ce9f0060000"),
+    (0x54f8fb, "ff906404000025ff00000085c074418b4dd4898d6cffffff8b550c8b421489856cffffff8b8d6cffffff8b118b8d6cffffff"
+               "ff923403000025ff00000085c0750f8b450cc7403405000000e9dc070000"),
+    (0x54f960, "6a088b8d68ffffff8b118b8d68ffffffff923802000083f864750f8b450cc7403405000000e99d070000"),
+    (0x54f99f, "ff926004000025ff00000085c075328b45c8898564ffffff8b4d0c8b5114899564ffffff8b8564ffffff8b108b8d64ffffff"
+               "ff923403000025ff00000085c0740c8b450cc7403c00000000eb338b4df08b91fc3900008955c48b450c8b4814894dc08b55"
+               "c43b55c0740c8b450cc7403c01000000eb0a8b4d0cc7413c02000000"),
+    (0x54fa1f, "8b550c8b423c898560ffffff83bd60ffffff00741783bd60ffffff01741d83bd60ffffff027437e98b0500008b4d0cc74134"
+               "05000000e9cd0600008b550cc6825d010000018b450cc74044170000008b4d0cc7416800000000e9aa0600008b550cc6825d"
+               "010000008b450cc74044290000008b4d0c8b512433c03b15108c7c000f94c025ff00000085c00f840a050000ff152c846c00"
+               "c1f80299b964000000f7f933c083fa320f9cc025ff00000085c00f847d030000"),
+    (0x54fad5, "8b4df0518b55f08b028b4df0ff9048040000"), (0x54fb2d, "6a018d45dc508b4dec518b55f08b028b4df0ff9018070000"),
+    (0x54fe52, "8b0d108c7c00"),
+    # After a plan that succeeded the goal starts again (status 0 and UpdateGoals, slot +0x14) in phases 0 and 1 and
+    # ends otherwise. After one that failed it starts again for a sprite in no container and not above the horizon
+    # (slot +0x46c) until its fourth failure (+0x158). A goal with a value ends either way.
+    (0x54ffdb, "8b4d0c33d2837928000f95c281e2ff00000085d2740c8b450cc7403405000000eb4a8b4d0c83793c027d378b55f08b8afc45"
+               "00008b45f08b90fc4500008b02ff500cc74034000000008b4df08b89fc4500008b55f08b82fc4500008b10ff5214eb0a8b45"
+               "0cc7403405000000"),
+    (0x55004c, "8b4d0c33d2837928000f95c281e2ff00000085d2740f8b450cc7403405000000e9b60000008b4d0c8b511489957cffffff8b"
+               "857cffffff508b4df08b118b4df0ff926004000025ff00000085c0754b8b450c8b4814898d78ffffff8b9578ffffff528b45"
+               "f08b108b4df0ff926c04000025ff00000085c075218b450c8b885801000083c1018b550c898a580100008b450c83b8580100"
+               "00037e0c8b4d0cc7413405000000eb358b55f08b8afc4500008b45f08b90fc4500008b02ff500cc74034000000008b4df08b"
+               "89fc4500008b55f08b82fc4500008b10ff5214"),
+    # BabyPlanThrowSpriteAtSprite::Execute: its first Execute goes to step 36 for a plan with a value and to step 4 for
+    # one without a target (SetupGoToStep, slot +0x68), and otherwise clears byte +0x8c. Every Execute that goes to
+    # neither step turns automatic talking and the automatic look off (slots +0x524 and +0x514). Step 0 goes to step 4
+    # for a baby turned above 0 with a target on its left, its draw point's x below the baby's (slot +0x40), or below 0
+    # with one on its right (GetSpriteRotation1, slot +0x47c). Otherwise it resets the locomotion variables and turns
+    # the baby in locomotion mode 11 (field 0x462c) with the turns from 10 to 30, or from -30 to -10, as its range
+    # through LocomoteToSprite1 (slot +0x7ec).
+    (0x5788ac, "837834000f85850000008b4d0cc74134010000008b550cc74250ffffffff8b450c8378280074226a248b4d0c518b55ec8b8a"
+               "fc4500008b45ec8b90fc4500008b02ff5068e9010e0000"),
+    (0x5788f5, "8b4d0c8b512433c03b15108c7c000f94c025ff00000085c074226a048b4d0c518b55ec8b8afc4500008b45ec8b90fc450000"
+               "8b02ff5068"),
+    (0x578931, "8b4d0cc6818c000000006a008b55ec8b028b4decff90240500006a008b4dec8b118b4decff9214050000"),
+    (0x5789cb, "3b080f9cc28855e48b45ec508b4dec8b118b4decff927c0400008945e8837de8007e0c8b45e425ff00000085c07513837de8"
+               "007d2f8b4de481e1ff00000085c975226a048b550c528b45ec8b88fc4500008b55ec8b82fc4500008b10ff5268e9c70c0000"),
+    (0x578a2f, "8b45ec8b108b4decff92580800008b45ecc7802c4600000b0000008b4de481e1ff000000f7d91bc983e12883c1e28b55ec89"
+               "8a0c4600008b45e425ff000000f7d81bc083e02883c0f68b4dec8981104600008b550c8b42248985d0feffff8b8dd0feffff"
+               "518b55ec8b028b4decff90ec070000"),
+    # Step 4 fails the plan for a baby that holds nothing (PlanFailure, slot +0x58), keeps the held sprite (+0x64) and
+    # calls ThrowHeldSpriteAtSprite1 (slot +0x834), and a goal's flag (+0x2c) draws an emotion. Step 6 goes to step 16
+    # at a percent draw below 50 for a plan without a target, step 8 watches the thrown sprite (+0x70) through
+    # WaitAndWatchSprite2 (slot +0x840) with GetNearestActionForCorePose(0), and for a watched sprite that is the plan's
+    # own (+0x14) and of type 28 (adjective 2) prints the goals (PrintOutGoals, slot +0x28). Step 10 goes to step 16 for
+    # a plan without a target.
+    (0x578aa7, "8b4dec518b55ec8b028b4decff90480400008945e0837de000751c8b4dec8b89fc4500008b55ec8b82fc4500008b10ff5258"
+               "e9180c0000"),
+    (0x578b67, "8b4d0c8b51248995c4feffff8b85c4feffff508b4dec8b118b4decff92340800008b450c83782c000f84e2000000"),
+    (0x578e09, "8b4d0c8b512433c03b15108c7c000f94c025ff00000085c07444ff152c846c00c1f80299b964000000f7f933c083fa320f9c"
+               "c025ff00000085c074226a108b4d0c518b55ec8b8afc4500008b45ec8b90fc4500008b02ff5068e98f080000"),
+    (0x578e6c, "8b4d0c8b51708995a4feffff6a008b45ec8b108b4decff9294090000508b85a4feffff508b4dec8b118b4decff9240080000"),
+    (0x578e9e, "8b450c8b4870898da0feffff8b550c8b421433c93b85a0feffff0f94c181e1ff00000085c90f84670200008b959cfeffff89"
+               "9518feffff8b450c8b4814898d18feffff6a028b9518feffff8b028b8d18feffffff903802000083f81c0f8530020000"),
+    (0x579119, "8b45ec8b88fc4500008b55ec8b82fc4500008b10ff5228e947050000"),
+    (0x579135, "8b450c8b482433d23b0d108c7c000f94c281e2ff00000085d274226a108b450c508b4dec8b89fc4500008b55ec8b82fc4500"
+               "008b10ff5268e984050000"),
+    # Step 12 without the flag makes emotion 0 with 75, 100 and 42 updates (the emotion token, 0x5a24f0) and adds it
+    # (field 0x4600, slot +0x10), and plays metascript 65 with the plan's sprite and target through PlayScript3. Step
+    # 16 rewards the baby (HandleRewarded, slot +0x8dc) and succeeds (PlanSuccess, slot +0x54). Step 36 lets go of a
+    # held sprite (DetachSprites(50, 666)), makes emotion 2 and plays action 672 through PlayScript3.
+    (0x579177, "8b450c83782c000f85070100006a006a016a2a6a646a4b"),
+    (0x5791db, "6a008d8d28ffffffc745fcffffffffe801930200"),
+    (0x57920f, "8b55ec8b8a004600008b45ec8b90004600008b02ff5010"),
+    (0x57928b, "8b550c8b4224898578feffff8b4d0c8b5114899574feffff8b8578feffff508b8d74feffff516a418b55ec8b028b4decff90"
+               "14080000"),
+    (0x5792c6, "8b4dec8b89fc4500008b55ec8b82fc4500008b10ff520c83c008898570feffff8b8570feffff8b480c898d6cfeffff6a006a"
+               "018b15108c7c00528b856cfeffff508b4dec8b118b4decff92dc0800008b45ec8b88fc4500008b55ec8b82fc4500008b10ff"
+               "5254"),
+    (0x579340, "83bd68feffff007415689a0200006a328b55ec8b028b4decff90a8040000"),
+    (0x5793ce, "6a028d8de0feffffc745fcffffffffe80e910200"), (0x579550, "68a00200008b45ec8b108b4decff9214080000"),
+    # ThrowHeldSpriteAtSprite1 takes g_EmptySprite for no target, keeps the rest of the shown action (ResetStack(0, 5),
+    # slot +0x98) and enters state 48.
+    (0x52d396, "ff92480400008945fc837d08007508a1108c7c008945088b4de8"),
+    (0x52d50e, "6a056a008b4de88b118b4de8ff92980000006a308b4de8e8b0b00500"),
+    # BabyStateThrowSpriteAtSprite's entry pushes actions 392 and 1 (PushScript, slot +0x8e8) and clears bytes 0x7568
+    # and 0x760c. Its update sets byte 0x760c while byte 0x51dc is set and ends on a refused pop (PopScript, slot
+    # +0x578). While byte 0x7568 is clear a baby without a control sprite ends the step with status 4, and cue 3 lets
+    # the sprite go (DetachSprites(-1, 666), slot +0x4a8), throws it (ThrowSprite with -666, slot +0x618) and sets the
+    # byte. At the end of the queue, with byte 0x760c set, the baby looks at the player (LookAtUser, slot +0xf4) and
+    # asks for its word for concept 37, accident (slots +0x5a0 and +0x5a8), at a percent draw below 75, and at any draw
+    # then pushes action 679 and clears the byte. An active goal 21 enters state 38. Otherwise a baby that still holds
+    # a sprite lets it go and ends the step with status 4, and any other with status 3 (SetPlanStepStatus, slot +0x5c).
+    (0x55f363, "68880100008b55ec8b028b4decff90e80800006a018b4dec8b118b4decff92e80800008b45ecc68068750000008b4decc681"
+               "0c76000000"),
+    (0x55f3ac, "8b45ec33c98a88dc51000085c9740a8b55ecc6820c76000001"),
+    (0x55f3c5, "8d45f0508b4dec8b118b4decff927805000025ff00000085c07405e9790200008b45ec33c98a886875000085c90f85850000"
+               "008b55ec8b82fc3900008945b08b4db0894de8837de800751e6a048b55ec8b8afc4500008b45ec8b90fc4500008b02ff505c"
+               "e9300200006a038b4dece83c53f7ff25ff00000085c0743c689a0200006aff8b4dec8b118b4decff92a8040000837de80074"
+               "216866fdffff8b45e8508b4dec8b118b4decff92180600008b45ecc6806875000001"),
+    (0x55f48b, "8b55ec8b8afc4500008b45ec8b90fc4500008b02ff500c33c9837804150f94c1884de08b55ec"),
+    (0x55f4c5, "8a820c76000085c00f840f010000ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff00000085c00f84ca00"
+               "00008b4dec8b118b4decff92f4000000"),
+    (0x55f516, "6a006a006aff6a258d45b4508b4dec8b118b4decff92a00500006a018d45b4508b4dec8b118b4decff92a8050000"),
+    (0x55f5c3, "68a70200008b4dec8b118b4decff92e80800008b45ecc6800c76000000eb6a8b4de081e1ff00000085c9740c6a268b4dece8"
+               "e18f0200eb63"),
+    (0x55f5fb, "837de4007430689a0200006aff8b55ec8b028b4decff90a80400006a048b4dec8b89fc4500008b55ec8b82fc4500008b10ff"
+               "525ceb2d6a038b45ec8b88fc4500008b55ec8b82fc4500008b10ff525c"),
+    # BabySprite::ThrowSprite clears a flag it never sets and notes whether the baby is turned above -15 and below 15.
+    # A target other than none (field 0x541c), a thrown toy of kind 6 (GetAdjValue(0), slot +0x238) and a target on
+    # the side the baby faces start a flight from the toy's draw point (slot +0x40) to the target's, fields 0x7488 and
+    # 0x7480, whose count of updates at field 0x7494 is the rounded distance over 50 and at least 2. The baby keeps the
+    # toy and the target at fields 0x74a0 and 0x74b0, looks at the target (LookAtSprite1, slot +0x7f4) and stops the
+    # toy's physics (SetPhysical(0), slot +0x200). The toy keeps its thrower at field 0x3db8 and the count at fields
+    # 0x3db0 and, 3 more, 0x3db4. The flag being clear, the toy takes the velocity ProjectPoint (0x4f8da1) of
+    # rand2(96, 128), times 1 or -1, by rand2(60, 100) (rand2, 0x4f9165, SetVelocity, slot +0x374), and field 0x3db0
+    # takes rand2(4, 15). The baby's head tracks the toy (SetHeadTracking, slot +0x13c).
+    (0x55fcee, "c645fc00"),
+    (0x55fd07, "ff927c04000033c983f8f10f9fc1884df48b9560ffffff528b8560ffffff8b108b8d60ffffffff927c04000033c983f80f0f"
+               "9cc1884df8"),
+    (0x55fd3e, "8b9560ffffff8b821c5400008945ac837dac000f84e00500008b8d60ffffff8b911c54000033c03b15108c7c000f95c025ff"
+               "00000085c00f84bc0500006a008b4d088b118b4d08ff923802000083f8060f85a3050000"),
+    (0x55fdf5, "8b45f425ff00000085c074088b4dec3b4de07f1d8b55f881e2ff00000085d20f841d0500008b45ec3b45e00f8d11050000"),
+    (0x55fe26, "8b8d60ffffff8b55e08991807400008b45e48981847400008d4dc0518b55e88b028b4de8ff50408b088b50048b8560ffffff"
+               "89888874000089908c7400008b8d60ffffffc7819074000000000000"),
+    (0x55ff8c, "8b459499b932000000f7f98b9560ffffff8982947400008b8560ffffff83b894740000017f108b8d60ffffffc78194740000"
+               "02000000"),
+    (0x55ffc8, "c7829874000000000000c7829c740000000000008b8560ffffff05a0740000"), (0x5600c9, "81c1b0740000"),
+    (0x5601e4, "6a008b856cffffff508b8d60ffffff8b118b8d60ffffffff92f40700006a008b45e88b108b4de8ff9200020000"),
+    (0x560211, "8b45e805b83d0000898564ffffff8b8d64ffffff8b9560ffffff3b510c0f84d6000000"),
+    (0x56030a, "8b4de88b9560ffffff8b82947400008981b03d00008b8d60ffffff8b919474000083c2038b45e88990b43d0000"),
+    (0x560337, "8b4dfc81e1ff00000085c90f859c000000c745d800000000c745dc00000000817d0c66fdffff740b8b550c89954cffffffeb"
+               "2b68800000006a60e8ef8df9ff83c4088b4df481e1ff000000f7d91bc983e10283c1ff0fafc189854cffffff6a646a3ce8c7"
+               "8df9ff83c408508b954cffffff528d45d850e8ef89f9ff83c40c8b4ddc518b55d8528d45b0508b4d088b118b4d08ff927403"
+               "00006a0f6a04e88d8df9ff83c4088b4d088981b03d0000"),
+    (0x5603e4, "6a008b9560ffffff8b82c8330000506a008b4d08516a018b9560ffffff8b028b8d60ffffffff903c010000"),
+    # BabySprite::HandleMiscEnvironment moves a toy in flight: its count rises, its share p of the flight puts the toy
+    # that share of the way and lifts it by 60 (0x6c8b40) times (0.5 - |0.5 - p|) times 2 (0.5 at 0x6cae98), and
+    # SetDrawPoint (slot +0x44) places it. The last update ends the flight and marks the toy (byte 0x3dad), whose
+    # AlpoSprite::HandleBabyCollisions clears the mark and lets its physics go on (SetPhysical(1)). A toy that hits
+    # another baby sets byte 0x51dc on its thrower. BabySprite::ResetCharacter ends a flight the same way.
+    (0x557605, "83b990740000000f8c210400008b9514fdffff8b829074000083c0018b8d14fdffff8981907400008b9514fdffffdb829074"
+               "00008b8514fdffffdab094740000dd9d68ffffff8b8d14fdffff8b9568ffffff8991987400008b856cffffff89819c740000"),
+    (0x557742, "dd8570ffffffdc0d408b6c00e891d815008b8d7cffffff2bc8898d7cffffff"), (0x5577bd, "ff5244"),
+    (0x5577c0, "8b8514fdffff8b8d14fdffff8b90907400003b91947400000f8c550200008b8514fdffffc78090740000ffffffff"),
+    (0x557821, "c682ad3d000001"), (0x6c8b40, "0000000000004e40"), (0x6cae98, "000000000000e03f"),
+    (0x649406, "8a91ad3d000085d20f84f80400008b854cffffffc680ad3d0000006a018b8d4cffffff8b118b8d4cffffffff9200020000"),
+    (0x6497f9, "8b91c43d0000899570ffffff8b8570ffffffc680dc51000001"),
+    (0x58e615, "c78290740000ffffffff8b45a48b88ac740000894dd4837dd40074228b55d08955a08b45a48b88ac740000894da06a018b55"
+               "a08b028b4da0ff9000020000"),
+    # AlpoSprite::SetDrawPoint sets byte 0x4458 and clears the four fields from 0x443c, and SetPhysical stores only byte
+    # 0x3ddf, so neither touches the speed and the heading that SetVelocity stores at fields 0x4460 and 0x4468.
+    # SetDrawPoint then clips the toy to the playpen (slot +0x2ec).
+    (0x641faa, "c68058440000018b4d8881c13c440000894dec8b55ecc702000000008b45ecc74004000000008b4decc74108000000008b55"
+               "ecc7420c00000000"),
+    (0x6420cc, "ff90ec020000"),
+    (0x40e78a, "8a4d088888df3d0000"), (0x6432bf, "dd9860440000"), (0x6432fd, "dd9968440000"),
+    # WaitAndWatchSprite2 has the baby look at the player at a percentChance(90) (slot +0x394, LookAtUser, slot +0xf4)
+    # for the cursor and otherwise track the sprite (SetHeadTracking), keeps the action at field 0x5420, keeps the rest
+    # of the shown action and enters state 31.
+    (0x52d58a, "3b05a0717c0075296a5a8b4dec8b118b4decff929403000025ff00000085c074108b45ec8b108b4decff92f4000000eb226a"
+               "008b45ec8b88c8330000516a008b5508526a018b45ec8b108b4decff923c0100008b45ec8b4d0c898820540000"),
+    (0x52d74c, "6a056a008b4dec8b118b4decff92980000006a1f8b4dece872ae0500"),
+    # BabyPlanBringSpriteToSprite::Execute turns automatic talking off and the look to mode 1. Step 0 clears the word
+    # kept at field 0x7598 (VocalizationToken::Clear, 0x5993ab) and, for a plan sprite whose word concept
+    # (GetWordConceptIndex, slot +0x240) is above 30 and whose word the baby is sure of (IsUnsureOfWordForConcept, slot
+    # +0x3d4), keeps a word for it there (GetABabyVocalization, slot +0x5a0), in tone 0 at a percent draw below 50 and
+    # in tone 4 otherwise. It resets the locomotion variables, sets the tolerance to 50 and the reach to 200 (fields
+    # 0x4614 and 0x4608) and goes to the target with LocomoteToSprite1. Step 1 fails the plan for a baby that holds
+    # nothing and asks for a kept word (VocalizationToken::IsSet, 0x5993e8) at a percent draw below 1 (slot +0x5a8).
+    # Step 2 goes to step 8, or for a kept word at a percent draw below 80 to step 4, pushing event 26 to a target that
+    # is a baby (PushEvent, slot +0x410, GetIsBaby, slot +0x1c). Step 4 asks for the kept word and watches the target
+    # with the sitting action (slots +0x994 and +0x840), step 6 goes back to step 4 at a percent draw below 75
+    # (SetupGoToStep, slot +0x68), and step 8 clears byte 0x760c and calls DropSprite1(0) (slot +0x7c8). Step 10 goes
+    # to step 36 for a target that is not a baby. Step 12 notes the time for the baby target
+    # (SetWhenLastInteractedWithOtherBaby, slot +0x768) and plays action 667 through PlayScript3 (slot +0x814). Step 16
+    # rewards the baby and succeeds, step 36 watches the plan's sprite, and step 38 goes to step 16.
+    (0x569038, "6a008b55f88b028b4df8ff90240500006a018b4df88b118b4df8ff9214050000"),
+    (0x56907d, "8b4df881c198750000e820030300"),
+    (0x569134, "ff904002000033c983f81e0f9fc181e1ff00000085c90f84960000008b55d88955948b450c8b4814894d948b55948b028b4d"
+               "94ff9040020000508b4df88b118b4df8ff92d403000025ff00000085c075618b45d48945908b4d0c8b51148955906a006a00"
+               "ff152c846c00c1f80299b964000000f7f933c083fa320f9cc025ff000000f7d81bc024fc83c004508b4d908b118b4d90ff92"
+               "40020000508b45f80598750000508b4df88b118b4df8ff92a0050000"),
+    (0x5691e6, "8b45f88b108b4df8ff92580800008b45f8c78014460000320000008b4df8c78108460000c80000008b550c8b42248945d08b"
+               "4dd0518b55f88b028b4df8ff90ec070000"),
+    (0x56922e, "8b4df8518b55f88b028b4df8ff904804000085c0751c8b4df88b89fc4500008b55f88b82fc4500008b10ff5258"),
+    (0x569260, "8b4df881c198750000e87a01030025ff00000085c0743cff152c846c00c1f80299b964000000f7f933c083fa010f9cc025ff"
+               "00000085c0741a6a018b4df881c198750000518b55f88b028b4df8ff90a8050000"),
+    (0x5692b8, "8b4df881c198750000e82201030025ff00000085c00f8497000000ff152c846c00c1f80299b964000000f7f933c083fa500f"
+               "9cc025ff00000085c074758b4dcc894d8c8b550c8b422489458c8b4d8c8b118b4d8cff521c25ff00000085c074308b450c8b"
+               "4824894dc88b55c88955f48b450c8b4814894dc48b55f8528b45c4506a1a8b4df48b118b4df4ff92100400006a048b450c50"
+               "8b4df88b89fc4500008b55f88b82fc4500008b10ff5268e9a4020000"),
+    (0x56936a, "6a088b450c508b4df88b89fc4500008b55f88b82fc4500008b10ff5268"),
+    (0x56938c, "6a018b45f80598750000508b4df88b118b4df8ff92a80500008b450c8b4824894dc06a008b55f88b028b4df8ff9094090000"
+               "508b4dc0518b55f88b028b4df8ff9040080000e9bd010000"),
+    (0x5693d6, "ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff00000085c074226a048b4d0c518b55f88b8afc4500008b"
+               "45f88b90fc4500008b02ff5068e9f4010000"),
+    (0x56941f, "8b4df8c6810c760000006a008b55f88b028b4df8ff90c8070000"),
+    (0x56943e, "8b4dbc894d888b550c8b42248945888b4d888b118b4d88ff521c25ff00000085c075226a248b450c508b4df88b89fc450000"
+               "8b55f88b82fc4500008b10ff5268"),
+    (0x569488, "6a00ff151c846c0083c4048945f08b450c8b4824894db88b55f0528b45b8508b4df88b118b4df8ff92680700008b450c8b48"
+               "24894db48b550c8b42148945b08b4db4518b55b052689b0200008b45f88b108b4df8ff9214080000"),
+    (0x5694e7, "8b45f88b88fc4500008b55f88b82fc4500008b10ff520c83c0088945ac8b45ac8b480c894da86a006a018b15108c7c00528b"
+               "45a8508b4df88b118b4df8ff92dc0800008b45f88b88fc4500008b55f88b82fc4500008b10ff5254"),
+    (0x569546, "8b450c8b4814894da46a008b55f88b028b4df8ff9094090000508b4da4518b55f88b028b4df8ff9040080000"),
+    (0x569574, "6a108b4d0c518b55f88b8afc4500008b45f88b90fc4500008b02ff5068"),
+    # BabyStateDropSprite's entry pushes PickFrom5(69, 37, 263, 588, 589) while byte 0x760c is set and PickFrom2(37,
+    # 588) otherwise.
+    (0x55db7f, "8a820c76000085c07520684c0200006a25e8cab3f9ff83c408508b4df88b118b4df8ff92e8080000eb2a684d020000684c02"
+               "000068070100006a256a45e872b4f9ff83c414508b45f88b108b4df8ff92e8080000"),
+    # State 33 ends the step with status 4 for a baby with a control sprite that cannot crawl, and one that can crawl
+    # moves with action 384 (field 0x4668). AreWeAbleToCrawl answers whether the development stage of skill 0 (slot
+    # +0x624) is 1 or more. BabyStateLocomote's entry draws for a dirty diaper only for a baby without a control sprite.
+    (0x5630ac, "8b91fc390000899510fdffff33c083bd10fdffff000f95c08885a8feffff8b8da8feffff81e1ff00000085c90f848f000000"
+               "8b95c8feffff81e2ff00000085d2757f6a048b45bc8b88fc4500008b55bc8b82fc4500008b10ff525c"),
+    (0x56316d, "8b85a8feffff25ff00000085c074128b4dbcc7816846000080010000"),
+    (0x44a141, "558bec83ec08894df86a008b45f88b108b4df8ff92240600008945fc33c0837dfc010f9dc08be55dc3"),
+    (0x561195, "8b45ec8b88fc390000898d7cffffff83bd7cffffff000f8560030000"),
+    # ResetLocomoteVariables0 sets the reach to 100, the range of turns to -128 and 128, the tolerance to 128 and the
+    # screen area to 1. IsLocomotionTargetReached reads the range (fields 0x460c and 0x4610) and needs a turn of 64 or
+    # more either way for a target above the horizon and a turn within the range, its high end raised by 256 when it
+    # lies below its low end, for any other.
+    (0x52d84a, "558bec83ec10894df08b45f0c78008460000640000008b4df0c7810c46000080ffffff8b55f0c78210460000800000008b45"
+               "f0c78014460000800000008b4df0c7811846000001000000"),
+    (0x563ae3, "8b856cffffff8b880c460000898d64ffffff"), (0x563b16, "8b8d6cffffff8b9110460000899560ffffff"),
+    (0x563e34, "837df4407d12837df4c07e0cc78540ffffff00000000eb0ac78540ffffff010000008a8540ffffff8845b8eb4f8b4df8894d"
+               "b48b55fc8955b08b45b43b45b07e0c8b4db081c100010000894db08b55f43b55b47c148b45f43b45b07f0cc7853cffffff01"
+               "000000eb0ac7853cffffff00000000"),
     # AlpoSprite::PlayFoleySound gives flavor 8, the Intercom's and the Firetruck's, a slow drop, type 1, and a contact,
     # type 4, from global slot 29 + (rand() >> 2) % 3.
     (0x643899, "6a008b85a4fdffff83c00850ff152c846c00c1f80299b903000000f7f983c21d528d55d852b920847c00e837f1eaff"),
@@ -211,26 +461,57 @@ EXE_CODE = (
 # The vtable slots the code above calls, by the exported routine each holds.
 VTABLES = {
     "??_7BabySprite@@6BXSound@@@": {
+        0x1c: "?GetIsBaby@BabySprite@@UBE_NXZ",
+        0x40: "?GetDrawPoint@XSprite@@UBE?AU?$XTPoint@H@@XZ",
+        0x98: "?ResetStack@BabySprite@@UAEXW4ResetType@@H@Z",
+        0xf4: "?LookAtUser@ScriptSprite@@UAEXXZ",
+        0x13c: "?SetHeadTracking@ScriptSprite@@UAEX_NPAVXSprite@@W4HeadTrackMode@@H0@Z",
         0x154: "?MapFromUBall@BabySprite@@UAEHW4UBall@@@Z",
         0x16c: "?GetBallPoint@ScriptSprite@@UAE?AU?$XTPoint@H@@H@Z",
         0x174: "?GetControlSprite@ScriptSprite@@UBEPAV1@XZ",
         0x340: "?IsThisAPet@AlpoSprite@@UBE_NPAVXSprite@@@Z",
         0x344: "?IsThisAMouse@AlpoSprite@@UBE_NPAVXSprite@@@Z",
+        0x394: "?percentChance@AlpoSprite@@UBE_NH@Z",
         0x3a8: "?PtToPtAngle@AlpoSprite@@UBEHPAU?$XTPoint@H@@0@Z",
+        0x3d4: "?IsUnsureOfWordForConcept@BabySprite@@UAE_NW4WordConceptIndex@@@Z",
         0x3d8: "?GenerateNewGoal@BabySprite@@UAEXXZ",
         0x3dc: "?MaybeAddPauseGoal@BabySprite@@UAE_NHPAVAlpoSprite@@@Z",
+        0x410: "?PushEvent@BabySprite@@UAEXW4EventName@@PAVAlpoSprite@@1@Z",
         0x418: "?AreWeAsleep@BabySprite@@UBE_NXZ",
         0x41c: "?GetDistanceToSprite1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
         0x444: "?GetSpriteHoldingSprite1@CharacterSprite@@UBEPAVAlpoSprite@@PAV2@@Z",
+        0x448: "?GetWhatThisSpriteIsHolding1@CharacterSprite@@UBEPAVAlpoSprite@@PAV2@@Z",
+        0x460: "?IsSpriteInContainer1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z",
+        0x464: "?IsSpriteInStrongContainer1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z",
+        0x46c: "?IsSpriteAboveHorizon1@CharacterSprite@@UBE_NPAVAlpoSprite@@@Z",
         0x47c: "?GetSpriteRotation1@CharacterSprite@@UBEHPAVAlpoSprite@@@Z",
         0x49c: "?AttachSprite@CharacterSprite@@UAEXPAVAlpoSprite@@H_NW4E3DToyAttach@@H01W4EStackMode@@@Z",
         0x4a8: "?DetachSprites@CharacterSprite@@UAEXHH@Z",
+        0x514: "?SetFreeToAutoLook@CharacterSprite@@UAEXW4LookMode@@@Z",
+        0x524: "?SetFreeToAutoTalk@CharacterSprite@@UAEX_N@Z",
         0x578: "?PopScript@BabySprite@@UAE_NPAH@Z",
+        0x5a0: "?GetABabyVocalization@BabySprite@@UAEXAAVVocalizationToken@@W4WordConceptIndex@@"
+               "W4BabyTalkPhonemeTone@@_N3@Z",
+        0x5a8: "?RequestBabyVocalization@BabySprite@@UAEXAAVVocalizationToken@@W4DramaVariableIndex@@@Z",
+        0x618: "?ThrowSprite@BabySprite@@UAEXPAVAlpoSprite@@H@Z",
+        0x624: "?GetDevelopmentStageForSkill@BabySprite@@UAE?AW4DevelopmentStage@@W4DevelopmentSkill@@@Z",
         0x62c: "?AreWeAbleToGrasp@BabySprite@@UAE_NXZ",
         0x630: "?ShouldWeFumbleGrasp@BabySprite@@UAE_NXZ",
+        0x634: "?AreWeAbleToCrawl@BabySprite@@UAE_NXZ",
         0x688: "?HandleMiscEnvironment@BabySprite@@UAEXXZ",
+        0x718: "?FindABabyOrWallToThrowAt@BabySprite@@UAE_NPAVAlpoSprite@@AAV?$XTSmartPtr@PAVAlpoSprite@@@@_N@Z",
+        0x768: "?SetWhenLastInteractedWithOtherBaby@BabySprite@@UAEXPAVAlpoSprite@@VXTimestamp@@@Z",
         0x7b4: "?InCustomListeningContext@BabySprite@@UAE_NXZ",
+        0x7c8: "?DropSprite1@BabySprite@@UAEXPAVAlpoSprite@@@Z",
+        0x7e8: "?LocomoteToPoint2@BabySprite@@UAEXHH@Z",
+        0x7ec: "?LocomoteToSprite1@BabySprite@@UAEXPAVAlpoSprite@@@Z",
+        0x7f4: "?LookAtSprite1@BabySprite@@UAEXPAVAlpoSprite@@_N@Z",
+        0x814: "?PlayScript3@BabySprite@@UAEXHPAVAlpoSprite@@0@Z",
         0x818: "?ReachOutForCursorHeldSprite1@BabySprite@@UAEXPAVAlpoSprite@@@Z",
+        0x834: "?ThrowHeldSpriteAtSprite1@BabySprite@@UAEXPAVAlpoSprite@@@Z",
+        0x840: "?WaitAndWatchSprite2@BabySprite@@UAEXPAVAlpoSprite@@H@Z",
+        0x858: "?ResetLocomoteVariables0@BabySprite@@UAEXXZ",
+        0x8dc: "?HandleRewarded@BabySprite@@UAEXPAVAlpoSprite@@0_N1@Z",
         0x8e8: "?PushScript@BabySprite@@UAEXH@Z",
         0x928: "?GetActiveGoal@BabySprite@@UAEPBVGoal@@XZ",
         0x994: "?GetNearestActionForCorePose@BabySprite@@UAEHW4ECorePose@@@Z",
@@ -243,16 +524,28 @@ VTABLES = {
         0x10: "?AddGoal@GoalManager@@UAEXABVGoalToken@@@Z",
         0x14: "?UpdateGoals@GoalManager@@UAEXXZ",
         0x24: "?DeleteGoal@GoalManager@@UAEXH_N@Z",
+        0x28: "?PrintOutGoals@GoalManager@@UAEXXZ",
         0x34: "?DeleteAllGoalsBeyondIndex@GoalManager@@UAEXH_N@Z",
+        0x54: "?PlanSuccess@GoalManager@@UAEXXZ",
         0x58: "?PlanFailure@GoalManager@@UAEXXZ",
         0x5c: "?SetPlanStepStatus@GoalManager@@UAEXW4PlanStatus@@@Z",
+        0x68: "?SetupGoToStep@GoalManager@@UAEXAAVPlanToken@@W4PlanStepIndex@@@Z",
     },
     "??_7ToySprite@@6BXSound@@@": {
+        0x1c: "?GetIsBaby@XSprite@@UBE_NXZ",
         0x30: "?GetIsToyz@ToySprite@@UBE_NXZ",
+        0x44: "?SetDrawPoint@AlpoSprite@@UAE?AU?$XTPoint@H@@U2@@Z",
+        0x200: "?SetPhysical@AlpoSprite@@UAE_N_N@Z",
+        0x238: "?GetAdjValue@AlpoSprite@@UBEHW4EAdj@@@Z",
         0x23c: "?SetAdjValue@AlpoSprite@@UAEHW4EAdj@@H@Z",
+        0x240: "?GetWordConceptIndex@AlpoSprite@@UBE?BW4WordConceptIndex@@XZ",
         0x290: "?SetGrabbing@AlpoSprite@@UAEPAV1@PAV1@0@Z",
+        0x2e4: "?HandleBabyCollisions@AlpoSprite@@UAE_NXZ",
+        0x2ec: "?ClipToPlaypen@AlpoSprite@@UAEXXZ",
+        0x334: "?GetRooted@AlpoSprite@@UAE_NXZ",
         0x35c: "?SetSpeed@AlpoSprite@@UAENN@Z",
         0x364: "?SetAngle@AlpoSprite@@UAENN@Z",
+        0x374: "?SetVelocity@AlpoSprite@@UAE?AU?$XTPoint@N@@U?$XTPoint@H@@@Z",
         0x380: "?PlaySoundIndex@AlpoSprite@@UBE?AVDxSHandle@@H_NHHH@Z",
         0x384: "?PlayFoleySound@AlpoSprite@@UAEXW4EFoleySound@@W4EFlavor@@@Z",
     },
@@ -928,12 +1221,12 @@ class InstalledToyTests(unittest.TestCase):
         data = self.code(address, 64)
         return data[:data.index(b"\0")].decode("ascii")
 
-    def test_executable_code_of_the_offer_the_reach_and_the_play(self):
+    def test_executable_code_of_the_offer_the_reach_the_play_and_the_throw(self):
         for address, expected in EXE_CODE:
             with self.subTest(address=hex(address)):
                 self.assertEqual(self.code(address, len(expected) // 2).hex(), expected)
 
-    def test_vtables_hold_the_routines_the_offer_and_the_reach_call(self):
+    def test_vtables_hold_the_routines_the_offer_the_reach_and_the_throw_call(self):
         exe = pefile.PE(str(self.game / "Babyz.exe"))
         base = exe.OPTIONAL_HEADER.ImageBase
         exports = {symbol.name.decode(): base + symbol.address for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols
@@ -1351,8 +1644,11 @@ class InstalledToyTests(unittest.TestCase):
                         self.assertEqual((rest["left"] + dx, rest["top"] + dy, rest["right"] + dx, rest["bottom"] + dy),
                                          PLAYROOM_BALL)
                         # The pose view holds the reach, picked up as the landing is, and the states the page's queue
-                        # needs to put a reach or the goal after a fumble behind its transitions.
-                        poses = {attrs["id"]: attrs for tag, attrs in tags if tag == "g" and "data-hit-balls" in attrs}
+                        # needs to put a reach or the goal after a fumble behind its transitions. The page makes the
+                        # groups from the live frames' list (babyz/live-drawing.md#on-the-pages).
+                        live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>',
+                                                    html)[1])
+                        poses = {name: data for name, _, data in live["groups"]}
                         for prefix, (states, count) in REACH_GROUPS.items():
                             ids = [name for name in poses if name.startswith(prefix) and name[len(prefix):].isdigit()]
                             self.assertEqual(len(ids), count, prefix)
@@ -1361,10 +1657,10 @@ class InstalledToyTests(unittest.TestCase):
                                              {"held-reference-"}, prefix)
                         self.assertEqual((poses["landing-0"]["data-states"], poses["planner-0"]["data-states"]),
                                          ("6,3", "3,24"))
-                        # Every frame carries the head's ball, from which the offer measures, and the hand's ball, which
-                        # the reach tests against the toy.
-                        self.assertEqual({("data-head-ball" in attrs, "data-hand-ball" in attrs)
-                                          for attrs in poses.values()}, {(True, True)})
+                        # Every frame gets the points of the head's ball, from which the offer measures, and of the
+                        # hand's ball, which the reach tests against the toy.
+                        self.assertEqual([live["ballPoints"][name] for name in ("data-head-ball", "data-hand-ball")],
+                                         [63, 91])
                         # The Firetruck of the larger layout lies at its saved rectangle too, with its size of 100.
                         group, = [attrs for tag, attrs in tags if attrs.get("id") == "playroom-firetruck"]
                         self.assertEqual((group["data-room"], group["data-toy-kind"], group["data-toy-size"]),
