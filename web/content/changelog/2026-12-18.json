@@ -22,7 +22,7 @@
     },
     {
       "type": "add",
-      "message": "Find open drafts in the desktop AI Asset Editor by folder, file type and size. The folders match the game selected under Build for. Choose All Drafts to see every open file."
+      "message": "Find open drafts in the desktop AI Asset Editor by folder, file type and size. The folders match the game selected under Build for. Choose All Drafts to see every open file. In wider windows, the sidebar gives draft names more room beside the Test Pen."
     },
     {
       "type": "add",

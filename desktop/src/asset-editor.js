@@ -151,7 +151,7 @@ function openEditor(env,templates,installer,library,snapshot){
  win.append(host);
  const game=env.application();
  if(!game?.assetTrial)throw Error('Return to a running room to open the Test Pen.');
- win.style.cssText='--asset-trial-sidebar:clamp(190px,35vw,300px);position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
+ win.style.cssText='--asset-trial-sidebar:clamp(190px,35vw,640px);position:fixed;inset:0 0 0 auto;width:var(--asset-trial-sidebar);height:100%;margin:0;padding:0;border:0;z-index:20';
  win.dataset.assetTrial='true';
  win.setAttribute('aria-label','AI Asset Editor');
  const root=host.attachShadow({mode:'open'});

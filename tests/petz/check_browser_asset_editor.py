@@ -678,6 +678,7 @@ async def check(page, origin, bundle_path, out):
                         and game['x'] < 6 and game['y'] == 0 and height - 3 <= game['height'] <= height):
                     break
                 await asyncio.sleep(0.1)
+        assert abs(sidebar['width'] - min(640, width * 0.35)) <= 1
         assert not await menu.is_visible()
         await client.click(position={'x': 70, 'y': 5}, timeout=3000)
 
