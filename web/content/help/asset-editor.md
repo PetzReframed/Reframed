@@ -1,6 +1,10 @@
 # AI Asset Editor
 
-Try out a pet, outfit or toy in the Test Pen. To start with your own pet, click **Open File** and choose its .pet file.
+Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
+
+For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). Custom Petz 4 toys and clothes with readable filmstrips open for preview only.
+
+For a .bmp file, select **Palettes**, **Skinz** or **Wallpaper** first if available. In other folders the editor opens it as a texture.
 
 **Save Draft** keeps your work in **File Manager → Editor**. Closing the editor clears unsaved drafts.
 

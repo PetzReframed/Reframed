@@ -2,8 +2,8 @@ import {createAssetTools,inspectAsset,renderAsset,changedResources,reopenLegacyA
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
-import {legacyOriginal,verifyLegacyTemplate} from './editor-legacy.js';
-import {checkLocalFile,localFileName} from '../../web/petz/browser-local-files-types.js';
+import {legacyOriginal,openLegacyItem,verifyLegacyTemplate} from './editor-legacy.js';
+import {checkLocalFile,localFileName,LOCAL_FILE_KINDS} from '../../web/petz/browser-local-files-types.js';
 import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
 import {inspectPetAppearance} from '../../web/petz/pet-save.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
@@ -56,11 +56,21 @@ const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session e
 
 const limits=profile('reframed').limits;
 const moduleKind=kind=>kind==='cat'||kind==='dog'||overrideKind(kind);
+// Petz 4 uses Pig.dog and Bunny.cat. Several folders accept the same BMP.
+function openTypes(target,folder){
+ const types={'.pet':'pet','.bmp':'texture'};
+ for(const kind of Object.keys(profile(target).files)){
+  if(target==='petz4'&&(kind==='pig'||kind==='bunny'))continue;
+  const extension=kind==='wallpaper'?'.bmp':LOCAL_FILE_KINDS[kind]?.extension;
+  if(extension&&(extension!=='.bmp'||folder===kind))types[extension]=kind;
+ }
+ return types;
+}
 function draftSize(items){
  const files=new Set();
  for(const item of items){
   files.add(item.bytes);
-  if(item.petz4)files.add(legacyOriginal(item));
+  if(item.petz4&&!item.previewOnly)files.add(legacyOriginal(item));
  }
  let bytes=0;
  for(const file of files)bytes+=file.length;
@@ -369,9 +379,13 @@ export function createWorkspace({application,templates,pen,trial,change}){
   return {content};
  }
  return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,clearUploads:transfers.clear,
-  async importAppearance(name,bytes){
-   const selected=target;
-   const asset=await appearanceDraft(context,name,bytes);
+  get accept(){return Object.keys(openTypes(target)).join(',');},
+  async openFile(name,bytes,folder){
+   const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];
+   if(!kind)throw Error('Choose a supported file for the selected game.');
+   if(kind==='pet')return this.importPet(name,bytes);
+   const asset=selected==='petz4'&&(kind==='toy'||kind==='clothes')
+    ?openLegacyItem(kind,name,bytes):await reopen({kind,name,bytes},selected,templates);
    if(selected!==target)throw Error('The game target changed. Open the file again.');
    return stage(asset);
   },

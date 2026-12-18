@@ -175,5 +175,5 @@ export function editorDrafts(parent,count,preview){
   event.preventDefault();
   choose(items[to].dataset.assetId);
  });
- return {get value(){return value;},add,select,remove,setTarget,focus,element:list,resize};
+ return {get value(){return value;},get folder(){return folder;},add,select,remove,setTarget,focus,element:list,resize};
 }

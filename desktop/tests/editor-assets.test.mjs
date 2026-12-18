@@ -264,12 +264,12 @@ test('exported clothing reopens only against its installed appearance ranges',as
  assert.equal(restored.templateId,templateId);
  assert.deepEqual((await workspace.exportFile(restored.assetId)).bytes,bytes);
  const altered=bytes.slice();altered[2]^=1;
- await assert.rejects(workspace.importAppearance(name,altered),/intact/);
- await assert.rejects(workspace.importAppearance('Other.clo',bytes),/filename/);
- await assert.rejects(workspace.importAppearance(name,source),/intact/);
+ await assert.rejects(workspace.openFile(name,altered),/intact/);
+ await assert.rejects(workspace.openFile('Other.clo',bytes),/filename/);
+ await assert.rejects(workspace.openFile(name,source),/intact/);
  workspace.setTarget('petz4');
  await assert.rejects(call('import_appearance',{name,uploadId}),/Unknown tool/);
- await assert.rejects(workspace.importAppearance(name,bytes),/Reframed or Petz 5/);
+ await assert.rejects(workspace.openFile(name,bytes),/filmstrip|Petz 4/i);
  assert.equal(workspace.list().length,2);
 });
 

@@ -241,7 +241,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const choose=element(files,'input');
  choose.type='file';choose.hidden=true;
  button(files,'Open File…',()=>{
-  choose.accept=target.value==='petz4'?'.pet':'.pet,.toy,.clo,.pig,.bunny,.dog,.cat';
+  choose.accept=workspace.accept;
   choose.click();
  });
  const saveDraft=button(files,'Save Draft',async()=>{
@@ -250,7 +250,7 @@ function openEditor(env,templates,installer,library,snapshot){
   try{
    await library.save(snapshot);
    report('Saved '+snapshot.assets.at(-1).name+' in File Manager → Editor.');
-  }finally{saveDraft.disabled=!list.value;}
+  }finally{saveDraft.disabled=!list.value||!!workspace.get(list.value).previewOnly;}
  });
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
@@ -370,15 +370,16 @@ function openEditor(env,templates,installer,library,snapshot){
   }
  }
  function controls(live){
-  const pet=list.value&&workspace.get(list.value).kind==='pet';
+  const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
   run.hidden=reset.hidden=hint.hidden=live||!pet;
   rotate.hidden=end.hidden=!live;
   view.hidden=live;
   showZoom();
   background.disabled=live;
-  save.disabled=live||!list.value;
-  keep.disabled=save.disabled||workspace.get(list.value).petz4===true||workspace.get(list.value).kind==='wallpaper';
-  saveDraft.disabled=discard.disabled=!list.value;
+  saveDraft.disabled=!asset||!!asset.previewOnly;
+  discard.disabled=!asset;
+  save.disabled=live||saveDraft.disabled;
+  keep.disabled=save.disabled||asset.petz4===true||asset.kind==='wallpaper';
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
   if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
@@ -499,9 +500,11 @@ function openEditor(env,templates,installer,library,snapshot){
   const changed=list.value!==id;
   list.select(id);
   if(event==='added'||changed)select(event!=='placed',importingPet);
-  if(event==='review')report('Review '+workspace.get(id).name+' and choose Install to keep it.');
-  else if(event==='added')report('Selected '+workspace.get(id).name+'.');
-  else if(event==='placed'&&changed)report('Showing '+workspace.get(id).name+' in the test pen.');
+  const asset=workspace.get(id);
+  if(asset.previewOnly)report(asset.name+' is open for preview only. Choose an original Petz 4 file to edit or export.');
+  else if(event==='review')report('Review '+asset.name+' and choose Install to keep it.');
+  else if(event==='added')report('Selected '+asset.name+'.');
+  else if(event==='placed'&&changed)report('Showing '+asset.name+' in the test pen.');
  }});
  workspace.setTarget(target.value);
  list.setTarget(target.value);
@@ -654,14 +657,14 @@ function openEditor(env,templates,installer,library,snapshot){
   const file=choose.files[0];choose.value='';
   if(!file)return;
   try{
+   const game=target.value,folder=list.folder;
    const pet=/\.pet$/i.test(file.name),limit=pet?1:16;
    if(file.size>limit*1024*1024)throw Error('Select a file up to '+limit+' MiB.');
    const bytes=new Uint8Array(await file.arrayBuffer());
    if(closing)return;
-   if(pet){
-    importingPet=true;
-    workspace.importPet(file.name,bytes);
-   }else await workspace.importAppearance(file.name,bytes);
+   if(game!==target.value)throw Error('The game target changed. Open the file again.');
+   importingPet=pet;
+   await workspace.openFile(file.name,bytes,folder);
   }catch(error){fail(error);}finally{importingPet=false;}
  };
  const dispose=()=>{

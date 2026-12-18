@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {inspectFilmstrip,editFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from '../src/editor-filmstrip.js';
 import {filmstripSprite,scan} from '../../web/petz/browser-item-sprites.js';
+import {createWorkspace} from '../src/editor-workspace.js';
 import {changedResources} from '../src/editor-assets.js';
 
 const header=512+176,pixels=header+12+4*40;
@@ -42,6 +43,27 @@ function fixture(kind='toy'){
  bytes.set([3,4,253,3,1,2,3,250,1,1,2,3],pixels);
  return {kind,petz4:true,name:kind==='toy'?'Item.toy':'Item.clo',bytes};
 }
+
+test('Open File can preview custom Petz 4 filmstrips without trusting the module',async()=>{
+ let picture;
+ const workspace=createWorkspace({templates:{palette:()=>palette},application:()=>null,
+  pen:{place(_,image){picture=image;},clear(){}},trial:{stop(){}},change(){}});
+ workspace.setTarget('petz4');
+ for(const kind of ['toy','clothes']){
+  const {name,bytes}=fixture(kind);
+  const {assetId}=await workspace.openFile(name,bytes);
+  assert.equal(workspace.get(assetId).previewOnly,true);
+  await workspace.place({assetId});
+  assert.deepEqual(picture,renderFilmstrip(fixture(kind),{},palette));
+  assert.throws(()=>workspace.snapshot(assetId),/preview only/);
+  await assert.rejects(workspace.exportFile(assetId),/preview only/);
+  await assert.rejects(workspace.invoke('edit_filmstrip',{assetId,resource:'1',colors:[{from:1,to:3}]}),/preview only/);
+  await assert.rejects(workspace.invoke('request_install',{assetId}),/export only/);
+  workspace.drop(assetId);
+ }
+ await assert.rejects(workspace.openFile('Broken.toy',new Uint8Array(1024)));
+ assert.equal(workspace.list().length,0);
+});
 
 test('filmstrip inspection preserves blank frames and exposes top-down indices and shared pixels',()=>{
  const asset=fixture();

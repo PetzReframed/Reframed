@@ -33,7 +33,11 @@ After switching games, call `validate_asset` to check linked files too. For exam
 | Petz 5 | Petz 5 files with Pig and Bunny under their Dogz and Catz names. A voice exports as a ZIP with its sound list and WAVs under Resource. |
 | Petz 4 | Compatible pets, replacement breeds, toys and clothes, Playpen wallpapers, songs, voices and bitmap files. The exporter checks breed, clothing and family compatibility and reports data that Petz 4 cannot store. |
 
-To edit a Petz 4 template, choose a filename from `list_asset_templates`. Send the matching original through `upload_chunk`. Use `import_breed_template` for a `.cat` or `.dog` and `import_item_template` for a `.toy` or `.clo`. The editor checks the complete file against the [breed hashes](../../../web/petz/native-breed-code-evidence.js) or [item hashes](../../../desktop/src/editor-item-templates.js). A replacement keeps the original name, identity and program. It is available for export only.
+**Open File** lists the formats available for the selected game. For Petz 4, open an original toy (.toy), garment (.clo) or breed (.cat or .dog) directly. The editor recognizes Pig.dog and Bunny.cat by their contents. A custom Petz 4 toy or garment with a readable filmstrip opens for a still preview only. The editor does not run its program or allow edits, saving, export or installation.
+
+To open a bitmap, select **Palettes**, **Skinz** or **Wallpaper** first if that folder applies. Other folders open bitmaps as textures. You can also open songs (.wav), sound packs (.pzsound) and, for Petz 5 or Reframed, custom scenes (.env).
+
+To send a Petz 4 template through MCP, choose a filename from `list_asset_templates`. Send the matching original through `upload_chunk`. Use `import_breed_template` for a `.cat` or `.dog` and `import_item_template` for a `.toy` or `.clo`. The editor checks the complete file against the [breed hashes](../../../web/petz/native-breed-code-evidence.js) or [item hashes](../../../desktop/src/editor-item-templates.js). A replacement keeps the original name, identity and program. It is available for export only.
 
 You can change numeric appearance fields, colors, indexed bitmaps and supported animation frames. For Playpen wallpaper, give `create_wallpaper` an opaque indexed texture 128 or 256 pixels square. Petz 4 uses a different custom room format. The editor writes custom rooms for Petz 5 and Reframed.
 

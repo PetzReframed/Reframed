@@ -60,6 +60,22 @@ test('the Petz 4 item catalog uses original names and rejects unrecognized progr
  assert.equal(drafts.size,0);
 });
 
+test('Open File stages original Petz 4 modules with their verified kinds and export names',async t=>{
+ const root=process.env.PETZ4_GAME_DIR;
+ if(!root){t.skip('Set PETZ4_GAME_DIR to an original Petz 4 installation.');return;}
+ const workspace=createWorkspace({templates:{},application:()=>null,trial:{stop(){}},change(){}});
+ workspace.setTarget('petz4');
+ for(const [dir,name,kind] of [['Toyz','Auto-Rolling Ball.toy','toy'],['Clothes','Mohawk.clo','clothes'],
+  ['Dogz','Pig.dog','pig'],['Catz','Bunny.cat','bunny']]){
+  const bytes=new Uint8Array(readFileSync(join(root,'Resource',dir,name)));
+  const item=await workspace.openFile(name.toUpperCase(),bytes);
+  assert.equal(item.kind,kind);
+  assert.equal(item.name,name);
+  assert.deepEqual((await workspace.exportFile(item.assetId)).bytes,bytes);
+  await assert.rejects(workspace.invoke('request_install',{assetId:item.assetId}),/export only/);
+ }
+});
+
 test('a verified original toy and garment stay exportable after a one-pixel filmstrip edit',async t=>{
  const root=process.env.PETZ4_GAME_DIR;
  if(!root){t.skip('Set PETZ4_GAME_DIR to an original Petz 4 installation.');return;}

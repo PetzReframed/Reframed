@@ -1,4 +1,5 @@
 import {CUSTOM_BREED_LIMITS,customBreedSha256} from '../../web/petz/custom-breed-file.js';
+import {inspectFilmstrip} from './editor-filmstrip.js';
 import {itemTemplates} from './editor-item-templates.js';
 import {NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code-evidence.js';
 
@@ -21,16 +22,31 @@ export function legacyTemplates(kind){
   .map(name=>({name,importTool:items?'import_item_template':'import_breed_template'}));
 }
 
-export function importLegacyTemplate(bytes,item){
+function findTemplate(bytes,item){
  if(!(bytes instanceof Uint8Array)||bytes.length<512||bytes.length>CUSTOM_BREED_LIMITS.fileBytes)
   throw Error('Supply a complete Petz 4 template up to 4 MiB.');
  const sha256=customBreedSha256(bytes);
  const name=(item?itemTemplates:breeds)[sha256];
- if(!name)throw Error('Use an unmodified original Petz 4 '+(item?'.toy or .clo':'.cat or .dog')+' file.');
- return remember({kind:classify(name),name,bytes,petz4:true},sha256);
+ return name?remember({kind:classify(name),name,bytes,petz4:true},sha256):null;
+}
+
+export function importLegacyTemplate(bytes,item){
+ const asset=findTemplate(bytes,item);
+ if(!asset)throw Error('Use an unmodified original Petz 4 '+(item?'.toy or .clo':'.cat or .dog')+' file.');
+ return asset;
+}
+
+// A local custom item can supply a picture, never a verified program for export.
+export function openLegacyItem(kind,name,bytes){
+ const original=findTemplate(bytes,true);
+ if(original)return original;
+ const asset={kind,name,bytes,petz4:true,previewOnly:true};
+ inspectFilmstrip(asset,{});
+ return asset;
 }
 
 export function verifyLegacyTemplate(asset){
+ if(asset?.previewOnly)throw Error('Custom Petz 4 filmstrips are for preview only.');
  const record=verified.get(asset?.bytes);
  if(!record||asset.petz4!==true||record.kind!==asset.kind||record.name!==asset.name||
     record.sha256!==customBreedSha256(asset.bytes))throw Error('Choose a verified Petz 4 template or its staged edit.');

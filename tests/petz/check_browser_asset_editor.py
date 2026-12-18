@@ -792,6 +792,13 @@ async def check(page, origin, bundle_path, out):
     for game in ('petz4', 'petz5'):
         stopped.clear()
         await target.select_option(game)
+        async with page.expect_file_chooser() as opening:
+            await dialog.get_by_role('button', name='Open File…').click()
+        picker = await opening.value
+        extensions = (await picker.element.get_attribute('accept')).split(',')
+        assert {'.pet', '.cat', '.dog', '.clo', '.toy', '.bmp', '.wav', '.pzsound'} <= set(extensions)
+        assert ('.env' in extensions) == (game == 'petz5')
+        await picker.set_files([])
         await start.click()
         if game == 'petz4':
             # The first start was for one session. Remember agreement across

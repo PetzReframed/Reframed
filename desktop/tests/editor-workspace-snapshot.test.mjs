@@ -83,6 +83,24 @@ test('invalid saved drafts publish no files or changes to the selected game',asy
  assert.equal((await call('editor_target')).target,saved.target);
 });
 
+test('Open File offers target formats and resolves indexed bitmaps by draft folder',async()=>{
+ const {workspace,call}=editor();
+ const {assetId}=await call(...texture);
+ const {name,bytes}=workspace.get(assetId);
+ assert.ok(workspace.accept.includes('.env'));
+ workspace.setTarget('petz4');
+ const pet=visitor();
+ assert.equal((await workspace.openFile(readLocalSavedPet(pet).name+'.pet',pet)).kind,'pet');
+ const extensions=workspace.accept.split(',');
+ for(const ext of ['.pet','.toy','.clo','.dog','.cat','.bmp','.wav','.pzsound'])assert.ok(extensions.includes(ext),ext);
+ for(const ext of ['.env','.pig','.bunny'])assert.ok(!extensions.includes(ext),ext);
+ assert.equal((await workspace.openFile(name,bytes)).kind,'texture');
+ assert.equal((await workspace.openFile(name,bytes,'palette')).kind,'palette');
+ await assert.rejects(workspace.openFile(name,bytes,'wallpaper'),/opaque indexed/);
+ assert.equal((await workspace.openFile('Tune.wav',playsceneWave())).kind,'music');
+ await assert.rejects(workspace.openFile('Room.env',bytes),/supported/);
+});
+
 test('saving a texture restores transparency from its pixels and switches to the saved target',async()=>{
  const source=editor(),{workspace,call}=editor();
  source.workspace.setTarget('petz4');
