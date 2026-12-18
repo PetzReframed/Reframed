@@ -67,12 +67,12 @@ export function editorDrafts(parent,count,preview){
   if(open)revealFolder();
  }
  toggle.addEventListener('click',()=>expand(tree.hidden));
- // A short sidebar starts with the tree folded. Keep the active row in
- // view when the pen controls change height or the window is resized.
+ // Keep both selections in view when the window is resized.
  let compact=false;
  function resize(){
   const short=parent.ownerDocument.defaultView.innerHeight<610;
   if(short!==compact){compact=short;expand(!short);}
+  else if(!tree.hidden)folders.get(folder)?.scrollIntoView?.({block:'nearest'});
   rows.get(value)?.scrollIntoView?.({block:'nearest'});
  }
  expand(true);

@@ -487,9 +487,11 @@ test('a skin is accepted exactly where the Case\'s loader accepts a file: rows e
 test('the switched-off list: plain lower-case names of folders that can be switched, bounded; the toys\' tunes stay on',()=>{
  assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.switch===true).map(f=>f.id),['petz','songz','palettes','textures']);
  // The folders whose boxes switch off the game's offer and never a file (native-content-switch.js).
- assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','pigz','bunnyz','toyz','clothes','area','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
+ assert.deepEqual(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true).map(f=>f.id),['catz','dogz','pigz','bunnyz','toyz','clothes','area','wallpapers','hostz']);assert.deepEqual([...localFilesOff(['palettes\\hexpal.bmp'])],['palettes\\hexpal.bmp']);assert.ok(LOCAL_FILE_FOLDERS.every(f=>!(f.offer&&f.switch)));
  assert.deepEqual([...localFilesOff(['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env','pigz\\pig.pig'])],['catz\\calico.cat','toyz\\tennis ball.toy','clothes\\top hat.clo','area\\kitchen.env']);
  assert.deepEqual(['Adoption Center.env','FAMILY ROOM.ENV','Nursery.env','Kitchen.env','My Scene.env'].map(n=>localFileKept('area',n)),['needed','needed','needed',null,null]);
+ assert.equal(localFileKept('wallpapers','LOGO.BMP'),'needed');
+ assert.deepEqual([...localFilesOff(['wallpapers\\bricks.bmp'])],['wallpapers\\bricks.bmp']);
  assert.equal(localFileOffKey('songz','Pop.WAV'),'songz\\pop.wav');
  assert.deepEqual([...localFilesOff(['songz\\pop.wav','songz\\rainy day.wav','songz\\pop.wav'])],['songz\\pop.wav','songz\\rainy day.wav']);
  for(const bad of [null,'songz\\pop.wav',{},[null,7,{}],['songz'],['songz\\'],['\\pop.wav'],['catz\\Calico.cat'],['skinz\\default.bmp'],['nowhere\\a.wav'],['songz\\Pop.wav'],['songz\\..\\skinz\\default.bmp'],['songz\\a/b.wav'],['songz\\a:b.wav'],['songz\\'+'x'.repeat(200)]])assert.equal(localFilesOff(bad).size,0,JSON.stringify(bad));

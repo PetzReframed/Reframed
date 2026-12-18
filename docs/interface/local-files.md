@@ -951,8 +951,13 @@ and [catalog registration](../../web/petz/native-starter-toy-module-platform.js)
 [Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
 a supported parent program. Hosts belong to their room. The Playscenes folder
 takes [scenes saved by the Editor](../petz/interface/file-storage.md#playscenes)
-and cannot load a new Windows playscene program. Open **Wallpapers > Base Game** to see the built-in Playpen wallpapers.
-Choose one in **General Options**. The desktop editor also lists saved drafts in **Wallpapers > Editor**.
+and cannot load a new Windows playscene program.
+
+Open **Wallpapers > Base Game** to choose which Playpen wallpapers appear in **General Options**.
+Clear a wallpaper's checkbox to hide it. Clear the folder's checkbox to hide the group and tick it again to restore your individual choices.
+Logo stays available. If you turn off the current wallpaper, the Playpen shows Logo until you turn the wallpaper back on or choose another.
+Desktop drafts stay in **Wallpapers > Editor**.
+
 Picture-frame pictures (kept by content, one per frame)
 and the Editor's sounds and `C:\Uploads` (tracked by the running game) are not in
 the window.

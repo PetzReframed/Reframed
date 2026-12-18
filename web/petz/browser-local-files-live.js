@@ -1,3 +1,5 @@
+import {reloadNativePlaypenWallpaper} from './native-playpen-area.js';
+import {localFileOffKey} from '../shared/browser-local-files-core.js';
 import {nativePigsBunniesValue,nativePigsBunniesRoster,nativePigsBunniesFilePath} from './native-pigs-bunnies.js';
 import {PETZ_SPECIES,PETZ_ENGINE_TYPES} from './species.js';
 
@@ -72,7 +74,20 @@ export function switchLocalFiles(request,{world,contentSwitch,localContentSwitch
     return{ok:true};
    }));
   }
-  try{if(request?.disableFolder)return owner.disableFolder(request.disableFolder);if(untick!==null){const code=owner.refusal(untick);if(code!==null)return{ok:false,code};}if(!ask)owner.set(off);return{ok:true};}catch(error){console.error(error);return{ok:false,code:'other'};} //a courtesy check that fails switches nothing off
+  const previous=!ask&&request?.folder==='wallpapers'?owner.off:null;
+  try{
+   let result={ok:true};
+   if(request?.disableFolder)result=owner.disableFolder(request.disableFolder);
+   else{
+    if(untick!==null){const code=owner.refusal(untick);if(code!==null)return{ok:false,code};}
+    if(!ask)owner.set(off);
+   }
+   if(previous&&result.ok)reloadNativePlaypenWallpaper(world,name=>previous.includes(localFileOffKey('wallpapers',name))!==owner.has('wallpapers',name));
+   return result;
+  }catch(error){
+   if(previous)owner.set(previous);
+   console.error(error);return{ok:false,code:'other'};
+  }
  }));
 }
 

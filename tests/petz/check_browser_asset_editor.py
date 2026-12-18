@@ -449,6 +449,16 @@ async def check(page, origin, bundle_path, out):
     config = await dialog.get_by_role('button', name='Copy Config').bounding_box()
     url = await dialog.get_by_role('button', name='Copy URL').bounding_box()
     assert config['y'] == (await stop.bounding_box())['y'] < url['y']
+
+    async def draft_layout():
+        return await dialog.locator('.panel').evaluate("""panel => [
+            '.actions', '.draft-title', '.file-actions', '[data-file-sidebar]', '.drafts', '.status', '.footer'
+        ].map(selector => {
+            const r = panel.querySelector(selector).getBoundingClientRect();
+            return [r.x, r.y, r.width, r.height];
+        })""")
+
+    empty_layout = await draft_layout()
     breeds = (await call('pet_breeds'))['breeds']
     breed = next(row for row in breeds if row['name'] == 'Calico')
     name = names()['adopted']
@@ -487,6 +497,7 @@ async def check(page, origin, bundle_path, out):
     actual = dialog.get_by_role('button', name='Actual size', exact=True)
     assert await actual.inner_text() == '100%'
     native = await subject()
+    assert await draft_layout() == empty_layout
     assert 50 < max(native[:2]) < 200
     if out:
         await page.screenshot(path=out / 'preview.png')
@@ -698,10 +709,13 @@ async def check(page, origin, bundle_path, out):
                 s.field148 > s.field140 && s.field14c > s.field144;
         });
     }""", template)
+    trial_layout = await draft_layout()
     await dialog.get_by_role('button', name='Case Picture').click()
     await pen.wait_for()
+    assert await draft_layout() == trial_layout
     await dialog.get_by_role('button', name='Run in Game', exact=True).click()
     await dialog.locator('canvas[data-trial-ready=true]').wait_for(state='attached')
+    assert await draft_layout() == trial_layout
     await call('pen_watch', picture=(640, 400), label='toy-replay')
     await call('pen_end')
     assert await primary.evaluate(ROOM) == empty
@@ -780,7 +794,7 @@ async def check(page, origin, bundle_path, out):
     if out:
         await page.screenshot(path=out / 'resized.png')
     # The highlight must leave all three labels in place, including their neighbors.
-    actions = dialog.locator('[data-file-tools] button')
+    actions = dialog.get_by_role('group', name='Draft actions').get_by_role('button')
     positions = """buttons => buttons.map(button => {
         const text = document.createRange();
         text.selectNodeContents(button);

@@ -225,6 +225,8 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 
 ## Bugs
 
+- [Changing a draft moved the editor controls and file list](bugs/port/asset-editor-control-layout.md)
+
 - [A moving toy left the Test Pen close-up](bugs/port/asset-editor-zoom-target.md)
 - [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
 - [The Test Pen repeated an old image in the background](bugs/port/asset-editor-hidden-frames.md)

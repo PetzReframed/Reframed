@@ -95,24 +95,25 @@ button:active{border-style:inset}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 .connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
-.actions select{grid-column:1/-1}
+.zoom,.recordings,.details{flex-wrap:nowrap}
+.recordings button,.details button{flex:none}
 .actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
 main,section{display:flex;flex-direction:column;gap:5px}
 .panel>main{flex:1 0 auto}
 section:first-child{flex:1}
 section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
-.hint{width:100%}
+.pen-title{flex-wrap:nowrap}
+.pen-title b{margin-right:auto}
+.hint{flex:1;text-align:center;color:#45423d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .draft-title{justify-content:space-between}
 .draft-title span{font-size:11px;color:#444}
-.file-actions{gap:2px;flex-wrap:nowrap}
-/* Keep the classic toolbar's hover padding at rest too. Flex sizes all
-   three buttons from their text and padding. */
-.file-actions button.nd-push{flex:auto;padding-inline:1px}
+.file-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.panel .file-actions button.nd-push{padding-inline:1px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
 .panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
 .panel [data-file-sidebar]>button::after{content:'▴'}
 .panel [data-file-sidebar]>button[aria-expanded=false]::after{content:'▾'}
-.panel [data-local-files-folders]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:clamp(65px,100vh - 590px,166px);overflow:auto}
+.panel [data-local-files-folders]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));height:120px;max-height:clamp(65px,100vh - 590px,120px);align-content:start;overflow:auto}
 .panel [data-local-files-folder]{padding-left:5px!important}
 .panel [data-local-files-folder][data-subfolder]{padding-left:17px!important}
 .panel [data-local-files-folder=breeds][data-expanded=true]{grid-column:1/-1}
@@ -125,23 +126,30 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .drafts:focus-visible,.drafts button:focus-visible{outline:1px dotted currentColor;outline-offset:-2px}
 .empty{padding:8px 5px;color:#555}
 .footer button{flex:1}
+@media(max-width:940px){
+ .footer .space{display:none}
+ .panel .footer button.nd-push{padding-inline:1px}
+}
+@media(max-height:610px){
+ .panel{gap:4px;padding-bottom:4px}
+}
 @media(max-width:754px){
  .panel [data-local-files-folders]{grid-template-columns:1fr}
  .drafts [data-column=size]{display:none}
- .panel .file-actions{padding-inline:0;font-size:11px}
+ .panel .file-actions,.panel .zoom,.panel .recordings,.panel .details,.panel .status{font-size:11px}
  .footer{display:grid;grid-template-columns:1fr 1fr}
- .footer .space{display:none}
  .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
  .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
- .panel{padding-inline:6px;gap:5px}
+ .panel{padding-inline:6px}
+ .panel .status{line-height:12px;height:44px;padding:3px}
 }
 .view{position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;display:grid;place-items:center;container-type:size}
 canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
 canvas.native{width:100%;height:100%;max-width:4096px;max-height:4096px}
 .zoom button{flex:1}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
-.hint{font-size:12px}
-.status{padding:5px;min-height:42px;max-height:72px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
+@media(max-width:1000px){.hint{display:none}}
+.status{padding:5px;height:42px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
 dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
@@ -244,7 +252,8 @@ function openEditor(env,templates,installer,library,snapshot){
  const count=element(heading,'span');
  const files=bar(sidebar);
  files.classList.add('file-actions');
- files.dataset.fileTools='true';
+ files.setAttribute('role','group');
+ files.setAttribute('aria-label','Draft actions');
  const list=editorDrafts(sidebar,count,()=>{
   select(true,true);
   if(!list.value)report('Select a draft or open a file to preview it.');
@@ -275,8 +284,9 @@ function openEditor(env,templates,installer,library,snapshot){
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
  const penTitle=bar(scene);
+ penTitle.classList.add('pen-title');
  element(penTitle,'b','Test Pen');
- element(penTitle,'span',undefined,'space');
+ const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
  function toggleIcon(label,alternate,off,on,action){
   const control=button(penTitle,undefined,action);
   control.classList.add('pen-toggle');
@@ -320,7 +330,6 @@ function openEditor(env,templates,installer,library,snapshot){
    if(playing)playing.muted=muted;
    sound.update(muted);
   });
- const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
  const view=element(root,'div',undefined,'view');
  const canvas=element(view,'canvas');
  canvas.setAttribute('aria-label','Test Pen');
@@ -354,10 +363,11 @@ function openEditor(env,templates,installer,library,snapshot){
  actual.setAttribute('aria-label','Actual size');
  larger.setAttribute('aria-label','Zoom in');
  function showZoom(){
-  zoomBar.hidden=view.hidden||!pen.native;
-  actual.textContent=pen.zoom*100+'%';
-  smaller.disabled=pen.zoom===1;
-  larger.disabled=pen.zoom===4;
+  const enabled=!view.hidden&&pen.native;
+  actual.textContent=(enabled?pen.zoom:1)*100+'%';
+  actual.disabled=!enabled;
+  smaller.disabled=!enabled||pen.zoom===1;
+  larger.disabled=!enabled||pen.zoom===4;
  }
  function setZoom(value){
   pen.zoom=value;
@@ -374,7 +384,10 @@ function openEditor(env,templates,installer,library,snapshot){
   await trial.run(toy?null:asset,toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
  }
  const run=button(actions,'Run in Game',playDraft);
- const rotate=button(actions,'Rotate View',()=>select(true));
+ const rotate=button(actions,'Rotate View',()=>{
+  select(true);
+  if(list.value)report(rotate.textContent+' · '+workspace.get(list.value).name);
+ });
  const end=button(actions,'End Trial',async()=>{
   await trial.stop();
   select(true);
@@ -401,8 +414,12 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  function controls(live){
   const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
-  run.hidden=live||!(pet||asset?.liveTrial);
-  reset.hidden=hint.hidden=live||!pet;
+  // Keep a view button and a trial button in the same two slots in every mode.
+  run.hidden=reset.hidden=live;
+  run.disabled=!(pet||asset?.liveTrial);
+  reset.disabled=!pet;
+  hint.style.visibility=pet&&!live?'visible':'hidden';
+  canvas.title=pet&&!live?hint.textContent:'';
   rotate.hidden=end.hidden=!live;
   rotate.textContent=pet?'Rotate View':'Case Picture';
   view.hidden=live;
@@ -423,8 +440,10 @@ function openEditor(env,templates,installer,library,snapshot){
   if(!on)setLocked(false);
   pause.update(false);
  }});
- const play=button(actions,'Play Sound',playSound);
- const tracks=element(actions,'select',undefined,'nd-combo');tracks.setAttribute('aria-label','Recording');
+ const recordingsBar=bar(scene);
+ recordingsBar.classList.add('recordings');
+ const tracks=element(recordingsBar,'select',undefined,'nd-combo');tracks.setAttribute('aria-label','Recording');
+ button(recordingsBar,'Play Sound',playSound);
  button(actions,'Clear Pen',()=>{list.select('');select(true);report('Test Pen cleared. Your drafts are still available.');});
  const details=element(panel,'div',undefined,'details');
  const active=element(details,'select',undefined,'nd-combo');active.setAttribute('aria-label','Installed appearance');
@@ -681,7 +700,8 @@ function openEditor(env,templates,installer,library,snapshot){
     input.show({assetId:asset.assetId});
    }).catch(fail);
   }
-  play.hidden=tracks.hidden=!sound;
+  zoomBar.hidden=sound;
+  recordingsBar.hidden=!sound;
   tracks.replaceChildren();
   if(sound)for(const clip of recordings(asset))tracks.add(new Option(clip.name));
  }

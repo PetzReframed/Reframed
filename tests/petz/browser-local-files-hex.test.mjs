@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {switchLocalFiles} from '../../web/petz/browser-local-files-live.js';
 import {createBrowserLocalFilesPanel} from '../../web/petz/browser-local-files-panel.js';
 import {prepareBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
@@ -400,6 +401,34 @@ test('a refused live Petz switch keeps the folder enabled and leaves storage unc
  assert.equal(view.status().dataset.code,'off-other');
  assert.equal(view.tick('Group').getAttribute('aria-checked'),'true');
  assert.equal(values.has('petz-port.local-files-off'),false);
+ panel.close();
+});
+
+test('Playpen wallpaper switches update the selected tile and preserve individual choices under Base Game',async()=>{
+ const {add}=localFilesDocument(),container=add('area'),view=localFilesWindowView(container);
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
+ const originals=['Bricks.bmp','Plain.bmp','Logo.bmp'].map(name=>({name,size:100}));
+ const shown=[],run=fn=>fn(),encode=name=>new TextEncoder().encode(name+'\0');
+ const world={global66a820:{field0:NATIVE_PLAYPEN_AREA_TABLES.root,field32a:encode('Playpen')},
+  getShlGlobals:()=>({}),getNativeRuntimeMemory:()=>({bytes:()=>encode('Bricks')}),
+  loadNativePlaypenBackground4ae1b0:()=>shown.push(live.has('wallpapers','Bricks.bmp')?'Logo':'Bricks')};
+ const live=world.nativeContentSwitch=createNativeContentSwitch(world);
+ const owner={snapshot:async()=>({pets:[],failed:[],mounted:[],folders:[{id:'wallpapers',originals}]}),
+  switch:request=>switchLocalFiles(request,{world,contentSwitch:live,afterAutosave:run,busy:()=>false})};
+ const panel=createBrowserLocalFilesPanel({container,storage,game:()=>owner,openStore:async()=>({list:async()=>[],close(){}})});
+ const toggle=async name=>{view.tick(name).click();await localFilesIdle(view);};
+ await panel.open({folder:'wallpapers'});view.openBase();
+ await toggle('Logo.bmp');assert.deepEqual(live.off,[]);
+ await toggle('Bricks.bmp');await toggle('Bricks.bmp');
+ await toggle('Plain.bmp');assert.deepEqual(shown,['Logo','Bricks']);
+ view.folder('wallpapers').click();await toggle('Base Game');
+ assert.deepEqual(live.off.sort(),['wallpapers\\bricks.bmp','wallpapers\\plain.bmp']);
+ panel.close();await panel.open({folder:'wallpapers'});await toggle('Base Game');view.openBase();
+ assert.deepEqual(live.off,['wallpapers\\plain.bmp']);
+ assert.deepEqual(shown,['Logo','Bricks','Logo','Bricks']);
+ world.global66a820.field32a=encode('Test Pen');await toggle('Bricks.bmp');
+ world.global66a820={field0:{}};await toggle('Bricks.bmp');
+ assert.equal(shown.length,4);
  panel.close();
 });
 

@@ -433,6 +433,20 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertEqual(result['updates'], '7')
         self.assertEqual(moves, [jar, (500, 360), jar])
 
+    def test_sustained_walk_returns_walret_before_offering_a_grub(self):
+        moves = []
+
+        def until(predicate, description):
+            for tick in [290, 350, 449, 450]:
+                data = dict(creature='673,539,756,693', states='14,25', cursor='1000', updates=str(tick))
+                if predicate(data):
+                    self.assertEqual(tick, 450)
+                    return data
+            self.fail(description)
+
+        self.assertIsNone(checker.approach_walret_jar(lambda *point: moves.append(point), (1184, 695), until))
+        self.assertEqual(moves, [])
+
     def test_walret_can_switch_to_a_favorite_during_the_approach(self):
         def settled(state, cursor='1004'):
             paint = dict(updates='19', cursor=cursor, states=state, creature='120,30,200,70', frame='0')

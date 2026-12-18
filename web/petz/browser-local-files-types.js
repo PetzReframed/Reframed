@@ -67,7 +67,7 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'toyz',path:'C:\\Petz\\Resource\\Toyz',backup:'Resource\\Toyz',accepts:'toy',item:true,offer:true,live:true},
  {id:'clothes',path:'C:\\Petz\\Resource\\Clothes',backup:'Resource\\Clothes',accepts:'clothes',item:true,offer:true,live:true},
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
- {id:'wallpapers',path:'C:\\Petz\\Resource\\Wallpaper',unsupported:'wallpapers',editorKind:'wallpaper',fixed:true,uploads:false},
+ {id:'wallpapers',path:'C:\\Petz\\Resource\\Wallpaper',unsupported:'wallpapers',editorKind:'wallpaper',offer:true,fixed:true,uploads:false},
  {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
 // An editor kind can have drafts even where the game only lists bundled files.
@@ -94,6 +94,7 @@ export function localFilesOff(value){
  return off;
 }
 const KEPT=Object.freeze({songz:Object.freeze({'tyenchbx_jingle.wav':'toy-tune','tyenchbx_jingle2.wav':'toy-tune','tyhbox_tune.wav':'toy-tune'}),
+ wallpapers:Object.freeze({'logo.bmp':'needed'}),
  area:Object.freeze({'adoption center.env':'needed','family room.env':'needed','nursery.env':'needed'})});
 export const localFileKept=(folder,name)=>KEPT[folder]?.[String(name).toLowerCase()]??null;
 // A playscene saved in the Editor begins with 0x05000000 and this text (native-runtime-area-file-filter.js).
