@@ -621,8 +621,13 @@ async def check(page, origin, bundle, out):
     async def editor_folder():
         await menu.get_by_role('menuitem', name='File', exact=True).click()
         await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
+        window = manager.locator('[data-file-manager]')
+        await manager.locator('[data-local-files-folder=petz]').click()
+        before = await window.bounding_box()
         await manager.locator('[data-local-files-folder=editor]').click()
         await manager.locator('[data-local-files-row][data-status=savedDraft]').wait_for()
+        assert await window.bounding_box() == before
+        assert await manager.locator('[data-file-upload]').is_disabled()
         assert not await page.locator('[data-recovered-error=true]').count()
 
     await editor_folder()

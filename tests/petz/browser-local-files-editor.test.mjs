@@ -40,9 +40,9 @@ test('Editor files open by toolbar, context menu, Enter or double click, and onl
  assert.deepEqual(view.names(),[draft.name,installed.name]);
  assert.equal(row('savedDraft').querySelector('[data-column=status]').textContent,'Saved draft (Petz 5)');
  assert.equal(row('installed').querySelector('[data-column=status]').textContent,'Installed (Reframed)');
- assert.equal(view.button('Upload...').hidden,true);
- assert.equal(view.button('Upload Folder...').hidden,true);
- assert.equal(view.one('[data-local-files-drop]').hidden,true);
+ assert.equal(view.button('Upload...').disabled,true);
+ assert.equal(view.button('Upload Folder...').disabled,true);
+ assert.equal(view.one('[data-local-files-drop]').style.visibility,'hidden');
  const open=view.button('Open in Editor');
  assert.equal(open.disabled,true);
  row('savedDraft').click();assert.equal(open.disabled,false);
@@ -64,7 +64,11 @@ test('Editor files open by toolbar, context menu, Enter or double click, and onl
  assert.deepEqual(removed,[draft]);assert.deepEqual(view.names(),[installed.name]);
  assert.equal(view.cells(installed.name).status,'Installed (Reframed)');
  assert.equal(view.cells(installed.name).size,'');
- view.folder('petz').click();assert.equal(view.button('Upload...').hidden,false);
+ view.folder('petz').click();
+ assert.equal(view.button('Upload...').disabled,false);
+ assert.equal(view.button('Upload Folder...').disabled,false);
+ assert.equal(view.one('[data-local-files-drop]').style.visibility,'visible');
+ assert.equal(open.style.visibility,'hidden');assert.equal(open.disabled,true);
  panel.close();
 });
 

@@ -47,6 +47,10 @@
     {
       "type": "add",
       "message": "Right-click the Toy Case to hide or bring back its Search and Menu Bar buttons separately."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager keeps its size and position when you switch to the Editor folder."
     }
   ]
 }

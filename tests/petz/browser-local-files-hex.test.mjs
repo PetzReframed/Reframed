@@ -74,7 +74,7 @@ test('Move to Petz sends just the selected returned file to the main Petz folder
  assert.equal(move.disabled,true);view.row(file).click();assert.equal(move.disabled,false);
  move.click();await localFilesIdle(view);
  assert.deepEqual(view.names(),[]);view.folder('petz').click();
- assert.equal(move.hidden,true);assert.ok(view.row(file));panel.close();
+ assert.equal(move.style.visibility,'hidden');assert.equal(move.disabled,true);assert.ok(view.row(file));panel.close();
 });
 
 test('Returned Petz confirms deletion separately from the matching active file',async()=>{

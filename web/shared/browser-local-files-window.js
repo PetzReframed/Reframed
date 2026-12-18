@@ -164,6 +164,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
   // Virtual categories can organize existing entries without accepting uploads.
   const canUpload=()=>p.root||listed.find(f=>f.id===p.folder)?.uploads!==false;
+  // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
+  // show() leaves one of them visible. lines(): a fixed number of text lines, scrolling inside.
+  const stack=(...children)=>{const s=node('div');Object.assign(s.style,{display:'grid'});for(const c of children){c.style.gridArea='1 / 1';c.style.minWidth='0';s.append(c);}return s;},show=(element,on)=>{element.style.visibility=on?'visible':'hidden';},lines=(element,count)=>Object.assign(element.style,{boxSizing:'content-box',height:count+'lh',overflowY:'auto',overflowWrap:'anywhere'});
   // The toolbar.
   const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.setAttribute('aria-label',t('localFiles.upload.label'));
   const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click(),canUpload),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
@@ -204,9 +207,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   }):null;
   if(tree)toolbar.append(createButton,moveButton);
   const folderButtons=folderActions.map(action=>{
-   const control=button(action.label,()=>action.open(control,{add,run,alive,node,entry:chosen()}),()=>available()&&p.folder===action.folder&&(!action.allowed||action.allowed(chosen())));
-   toolbar.append(control);return control;
+   const control=button(action.label,()=>action.open(control,{add,run,alive,node,entry:chosen()}),()=>available()&&!p.root&&p.folder===action.folder&&(!action.allowed||action.allowed(chosen())));
+   return control;
   });
+  // Each folder offers at most one extra command. Reserve the widest label so the toolbar wraps consistently.
+  if(folderButtons.length)toolbar.append(stack(...folderButtons));
   const extra=tool?.(doc)??null;if(extra){extra.style.marginLeft='auto';toolbar.append(extra);} //a game's own control, at the toolbar's other end
   // Narrow windows reuse the desktop commands and the same folder selection.
   const disclosure=key=>{
@@ -223,9 +228,6 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const tools=row(folderToggle,navigation,toolbar,actionToggle);tools.dataset.fileTools='true';toolbar.style.margin='0';toolbar.style.flex='1 1 auto';
   navigation.style.margin='0';addressBar.style.margin='0 0 5px';toolbar.setAttribute('role','group');toolbar.setAttribute('aria-label',caption('actions'));
   for(const b of [uploadButton,downloadButton,renameButton,deleteButton])b.style.minWidth='0';
-  // Places that never change size. stack(): elements that share one place, which is as tall as the tallest of them;
-  // show() leaves one of them visible. lines(): a fixed number of text lines, scrolling inside.
-  const stack=(...children)=>{const s=node('div');Object.assign(s.style,{display:'grid'});for(const c of children){c.style.gridArea='1 / 1';c.style.minWidth='0';s.append(c);}return s;},show=(element,on)=>{element.style.visibility=on?'visible':'hidden';},lines=(element,count)=>Object.assign(element.style,{boxSizing:'content-box',height:count+'lh',overflowY:'auto',overflowWrap:'anywhere'});
   const banner=node('div'),bannerText=node('span',t('localFiles.pending'));banner.dataset.localFilesBanner='true';banner.setAttribute('role','status');Object.assign(banner.style,{display:'flex',alignItems:'center',gap:'6px',padding:'2px 6px',background:'#ffffe1',border:'1px solid #000'});bannerText.style.flex='1 1 auto';banner.append(bannerText);
   // The two panes: list boxes whose rows are buttons.
   const panes=node('div'),folders=node('div'),right=node('div'),header=node('div'),list=node('div');
@@ -407,7 +409,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   let over=0;const dragging=e=>[...(e.dataTransfer?.types??[])].includes('Files');
   overlay.addEventListener('dragenter',e=>{if(!dragging(e))return;e.preventDefault();if(!canUpload())return;over++;show(dropIdle,false);show(dropOver,true);drop.style.background='#ffffe1';});
   overlay.addEventListener('dragover',e=>{if(!dragging(e))return;e.preventDefault();e.dataTransfer.dropEffect=p.busy||!canUpload()?'none':'copy';});
-  const calm=()=>{over=0;show(dropOver,false);show(dropIdle,true);drop.style.background='';};
+  const calm=()=>{over=0;show(dropOver,false);dropIdle.style.visibility='';drop.style.background='';};
   overlay.addEventListener('dragleave',e=>{if(dragging(e)&&--over<=0)calm();});
   overlay.addEventListener('drop',dropFiles);
   function dropFiles(e){
@@ -589,8 +591,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    p.stopPreview?.();
    hideMenu();
    if(dialog.dataset.fileDrawer&&(p.renaming||p.question||p.busy))setDrawer('');
-   const uploads=canUpload();uploadButton.hidden=!uploads;if(uploadFolder)uploadFolder.hidden=!uploads;drop.hidden=!uploads;
-   folderButtons.forEach((control,i)=>{control.hidden=p.root||p.folder!==folderActions[i].folder;});
+   show(drop,canUpload());
+   folderButtons.forEach((control,i)=>show(control,!p.root&&p.folder===folderActions[i].folder));
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
    catalog=contents?.list()??[];
