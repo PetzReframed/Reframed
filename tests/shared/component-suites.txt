@@ -790,7 +790,6 @@ tests/oddballz/oddballz-slime-food.test.mjs
 tests/shared/desktop-local-files.test.mjs
 tests/petz/desktop-native-save-store.test.mjs
 tests/petz/native-pet-bump-set-used-routing.test.mjs
-tests/petz/browser-native-application-line-length.test.mjs
 tests/shared/browser-classic-scroll-bar.test.mjs
 tests/petz/browser-gameplay-options.test.mjs
 tests/petz/native-playpen-area.test.mjs

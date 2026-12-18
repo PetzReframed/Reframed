@@ -50,7 +50,7 @@ The Test Pen can try these effects without changing your settings. After install
 
 ## Reopen a draft
 
-Ask your connected app to save a finished draft with `save_draft`. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.
+You can ask your AI app to save the draft in File Manager. Each save makes a separate copy. It stays out of the game until you approve installation. Custom toys opened for a Test Pen preview stay preview-only.
 
 The app can set a toy or garment’s game traits, including color, material and weight, separately from its artwork. **Save Draft** keeps these changes. They apply to new items in the Test Pen and to approved Reframed appearances. A .toy or .clo export keeps the original game traits.
 

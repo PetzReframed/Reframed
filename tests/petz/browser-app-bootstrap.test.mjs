@@ -4,17 +4,18 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserLanguageSettings} from '../../web/petz/browser-language-settings.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
+import {notifyPetzUpdateFeed} from '../../web/petz/browser-intro-pages.js';
 const source=readFileSync(new URL('../../web/petz/app.js',import.meta.url),'utf8');
 // Execute the actual entry body, replacing only its module bindings with deferred services.
 const body=source.replace(/^import .*;\r?\n/gm,'').replace('export let applicationSession','let applicationSession').replace("import('./native-application-page.js')",'loadPage()');
-const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','window','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage',body+'\nreturn applicationSession;');
+const execute=new (Object.getPrototypeOf(async function(){}).constructor)('document','window','console','createBrowserLanguageSettings','createBrowserI18n','loadUiConfiguration','loadBrowserHelpMenu','loadIntroPages','loadPage','notifyPetzUpdateFeed',body+'\nreturn applicationSession;');
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return{promise,resolve,reject};};
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
-function fixture(){
+function fixture(notify=notifyPetzUpdateFeed){
  const status={textContent:'Loading Petz Reframed…',role:'status',setAttribute(k,v){this[k]=v;}},root={hidden:false,children:[status],replaceChildren(...children){this.children=children;}},document={body:root,documentElement:{},getElementById:id=>id==='bootstrap-status'?status:null};
  const gates=Array.from({length:4},deferred),calls=[],errors=[],i18n=createBrowserI18n({messages:{'progress.bootstrapSettings':'Settings pending','progress.bootstrapInterface':'Interface pending','error.bootstrap':'Bootstrap failed'}});
  const loaders=gates.map((gate,index)=>()=>{calls.push(index);return gate.promise;});
- const result=execute(document,{localStorage:null},{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders);
+ const result=execute(document,{localStorage:null},{error:e=>errors.push(e)},createBrowserLanguageSettings,()=>i18n,...loaders,notify);
  return{status,root,document,gates,calls,errors,result,ready(){for(let i=0;i<3;i++)gates[i].resolve(i===0?{hidden:['toolbar.start']}:i===1?{topics:[]}:{pages:[]});}};
 }
 test('HTML provides a visible accessible fallback even before entry imports finish',()=>{
@@ -29,6 +30,20 @@ test('slow configuration keeps localized status visible and does not import or e
  f.gates[2].resolve({pages:[]});await settle();assert.deepEqual(f.calls,[0,1,2,3]);assert.equal(f.status.textContent,'Interface pending');assert.equal(f.root.hidden,false);
  let mounted;const session={};f.gates[3].resolve({mountNativeApplicationPage:(root,options)=>{mounted=options;root.replaceChildren({tag:'game'});return session;}});
  assert.equal(await f.result,session);assert.deepEqual(mounted.uiConfiguration,{hidden:['toolbar.start'],introPages:{pages:[]}});assert.deepEqual(mounted.helpMenu,{topics:[]});assert.equal(mounted.language.locale,'en');assert.equal(f.document.documentElement.lang,'en');assert.deepEqual(f.root.children,[{tag:'game'}]);assert.deepEqual(f.errors,[]);
+});
+test('the update feed receives the configured URL after a web mount and stays off on desktop',async()=>{
+ const updateFeedUrl='https://directory.example/frame.php',pages={pages:[]};
+ for(const desktopBuild of [false,true]){
+  const calls=[],session={};
+  const f=fixture((view,introPages,url)=>calls.push([introPages,url]));
+  f.gates[0].resolve({desktopBuild,updateFeedUrl});
+  f.gates[1].resolve({topics:[]});
+  f.gates[2].resolve(pages);
+  f.gates[3].resolve({mountNativeApplicationPage(){calls.push('mount');return session;}});
+  assert.equal(await f.result,session);
+  assert.deepEqual(f.errors,[]);
+  assert.deepEqual(calls,desktopBuild?['mount']:['mount',[pages,updateFeedUrl]]);
+ }
 });
 for(const index of [0,1,2,3])test(`bootstrap dependency ${index} failure shows a localized alert without controls`,async()=>{
  const f=fixture(),error=Error('dependency failed');if(index===3){f.ready();await settle();}f.gates[index].reject(error);
