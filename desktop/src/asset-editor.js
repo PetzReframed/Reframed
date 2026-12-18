@@ -5,6 +5,7 @@ import {editorConnection} from './editor-connection.js';
 import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
 import {targets,targetNames} from './editor-target.js';
+import {editorLibrary} from './editor-library.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
@@ -67,7 +68,7 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
 `;
-function openEditor(env,templates,installer){
+function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
  const host=document.createElement('div');
  win.append(host);
@@ -153,6 +154,14 @@ function openEditor(env,templates,installer){
   choose.accept=target.value==='petz4'?'.pet':'.pet,.toy,.clo,.pig,.bunny,.dog,.cat';
   choose.click();
  });
+ const saveDraft=button(files,'Save Draft',async()=>{
+  const snapshot=workspace.snapshot(list.value);
+  saveDraft.disabled=true;
+  try{
+   await library.save(snapshot);
+   report('Saved '+snapshot.assets.at(-1).name+' in File Manager → Editor.');
+  }finally{saveDraft.disabled=!list.value;}
+ });
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
  const penTitle=bar(scene);
@@ -188,7 +197,7 @@ function openEditor(env,templates,installer){
  const wasInert=gameMenu?.inert;
  function trialKeys(event){
   if(event.isComposing||document.querySelector('dialog:modal'))return;
-  if(event.composedPath().includes(helpArea))return;
+  if(event.composedPath().includes(helpArea)&&viewer.diagnostics().open)return;
   if(event.type==='keyup'||event.key!=='Escape'){
    // Keep application shortcuts out of the temporary room.
    if(!event.composedPath().includes(win))event.stopPropagation();
@@ -210,7 +219,7 @@ function openEditor(env,templates,installer){
   background.disabled=live;
   save.disabled=live||!list.value;
   keep.disabled=save.disabled||workspace.get(list.value).petz4===true||workspace.get(list.value).kind==='wallpaper';
-  discard.disabled=!list.value;
+  saveDraft.disabled=discard.disabled=!list.value;
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
   if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
@@ -267,7 +276,9 @@ function openEditor(env,templates,installer){
    await trial.stop();
    if(!win.open)return;
    if(workspace.get(asset.assetId)!==asset)throw Error('Draft changed. Review it again.');
-   report(await installer.install(asset));
+   const message=await installer.install(asset);
+   try{await library.installed(asset);report(message);}
+   catch{report(message+' Could not add the shortcut to File Manager → Editor.');}
    refresh();
   });
   button(buttons,'Cancel',()=>prompt.close()).autofocus=true;
@@ -283,23 +294,33 @@ function openEditor(env,templates,installer){
  let helpHome,openingHelp=false;
  function closeHelp(){
   if(openingHelp||helpHome)viewer.quit();
-  if(helpHome)helpHome.append(viewer.element);
+  if(helpHome){
+   viewer.element.removeEventListener('keydown',afterHelp);
+   helpHome.append(viewer.element);
+  }
   helpHome=null;
  }
- button(bottom,'Help',async()=>{
+ const guide=button(bottom,'Help',async()=>{
   if(openingHelp||closing)return;
   openingHelp=true;
   try{
    await viewer.page('asset-editor');
    if(closing||!win.open||!viewer.diagnostics().open)return;
    const layer=viewer.element;
-   helpHome??=layer.parentElement;
+   if(!helpHome){
+    helpHome=layer.parentElement;
+    layer.addEventListener('keydown',afterHelp);
+   }
    helpArea.append(layer);
    const body=layer.querySelector('[data-help-region="body"]');
    body.tabIndex=-1;
    body.focus({preventScroll:true});
   }finally{openingHelp=false;}
  });
+ function afterHelp(){
+  if(!viewer.diagnostics().open)guide.focus({preventScroll:true});
+ }
+ helpArea.addEventListener('click',afterHelp);
  let credentials,playing,audioURL;
  const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
   if(event==='added')list.add(new Option(workspace.get(id).name+' ('+id.slice(6)+')',id));
@@ -445,7 +466,18 @@ function openEditor(env,templates,installer){
  window.addEventListener('keyup',trialKeys,true);
  win.inert=true;
  win.show();
- win.ready=game.assetTrial.open(pen.background).then(()=>{
+ win.ready=game.assetTrial.open(pen.background).then(async()=>{
+  if(snapshot){
+   try{
+    importingPet=true;
+    await workspace.restore(snapshot);
+    target.value=snapshot.target;
+    report('Opened a copy. Use Save Draft to keep changes.');
+   }catch(error){
+    await close();
+    throw error;
+   }finally{importingPet=false;}
+  }
   win.inert=false;
   list.focus();
  },error=>{win.close();throw error;});
@@ -454,9 +486,16 @@ function openEditor(env,templates,installer){
 
 globalThis.__REFRAMED_ASSET_WORKBENCH__=async env=>{
  const templates=await createEditorTemplates(env),installer=editorInstaller(env,templates);
+ const library=editorLibrary(env,installer,templates);
  let win;
  return {
-  open(){if(!win?.open)win=openEditor(env,templates,installer);return win.ready;},
+  list:library.list,remove:library.remove,
+  async open(entry){
+   const snapshot=entry?await library.read(entry):null;
+   if(entry&&win?.open)throw Error('Close the open editor before starting another trial.');
+   if(!win?.open)win=openEditor(env,templates,installer,library,snapshot);
+   await win.ready;
+  },
   overrides:installer.overrides
  };
 };

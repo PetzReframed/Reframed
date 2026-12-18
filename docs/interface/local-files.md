@@ -13,6 +13,8 @@ opens the remaining commands and export settings. Tap a folder in the path
 to go back to it. Storage information scrolls with the list so the controls at
 the bottom remain accessible.
 
+In desktop Petz, **Editor** lists saved drafts and installed items from the [AI Asset Editor](../petz/interface/asset-editor.md). Double-click a row to open a copy. The status column shows the game it was made for. Deleting a draft leaves the installed file in place.
+
 ## File Manager implementation plan
 
 1. Share the Explorer layout and folder index across the three games. Verify

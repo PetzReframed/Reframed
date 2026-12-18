@@ -9,7 +9,7 @@ Open **Tools > AI Asset Editor** in a running desktop Petz game. The Test Pen op
 1. Choose **Build for** and select **Reframed**, **Petz 5** or **Petz 4**. Then choose **Start MCP**. The address shows a loopback URL with a temporary port and the path `/mcp`.
 2. In a local client that supports MCP over Streamable HTTP, paste the **Copy URL** value. Set its bearer token with **Copy Token**. For a client that asks for HTTP headers, set `Authorization` to `Bearer`, one space and the token. **Copy Config** copies an example for clients that use an `mcpServers` object. Client settings differ.
 3. Ask the client to list its tools and try a draft. To share an existing pet with the client, use **Open File**. Only open files you want to share. A client can send tool results and preview pictures to its model provider.
-4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards the drafts.
+4. Choose **Stop MCP** to disconnect. Starting again creates a new address and token. Closing the editor also ends the trial and discards unsaved drafts.
 
 Choose **Help** in the editor or **Help Topics → Petz Reframed → AI Asset Editor** for the [in-game guide](../../../web/content/help/asset-editor.md). Closing Help leaves the editor and any live trial open.
 
@@ -45,9 +45,19 @@ Choose **Open File** and select a pet or pick a pet in **Drafts** to play with a
 
 The client can include one toy marked `liveTrial` by `list_asset_templates`. Pass its `toyTemplateId` for a stock toy or its draft `toyId` for an edited toy to `pen_run`. Drag a seed out of its packet and drop it anywhere in the Test Pen. The planting area resizes with the window. Seeds grow at the usual rate and plants disappear when the trial ends. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. Linked breeds, clothing, textures, palettes and voices follow the draft into the trial. Include a palette or voice in the trial to try it without changing the player’s settings. The client cannot browse a player's custom library.
 
-Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Export or install drafts you want to keep first.
+Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Save, export or install drafts you want to keep first.
 
-### Keep a draft
+### Save and reopen a draft
+
+Click **Save Draft** to keep a local copy of the selected version, its target game and its linked files. Saving a new version keeps the previous one. Only the files used by that draft come along. Temporary Test Pen changes disappear when the trial ends.
+
+Open **File > File Manager > Editor** in a running desktop game. Double-click a row or select it and choose **Open in Editor**. A saved draft opens with its linked files. An installed item opens as a copy of that file in Reframed. The editor starts with MCP stopped. Starting it lets the client see the open drafts.
+
+**Delete** removes only a saved draft. To remove a game file, use its regular File Manager category. For installed appearances, use **Restore Original** in the editor. The folder lists existing appearance overrides and tracks other installations from the editor going forward.
+
+The [draft store](../../../desktop/src/editor-library.js) uses the desktop profile’s IndexedDB. Drafts stay outside the game’s mounted folders and game backups. Use **Export** to keep a separate copy.
+
+### Export and install
 
 **Export** downloads the selected file for the chosen game. If it has linked files, choose **Include files** for a ZIP or **File only** for the selected draft. **Install** shows a confirmation before making any change. The client can request a review but cannot confirm it.
 

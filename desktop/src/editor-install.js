@@ -41,17 +41,24 @@ export function editorInstaller({storage,files,configuration,application},templa
   }
   return edits;
  }
+ async function replay({kind,templateId,sha256,edits}){
+  if(!overrideKind(kind))throw Error('Unsupported appearance.');
+  const original=await templates.template(kind,templateId);
+  if(await assetHash(original)!==sha256)throw Error('The installed template changed. Rebuild this appearance.');
+  const bytes=original.slice();
+  for(const [offset,values] of edits)bytes.set(values,offset);
+  return {bytes,resources:changedResources({kind,templateId,bytes},original)};
+ }
+ async function appearance(id){
+  const entry=entries().find(row=>row.templateId===id);
+  if(!entry)throw Error('This appearance was removed.');
+  return replay(entry);
+ }
  async function overrides(onSkipped){
   const result=new Map();
   for(const entry of entries()){
    try{
-    const {kind,templateId,sha256,edits}=entry;
-    if(!overrideKind(kind))throw Error('Unsupported appearance.');
-    const original=await templates.template(kind,templateId);
-    if(await assetHash(original)!==sha256)throw Error('The installed template changed. Rebuild this appearance.');
-    const bytes=original.slice();
-    for(const [offset,values] of edits)bytes.set(values,offset);
-    result.set(templateId,changedResources({kind,templateId,bytes},original));
+    result.set(entry.templateId,(await replay(entry)).resources);
    }catch(error){
     if(!onSkipped)throw error;
     onSkipped(error,entry?.templateId);
@@ -108,5 +115,5 @@ export function editorInstaller({storage,files,configuration,application},templa
   try{applied=await game.sync({folder,name});}catch{}
   return applied?.applied?'Added to File Manager.':'Saved in File Manager. Restart Petz to load the file.';
  }
- return {install,entries,remove,overrides};
+ return {install,entries,remove,overrides,appearance};
 }

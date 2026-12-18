@@ -1,7 +1,12 @@
-import {createAssetTools,inspectAsset,renderAsset,changedResources} from './editor-assets.js';
+import {createAssetTools,inspectAsset,renderAsset,changedResources,reopenLegacyAsset} from './editor-assets.js';
 import {createTraitTools} from './editor-traits.js';
 import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
+import {legacyOriginal,verifyLegacyTemplate} from './editor-legacy.js';
+import {checkLocalFile,localFileName} from '../../web/petz/browser-local-files-types.js';
+import {inspectCustomBreedFile} from '../../web/petz/custom-breed-file.js';
+import {inspectPetAppearance} from '../../web/petz/pet-save.js';
+import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
@@ -44,6 +49,52 @@ const describe=({assetId,kind,name,bytes,templateId})=>({assetId,kind,name,size:
 const idle=new AbortController().signal;
 const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session ended.');};
 
+const limits=profile('reframed').limits;
+const moduleKind=kind=>kind==='cat'||kind==='dog'||overrideKind(kind);
+function draftSize(items){
+ const files=new Set();
+ for(const item of items){
+  files.add(item.bytes);
+  if(item.petz4)files.add(legacyOriginal(item));
+ }
+ let bytes=0;
+ for(const file of files)bytes+=file.length;
+ return bytes;
+}
+
+// Reopen saved data through the same readers as new uploads. In particular,
+// never trust a persisted template ID or a flag claiming a verified program.
+async function reopen({kind,name,bytes,legacyOriginal},target,templates){
+ checkKind(target,kind);
+ if(typeof name!=='string'||!name)throw Error('Invalid saved draft name.');
+ const asset={kind,name,bytes};
+ if(kind==='pet'){
+  petOutput(bytes,target);
+  return petDraft(bytes);
+ }
+ if(moduleKind(kind)){
+  if(target==='petz4')return reopenLegacyAsset({kind,bytes,legacyOriginal});
+  return appearanceDraft({...templates,target},name,bytes);
+ }
+ if(kind==='sound'){
+  checkLocalFile('sounds',name,bytes);
+  if(target!=='reframed')retailVoiceEntries(asset);
+ }else if(isExtraKind(kind)){
+  if(kind==='wallpaper'&&localFileName(name,'texture')!==name)throw Error('Invalid wallpaper filename.');
+  inspectExtra(asset);
+ }else{
+  inspectAsset(asset);
+  if(kind==='texture'&&bytes[28]===8&&indexedBitmap(bytes).indices.includes(253))asset.transparentIndex=253;
+ }
+ return asset;
+}
+
+function checkTextureNames(files){
+ const textures=files.filter(file=>file.kind==='texture');
+ if(new Set(textures.map(file=>file.name.toLowerCase())).size<textures.length)
+  throw Error('Each linked texture revision must have a distinct filename.');
+}
+
 export function createWorkspace({application,templates,pen,trial,change}){
  const drafts=new Map(),positions=new Map(),transfers=createTransfers();
  let target='reframed';
@@ -71,9 +122,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    for(const id of Object.values(draft?.textureDrafts??{}))support.add(id);
   }
   const files=[...support].map(id=>get(id));
-  const textures=files.filter(file=>file.kind==='texture');
-  if(new Set(textures.map(file=>file.name.toLowerCase())).size<textures.length)
-   throw Error('Each linked texture revision must have a distinct filename.');
+  checkTextureNames(files);
   return files;
  }
  function clear(id){
@@ -83,17 +132,104 @@ export function createWorkspace({application,templates,pen,trial,change}){
   pen.clear(id);
  }
  function stage(asset){
-  const bytes=[...drafts.values()].reduce((n,item)=>n+item.bytes.length,0);
   if(!(asset.bytes instanceof Uint8Array)||!asset.bytes.length)throw Error('No asset data.');
   checkKind(target,asset.kind);
   // A linked file may have been discarded while an asynchronous edit was running.
   supportFor(asset);
   if(asset.kind==='pet')petOutput(asset.bytes,target);
-  if(drafts.size>=32||bytes+asset.bytes.length>32*1024*1024)throw Error('Draft storage is full. Discard an unused draft.');
+  if(drafts.size>=limits.drafts||draftSize([...drafts.values(),asset])>limits.draftBytes)throw Error('Draft storage is full. Discard an unused draft.');
   const item={...asset,assetId:'draft-'+(++serial)};
   drafts.set(item.assetId,item);
   change('added',item.assetId);
   return describe(item);
+ }
+ // The player saves one draft. Its dependencies were staged earlier, so
+ // insertion order puts them before their users even after newer edits.
+ function snapshot(id){
+  const selected=new Set([get(id)]);
+  for(const item of selected){
+   checkKind(target,item.kind);
+   if(item.petz4)verifyLegacyTemplate(item);
+   if(moduleKind(item.kind)&&!!item.petz4!==(target==='petz4'))throw Error('Choose the correct game for this template.');
+   if(item.kind==='pet')petOutput(item.bytes,target);
+   if(item.kind==='sound'&&target!=='reframed')retailVoiceEntries(item);
+   for(const dependency of supportFor(item))selected.add(dependency);
+  }
+  const assets=[...drafts.values()].filter(item=>selected.has(item)).map(item=>{
+   // A typed array can share a buffer with bytes outside the selected file.
+   // Only copy the view, even when the storage layer clones entire buffers.
+   const {bytes,...metadata}=item,original=item.petz4&&legacyOriginal(item);
+   const copy={...structuredClone(metadata),bytes:new Uint8Array(bytes)};
+   if(original&&original!==bytes)copy.legacyOriginal=new Uint8Array(original);
+   return copy;
+  });
+  return {target,assets};
+ }
+ async function restore({target:game,assets}){
+  if(drafts.size)throw Error('Open saved drafts in an empty editor.');
+  if(!Array.isArray(assets)||!assets.length||assets.length>limits.drafts)throw Error('Invalid saved draft count.');
+  const start=serial,previous=target,pending=new Map(),used=new Set();
+  let size=0;
+  function link(id,kind){
+   const item=pending.get(id);
+   if(!item||item.kind!==kind)throw Error('Missing or incompatible saved draft link.');
+   used.add(id);
+   return item;
+  }
+  function links(map){
+   if(!map||Object.getPrototypeOf(map)!==Object.prototype)throw Error('Invalid saved draft links.');
+   return Object.entries(map);
+  }
+  for(const saved of assets){
+   const {assetId:id,kind,name,bytes}=saved;
+   if(typeof id!=='string'||id.length>22||!/^draft-[1-9]\d*$/.test(id)||pending.has(id))throw Error('Invalid or duplicate saved draft ID.');
+   if(!(bytes instanceof Uint8Array)||!bytes.length||(size+=bytes.length)>limits.draftBytes)throw Error('Invalid saved draft size.');
+   const original=saved.legacyOriginal;
+   if(original!==undefined&&(!(original instanceof Uint8Array)||game!=='petz4'||!moduleKind(kind)||
+      original.length!==bytes.length||(size+=original.length)>limits.draftBytes))throw Error('Invalid saved Petz 4 original.');
+   const asset=await reopen({kind,name,bytes:new Uint8Array(bytes),legacyOriginal:original&&new Uint8Array(original)},game,templates);
+   if(asset.kind!==kind||asset.name!==name||asset.templateId!==saved.templateId||!!asset.petz4!==!!saved.petz4)
+    throw Error('Saved draft identity does not match its file.');
+   asset.assetId='draft-'+(start+pending.size+1);
+   if(saved.textureDrafts!==undefined){
+    if(kind!=='pet'&&(!moduleKind(kind)||asset.petz4))throw Error('Unexpected texture links.');
+    asset.textureDrafts=Object.fromEntries(links(saved.textureDrafts).map(([key,ref])=>{
+     const texture=link(ref,'texture');
+     if(texture.name.slice(0,-4).toUpperCase()!==key)throw Error('The linked texture name changed.');
+     return [key,texture.assetId];
+    }));
+   }
+   if(['paletteDraft','soundDraft','breedDraft','clothingDrafts'].some(key=>saved[key]!==undefined)){
+    if(kind!=='pet')throw Error('Unexpected pet links.');
+    if(saved.paletteDraft!==undefined)asset.paletteDraft=link(saved.paletteDraft,'palette').assetId;
+    if(saved.soundDraft!==undefined)asset.soundDraft=link(saved.soundDraft,'sound').assetId;
+    if(saved.breedDraft!==undefined){
+     const pet=inspectPetAppearance(asset.bytes),breed=link(saved.breedDraft,pet.species);
+     if(breed.petz4||inspectCustomBreedFile(breed.name,breed.bytes).breedName.toLowerCase()!==pet.breedName.toLowerCase())
+      throw Error('The linked breed does not match the pet.');
+     asset.breedDraft=breed.assetId;
+    }
+    if(saved.clothingDrafts!==undefined){
+     const {worn}=await createOutfitTools({get:()=>asset}).call('pet_outfit',{assetId:asset.assetId});
+     asset.clothingDrafts=Object.fromEntries(links(saved.clothingDrafts).map(([slot,ref])=>{
+      const clothes=link(ref,'clothes');
+      if(clothes.petz4||!worn.some(row=>row.slot===slot&&row.file===clothes.name))throw Error('The linked garment is not worn.');
+      return [slot,clothes.assetId];
+     }));
+    }
+   }
+   pending.set(id,asset);
+  }
+  // Every earlier file must be referenced by a later one. No unrelated
+  // private drafts enter the workbench, even from a malformed collection.
+  if(used.size!==pending.size-1)throw Error('Unexpected unlinked saved draft.');
+  checkTextureNames([...pending.values()]);
+  if(serial!==start||drafts.size||target!==previous)throw Error('The editor changed. Open the saved draft again.');
+  setTarget(game);
+  for(const item of pending.values())drafts.set(item.assetId,item);
+  serial+=pending.size;
+  for(const id of drafts.keys())change('added',id);
+  return 'draft-'+serial;
  }
  const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
@@ -224,7 +360,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:pen.image()});
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,clearUploads:transfers.clear,
+ return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,clearUploads:transfers.clear,
   async importAppearance(name,bytes){
    const selected=target;
    const asset=await appearanceDraft(context,name,bytes);

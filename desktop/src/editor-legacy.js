@@ -7,8 +7,8 @@ import {NATIVE_PETZ4_BREED_CODE_EVIDENCE} from '../../web/petz/native-breed-code
 // on the program sections alone would leave the PE headers and overlay free.
 // The workspace copies asset descriptors but retains their byte arrays.
 const verified=new WeakMap();
-function remember(asset,sha256){
- verified.set(asset.bytes,{sha256,kind:asset.kind,name:asset.name});
+function remember(asset,sha256,original=asset.bytes){
+ verified.set(asset.bytes,{sha256,kind:asset.kind,name:asset.name,original});
  return asset;
 }
 
@@ -36,10 +36,16 @@ export function verifyLegacyTemplate(asset){
     record.sha256!==customBreedSha256(asset.bytes))throw Error('Choose a verified Petz 4 template or its staged edit.');
 }
 
+// Keep the input for later verification without adding it to the draft
+// descriptor. Only a player save needs a separate copy of the original.
+export function legacyOriginal(asset){
+ return verified.get(asset.bytes)?.original;
+}
+
 export function legacyTemplateEdit(source,edited,replay){
  verifyLegacyTemplate(source);
  if(edited.kind!==source.kind||edited.name!==source.name)throw Error('Keep the original Petz 4 template identity.');
  const next={...edited,petz4:true};
  replay(next,source.bytes);
- return remember(next,customBreedSha256(next.bytes));
+ return remember(next,customBreedSha256(next.bytes),legacyOriginal(source));
 }

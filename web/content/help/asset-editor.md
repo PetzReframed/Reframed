@@ -2,7 +2,7 @@
 
 Try out a pet, outfit or toy in the Test Pen. To start with your own pet, click **Open File** and choose its .pet file.
 
-**Export your drafts before you close the editor.** Closing clears the list.
+**Save Draft** keeps your work in **File Manager → Editor**. Closing the editor clears unsaved drafts.
 
 ## Connect your AI app
 
@@ -20,9 +20,13 @@ Keep the token private. Your AI app can read files you open here.
 
 - Choose a pet under **Drafts** to play with a copy for up to five minutes.
 - Click **Rotate View** and drag the pet to turn or tilt it. Hold Shift to spin it.
-- Click **Run in Game** to play again. **End Trial** keeps the draft and lets you save it.
+- Click **Run in Game** to play again. **End Trial** stops play and keeps the draft.
 
-## Keep your work
+## Reopen a draft
+
+Click **Save Draft** to keep the selected version with its linked files. Later, go to **File → File Manager → Editor**. Double-click a saved draft or an installed item to open a copy. MCP stays off until you start it.
+
+## Export or install
 
 - **Export** saves a copy for your chosen game. Choose **Include files** to pack linked files in a ZIP.
 - **Install** adds the draft to Reframed after you confirm. Install any linked files separately.

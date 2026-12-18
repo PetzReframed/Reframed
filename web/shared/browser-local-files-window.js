@@ -162,9 +162,11 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const available=()=>p.loaded&&!p.question&&!p.renaming;
   // Whether the chosen row has a file and its folder the action (downloads, renames, deletes).
   const can=what=>{const entry=chosen();return !p.question&&!p.renaming&&entry&&(what==='downloads'||!fixed(entry))&&(entry.directory?what!=='downloads':Boolean(entry.key)&&hooks[what]?.(p.folder)!==false);};
+  // Virtual categories can organize existing entries without accepting uploads.
+  const canUpload=()=>p.root||listed.find(f=>f.id===p.folder)?.uploads!==false;
   // The toolbar.
   const fileInput=node('input');fileInput.type='file';fileInput.multiple=true;fileInput.hidden=true;fileInput.setAttribute('aria-label',t('localFiles.upload.label'));
-  const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click()),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
+  const uploadButton=button(t('localFiles.action.upload'),async()=>fileInput.click(),canUpload),downloadButton=button(t('localFiles.action.download'),()=>save(),()=>typeof download==='function'&&can('downloads')),renameButton=button(t('localFiles.action.rename'),async()=>askRename(),()=>can('renames')),deleteButton=button(t('localFiles.action.delete'),async()=>askDelete(),()=>can('deletes'));
   fileInput.addEventListener('change',()=>{const files=[...(fileInput.files??[])];fileInput.value='';if(files.length&&alive())void add(files);});
   const nav=(key,action,allowed=available)=>{const b=button(caption(key),action,allowed);b.dataset.fileNav=key;b.style.minWidth='0';b.title=b.textContent;return b;};
   const backward=nav('back',()=>travel(history,future),()=>available()&&history.length>0);
@@ -189,7 +191,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    address.scrollLeft=address.scrollWidth;
   }
   const folderInput=node('input');folderInput.type='file';folderInput.multiple=true;folderInput.webkitdirectory=true;folderInput.hidden=true;
-  const uploadFolder=tree?button(t('localFiles.action.uploadFolder'),async()=>folderInput.click()):null;
+  const uploadFolder=tree?button(t('localFiles.action.uploadFolder'),async()=>folderInput.click(),canUpload):null;
   folderInput.addEventListener('change',()=>{
    const files=Array.from(folderInput.files??[]);folderInput.value='';
    if(files.length&&alive())void add(files);
@@ -403,13 +405,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   list.addEventListener('contextmenu',e=>{if(!e.target?.closest?.('[data-local-files-details]'))context(e);});
   // Files dropped anywhere on the window are added; the page itself never opens a dropped file.
   let over=0;const dragging=e=>[...(e.dataTransfer?.types??[])].includes('Files');
-  overlay.addEventListener('dragenter',e=>{if(!dragging(e))return;e.preventDefault();over++;show(dropIdle,false);show(dropOver,true);drop.style.background='#ffffe1';});
-  overlay.addEventListener('dragover',e=>{if(!dragging(e))return;e.preventDefault();e.dataTransfer.dropEffect=p.busy?'none':'copy';});
+  overlay.addEventListener('dragenter',e=>{if(!dragging(e))return;e.preventDefault();if(!canUpload())return;over++;show(dropIdle,false);show(dropOver,true);drop.style.background='#ffffe1';});
+  overlay.addEventListener('dragover',e=>{if(!dragging(e))return;e.preventDefault();e.dataTransfer.dropEffect=p.busy||!canUpload()?'none':'copy';});
   const calm=()=>{over=0;show(dropOver,false);show(dropIdle,true);drop.style.background='';};
   overlay.addEventListener('dragleave',e=>{if(dragging(e)&&--over<=0)calm();});
   overlay.addEventListener('drop',dropFiles);
   function dropFiles(e){
-   if(!dragging(e))return;e.preventDefault();calm();if(!alive()||p.busy)return;
+   if(!dragging(e))return;e.preventDefault();calm();if(!alive()||p.busy||!canUpload())return;
    const files=droppedFiles(e.dataTransfer);if(files.length)void add(files);
   }
   function enable(){for(const {element,allowed}of controls)element.disabled=p.busy||!allowed();dialog.setAttribute('aria-busy',String(p.busy));const focused=doc.activeElement;if(alive()&&(!focused||focused===doc.body||!focused.isConnected||focused.disabled&&dialog.contains(focused)))dialog.focus();}
@@ -442,7 +444,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   }
   const refusedLine=(name,reason)=>{result('refused',name,t('localFiles.result.refused',{name,reason:refusal(reason,t)}),{code:typeof reason?.code==='string'?reason.code:'other'});if(!(reason instanceof LocalFileError))try{onError(reason);}catch{}};
   async function add(files){
-   if(p.root||base(p.subfolder))navigate(p.folder);
+   if(!canUpload())return;
+   if(p.root||base(p.subfolder))navigate(listed.find(f=>f.id===p.folder)?.uploads===false?listed[0].id:p.folder);
    const start=p.folder,inside=p.subfolder,placements=[];
    const bulk=files.some(file=>file.isDirectory||file.webkitRelativePath||archive.test(file.name));
    p.adding=true;try{await run(async()=>{
@@ -546,7 +549,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   function dropTarget(element,id){
    if(!tree||base(id))return;
    element.addEventListener('dragover',e=>{
-    if((dragged||dragging(e))&&available()&&!p.busy){
+    if((dragged||canUpload()&&dragging(e))&&available()&&!p.busy){
      e.preventDefault();e.dataTransfer.dropEffect=dragged?'move':'copy';element.dataset.fileTarget='true';
     }
    });
@@ -555,7 +558,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
     delete element.dataset.fileTarget;
     if(!available()||p.busy)return;
     if(!dragged){
-     if(dragging(e)){e.stopPropagation();navigate(p.folder,id);dropFiles(e);}
+     if(canUpload()&&dragging(e)){e.stopPropagation();navigate(p.folder,id);dropFiles(e);}
      return;
     }
     e.preventDefault();e.stopPropagation();const entries=dragged;dragged=null;moveEntry(entries,id);
@@ -586,6 +589,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    p.stopPreview?.();
    hideMenu();
    if(dialog.dataset.fileDrawer&&(p.renaming||p.question||p.busy))setDrawer('');
+   const uploads=canUpload();uploadButton.hidden=!uploads;if(uploadFolder)uploadFolder.hidden=!uploads;drop.hidden=!uploads;
    folderButtons.forEach((control,i)=>{control.hidden=p.root||p.folder!==folderActions[i].folder;});
    const focusFolders=folders.contains(doc.activeElement),focusFiles=list.contains(doc.activeElement),contents=p.root?null:category(),files=p.root?[]:hooks.entries(p.folder);
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];

@@ -380,6 +380,9 @@ async def check(page, origin, bundle, out):
     assert 'Ocean.bmp' in await bundle.inner_text()
     await bundle.get_by_role('button', name='Cancel').click()
     await bundle.wait_for(state='detached')
+    await dialog.get_by_role('button', name='Save Draft', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='in File Manager').wait_for()
+    assert await page.evaluate(SAVED) == 0
     # Combine a flat layer, a worn Addballz garment and a stock toy. Neither
     # of the trial-only palette assignments belongs to the saved pet.
     hat = next(row['id'] for row in wardrobe if row['name'] == 'Mohawk.clo')
@@ -521,6 +524,7 @@ async def check(page, origin, bundle, out):
     await page.keyboard.press('Escape')
     await viewer.wait_for(state='hidden')
     assert await selection.input_value() == before and await stop.is_visible()
+    assert await help_button.evaluate("el => el.matches(':focus')")
     assert (await primary.evaluate(ROOM))['pets'] == room['pets']
     await page.keyboard.press('Escape')
     # Capture stops immediately. The preview and the worker snapshot follow
@@ -546,7 +550,13 @@ async def check(page, origin, bundle, out):
         assert (await call('export_asset', assetId=pet['assetId']))['target'] == game
         await stop.click()
         await asyncio.wait_for(stopped.wait(), timeout=10)
-    await dialog.get_by_role('button', name='Close', exact=True).last.click()
+    await target.select_option('reframed')
+    await selection.select_option(garment['assetId'])
+    await dialog.get_by_role('button', name='Install…', exact=True).click()
+    await dialog.get_by_role('button', name='Install', exact=True).click()
+    await dialog.get_by_role('status').filter(has_text='Appearance saved').wait_for()
+    close_editor = dialog.get_by_role('button', name='Close', exact=True).last
+    await close_editor.click()
     await dialog.wait_for(state='detached')
     await menu.wait_for(state='visible')
     assert await primary.evaluate(ROOM) == home
@@ -558,6 +568,53 @@ async def check(page, origin, bundle, out):
     }""")
     assert await page.evaluate(SAVED) == 0
     assert await page.evaluate("entryModule.applicationSession.snapshot().phase") == 'playing'
+    # Reopen the selected pet with just its linked files and a stopped listener.
+    manager = page.locator('[data-browser-options="local-files"]')
+    async def editor_folder():
+        await menu.get_by_role('menuitem', name='File', exact=True).click()
+        await page.get_by_role('menuitem', name='File Manager...', exact=True).click()
+        await manager.locator('[data-local-files-folder=editor]').click()
+        await manager.locator('[data-local-files-row][data-status=savedDraft]').wait_for()
+
+    await editor_folder()
+    saved = manager.locator('[data-local-files-row][data-status=savedDraft]')
+    installed = manager.locator('[data-local-files-row][data-status=installed]')
+    assert name + '.pet' in await saved.inner_text()
+    assert garment['name'] in await installed.inner_text()
+    await saved.click()
+    if out:
+        await page.screenshot(path=out / 'editor-folder.png')
+    await manager.get_by_role('button', name='Open in Editor').click()
+    await manager.wait_for(state='detached')
+    await start.wait_for()
+    assert await target.input_value() == 'reframed'
+    assert await selection.locator('option').count() == 1 + len(deps)
+    assert name + '.pet' in await selection.locator('option:checked').inner_text()
+    await frame.wait_for(state='attached')
+    if out:
+        await page.screenshot(path=out / 'reopened.png')
+    stopped.clear()
+    await start.click()
+    await stop.wait_for()
+    restored = await call('list_drafts')
+    assert {item['kind'] for item in restored} == {'pet', 'texture', 'palette', 'sound', 'clothes'}
+    checked = await call('validate_asset', assetId=restored[-1]['assetId'])
+    assert {item['name'] for item in checked['dependencies']} == {item['name'] for item in deps}
+    await stop.click()
+    await asyncio.wait_for(stopped.wait(), timeout=10)
+    await close_editor.click()
+    await dialog.wait_for(state='detached')
+    await editor_folder()
+    await installed.dblclick()
+    await manager.wait_for(state='detached')
+    await start.wait_for()
+    assert await selection.locator('option').count() == 1
+    assert garment['name'] in await selection.locator('option:checked').inner_text()
+    await dialog.get_by_role('button', name='Restore Original').click()
+    await close_editor.click()
+    await dialog.wait_for(state='detached')
+    assert await primary.evaluate(ROOM) == home
+    assert await page.evaluate(SAVED) == 0
     assert not errors, errors
     return {'tools': len(tools), 'breeds': len(breeds), 'trialTick': watch['tick'], 'savedPets': 0}
 

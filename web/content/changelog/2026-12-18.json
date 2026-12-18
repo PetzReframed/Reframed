@@ -23,6 +23,10 @@
     {
       "type": "add",
       "message": "The desktop AI Asset Editor now opens a page in Petz Help with steps for connecting an AI app, trying a draft and saving your work."
+    },
+    {
+      "type": "add",
+      "message": "Save a draft with its linked files in the desktop AI Asset Editor. Reopen it or an installed item from File Manager > Editor. Deleting a draft leaves your installed copy alone."
     }
   ]
 }

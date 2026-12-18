@@ -257,7 +257,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  }
  function openLocalFiles(place=null){
   if(!['playing','idle','closed','initializing'].includes(phase)||saving||importing||!browserLocalFilesKeys().every(availability.allowed))return;
-  localFilesPanel??=localFilesModule().then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,hexAllowed:()=>['menu.options','menu.options.hex_options','command.61214'].every(availability.allowed),configuration:uiConfiguration /*the deployment's File Manager total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,caseButtonColors,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{if(phase==='playing'&&browserImportPetKeys().every(availability.allowed))return application.localFiles.pets('import5',{name:file.name,bytes:new Uint8Array(await file.arrayBuffer())});const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},voiceEngine:voiceEngineFiles() /*the Voice Commands Engine this browser keeps*/,onError:reason=>recovered(reason,'File Manager window')}));
+  localFilesPanel??=localFilesModule().then(m=>m.createBrowserLocalFilesPanel({container:workspace,i18n,editor:editorFiles,hexAllowed:()=>['menu.options','menu.options.hex_options','command.61214'].every(availability.allowed),configuration:uiConfiguration /*the deployment's File Manager total and number of files*/,switches:{hidden:availability.hidden('local_files.switch'),allowed:()=>availability.allowed('local_files.switch')} /*the content check boxes*/,skinUse:{hidden:browserSelectSkinzKeys().some(availability.hidden),allowed:()=>browserSelectSkinzKeys().every(availability.allowed)} /*the deployment's restriction of Select Skinz holds for the window's skin choice*/,storage:optionStorage,caseButtonColors,pigsBunnies:{on:which=>pigsBunniesSetting.enabled[which]===true,set:(which,value)=>pigsBunniesSetting.set(which,value),hidden:availability.hidden(BROWSER_PIGS_BUNNIES_CONTROL),allowed:()=>availability.allowed(BROWSER_PIGS_BUNNIES_CONTROL)} /*Breeds: Pigz and Bunnyz: whether the pig and whether the bunny are adoptable, read at load*/,game:()=>phase==='playing'||phase==='initializing'?application?.localFiles??null:null,running:()=>phase==='playing'||phase==='initializing',restart:reloadForLocalFiles,download:downloadFile,pets:{hidden:version=>browserImportFromKeys(version).some(availability.hidden),allowed:version=>browserImportFromKeys(version).every(availability.allowed),deletion:{hidden:availability.hidden(BROWSER_LOCAL_PET_DELETE_KEY),allowed:()=>availability.allowed(BROWSER_LOCAL_PET_DELETE_KEY)},importPetz5:async(file,pet)=>{if(phase==='playing'&&browserImportPetKeys().every(availability.allowed))return application.localFiles.pets('import5',{name:file.name,bytes:new Uint8Array(await file.arrayBuffer())});const done=await importPet(file);if(done===true)localPetsImported.push({file:file.name,size:file.size,name:pet.name,breed:pet.breed,kind:pet.kind});return done===true?{ok:true}:{ok:false,code:done===false?'pet-store':'busy'};},waiting:()=>localPetsImported.map(row=>({...row}))},voiceEngine:voiceEngineFiles() /*the Voice Commands Engine this browser keeps*/,onError:reason=>recovered(reason,'File Manager window')}));
   // Opened from an Intro page, the window is that dialog's own and comes above it: its holder is marked before the
   // stacking (browser-port-window-stacking.js) first sees it, which open() attaches before its first wait.
   const owned=introShown();
@@ -452,9 +452,20 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
     download:downloadFile,helpViewer,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
   }).catch(reason=>{editorLoad=null;throw reason;});
  }
+ const editorFiles=uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
+  allowed:()=>phase==='playing'&&!saving&&!importing&&browserPetEditorState(availability).allowed,
+  list:async snapshot=>(await desktopEditor()).list(snapshot),
+  remove:async entry=>(await desktopEditor()).remove(entry),
+  async open(entry){
+   const editor=await desktopEditor();
+   if(!editorFiles.allowed())throw Error('Return to a running room to open the editor.');
+   await editor.open(entry);
+   (await localFilesPanel)?.close();
+  }
+ }:null;
  function requestOptions(kind){
   if(kind==='asset-editor'){
-   if(uiConfiguration.desktopAssetEditor&&phase==='playing'&&!saving&&!importing&&browserPetEditorState(availability).allowed)
+   if(editorFiles?.allowed())
     void desktopEditor().then(editor=>editor.open()).catch(reason=>recovered(reason,'Desktop editor'));
    return;
   }

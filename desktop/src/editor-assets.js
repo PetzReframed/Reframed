@@ -439,6 +439,27 @@ export function changedResources(asset,templateBytes){
  requireValue(!asset.petz4&&['pig','bunny','toy','clothes'].includes(asset.kind),'Choose an installed appearance template.');
  return replayResources(asset,templateBytes);
 }
+// Edited Petz 4 drafts keep their retail input. Rebuild trust from its whole
+// file hash, then replay filmstrip pixels separately from other appearance edits.
+export function reopenLegacyAsset({kind,bytes,legacyOriginal}){
+ const item=spriteKinds.includes(kind);
+ const source=importLegacyTemplate(legacyOriginal??bytes,item);
+ if(!legacyOriginal||equal(source.bytes,bytes))return source;
+ return legacyTemplateEdit(source,{...source,bytes},(next,original)=>{
+  requireValue(bytes.length===original.length,'Keep the original Petz 4 module size.');
+  let prior=original;
+  if(item){
+   const pixels=new Uint8Array(original);
+   for(const row of readItemModule(original).resources)if(row.type==='FLM')slice(pixels,row).set(slice(bytes,row));
+   if(!equal(original,pixels)){
+    validateFilmstripEdit(source,{...source,bytes:pixels});
+    prior=pixels;
+   }
+  }
+  if(!equal(prior,bytes))replayResources(next,prior);
+ });
+}
+
 function replayResources(asset,templateBytes){
  const {kind,bytes,petz4}=asset;
  requireValue(templateBytes.length===bytes.length,'This template requires fixed-size resources.');
