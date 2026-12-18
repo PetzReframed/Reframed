@@ -352,9 +352,8 @@ palette index before applying the original transparency.
 **Breeds and palettes.** Breeds: Catz and Breeds: Dogz take breed files: a `.cat` or
 `.dog` made from one of the game's breeds, for Petz 5 or Petz 4, by changing its
 looks, sounds and name ([what is accepted](../petz/interface/file-storage.md#players-breed-files)).
-The breed loader's own inspection decides, and a file it refuses is refused with its
-sentence ("This breed's program is not that of a Petz 4 or Petz 5 breed...", "Breeds
-made from Pig.dog are not supported yet."). The game lists a breed file only under
+File Manager checks the breed’s parent program and species before saving it.
+The game lists a breed file only under
 the breed's own name, so a file given under another name is kept under the breed's
 and the line says so; Rename refuses a name that is not the breed's ("This breed
 calls itself ..."). A file named like one of the game's breeds, with that breed's
@@ -373,18 +372,26 @@ that one of the player's pets is of asks first with a different question: the pe
 is not lost, the game says that its breed file is missing when the pet is taken
 out, and the pet comes back when the file is added again.
 
-**Not supported yet.** Toys (`.toy`), clothes (`.clo`) and the pig and bunny breeds
-(`.pig`, `.bunny`, and breeds made from the pig or the bunny) are listed in their
-folders as the game's own files, the folder's note ends by saying that such files
-cannot be added yet, and such a file is refused with a line that names the folder it
-belongs in ("It is a toy file (Toyz). Toy files are not supported yet..."), as is a
-playscene that is a program module (the game's own scenes are; the Playscenes folder
-lists them). This version of the game cannot load a toy, clothes or playscene module
-other than the ones it was built with ([why](#what-cannot-be-added-and-why)). Their
-boxes work: the game's own toys and clothes can be switched off, the pig's box
-chooses whether pigs are adoptable and the bunny's whether bunnies are (below).
+**Adding toys and clothes.** Drop a Petz 4 or Petz 5 `.toy` or `.clo` file into
+File Manager. Check the source game in the file list and select a row for its
+item ID. Reload the game to rebuild the closets after adding or deleting files.
 
-**Pigz and Bunnyz.** Breeds: Pigz always lists the pig (`Pig.pig`) and Breeds:
+- Keep the original ID to replace an item's appearance. File Manager asks before
+  replacing a file. Delete the imported copy and reload to restore the original.
+- Give a single closet item an unused ID to keep both versions. If the internal
+  name is unchanged, File Manager uses the new filename or adds the ID to the name.
+- Unticking a row hides it from the shelves. The item stays available to rooms
+  and saved pets that use it. Put a new toy away or take a new garment off before
+  deleting its file.
+
+The item keeps the built-in behavior. Compatible changes to sprites, textures,
+colors and model data are read from the file. Incompatible original host costumes
+can use the built-in definition. Select the file to see a compatibility notice.
+
+**Pigz and Bunnyz.** Add a pig or bunny breed as `.pig` or `.bunny`. A breed made
+from the original Pig.dog or Bunny.cat can also use its original extension.
+The loader checks the actual parent before assigning the file to its folder.
+Breeds: Pigz always lists the pig (`Pig.pig`) and Breeds:
 Bunnyz the bunny (`Bunny.bunny`), and each row's box says whether that animal is
 adoptable ([the port's deviation](../petz/pets/pigs-and-bunnies.md#adoptable-pigs-and-bunnies-port-addition-deliberate-deviation)):
 ticked, Pick A Pet lists it, it arrives able to breed and a pair of it can have
@@ -924,17 +931,18 @@ The window of File > Backup... and File > Restore... is shared the same way
 
 ### What cannot be added, and why
 
-Toys (`.toy`), clothes (`.clo`) and the game's
-own playscenes (`.env`) are Windows program modules in the original. The port does
-not run or generically read such a module when the game runs: each shipped module
-is admitted by the SHA-256 of its whole file, its behaviour is reconstructed code
-bound to that file, and its pictures, models and sounds arrive as data the server
-prepared from it. A module with other bytes has no loader, so it is refused rather
-than stored and ignored. Breeds are the exception: a breed file whose program
-equals a shipped breed's is read in the browser and admitted as that breed's child
-([Players' breed files](../petz/interface/file-storage.md#players-breed-files)); breeds made from the pig or the
-bunny, and breeds with changed program code, are refused. Playscenes made in the
-Editor are data files and can be added ([Playscenes](../petz/interface/file-storage.md#playscenes)). Wallpapers (the
+File Manager reads data from known Petz 4 and 5 toy and clothing programs.
+It matches the code fingerprint to a shipped template and validates appearance
+resources before the closet scan. The game runs only its built-in implementations.
+A different program, conflicting ID or incompatible attachment change is refused.
+Items with several selectors can replace their original but cannot be duplicated
+with a single new ID. See [item validation](../../web/petz/browser-item-file.js)
+and [catalog registration](../../web/petz/native-starter-toy-module-platform.js).
+
+[Custom breeds](../petz/interface/file-storage.md#players-breed-files) must use
+a supported parent program. Hosts belong to their room. The Playscenes folder
+takes [scenes saved by the Editor](../petz/interface/file-storage.md#playscenes)
+and cannot load a new Windows playscene program. Wallpapers (the
 original hides the choice), picture-frame pictures (kept by content, one per frame)
 and the Editor's sounds and `C:\Uploads` (tracked by the running game) are not in
 the window.
@@ -948,6 +956,7 @@ what they cover is in [Local Files checks](../testing/local-files.md#local-files
 
 ## Bugs
 
+- [File Manager rejected every toy and clothing download](bugs/port/file-manager-closet-imports.md)
 - [Desktop File Manager could reject custom textures](bugs/port/desktop-texture-folder.md)
 - [Loose toys and clothes could stop the game during a palette swap](bugs/port/item-palette-drawing.md)
 - [Disabled pets remained in the running game](bugs/port/file-manager-live-switches.md)

@@ -10,7 +10,7 @@ import { createNativeSpriteLoading } from './native-sprite-loading.js';
 import { restoredRoomInventory } from './native-restored-room-inventory.js';
 
 // Filmstrip434c40, shared SPR parse4346d0 and process registry4345d0/4d6840.
-// Cache keys are exact case-sensitive ANSI paths, independent of libraries.
+// Stock cache keys are exact case-sensitive ANSI paths, independent of libraries.
 // Successful entries own copied Sprite data; XMemory is unlocked and destroyed.
 // The registry is process global662120: it is published as a non-enumerable
 // property, so wrappers of the initialized world (each breed module's
@@ -19,6 +19,9 @@ const processCache = Symbol('Filmstrip process cache662120');
 // The two editions intentionally supply different bytes at the same native
 // room and Adoption Center paths. Both live owners retain their own sprites.
 const restoredRoomFilms = new WeakSet();
+// A new toy or garment retains its template's SPR filenames. Its own frames
+// must stay separate even if the stock item is already on the same shelf.
+const itemFilms = new WeakMap();
 const roomSpriteFiles = new Set(Object.values(restoredRoomInventory).flatMap(room =>
   Object.keys(room.props).filter(key => key.startsWith('SPR:')).map(key => key.slice(4) + '.SPR')));
 const pathDecoder = new TextDecoder('windows-1252');
@@ -162,10 +165,12 @@ export function createNativeFilmstripLoading(world) {
       if (nil(path)) return finish(false);
       const name = ansi(path), cache = getNativeFilmstripCache(world);
       const restoredFilm = usesRestoredRoomSprite(name, strip.field4);
+      const first = nil(strip.field4) ? null : world.getRawMemoryLibraryHandles?.(strip.field4)?.[0];
+      const item = first?.importedItem ? first : undefined;
       let index = 0;
       for (; index < cache.field4; index++) {
         const entry = cache.field0[index];
-        if (restoredRoomFilms.has(entry) !== restoredFilm) continue;
+        if (restoredRoomFilms.has(entry) !== restoredFilm || itemFilms.get(entry) !== item) continue;
         const previous = entry.name;
         let at = 0;
         while (at < name.length && at < previous.length && name[at] === previous[at]) {
@@ -193,6 +198,7 @@ export function createNativeFilmstripLoading(world) {
         append(world, cache, strip.field148);
         const published = strip.field148; published.field0 = (published.field0 + 1) | 0;
         if (restoredFilm) restoredRoomFilms.add(published);
+        if (item) itemFilms.set(published, item);
       } else {
         if (cache.field0[index].field0 === 0) {
           if (loading.load(temporary, path, 'rb', 0, true) !== 0) return finish(false);

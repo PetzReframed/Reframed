@@ -24,6 +24,7 @@ import { decodeNativeBase64, nativeEncodedLength } from "./native-base64.js";
 import { nativeApplicationBytesProof } from "./native-application-loader.js";
 import { NATIVE_PIG_BUNNY_ICONS } from "./native-pig-bunny-icons.js";
 import { NATIVE_BUNNY_SOUND_FILES } from "./native-pig-bunny-sounds.js";
+import { isNativeBreedChildDigest, nativeBreedEvidenceForDigest } from "./native-breed-startup-values.js";
 
 // Imported resource bytes only. Await acquisition/verification before XLoad.
 // This is NOT an engine world: compose hostServices with the caller's allocator,
@@ -38,8 +39,8 @@ const RESOURCE_LIMIT = 4 * 1024 * 1024;
 const TOTAL_LIMIT = 16 * 1024 * 1024;
 const MODULE_LIMIT = 512 * 1024 * 1024;
 // Restoration (server/petz/native_restored_breed_rows.py): Petz 4's
-// Pig/Bunny rows Petz 5 left out, accepted only for the unchanged Petz 5 module
-// and these exact bytes. They join the module's own resources after them.
+// Pig/Bunny rows Petz 5 left out, accepted only for that module or a verified
+// child of it. They join the module's own resources after them.
 const PETZ4_RESTORED = Object.freeze({
   "be9ef0311d2a7bea351b88704f6e7d54b755f94a323e281e4751ae8589ccd6e8": ["Dogz/Pig.dog", {
     "6:69": [86, "ae90f7c527560afbc944bb9d2b0029144209cbc9e46a2b2825c195c5a201a048"],
@@ -154,6 +155,7 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     if(trialOverrides?.has(module.container)){
       return appearance(trialOverrides.get(module.container),value.resource,source)??source;
     }
+    if(value.itemBytes)return value.itemBytes;
     if(value.appearanceBytes)return value.appearanceBytes;
     if(appearanceOverrides instanceof Map){
       const installed=appearance(appearanceOverrides.get(module.container),value.resource,source);
@@ -368,7 +370,8 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
     }
     // Port addition (native-pig-bunny-icons.js): Pig's and Bunny's port-drawn icons stand
     // in for bitmap 1050 and their icon sprites from the first registration on.
-    for (const [key, bytes] of NATIVE_PIG_BUNNY_ICONS[canonical.sha256] ?? []) {
+    const iconOwner = isNativeBreedChildDigest(canonical.sha256) ? nativeBreedEvidenceForDigest(canonical.sha256).sha256 : canonical.sha256;
+    for (const [key, bytes] of NATIVE_PIG_BUNNY_ICONS[iconOwner] ?? []) {
       if (row.resources.get(key)?.port) continue;
       if(existing&&onRollback){
         const previous=row.resources.get(key);
@@ -380,6 +383,76 @@ export function registerNativeResourceModules(registry, entries, {pinned = true,
     }
     return canonical;
   });
+}
+
+const itemAppearance=new Set(['SPR','LNZ','CLZ','BMP']);
+function itemTemplate(state,template){
+  const identity=template&&publishedSnapshotModules.get(template.container.toLowerCase());
+  const owner=state?.records.get(template);
+  if(!owner?.pinned||!identity||identity.sha256!==template.sha256||identity.size!==template.size)fail('verified item template required');
+  return owner;
+}
+// A file may be a range of a shared transport packet. Read the verified
+// records directly, without consulting personal appearances or the Test Pen.
+export function nativeItemTemplateResources(registry,container){
+  const state=moduleRegistries.get(registry),template=state?.modules.get(container.toLowerCase());
+  const result=[];
+  for(const {resource:{type,name,language},bytes} of itemTemplate(state,template).resources.values()){
+    if(!itemAppearance.has(type))continue;
+    if(!bytes)fail('unloaded item appearance');
+    result.push({type,name,language,bytes:bytes.slice()});
+  }
+  return result;
+}
+
+// Only appearance rows from the item's reader can enter the registry. A
+// separate item borrows its template's original data, never an installed
+// replacement or trial. The stock snapshot remains available for verification.
+export function installNativeItemResources(registry,template,{container,id,originalId},edits){
+  const state=moduleRegistries.get(registry),owner=itemTemplate(state,template);
+  const descriptor=owner.resources.get('10:1003')?.bytes;
+  if(!descriptor||descriptor.length<76)fail('item descriptor required');
+  const data=new DataView(descriptor.buffer,descriptor.byteOffset,descriptor.length);
+  if(data.getInt16(0x44,true)!==originalId)fail('item template ID mismatch');
+  const replaces=container===template.container;
+  if(!replaces){
+    if(data.getInt32(0,true)!==1||!(data.getInt32(0x48,true)&2))fail('a single closet item is required');
+    if(state.modules.has(container.toLowerCase()))fail('item path already in use');
+    // Reserve secondary selectors too. They share the catalog with the
+    // primary IDs, even if the corresponding toy stays out of the Closet.
+    if(!state.itemIds){
+      state.itemIds=new Set();
+      for(const stock of state.modules.values()){
+        if(!publishedSnapshotModules.has(stock.container.toLowerCase()))continue;
+        const bytes=state.records.get(stock).resources.get('10:1003')?.bytes;
+        if(!bytes)continue;
+        const rows=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+        for(let offset=0x44;offset+2<=bytes.length;offset+=72)state.itemIds.add(rows.getInt16(offset,true));
+      }
+    }
+    if(state.itemIds.has(id))fail('item ID already in use');
+  }
+  const changes=new Map();
+  for(const {type,name,language,bytes} of edits){
+    const key=type+':'+nameKey(name),row=owner.resources.get(key);
+    if(!itemAppearance.has(type)||!row?.bytes||String(row.resource.language)!==String(language)||
+      !(bytes instanceof Uint8Array)||!bytes.length||changes.has(key))fail('invalid item appearance');
+    changes.set(key,bytes.slice());
+  }
+  if(replaces){
+    if(owner.itemInstalled)fail('item already replaced');
+    for(const [key,bytes] of changes)owner.resources.get(key).itemBytes=bytes;
+    owner.itemInstalled=true;
+    return template;
+  }
+  const module=Object.freeze({container,importedItem:true}),resources=[];
+  for(const [key,{resource,bytes}] of owner.resources){
+    const value=changes.get(key)??bytes;
+    resources.push({metadata:Object.freeze({...resource,container,offset:null,sha256:null,size:value.length,port:true}),bytes:value});
+  }
+  registerNativeResourceModules(registry,[{module,resources}]);
+  state.itemIds.add(id);
+  return module;
 }
 // The canonical module registered for container and the metadata of its
 // deferred rows (null when no such module is registered).
@@ -505,9 +578,11 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     }
     return module;
   });
+  const parent = isNativeBreedChildDigest(modules[0].sha256) ? nativeBreedEvidenceForDigest(modules[0].sha256) : null;
+  const original = parent ? {sha256: parent.sha256, container: folder + "/" + parent.name} : modules[0];
   if (packet.restored !== undefined) {
-    const pin = PETZ4_RESTORED[modules[0].sha256];
-    if (!Array.isArray(packet.restored) || !pin || pin[0] !== modules[0].container) fail("unpinned restored resources");
+    const pin = PETZ4_RESTORED[original.sha256];
+    if (!Array.isArray(packet.restored) || !pin || pin[0] !== original.container) fail("unpinned restored resources");
     const identities = new Set();
     for (const resource of packet.restored) {
       object(resource);
@@ -525,10 +600,10 @@ async function createNativeResourcesFromPayload({ payload, breedId, signal, modu
     }
   }
   // Port addition (native-pig-bunny-sounds.js): Bunny's own rabbit recordings, accepted
-  // only beside the unchanged Petz 5 Bunny.cat and only with these exact bytes.
+  // only for Bunny.cat and its verified children, with these exact bytes.
   if (packet.port !== undefined) {
-    const pin = NATIVE_BUNNY_SOUND_FILES[modules[0].sha256];
-    if (!Array.isArray(packet.port) || !pin || pin[0] !== modules[0].container || !includeStartup) fail("unpinned port resources");
+    const pin = NATIVE_BUNNY_SOUND_FILES[original.sha256];
+    if (!Array.isArray(packet.port) || !pin || pin[0] !== original.container || !includeStartup) fail("unpinned port resources");
     const identities = new Set();
     for (const resource of packet.port) {
       object(resource);

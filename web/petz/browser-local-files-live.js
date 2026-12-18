@@ -1,4 +1,5 @@
-import {nativePigsBunniesValue,nativePigsBunniesRoster} from './native-pigs-bunnies.js';
+import {nativePigsBunniesValue,nativePigsBunniesRoster,nativePigsBunniesFilePath} from './native-pigs-bunnies.js';
+import {PETZ_SPECIES,PETZ_ENGINE_TYPES} from './species.js';
 
 // A visitor has a saved identity before it has a file in Adopted Petz.
 // Never change a resident pet or replace a choice already made for this identity.
@@ -15,7 +16,9 @@ export function applyRehomingAppearance({key,palette,sound},files,hex,roster){
 export async function updateLocalBreed(folder,name,file,{world,fs,registry,breeds,breedSource,customBreeds,breedProvider,routing,breedPlatform}){
  const {detachNativeBreedModule}=await import('./native-texture-resources.js');
  const {createNativeCatalogDirectoryRefresh}=await import('./native-catalog-directory-refresh.js');
- const directory=folder==='catz'?'Catz':'Dogz',container=directory+'/'+name,path='C:\\Petz\\Resource\\'+directory+'\\'+name;
+ const species=PETZ_SPECIES.find(s=>s.key===folder),engine=PETZ_SPECIES.find(s=>s.animal===species.engine);
+ const container=engine.folder+'/'+name.slice(0,-species.extension.length)+engine.extension;
+ const path=nativePigsBunniesFilePath('C:\\Petz\\Resource\\'+container.replace('/','\\'),world.nativePigsBunniesPaths??world.nativePigsBunnies);
  const matches=module=>module.container.toLowerCase()===container.toLowerCase();
  const index=breeds.findIndex(b=>matches(b.provider.modules[0])),prior=breeds[index];
  const stock=breedSource.breeds.find(packet=>matches(packet.modules[0]));
@@ -38,8 +41,8 @@ export async function updateLocalBreed(folder,name,file,{world,fs,registry,breed
    fs.mountFile({path,bytes:next.provider.breedModuleBytes});
    world.nativePetPalettes?.assign(next.provider.modules[0],custom?.palette??null,custom?.description.palette);
   }else fs.removeFile(path);
-  const dir=Uint8Array.from('\\Resource\\'+directory+'\0',c=>c.charCodeAt(0));
-  createNativeCatalogDirectoryRefresh(world).breeds(null,dir,folder==='catz'?0:1,prior&&next?name:null);
+  const slash=path.lastIndexOf('\\'),dir=Uint8Array.from(path.slice(7,slash)+'\0',c=>c.charCodeAt(0));
+  createNativeCatalogDirectoryRefresh(world).breeds(null,dir,PETZ_ENGINE_TYPES[species.engine],prior&&next?path.slice(slash+1):null);
  });
 }
 

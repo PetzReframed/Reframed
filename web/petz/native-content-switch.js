@@ -55,7 +55,7 @@ import {isNativeBreedVtable} from './native-breed-startup-values.js';
 import {nativeAdoptionEligibleBreedCount} from './native-adoption-pet-menu.js';
 import {menuControlKey} from '../shared/ui-availability.js';
 import {nativeAnsiDisplay} from './native-ansi-text.js';
-import {PETZ_SPECIES} from './species.js';
+import {PETZ_SPECIES,PETZ_HOSTED_SPECIES} from './species.js';
 import {LOCAL_FILE_FOLDERS,localFileFolder,localFilesOff,localFileOffKey,localFileKept} from './browser-local-files-types.js';
 
 const nil=x=>x===null||x===0||x===undefined;
@@ -64,6 +64,7 @@ const text=bytes=>{const end=bytes.indexOf(0);return String.fromCharCode(...(end
 const DIRECTORIES=new Map(LOCAL_FILE_FOLDERS.filter(f=>f.offer===true&&f.hosts!==true /*a host is no file of its folder*/).map(f=>[f.path.slice(f.path.lastIndexOf('\\')+1).toLowerCase(),f.id]));
 export function nativeContentSwitchKey(path){
  const cut=path.lastIndexOf('\\'),folder=cut<1?undefined:DIRECTORIES.get(path.slice(path.lastIndexOf('\\',cut-1)+1,cut).toLowerCase());
+ if(folder&&localFileFolder(folder).pigsBunnies?.toLowerCase()===path.slice(cut+1).toLowerCase())return null;
  return folder===undefined?null:localFileOffKey(folder,path.slice(cut+1));
 }
 export function createNativeContentSwitch(world,{off=null}={}){
@@ -121,7 +122,16 @@ export function createNativeContentSwitch(world,{off=null}={}){
  // Breeds. The breed catalog's rows (66a598: file +202, names +102 and +330), in Pick A Pet's order.
  const BREEDS=PETZ_SPECIES.map(s=>s.key),breedsOff=()=>BREEDS.some(folder=>count(folder)>0);
  const breedRow=i=>{const source=world.global66a598;return Array.isArray(source)?source[i]:nativeLoadInfoRows(source)[i];};
- const breedOff=row=>unticked.size>0&&breedsOff()&&pathOff(breedRow(row).field202);
+ // A custom pig or bunny is catalogued by its engine but stored in its own File Manager folder.
+ function breedKey(i){
+  const row=breedRow(i),path=text(row.field202);
+  if(row.field314&8){
+   const species=PETZ_HOSTED_SPECIES.find(s=>s.type===row.field310);
+   if(species)return localFileOffKey(species.key,path.slice(path.lastIndexOf('\\')+1,path.lastIndexOf('.'))+species.extension);
+  }
+  return nativeContentSwitchKey(path);
+ }
+ const breedOff=row=>unticked.size>0&&breedsOff()&&unticked.has(breedKey(row));
  // The row to use in place of a drawn one among the first size rows: the same share of the rows that are on, -1 when none is.
  function breedOffered(index,size){
   if(unticked.size===0||!breedsOff())return index;const on=[];for(let i=0;i<size;i++)if(!breedOff(i))on.push(i);
@@ -129,12 +139,12 @@ export function createNativeContentSwitch(world,{off=null}={}){
  }
  function breedRefusal(folder,name,pending){
   const key=localFileOffKey(folder,name),total=world.global66a59c|0;let found=-1;
-  for(let i=0;i<total;i++)if(nativeContentSwitchKey(text(breedRow(i).field202))===key){found=i;break;}
+  for(let i=0;i<total;i++)if(breedKey(i)===key){found=i;break;}
   if(found<0)return null;
   const names=new Set([text(breedRow(found).field102),text(breedRow(found).field330)].map(n=>n.toLowerCase())),popup=createNativeCasePetPopup(world);
   for(let i=0;i<(world.global66aa04|0);i++){const shown=popup.displayName(i);if(names.has(text(nativeRuntimeMemoryFor(shown)?.bytes(shown)??shown).toLowerCase()))return'breed-pet';}
   const eligible=nativeAdoptionEligibleBreedCount(world);if(found>=eligible)return null;
-  for(let i=0;i<eligible;i++)if(i!==found&&!breedOff(i)&&!pending?.has(nativeContentSwitchKey(text(breedRow(i).field202))))return null;
+  for(let i=0;i<eligible;i++)if(i!==found&&!breedOff(i)&&!pending?.has(breedKey(i)))return null;
   return'breed-last';
  }
  function refusal({folder,name}={},pending=null){

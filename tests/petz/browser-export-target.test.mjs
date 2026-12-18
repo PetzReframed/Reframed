@@ -196,6 +196,20 @@ test('each Petz 4 garment survives export in every supported slot',()=>{
  assert.deepEqual(order(fs.readdirSync(folder).filter(file=>/\.clo$/i.test(file)).map(read)),order(PETZ4_GARMENTS));
 });
 
+authored('File Manager exports hosted breeds under the original engine extension for Petz 5',()=>{
+ for(const [folder,name,original] of [['pigz','Hog.pig','Hog.dog'],['bunnyz','Snow.Hare.BUNNY','Snow.Hare.cat']]){
+  const file={name,bytes:enc('MZ')};
+  assert.equal(exportTargetFile('reframed',folder,file),file);
+  const made=exportTargetFile('petz5',folder,file);
+  assert.equal(made.name,original);
+  assert.equal(made.bytes,file.bytes);
+  assert.equal(file.name,name);
+  refused(()=>exportTargetFile('petz4',folder,null),'kind',folder);
+  refused(()=>exportTargetFile('petz4',folder,file),'kind',folder);
+  assert.deepEqual(exportTargetFile('petz4',folder,file,{force:true}),{...file,ignored:[{code:'kind',detail:folder}]});
+ }
+});
+
 authored('File Manager downloads follow the target format for ordinary pets and songs',()=>{
  const pet=buildPet(),file={name:FIRST+'.pet',bytes:pet},song={name:'tune.wav',bytes:enc('RIFF')};
  for(const target of ['reframed','petz5'])for(const folder of ['petz','songz','skinz','catz','palettes','area'])assert.equal(exportTargetFile(target,folder,file),file);

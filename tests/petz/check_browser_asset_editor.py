@@ -17,6 +17,7 @@ from playwright.async_api import async_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.built_pets import names
+from tests.petz.check_browser_native_goto import BUTTON
 from tests.petz.native_application_context import WORKER_SCRIPT
 
 
@@ -94,6 +95,96 @@ async def check_planting(page, primary, client, call, draft, template, out):
         await page.screenshot(path=out / 'planting.png')
     await call('pen_end')
     assert await seeds() == before
+
+
+async def wait_for_game(page, errors):
+    await page.evaluate("async () => { window.entryModule = await import('/petz/app.js'); }")
+    # A fresh desktop profile skips the intro by default. If Welcome is
+    # enabled, follow the same Play controls as the packaged desktop smoke.
+    async with asyncio.timeout(180):
+        while True:
+            state = await page.evaluate("""() => {
+                const s = entryModule.applicationSession?.snapshot();
+                const alert = document.querySelector('#bootstrap-status[role="alert"]');
+                if (!s || s.error || alert) throw Error(s?.error?.message ?? alert?.textContent ?? 'No session');
+                return {phase:s.phase,tick:s.application?.tick,loading:s.loading};
+            }""")
+            if errors or state['phase'] == 'failed':
+                raise AssertionError((state, errors))
+            if state['phase'] == 'playing' and (state['tick'] or 0) >= 20:
+                return
+            if state['phase'] == 'initializing':
+                play = page.locator(':is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],'
+                                    '[data-native-dialog-id="2000"]):visible '
+                                    ':is([data-native-control-id="10002"],[data-native-control-id="10001"]):visible:enabled')
+                if await play.count():
+                    await play.first.click()
+            await asyncio.sleep(0.2)
+
+
+async def check_imported_items(page, manager, workers, errors, out):
+    """Upload two copies with their own IDs but unchanged internal names."""
+    from tools.petz.assets.pe import read_pe
+    from tools.petz.assets.source import game_file
+    items = [
+        ('Toy Closet', 'Toyz/Auto-Rolling Ball.toy', 'Test Roller.toy', 14999),
+        ('Clothes Closet', 'Clothes/Antlers.clo', 'Test Antlers.clo', 30001),
+    ]
+    uploads = []
+    game_file().source.warm(['Resource/' + path for _, path, _, _ in items])
+    for _, path, name, identifier in items:
+        module = read_pe(game_file('Resource/' + path).read_bytes())
+        record, = (e for e in module.entries if e.type == 10 and e.name == 1003)
+        section = module.sections[module.resource_section]
+        data = bytearray(module.data)
+        struct.pack_into('<i', data, section.offset + record.rva - section.rva + 68, identifier)
+        uploads.append({'name': name, 'mimeType': 'application/octet-stream', 'buffer': bytes(data)})
+    await manager.locator('[data-local-files-folder=toyz]').click()
+    await manager.locator('input[type=file]:not([webkitdirectory])').set_input_files(uploads)
+    for _, path, name, _ in items:
+        result = manager.locator(f'[data-local-files-results] [data-name="{name}"]')
+        await result.wait_for(state='attached')
+        assert await result.get_attribute('data-result') == 'added', await result.inner_text()
+        assert await result.get_attribute('data-folder') == path.split('/')[0].lower()
+    await manager.get_by_role('button', name='Close', exact=True).click()
+    await manager.wait_for(state='detached')
+    # Both closets are available together in the restored room set.
+    await page.evaluate("localStorage.setItem('petz-port.room-set', 'restored')")
+    await page.reload(wait_until='domcontentloaded', timeout=60000)
+    await wait_for_game(page, errors)
+    worker = workers()[-1]
+    for room, path, name, identifier in items:
+        point = await worker.evaluate(f"args => ({BUTTON})(self.nativeApplicationRuntime, null, self, args)",
+                                      ['global66ab54', 0x3ca4, None])
+        await page.mouse.move(point['x'], point['y'])
+        await page.mouse.down()
+        tick = await worker.evaluate('self.nativeApplicationRuntime.currentTick()')
+        await page.wait_for_function("t=>entryModule.applicationSession.snapshot().application.tick >= t", arg=tick+2)
+        await page.mouse.up()
+        await page.locator('[data-native-track-popup=true]').get_by_role('menuitem', name=room, exact=True).click()
+        label = 'Find a toy in the closet' if room == 'Toy Closet' else 'Find clothes in the closet'
+        await page.get_by_role('textbox', name=label).fill(name[:-4])
+        async with asyncio.timeout(10):
+            while True:
+                shelf = await worker.evaluate("""async ([room, query, stock]) => {
+                    const {nativeLoadInfoRows} = await import('/petz/native-breed-load-info.js');
+                    const {world, heap} = self.nativeApplicationRuntime.owners;
+                    const filter = room === 'Toy Closet' ? world.nativeToyClosetFilter : world.nativeClothesClosetFilter;
+                    if (filter.text() !== query) return null;
+                    const actor = world.restoredClosets.get(room), s = actor.execution;
+                    const rows = nativeLoadInfoRows(s.field3ca4.field0);
+                    const text = b => String.fromCharCode(...b.subarray(0, b.indexOf(0)));
+                    const names = Array.from({length:s.field3ca4.field4}, (_, i) => text(rows[i].field102));
+                    const shown = filter.view(actor).rows.map(i =>
+                        [names[i], rows[i].field0, !!heap.readPointer(s.field3cbc.field0, i*4)?.fieldc]);
+                    return {stock:names.includes(stock), shown};
+                }""", [room, name[:-4], Path(path).stem])
+                if shelf is not None:
+                    break
+                await asyncio.sleep(0.1)
+        assert shelf == {'stock': True, 'shown': [[name[:-4], identifier, True]]}, (room, shelf)
+        if out:
+            await page.screenshot(path=out / ('imported-' + Path(name).suffix[1:] + '.png'))
 
 
 async def check(page, origin, bundle, out):
@@ -177,28 +268,7 @@ async def check(page, origin, bundle, out):
         window.__REFRAMED_DESKTOP_ASSET_EDITOR__ = true;
     }""")
     await page.goto(origin + '/petz/', wait_until='domcontentloaded', timeout=60000)
-    await page.evaluate("async () => { window.entryModule = await import('/petz/app.js'); }")
-    # A fresh desktop profile skips the intro by default. If Welcome is
-    # enabled, follow the same Play controls as the packaged desktop smoke.
-    async with asyncio.timeout(180):
-        while True:
-            state = await page.evaluate("""() => {
-                const s = entryModule.applicationSession?.snapshot();
-                const alert = document.querySelector('#bootstrap-status[role="alert"]');
-                if (!s || s.error || alert) throw Error(s?.error?.message ?? alert?.textContent ?? 'No session');
-                return {phase:s.phase,tick:s.application?.tick,loading:s.loading};
-            }""")
-            if errors or state['phase'] == 'failed':
-                raise AssertionError((state, errors))
-            if state['phase'] == 'playing' and (state['tick'] or 0) >= 20:
-                break
-            if state['phase'] == 'initializing':
-                play = page.locator(':is([data-native-dialog-id="2006"],[data-native-dialog-id="2007"],'
-                                    '[data-native-dialog-id="2000"]):visible '
-                                    ':is([data-native-control-id="10002"],[data-native-control-id="10001"]):visible:enabled')
-                if await play.count():
-                    await play.first.click()
-            await asyncio.sleep(0.2)
+    await wait_for_game(page, errors)
     primary, = workers()
     home = await primary.evaluate(ROOM)
     await primary.evaluate("""() => {
@@ -748,6 +818,8 @@ async def check(page, origin, bundle, out):
     await dialog.wait_for(state='detached')
     assert await primary.evaluate(ROOM) == home
     assert await page.evaluate(SAVED) == 0
+    await editor_folder()
+    await check_imported_items(page, manager, workers, errors, out)
     assert not errors, errors
     return {'tools': len(tools), 'breeds': len(breeds), 'trialTick': watch['tick'], 'savedPets': 0}
 

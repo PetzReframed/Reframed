@@ -2,6 +2,14 @@
   "changes": [
     {
       "type": "add",
+      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. Reload after adding or deleting item files."
+    },
+    {
+      "type": "add",
+      "message": "Add custom pig and bunny breeds in File Manager. Pigz and Bunnyz also recognize breeds saved with their original .dog and .cat extensions."
+    },
+    {
+      "type": "add",
       "message": "Choose Reframed, Petz 5 or Petz 4 in the desktop AI Asset Editor. You can edit both life stages, add body parts, dress a pet, compare poses and update its portrait. The editor also makes palettes, transparent textures, voices, songs, Case skins and custom rooms. Available tools follow the game you select."
     },
     {

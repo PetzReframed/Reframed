@@ -292,12 +292,17 @@ export function editablePetForPetz5(data){
 // File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...). force: the
 // window's "Ignore errors". A pet is then written although Petz 4 could not hold it as it is (savedPetForPetz4), and a
 // file of a kind Petz 4 has no form of is given as this game holds it; ignored on the answer lists what was passed over.
-// Reframed keeps the stored file. Petz 5 needs only the original breed path.
+// Reframed keeps the stored file. Petz 5 uses the original breed path for a
+// saved pet and the engine's extension for a pig or bunny breed module.
 export function exportTargetFile(target,folder,file,{force=false}={}){
  if(target==='petz5'&&folder==='petz'){
   const bytes=originalBreedPet(file.bytes);
   if(!bytes)refuse('hosted');
   return bytes===file.bytes?file:{...file,bytes};
+ }
+ if(target==='petz5'&&file){
+  const hosted=PETZ_HOSTED_SPECIES.find(s=>s.key===folder);
+  if(hosted&&file.name.toLowerCase().endsWith(hosted.extension))return{...file,name:file.name.slice(0,-hosted.extension.length)+'.'+hosted.engine};
  }
  if(target!=='petz4')return file;
  if(folder==='petz'){const made=savedPetForPetz4(file.bytes,{force});return made.ignored.length?{...file,bytes:made.bytes,ignored:made.ignored}:{...file,bytes:made.bytes};}

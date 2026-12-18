@@ -146,7 +146,7 @@ def run(browser, server, handlers, origin, runtime, out):
             row(file).click(); page.wait_for_timeout(100)
 
         def upload(files):
-            panel.locator('input[type=file]').set_input_files([str(p) for p in files])
+            panel.locator('input[type=file]:not([webkitdirectory])').set_input_files([str(p) for p in files])
 
         def message_box():
             box = page.locator(MESSAGE); box.wait_for(state='visible', timeout=120000)

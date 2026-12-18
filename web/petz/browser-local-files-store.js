@@ -52,7 +52,8 @@ const checkedBackupBreeds=new WeakMap();
 // A breed or palette file is checked by the breed loader's own modules, fetched before the first such check.
 const toolsFor=async folders=>{if(folders.some(localFolderNeedsBreedTools))await loadLocalBreedTools();},folderOf=key=>String(key).slice(0,Math.max(0,String(key).indexOf('\\')));
 const kept=folder=>{const place=localFileFolder(folder);return Boolean(place?.accepts)&&!place.external;}; //a folder whose files this store holds
-const breedFolder=folder=>folder==='catz'||folder==='dogz';
+const breedFolders=LOCAL_FILE_FOLDERS.filter(f=>f.prepared&&f.offer).map(f=>f.id);
+const breedFolder=folder=>breedFolders.includes(folder);
 // Petz 5's kinds as the core asks them. A breed file is kept as its form (browser-container-form.js: the module with
 // its bitmaps and PCM sounds as packages) where that is smaller by the form's margin; a breed or palette file is read
 // whole for a backup (small, and checked by the breed loader's modules).
@@ -85,7 +86,7 @@ export function writeBrowserLocalFilesOff(storage,off,grouped=null){
 // Players' breed and palette files (the prepared folders): one more key tells a starting game that the breed loader
 // has files to take (native-custom-breeds.js is not fetched without it). rows: the store's list().
 export const BROWSER_LOCAL_BREEDS_ACTIVE_KEY='petz-custom-breeds.active';
-export function setBrowserLocalBreedsActive(storage,rows){const count=rows.filter(row=>localFolderNeedsBreedTools(row.folder)).length;try{if(count>0)storage?.setItem(BROWSER_LOCAL_BREEDS_ACTIVE_KEY,String(count));else storage?.removeItem(BROWSER_LOCAL_BREEDS_ACTIVE_KEY);}catch{}}
+export function setBrowserLocalBreedsActive(storage,rows){const count=rows.filter(row=>localFileFolder(row.folder)?.prepared).length;try{if(count>0)storage?.setItem(BROWSER_LOCAL_BREEDS_ACTIVE_KEY,String(count));else storage?.removeItem(BROWSER_LOCAL_BREEDS_ACTIVE_KEY);}catch{}}
 export function setBrowserLocalFilesActive(storage,count){try{if(count>0)storage?.setItem(BROWSER_LOCAL_FILES_ACTIVE_KEY,String(count));else storage?.removeItem(BROWSER_LOCAL_FILES_ACTIVE_KEY);}catch{}}
 export const browserLocalFileBackupPath=(folder,name)=>localFileFolder(folder).backup+'\\'+name;
 // Checks a backup's local files before anything is written (browser-player-backup.js), one file at a time:
@@ -103,16 +104,18 @@ export async function browserLocalFileBackupEntries(list,read,limits=localFileLi
  const listed=list.reduce((n,e)=>n+(Number.isSafeInteger(e?.size)&&e.size>0?e.size:0),0),over=()=>Error(i18n.t('restore.reason.localFileSize',{size:(listed/1048576).toFixed(1),limit:limits.totalBytes/1048576}));
  if(listed>limits.totalBytes)throw over();
  const entries=[],keys=new Set(),skipped=[];let total=0;
- if(list.some(entry=>typeof entry?.path==='string'&&LOCAL_FILE_FOLDERS.some(f=>f.prepared&&entry.path.startsWith(f.backup+'\\'))))await loadLocalBreedTools();
+ if(list.some(entry=>typeof entry?.path==='string'&&LOCAL_FILE_FOLDERS.some(f=>localFolderNeedsBreedTools(f.id)&&entry.path.startsWith(f.backup+'\\'))))await loadLocalBreedTools();
  for(const entry of list){
   if(entry===null||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).sort().join()!=='ctime,id,mtime,path,size'||!hash(entry.id)||typeof entry.path!=='string')throw new BrowserRefusal('restore.check.localFiles.entries');
   const folder=LOCAL_FILE_FOLDERS.find(f=>kept(f.id)&&entry.path.startsWith(f.backup+'\\')&&!entry.path.slice(f.backup.length+1).includes('\\'));if(!folder)throw new BrowserRefusal('restore.check.localFiles.paths');
-  const name=entry.path.slice(folder.backup.length+1),key=localFileKey(folder.id,name),member=browserLocalFileBackupMember(folder.id,name);if(keys.has(key))throw new BrowserRefusal('restore.check.localFiles.names');keys.add(key);
+  const name=entry.path.slice(folder.backup.length+1),key=localFileKey(folder.id,name),member=browserLocalFileBackupMember(folder.id,name);
+  if(folder.item&&!name.toLowerCase().endsWith(folder.id==='toyz'?'.toy':'.clo'))throw new BrowserRefusal('restore.check.localFiles.paths');
+  if(keys.has(key))throw new BrowserRefusal('restore.check.localFiles.names');keys.add(key);
   const found=await read(member);if(!found)throw new BrowserRefusal('restore.check.members');
   // Check the size, CRC-32 and content ID of a stored member. Breeds and palettes need whole bytes for the parser;
   // other stored files can be checked a piece at a time. Members supplied as bytes already passed the ZIP CRC check.
   if(folder.id==='sounds'&&(found.bytes?.length??found.blob.size)>BROWSER_PET_SOUND_LIMITS.packBytes)throw new BrowserRefusal('restore.check.localFiles.size');
-  let bytes=found.bytes??null;if(!bytes&&(folder.prepared||folder.id==='sounds'))bytes=new Uint8Array(await found.blob.arrayBuffer());
+  let bytes=found.bytes??null;if(!bytes&&PETZ_KINDS.whole(folder.id))bytes=new Uint8Array(await found.blob.arrayBuffer());
   const size=bytes?bytes.length:found.blob.size;if(size!==entry.size)throw new BrowserRefusal('restore.check.localFiles.size');
   if(bytes){
    if(!found.bytes){const {crc32}=await import('../shared/browser-file-backup.js');if(crc32(bytes)!==found.crc)throw new BrowserRefusal('restore.check.zipCrc');}
@@ -122,10 +125,10 @@ export async function browserLocalFileBackupEntries(list,read,limits=localFileLi
   let stat;try{stat=timestamps(entry);}catch{throw new BrowserRefusal('restore.check.localFiles.times');}
   let checked;
   try{if(bytes)checked=checkStoredLocalFile(folder.id,name,bytes);else try{checkLocalFileHead(folder.id,name,new Uint8Array(await found.blob.slice(0,LOCAL_FILE_HEAD_BYTES).arrayBuffer()),size);}catch{checkLocalFile(folder.id,name,new Uint8Array(await found.blob.arrayBuffer()));}}
-  catch(error){if(folder.prepared){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw new BrowserRefusal('restore.check.localFiles.unusable',{name,code:error?.code??'unreadable'});}
+  catch(error){if(localFolderNeedsBreedTools(folder.id)){skipped.push({folder:folder.id,name,id:entry.id,member});continue;} /*a breed or palette file the game cannot use is left out by name; the rest is restored*/throw new BrowserRefusal('restore.check.localFiles.unusable',{name,code:error?.code??'unreadable'});}
   if((total+=size)>limits.totalBytes)throw over();
   const blob=found.blob??new Blob([bytes]);
-  if((folder.id==='catz'||folder.id==='dogz')&&(!found.blob||!found.bytes)){
+  if(breedFolder(folder.id)&&(!found.blob||!found.bytes)){
    const {fileName,listedName,id}=checked.info;
    checkedBackupBreeds.set(blob,{folder:folder.id,name,info:Object.freeze({fileName,listedName,id})});
   }
@@ -144,7 +147,7 @@ export async function openBrowserLocalFilesStore({name=BROWSER_LOCAL_FILES_DATAB
  // What the breed loader's inspection says of every stored breed file (the core reads, verifies and checks each): its
  // file name, breed ID and listed name, which Mods checks a pack's breeds against, and petz4, whether its program is a
  // Petz 4 breed's (the files for the original Petz 5 leave such a file out: browser-export-target.js).
- const breedInventory=()=>core.inspect(['catz','dogz'],found=>{const {fileName,id,listedName,petz4}=found.info;return{fileName,id,listedName,petz4};});
+ const breedInventory=()=>core.inspect(breedFolders,found=>{const {fileName,id,listedName,petz4}=found.info;return{fileName,id,listedName,petz4};});
  // A previously selected pack still supplies saved pets when new imports are disabled.
  const protectBreedOwners=allowBreedPacks||configuration?.mods?.enabled===true;
  async function incomingBreedInventory(entries){
@@ -213,7 +216,7 @@ export async function readBrowserLocalBreedInventory({indexedDB=globalThis.index
 export async function loadBrowserLocalBreedFiles({open=()=>openBrowserLocalFilesStore(),off=null,onDamagedBreeds=null}={}){
  const unticked=localFilesOff(off),folders=LOCAL_FILE_FOLDERS.filter(f=>f.prepared).map(f=>f.id);let store=null;
  try{store=await open();const {files,damaged=[]}=await store.loadFiles({folders});
-  if(damaged.some(row=>row.folder==='catz'||row.folder==='dogz'))onDamagedBreeds?.();
+  if(damaged.some(row=>breedFolder(row.folder)))onDamagedBreeds?.();
   return files.filter(f=>!(localFileFolder(f.folder).switch===true&&unticked.has(localFileOffKey(f.folder,f.name)))).map(f=>({fileName:f.name,bytes:f.bytes}));}
  finally{try{store?.close();}catch{}}
 }

@@ -3,6 +3,7 @@ import {nativeLoadInfoRows} from './native-breed-load-info.js';
 import {createNativePetSaveFileList} from './native-pet-save-file-list.js';
 import {createNativeRuntimeCatalogScan} from './native-runtime-catalog-scan.js';
 import {createNativeAreaDirectoryRefresh} from './native-area-directory-refresh.js';
+import {PETZ_HOSTED_SPECIES} from './species.js';
 // Full toy/clothes41d490..41d798 and breed41d7a0..41daa5. Both scan
 // captured old rows, but breeds mark only the first matching path; toys mark
 // every match. Missing rows are removed only from the selected native category.
@@ -24,16 +25,17 @@ export function createNativeCatalogDirectoryRefresh(world){
     const path=(text(directory)+'\\'+replaced).toLowerCase();
     for(let i=vector.field4-1;i>=0;i--)if(text(nativeLoadInfoRows(vector.field0)[i].field202).toLowerCase()===path)erase(i);
    }
-   api.construct(files);live=true;const captured=vector.field4;api.enumerate(files,directory,breed?(kind===1?'*.dog':'*.cat'):((kind&255)?'*.clo':'*.toy'),0);
+   const root=breed?text(directory).toLowerCase()+'\\':'';
+   const hosted=breed&&PETZ_HOSTED_SPECIES.find(s=>root.endsWith('\\'+s.key+'\\'));
+   api.construct(files);live=true;const captured=vector.field4;api.enumerate(files,directory,breed?(hosted?'*'+hosted.extension:kind===1?'*.dog':'*.cat'):((kind&255)?'*.clo':'*.toy'),0);
    for(let i=0;i<captured;i++)nativeLoadInfoRows(vector.field0)[i].field314&=~0x100;
    for(let i=0;i<api.count(files);i++){
     api.filename(files,i,name);const full=text(directory)+'\\'+text(name);if(full.length>=path.length)fail('bounded native sprintf destination');for(let j=0;j<=full.length;j++)path[j]=j===full.length?0:full.charCodeAt(j);
     let found=false;for(let j=0;j<captured;j++){if(call('stricmp',path,nativeLoadInfoRows(vector.field0)[j].field202)===0){nativeLoadInfoRows(vector.field0)[j].field314|=0x100;found=true;if(breed)break;}}
     if(!found){if(world.nativeApplicationMessage463790!==undefined)call('nativeApplicationMessage463790',vector,breed?kind:2,path);else createNativeRuntimeCatalogScan(world).load(vector,breed?kind:2,path);}
    }
-   // The pig and bunny use the dog and cat engines, but their own
-   // directories are outside the scan when they are adoptable.
-   for(let i=captured-1;i>=0;i--){const row=nativeLoadInfoRows(vector.field0)[i];if(row.field314&0x100)row.field314&=~0x100;else if(breed?row.field310===kind&&!/\.(pig|bunny)$/i.test(text(row.field202)):Number(row.field0>=15000)===(kind&255))erase(i);}
+   // Engine and hosted breeds can have the same type. Remove only rows from the scanned directory.
+   for(let i=captured-1;i>=0;i--){const row=nativeLoadInfoRows(vector.field0)[i];if(row.field314&0x100)row.field314&=~0x100;else if(breed?row.field310===kind&&text(row.field202).toLowerCase().startsWith(root):Number(row.field0>=15000)===(kind&255))erase(i);}
    const catalogs=createNativeAreaDirectoryRefresh(world);catalogs.shrink(vector);catalogs.sort();live=false;api.destroy(files);h.releaseStackStorage(frame);
   }catch(error){if(Number.isInteger(error?.nativeCode)){if(live)api.destroy(files);h.releaseStackStorage(frame);}throw error;}
  }
