@@ -385,6 +385,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     feed_url = load_update_feed_url() if public_url else ''
     if feed_url:
         runtime_config['updateFeedUrl'] = feed_url
+    else:
+        runtime_config.pop('updateFeedUrl', None)
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
     # The most Oddballz creatures out at once (ODDBALLZ_MAX_CREATURES): read and checked at every start, and told

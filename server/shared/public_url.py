@@ -36,7 +36,13 @@ def load_public_url(path=ENV_PATH, environ=None):
 def load_update_feed_url(path=ENV_PATH, environ=None):
     """The optional public frame endpoint is also an exact CSP source."""
     key = 'PETZ_UPDATE_FEED_URL'
-    url = load_environment_values((key,), path, environ).get(key, '').strip()
+    values = load_environment_values(('PETZ_UPDATE_FEED_ENABLED', key), path, environ)
+    enabled = values.get('PETZ_UPDATE_FEED_ENABLED', 'false').strip().lower()
+    if enabled not in ('true', 'false'):
+        raise ValueError('PETZ_UPDATE_FEED_ENABLED must be true or false')
+    if enabled == 'false':
+        return ''
+    url = values.get(key, '').strip()
     if not url:
         return ''
     origin, _, resource = url.removeprefix('https://').partition('/')

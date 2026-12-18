@@ -76,13 +76,24 @@ class ValidationTests(unittest.TestCase):
         example = ROOT / '.env.example'
         self.assertEqual(load_update_feed_url(example, {}), '')
         endpoint = 'https://directory.example:8443/puf/frame.php'
-        self.assertEqual(load_update_feed_url(example, {key: endpoint}), endpoint)
+        switch = 'PETZ_UPDATE_FEED_ENABLED'
+        self.assertEqual(load_update_feed_url(example, {switch: 'true'}), '')
+        self.assertEqual(load_update_feed_url(example, {key: endpoint}), '')
+        self.assertEqual(load_update_feed_url(Path('missing-environment-file'), {key: endpoint}), '')
+        self.assertEqual(load_update_feed_url(example, {switch: 'true', key: endpoint}), endpoint)
+        with self.assertRaisesRegex(ValueError, switch):
+            load_update_feed_url(example, {switch: 'yes', key: endpoint})
+        with tempfile.TemporaryDirectory() as directory:
+            settings = Path(directory) / '.env'
+            settings.write_text(f'{switch}=true\n{key}={endpoint}\n', encoding='utf-8')
+            self.assertEqual(load_update_feed_url(settings, {}), endpoint)
+            self.assertEqual(load_update_feed_url(settings, {switch: 'false'}), '')
         for url in ('http://directory.example/frame', 'https://user@site.example/frame',
                     'https://site.example:70000/frame', 'https://site.example/', endpoint + '?secret=1',
                     endpoint + '#fragment', endpoint + "; script-src *", endpoint + ' https://other.example',
                     endpoint + '/..'):
             with self.subTest(url=url), self.assertRaisesRegex(ValueError, key):
-                load_update_feed_url(example, {key: url})
+                load_update_feed_url(example, {switch: 'true', key: url})
 
     def test_an_address_is_normalised(self):
         for text, expected in (('https://reframed.example', PUBLIC), ('https://reframed.example/', PUBLIC),
@@ -316,7 +327,7 @@ class ProductionServerTests(Served):
     def test_only_the_configured_petz_page_permits_the_feed_frame(self):
         image, identifier, _ = self.release()
         endpoint = 'https://updates.example/news/frame.php'
-        with patch.dict(os.environ, {'PETZ_UPDATE_FEED_URL': endpoint}):
+        with patch.dict(os.environ, {'PETZ_UPDATE_FEED_ENABLED': 'true', 'PETZ_UPDATE_FEED_URL': endpoint}):
             get = self.serve(self.handler(image, PUBLIC), production.GameServer)
         config = json.loads(get('/api/runtime-config')[2])
         self.assertEqual(config['updateFeedUrl'], endpoint)
@@ -329,8 +340,8 @@ class ProductionServerTests(Served):
         self.assertEqual(status, 304)
         self.assertEqual(cached[policy], headers[policy])
         self.assertNotIn(endpoint, get(f'/releases/{identifier}/app.js')[1][policy])
-        for site, feed in ((PUBLIC, ''), ('', endpoint)):
-            with patch.dict(os.environ, {'PETZ_UPDATE_FEED_URL': feed}):
+        for enabled, site, feed in (('false', PUBLIC, endpoint), ('true', PUBLIC, ''), ('true', '', endpoint)):
+            with patch.dict(os.environ, {'PETZ_UPDATE_FEED_ENABLED': enabled, 'PETZ_UPDATE_FEED_URL': feed}):
                 other = self.serve(self.handler(image, site), production.GameServer)
             self.assertNotIn(endpoint, other(Host='reframed.example')[1][policy])
             self.assertNotIn('updateFeedUrl', json.loads(other('/api/runtime-config')[2]))
