@@ -454,6 +454,7 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
   }).then(async editor=>{
    const [form,keep,files]=await Promise.all([import('../shared/browser-packet-form.js'),import('../shared/browser-picture-keep.js'),import('./browser-local-files-store.js')]);
    return editor({application:()=>phase==='playing'&&!saving&&!importing?application:null,storage:optionStorage,files,configuration:uiConfiguration,
+    mutePen:value=>backgroundMute.setTransientMute(value),
     download:downloadFile,helpViewer,pictureKeeper:keep.browserPictureKeeper(),rebuildNativeApplicationJxl:form.rebuildNativeApplicationJxl});
   }).catch(reason=>{editorLoad=null;throw reason;});
  }

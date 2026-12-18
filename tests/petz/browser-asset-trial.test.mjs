@@ -280,6 +280,7 @@ test('opening the editor borrows the window once and keeps the empty Test Pen be
  const trial=createBrowserAssetTrial(context);
  const original=world.global668e30.field4;
  await trial.open('#314B63');
+ await assert.rejects(trial.setPaused(true),/live trial/);
  const pen=world.global66a820;
  assert.notEqual(pen,area);
  assert.equal(trial.active,true);

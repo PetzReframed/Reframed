@@ -28,6 +28,8 @@ Keep the token private.
 ## Check the result
 
 - Choose a pet under **Drafts** to play with a copy for up to five minutes.
+- Click the pause icon beside **Test Pen** to freeze the action. Click the play icon to resume. The five-minute limit still applies.
+- Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
 - Click **Run in Game** to play again. **End Trial** stops play and keeps the draft.

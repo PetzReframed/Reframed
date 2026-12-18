@@ -557,6 +557,23 @@ async def check(page, origin, bundle, out):
         await client.click(position={'x': 70, 'y': 5}, timeout=3000)
 
     await check_layout(1280, 920)
+    pause = dialog.get_by_role('button', name='Pause Test Pen', exact=True)
+    resume = dialog.get_by_role('button', name='Resume Test Pen', exact=True)
+    mute = dialog.get_by_role('button', name='Mute sound', exact=True)
+    await mute.click()
+    assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 0
+    await pause.click()
+    await resume.wait_for()
+    assert await resume.get_attribute('aria-pressed') == 'true'
+    frozen = await primary.evaluate("self.nativeApplicationRuntime.currentTick()")
+    await call('pen_watch', picture=(640, 400), label='paused')
+    await asyncio.sleep(0.25)
+    assert await primary.evaluate("self.nativeApplicationRuntime.currentTick()") == frozen
+    await resume.click()
+    await pause.wait_for()
+    async with asyncio.timeout(5):
+        while await primary.evaluate("self.nativeApplicationRuntime.currentTick()") == frozen:
+            await asyncio.sleep(0.05)
     watch = await call('pen_watch', picture=(640, 400))
     assert watch['tick'] > 0, watch
     assert await frame.evaluate("""canvas => {
@@ -576,8 +593,14 @@ async def check(page, origin, bundle, out):
     if out:
         await page.screenshot(path=out / 'resized.png')
     assert await page.evaluate(SAVED) == 0
+    await pause.click()
+    await resume.wait_for()
     await call('pen_end')
     await frame.wait_for(state='detached')
+    assert await pause.is_disabled()
+    assert await primary.evaluate("self.nativeApplicationRuntime.snapshot().loop.running")
+    await dialog.get_by_role('button', name='Unmute sound', exact=True).click()
+    assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 1
     assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
     assert await primary.evaluate(ROOM) == empty
     # Older seed packs ship as FLH/FLM strips. Edit one visible index,
@@ -656,8 +679,10 @@ async def check(page, origin, bundle, out):
     await dialog.get_by_role('button', name='Install', exact=True).click()
     await dialog.get_by_role('status').filter(has_text='Appearance saved').wait_for()
     close_editor = dialog.get_by_role('button', name='Close', exact=True).last
+    await mute.click()
     await close_editor.click()
     await dialog.wait_for(state='detached')
+    assert await page.evaluate("entryModule.applicationSession.backgroundMute.gain") == 1
     await menu.wait_for(state='visible')
     assert await primary.evaluate(ROOM) == home
     assert await primary.evaluate("""() => {

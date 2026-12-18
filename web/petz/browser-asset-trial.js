@@ -118,8 +118,20 @@ export function createBrowserAssetTrial(context){
    if(state.tick>=tick+4&&pet.field148>pet.field140&&pet.field14c>pet.field144){s.ready=true;return;}
   }
  }
+ async function setPaused(value){
+  const s=session;
+  if(!s?.ready||s.stopping)throw Error('Start a live trial first.');
+  if(s.changing)throw Error('Wait for the current pause or resume to finish.');
+  if(s.paused===value)return;
+  s.changing=value?context.debugOptions.pause():context.debugOptions.resume();
+  try{await s.changing;s.paused=value;}
+  finally{s.changing=null;}
+ }
  async function leave(s){
   try{
+   // A close or timeout can arrive while the timer is still changing state.
+   // The caller receives any failure. Only release a pause this trial took.
+   await s.changing?.catch(()=>{});
    if(!s.scene)return;
    await atRest(async()=>{
     try{
@@ -139,7 +151,10 @@ export function createBrowserAssetTrial(context){
      finally{trialOverrides.clear();await s.unmount?.();}
     }
    });
-  }finally{session=null;}
+  }finally{
+   try{if(s.paused)await context.debugOptions.resume();}
+   finally{session=null;}
+  }
  }
  function stop(){
   const s=session;
@@ -150,13 +165,13 @@ export function createBrowserAssetTrial(context){
  async function run(configuration){
   if(session||pen?.creating)throw Error('A Test Pen trial is already running.');
   if(!pen?.scene||pen.closing||world.global66a820!==pen.scene.area)throw Error('Open the Test Pen first.');
-  const s=session={ready:false};
+  const s=session={ready:false,paused:false};
   s.entering=enter(s,configuration);
   try{await s.entering;}
   catch(error){await stop();throw error;}
   if(!s.ready){await stop();throw Error('The Test Pen trial was interrupted.');}
  }
- return {open,close,run,stop,makeTemplate,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ return {open,close,run,stop,setPaused,makeTemplate,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
 export function prepareTrialPlaypen(context,{actor,toy},background){

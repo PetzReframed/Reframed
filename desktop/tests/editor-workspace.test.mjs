@@ -118,7 +118,7 @@ test('a stock trial toy takes an optional palette without requiring a dummy appe
 
 test('the live pen fits the game client only on request and waits for the room to return',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const source={width:1200,height:600},frames=[],activity=[];
+ const source={width:1200,height:600},frames=[],activity=[],readiness=[];
  const ctx={drawImage(...args){frames.push(args);},clearRect(){},fillRect(){assert.equal(this.fillStyle,'#314b63');}};
  const page={requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
  const canvas={dataset:{},getContext:()=>ctx,toDataURL:()=>'data:image/png;base64,/w==',
@@ -133,12 +133,13 @@ test('the live pen fits the game client only on request and waits for the room t
   }
  };
  const trial=createTrial({container:canvas,application:()=>game,templates:{},report(){},
-  active:on=>activity.push(on),getBackground:()=>'#314b63'});
+  active:on=>activity.push(on),ready:on=>readiness.push(on),getBackground:()=>'#314b63'});
  const {workspace,call}=fixture(trial);
  const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
  assert.deepEqual(await call('pen_run',{assetId}),{ready:true,pet:assetId});
  assert.equal(configuration.assetTrial.background,'#314b63');
  assert.deepEqual(configuration.assetTrial.pet.bytes,bytes);
+ assert.deepEqual(readiness,[true]);
  assert.deepEqual(frames,[]);
  assert.deepEqual(await call('pen_watch'),{tick:27});
  assert.deepEqual(frames,[[source,0,40,640,320]]);
@@ -151,6 +152,7 @@ test('the live pen fits the game client only on request and waits for the room t
  let finished=false;
  const end=call('pen_end').then(()=>{finished=true;});
  await stopping.promise;
+ assert.deepEqual(readiness,[true,false]);
  await assert.rejects(call('pen_watch'),/Start a live trial/);
  assert.equal(finished,false);
  assert.deepEqual(activity,[true]);

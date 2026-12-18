@@ -681,7 +681,7 @@ const penBreeds=()=>assetTrial?.active?penBreedProviders(breeds,uiConfiguration.
 const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive,penBreeds});
 if(editorEnabled){
  const {createDesktopAssetTrial}=await import('./browser-asset-trial.js');
- assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,bindPalettes,
+ assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,debugOptions,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,bindPalettes,
   currentBreeds(path){if(path&&(damagedLocalBreeds||!customBreeds&&uiConfiguration.customBreedsActive))throw Error('Local breed inventory unavailable');return customBreeds;},
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
   running:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2});

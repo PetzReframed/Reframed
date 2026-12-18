@@ -80,6 +80,10 @@ button,input,select{font:inherit;padding:4px}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
 button:active{border-style:inset}header button{padding:0 5px;font-weight:bold}
 .space{flex:1}
+.pen-toggle{display:grid;place-items:center;width:31px;height:28px;padding:0;color:#142d55}
+.pen-toggle:disabled{color:#929087}
+.pen-toggle[aria-pressed=true]{border-style:inset;background:#eeeae2}
+.pen-toggle svg{width:16px;height:16px;fill:currentColor}
 .connection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .connection input{grid-column:1/-1;grid-row:1;font:13px monospace}
 main,section{display:flex;flex-direction:column;gap:6px}
@@ -205,6 +209,49 @@ function openEditor(env,templates,installer,library,snapshot){
  const penTitle=bar(scene);
  element(penTitle,'b','Test Pen');
  element(penTitle,'span',undefined,'space');
+ function toggleIcon(label,alternate,off,on,action){
+  const control=button(penTitle,undefined,action);
+  control.className='pen-toggle';
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  svg.setAttribute('viewBox','0 0 16 16');
+  svg.setAttribute('aria-hidden','true');
+  svg.append(path);
+  control.append(svg);
+  function update(pressed){
+   control.title=pressed?alternate:label;
+   control.setAttribute('aria-label',control.title);
+   control.setAttribute('aria-pressed',String(pressed));
+   path.setAttribute('d',pressed?on:off);
+  }
+  update(false);
+  return {control,update};
+ }
+ // Shield the stopped game from clicks that would otherwise replay on resume.
+ const shield=element(root,'div',undefined,'view');
+ shield.hidden=true;
+ let paused=false,muted=false;
+ const pause=toggleIcon('Pause Test Pen','Resume Test Pen',
+  'M3 2h4v12H3zM9 2h4v12H9z','M4 2v12l10-6z',async()=>{
+   pause.control.disabled=true;
+   try{
+    await game.assetTrial.setPaused(!paused);
+    if(!live.dataset.trialReady)return;
+    paused=!paused;
+    shield.hidden=!paused;
+    pause.update(paused);
+   }finally{pause.control.disabled=!live.dataset.trialReady;}
+  });
+ pause.control.disabled=true;
+ const speaker='M1 5h3l4-4v14l-4-4H1z';
+ const sound=toggleIcon('Mute sound','Unmute sound',
+  speaker+'M10 5q3 3 0 6l-1-1q2-2 0-4zM12 2q7 6 0 12l-1-1.3q5.5-4.7 0-9.4z',
+  speaker+'M10 5l2.5 2L15 5l1 1-2.4 2L16 10l-1 1-2.5-2-2.5 2-1-1 2.4-2L9 6z',()=>{
+   muted=!muted;
+   env.mutePen(muted);
+   if(playing)playing.muted=muted;
+   sound.update(muted);
+  });
  const hint=element(penTitle,'span','Drag to rotate · Shift + drag to spin','hint');
  const view=element(root,'div',undefined,'view');
  const canvas=element(view,'canvas');
@@ -287,6 +334,11 @@ function openEditor(env,templates,installer,library,snapshot){
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
   if(on&&(!win.open||closing||win.querySelector('dialog[open]')||root.querySelector('dialog[open]')))throw Error('Finish the open dialog before starting a trial.');
   controls(on);
+ },ready(on){
+  pause.control.disabled=!on;
+  paused=false;
+  shield.hidden=true;
+  pause.update(false);
  }});
  const play=button(actions,'Play Sound',playSound);
  const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
@@ -543,6 +595,7 @@ function openEditor(env,templates,installer,library,snapshot){
   const clip=recordings(workspace.get(list.value))[tracks.selectedIndex];
   audioURL=URL.createObjectURL(new Blob([clip.bytes],{type:'audio/wav'}));
   playing=new Audio(audioURL);
+  playing.muted=muted;
   return playing.play();
  }
  list.onchange=()=>select(true,true);
@@ -573,6 +626,7 @@ function openEditor(env,templates,installer,library,snapshot){
   void trial.stop().catch(fail);
   void server.stop().catch(()=>{});
   silence();
+  if(muted)env.mutePen(false);
   window.removeEventListener('pagehide',dispose);
   win.remove();
  };

@@ -39,7 +39,8 @@ test('the pen takes a private copy of the pet and only the selected trial inputs
  const settings={...config(),assetOverrides:new Map(),desktopResources:true,localFilesActive:true,
   customBreedsActive:true,modsActive:true,mods:{enabled:true},desktopSaverMode:'showcase'};
  const trial=await prepareDesktopAssetTrial(settings);
- assert.deepEqual(Object.keys(trial).sort(),['assetOverrides','background','mount','pet','toy']);
+ assert.deepEqual(Object.keys(trial).sort(),['assetOverrides','background','breedPaths','mount','pet','toy']);
+ assert.deepEqual(trial.breedPaths,[]);
  assert.equal(trial.assetOverrides,settings.assetOverrides);
  assert.equal(trial.toy,settings.assetTrial.toy);
  assert.deepEqual(trial.pet,settings.assetTrial.pet);
@@ -175,6 +176,7 @@ test('the pen installs a staged breed after its palette and undoes them in rever
  const bytes=makeHexedBreed(gameFile('Resource/Catz/Calico.cat'),{parentName:'Calico',name:'Hexcat',id:21001});
  settings.assetTrial.files=[{folder:'catz',name:'Hexcat.cat',bytes},{folder:'palettes',name:'Coat.bmp',bytes:paletteBitmap(CHECK_PALETTE)}];
  const trial=await prepareDesktopAssetTrial(settings);
+ assert.deepEqual(trial.breedPaths,['\\resource\\catz\\hexcat.cat']);
  const cleanup=await trial.mount({...context,prepareLocalResource(folder,name,file){
   events.push([folder,name,!!file]);
   if(folder==='catz'&&file)assert.deepEqual(file.bytes,bytes);

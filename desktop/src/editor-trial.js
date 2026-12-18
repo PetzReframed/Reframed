@@ -51,7 +51,7 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
 
 // Live play uses the main game window. Only pen_watch needs a fixed-size
 // image. Fit the whole client in its frame without stretching the pet.
-export function createTrial({container:canvas,application,templates,report,active,getBackground}){
+export function createTrial({container:canvas,application,templates,report,active,ready,getBackground}){
  const page=canvas.ownerDocument.defaultView,ctx=canvas.getContext('2d');
  canvas.width=PEN_SIZE.width;
  canvas.height=PEN_SIZE.height;
@@ -64,6 +64,7 @@ export function createTrial({container:canvas,application,templates,report,activ
    clearTimeout(trial.timeout);
    if(trial.frame!==undefined)page.cancelAnimationFrame(trial.frame);
    delete canvas.dataset.trialReady;
+   ready?.(false);
    ctx.clearRect(0,0,canvas.width,canvas.height);
    trial.stopping=Promise.resolve().then(()=>trial.started&&trial.game.assetTrial.stop()).finally(()=>{
     current=null;
@@ -111,6 +112,7 @@ export function createTrial({container:canvas,application,templates,report,activ
    session.throwIfAborted();
    client(trial);
    canvas.dataset.trialReady='true';
+   ready?.(true);
    trial.frame=page.requestAnimationFrame(draw);
    clearTimeout(trial.timeout);
    trial.timeout=setTimeout(()=>ended('Five-minute trial finished.'),300000);

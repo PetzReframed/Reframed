@@ -150,6 +150,7 @@ const commands={
  assetTrialClose:()=>application.assetTrial.close(),
  assetTrialRun:value=>application.assetTrial.run(value),
  assetTrialStop:()=>application.assetTrial.stop(),
+ assetTrialPaused:value=>application.assetTrial.setPaused(value),
  stop:()=>application.stop(),
  savePets:()=>application.savePets(),
  saveOnLeave:hidden=>application.saveOnLeave(hidden),

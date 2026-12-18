@@ -204,6 +204,7 @@ export async function createBrowserNativeApplicationWorker({container,optionStor
   start:()=>{void command('start').catch(fail);},
   assetTrial:uiConfiguration.desktopBuild&&uiConfiguration.desktopAssetEditor?{
    open:background=>command('assetTrialOpen',background),close:()=>command('assetTrialClose'),
+   setPaused:value=>command('assetTrialPaused',value),
    run:value=>command('assetTrialRun',value),stop:()=>command('assetTrialStop')
   }:null,
   stop:()=>command('stop').catch(fail),
