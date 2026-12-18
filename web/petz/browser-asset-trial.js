@@ -32,7 +32,7 @@ export function createDesktopAssetTrial(context){
   },
   mount(trial){
    const customBreeds=context.currentBreeds(trial.breedPath);
-   return trial.mount({world,fs,prepareLocalResource,customBreeds});
+   return trial.mount({world,fs,prepareLocalResource,customBreeds,bindPalettes:context.bindPalettes});
   },
   canStart:()=>context.running()&&!world.holdWideRoomFrame?.()&&['room','playpen'].includes(stage.snapshot().mode)&&
    world.global66a820&&(!manager.field14.fieldc||manager.field14.fieldc===world.global66a820)&&

@@ -8,24 +8,29 @@ import {breedsForTarget,checkKind,forTarget,petOutput,profile,retailVoiceEntries
 import {appearanceDraft,bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
+import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {readPaletteFile} from '../../web/shared/browser-palette-file.js';
 
 const integer=(minimum,maximum)=>({type:'integer',minimum,maximum});
 const assetId={type:'string',pattern:'^draft-[0-9]+$'};
+const paletteChoice={anyOf:[assetId,{const:'original'}]};
 const tool=(name,description,properties={},required=[])=>({
  name,description,inputSchema:{type:'object',properties,required,additionalProperties:false}
 });
 const penTools=[
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
- tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
+ tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
-  assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
+ tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+  assetId,toyId:assetId,toyTemplateId:{type:'string',maxLength:128},itemPalettes:{type:'array',maxItems:18,items:{type:'object',additionalProperties:false,
+   properties:{templateId:{type:'string',maxLength:128},paletteId:paletteChoice,addballzId:paletteChoice},
+   required:['templateId'],anyOf:[{required:['paletteId']},{required:['addballzId']}]}
+  },supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
@@ -127,9 +132,9 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
   if(args.resource!==undefined||args.sequence!==undefined){
-   if(asset.petz4&&['toy','clothes'].includes(asset.kind)){
-    if(!args.resource||args.sequence!==undefined)throw Error('Choose a Petz 4 filmstrip resource and frame.');
-   }else if(!['toy','clothes'].includes(asset.kind)||!args.resource||!args.sequence)throw Error('Choose a toy or clothing resource and sequence.');
+   if(!['toy','clothes'].includes(asset.kind)||!args.resource)throw Error('Choose a toy or clothing resource.');
+   // renderAsset checks the sequence against the actual sprite or filmstrip format.
+   if(args.sequence===undefined)delete options.sequence;
    options.frame=args.frame??0;
   }else if(args.frame!==undefined){
    delete options.resource;
@@ -177,12 +182,24 @@ export function createWorkspace({application,templates,pen,trial,change}){
   }
   const {assetId:id}=args;
   if(name==='pen_run'){
-   const {toyId,supportIds=[]}=args;
+   const {toyId,toyTemplateId,supportIds=[]}=args;
    if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
     throw Error('Choose up to 16 distinct supporting drafts.');
-   const toy=toyId===undefined?undefined:get(toyId,'toy');
+   if(toyTemplateId!==undefined&&toyId!==undefined)throw Error('Use either toyId or toyTemplateId.');
+   if(toyTemplateId!==undefined&&(!trialToy(toyTemplateId)||!(await templates.templates('toy')).some(row=>row.id===toyTemplateId)))
+    throw Error('Choose a stock toy marked liveTrial.');
+   const toy=toyTemplateId!==undefined?{kind:'toy',templateId:toyTemplateId,stock:true}:toyId===undefined?undefined:get(toyId,'toy');
    const asset=get(id,'pet');
-   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy)))]};
+   const {itemPalettes=[]}=args;
+   if(!Array.isArray(itemPalettes)||itemPalettes.length>18)throw Error('Choose up to 18 item palettes.');
+   const resolve=id=>id===undefined?undefined:id==='original'?'':get(id,'palette');
+   const items=itemPalettes.map(row=>{
+    const {templateId,paletteId,addballzId}=row??{};
+    if(!templateId||typeof templateId!=='string'||templateId.length>128||paletteId===undefined&&addballzId===undefined||
+       Object.keys(row).some(key=>!['templateId','paletteId','addballzId'].includes(key)))throw Error('Choose an item template and palette.');
+    return {templateId,palette:resolve(paletteId),addballz:resolve(addballzId)};
+   });
+   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy),items))]};
   }
   if(name==='pen_watch'){
    const {tick,data}=trial.view();

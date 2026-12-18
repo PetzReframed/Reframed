@@ -15,7 +15,7 @@ const id={type:'string',pattern:'^draft-[0-9]+$'};
 const properties={assetId:id,clothesId:id,templateId:{type:'string',description:'Original clothes template ID from list_asset_templates.'}};
 const schema=properties=>({type:'object',required:['assetId'],properties,additionalProperties:false});
 const tools=[
- {name:'pet_outfit',description:'List the clothing worn by a pet draft. Include a clothesId draft or a stock templateId for its available slots.',
+ {name:'pet_outfit',description:'List the clothing worn by a pet draft. Include a clothesId draft or a stock templateId for its slots and the active CLZ resource name to use with inspect_asset and edit_asset.',
   inputSchema:schema(properties)},
  {name:'pet_dress',description:'Stage a copy wearing a clothesId draft or stock templateId. Choose slot for multi-slot garments or set remove=true with slot to undress. Use pen_run for the dressed preview. A .pet stores references only, so keep and install edited clothes separately.',
   inputSchema:schema({...properties,slot:{type:'string',enum:slots.slice(1)},remove:{type:'boolean'}})}
@@ -61,7 +61,7 @@ async function garment(context,{clothesId,templateId}){
  if(path.length>=64||resource.length>=128)throw Error('The garment paths must fit the saved clothing slot.');
  const choices=[...new Set(clothingRows(load(null,clz)).map(row=>row.slot).filter(name=>slots.includes(name)))];
  if(!choices.length)throw Error('This garment has no supported clothing slot.');
- return {path,resource,file,slots:choices};
+ return {path,resource,file,clzName:clz.name,slots:choices};
 }
 
 function writeSlot(bytes,at,slot,item){
@@ -84,7 +84,7 @@ export function createOutfitTools(context){
   const {slots:[start],end}=readSavedPetSections(source.bytes);
   const worn=wornBy(source,start);
   const item=clothesId===undefined&&templateId===undefined?null:await garment(context,args);
-  if(action==='pet_outfit')return {worn,...(item?{file:item.file,slots:item.slots}:{})};
+  if(action==='pet_outfit')return {worn,...(item?{file:item.file,resource:item.clzName,slots:item.slots}:{})};
   if(remove?item:!item)throw Error('Choose one garment to wear or use remove with a slot.');
   const slot=args.slot===undefined&&item?.slots.length===1?item.slots[0]:args.slot;
   if(slots.indexOf(slot)<1||item&&!item.slots.includes(slot))throw Error('Choose a slot listed by pet_outfit.');

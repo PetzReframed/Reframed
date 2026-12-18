@@ -5,7 +5,16 @@ function check(ok,message='Invalid toy sprite.'){if(!ok)throw Error(message);}
 const bounded=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
 
-// Only the two formats used by seed packets and their Case pictures.
+const pixelLimit=8*1024*1024;
+function frameSize(width,height,indexed){
+ check(bounded(width,1,512)&&bounded(height,1,512),'Use toy frames up to 512 by 512.');
+ const size=width*height;
+ check(4*Math.ceil(size*(indexed?2:4)/3)<=900000,'Use at most 900000 base64 characters per toy frame.');
+ return size;
+}
+
+// Native mode 2 uses the indexed run lengths but stores opaque BGR triples.
+// A 32-bit sequence can mix these with mode 3's four opacity levels.
 // Validate even unselected frames, but expand at most one picture per read.
 function scan(bytes,select){
  const d=view(bytes),u=i=>d.getUint32(i,true),count=u(0),base=4+4*count,groups=[];
@@ -20,21 +29,22 @@ function scan(bytes,select){
   check(frameCount<=4096&&bounded(total,1,1024)&&(bits===8||bits===32),'Unsupported toy sprite format.');
   const sequence=String.fromCharCode(...bytes.subarray(at+1,header-1)),indexed=bits===8;
   check(!groups.some(group=>group.sequence===sequence));
-  const frames=[],mask=indexed?127:63;
+  const frames=[];
   let start=payload;
   for(let frame=0;frame<total;frame++){
    const r=records+frame*24,width=d.getUint16(r+10,true),height=d.getUint16(r+8,true);
-   const x=d.getInt16(r,true),y=d.getInt16(r+2,true),size=width*height;
+   const x=d.getInt16(r,true),y=d.getInt16(r+2,true),size=frameSize(width,height,indexed);
+   const encoding=u(r+20),mask=encoding===3?63:127;
+   check(indexed?encoding===1:encoding===2||encoding===3,'Unsupported toy frame encoding.');
    pixels+=size;
-   check(u(r+20)===(indexed?1:3)&&bounded(width,1,256)&&bounded(height,1,256)&&pixels<=1024*1024,
-    'Use indexed or RGBA toy frames up to 256 by 256.');
+   check(pixels<=pixelLimit,'Too many toy sprite pixels.');
    const stop=start+u(start);
    check(payload+u(r+12)===start&&stop<=end&&bounded(x,-1024,1024)&&bounded(y,-1024,1024));
    const data=select?.(sequence,frame)?new Uint8Array(size*(indexed?2:4)):null;
    let written=0,visible=false;
    for(let pos=start+4;pos<stop;){
     const command=bytes[pos++],run=command&mask||mask+1;
-    const alpha=indexed?(command&128?0:255):(command>>>6)*85;
+    const alpha=encoding===3?(command>>>6)*85:(command&128?0:255);
     check(written+run<=size&&written%width+run<=width);
     if(alpha){
      visible=true;
@@ -49,7 +59,7 @@ function scan(bytes,select){
     written+=run;
    }
    check(written===size&&visible,'A frame must contain visible pixels.');
-   frames.push({frame,x,y,width,height,data,record:bytes.subarray(r,r+24),runs:bytes.subarray(start,stop)});
+   frames.push({frame,x,y,width,height,encoding,data,record:bytes.subarray(r,r+24),runs:bytes.subarray(start,stop)});
    start=stop;
   }
   check(start===end||i===count-1&&bytes.subarray(start).every(v=>v===0));
@@ -81,7 +91,7 @@ export function inspectToySprite(bytes,{resource,sequence,frame},palette,preview
  check((sequence===undefined)===(frame===undefined),'Choose both sequence and frame.');
  const groups=scan(bytes,(s,f)=>s===sequence&&f===frame);
  if(sequence===undefined)return {resource,capacity:bytes.length,sequences:groups.map(({sequence,indexed,frames})=>({
-  sequence,format:indexed?'indexAlpha':'rgba',frames:frames.map(({x,y,width,height,frame})=>({frame,x,y,width,height}))
+  sequence,format:indexed?'indexAlpha':'rgba',frames:frames.map(({x,y,width,height,frame,encoding})=>({frame,x,y,width,height,encoding}))
  }))};
  const group=groups.find(g=>g.sequence===sequence),item=group?.frames[frame];
  check(item?.data,'Unknown toy frame.');
@@ -96,22 +106,23 @@ export function inspectToySprite(bytes,{resource,sequence,frame},palette,preview
   }else rgba.set(data);
   return {width,height,rgba,frame,frames:group.frames.length,source:'sprite'};
  }
- return {resource,sequence,frame,x,y,width,height,pixels:base64(data),
+ return {resource,sequence,frame,x,y,width,height,encoding:item.encoding,pixels:base64(data),
   format:group.indexed?'indexAlpha':'rgba',paletteBGRA:group.indexed?base64(palette):undefined};
 }
 
-function encode({width,height,pixels},indexed){
- const stride=indexed?2:4,size=width*height*stride;
+function encode({width,height,pixels},encoding){
+ const indexed=encoding===1,blend=encoding===3;
+ const stride=indexed?2:4,size=frameSize(width,height,indexed)*stride;
  check(typeof pixels==='string'&&pixels.length===4*Math.ceil(size/3),'Wrong pixel count.');
  const data=atob(pixels),runs=[0,0,0,0],opacity=i=>data.charCodeAt(i+stride-1);
- const maxRun=indexed?128:64,line=width*stride;
+ const maxRun=blend?64:128,line=width*stride;
  check(data.length===size,'Wrong pixel count.');
  for(let i=0;i<size;){
   const alpha=opacity(i),limit=Math.min(i+maxRun*stride,i+line-i%line);
-  check(alpha%(indexed?255:85)===0,'Invalid pixel opacity.');
+  check(alpha%(blend?85:255)===0,blend?'Use alpha 0, 85, 170 or 255.':'Use alpha 0 or 255.');
   let end=i+stride;
   while(end<limit&&opacity(end)===alpha)end+=stride;
-  const flag=indexed?(alpha?0:128):alpha/85*64;
+  const flag=blend?alpha/85*64:(alpha?0:128);
   runs.push(flag|((end-i)/stride%maxRun));
   for(;i<end;i+=stride)if(alpha){
    if(indexed)runs.push(data.charCodeAt(i));
@@ -129,14 +140,16 @@ export function editToySprite(bytes,edits){
   const {sequence,frame,x,y,width,height}=edit;
   const group=groups.find(g=>g.sequence===sequence),item=group?.frames[frame];
   check(bounded(frame,0,1023)&&item&&!item.edited,'Unknown or repeated toy frame.');
-  check(bounded(x,-1024,1024)&&bounded(y,-1024,1024)&&bounded(width,1,256)&&bounded(height,1,256),'Invalid toy frame bounds.');
-  Object.assign(item,{x,y,width,height,edited:true,runs:encode(edit,group.indexed)});
+  check(bounded(x,-1024,1024)&&bounded(y,-1024,1024),'Invalid toy frame bounds.');
+  Object.assign(item,{x,y,width,height,edited:true,runs:encode(edit,item.encoding)});
  }
  const result=new Uint8Array(bytes.length),d=view(result),base=4+4*groups.length;
  const put=(at,n)=>d.setUint32(at,n,true);
- let pos=base;
+ let pos=base,pixels=0;
  put(0,groups.length);
  for(const [i,{header,frames}] of groups.entries()){
+  pixels+=frames.reduce((n,f)=>n+f.width*f.height,0);
+  check(pixels<=pixelLimit,'Too many toy sprite pixels.');
   const records=pos+header.length,payload=records+24*frames.length+4;
   check(payload+frames.reduce((n,f)=>n+f.runs.length,0)<=bytes.length,'Frames exceed the original sprite capacity.');
   put(4+i*4,pos-base);

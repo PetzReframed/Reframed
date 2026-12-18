@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {inspectFilmstrip,editFilmstrip,renderFilmstrip,validateFilmstripEdit} from '../src/editor-filmstrip.js';
+import {inspectFilmstrip,editFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from '../src/editor-filmstrip.js';
+import {changedResources} from '../src/editor-assets.js';
 
 const header=512+176,pixels=header+12+4*40;
 const palette=new Uint8Array(1024);
@@ -97,4 +98,78 @@ test('filmstrips reject ambiguous edits, invalid ranges and inconsistent shared 
   bad.bytes[at]=value;
   assert.throws(()=>inspectFilmstrip(bad,{}),'offset '+at);
  }
+});
+
+test('installed films rebuild indexed SPR groups, including duplicate terminal art and blank frames',()=>{
+ for(const kind of ['toy','clothes']){
+  const source=fixture(kind);
+  delete source.petz4;
+  const bytes=editFilmstrip(source,{resource:'1',frame:1,colors:[{from:3,to:9}]});
+  const draft={...source,bytes};
+  assert.equal(inspectFilmstrip(draft,{resource:'1',frame:0},palette).pixels,encode([1,2,9,9,4,253]));
+  const [row]=changedResources(draft,source.bytes);
+  assert.deepEqual([row.type,row.name,row.language],['SPR','1','1033']);
+  // Independent layout of this two-group sprite, matching legacy_filmstrip_sprite.
+  const {bytes:spr}=row,view=new DataView(spr.buffer,spr.byteOffset,spr.byteLength);
+  const u=i=>view.getUint32(i,true),s=i=>view.getInt16(i,true);
+  assert.deepEqual([u(0),u(4),u(8),spr.length],[2,0,90,174]);
+  assert.deepEqual([...spr.slice(12,18)],[4,80,108,97,121,0]);
+  assert.deepEqual([u(18),u(22),s(26),s(28),s(34),s(36),u(38),u(42),u(46)],[8,2,-1,-2,2,3,0,0,1]);
+  assert.deepEqual([s(50),s(52),u(62),u(66),u(70),u(74)],[0,1,12,6,1,24]);
+  const frame=[12,0,0,0,3,1,2,9,2,9,4,129];
+  assert.deepEqual([...spr.slice(78,102)],[...frame,...frame]);
+  assert.deepEqual([...spr.slice(102,108)],[4,82,111,108,108,0]);
+  assert.deepEqual([u(108),u(112),u(152),u(156),u(160),u(164)],[8,2,6,1,5,6]);
+  assert.deepEqual([...spr.slice(168)],[6,0,0,0,1,1]);
+  assert.equal(source.bytes[pixels],3);
+ }
+});
+
+test('installed filmstrip replay permits active pixels only and requires a matching runtime sprite size',()=>{
+ const source=fixture();
+ delete source.petz4;
+ assert.deepEqual(replayFilmstrips(source,source.bytes.slice()),[]);
+ const bytes=editFilmstrip(source,{resource:'1',colors:[{from:3,to:9}]});
+ for(const at of [0,320,528,header+12,pixels+3,pixels+10,1023]){
+  const invalid=bytes.slice();
+  invalid[at]^=1;
+  assert.throws(()=>changedResources({...source,bytes:invalid},source.bytes),'offset '+at);
+ }
+ const resized=editFilmstrip(source,{resource:'1',colors:[{from:2,to:253}]});
+ assert.throws(()=>changedResources({...source,bytes:resized},source.bytes),/compressed sprite size/);
+ for(const [at,value] of [[header+44,8],[header+68,65],[header+164,0]]){
+  const invalid=source.bytes.slice();
+  invalid[at]=value;
+  const candidate=invalid.slice();
+  candidate[pixels]=9;
+  assert.throws(()=>replayFilmstrips({...source,bytes:candidate},invalid),'offset '+at);
+ }
+});
+
+test('a full 128-pixel literal run has zero length bits and ends before transparency',()=>{
+ const source=fixture(),view=new DataView(source.bytes.buffer);
+ delete source.petz4;
+ view.setUint32(644,52,true);
+ view.setUint32(660,132,true);
+ view.setUint16(header+4,1,true);
+ view.setUint16(header+6,129,true);
+ view.setInt16(header+16,128,true);
+ view.setInt16(header+18,-1,true);
+ view.setUint32(header+44,4,true);
+ source.bytes.fill(3,pixels,pixels+128);
+ source.bytes[pixels+128]=253;
+ const bytes=editFilmstrip(source,{resource:'1',colors:[{from:3,to:4}]});
+ const [row]=replayFilmstrips({...source,bytes},source.bytes.slice());
+ assert.deepEqual([...row.bytes.slice(50)],[134,0,0,0,0,...Array(128).fill(4),129]);
+});
+
+test('generic palette swaps change shared filmstrip art once and leave transparency and padding alone',()=>{
+ const asset=fixture('clothes');
+ delete asset.petz4;
+ const original=asset.bytes.slice();
+ remapFilmstrips(asset,new Map([[1,3],[3,9],[253,5]]));
+ assert.deepEqual([...asset.bytes.slice(pixels,pixels+12)],[9,4,253,3,3,2,9,250,3,1,2,3]);
+ const [row]=changedResources(asset,original);
+ assert.equal(row.type,'SPR');
+ assert.throws(()=>remapFilmstrips(asset,new Map([[9,253]])),/visible filmstrip color/);
 });

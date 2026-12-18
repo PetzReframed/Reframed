@@ -56,7 +56,7 @@ function fixture(){
 
 test('a dressed copy loads the chosen garment resource in a trial and undressing restores the original bytes',async()=>{
  const f=fixture(),{assetId,clothesId}=f,original=f.get(assetId).bytes.slice();
- assert.deepEqual(await f.call('pet_outfit',{assetId,clothesId}),{worn:[],file:'Lacy.clo',slots:['Shirt']});
+ assert.deepEqual(await f.call('pet_outfit',{assetId,clothesId}),{worn:[],file:'Lacy.clo',resource:'CLOT_LACE',slots:['Shirt']});
  const result=await f.call('pet_dress',{assetId,clothesId});
  const pet=f.get(result.assetId),{bytes}=pet;
  assert.deepEqual(pet.textureDrafts,f.get(assetId).textureDrafts);
@@ -75,6 +75,22 @@ test('a dressed copy loads the chosen garment resource in a trial and undressing
  assert.deepEqual(removed.worn,[]);
  assert.deepEqual(f.get(removed.assetId).bytes,original);
  assert.deepEqual(pet.clothingDrafts,{Shirt:clothesId});
+});
+
+test('pet_outfit names the active CLZ even when an unused resource comes first',async()=>{
+ const f=fixture(),{assetId,key:templateId}=f;
+ // Give the stock definition an earlier alias in the CLZ directory.
+ // String 1002 still points to the second resource, with mixed case.
+ const bytes=f.catalog.get(templateId),d=new DataView(bytes.buffer);
+ const w=(offset,n)=>d.setUint16(offset,n,true),u=(offset,n)=>d.setUint32(offset,n,true);
+ u(532,0x80000000+192);
+ w(716,2);u(720,0x80000000+32);u(724,0x80000000+80);
+ u(728,0x80000000+170);u(732,0x80000000+80);
+ const alias='CLOT_ALT';
+ w(544,alias.length);
+ for(let i=0;i<alias.length;i++)w(546+2*i,alias.charCodeAt(i));
+ const {resource}=await f.call('pet_outfit',{assetId,templateId});
+ assert.equal(resource,'CLOT_LACE');
 });
 
 test('multi-slot clothes respect the rear paw slots reserved for long pants',async()=>{

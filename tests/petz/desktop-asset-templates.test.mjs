@@ -203,6 +203,35 @@ test('a pet can wear edited flat and added clothing, glasses and one sock, then 
  assert.deepEqual(original,before);
 });
 
+test('large and mixed truecolor toy sprites preview directly and keep the original opacity encoding', {
+ skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
+},async()=>{
+ const kind='toy',name='Unicorn.toy',templateId='Toyz/'+name;
+ const [box,original]=gameFiles('Resource/Toyz/Enchanted Box.toy','Resource/'+templateId);
+ assert.ok(box.length>4*1024*1024);
+ const large=renderAsset({kind,name:'Enchanted Box.toy',bytes:box},{});
+ assert.deepEqual([large.source,large.width,large.height],['sprite',167,181]);
+ const preview=renderAsset({kind,name,bytes:original},{});
+ assert.deepEqual([preview.source,preview.width,preview.height],['sprite',107,82]);
+ assert.deepEqual([...preview.rgba.slice(0,4)],[148,123,59,85]);
+ let draft;
+ const {call}=createAssetTools({
+  templates:()=>[{id:templateId,name}],template:()=>original,palette:()=>new Uint8Array(1024),
+  stage:asset=>{draft=asset;return {assetId:'draft-1'};}
+ });
+ const selection={resource:'CHEW_U1',sequence:'unicornDropBanim',frame:0};
+ const input=await call('inspect_toy_sprites',{templateId,...selection});
+ assert.equal(input.encoding,2);
+ const pixels=Buffer.from(input.pixels,'base64');
+ assert.deepEqual([...pixels.subarray(0,4)],[168,140,66,255]);
+ pixels.set([12,34,56]);
+ const {x,y,width,height}=input;
+ await call('edit_toy_sprites',{templateId,frames:[{...selection,x,y,width,height,pixels:pixels.toString('base64')}]});
+ const edited=renderAsset(draft,selection);
+ assert.deepEqual([...edited.rgba.slice(0,4)],[12,34,56,255]);
+ assert.deepEqual(renderAsset(draft,{}).rgba,preview.rgba);
+});
+
 test('clothes sprite edits keep the wearable definition and all other module data intact',{
  skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
 },async()=>{

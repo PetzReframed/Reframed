@@ -7,13 +7,13 @@ import {createTrial,trialConfiguration} from '../src/editor-trial.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 
-function fixture(trial={stop(){}}){
+function fixture(trial={stop(){}},templates={}){
  const events=[],layers=new Map();
  const pen={
   clear:id=>id===undefined?layers.clear():layers.delete(id),image:()=>'/w==',
   place:(params,image)=>layers.set(params.assetId,{...params,image})
  };
- const workspace=createWorkspace({templates:{},application:()=>null,pen,trial,change:(event,id)=>events.push([event,id])});
+ const workspace=createWorkspace({templates,application:()=>null,pen,trial,change:(event,id)=>events.push([event,id])});
  const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
  return {workspace,layers,events,call};
 }
@@ -42,6 +42,54 @@ test('the client can test and request installation without writing a file',async
  assert.equal(layers.size,0);
  assert.deepEqual(await call('list_drafts'),[]);
  await assert.rejects(call('request_install',{assetId}),/existing/);
+});
+
+test('a trial can share one palette across garments and choose separate Addballz colors without recoloring the pet',async()=>{
+ let trial;
+ const {workspace,call}=fixture({async run(pet,toy,signal,support,items){
+  trial=(await trialConfiguration(pet,toy,{},support,items)).assetTrial;
+  return {ready:true};
+ }});
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const colors=Array(256).fill('#80abcd');
+ const body=await call('create_palette',{name:'Sea',colors});
+ const details=await call('create_palette',{name:'Sand',colors:Array(256).fill('#ffaa33')});
+ const templateId='Clothes/Antlers.clo';
+ const itemPalettes=[{templateId,paletteId:body.assetId,addballzId:details.assetId},
+  {templateId:'Clothes/Black Sweater.clo',paletteId:body.assetId,addballzId:'original'}];
+ await call('pen_run',{assetId,itemPalettes});
+ assert.equal(trial.petPalette,'');
+ assert.deepEqual(trial.itemPalettes,[{templateId,palette:'Sea',addballz:'Sand'},
+  {templateId:'Clothes/Black Sweater.clo',palette:'Sea',addballz:''}]);
+ assert.deepEqual(trial.files.map(file=>file.name),['Sea.bmp','Sand.bmp']);
+ await call('pen_run',{assetId,itemPalettes,supportIds:[body.assetId]});
+ assert.equal(trial.petPalette,'Sea');
+ assert.equal(trial.files.length,2);
+ const clash=await call('create_palette',{name:'Sea',colors});
+ await assert.rejects(call('pen_run',{assetId,itemPalettes,supportIds:[clash.assetId]}),/distinct filenames/);
+ for(const rows of [[{templateId}],[{templateId,paletteId:assetId}],[null],Array(19).fill(itemPalettes[0])]){
+  await assert.rejects(call('pen_run',{assetId,itemPalettes:rows}),/palette/);
+ }
+ workspace.setTarget('petz4');
+ await assert.rejects(call('pen_run',{assetId,itemPalettes}),/Unexpected/);
+});
+
+test('a stock trial toy takes an optional palette without requiring a dummy appearance edit',async()=>{
+ const toyTemplateId='Toyz/Tug Toy.toy';
+ const {workspace,call}=fixture({async run(pet,toy,signal,support,items){
+  const config=await trialConfiguration(pet,toy,{},support,items);
+  assert.equal(config.assetOverrides.size,0);
+  assert.equal(config.assetTrial.toy,toyTemplateId);
+  assert.equal(config.assetTrial.itemPalettes[0].addballz,'');
+  return {ready:true};
+ }},{templates:()=>[{id:toyTemplateId}]});
+ const bytes=visitor(),{assetId}=workspace.importPet(readLocalSavedPet(bytes).name+'.pet',bytes);
+ const itemPalettes=[{templateId:toyTemplateId,addballzId:'original'}];
+ assert.ok((await call('pen_run',{assetId,toyTemplateId,itemPalettes})).ready);
+ await assert.rejects(call('pen_run',{assetId,toyTemplateId,toyId:assetId}),/either/);
+ await assert.rejects(call('pen_run',{assetId,toyTemplateId:'Toyz/Unknown.toy'}),/liveTrial/);
+ workspace.setTarget('petz4');
+ await assert.rejects(call('pen_run',{assetId,toyTemplateId}),/Unexpected/);
 });
 
 test('the live pen fits the game client only on request and waits for the room to return',async t=>{

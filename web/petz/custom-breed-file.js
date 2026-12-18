@@ -43,8 +43,18 @@ export function customBreedSha256(bytes){
 // The module's sections and resources. A resource is {type, name, language, offset, size}: type and name are the
 // directory's name string or the decimal of its number (as the server's reader names them), offset is in the file.
 export function readBreedModule(bytes){
+ return readModule(bytes,CUSTOM_BREED_LIMITS.fileBytes);
+}
+
+// Enchanted Box is larger than the breed import limit. The desktop editor
+// verifies item edits against an installed module before applying them.
+export function readItemModule(bytes){
+ return readModule(bytes,8*1024*1024);
+}
+
+function readModule(bytes,maxBytes){
  if(!(bytes instanceof Uint8Array))refuse('file');
- const length=bytes.length;if(length<512||length>CUSTOM_BREED_LIMITS.fileBytes)refuse('size',String(length));
+ const length=bytes.length;if(length<512||length>maxBytes)refuse('size',String(length));
  const view=new DataView(bytes.buffer,bytes.byteOffset,length);
  const need=(offset,size)=>{if(!Number.isSafeInteger(offset)||!Number.isSafeInteger(size)||offset<0||size<0||offset>length-size)refuse('module','truncated');return offset;};
  const u16=offset=>view.getUint16(need(offset,2),true),u32=offset=>view.getUint32(need(offset,4),true);

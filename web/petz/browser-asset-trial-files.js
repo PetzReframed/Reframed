@@ -7,9 +7,11 @@ import {caseTextRgb} from './browser-case-text-color.js';
 import {checkLocalFile,loadLocalBreedTools,localFileFolder} from './browser-local-files-types.js';
 import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
 import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
+import {readSavedPetSections} from './browser-export-target.js';
+import {NATIVE_GARMENT_RESOURCE_INVENTORY} from './native-garment-resource-inventory.js';
 
 // Snapshot bytes before a template request waits for the game to become idle.
-function copyTrialFiles(files=[]){
+function copyTrialFiles(files=[],petPalette){
  if(!Array.isArray(files)||files.length>32)throw Error('Invalid Playpen file list.');
  const copies=[],seen=new Set();
  let total=0;
@@ -20,10 +22,48 @@ function copyTrialFiles(files=[]){
   const key=localFileKey(folder,name);
   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
   seen.add(key);
-  if((folder==='palettes'||folder==='sounds')&&copies.some(entry=>entry.folder===folder))throw Error('Choose one palette and one voice per trial.');
+  if(folder==='sounds'&&copies.some(entry=>entry.folder==='sounds'))throw Error('Choose one voice per trial.');
+  if(folder==='palettes'&&petPalette===undefined&&copies.some(entry=>entry.folder==='palettes'))
+   throw Error('Choose one pet palette or an empty petPalette for item palettes only.');
   copies.push({folder,name,bytes:new Uint8Array(bytes),transparentIndex:file.transparentIndex});
  }
  return copies;
+}
+
+// Only the first appearance belongs to the pet in the pen. Unborn pets
+// have their own tables. Slot zero is reserved in the 18-entry Petz 5 table.
+function wornGarments(bytes){
+ const {slots:[start]}=readSavedPetSections(bytes),worn=new Set();
+ const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+ for(let i=1;i<18;i++){
+  const at=start+i*196,path=bytes.subarray(at+4,at+68),end=path.indexOf(0);
+  if(end<=0||!bytes[at+68]||view.getInt32(at,true)!==i)continue;
+  const name=String.fromCharCode(...path.subarray(0,end)).split(/[\\/]/).pop();
+  worn.add('clothes/'+name.toLowerCase());
+ }
+ return worn;
+}
+
+function copyItemPalettes(rows=[],bytes,toy){
+ if(!Array.isArray(rows)||rows.length>18)throw Error('Invalid Test Pen item palettes.');
+ const items=new Map();
+ let worn;
+ for(const row of rows){
+  const {templateId,palette,addballz}=row??{};
+  if(typeof templateId!=='string'||palette===undefined&&addballz===undefined||
+     Object.keys(row).some(field=>!['templateId','palette','addballz'].includes(field)))
+   throw Error('Choose a Test Pen item and at least one palette.');
+  const key=templateId.toLowerCase();
+  if(items.has(key))throw Error('Duplicate Test Pen item palette.');
+  if(templateId.startsWith('Clothes/')){
+   worn??=wornGarments(bytes);
+   if(!worn.has(key)||!NATIVE_GARMENT_RESOURCE_INVENTORY.some(({container})=>container===templateId))
+    throw Error('Choose a garment worn by the staged pet.');
+  }else if(!/^Toyz\/[^\\/\0]+\.toy$/.test(templateId)||templateId!==toy&&templateId.slice(5)!==toy)
+   throw Error('Choose the selected Test Pen toy.');
+  items.set(key,{palette,addballz});
+ }
+ return items;
 }
 
 // Validate the whole request before the Test Pen changes the running game's resources.
@@ -53,7 +93,7 @@ export function prepareDraftBreed(draftFiles){
 
 // The worker holds its save boundary during installation and removal. Only the
 // in-memory loaders run here, without publishing changes to File Manager.
-async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds}){
+async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,bindPalettes},items){
  const undo=[],textures=new Map();
  async function cleanup(){
   let failure;
@@ -62,6 +102,8 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds}
  }
  const conflict=name=>{throw Error('The Test Pen cannot replace an installed file: '+name);};
  try{
+  if((items?.size||files.some(file=>file.folder==='palettes'))&&!world.nativePetPalettes)
+   undo.push(()=>{delete world.nativePetPalettes;});
   if(typeof world?.getNativeTextureCache==='function')undo.push(isolateTrialTextureCache(world));
   for(const {folder,name,bytes} of files)if(folder==='textures'){
    const directory=localFileFolder(folder).path,path=directory+'\\'+name;
@@ -102,6 +144,10 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds}
    undo.push(()=>prepareLocalResource(folder,name,null));
    await prepareLocalResource(folder,name,file);
   }
+  if(items?.size){
+   if(!world.nativePetPalettes)await bindPalettes();
+   undo.push(world.nativePetPalettes.trialItems(items));
+  }
   const palette=files.find(file=>file.folder==='palettes')?.info.palette;
   const transparent=files.some(file=>file.transparent);
   if(palette||transparent){
@@ -139,6 +185,27 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
  const background=caseTextRgb(assetTrial.background);
  if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
- const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files));
- return {pet:{name,bytes},toy:assetTrial.toy,background,assetOverrides,mount:context=>mountFiles(files,bytes,context)};
+ const {toy,petPalette}=assetTrial,items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
+ const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette));
+ const palettes=files.filter(file=>file.folder==='palettes');
+ if(petPalette!==undefined&&petPalette!==''&&!palettes.some(file=>file.info.palette===petPalette))
+  throw Error('Choose a pet palette supplied with the trial.');
+ if(items.size){
+  const {readPalette}=await loadLocalBreedTools();
+  const tables=new Map(palettes.map(file=>[file.info.palette,readPalette(file.bytes)]));
+  function resolve(name){
+   if(name===undefined)return undefined;
+   if(name==='')return null;
+   if(!tables.has(name))throw Error('Choose an item palette supplied with the trial.');
+   return tables.get(name);
+  }
+  for(const row of items.values()){
+   row.palette=resolve(row.palette);
+   row.addballz=resolve(row.addballz);
+  }
+ }
+ // Only the pet palette needs a name in the breed registry. With no
+ // explicit choice a lone palette keeps its original pet-wide meaning.
+ const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
+ return {pet:{name,bytes},toy,background,assetOverrides,mount:context=>mountFiles(mounted,bytes,context,items)};
 }

@@ -360,7 +360,19 @@ async def check(page, origin, bundle, out):
     assert 'Ocean.bmp' in await bundle.inner_text()
     await bundle.get_by_role('button', name='Cancel').click()
     await bundle.wait_for(state='detached')
-    await call('pen_run', assetId=dressed['assetId'])
+    # Combine a flat layer, a worn Addballz garment and a stock toy. Neither
+    # of the trial-only palette assignments belongs to the saved pet.
+    hat = next(row['id'] for row in wardrobe if row['name'] == 'Mohawk.clo')
+    accessory = await call('edit_asset', kind='clothes', templateId=hat, colors=[{'from': 115, 'to': 145}])
+    outfit = await call('pet_dress', assetId=dressed['assetId'], slot='Hat', clothesId=accessory['assetId'])
+    coral = await call('create_palette', name='Coral', ramps=[
+        {'start': 140, 'end': 149, 'from': '#ffe1a8', 'to': '#b71f56'}])
+    toys = (await call('list_asset_templates', kind='toy'))['templates']
+    tug = next(t['id'] for t in toys if t['name'] == 'Tug Toy.toy' and t['liveTrial'])
+    await call('pen_run', assetId=outfit['assetId'], toyTemplateId=tug, itemPalettes=[
+        {'templateId': sweater['id'], 'paletteId': palette['assetId']},
+        {'templateId': hat, 'paletteId': 'original', 'addballzId': coral['assetId']},
+        {'templateId': tug, 'paletteId': palette['assetId'], 'addballzId': 'original'}])
     await call('pen_watch', picture=(640, 400), label='outfit')
     if out:
         await page.screenshot(path=out / 'outfit-live.png')
@@ -387,7 +399,6 @@ async def check(page, origin, bundle, out):
     assert await primary.evaluate(ROOM) == empty
     assert await page.evaluate(SAVED) == 0
 
-    toys = (await call('list_asset_templates', kind='toy'))['templates']
     template = next(t['id'] for t in toys if t['name'] == 'Tennis Ball.toy' and t['liveTrial'])
     original = await call('inspect_asset', kind='toy', templateId=template)
     color = original['sprites'][0]['colors'][0]
@@ -454,6 +465,23 @@ async def check(page, origin, bundle, out):
     await frame.wait_for(state='detached')
     assert await pen.is_visible() and await dialog.evaluate("dialog => !dialog.matches(':modal')")
     assert await primary.evaluate(ROOM) == empty
+    # Older seed packs ship as FLH/FLM strips. Edit one visible index,
+    # preview the edited frame and load the converted appearance in play.
+    seed = next(t['id'] for t in toys if t['name'] == 'Sunflower Seeds.toy' and t['liveTrial'])
+    strips = (await call('inspect_filmstrip', templateId=seed))['resources']
+    resource = strips[0]['resource']
+    poses = (await call('inspect_filmstrip', templateId=seed, resource=resource))['frames']
+    index = next(row['frame'] for row in poses if row['width'] and row['height'])
+    art = await call('inspect_filmstrip', templateId=seed, resource=resource, frame=index)
+    color = next(c for c in base64.b64decode(art['pixels']) if c != 253)
+    edited = await call('edit_filmstrip', templateId=seed, resource=resource, frame=index,
+                        colors=[{'from': color, 'to': 85 if color != 85 else 15}])
+    await call('pen_place', assetId=edited['assetId'], resource=resource, frame=index, picture=(640, 400))
+    await call('pen_run', assetId=draft, toyId=edited['assetId'])
+    await call('pen_watch', picture=(640, 400), label='filmstrip-live')
+    await call('pen_end')
+    assert await primary.evaluate(ROOM) == empty
+    await call('discard_draft', assetId=edited['assetId'])
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, draft, packet, out)
     assert await primary.evaluate(ROOM) == empty
@@ -481,7 +509,7 @@ async def check(page, origin, bundle, out):
         await stop.wait_for()
         assert (await call('editor_target'))['target'] == game
         assert ('create_skin' in tools) == (game == 'petz5')
-        assert ('inspect_filmstrip' in tools) == (game == 'petz4')
+        assert 'inspect_filmstrip' in tools and 'edit_filmstrip' in tools
         if game == 'petz4':
             assert len((await call('list_asset_templates', kind='clothes'))['templates']) == 168
         assert (await call('export_asset', assetId=pet['assetId']))['target'] == game

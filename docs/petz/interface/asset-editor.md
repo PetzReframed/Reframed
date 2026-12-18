@@ -41,7 +41,7 @@ Select a pet to play with it. Choose **Rotate View** for a still preview. Drag t
 
 Choose **Open File** and select a pet or pick a pet in **Drafts** to play with a temporary copy in the Test Pen. From a still preview, choose **Run in Game**. Resize the window to change the size of the pen. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
-The client can include one edited toy marked `liveTrial` by `list_asset_templates`. Supply its draft as `toyId` to `pen_run`. Drag a seed out of its packet and drop it anywhere in the Test Pen. The planting area resizes with the window. Seeds grow at the usual rate and plants disappear when the trial ends. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. Linked breeds, clothing, textures, palettes and voices follow the draft into the trial. Include a palette or voice in the trial to try it without changing the player’s settings. The client cannot browse a player's custom library.
+The client can include one toy marked `liveTrial` by `list_asset_templates`. Pass its `toyTemplateId` for a stock toy or its draft `toyId` for an edited toy to `pen_run`. Drag a seed out of its packet and drop it anywhere in the Test Pen. The planting area resizes with the window. Seeds grow at the usual rate and plants disappear when the trial ends. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. Linked breeds, clothing, textures, palettes and voices follow the draft into the trial. Include a palette or voice in the trial to try it without changing the player’s settings. The client cannot browse a player's custom library.
 
 Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Export or install drafts you want to keep first.
 
@@ -69,7 +69,7 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | --- | --- |
 | Check the target and transfer drafts | `editor_target`, `upload_chunk`, `import_asset`, `import_appearance`, `discard_upload`, `export_asset`, `export_bundle` |
 | Choose a Petz 4 original template | `import_breed_template`, `import_item_template` |
-| Edit Petz 4 animation frames or make wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
+| Edit a filmstrip or make Petz 4 Playpen wallpaper | `inspect_filmstrip`, `edit_filmstrip`, `create_wallpaper` |
 | Set proportions, personality, voice and palette | `pet_traits`, `pet_set_traits` |
 | Inspect poses, compare angles and update the saved picture | `pet_poses`, `pet_views`, `pet_portrait` |
 | Check clothing slots, dress and undress a draft | `pet_outfit`, `pet_dress` |
@@ -110,20 +110,35 @@ Use `inspect_voice_template` with a breed template or draft to see how that bree
 
 Give `create_sound_pack` the returned `actionCount` and use the first clip as the default sound. Give each later clip a `rows` array containing the actions that should play it. For a silent default, make a short rest with `create_music` using pitch −1. To supply a complete list in order, omit `actionCount` and `rows`. Use `inspect_sound_pack` to check the finished list.
 
+### Trying item palettes
+
+For Reframed and Petz 5 drafts, `pen_run` accepts `itemPalettes`. Each entry names one worn garment or the selected toy by its exact `templateId`. Supply a palette draft ID or `"original"` for `paletteId` and optionally `addballzId`. Omitting `addballzId` makes the extra balls follow the rest of the item. A palette supplied only here leaves the pet’s colors alone. Trial choices disappear on exit.
+
+For example, to try a different color on the extra balls of a hat, substitute the pet and palette IDs returned by the editor and use a pet already wearing the hat.
+
+```json
+{
+  "assetId": "draft-3",
+  "itemPalettes": [
+    {"templateId": "Clothes/Mohawk.clo", "paletteId": "original", "addballzId": "draft-2"}
+  ]
+}
+```
+
 ### Drawing a toy or clothing frame
 
-For Petz 4, use `inspect_filmstrip` on a verified toy or garment. Pass a resource and frame number to get its dimensions and palette indices. Use `edit_filmstrip` to remap colors or replace a frame with the same number of pixels. Frames that share storage change together. Preview with `pen_place` using the resource and frame.
+Check `inspect_asset` first. For Petz 4, start with a verified toy or garment. Some clothing for room hosts has a clothing definition alone. When `filmstrips` is present, use `inspect_filmstrip` with the draft ID or an installed Reframed or Petz 5 template ID. Several seasonal items use this older animation format. Pass a resource and frame number to get its dimensions and palette indices. Use `edit_filmstrip` to remap colors or replace a frame with the same number of pixels. Frames that share storage change together. Preview with `pen_place` using the resource and frame.
 
-For Petz 5 and Reframed, use the named animation sequences below. Set `kind` to `clothes` for a garment. The default is `toy`. A sprite with an `_AWAY` name shows the item in storage. To change its appearance on a pet, edit its clothing definition with `edit_asset`.
+For `sprites`, use the named animation sequences below. Set `kind` to `clothes` for a garment. The default is `toy`. A sprite with an `_AWAY` name shows the item in storage. To change its appearance on a pet, edit its clothing definition with `edit_asset`. Use `pet_outfit` to identify the active resource and slot. Flat clothing can include Paint Ballz and Linez, while accessories such as antlers use Add Clothing and Linez. Check each section’s row numbers before changing individual colors.
 
 Start with `inspect_toy_sprites` and a `templateId` or draft `assetId`. Pass a returned `resource` to list its animation sequences, then add `sequence` and a zero-based `frame` to read one picture. For a seed packet, look for separate resources for the box, the plant and their Case pictures. Growth runs from `PlantedAF` to `PlantedAA` for the carrot template. Check the corresponding `Used` frames for watering.
 
 Send `edit_toy_sprites` the same template or draft ID and a `frames` array. Each entry supplies `resource`, `sequence`, `frame`, the top left corner `x` and `y`, `width`, `height` and `pixels`. Encode pixels in base64 from left to right and top to bottom.
 
 - For `indexAlpha`, pair each game palette index with 0 for transparent or 255 for opaque. The returned `paletteBGRA` contains 256 four-byte entries in base64. Ignore the fourth byte of each color.
-- For `rgba`, supply red, green, blue and alpha bytes. Alpha can be 0, 85, 170 or 255.
+- For `rgba`, supply red, green, blue and alpha bytes. Check the `encoding` of each frame. Encoding 2 accepts alpha 0 or 255. Encoding 3 also accepts 85 and 170. A toy can use both encodings.
 
-The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences of indexed or four-level opacity frames up to 256 × 256. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts, toy name and behavior stay with the template.
+The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences up to 512 × 512 per frame and 8,388,608 pixels per resource. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts, toy name and behavior stay with the template.
 
 Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` to check a picture. A frame number alone selects from the original flat list of indexed frames. Use `request_install` to send the finished draft for review.
 

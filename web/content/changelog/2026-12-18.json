@@ -15,6 +15,10 @@
     {
       "type": "add",
       "message": "The desktop AI Asset Editor can now change the shape and artwork of toy animation frames, including seed packets and growing plants. Preview each frame in the Test Pen before you install the appearance."
+    },
+    {
+      "type": "add",
+      "message": "Try separate palettes for toys, clothes and their extra balls in the desktop Test Pen. The AI Asset Editor can now edit more clothing details, seasonal animations and full-color toys such as the Unicorn."
     }
   ]
 }

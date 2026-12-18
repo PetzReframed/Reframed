@@ -48,10 +48,18 @@ export function forTarget(tools,target){
  const {game,files}=profile(target);
  const result=tools.filter(tool=>target==='petz4'
   ?!['import_appearance','pet_dress','pet_outfit','inspect_toy_sprites','edit_toy_sprites','inspect_skin','create_skin','create_playscene','inspect_playscene'].includes(tool.name)
-  :!['import_breed_template','import_item_template','inspect_filmstrip','edit_filmstrip','create_wallpaper'].includes(tool.name));
+  :!['import_breed_template','import_item_template','create_wallpaper'].includes(tool.name));
  return result.map(tool=>{
   if(tool.name==='editor_target')return {...tool,description:'Selected game is '+game+'. Call first for formats, limits and compatibility. The player selects the target before starting MCP.'};
   if(target==='petz4'&&tool.name==='list_asset_templates')return {...tool,description:'List supported original Petz 4 file names. Supply a matching file through upload_chunk and the listed import tool.'};
+  if(target==='petz4'&&['inspect_filmstrip','edit_filmstrip'].includes(tool.name)){
+   const copy=structuredClone(tool);
+   delete copy.inputSchema.properties.templateId;
+   delete copy.inputSchema.properties.kind;
+   copy.inputSchema.required.unshift('assetId');
+   copy.description=copy.description.replace(/^[^.]+\./,(tool.name==='inspect_filmstrip'?'Inspect':'Edit')+' a verified Petz 4 item by assetId.');
+   return copy;
+  }
   if(target==='petz4'&&tool.name==='pet_create'){
    const copy=structuredClone(tool);
    delete copy.inputSchema.properties.breedAssetId;
@@ -62,6 +70,8 @@ export function forTarget(tools,target){
   if(target==='petz4'&&tool.name==='pen_run'){
    const copy=structuredClone(tool);
    delete copy.inputSchema.properties.toyId;
+   delete copy.inputSchema.properties.toyTemplateId;
+   delete copy.inputSchema.properties.itemPalettes;
    copy.description='Try a compatible pet in the Reframed Test Pen. Linked palettes, voices and textures follow it. Original Petz 4 breed and item programs cannot run here.';
    return copy;
   }

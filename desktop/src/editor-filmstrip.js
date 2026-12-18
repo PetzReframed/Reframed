@@ -1,18 +1,19 @@
-import {readBreedModule} from '../../web/petz/custom-breed-file.js';
+import {readItemModule} from '../../web/petz/custom-breed-file.js';
 
 const maxFrames=4096,maxPixels=64*1024*1024,maxBase64=900000,transparentIndex=253;
 const frame={type:'integer',minimum:0,maximum:maxFrames-1},index={type:'integer',minimum:0,maximum:255};
-const selector={assetId:{type:'string',pattern:'^draft-[0-9]+$'},resource:{type:'string',minLength:1,maxLength:255},frame};
+const selector={kind:{type:'string',enum:['toy','clothes'],default:'toy'},templateId:{type:'string'},
+ assetId:{type:'string',pattern:'^draft-[0-9]+$'},resource:{type:'string',minLength:1,maxLength:255},frame};
 const schema=(properties,required)=>({type:'object',properties,required,additionalProperties:false});
 export const filmstripTools=[
- {name:'inspect_filmstrip',description:'Inspect a Petz 4 toy or clothes draft. List filmstrips, select a resource to page through 64 frame records with start, or also select an absolute zero-based frame to read its top-down base64 palette indices and paletteBGRA. Index 253 is transparent. Frames sharing pixels change together.',
-  inputSchema:schema({...selector,start:frame},['assetId'])},
- {name:'edit_filmstrip',description:'Stage a Petz 4 toy or clothes revision. Supply colors to remap indices across one resource or one frame, or pixels to replace one frame with top-down base64 indices of the same dimensions. Index 253 is transparent. Any sharedFrames use the same pixels.',
+ {name:'inspect_filmstrip',description:'Inspect a toy or clothes filmstrip by assetId or by installed templateId with kind. List filmstrips, select a resource to page through 64 frame records with start, or also select an absolute zero-based frame to read its top-down base64 palette indices and paletteBGRA. Index 253 is transparent. Frames sharing pixels change together.',
+  inputSchema:schema({...selector,start:frame},[])},
+ {name:'edit_filmstrip',description:'Stage a toy or clothes filmstrip revision by assetId or installed templateId with kind. Supply colors to remap indices across one resource or one frame, or pixels to replace one frame with top-down base64 indices of the same dimensions. Index 253 is transparent. Any sharedFrames use the same pixels. For installed templates preserve the compressed sprite size by keeping transparent pixels in place.',
   inputSchema:schema({...selector,colors:{type:'array',minItems:1,maxItems:256,items:schema({from:index,to:index},['from','to'])},
-   pixels:{type:'string',minLength:4,maxLength:maxBase64}},['assetId','resource'])}
+   pixels:{type:'string',minLength:4,maxLength:maxBase64}},['resource'])}
 ];
 
-function check(value,message='Invalid Petz 4 filmstrip.'){if(!value)throw Error(message);}
+function check(value,message='Invalid filmstrip.'){if(!value)throw Error(message);}
 const bounded=(n,last)=>Number.isInteger(n)&&n>=0&&n<=last;
 const overlaps=(a,b)=>a.size&&b.size&&a.offset<b.offset+b.size&&b.offset<a.offset+a.size;
 function base64(bytes){
@@ -26,7 +27,7 @@ function base64(bytes){
 function readStrip(bytes,header,data,budget){
  const view=new DataView(bytes.buffer,bytes.byteOffset+header.offset,header.size);
  const u=i=>view.getUint32(i,true),w=i=>view.getUint16(i,true),s=i=>view.getInt16(i,true);
- check(header.size>=12&&u(0)===101&&w(10)===0,'Expected a Petz 4 FLH 101 header.');
+ check(header.size>=12&&u(0)===101&&w(10)===0,'Expected an FLH 101 header.');
  const count=w(4),maxWidth=w(6),maxHeight=w(8);
  budget.frames+=count;
  check(count&&budget.frames<=maxFrames&&header.size===12+count*40&&maxWidth&&maxHeight);
@@ -62,12 +63,12 @@ function readStrip(bytes,header,data,budget){
   cursor+=block.stride*block.height;
  }
  check(cursor===data.offset+data.size,'Unclaimed filmstrip pixels.');
- return {resource:header.name,maxWidth,maxHeight,frames,blocks:ordered};
+ return {resource:header.name,header,data,maxWidth,maxHeight,frames,blocks:ordered};
 }
 
-function strips(asset){
- check(asset?.petz4===true&&(asset.kind==='toy'||asset.kind==='clothes'),'Choose a Petz 4 toy or clothes draft.');
- const {bytes}=asset,{sections,resources}=readBreedModule(bytes);
+function strips(asset,optional=false){
+ check(asset?.kind==='toy'||asset?.kind==='clothes','Choose a toy or clothes template.');
+ const {bytes}=asset,{sections,resources}=readItemModule(bytes);
  const pairs=new Map(),budget={frames:0,pixels:0};
  for(const row of resources){
   const {type,name,offset,size}=row;
@@ -80,7 +81,8 @@ function strips(asset){
   check(!pair[type],'Duplicate filmstrip resource.');
   pair[type]=row;
  }
- check(pairs.size,'No Petz 4 filmstrips found.');
+ check(optional||pairs.size,asset.petz4?'No filmstrips found. Use inspect_asset for clothing definitions.':
+  'No filmstrips found. Use inspect_toy_sprites for SPR pictures.');
  return [...pairs.values()].map(({FLH,FLM})=>{
   check(FLH&&FLM&&FLH.language===FLM.language,'Missing matching FLH and FLM resources.');
   return readStrip(bytes,FLH,FLM,budget);
@@ -163,25 +165,139 @@ export function editFilmstrip(asset,{resource,frame,colors,pixels}){
    check(bounded(from,255)&&bounded(to,255)&&!map.has(from),'Use distinct palette indices from 0 to 255.');
    map.set(from,to);
   }
-  for(const {width,height,stride,at} of blocks)for(let y=0;y<height;y++){
-   const row=at+y*stride;
-   for(let i=row;i<row+width;i++)bytes[i]=map.get(bytes[i])??bytes[i];
-  }
+  remapBlocks(bytes,blocks,map,false);
  }
  return bytes;
+}
+
+function remapBlocks(bytes,blocks,map,keepMask){
+ for(const {width,height,stride,at} of blocks)for(let y=0;y<height;y++){
+  const row=at+y*stride;
+  for(let i=row;i<row+width;i++){
+   const from=bytes[i];
+   if(keepMask&&from===transparentIndex)continue;
+   const to=map.get(from);
+   if(to===undefined)continue;
+   check(bounded(to,255)&&(!keepMask||to!==transparentIndex),'Choose a visible filmstrip color other than 253.');
+   bytes[i]=to;
+  }
+ }
+}
+
+// Generic palette swaps only touch visible colors, as with SPR literal runs.
+// edit_filmstrip can also change the mask of an individual resource.
+export function remapFilmstrips(asset,map){
+ for(const {blocks} of strips(asset,true))remapBlocks(asset.bytes,blocks,map,true);
 }
 
 // Replay only rows permitted by the verified source. This includes neither
 // FLH metadata nor FLM padding, even if the candidate has different records.
 export function validateFilmstripEdit(source,edited){
  const bytes=edited?.bytes;
- check(bytes instanceof Uint8Array&&bytes.length===source.bytes.length&&edited.kind===source.kind&&
+ check(source.petz4===true&&bytes instanceof Uint8Array&&bytes.length===source.bytes.length&&edited.kind===source.kind&&
   edited.name===source.name&&edited.petz4===true,'Keep the original Petz 4 module.');
  const replay=new Uint8Array(source.bytes);
- for(const {blocks} of strips(source))for(const {width,height,stride,at} of blocks)for(let y=0;y<height;y++){
+ for(const {blocks} of strips(source))copyPixels(blocks,bytes,replay);
+ check(replay.every((v,i)=>v===bytes[i]),'Only active filmstrip pixels may change.');
+ check(replay.some((v,i)=>v!==source.bytes[i]),'No filmstrip pixels changed.');
+}
+
+function copyPixels(blocks,bytes,replay){
+ for(const {width,height,stride,at} of blocks)for(let y=0;y<height;y++){
   const row=at+y*stride;
   replay.set(bytes.subarray(row,row+width),row);
  }
- check(replay.every((v,i)=>v===bytes[i]),'Only active filmstrip pixels may change.');
- check(replay.some((v,i)=>v!==source.bytes[i]),'No filmstrip pixels changed.');
+}
+
+// The game reads the SPR derived by server/petz/legacy_filmstrip.py. Keep
+// terminal and blank frames so the animation still uses its original timing.
+function spriteGroups(frames){
+ const groups=[],names=new Set();
+ let group;
+ for(const frame of frames){
+  const {name,width,height,flags}=frame;
+  check(!(flags&~7)&&(width===0)===(height===0),'Invalid filmstrip playback flags or bounds.');
+  if(!group){
+   check(name&&!names.has(name.toLowerCase()),'Expected a distinct filmstrip group name.');
+   names.add(name.toLowerCase());
+   group={name,frames:[]};
+   groups.push(group);
+  }else check(!name,'Overlapping filmstrip groups.');
+  group.frames.push(frame);
+  if(flags&4)group=null;
+ }
+ check(!group,'Unterminated filmstrip group.');
+ return groups;
+}
+
+// The sizing pass only counts runs. Each literal run uses one palette
+// byte per visible pixel. Transparent runs have just the high-bit marker.
+function encodeSprite(bytes,groups,output){
+ const view=output&&new DataView(output.buffer);
+ const u=(i,n)=>view?.setUint32(i,n,true),w=(i,n)=>view?.setUint16(i,n,true);
+ const base=4+groups.length*4;
+ let pos=base;
+ u(0,groups.length);
+ for(const [i,{name,frames}] of groups.entries()){
+  u(4+4*i,pos-base);
+  if(output){
+   output[pos]=name.length;
+   for(let j=0;j<name.length;j++)output[pos+1+j]=name.charCodeAt(j);
+  }
+  pos+=name.length+2;
+  u(pos,8);u(pos+4,frames.length);
+  const records=pos+8,payload=records+24*frames.length+4;
+  pos=payload;
+  let raw=0;
+  for(const [j,{x,y,width,height,block}] of frames.entries()){
+   const record=records+24*j;
+   w(record,x);w(record+2,y);w(record+8,height);w(record+10,width);
+   u(record+12,pos-payload);u(record+16,raw);u(record+20,block?1:5);
+   if(!block)continue;
+   raw+=width*height;
+   const start=pos;
+   pos+=4;
+   for(let row=height-1;row>=0;row--){
+    const at=block.at+row*block.stride,end=at+width;
+    for(let a=at;a<end;){
+     const clear=bytes[a]===transparentIndex,limit=Math.min(a+128,end);
+     let b=a+1;
+     while(b<limit&&(bytes[b]===transparentIndex)===clear)b++;
+     if(output)output[pos]=((b-a)&127)|(clear?128:0);
+     pos++;
+     if(!clear){
+      if(output)output.set(bytes.subarray(a,b),pos);
+      pos+=b-a;
+     }
+     a=b;
+    }
+   }
+   u(start,pos-start);
+  }
+  u(payload-4,pos-payload);
+ }
+ return pos;
+}
+
+// clean starts as a copy of the verified installed module. The caller
+// checks the final full-file replay after processing other resource types.
+export function replayFilmstrips({kind,bytes},clean){
+ check(bytes instanceof Uint8Array&&bytes.length===clean.length,'Keep the original module size.');
+ const result=[];
+ let total=0;
+ for(const {header,data,frames,blocks} of strips({kind,bytes:clean},true)){
+  const unchanged=({offset,size})=>clean.subarray(offset,offset+size).every((v,i)=>v===bytes[offset+i]);
+  check(unchanged(header),'Keep the original filmstrip header.');
+  if(unchanged(data))continue;
+  const groups=spriteGroups(frames),size=encodeSprite(clean,groups);
+  total+=size;
+  check(total<=64*1024*1024,'Converted sprites exceed the byte limit.');
+  copyPixels(blocks,bytes,clean);
+  check(unchanged(data),'Keep the original filmstrip padding.');
+  check(encodeSprite(clean,groups)===size,'Keep the original compressed sprite size. Preserve the transparent pixels.');
+  const sprite=new Uint8Array(size);
+  encodeSprite(clean,groups,sprite);
+  result.push({type:'SPR',name:header.name,language:header.language,bytes:sprite});
+ }
+ return result;
 }

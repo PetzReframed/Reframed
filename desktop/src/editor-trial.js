@@ -1,11 +1,12 @@
 import {folders,overrideKind} from './editor-install.js';
+import {paletteFileName} from '../../web/shared/browser-palette-file.js';
 import {changedResources} from './editor-assets.js';
 
 export const PEN_SIZE=Object.freeze({width:640,height:400});
 
-export async function trialConfiguration(pet,toy,templates,support=[]){
+export async function trialConfiguration(pet,toy,templates,support=[],items=[]){
  const files=[],names=new Set(),assetOverrides=new Map();
- for(const asset of toy?[toy,...support]:support){
+ for(const asset of toy&&!toy.stock?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
   if(overrideKind(kind)){
@@ -20,10 +21,28 @@ export async function trialConfiguration(pet,toy,templates,support=[]){
    files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});
   }
  }
- return {
-  desktopBuild:true,desktopAssetEditor:true,assetOverrides,
-  assetTrial:{files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId}
- };
+ const assetTrial={files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId};
+ if(items.length){
+  const petColors=support.find(file=>file.kind==='palette');
+  assetTrial.petPalette=petColors?paletteFileName(petColors.name):'';
+  const included=new Set(support);
+  function addPalette(draft){
+   if(!draft)return draft;
+   const {name,bytes}=draft;
+   if(!included.has(draft)){
+    const key='palettes/'+name.toLowerCase();
+    if(names.has(key))throw Error('Choose distinct filenames for different palette drafts.');
+    names.add(key);
+    included.add(draft);
+    files.push({folder:'palettes',name,bytes:bytes.slice()});
+   }
+   return paletteFileName(name);
+  }
+  assetTrial.itemPalettes=items.map(({templateId,palette,addballz})=>({
+   templateId,palette:addPalette(palette),addballz:addPalette(addballz)
+  }));
+ }
+ return {desktopBuild:true,desktopAssetEditor:true,assetOverrides,assetTrial};
 }
 
 // Live play uses the main game window. Only pen_watch needs a fixed-size
@@ -56,7 +75,7 @@ export function createTrial({container:canvas,application,templates,report,activ
   if(!source?.width||!source.height)throw Error('The Playpen frame is not ready.');
   return source;
  }
- async function run(pet,toy,signal,support){
+ async function run(pet,toy,signal,support,items){
   if(current)await stop();
   signal.throwIfAborted();
   if(current)throw Error('Another trial is already starting.');
@@ -80,7 +99,7 @@ export function createTrial({container:canvas,application,templates,report,activ
    active(true);
    report('Opening the Test Pen…');
    trial.timeout=setTimeout(()=>ended('Trial startup timed out.'),60000);
-   const configuration=await trialConfiguration(pet,toy,templates,support);
+   const configuration=await trialConfiguration(pet,toy,templates,support,items);
    trial.background=configuration.assetTrial.background=getBackground();
    session.throwIfAborted();
    trial.started=true;
@@ -92,7 +111,7 @@ export function createTrial({container:canvas,application,templates,report,activ
    clearTimeout(trial.timeout);
    trial.timeout=setTimeout(()=>ended('Five-minute trial finished.'),300000);
    report('Watching '+pet.name+' in the Test Pen. Changes here are discarded.');
-   return {ready:true,pet:pet.assetId,toy:toy?.assetId};
+   return {ready:true,pet:pet.assetId,toy:toy?.assetId??toy?.templateId};
   }catch(error){
    if(current===trial)await stop();
    throw error;

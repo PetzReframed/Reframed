@@ -195,6 +195,35 @@ test('LNZ slots can be assigned to base, added and paint balls with one remap mo
  for(const {section,field,value} of changes)assert.equal((await call('inspect_asset',{kind,assetId:id,resource,section})).rows[0][field],value);
 });
 
+test('flat clothing exposes paint and line colors while retaining local texture indices and ball references',async()=>{
+ const text='[Flat Clothing]\r\nShirt\r\n\\art\\textures\\fabric.bmp 1\r\nend\r\n18 35 -1 1 -1 1 0 0\r\n42 35 -1 1 -1 1 0 0\r\nend\r\n'+
+  '18 13 0, .3,-.7 165 44 0 1 1 -1 0\r\nend\r\n18 42 2 -1 44 35 100 90 1 0\r\nend\r\n';
+ const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const {call,staged}=session({kind,name:'Shirt.clo',bytes});
+ const paint={kind,resource,section:'paint ballz'},line={kind,resource,section:'linez'};
+ assert.deepEqual((await call('inspect_asset',{...paint,templateId})).rows,[{row:0,color:165,outline:44,texture:-1}]);
+ const change={resource,section:paint.section,row:0,field:'texture',value:0};
+ await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...change,value:1}]}));
+ const {id}=await call('edit_asset',{kind,templateId,colors:[{from:44,to:56},{from:165,to:145}],changes:[change]});
+ assert.deepEqual((await call('inspect_asset',{...line,assetId:id})).rows,[{row:0,color:-1,leftColor:56,rightColor:35}]);
+ const [entry]=changedResources(staged.get(id),bytes);
+ assert.equal(new TextDecoder().decode(entry.bytes),text.replace('165 44 0 1 1 -1','145 56 0 1 1  0').replace('44 35','56 35'));
+});
+
+test('added clothing keeps its dimensions and attachment remaps separate from lines',async()=>{
+ const text='[Add Clothing]\r\nHat\r\nend\r\n90 103 68 5 2\r\n-52 0 -15 0 115 35 1 0 -1 0 -1\r\n'+
+  '0 0 -35 -23 75 244 -1 1 -1 35 -1\r\nend\r\n0 1 1 75 35 35 100 100\r\nend\r\n1 35\r\nend\r\n';
+ const kind='clothes',resource='1',templateId='base',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const {call,staged}=session({kind,name:'Hat.clo',bytes});
+ const change={resource,section:'linez',row:0,field:'rightColor',value:56};
+ const {id}=await call('edit_asset',{kind,templateId,colors:[{from:75,to:85}],changes:[change]});
+ const [entry]=changedResources(staged.get(id),bytes);
+ assert.equal(new TextDecoder().decode(entry.bytes),text.replace('75 244','85 244').replace('75 35 35','85 35 56'));
+ const bad=staged.get(id).bytes.slice();
+ bad[640+text.lastIndexOf('35')]=54;
+ assert.throws(()=>changedResources({kind,bytes:bad},bytes));
+});
+
 function clothingFixture(){
  const text='[Flat Clothing]\r\nShirt\r\nend\r\n#2.A\r\n18 35 -1 1 -1 1 0 0\r\n#1\r\n38 35 -1 1 -1 1 0 0\r\n##\r\nend\r\n';
  const source=moduleFixture('CLZ',new TextEncoder().encode(text)),kind='clothes';
@@ -392,6 +421,9 @@ test('a named Case frame keeps blue and red channels and all four opacity steps'
  const {id}=await call('edit_toy_sprites',{templateId,frames:[edit]});
  const asset=staged.get(id);
  assert.deepEqual([...renderAsset(asset,{resource,sequence,frame}).rgba],rgba);
+ assert.deepEqual([...renderAsset(asset).rgba],rgba);
+ const summary=await call('inspect_asset',{kind,assetId:id});
+ assert.equal(summary.sprites[0].frames,1);
  assert.deepEqual([...changedResources(asset,bytes)[0].bytes.slice(51,56)],[1,65,3,2,1]);
  assert.equal((await call('inspect_toy_sprites',{assetId:id,resource,sequence,frame})).pixels,pixels);
  await assert.rejects(call('edit_toy_sprites',{templateId,frames:[{...edit,pixels:btoa('A'.repeat(16))}]}));

@@ -19,6 +19,10 @@ import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-s
 import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
 import {visitor} from './rehoming-install-fixture.mjs';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
+import {prepareDesktopAssetTrial} from '../../web/petz/browser-asset-trial-files.js';
+import {readSavedPetSections} from '../../web/petz/browser-export-target.js';
+import {sealPetCopy} from '../../web/petz/pet-save.js';
+import {createNativePetPalettes} from '../../web/petz/native-pet-palettes.js';
 
 function fixture(){
  const bytes=visitor(),name=readLocalSavedPet(bytes).name+'.pet';
@@ -58,6 +62,88 @@ function fixture(){
   openPet:async()=>{throw Error('Draft load failed');}};
  return {configuration,context,shell,events,area};
 }
+
+function swatch(name,blue){
+ return {folder:'palettes',name:name+'.bmp',bytes:paletteBitmap(Array(256).fill([0,0,blue]))};
+}
+
+test('item-only palettes work on an original worn garment and a toy without installing any palette',async()=>{
+ const {configuration,context:{world,heap}}=fixture();
+ const {assetTrial}=configuration,{bytes}=assetTrial.pet;
+ const {slots:[start],end}=readSavedPetSections(bytes),hat=start+8*196;
+ bytes[hat]=8;
+ bytes.set(new TextEncoder().encode('\\Resource\\Clothes\\Antlers.clo'),hat+4);
+ bytes.set(new TextEncoder().encode('\\Art\\Sprites\\Toyz\\Antlers\\Antlers.clz'),hat+68);
+ sealPetCopy(bytes,end);
+ assetTrial.toy='Tug Toy.toy';
+ assetTrial.petPalette='';
+ assetTrial.files=[swatch('Toy',3),swatch('Hat',4)];
+ assetTrial.itemPalettes=[{templateId:'Toyz/Tug Toy.toy',palette:'Toy'},{templateId:'Clothes/Antlers.clo',palette:'Hat'}];
+ const prepared=prepareDesktopAssetTrial(configuration);
+ assetTrial.files[0].bytes.fill(0);
+ assetTrial.itemPalettes[0].palette='Hat';
+ const trial=await prepared;
+ const game=world.global662cd8=new Uint8Array(1024).fill(1);
+ const normal=world.nativeHexForPet=()=>({petPalette:'Hat'});
+ world.nativeHexOptions={enablePaletteSwaps:false};
+ const cleanup=await trial.mount({world,prepareLocalResource:assert.fail,bindPalettes(){
+  world.nativePetPalettes=createNativePetPalettes({world,heap});
+ }});
+ const tables=world.nativePetPalettes;
+ const color=path=>tables.aroundFile(path,()=>world.global662cd8[0]);
+ assert.equal(color('Toyz/Tug Toy.toy'),3);
+ assert.equal(color('Clothes/Antlers.clo'),4);
+ assert.equal(color('Clothes/Gray Sweater.clo'),1);
+ assert.equal(world.nativeHexForPet,normal);
+ await cleanup();
+ assert.equal(color('Toyz/Tug Toy.toy'),1);
+ assert.equal(world.nativePetPalettes,undefined);
+ assert.equal(world.global662cd8,game);
+});
+
+test('the trial rolls back the pet palette and item colors on a failed pet load',async()=>{
+ const {configuration,context,events}=fixture(),{world,heap}=context;
+ const {assetTrial}=configuration;
+ assetTrial.toy='Toyz/Tug Toy.toy';
+ assetTrial.petPalette='Coat';
+ assetTrial.files=[swatch('Coat',3),swatch('Toy',4)];
+ assetTrial.itemPalettes=[{templateId:assetTrial.toy,palette:'Toy'}];
+ const installed=new Map([['toyz/tug toy.toy','Toy']]);
+ world.global662cd8=new Uint8Array(1024).fill(1);
+ const tables=world.nativePetPalettes=createNativePetPalettes({world,heap,items:()=>installed,palette:()=>new Uint8Array(1024).fill(9)});
+ const color=()=>tables.aroundFile(assetTrial.toy,()=>world.global662cd8[0]);
+ context.mount=trial=>trial.mount({world,prepareLocalResource(folder,name,file){events.push([folder,name,!!file]);}});
+ context.openPet=async()=>{
+  assert.equal(world.nativeHexForPet({}).petPalette,'Coat');
+  assert.equal(color(),4);
+  throw Error('Draft load failed');
+ };
+ const trial=createBrowserAssetTrial(context);
+ await trial.open('#314B63');
+ await assert.rejects(trial.run(configuration),/Draft load failed/);
+ assert.equal(world.nativePetPalettes,tables);
+ assert.equal(world.nativeHexForPet,undefined);
+ assert.equal(color(),9);
+ assert.deepEqual(events,['resize',['palettes','Coat.bmp',true],['palettes','Coat.bmp',false]]);
+ await trial.close();
+});
+
+test('trial palettes require supplied files, the selected toy and garments worn by this pet',async()=>{
+ const {configuration}=fixture(),{assetTrial}=configuration;
+ assetTrial.toy='Toyz/Tug Toy.toy';
+ assetTrial.files=[swatch('Coat',3),swatch('Toy',4)];
+ const row={templateId:assetTrial.toy,palette:'Toy'};
+ await assert.rejects(prepareDesktopAssetTrial(configuration),/one pet palette/);
+ assetTrial.petPalette='Missing';
+ await assert.rejects(prepareDesktopAssetTrial(configuration),/pet palette supplied/);
+ assetTrial.petPalette='';
+ for(const rows of [null,[null],[row,row],[{...row,addballz:'Missing'}],[{...row,palette:null}],
+  [{...row,templateId:'Toyz/Tennis Ball.toy'}],[{...row,templateId:'Clothes/Antlers.clo'}],
+  [{...row,templateId:'Toyz/../Tug Toy.toy'}],[{...row,unexpected:true}],[{templateId:assetTrial.toy}]]){
+  assetTrial.itemPalettes=rows;
+  await assert.rejects(prepareDesktopAssetTrial(configuration),/palette|toy|garment/);
+ }
+});
 
 function draftOptions(trial,context,make){
  return createBrowserPetEditorOptions({

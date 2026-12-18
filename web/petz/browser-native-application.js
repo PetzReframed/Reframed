@@ -300,7 +300,7 @@ let customBreeds=uiConfiguration?.customBreedsActive===true?await import('./nati
  }
  return paths;
 }})):null;if(modsMounted?.tracks.length)world.nativeModTrackLabels=new Map(modsMounted.tracks.map(t=>[t.path.slice(t.path.lastIndexOf('\\')+1).toLowerCase(),t.label])); /*the Music Box shows a pack track by its label (native-music-box.js)*/
-async function bindPalettes(){world.nativePetPalettes??=(await import('./native-pet-palettes.js')).createNativePetPalettes({world,heap,palette:customBreeds.palette,items:()=>hexSettings.items});for(const b of breeds)world.nativePetPalettes.assign(b.provider.modules[0],b.custom?.palette??null,b.custom?.description.palette);}
+async function bindPalettes(){world.nativePetPalettes??=(await import('./native-pet-palettes.js')).createNativePetPalettes({world,heap,palette:customBreeds?.palette,items:()=>hexSettings.items});for(const b of breeds)world.nativePetPalettes.assign(b.provider.modules[0],b.custom?.palette??null,b.custom?.description.palette);}
 if(customBreeds?.snapshot().palettes.length)await bindPalettes();routing.install();
  await createNativeGotoIconResourcesFromPayload({payload:spend('gotoIcons'),moduleRegistry:registry});
  const suitcase=await createNativeCaseResourcesFromPayload({payload:spend('suitcase'),moduleRegistry:registry});await createNativeMouseResourcesFromPayload({payload:spend('mouse'),moduleRegistry:registry});
@@ -675,7 +675,7 @@ const breedOptions=createBrowserBreedOptions({runtimeSnapshot:snapshot,isBusy:de
 const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive});
 if(editorEnabled){
  const {createDesktopAssetTrial}=await import('./browser-asset-trial.js');
- assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,
+ assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,bindPalettes,
   currentBreeds(path){if(path&&(damagedLocalBreeds||!customBreeds&&uiConfiguration.customBreedsActive))throw Error('Local breed inventory unavailable');return customBreeds;},
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
   running:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2});
