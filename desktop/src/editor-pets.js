@@ -2,6 +2,7 @@ import { BROWSER_PET_EDITOR_AGES, BROWSER_PET_EDITOR_SEXES } from "../../web/pet
 import { readLocalSavedPet } from "../../web/petz/browser-rehoming-pet-file.js";
 import { localPetKind } from "../../web/petz/browser-local-pet-files.js";
 import { NATIVE_COLOR_GROUP_COUNT, nativeCircleColor, nativeDefinitionColor } from "../../web/petz/color-state.js";
+import { inspectCustomBreedFile, readBreedModule } from "../../web/petz/custom-breed-file.js";
 import { changeLnzNumbers, inspectLnzFields, overrideColorIndex } from "../../web/petz/editor/lnz-fields.js";
 import { createPreviewModels } from "../../web/petz/editor/preview-model.js";
 import { individualRenderer } from "../../web/petz/individual-model.js";
@@ -13,6 +14,7 @@ import { decodeRawFrameDirectory } from "../../web/petz/raw-frame-directory.js";
 import {
   appearanceSchema, checkAppearance, editAppearance, inspectAppearance, linkedTextures, outlineToken, remapColors, sections,
 } from "./editor-pet-appearance.js";
+import { folders } from "./editor-install.js";
 import { readPaletteFile } from "../../web/shared/browser-palette-file.js";
 import { browserStorageName, canStageBrowserFilename } from "../../web/shared/browser-storage-filename.js";
 import { normalizePetzAngle } from "../../web/shared/native-arithmetic.js";
@@ -41,9 +43,9 @@ const eyelidSchema = {
 };
 const tools = [
   { name: "pet_breeds", description: "List enabled Petz breeds and their creation indices in the running game.", inputSchema: object({}) },
-  { name: "pet_create", description: "Generate a new .pet from a pet_breeds index in memory. The pet stays in staging.",
-    inputSchema: object({ name, breed: integer(0, 65535), sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES },
-      age: integer(minAge, maxAge) }, ["name", "breed", "sex", "age"]) },
+  { name: "pet_create", description: "Generate a staged pet. Supply exactly one of breed (installed pet_breeds index) or breedAssetId (staged cat or dog breed). A staged breed and its files stay linked to the new pet.",
+    inputSchema: object({ name, breed: integer(0, 65535), breedAssetId: { type: "string", minLength: 1 },
+      sex: { type: "string", enum: BROWSER_PET_EDITOR_SEXES }, age: integer(minAge, maxAge) }, ["name", "sex", "age"]) },
   { name: "pet_inspect", description: "Read one stage (default adult). Use anatomy for named groups of base ball IDs or colors for all coat pigments. Inspect balls, addBalls, moves, projections, whiskers, paint and lines in pages. total is the next ball ID. counts gives section lengths. eyes identifies iris edges and pupils. eyelids shows the definition, optional saved override and actual blink color.",
     inputSchema: object({ assetId, stage, section: { type: "string", enum: sections }, offset: integer(0, 65535), limit: integer(1, 128) }, ["assetId"]) },
   { name: "pet_poses", description: "List the pet's animation numbers and frame counts. Use 0 through frames-1 in pet_views, pet_portrait or pen_place. Skip groups with no frames.",
@@ -310,17 +312,38 @@ export function createPetTools(context) {
     if (assetId === undefined || preview?.asset.assetId === assetId) preview = null;
   }
 
-  async function previewBreed(pet, provider) {
-    const { breeds } = await provider.preview();
-    const matches = breeds.filter(b => b.species === pet.species && b.name.toLowerCase() === pet.breedName.toLowerCase());
-    if (matches.length !== 1) throw new Error("The preview requires one installed breed matching this pet.");
-    return matches[0];
+  async function stagedBreed(id) {
+    if (typeof id !== "string" || !id) throw new Error("Choose a staged breed ID.");
+    const draft = await context.get(id);
+    if (!["cat", "dog"].includes(draft?.kind) || draft.petz4) throw new Error("Choose a Petz 5 or Reframed cat or dog breed.");
+    const info = inspectCustomBreedFile(draft.name, draft.bytes);
+    if (info.petz4 || info.species !== draft.kind) throw new Error("Incompatible breed draft.");
+    return { draft, info };
   }
 
-  async function poses(pet, { offset = 0, limit = 64 }) {
+  function templateFiles(draft) {
+    return [draft, ...context.supportFor(draft)].map(item => {
+      if (item !== draft && !["texture", "palette"].includes(item.kind)) throw new Error("Invalid staged breed support file.");
+      return { folder: folders[item.kind], name: item.name, bytes: item.bytes.slice(),
+        ...(item.transparentIndex === 253 ? { transparentIndex: 253 } : {}) };
+    });
+  }
+
+  // A temporary breed is unmounted by the time the editor asks for a pose.
+  // Its stock parent's provider still supplies the species animation library.
+  async function previewBreed(pet, provider, breedDraft) {
+    const linked = breedDraft && await stagedBreed(breedDraft);
+    const name = linked ? linked.info.parent.slice(0, -4) : pet.breedName;
+    const { breeds } = await provider.preview();
+    const matches = breeds.filter(b => b.species === pet.species && b.name.toLowerCase() === name.toLowerCase());
+    if (matches.length !== 1) throw new Error("The preview requires one installed breed matching this pet.");
+    return { breed: matches[0], draft: linked?.draft };
+  }
+
+  async function poses(pet, { offset = 0, limit = 64 }, breedDraft) {
     bounded(offset, 0, 65535, "Offset");
     bounded(limit, 1, 128, "Limit");
-    const provider = await editor(), breed = await previewBreed(pet, provider);
+    const provider = await editor(), { breed } = await previewBreed(pet, provider, breedDraft);
     const name = pet.species.toUpperCase();
     const answer = await provider.preview({ breed: breed.id, module: false, resources: [{ type: "BHD", name }] });
     const bytes = answer?.resources?.[0]?.bytes?.[1];
@@ -331,7 +354,11 @@ export function createPetTools(context) {
   }
 
   async function preparePreview(asset, provider, animation, palette, texture, textureIndex, stage) {
-    const pet = inspect(asset), breed = await previewBreed(pet, provider);
+    const pet = inspect(asset), { breed, draft } = await previewBreed(pet, provider, asset.breedDraft);
+    const embedded = new Map();
+    if (draft) for (const row of readBreedModule(draft.bytes).resources) {
+      if (row.type === "BMP") embedded.set(row.name.toUpperCase(), draft.bytes.subarray(row.offset, row.offset + row.size));
+    }
     let paletteOverride = null;
     if (palette) {
       if (palette.kind !== "palette") throw new Error("Choose a staged palette.");
@@ -357,17 +384,21 @@ export function createPetTools(context) {
     }
     const transparent = new Set();
     const models = createPreviewModels(async request => {
-      const answer = await provider.preview(request);
-      if (!answer?.resources || (!texture && !asset.textureDrafts)) return answer;
+      const answer = await provider.preview(draft ? { ...request, module: false } : request);
+      if (!answer?.resources || (!draft && !texture && !asset.textureDrafts)) return answer;
       const resources = await Promise.all(answer.resources.map(async row => {
         if (row.type !== "BMP") return row;
         const linked = asset.textureDrafts?.[row.name];
         const source = texture && row.name === slot ? texture : linked ? await context.get(linked, "texture") : null;
-        if (!source) return row;
+        if (!source) {
+          if (!draft) return row;
+          const bmp = embedded.get(row.name);
+          return { ...row, bytes: bmp ? [bmp] : [null, ...row.bytes.slice(1)] };
+        }
         if (source.transparentIndex === 253) transparent.add(row.name);
         return { ...row, bytes: [source.bytes] };
       }));
-      return { ...answer, resources };
+      return { ...answer, resources, module: draft?.bytes ?? answer.module };
     }, { paletteOverride });
     const { base, pixels, textureSources } = await models.load({ breed, adult,
       juvenile: stage ? adult : pet.appearance.juvenile.text, animation });
@@ -422,22 +453,30 @@ export function createPetTools(context) {
       if (!ready) throw new Error("Wait for Petz to finish loading or saving.");
       return { breeds: breeds.map(({ index, name, kind }) => ({ index, name, kind })) };
     }
-    let bytes, textureDrafts, source;
+    let bytes, textureDrafts, source, custom;
     if (tool === "pet_create") {
       const encoded = nameBytes(args.name);
-      const { breed, age, sex } = args;
-      bounded(breed, 0, 65535, "Breed");
+      const { breed, breedAssetId, age, sex } = args;
+      if ((breed === undefined) === (breedAssetId === undefined)) throw new Error("Choose exactly one breed index or breedAssetId.");
+      if (breed !== undefined) bounded(breed, 0, 65535, "Breed");
       bounded(age, minAge, maxAge, "Age");
       if (!BROWSER_PET_EDITOR_SEXES.includes(sex)) throw new Error("Choose male or female.");
-      const answer = await (await editor()).template({ breed, age, sex });
+      if (breedAssetId !== undefined) {
+        if (context.target === "petz4") throw new Error("Petz 4 generation requires an installed breed index.");
+        custom = await stagedBreed(breedAssetId);
+        source = { breedDraft: breedAssetId, paletteDraft: custom.draft.paletteDraft };
+      }
+      const answer = await (await editor()).template(custom
+        ? { draftFiles: templateFiles(custom.draft), age, sex } : { breed, age, sex });
       if (!answer.made) throw new Error("Cannot generate this pet (" + (answer.refused?.code ?? "game busy") + ").");
       readLocalSavedPet(answer.made.bytes);
       bytes = renamed(answer.made.bytes, encoded);
     } else {
       if (typeof args.assetId !== "string" || !args.assetId) throw new Error("Choose a staged pet ID.");
       const asset = await context.get(args.assetId), pet = inspect(asset);
-      if (tool === "pet_inspect") return describe(asset.bytes, pet, args, asset.textureDrafts);
-      if (tool === "pet_poses") return poses(pet, args);
+      if (tool === "pet_inspect") return { ...describe(asset.bytes, pet, args, asset.textureDrafts),
+        ...(asset.breedDraft ? { breedAssetId: asset.breedDraft } : {}) };
+      if (tool === "pet_poses") return poses(pet, args, asset.breedDraft);
       textureDrafts = { ...asset.textureDrafts };
       source = asset;
       const appearance = args.changes !== undefined || args.eyelids !== undefined || args.appearance !== undefined;
@@ -446,7 +485,18 @@ export function createPetTools(context) {
       if (args.name !== undefined) bytes = renamed(bytes, nameBytes(args.name));
     }
     const pet = inspect({ kind: "pet", bytes });
+    if (custom) {
+      if (pet.species !== custom.info.species || pet.breedName.toLowerCase() !== custom.info.breedName.toLowerCase()) {
+        throw new Error("The generated pet did not use the staged breed.");
+      }
+      if (custom.draft.textureDrafts) {
+        const used = new Set(stages.flatMap(stage =>
+          (inspectLnzFields(definition(bytes, pet, stage)).sections.get("texture list") ?? []).map(textureKey)));
+        textureDrafts = Object.fromEntries(Object.entries(custom.draft.textureDrafts).filter(([key]) => used.has(key)));
+      }
+    }
     return context.stage({ kind: "pet", name: petFilename(pet.name), bytes,
+      ...(source?.breedDraft ? { breedDraft: source.breedDraft } : {}),
       ...(textureDrafts && Object.keys(textureDrafts).length ? { textureDrafts } : {}),
       ...(source?.clothingDrafts ? { clothingDrafts: source.clothingDrafts } : {}),
       ...(source?.paletteDraft ? { paletteDraft: source.paletteDraft } : {}),

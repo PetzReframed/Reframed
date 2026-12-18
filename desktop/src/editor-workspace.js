@@ -5,7 +5,7 @@ import {createPetTools} from './editor-pets.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,petOutput,profile,targetFile} from './editor-target.js';
-import {bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
+import {appearanceDraft,bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
@@ -20,11 +20,11 @@ const tool=(name,description,properties={},required=[])=>({
 const penTools=[
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Recheck the staged bytes with Petz readers. Returns file size, format and SHA-256.',{assetId},['assetId']),
- tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
+ tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+ tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
   assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
@@ -59,12 +59,17 @@ export function createWorkspace({application,templates,pen,trial,change}){
  }
  function supportFor(asset,ids=[],toy){
   const support=new Set([...ids,...Object.values(asset.clothingDrafts??{})]);
+  if(asset.breedDraft)support.add(asset.breedDraft);
   if(asset.paletteDraft&&!ids.some(id=>get(id).kind==='palette'))support.add(asset.paletteDraft);
   if(asset.soundDraft&&!ids.some(id=>get(id).kind==='sound'))support.add(asset.soundDraft);
   for(const draft of [asset,toy,...[...support].map(id=>get(id))]){
    for(const id of Object.values(draft?.textureDrafts??{}))support.add(id);
   }
-  return [...support].map(id=>get(id));
+  const files=[...support].map(id=>get(id));
+  const textures=files.filter(file=>file.kind==='texture');
+  if(new Set(textures.map(file=>file.name.toLowerCase())).size<textures.length)
+   throw Error('Each linked texture revision must have a distinct filename.');
+  return files;
  }
  function clear(id){
   pet.clearPreview(id);
@@ -76,6 +81,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const bytes=[...drafts.values()].reduce((n,item)=>n+item.bytes.length,0);
   if(!(asset.bytes instanceof Uint8Array)||!asset.bytes.length)throw Error('No asset data.');
   checkKind(target,asset.kind);
+  // A linked file may have been discarded while an asynchronous edit was running.
+  supportFor(asset);
   if(asset.kind==='pet')petOutput(asset.bytes,target);
   if(drafts.size>=32||bytes+asset.bytes.length>32*1024*1024)throw Error('Draft storage is full. Discard an unused draft.');
   const item={...asset,assetId:'draft-'+(++serial)};
@@ -117,7 +124,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(args.resource!==undefined||args.sequence!==undefined){
    if(asset.petz4&&['toy','clothes'].includes(asset.kind)){
     if(!args.resource||args.sequence!==undefined)throw Error('Choose a Petz 4 filmstrip resource and frame.');
-   }else if(asset.kind!=='toy'||!args.resource||!args.sequence)throw Error('Choose a toy resource and sequence.');
+   }else if(!['toy','clothes'].includes(asset.kind)||!args.resource||!args.sequence)throw Error('Choose a toy or clothing resource and sequence.');
    options.frame=args.frame??0;
   }else if(args.frame!==undefined){
    delete options.resource;
@@ -194,6 +201,12 @@ export function createWorkspace({application,templates,pen,trial,change}){
   return {content};
  }
  return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,clearUploads:transfers.clear,
+  async importAppearance(name,bytes){
+   const selected=target;
+   const asset=await appearanceDraft(context,name,bytes);
+   if(selected!==target)throw Error('The game target changed. Open the file again.');
+   return stage(asset);
+  },
   exportFile:id=>targetFile(get(id),target),exportBundle:id=>bundle({...context,target},[id]),importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the

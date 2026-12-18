@@ -147,8 +147,11 @@ function openEditor(env,templates,installer){
  list.size=8;list.setAttribute('aria-label','Drafts');
  const files=bar(sidebar);
  const choose=element(files,'input');
- choose.type='file';choose.accept='.pet';choose.hidden=true;
- button(files,'Open Pet…',()=>choose.click());
+ choose.type='file';choose.hidden=true;
+ button(files,'Open File…',()=>{
+  choose.accept=target.value==='petz4'?'.pet':'.pet,.toy,.clo,.pig,.bunny,.dog,.cat';
+  choose.click();
+ });
  const discard=button(files,'Discard',()=>workspace.drop(list.value));
  const scene=element(body,'section');
  const penTitle=bar(scene);
@@ -384,10 +387,14 @@ function openEditor(env,templates,installer){
   const file=choose.files[0];choose.value='';
   if(!file)return;
   try{
-   if(file.size>1024*1024)throw Error('Select a Petz file under 1 MiB.');
+   const pet=/\.pet$/i.test(file.name),limit=pet?1:16;
+   if(file.size>limit*1024*1024)throw Error('Select a file up to '+limit+' MiB.');
    const bytes=new Uint8Array(await file.arrayBuffer());
-   importingPet=true;
-   workspace.importPet(file.name,bytes);
+   if(closing)return;
+   if(pet){
+    importingPet=true;
+    workspace.importPet(file.name,bytes);
+   }else await workspace.importAppearance(file.name,bytes);
   }catch(error){fail(error);}finally{importingPet=false;}
  };
  const dispose=()=>{

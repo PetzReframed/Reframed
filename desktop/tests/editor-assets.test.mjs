@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createAssetTools,changedResources,renderAsset} from '../src/editor-assets.js';
 import {isolateTrialTextureCache} from '../../web/petz/native-texture-sources.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
+import {createWorkspace} from '../src/editor-workspace.js';
 import {editorInstaller} from '../src/editor-install.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 
@@ -217,6 +218,28 @@ test('definition edits use visible palette indices and leave untouched color ali
  assert.deepEqual(key.swatches.filter(item=>item.changed).map(item=>item.index),[6]);
  await assert.rejects(call('edit_asset',{kind,templateId,colors:[{from:248,to:8}]}),/reserved/);
  await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...row,row:0,field:'color',value:0}]}),/reserved/);
+});
+
+test('exported clothing reopens only against its installed appearance ranges',async()=>{
+ const {source,kind}=clothingFixture(),name='Sweater.clo',templateId='base';
+ const workspace=createWorkspace({
+  templates:{templates:()=>[{id:templateId,name}],template:()=>source},application:()=>null,pen:{clear(){}},trial:{stop(){}},change(){}
+ });
+ const call=async(...args)=>JSON.parse((await workspace.invoke(...args)).content[0].text);
+ const {assetId}=await call('edit_asset',{kind,templateId,colors:[{from:35,to:78}]});
+ const {bytes}=await workspace.exportFile(assetId);
+ const {uploadId}=await call('upload_chunk',{size:bytes.length,data:Buffer.from(bytes).toString('base64')});
+ const restored=await call('import_appearance',{name,uploadId});
+ assert.equal(restored.templateId,templateId);
+ assert.deepEqual((await workspace.exportFile(restored.assetId)).bytes,bytes);
+ const altered=bytes.slice();altered[2]^=1;
+ await assert.rejects(workspace.importAppearance(name,altered),/intact/);
+ await assert.rejects(workspace.importAppearance('Other.clo',bytes),/filename/);
+ await assert.rejects(workspace.importAppearance(name,source),/intact/);
+ workspace.setTarget('petz4');
+ await assert.rejects(call('import_appearance',{name,uploadId}),/Unknown tool/);
+ await assert.rejects(workspace.importAppearance(name,bytes),/Reframed or Petz 5/);
+ assert.equal(workspace.list().length,2);
 });
 
 test('clothing edits include both species and keep all non-appearance bytes intact',async()=>{

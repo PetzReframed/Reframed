@@ -1,3 +1,5 @@
+import {changedResources} from './editor-assets.js';
+import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
 import {checkKind,retailVoiceEntries,targetFile} from './editor-target.js';
 import {inspectExtra} from './editor-extras.js';
@@ -16,11 +18,12 @@ const tool=(name,description,properties,required)=>({name,description,inputSchem
 export const transferTools=[
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .toy, .clo, .pig or .bunny appearance by its original filename and uploadId. Pig.dog and Bunny.cat are accepted too. Only appearance differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
  tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension.',{
   kind:{type:'string',enum:['pet','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
  tool('export_asset','Read a shared draft in the selected game format. Returns base64, total byte size and SHA-256. Continue at nextOffset until null. No file paths or installed library access.',{assetId:id,...read},['assetId']),
- tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked textures, garments, palettes and voices are included. Add other dependencies by ID. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
+ tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked breeds, textures, garments, palettes and voices are included. Add other dependencies by ID. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
 ];
 
 function decode(value){
@@ -62,6 +65,7 @@ export function createTransfers(){
    if(!uploads.delete(args.uploadId))throw Error('Unknown upload.');
    return {discarded:true};
   }
+  if(tool==='import_appearance')return context.stage(await appearanceDraft(context,args.name,upload(args.uploadId)));
   if(tool==='import_asset'){
    const {kind,name,data,uploadId}=args;
    checkKind(context.target,kind);
@@ -86,6 +90,21 @@ export function createTransfers(){
    offset,nextOffset:end===file.bytes.length?null:end,data:encode(file.bytes.subarray(offset,end))};
  }
  return {call,upload,clear:()=>uploads.clear()};
+}
+
+export async function appearanceDraft(context,name,bytes){
+ if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
+ const leaf=name.toLowerCase();
+ const hosted=PETZ_HOSTED_SPECIES.find(row=>[row.original,row.breed+row.extension].some(file=>file.toLowerCase()===leaf));
+ const kind=hosted?.animal??(leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null);
+ if(!kind)throw Error('Choose a toy, clothing, Pig or Bunny appearance exported by the editor.');
+ const file=hosted?hosted.breed+hosted.extension:name;
+ const template=(await context.templates(kind)).find(row=>row.name.toLowerCase()===file.toLowerCase());
+ if(!template)throw Error('Use the original template filename.');
+ const asset={kind,name:template.name,templateId:template.id,bytes};
+ // Derive every editable range from the installed original before staging.
+ changedResources(asset,await context.template(kind,template.id));
+ return asset;
 }
 
 export function petDraft(bytes){

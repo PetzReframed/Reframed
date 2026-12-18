@@ -8,12 +8,11 @@ import {checkLocalFile,loadLocalBreedTools,localFileFolder} from './browser-loca
 import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
 import {PET_INSPECTION_MAX_BYTES} from './pet-save.js';
 
-// Validate the whole request before the Test Pen changes the running game's resources.
-async function prepareTrialFiles(files=[]){
+// Snapshot bytes before a template request waits for the game to become idle.
+function copyTrialFiles(files=[]){
  if(!Array.isArray(files)||files.length>32)throw Error('Invalid Playpen file list.');
- const checked=[],seen=new Set();
+ const copies=[],seen=new Set();
  let total=0;
- if(files.length)await loadLocalBreedTools();
  for(const file of files){
   const {folder,name,bytes}=file??{};
   if(!['catz','dogz','palettes','textures','sounds'].includes(folder)||typeof name!=='string'||
@@ -21,12 +20,35 @@ async function prepareTrialFiles(files=[]){
   const key=localFileKey(folder,name);
   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
   seen.add(key);
-  if((folder==='palettes'||folder==='sounds')&&checked.some(entry=>entry.folder===folder))throw Error('Choose one palette and one voice per trial.');
-  const entry=checkLocalFile(folder,name,new Uint8Array(bytes));
-  if(folder==='textures'&&file.transparentIndex===253)entry.transparent=true;
-  checked.push(entry);
+  if((folder==='palettes'||folder==='sounds')&&copies.some(entry=>entry.folder===folder))throw Error('Choose one palette and one voice per trial.');
+  copies.push({folder,name,bytes:new Uint8Array(bytes),transparentIndex:file.transparentIndex});
  }
- return checked;
+ return copies;
+}
+
+// Validate the whole request before the Test Pen changes the running game's resources.
+async function prepareTrialFiles(files){
+ if(files.length)await loadLocalBreedTools();
+ return files.map(({folder,name,bytes,transparentIndex})=>{
+  const entry=checkLocalFile(folder,name,bytes);
+  if(folder==='textures'&&transparentIndex===253)entry.transparent=true;
+  return entry;
+ });
+}
+
+// No pet exists yet to own a voice. A draft breed can bring its textures
+// and a palette, using the same conflict checks and rollback as a live trial.
+export function prepareDraftBreed(draftFiles){
+ const copies=copyTrialFiles(draftFiles);
+ const breed=file=>file.folder==='catz'||file.folder==='dogz';
+ if(copies.filter(breed).length!==1||copies.some(file=>file.folder==='sounds'))
+  throw Error('Choose one cat or dog breed with optional textures and palette.');
+ return async()=>{
+  const files=await prepareTrialFiles(copies);
+  const {info}=files.find(breed);
+  if(info.petz4)throw Error('Petz 4 breed templates are for export only.');
+  return {breedPath:'\\Resource\\'+info.folder+'\\'+info.fileName,mount:context=>mountFiles(files,null,context)};
+ };
 }
 
 // The worker holds its save boundary during installation and removal. Only the
@@ -117,6 +139,6 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
  const background=caseTextRgb(assetTrial.background);
  if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
- const files=await prepareTrialFiles(assetTrial.files);
+ const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files));
  return {pet:{name,bytes},toy:assetTrial.toy,background,assetOverrides,mount:context=>mountFiles(files,bytes,context)};
 }

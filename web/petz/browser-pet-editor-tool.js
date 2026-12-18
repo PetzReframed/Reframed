@@ -92,15 +92,19 @@ export function createBrowserPetEditorTool(world,{drive=null}={}){
   await drive(quiet(createNativeWorldSceneChanges(world).resolveWorldSceneChangesTask(world.global66a810)));
  }
  // {name, bytes}: the new pet's name (the breed's own, as Pick A Pet's pets have) and its saved bytes.
- async function make({breed,sex,age}){
+ async function make({breed,breedPath,sex,age}){
   if(typeof drive!=='function')refuse('storage');
-  const offered=breeds().find(row=>row.index===breed);if(!offered)refuse('breed');
+  // Mounting a breed refreshes and sorts the catalog. Resolve its new row
+  // by the module path and respect the same disabled breeds as Pick A Pet.
+  const offered=breeds().find(row=>breedPath===undefined?row.index===breed:
+   text(nativeLoadInfoRows(world.global66a598)[row.index].field202).toLowerCase()===breedPath.toLowerCase());
+  if(!offered)refuse('breed');
   const rows=world.global66a598,heap=nativeRuntimeMemoryFor(rows);
   const raw=heap.registerStackStorage(new Uint8Array(0x430)),descriptor=nativeLoadInfoStorage(heap.bytes(raw,0,0x430));
   let pet=null;
   try{
    createNativeBreedLoadInfo(world).construct(descriptor,-1,null);
-   copyNativeLoadInfoBytes(descriptor,nativeLoadInfoRows(rows)[breed],0x430);
+   copyNativeLoadInfoBytes(descriptor,nativeLoadInfoRows(rows)[offered.index],0x430);
    descriptor.field0=freeId();
    if(world.initializeNativeSavedGuid46cfa0===undefined)createNativeSavedGuid(world).initialize(heap.bytes(raw,0x320,16));else call('initializeNativeSavedGuid46cfa0',heap.bytes(raw,0x320,16));
    const loaded=world.loadNativeAdoptionInsertionPet===undefined?createNativeDownloadLoading(world,heap).load(0,descriptor.field202,descriptor.field308):call('loadNativeAdoptionInsertionPet',0,descriptor.field202,descriptor.field308);

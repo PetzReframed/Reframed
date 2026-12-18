@@ -151,3 +151,46 @@ test('a pet can wear edited flat and added clothing, glasses and one sock, then 
  assert.deepEqual(workspace.get(assetId).bytes,before);
  assert.deepEqual(original,before);
 });
+
+test('clothes sprite edits keep the wearable definition and all other module data intact',{
+ skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
+},async()=>{
+ const examples=[
+  ['Clothes/Black Sweater.clo','CLOT_SWEATERBLACK','GrabbedA'],
+  ['Clothes/Mohawk.clo','CLOT_HATMOHAWK_AWAY','AwayA']
+ ];
+ const files=gameFiles(...examples.map(([id])=>'Resource/'+id));
+ const palette=new Uint8Array(1024);
+ for(const [i,[templateId,resource,sequence]] of examples.entries()){
+  const kind='clothes',frame=0,original=files[i],before=original.slice();
+  let draft;
+  const {call}=createAssetTools({
+   templates:()=>[{id:templateId,name:templateId.slice(8)}],template:async()=>original,palette:async()=>palette,
+   stage:asset=>{draft=asset;return {assetId:'draft-1'};},get:()=>draft
+  });
+  const list=await call('inspect_toy_sprites',{kind,templateId});
+  assert.ok(list.resources.some(row=>row.resource===resource));
+  const input=await call('inspect_toy_sprites',{kind,templateId,resource,sequence,frame});
+  assert.equal(input.format,'indexAlpha');
+  const data=Buffer.from(input.pixels,'base64'),first=data.findIndex((value,j)=>j%2===1&&value===255);
+  assert.ok(first>0);
+  data[first-1]=data[first-1]===35?36:35;
+  palette.set([42,21,7,0],4*data[first-1]);
+  const edit={resource,sequence,frame,x:input.x+1,y:input.y,width:input.width,height:input.height,pixels:data.toString('base64')};
+  const {assetId}=await call('edit_toy_sprites',{kind,templateId,frames:[edit]});
+  const result=await call('inspect_toy_sprites',{kind,assetId,resource,sequence,frame});
+  assert.equal(result.pixels,edit.pixels);
+  assert.equal(result.x,edit.x);
+  const {rgba}=renderAsset(draft,{palette,resource,sequence,frame}),at=2*(first-1);
+  assert.deepEqual([...rgba.slice(at,at+4)],[7,21,42,255]);
+  const changes=changedResources(draft,original);
+  assert.deepEqual(changes.map(row=>[row.type,row.name]),[['SPR',resource]]);
+  const row=readBreedModule(original).resources.find(r=>r.type==='SPR'&&r.name===resource);
+  const replay=before.slice();
+  replay.set(changes[0].bytes,row.offset);
+  assert.deepEqual(draft.bytes,replay);
+  assert.deepEqual(original,before);
+  await assert.rejects(call('edit_toy_sprites',{kind:'cat',templateId,frames:[edit]}),/toy or clothes/);
+  await assert.rejects(call('edit_toy_sprites',{kind,assetId,frames:[{...edit,x:1025}]}));
+ }
+});

@@ -6,7 +6,7 @@ import {isNativeSeedFileName,nativeFamilyRoomToyFileKind} from './native-family-
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
-import {prepareDesktopAssetTrial} from './browser-asset-trial-files.js';
+import {prepareDesktopAssetTrial,prepareDraftBreed} from './browser-asset-trial-files.js';
 import {openTrialScene,spawnTrialToy,removeTrialToy} from './browser-asset-trial-scene.js';
 
 // These primary sprites can be placed on the floor and removed with their
@@ -42,11 +42,27 @@ export function createBrowserAssetTrial(context){
    await p.opening;
   }catch(error){pen=null;throw error;}
  }
+ // Reserve the empty pen until the entire editor operation has released
+ // its save boundary. Closing sooner could restore the room mid-generation.
+ async function makeTemplate({draftFiles,age,sex},runExclusive,make){
+  const p=pen;
+  if(!p?.scene||p.closing||p.creating||session||world.global66a820!==p.scene.area)
+   throw Error('Open an empty Test Pen before creating a pet from a breed draft.');
+  const prepare=prepareDraftBreed(draftFiles);
+  p.creating=runExclusive(async()=>{
+   const draft=await prepare(),unmount=await mount(draft);
+   try{return await make({breedPath:draft.breedPath,age,sex});}
+   finally{await unmount();}
+  });
+  try{return await p.creating;}finally{delete p.creating;}
+ }
  function close(){
   const p=pen;
   if(!p)return Promise.resolve();
   return p.closing??=(async()=>{
    await p.opening;
+   // The template caller receives any error. Closing still restores the room.
+   await p.creating?.catch(()=>{});
    try{await stop();}
    finally{
     try{await atRest(()=>p.scene.close());}
@@ -112,7 +128,7 @@ export function createBrowserAssetTrial(context){
   return s.stopping??=s.entering.then(()=>leave(s),()=>leave(s));
  }
  async function run(configuration){
-  if(session)throw Error('A Test Pen trial is already running.');
+  if(session||pen?.creating)throw Error('A Test Pen trial is already running.');
   if(!pen?.scene||pen.closing||world.global66a820!==pen.scene.area)throw Error('Open the Test Pen first.');
   const s=session={ready:false};
   s.entering=enter(s,configuration);
@@ -120,7 +136,7 @@ export function createBrowserAssetTrial(context){
   catch(error){await stop();throw error;}
   if(!s.ready){await stop();throw Error('The Test Pen trial was interrupted.');}
  }
- return {open,close,run,stop,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ return {open,close,run,stop,makeTemplate,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
 export function prepareTrialPlaypen(context,{actor,toy},background){

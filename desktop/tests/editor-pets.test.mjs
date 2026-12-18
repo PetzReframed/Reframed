@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createAssetTools } from "../src/editor-assets.js";
 import { createPetTools, savedPetFilename } from "../src/editor-pets.js";
+import { makeHexedBreed } from "../../tests/petz/custom-breed-fixture.mjs";
+import { gameFiles, gameFilesAvailable } from "../../tests/petz/game-files.mjs";
 import { authoredCurrentSave, setupAuthoredSave } from "../../tests/petz/native-authored-save-fixture.mjs";
 import { ADOPTION_NAMES, TEST_PETS } from "../../tests/petz/test-pets.js";
 import { inspectPetAppearance, replacePetLnz } from "../../web/petz/pet-save.js";
@@ -10,7 +12,7 @@ import { readLocalSavedPet } from "../../web/petz/browser-rehoming-pet-file.js";
 const role = TEST_PETS.femaleCat;
 const request = { breed: 2, sex: role.sex, age: role.age, name: ADOPTION_NAMES.adopted };
 
-function fixture(textureList = "", savedColors, definition) {
+function fixture(textureList = "", savedColors, definition, pet = role) {
   // Use the Adoption Center's 108 × 80, 24-bit portrait instead of the writer fixture's tiny indexed sample.
   const thumbnail = new Uint8Array(4 + 40 + 108 * 80 * 3), view = new DataView(thumbnail.buffer);
   view.setUint32(0, thumbnail.length - 4, true);
@@ -18,23 +20,26 @@ function fixture(textureList = "", savedColors, definition) {
   view.setInt32(8, 108, true); view.setInt32(12, 80, true);
   view.setUint16(16, 1, true); view.setUint16(18, 24, true);
   view.setUint32(24, 108 * 80 * 3, true);
-  const original = authoredCurrentSave(role, { breed: role.breed, age: role.age, thumbnail, appearance: savedColors });
+  const folder = pet.species === "cat" ? "Catz" : "Dogz";
+  const original = authoredCurrentSave(pet, { breed: pet.breed, age: pet.age, thumbnail, appearance: savedColors,
+    definitionPath: "\\Resource\\" + folder + "\\" + pet.breed + "." + pet.species });
   const { appearance } = inspectPetAppearance(original);
   const source = replacePetLnz(original, ["adult", "juvenile"].map(stage => {
     const { offset, byteLength } = appearance[stage];
-    const text = definition ? definition(stage) : textureList + "[Species]\r\n1\r\n[Ballz Info]\r\n52 15 0 0 0 10 0 -1 ; body\r\n[Color Info Override]\r\n0 8 0 -1\r\n";
+    const text = definition ? definition(stage) : textureList + "[Species]\r\n" + (pet.species === "cat" ? 1 : 2) + "\r\n[Ballz Info]\r\n52 15 0 0 0 10 0 -1 ; body\r\n[Color Info Override]\r\n0 8 0 -1\r\n";
     return { stage, before: original.subarray(offset, offset + byteLength), after: new TextEncoder().encode(text) };
   }));
   const staged = [], calls = [];
-  const breeds = [{ index: request.breed, name: role.breed, kind: role.species }];
+  const breeds = [{ index: request.breed, name: pet.breed, kind: pet.species }];
   const petEditor = {
-    snapshot: async () => ({ ready: true, breeds, pets: [role] }),
-    template: async args => { calls.push(args); return { ready: true, made: { name: role.name, bytes: source } }; },
+    snapshot: async () => ({ ready: true, breeds, pets: [pet] }),
+    template: async args => { calls.push(args); return { ready: true, made: { name: pet.name, bytes: source } }; },
   };
   const editor = createPetTools({
     application: () => ({ petEditor }),
     stage: async asset => ({ assetId: String(staged.push(asset) - 1), name: asset.name }),
     get: async id => staged[id],
+    supportFor: draft => Object.values(draft.textureDrafts ?? {}).map(id => staged[id]),
   });
   return { ...editor, source, staged, calls, breeds, petEditor };
 }
@@ -56,6 +61,58 @@ test("pet creation returns only enabled breed rows and stages a named copy with 
     assert.equal(String.fromCharCode(...familyName.subarray(0, familyName.indexOf(0))), request.name);
   } finally { saved.retire(); }
 });
+
+test("pet creation requires exactly one installed or staged breed before requesting a template", async () => {
+  const { call, calls, staged } = fixture();
+  const { name, age, sex } = request;
+  staged.push({ kind: "texture" }, { kind: "dog", petz4: true });
+  await assert.rejects(call("pet_create", { ...request, breedAssetId: "0" }), /exactly one/);
+  await assert.rejects(call("pet_create", { name, age, sex }), /exactly one/);
+  for (const breedAssetId of ["0", "1", "2", ""]) {
+    await assert.rejects(call("pet_create", { name, age, sex, breedAssetId }), /breed/i);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(staged.length, 2);
+});
+
+test("custom cat and dog templates use private files and keep their breed after editing and unmounting",
+  { skip: !gameFilesAvailable }, async () => {
+    const [cat, dog] = gameFiles("Resource/Catz/Calico.cat", "Resource/Dogz/Poodle.dog");
+    for (const [base, parentName, breed, id, actor, folder] of [
+      [cat, "Calico", "Hexcat", 21001, role, "catz"],
+      [dog, "Poodle", "Dexdog", 21002, TEST_PETS.maleDog, "dogz"],
+    ]) {
+      const { call, calls, staged, petEditor, renderPet } = fixture(
+        "[Texture List]\r\nCoat.bmp 0 256 256\r\n", undefined, undefined, { ...actor, breed });
+      const bytes = makeHexedBreed(base, { parentName, name: breed, id });
+      const assets = createAssetTools({ stage: draft => ({ assetId: String(staged.push(draft) - 1) }) });
+      const { assetId: coat } = await assets.call("create_texture", { name: "Coat", rows: ["x"], colors: { x: "#236789" } });
+      const file = breed + "." + actor.species;
+      const breedAssetId = String(staged.push({ kind: actor.species, name: file, bytes, textureDrafts: { COAT: coat } }) - 1);
+      const pet = await call("pet_create", { name: request.name, breedAssetId, age: actor.age, sex: actor.sex });
+      assert.deepEqual(calls, [{ age: actor.age, sex: actor.sex, draftFiles: [
+        { folder, name: file, bytes }, { folder: "textures", name: "Coat.bmp", bytes: staged[coat].bytes },
+      ] }]);
+      assert.notEqual(calls[0].draftFiles[0].bytes.buffer, bytes.buffer);
+      assert.notEqual(calls[0].draftFiles[1].bytes.buffer, staged[coat].bytes.buffer);
+      const next = await call("pet_edit", { assetId: pet.assetId, name: actor.name });
+      const info = await call("pet_inspect", { assetId: next.assetId });
+      assert.equal(info.breedAssetId, breedAssetId);
+      assert.equal(info.breed, breed);
+      assert.equal(info.textures[0].assetId, coat);
+      // The only remaining preview provider is the original parent's. Its
+      // missing skeleton is reached after the draft supplies the palette.
+      petEditor.preview = async value => {
+        if (!value) return { breeds: [{ name: parentName, species: actor.species, id: "parent", container: file }] };
+        assert.equal(value.breed, "parent");
+        assert.equal(value.module, false);
+        if (value.resources.length === 1) return { resources: [{ bytes: [null, poseDirectory()] }] };
+        return { ready: true, resources: value.resources.map(row => ({ ...row, bytes: [null, null, null] })) };
+      };
+      assert.equal((await call("pet_poses", { assetId: next.assetId })).total, 2);
+      await assert.rejects(renderPet(staged[next.assetId]), error => error.code === "model.noResource");
+    }
+  });
 
 test("pet creation, rename and import agree on safe Windows filenames", async () => {
   const { call, staged, calls } = fixture();
@@ -382,11 +439,16 @@ test("invalid attachment, texture, marking and move references never stage a par
   assert.deepEqual(staged[assetId].bytes, original);
 });
 
+function poseDirectory() {
+  const bytes = new Uint8Array(58), view = new DataView(bytes.buffer);
+  for (const [at, value] of [[0, 46], [4, 15], [6, 1], [40, 2], [42, 1], [44, 3]]) view.setUint16(at, value, true);
+  return bytes;
+}
+
 test("pet_poses pages through the species animation directory and retains group numbers", async () => {
   const { call, petEditor } = fixture();
   const { assetId } = await call("pet_create", request);
-  const bytes = new Uint8Array(58), view = new DataView(bytes.buffer);
-  for (const [at, value] of [[0, 46], [4, 15], [6, 1], [40, 2], [42, 1], [44, 3]]) view.setUint16(at, value, true);
+  const bytes = poseDirectory();
   petEditor.preview = async value => {
     if (!value) return { breeds: [{ name: role.breed, species: role.species, id: "breed" }] };
     assert.deepEqual(value, { breed: "breed", module: false, resources: [{ type: "BHD", name: "CAT" }] });

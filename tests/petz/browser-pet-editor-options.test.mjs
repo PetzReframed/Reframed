@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createBrowserPetEditorOptions,BROWSER_PET_EDITOR_AGES,BROWSER_PET_EDITOR_SEXES} from '../../web/petz/browser-pet-editor-options.js';
+import {createBrowserPetEditorTool} from '../../web/petz/browser-pet-editor-tool.js';
+import {createNativeRuntimeMemory} from '../../web/shared/native-runtime-memory.js';
+import {nativeLoadInfoRows} from '../../web/petz/native-breed-load-info.js';
 import {createBrowserI18n} from '../../web/shared/browser-i18n.js';
 import {ADOPTION_NAMES,TEST_PETS} from './test-pets.js';
 // Tools > Editor: the game's side of the chooser (browser-pet-editor-options.js) with a double of the template maker,
@@ -36,9 +39,32 @@ test('the snapshot lists the breeds and the roster\'s pets with their file names
  assert.deepEqual(await busy.options.snapshot(),{ready:false,busy:true,breeds:[],pets:[]});assert.deepEqual(busy.runs,[]);
 });
 
+test('draft generation resolves the current enabled catalog path even when labels collide',async()=>{
+ const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
+ const catalog=heap.registerStaticStorage(new Uint8Array(2*0x430));
+ const rows=nativeLoadInfoRows(catalog),paths=['\\Resource\\Catz\\Calico.cat','\\Resource\\Catz\\Hexcat.cat'];
+ for(const [index,row] of rows.entries()){
+  row.field330.set(new TextEncoder().encode(TEST_PETS.newCalico.breed));
+  row.field202.set(new TextEncoder().encode(paths[index]));
+ }
+ let loaded;
+ const world={global66a598:catalog,global66a59c:2,nativePigsBunnies:true,getShlGlobals:()=>({field278:2}),
+  getUniqueNativeAdoptionPetId:()=>3001,initializeNativeSavedGuid46cfa0(){},
+  loadNativeAdoptionInsertionPet(_,path){loaded=new TextDecoder().decode(path.subarray(0,path.indexOf(0)));return null;}};
+ const tool=createBrowserPetEditorTool(world,{drive:assert.fail});
+ const request={breedPath:paths[1].toLowerCase(),age:12,sex:'female'};
+ await assert.rejects(tool.make(request),error=>error.petEditorCode==='breed');
+ assert.equal(loaded,paths[1]);
+ loaded=null;
+ world.nativeContentSwitch={breedOff:index=>index===1};
+ await assert.rejects(tool.make(request),error=>error.petEditorCode==='breed');
+ assert.equal(loaded,null);
+ assert.equal(heap.stackDiagnostics().frames,0);
+});
+
 test('a template request is checked before it queues, and the tool gets a copy',async()=>{
  const asked=[],f=service({make:async request=>{asked.push(request);return{name:TEST_PETS.newScottie.breed,bytes:BYTES};}});
- for(const bad of [null,[],{breed:0,sex:'male'},{breed:-1,sex:'male',age:12},{breed:1.5,sex:'male',age:12},{breed:0,sex:'other',age:12},
+ for(const bad of [null,[],{breed:0,sex:'male'},{draftFiles:[],age:12,sex:'male'},{breed:0,draftFiles:[],age:12,sex:'male'},{breed:-1,sex:'male',age:12},{breed:1.5,sex:'male',age:12},{breed:0,sex:'other',age:12},
   {breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[0]-1},{breed:0,sex:'male',age:BROWSER_PET_EDITOR_AGES[1]+1},{breed:0,sex:'male',age:12,name:ADOPTION_NAMES.adopted}])
   assert.throws(()=>f.options.template(bad),TypeError,JSON.stringify(bad));
  assert.deepEqual(f.runs,[],'nothing queued');

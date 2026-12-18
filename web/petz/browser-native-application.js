@@ -696,7 +696,10 @@ if(editorEnabled){
    const captured=clientInput.hostServices.getCapture();
    if(captured!==null)windows.sendMessage(captured,0x1f,0,0);
   },
-  mount:trial=>trial.mount({world,fs,prepareLocalResource,customBreeds}),
+  mount:trial=>{
+   if(trial.breedPath&&(damagedLocalBreeds||!customBreeds&&uiConfiguration.customBreedsActive))throw Error('Local breed inventory unavailable');
+   return trial.mount({world,fs,prepareLocalResource,customBreeds});
+  },
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
   canStart:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2&&
    !world.holdWideRoomFrame?.()&&['room','playpen'].includes(stage.snapshot().mode)&&
@@ -704,7 +707,7 @@ if(editorEnabled){
    !world.global66a088?.fieldc&&!world.global66a338?.execution.field3430.field114
  });
 }
-const petEditorOptions=createBrowserPetEditorOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserPetEditorState(cheatPolicy).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:editorTool,pets:()=>localFilePets('list'),preview:createBrowserPetEditorPreview({breeds,registry})});
+const petEditorOptions=createBrowserPetEditorOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserPetEditorState(cheatPolicy).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:editorTool,makeDraft:assetTrial?.makeTemplate,pets:()=>localFilePets('list'),preview:createBrowserPetEditorPreview({breeds,registry})});
 // Port addition: Rehome a Pet at the Adoption Center (native-adoption-rehome.js; the page's dialogs, browser-rehoming.js).
 {const adoptionRehome=createNativeAdoptionRehome(world,{policy:world.nativeUiAvailability,playerEnabled:()=>rehome?.enabled!==false,shared:()=>uiConfiguration?.rehoming?.enabled===true||rehome?.usesCustomServer===true,visitSeconds:uiConfiguration?.rehoming?.visitSeconds,open:kind=>onRehomeRequest?.(kind)});if(adoptionRehome)world.nativeAdoptionRehome=adoptionRehome;}
 const rehoming=createNativeRehomingOperations(world,{manager,filesystem:fs,run:task=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(()=>{

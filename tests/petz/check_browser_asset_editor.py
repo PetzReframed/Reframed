@@ -335,6 +335,12 @@ async def check(page, origin, bundle, out):
     wardrobe = (await call('list_asset_templates', kind='clothes'))['templates']
     sweater = next(row for row in wardrobe if row['name'] == 'Black Sweater.clo')
     garment = await call('edit_asset', kind='clothes', templateId=sweater['id'], colors=[{'from': 35, 'to': 145}])
+    exported = await call('export_asset', assetId=garment['assetId'])
+    assert exported['nextOffset'] is None
+    upload = await call('upload_chunk', size=exported['size'], data=exported['data'])
+    garment = await call('import_appearance', name=exported['name'], uploadId=upload['uploadId'])
+    await call('discard_upload', uploadId=upload['uploadId'])
+    assert (await call('validate_asset', assetId=garment['assetId']))['sha256'] == exported['sha256']
     slots = (await call('pet_outfit', assetId=current, clothesId=garment['assetId']))['slots']
     dressed = await call('pet_dress', assetId=current, slot=slots[0], clothesId=garment['assetId'])
     assert (await call('export_bundle', assetIds=[dressed['assetId']]))['size'] > data['size']
@@ -350,6 +356,27 @@ async def check(page, origin, bundle, out):
     if out:
         await page.screenshot(path=out / 'outfit-live.png')
     await call('pen_end')
+    assert await primary.evaluate(ROOM) == empty
+    assert await page.evaluate(SAVED) == 0
+
+    # Generate a pet from a new breed and verify that neither its template
+    # nor the live trial leaves a breed in the regular adoption catalog.
+    catalog = (await call('list_asset_templates', kind='cat'))['templates']
+    base = next(item['id'] for item in catalog if item['name'] == 'Calico.cat')
+    custom = await call('edit_asset', kind='cat', templateId=base, breedName='Dapple', breedId=22010,
+                        colors=[{'from': 15, 'to': 145}])
+    generated = await call('pet_create', breedAssetId=custom['assetId'], age=30, sex='female', name=name)
+    generated_id = generated['assetId']
+    assert (await call('pet_inspect', assetId=generated_id))['breed'] == 'Dapple'
+    assert (await call('pet_breeds'))['breeds'] == breeds
+    await call('pet_views', assetId=generated_id, angles=[45], picture=(256, 256), label='custom')
+    changed_pet = await call('pet_edit', assetId=generated_id, eyelids=edits)
+    links = (await call('validate_asset', assetId=changed_pet['assetId']))['dependencies']
+    assert [row['assetId'] for row in links] == [custom['assetId']]
+    await call('pen_run', assetId=changed_pet['assetId'])
+    await call('pen_watch', picture=(640, 400), label='custom-live')
+    await call('pen_end')
+    assert (await call('pet_breeds'))['breeds'] == breeds
     assert await primary.evaluate(ROOM) == empty
     assert await page.evaluate(SAVED) == 0
 
