@@ -34,7 +34,7 @@ for(const {tree:folder,install} of json(join(tree,'index.json')).modules){
  const block=get('6','63'),record=get('10','1003');
  if(!block||!record||record.length<76)throw Error('Invalid original item '+templateId);
  const visualHashes={};
- for(const row of resources)if(['SPR','LNZ','CLZ','BMP'].includes(row.type))
+ for(const row of resources)if(['SPR','FLH','FLM','LNZ','CLZ','BMP'].includes(row.type))
   visualHashes[row.type+':'+row.name.toUpperCase()]=customBreedSha256(bytes.subarray(row.offset,row.offset+row.size));
  rows.push({templateId,id:record.readInt32LE(68),flags:record.readInt32LE(72),key:identityStrings(block).get(1002)??'',sha256:hash,petz4:true,visualHashes});
 }

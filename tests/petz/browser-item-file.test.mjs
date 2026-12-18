@@ -250,6 +250,31 @@ test('item imports use the original behavior with validated visual resources',{s
   assert.equal(itemResources(stock,bytes,original)[0].type,'LNZ');
  });
 
+ await t.test('a toy can replace paint with a solid model without changing its animation skeleton',()=>{
+  const lnz=row(original,'LNZ');
+  const model=['[Num Ballz]','1','[Key Balls]','0','0','0','[Default Scales]','65','65',
+   '[Add Ball]','0 10 -12 0 120 0 0 0 0 2 20','1 0 -12 0 121 0 0 0 0 -1 7',
+   '[Linez]','1 2 0 -1 0 0 90 80','[Ballz Info]','142 0 0 0 2 50 8 -1'].join('\n');
+  function edit(text){
+   const bytes=original.slice();
+   bytes.fill(32,lnz.offset,lnz.offset+lnz.size);
+   bytes.set(new TextEncoder().encode(text+'\n'),lnz.offset);
+   return itemResources(stock,bytes,original);
+  }
+  const [result]=edit(model);
+  assert.equal(result.type,'LNZ');
+  assert.equal(new TextDecoder().decode(result.bytes).trim(),model);
+  for(const changed of [
+   model.replace('0 10 -12','1 10 -12'), // circular parent
+   model.replace('1 2 0 -1','1 3 0 -1'), // missing endpoint
+   model.replace('1 2 0 -1','1 1 0 -1'),
+   model.replace('1 2 0 -1 0 0 90 80',Array(33).fill('1 2 0 -1 0 0 90 80').join('\n')),
+   model.replace('1\n[Key Balls]','2\n[Key Balls]'),
+   model.replace('8 -1','8 0'), // no texture table
+   model.replace('[Linez]','[Move]')
+  ])assert.throws(()=>edit(changed),refusal('appearance'));
+ });
+
  await t.test('a clothing clone uses its own ID and the original clothing slot',()=>{
   const bytes=alias(garment,19999);
   changeText(bytes,'CLZ','71','81');

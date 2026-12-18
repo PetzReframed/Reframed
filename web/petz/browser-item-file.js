@@ -3,7 +3,7 @@
 import {customBreedSha256,identityStrings,readItemModule} from './custom-breed-file.js';
 import {NATIVE_LEGACY_TOY_LOAD_INFO} from './native-legacy-toy-load-info.js';
 import {NATIVE_ITEM_CODE_EVIDENCE} from './native-item-code-evidence.js';
-import {validateToySprite} from './browser-item-sprites.js';
+import {filmstripSprite,validateToySprite} from './browser-item-sprites.js';
 import {isNativeResourceName,validateNativeResourceBitmap} from './native-resource-inspection.js';
 import {localFileNameWith} from '../shared/browser-local-files-core.js';
 
@@ -35,7 +35,7 @@ function moduleData(bytes){
  let total=0;
  for(const row of module.resources){
   const {type,name,language}=row,key=type+':'+name.toUpperCase();
-  if(!visuals.has(type)&&key!=='6:63'&&key!=='10:1003')continue;
+  if(!visuals.has(type)&&type!=='FLH'&&type!=='FLM'&&key!=='6:63'&&key!=='10:1003')continue;
   total+=row.size;
   check(isNativeResourceName(name)&&/^\d{1,5}$/.test(language)&&Number(language)<=65535&&
    row.size>0&&total<=bytes.length&&!rows.has(key)&&module.sections.some(s=>!(s.flags&0x20000000)&&
@@ -169,8 +169,72 @@ function compatible(row,other){
    (Number.isInteger(value)||table==='paint ballz'&&index>=2&&index<=4)&&value>=range[0]&&value<=range[1];
  });
 }
+// A self-contained toy can replace painted details with actual geometry.
+// Keep the skeleton used by its animation. Only the extra balls, their lines
+// and the appearance of the original balls can change independently.
+function remodelToy(before,after){
+ const tables=new Set(['num ballz','key balls','default scales','add ball','linez','ballz info','texture list','paint ballz']);
+ function sections(rows){
+  const parts=new Map();
+  for(const {text,table} of rows){
+   if(!tables.has(table))return null;
+   if(text[0]==='['){
+    if(parts.has(table)||text.toLowerCase()!=='['+table+']')return null;
+    parts.set(table,[]);
+   }else if(!parts.has(table)||text.startsWith('#'))return null;
+   else parts.get(table).push(text);
+  }
+  return parts;
+ }
+ const base=sections(before),model=sections(after);
+ if(!base||!model||!model.has('add ball')||model.has('paint ballz'))return false;
+ const fail=message=>{throw new ItemFileError('appearance',message);};
+ const list=key=>model.get(key)??[];
+ const checkRow=(text,ranges,min=ranges.length)=>{
+  const tokens=text.split(/\s*,\s*|\s+/),values=tokens.map(Number);
+  if(values.length<min||values.length>ranges.length||tokens.some((s,i)=>
+    !/^[+-]?\d+$/.test(s)||values[i]<ranges[i][0]||values[i]>ranges[i][1]))fail('Invalid toy geometry row.');
+  return values;
+ };
+ const n=Number(base.get('num ballz')?.[0]);
+ if(!Number.isInteger(n)||n<1||n>512||base.get('ballz info')?.length!==n||
+    list('num ballz').length!==1||list('num ballz')[0]!==String(n)||list('ballz info').length!==n)return false;
+ // The native reader ignores annotations like "head" after a single integer.
+ const keys=base.get('key balls')??[];
+ if(keys.length!==list('key balls').length||keys.some((key,i)=>key.split(/\s/)[0]!==list('key balls')[i].split(/\s/)[0]))return false;
+ const scales=list('default scales');
+ if(scales.length!==(base.get('default scales')?.length??0))return false;
+ for(const line of scales)checkRow(line.split(/\s/)[0],[scale]);
+ const textures=list('texture list');
+ if(textures.length>(base.get('texture list')?.length??0))return false;
+ textures.forEach((text,i)=>{
+  if(!compatible({table:'texture list',text:base.get('texture list')[i]},{table:'texture list',text}))fail('Unknown toy texture.');
+ });
+ const slot=[-1,textures.length-1],fuzz=[-1,7],outline=[-1,64],group=[-1,14];
+ for(const row of list('ballz info'))checkRow(row,[color,color,color,fuzz,outline,size,group,slot]);
+ const extra=list('add ball'),lines=list('linez'),count=n+extra.length;
+ // Native Add Ball storage has 445 records. Each line index is one byte,
+ // with 32 available slots per endpoint in the native adjacency table.
+ if(extra.length>445||count>512||lines.length>256)fail('Too many extra balls or lines.');
+ const points=Array.from({length:n},()=>[0,0,0]);
+ for(const row of extra){
+  const values=checkRow(row,[[0,points.length-1],position,position,position,color,color,color,
+    fuzz,group,outline,[1,200],[0,0],[0,0],slot,[-1,n-1]],11);
+  const point=points[values[0]].map((v,i)=>v+values[1+i]);
+  if(point.some(v=>Math.abs(v)>512))fail('An extra ball is too far from its base.');
+  points.push(point);
+ }
+ const endpoint=[0,count-1],links=new Uint8Array(count);
+ for(const row of lines){
+  const [a,b]=checkRow(row,[endpoint,endpoint,fuzz,color,color,color,[0,200],[0,200],[-2,64],[-1,1]],8);
+  if(a===b||++links[a]>32||++links[b]>32)fail('Invalid toy line connections.');
+ }
+ return true;
+}
 function validateDefinition(original,candidate,type){
  const before=definitionRows(original,type),after=definitionRows(candidate,type);
+ if(type==='LNZ'&&after.some(row=>row.table==='add ball')&&
+    (before.length!==after.length||before.some((r,i)=>r.table!==after[i].table))&&remodelToy(before,after))return;
  // Paint rows do not allocate attachment IDs. Permit a changed number
  // of marks anchored to the same balls and texture slots as the template.
  const mark=row=>type==='LNZ'&&row?.table==='paint ballz'&&/^\d/.test(row.text);
@@ -219,12 +283,32 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
   originals=Array.from(source.rows.values(),row=>({...row,bytes:slice(originalModuleBytes,row)}));
  }
  const result=[];
+ let converted=0;
+ const resolve=(type,name)=>{
+  const exact=candidate.rows.get(type+':'+name.toUpperCase());
+  if(exact)return exact;
+  if(stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){
+   return candidate.rows.get(type+':'+(candidate.sourceKey+name.slice(stockRow.key.length)).toUpperCase());
+  }
+ };
+ const pristine=row=>candidate.parent.visualHashes?.[row.type+':'+row.name.toUpperCase()]===customBreedSha256(slice(bytes,row));
  for(const {type,name,language,bytes:original} of originals){
   if(!visuals.has(type)||type==='LNZ'&&info.kind!=='toy'||type==='CLZ'&&info.kind!=='clothes')continue;
-  const key=type+':'+name.toUpperCase();
-  let replacement=candidate.rows.get(key);
-  if(!replacement&&stockRow.key&&candidate.sourceKey&&name.toUpperCase().startsWith(stockRow.key.toUpperCase())){
-   replacement=candidate.rows.get(type+':'+(candidate.sourceKey+name.slice(stockRow.key.length)).toUpperCase());
+  const replacement=resolve(type,name);
+  if(type==='SPR'&&!replacement){
+   const header=resolve('FLH',name),pixels=resolve('FLM',name);
+   if(!header&&!pixels)continue;
+   check(header&&pixels&&header.language===pixels.language,'appearance','Incomplete Petz 4 filmstrip '+name+'.');
+   // Stock Petz 4 filmstrips already have a converted equivalent.
+   if(pristine(header)&&pristine(pixels))continue;
+   let sprite;
+   try{sprite=filmstripSprite(original,slice(bytes,header),slice(bytes,pixels));}
+   catch(error){throw new ItemFileError('appearance','Invalid Petz 4 filmstrip '+name+'. '+error.message);}
+   if(equal(original,sprite))continue;
+   converted+=sprite.length;
+   check(converted<=16*1024*1024,'appearance','The converted filmstrips are too large.');
+   result.push({type,name,language,bytes:sprite});
+   continue;
   }
   if(!replacement)continue;
   const uploaded=slice(bytes,replacement);
@@ -237,8 +321,7 @@ export function itemResources(info,bytes,originalModuleBytes,onFallback){
   }catch(error){
    // A retail Petz 4 picture or definition can differ structurally from
    // the Petz 5 behavior's resources. Only an exact original may fall back.
-   const known=candidate.parent.visualHashes?.[type+':'+replacement.name.toUpperCase()];
-   if(known&&known===customBreedSha256(uploaded)){
+   if(pristine(replacement)){
     onFallback?.({type,name});
     continue;
    }

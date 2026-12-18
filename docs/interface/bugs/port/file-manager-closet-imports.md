@@ -10,6 +10,8 @@ The [reader](../../../../web/petz/browser-item-file.js) identifies the game and
 template, then compares the visual resources with the stock definitions.
 The [startup loader](../../../../web/petz/browser-local-files-runtime.js)
 registers replacements and new catalog entries before the first directory scan.
+Petz 4 uses FLH and FLM resources for shelf pictures. The [filmstrip reader](../../../../web/petz/browser-item-sprites.js)
+checks the frame groups and converts edited pixels to the game's SPR format.
 The original file remains available for download and Reframed backups.
 An invalid item is left out of the catalog without blocking the other files.
 

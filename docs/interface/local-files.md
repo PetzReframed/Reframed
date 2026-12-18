@@ -387,7 +387,10 @@ item ID. Reload the game to rebuild the closets after adding or deleting files.
   deleting its file.
 
 The item keeps the built-in behavior. Compatible changes to sprites, textures,
-colors and model data are read from the file. Incompatible original host costumes
+colors and model data are read from the file. Petz 4 shelf pictures keep
+their transparency. Simple toy models can replace painted markings with
+extra balls and connecting lines while keeping their original skeleton.
+Incompatible original host costumes
 can use the built-in definition. Select the file to see a compatibility notice.
 
 **Pigz and Bunnyz.** Add a pig or bunny breed as `.pig` or `.bunny`. A breed made

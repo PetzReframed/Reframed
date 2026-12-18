@@ -1,6 +1,7 @@
 import {readItemModule} from '../../web/petz/custom-breed-file.js';
+import {maxFrames,transparentIndex,readStrip,spriteGroups,encodeSprite} from '../../web/petz/browser-item-sprites.js';
 
-const maxFrames=4096,maxPixels=64*1024*1024,maxBase64=900000,transparentIndex=253;
+const maxBase64=900000;
 const frame={type:'integer',minimum:0,maximum:maxFrames-1},index={type:'integer',minimum:0,maximum:255};
 const selector={kind:{type:'string',enum:['toy','clothes'],default:'toy'},templateId:{type:'string'},
  assetId:{type:'string',pattern:'^draft-[0-9]+$'},resource:{type:'string',minLength:1,maxLength:255},frame};
@@ -20,50 +21,6 @@ function base64(bytes){
  let text='';
  for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return btoa(text);
-}
-
-// FLH 101 records and FLM coverage follow server/petz/legacy_filmstrip.py.
-// Aliases also need the same shape so one frame cannot edit another's padding.
-function readStrip(bytes,header,data,budget){
- const view=new DataView(bytes.buffer,bytes.byteOffset+header.offset,header.size);
- const u=i=>view.getUint32(i,true),w=i=>view.getUint16(i,true),s=i=>view.getInt16(i,true);
- check(header.size>=12&&u(0)===101&&w(10)===0,'Expected an FLH 101 header.');
- const count=w(4),maxWidth=w(6),maxHeight=w(8);
- budget.frames+=count;
- check(count&&budget.frames<=maxFrames&&header.size===12+count*40&&maxWidth&&maxHeight);
- const frames=[],blocks=new Map();
- for(let frame=0;frame<count;frame++){
-  const at=12+frame*40,x=s(at),y=s(at+2),width=s(at+4)-x,height=s(at+6)-y;
-  check(bounded(width,maxWidth)&&bounded(height,maxHeight),'Invalid filmstrip rectangle.');
-  budget.pixels+=width*height;
-  check(budget.pixels<=maxPixels,'Too many filmstrip pixels.');
-  const stride=(width+3)&~3,offset=u(at+36),size=stride*height;
-  check(offset+size<=data.size,'Frame exceeds its FLM resource.');
-  let name='';
-  for(let i=at+16;i<at+32;i++){
-   const c=view.getUint8(i);
-   if(!c)break;
-   check(c>=32&&c<=126,'Invalid filmstrip frame name.');
-   name+=String.fromCharCode(c);
-  }
-  const record={frame,x,y,width,height,name,flags:u(at+32)};
-  if(size){
-   if(!blocks.has(offset))blocks.set(offset,{at:data.offset+offset,width,height,stride,shared:[]});
-   const block=blocks.get(offset);
-   check(width===block.width&&height===block.height,'Shared filmstrip frames have different dimensions.');
-   block.shared.push(frame);
-   record.block=block;
-  }
-  frames.push(record);
- }
- const ordered=[...blocks.values()].sort((a,b)=>a.at-b.at);
- let cursor=data.offset;
- for(const block of ordered){
-  check(cursor===block.at,'Filmstrip pixels overlap or have gaps.');
-  cursor+=block.stride*block.height;
- }
- check(cursor===data.offset+data.size,'Unclaimed filmstrip pixels.');
- return {resource:header.name,header,data,maxWidth,maxHeight,frames,blocks:ordered};
 }
 
 function strips(asset,optional=false){
@@ -207,76 +164,6 @@ function copyPixels(blocks,bytes,replay){
   const row=at+y*stride;
   replay.set(bytes.subarray(row,row+width),row);
  }
-}
-
-// The game reads the SPR derived by server/petz/legacy_filmstrip.py. Keep
-// terminal and blank frames so the animation still uses its original timing.
-function spriteGroups(frames){
- const groups=[],names=new Set();
- let group;
- for(const frame of frames){
-  const {name,width,height,flags}=frame;
-  check(!(flags&~7)&&(width===0)===(height===0),'Invalid filmstrip playback flags or bounds.');
-  if(!group){
-   check(name&&!names.has(name.toLowerCase()),'Expected a distinct filmstrip group name.');
-   names.add(name.toLowerCase());
-   group={name,frames:[]};
-   groups.push(group);
-  }else check(!name,'Overlapping filmstrip groups.');
-  group.frames.push(frame);
-  if(flags&4)group=null;
- }
- check(!group,'Unterminated filmstrip group.');
- return groups;
-}
-
-// The sizing pass only counts runs. Each literal run uses one palette
-// byte per visible pixel. Transparent runs have just the high-bit marker.
-function encodeSprite(bytes,groups,output){
- const view=output&&new DataView(output.buffer);
- const u=(i,n)=>view?.setUint32(i,n,true),w=(i,n)=>view?.setUint16(i,n,true);
- const base=4+groups.length*4;
- let pos=base;
- u(0,groups.length);
- for(const [i,{name,frames}] of groups.entries()){
-  u(4+4*i,pos-base);
-  if(output){
-   output[pos]=name.length;
-   for(let j=0;j<name.length;j++)output[pos+1+j]=name.charCodeAt(j);
-  }
-  pos+=name.length+2;
-  u(pos,8);u(pos+4,frames.length);
-  const records=pos+8,payload=records+24*frames.length+4;
-  pos=payload;
-  let raw=0;
-  for(const [j,{x,y,width,height,block}] of frames.entries()){
-   const record=records+24*j;
-   w(record,x);w(record+2,y);w(record+8,height);w(record+10,width);
-   u(record+12,pos-payload);u(record+16,raw);u(record+20,block?1:5);
-   if(!block)continue;
-   raw+=width*height;
-   const start=pos;
-   pos+=4;
-   for(let row=height-1;row>=0;row--){
-    const at=block.at+row*block.stride,end=at+width;
-    for(let a=at;a<end;){
-     const clear=bytes[a]===transparentIndex,limit=Math.min(a+128,end);
-     let b=a+1;
-     while(b<limit&&(bytes[b]===transparentIndex)===clear)b++;
-     if(output)output[pos]=((b-a)&127)|(clear?128:0);
-     pos++;
-     if(!clear){
-      if(output)output.set(bytes.subarray(a,b),pos);
-      pos+=b-a;
-     }
-     a=b;
-    }
-   }
-   u(start,pos-start);
-  }
-  u(payload-4,pos-payload);
- }
- return pos;
 }
 
 // clean starts as a copy of the verified installed module. The caller

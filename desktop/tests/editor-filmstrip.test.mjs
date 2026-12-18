@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {inspectFilmstrip,editFilmstrip,renderFilmstrip,validateFilmstripEdit,replayFilmstrips,remapFilmstrips} from '../src/editor-filmstrip.js';
+import {filmstripSprite,scan} from '../../web/petz/browser-item-sprites.js';
 import {changedResources} from '../src/editor-assets.js';
 
 const header=512+176,pixels=header+12+4*40;
@@ -172,4 +173,25 @@ test('generic palette swaps change shared filmstrip art once and leave transpare
  const [row]=changedResources(asset,original);
  assert.equal(row.type,'SPR');
  assert.throws(()=>remapFilmstrips(asset,new Map([[9,253]])),/visible filmstrip color/);
+});
+
+test('File Manager converts legacy transparency edits while preserving shared and blank frames',()=>{
+ const source=fixture();
+ const bytes=editFilmstrip(source,{resource:'1',colors:[{from:3,to:9}]});
+ const [{bytes:stock}]=replayFilmstrips({...source,bytes},source.bytes.slice());
+ const flh=bytes.slice(header,pixels),flm=bytes.slice(pixels,pixels+12);
+ assert.deepEqual(filmstripSprite(stock,flh,flm),stock);
+ flm[1]=253;
+ const sprite=filmstripSprite(stock,flh,flm);
+ assert.equal(sprite.length,stock.length-2);
+ const [play,roll]=scan(sprite,()=>true,true);
+ assert.deepEqual([...play.frames[0].data],[1,255,2,255,9,255,9,255,0,0,0,0]);
+ assert.deepEqual(play.frames[1].data,play.frames[0].data);
+ assert.equal(roll.frames.length,2);
+ assert.equal(roll.frames[1].record[20],5);
+ const renamed=flh.slice();
+ renamed[28]=88;
+ assert.throws(()=>filmstripSprite(stock,renamed,flm));
+ assert.throws(()=>filmstripSprite(stock,flh,flm.slice(1)),/exceeds/);
+ assert.throws(()=>filmstripSprite(stock,flh,new Uint8Array(12).fill(253)),/visible/);
 });

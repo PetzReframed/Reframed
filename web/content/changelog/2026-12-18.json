@@ -2,7 +2,7 @@
   "changes": [
     {
       "type": "add",
-      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. Reload after adding or deleting item files."
+      "message": "Upload Petz 4 and Petz 5 toys and clothes in File Manager. Each file shows its source game. Edited Petz 4 shelf pictures and extra balls on simple toy models carry over. Keep the original item ID to replace its appearance or give a single closet item a new ID to keep both. Reload after adding or deleting item files."
     },
     {
       "type": "add",
