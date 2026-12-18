@@ -2,6 +2,7 @@
 // resource offset nor executable bytes are an input to these tools.
 import {inspectCustomBreedFile,matchBreedProgram,readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {replaceBreedLnz} from '../../web/petz/breed-file.js';
+import {editToySprite,inspectToySprite,validateToySprite} from './editor-sprites.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {nativeDefinitionColor} from '../../web/petz/color-state.js';
 import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
@@ -300,8 +301,8 @@ export function inspectAsset(asset,{resource,section:requested,start=0}={}){
 }
 
 const equal=(a,b)=>a.length===b.length&&a.every((value,index)=>value===b[index]);
-// Use the trusted layout exclusively. Reproduce edits from recognized field
-// values and sprite literals, then compare the entire file, including code.
+// Use only the installed resource directory. Validate repacked toy frames
+// and compare the entire file, including the program and other resources.
 export function changedResources(asset,templateBytes){
  const {kind,bytes}=asset;
  requireValue(['pig','bunny','toy','clothes'].includes(kind)&&templateBytes.length===bytes.length,'This template requires fixed-size resources.');
@@ -309,7 +310,13 @@ export function changedResources(asset,templateBytes){
  for(const row of moduleRows({kind,bytes:templateBytes})){
   const dest=slice(clean,row),candidate=slice(bytes,row),{type,name,language}=row;
   if(equal(dest,candidate))continue;
-  if(type==='SPR')sprite(dest,{copyFrom:candidate});
+  if(type==='SPR'){
+   sprite(dest,{copyFrom:candidate});
+   if(kind==='toy'&&!equal(dest,candidate)){
+    validateToySprite(slice(templateBytes,row),candidate);
+    dest.set(candidate);
+   }
+  }
   else if(type===(kind==='clothes'?'CLZ':'LNZ')){
    const after=definition(candidate,type),changes=[];
    for(const [section,entries] of definition(dest,type).sections){
@@ -357,8 +364,17 @@ function appearanceColors(bytes,type,original,record){
   });
  }
 }
-export function renderAsset(asset,{palette,frame=0,templateBytes}={}){
+function toyResource(rows,resource){
+ const matches=rows.filter(row=>row.type==='SPR'&&row.name===resource);
+ requireValue(matches.length===1,'Choose a unique toy sprite resource.');
+ return matches[0];
+}
+export function renderAsset(asset,{palette,frame=0,templateBytes,resource,sequence}={}){
  const {bytes,kind}=asset;
+ if(resource!==undefined||sequence!==undefined){
+  requireValue(kind==='toy'&&resource&&sequence,'Choose a toy resource and sequence.');
+  return inspectToySprite(slice(bytes,toyResource(moduleRows(asset),resource)),{resource,sequence,frame},palette,true);
+ }
  const bitmap=image=>{
   integer(frame,0,0);
   return {...image,frame,frames:1,source:'bitmap',swatches:[]};
@@ -415,7 +431,15 @@ const colorSchema={type:'string',pattern:'^#[0-9a-fA-F]{6}$'};
 const indexSchema={type:'integer',minimum:0,maximum:255};
 const object=(properties,required=Object.keys(properties))=>({type:'object',properties,required,additionalProperties:false});
 const selector={kind:kindSchema,templateId:string,assetId:string};
+const toySelector={templateId:string,assetId:string};
+const frameIndex={type:'integer',minimum:0,maximum:1023};
+const coordinate={type:'integer',minimum:-1024,maximum:1024};
+const dimension={type:'integer',minimum:1,maximum:256};
+const toyFrame=object({resource:string,sequence:string,frame:frameIndex,x:coordinate,y:coordinate,
+ width:dimension,height:dimension,pixels:{type:'string',minLength:4,maxLength:349528}});
 export const assetEditorTools=[
+ {name:'inspect_toy_sprites',description:'Choose templateId or assetId. List toy sprite resources, then pass resource to see named sequences and frame bounds. Add sequence and zero-based frame for top-down base64 pixels. indexAlpha uses pairs of palette index and alpha (0 or 255), with a base64 BGRA palette. rgba uses RGBA bytes with alpha 0, 85, 170 or 255.',inputSchema:object({...toySelector,resource:string,sequence:string,frame:frameIndex},[])},
+ {name:'edit_toy_sprites',description:'Stage a toy appearance from templateId or assetId. Replace named frames including their transparent outline. Supply x,y (top left), width,height and top-down base64 pixels in the format returned by inspect_toy_sprites. Keep each resource within its original compressed capacity. Behavior and animation names stay unchanged.',inputSchema:object({...toySelector,frames:{type:'array',minItems:1,maxItems:512,items:toyFrame}},['frames'])},
  {name:'list_asset_templates',description:'List built-in Petz templates of one kind. Clothing uses .clo. Only toys marked liveTrial can be used with pen_run. An edit always starts from a template or its staged copy.',inputSchema:object({kind:kindSchema})},
  {name:'inspect_asset',description:'List editable sections and palette indices for a templateId or assetId. Supply resource, section and optional zero-based start for up to 64 rows, including variation branches.',inputSchema:object({...selector,kind:{type:'string',enum:kinds},resource:string,section:{type:'string',enum:Object.keys(columns)},start:{type:'integer',minimum:0,maximum:4095}},['kind'])},
  {name:'edit_asset',description:'Stage a copy of a built-in template or a previous edit. Map palette indices in definitions and indexed item sprites, or change individual numeric fields. Cat and dog edits replace the breed unless you supply both a new breedName no longer than the original and an unused breedId.',inputSchema:object({
@@ -432,6 +456,24 @@ export const assetEditorTools=[
   rows:{type:'array',minItems:1,maxItems:256,items:{type:'string',minLength:1,maxLength:256}},
  })},
 ];
+
+function editToy(input,frames){
+ requireValue(Array.isArray(frames)&&frames.length&&frames.length<=512,'Supply 1 to 512 frames.');
+ const rows=moduleRows(input).filter(row=>row.type==='SPR'),groups=new Map();
+ let length=0;
+ for(const frame of frames){
+  requireValue(frame&&Object.keys(frame).every(key=>Object.hasOwn(toyFrame.properties,key))&&
+   typeof frame.pixels==='string','Invalid toy frame.');
+  length+=frame.pixels.length;
+  requireValue(length<=900000,'Supply at most 900000 base64 characters per edit.');
+  const row=toyResource(rows,frame.resource);
+  if(!groups.has(row))groups.set(row,[]);
+  groups.get(row).push(frame);
+ }
+ const bytes=new Uint8Array(input.bytes);
+ for(const [row,edits] of groups)editToySprite(slice(bytes,row),edits);
+ return {kind:input.kind,name:input.name,bytes};
+}
 
 export function createAssetTools(context){
  const tools=assetEditorTools;
@@ -473,7 +515,8 @@ export function createAssetTools(context){
    inspectAsset(asset);
    return stage(asset);
   }
-  const {kind,assetId,templateId}=args;
+  const sprites=name==='inspect_toy_sprites'||name==='edit_toy_sprites';
+  const {kind=sprites?'toy':undefined,assetId,templateId}=args;
   requireValue(modules.includes(kind)||name==='inspect_asset'&&kinds.includes(kind),'Unsupported asset kind.');
   if(name==='list_asset_templates')return {kind,templates:(await context.templates(kind)).map(({id,name})=>
    kind==='toy'?{id,name,liveTrial:Boolean(trialToy(id))}:{id,name})};
@@ -481,13 +524,21 @@ export function createAssetTools(context){
   const input=assetId===undefined?await builtIn(kind,templateId):await context.get(assetId);
   requireValue(input?.kind===kind,'This asset is not in the selected category.');
   if(name==='inspect_asset')return inspectAsset(input,args);
+  if(name==='inspect_toy_sprites'){
+   const rows=moduleRows(input).filter(row=>row.type==='SPR');
+   if(args.resource===undefined){
+    requireValue(args.sequence===undefined&&args.frame===undefined,'Choose a sprite resource.');
+    return {resources:rows.map(({name,size})=>({resource:name,capacity:size}))};
+   }
+   return inspectToySprite(slice(input.bytes,toyResource(rows,args.resource)),args,args.frame===undefined?null:await context.palette());
+  }
   const original=assetId===undefined?input:await builtIn(kind,input.templateId);
   const breed=kind==='cat'||kind==='dog';
   if(assetId!==undefined){
    if(breed)requireValue(inspectCustomBreedFile(input.name,input.bytes).parent===original.name,'Wrong breed parent.');
    else changedResources(input,original.bytes);
   }
-  const edited=editModule(input,args);
+  const edited=name==='edit_toy_sprites'?editToy(input,args.frames):editModule(input,args);
   if(!breed)changedResources(edited,original.bytes);
   return stage({...edited,templateId:original.templateId});
  }

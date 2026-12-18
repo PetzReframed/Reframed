@@ -203,6 +203,63 @@ test('the client can find templates that work in live trials',async()=>{
  assert.deepEqual(result.templates.map(t=>t.liveTrial),[true,false,true,true,false]);
 });
 
+test('toy frame edits round trip transparent pixels, placement and named sequences through installation',async()=>{
+ const spr=new Uint8Array(80),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
+ u(0,1);spr.set([1,65,0],8);u(11,8);u(15,1);d.setUint16(27,1,true);d.setUint16(29,2,true);
+ u(39,1);u(43,33);u(47,7);spr.set([129,1,35],51);
+ const kind='toy',bytes=moduleFixture('SPR',spr),palette=new Uint8Array(1024);
+ const {call,staged}=session({kind,name:'Seeds.toy',bytes},async()=>palette);
+ const templateId='base',resource='1',sequence='A',frame=0;
+ const before=await call('inspect_toy_sprites',{templateId,resource,sequence,frame});
+ assert.equal(before.pixels,btoa('\0\0\x23\xff'));
+ const edit={resource,sequence,frame,x:5,y:-2,width:3,height:1,pixels:btoa('\x23\xff\0\0\x37\xff')};
+ const {id}=await call('edit_toy_sprites',{templateId,frames:[edit]});
+ const result=await call('inspect_toy_sprites',{assetId:id,resource,sequence,frame});
+ for(const key of Object.keys(edit))assert.equal(result[key],edit[key]);
+ const asset=staged.get(id);
+ const flat=renderAsset(asset,{palette});
+ assert.deepEqual([...flat.rgba].filter((_,i)=>i%4===3),[255,0,255]);
+ assert.deepEqual(renderAsset(asset,{palette,resource,sequence,frame}).rgba,flat.rgba);
+ const storage={getItem(){return this.saved??null;},setItem(key,s){this.saved=s;}};
+ const install=editorInstaller({storage,application:()=>({localFiles:{}})},{template:async()=>bytes});
+ await install.install(asset);
+ assert.deepEqual((await install.overrides()).get(templateId)[0].bytes,asset.bytes.slice(640));
+ for(const index of [2,640+9,640+23,640+35,640+39,640+51,640+79]){
+  const bad=asset.bytes.slice();bad[index]^=1;
+  assert.throws(()=>changedResources({...asset,bytes:bad},bytes));
+ }
+ const {id:next}=await call('edit_asset',{kind,assetId:id,colors:[{from:35,to:25}]});
+ assert.equal((await call('inspect_toy_sprites',{assetId:next,resource,sequence,frame})).pixels,btoa('\x19\xff\0\0\x37\xff'));
+ for(const patch of [{frame:1},{sequence:'B'},{resource:'2'},{x:-5000},{pixels:'AA=='},{pixels:btoa('abcdef')},
+  {width:40,pixels:btoa('\x01\xff'.repeat(40))},{width:1,pixels:btoa('\0\0')},{offset:0}]){
+  await assert.rejects(call('edit_toy_sprites',{templateId,frames:[{...edit,...patch}]}));
+ }
+ await assert.rejects(call('edit_toy_sprites',{templateId,frames:[edit,edit]}));
+ assert.equal(staged.size,2);
+ assert.deepEqual(bytes.slice(640),spr);
+});
+
+test('a named Case frame keeps blue and red channels and all four opacity steps',async()=>{
+ const spr=new Uint8Array(100),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
+ u(0,1);spr.set([1,65,0],8);u(11,32);u(15,1);d.setUint16(27,1,true);d.setUint16(29,1,true);
+ u(39,3);u(43,53);u(47,8);spr.set([193,3,2,1],51);
+ const kind='toy',bytes=moduleFixture('SPR',spr);
+ const {call,staged}=session({kind,name:'Seeds.toy',bytes},async()=>new Uint8Array(1024));
+ const templateId='base',resource='1',sequence='A',frame=0;
+ const {sequences}=await call('inspect_toy_sprites',{templateId,resource});
+ assert.equal(sequences[0].format,'rgba');
+ const rgba=[0,0,0,0,1,2,3,85,4,5,6,170,7,8,9,255];
+ const pixels=btoa(String.fromCharCode(...rgba));
+ const edit={resource,sequence,frame,x:0,y:0,width:2,height:2,pixels};
+ const {id}=await call('edit_toy_sprites',{templateId,frames:[edit]});
+ const asset=staged.get(id);
+ assert.deepEqual([...renderAsset(asset,{resource,sequence,frame}).rgba],rgba);
+ assert.deepEqual([...changedResources(asset,bytes)[0].bytes.slice(51,56)],[1,65,3,2,1]);
+ assert.equal((await call('inspect_toy_sprites',{assetId:id,resource,sequence,frame})).pixels,pixels);
+ await assert.rejects(call('edit_toy_sprites',{templateId,frames:[{...edit,pixels:btoa('A'.repeat(16))}]}));
+ assert.throws(()=>renderAsset(asset,{resource,sequence:'Missing',frame}));
+});
+
 test('recoloring a toy keeps sprite run headers, transparency and frame geometry',async()=>{
  const spr=new Uint8Array(54),d=new DataView(spr.buffer),u=(at,value)=>d.setUint32(at,value,true);
  u(0,1);spr.set([1,65,0],8);u(11,8);u(15,1);d.setUint16(27,1,true);d.setUint16(29,2,true);

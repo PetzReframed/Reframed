@@ -14,7 +14,8 @@ const tool=(name,description,properties={},required=[])=>({
 const penTools=[
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Recheck the staged bytes with Petz readers. Returns file size, format and SHA-256.',{assetId},['assetId']),
- tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. Items show sprites. Breed icons are static. Returns the resulting PNG.',{
+ tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
+  resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
  tool('pen_run','Show a staged .pet and an optional edited starter toy or seed packet in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. Use pen_watch to view the trial and pen_end to remove the live pet.',{
@@ -84,12 +85,19 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const previous=positions.get(args.assetId);
   if(!previous&&positions.size>=12)throw Error('Clear space in the pen first.');
   const options={x:320,y:352,size:asset.kind==='pet'?234:asset.kind==='toy'?72:148,...previous,...args};
+  if(args.resource!==undefined||args.sequence!==undefined){
+   if(asset.kind!=='toy'||!args.resource||!args.sequence)throw Error('Choose a toy resource and sequence.');
+   options.frame=args.frame??0;
+  }else if(args.frame!==undefined){
+   delete options.resource;
+   delete options.sequence;
+  }
   const {size,paletteId,textureId,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll}=options;
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const image=asset.kind==='pet'
    ?await pet.renderPet(asset,{width:size,height:size,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
-   :renderAsset(asset,{frame:frame??0,palette:palette?readPaletteFile(palette.bytes):asset.templateId?await templates.palette():undefined,
+   :renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId?await templates.palette():undefined,
       templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);

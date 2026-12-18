@@ -3,6 +3,10 @@
     {
       "type": "fix",
       "message": "The AI Asset Editor opens beside a temporary Test Pen. The top menu hides while the editor is open. Select a pet to play with a copy or choose Rotate View to inspect it. You can plant seeds anywhere in the Test Pen. Cats won’t leave hairballs there. Close the editor to return to your room with your Case, pets and toys."
+    },
+    {
+      "type": "add",
+      "message": "The desktop AI Asset Editor can now change the shape and artwork of toy animation frames, including seed packets and growing plants. Preview each frame in the Test Pen before you install the appearance."
     }
   ]
 }

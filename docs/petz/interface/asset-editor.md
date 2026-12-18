@@ -48,12 +48,26 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | --- | --- |
 | Generate a pet and edit its adult or juvenile appearance | `pet_breeds`, `pet_create`, `pet_inspect`, `pet_edit` |
 | Choose a template and edit supported colors or numbered fields | `list_asset_templates`, `inspect_asset`, `edit_asset` |
+| Read or replace named toy animation frames | `inspect_toy_sprites`, `edit_toy_sprites` |
 | Create a palette, bitmap texture or sound pack | `create_palette`, `create_texture`, `create_sound_pack` |
 | Inspect drafts, check their bytes and request player review | `list_drafts`, `validate_asset`, `request_install`, `discard_draft` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
 | Start a game trial, inspect its frame and stop it | `pen_run`, `pen_watch`, `pen_end` |
 
 Each workbench holds up to 32 drafts totaling 32 MiB. The preview holds 12 items. A sound pack accepts PCM WAV recordings in action order up to 640 KiB in total. The editor has no shell, general filesystem or network-fetch tools.
+
+### Drawing a toy
+
+Start with `inspect_toy_sprites` and a toy `templateId` or draft `assetId`. Pass a returned `resource` to list its animation sequences, then add `sequence` and a zero-based `frame` to read one picture. For a seed packet, look for separate resources for the box, the plant and their Case pictures. Growth runs from `PlantedAF` to `PlantedAA` for the carrot template. Check the corresponding `Used` frames for watering.
+
+Send `edit_toy_sprites` the same template or draft ID and a `frames` array. Each entry supplies `resource`, `sequence`, `frame`, the top left corner `x` and `y`, `width`, `height` and `pixels`. Encode pixels in base64 from left to right and top to bottom.
+
+- For `indexAlpha`, pair each game palette index with 0 for transparent or 255 for opaque. The returned `paletteBGRA` contains 256 four-byte entries in base64. Ignore the fourth byte of each color.
+- For `rgba`, supply red, green, blue and alpha bytes. Alpha can be 0, 85, 170 or 255.
+
+The [sprite reader](../../../desktop/src/editor-sprites.js) supports named sequences of indexed or four-level opacity frames up to 256 × 256. An edit can include up to 512 frames and 900,000 base64 characters. Each resource must fit its original compressed size. The sequence names, frame counts, toy name and behavior stay with the template.
+
+Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` to check a picture. A frame number alone selects from the original flat list of indexed frames. Use `request_install` to send the finished draft for review.
 
 ### Recoloring a pet
 
