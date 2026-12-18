@@ -1621,6 +1621,21 @@ address from a request: behind a proxy or CDN it is reached under an internal
 name and scheme, and a `Host` header is the caller's to choose. No request
 header is used for it.
 
+The official [Petz Reframed page](https://reframed.petzonline.party/petz/)
+also uses this setting to join the [Petz Update Feed](https://fantazzled.com/directory/puf/pufinfo.html).
+Only that public origin gets permission to load the feed frame on the Petz entry
+page. After deployment, opening the page in a browser that supports
+[credentialless frames](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/IFrame_credentialless)
+triggers the notification. Desktop builds and other sites skip it.
+
+The hidden frame sends Fantazzled the public page URL, project name and a version
+formed from the newest Welcome page changelog date and its change count. Appending
+a change on the same day advances the version. Correcting wording alone leaves it
+unchanged. The browser sends ordinary network information such as the IP address,
+but omits the referrer and existing cookies. Local storage records the last
+attempted version to skip repeat visits. A blocked request or disabled storage
+does not interrupt play.
+
 | `PETZ_PUBLIC_URL` | Petz entry page (`/petz/`) |
 | --- | --- |
 | unset or empty (default) | `index.html` as it is, byte for byte: `og:image` is `/icons/icon-512.png` and there is no `og:url`. |

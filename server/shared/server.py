@@ -380,7 +380,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
     else:
         runtime_config.pop('mods', None)
     mods_connect = "connect-src 'self' " + ' '.join(mods_config.connect_sources()) + '; ' if mods_config.connect_sources() else ''
-    # The site's public address for the entry page's link-preview tags (PETZ_PUBLIC_URL, server/shared/public_url.py); '' is none.
+    # The configured public origin controls link previews and the official Petz feed frame.
     public_url = load_public_url() if public_url is None else public_url
     # The game chooser (off by default): on, its pages are served and the game is told (its Welcome page's Games button).
     chooser = load_game_chooser() if game_chooser is None else game_chooser
@@ -530,10 +530,14 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
             # Only the optional voice engine's own worker scripts also get
             # 'unsafe-eval', which the engine's Emscripten bindings need.
             voice_worker = self.is_voice_worker_response()
+            feed_frame = ("frame-src 'self' https://fantazzled.com/directory/puf/beacon-frame.php; "
+                          if public_url == 'https://reframed.petzonline.party' and status in (200, 304)
+                          and urlsplit(self.path).path == PETZ_PAGE else '')
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; img-src 'self' blob:; " + ("connect-src 'self' http: https:; "
                              if status in (200, 304) and self.is_rehome_network_worker_response() else mods_connect)
                              + ("script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval'; " if voice_worker else "script-src 'self' 'wasm-unsafe-eval'; ")
+                             + feed_frame
                              + "style-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'")
             # Only this origin may ask for the microphone (voice commands, off by default).
             self.send_header("Permissions-Policy", "microphone=(self)")

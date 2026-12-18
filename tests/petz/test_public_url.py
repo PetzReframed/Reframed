@@ -299,6 +299,22 @@ class ProductionServerTests(Served):
         for key in ('Cross-Origin-Opener-Policy', 'Cross-Origin-Embedder-Policy', 'Content-Security-Policy', 'X-Content-Type-Options'):
             self.assertIn(key, plain)
 
+    def test_only_the_official_petz_page_permits_the_feed_frame(self):
+        image, identifier, _ = self.release()
+        official = 'https://reframed.petzonline.party'
+        get = self.serve(self.handler(image, official), production.GameServer)
+        status, headers, _ = get('/petz/?play=1')
+        policy = 'Content-Security-Policy'
+        self.assertEqual(status, 200)
+        self.assertIn("frame-src 'self' https://fantazzled.com/directory/puf/beacon-frame.php;", headers[policy])
+        self.assertEqual(headers['Cross-Origin-Embedder-Policy'], 'require-corp')
+        status, cached, _ = get(**{'If-None-Match': headers['ETag']})
+        self.assertEqual(status, 304)
+        self.assertEqual(cached[policy], headers[policy])
+        self.assertNotIn('fantazzled.com', get(f'/releases/{identifier}/app.js')[1][policy])
+        other = self.serve(self.handler(image, PUBLIC), production.GameServer)
+        self.assertNotIn('fantazzled.com', other(Host='reframed.petzonline.party')[1][policy])
+
     def test_release_entry_page_unset_is_the_prepared_file(self):
         image, _, html = self.release()
         self.check_unset(self.serve(self.handler(image, ''), production.GameServer), html)

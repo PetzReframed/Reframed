@@ -1,4 +1,4 @@
-"""The site's public address (PETZ_PUBLIC_URL), for the entry page's link-preview tags only.
+"""The site's public address (PETZ_PUBLIC_URL), for link previews and the official Petz feed policy.
 
 A server-only setting: the game never receives it. A link preview (the card a chat or social application shows
 for a pasted link) is made by a fetcher that does not run the page; many of them need og:image as a full address

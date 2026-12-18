@@ -79,6 +79,30 @@ export async function loadIntroPages(fetchImpl=globalThis.fetch,decode=decodeInt
  pages[welcome].changelog=changelog;
  return pages;
 }
+// Only the official site announces published Welcome page changes. A credentialless
+// frame keeps the game cross-origin isolated and uses no existing feed cookies.
+export function notifyPetzUpdateFeed(view,pages){
+ const site='https://reframed.petzonline.party/petz/',doc=view.document,latest=pages[INTRO_PAGES[1]]?.changelog?.[0];
+ if(view.top!==view||view.location.origin+view.location.pathname!==site||
+    doc.querySelector('meta[property="og:url"]')?.content!==site||!latest?.changes.length)return;
+ const frame=doc.createElement('iframe');
+ if(!('credentialless' in frame))return;
+ const ver=latest.date.replaceAll('-','')+String(latest.changes.length).padStart(3,'0'),key='petz-port.update-feed';
+ function send(){
+  try{
+   if(view.localStorage.getItem(key)===ver)return;
+   frame.hidden=true;
+   frame.credentialless=true;
+   frame.referrerPolicy='no-referrer';
+   frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+   frame.src='https://fantazzled.com/directory/puf/beacon-frame.php?'+new URLSearchParams({site,name:'Petz Reframed',ver});
+   doc.body.append(frame);
+   view.localStorage.setItem(key,ver);
+  }catch{} // Storage can be disabled. The directory is optional.
+ }
+ if(doc.readyState==='complete')send();
+ else view.addEventListener('load',send,{once:true});
+}
 // A 24-bit bottom-up DIB of a picture for a box: a larger picture shrinks to
 // fit inside it, keeping its aspect ratio (each pixel averages the pixels it
 // covers); a smaller one keeps its size. Transparency shows the face colour

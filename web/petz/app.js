@@ -2,7 +2,7 @@ import {createBrowserLanguageSettings} from './browser-language-settings.js';
 import {createBrowserI18n} from '../shared/browser-i18n.js';
 import {loadUiConfiguration} from '../shared/ui-availability.js';
 import {loadBrowserHelpMenu} from './browser-help-content.js';
-import {loadIntroPages} from './browser-intro-pages.js';
+import {loadIntroPages,notifyPetzUpdateFeed} from './browser-intro-pages.js';
 export let applicationSession=null;
 let languageStorage=null;try{languageStorage=window.localStorage;}catch{}
 const language=createBrowserLanguageSettings({storage:languageStorage}),i18n=createBrowserI18n({locale:language.locale});
@@ -26,6 +26,7 @@ try{
  const configuration={...uiConfiguration,introPages};
  if(saver){configuration.desktopSaverMode='showcase';configuration.desktopSaverSound=saver.readScreenSaverSettings(languageStorage).sound;}
  applicationSession=mountNativeApplicationPage(document.body,{i18n,language,uiConfiguration:configuration,helpMenu,introPictures:configuration.skipPregame===true||saver?null:Promise.all(later.map(work=>work()))});
+ if(!uiConfiguration.desktopBuild)notifyPetzUpdateFeed(window,introPages);
  }
 }catch(error){
  // The reason follows the message, so a player can pass it on without opening the browser's console.
