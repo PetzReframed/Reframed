@@ -17,6 +17,8 @@ Keep the token private. A client on another device cannot use the loopback addre
 
 The editor remembers the target. Stop MCP to switch targets, then reconnect. The client can call `editor_target` for the current formats and limits. The tool list changes with the selection. Existing drafts keep their original data. The Test Pen and **Install** always use Reframed.
 
+After switching games, call `validate_asset` to check linked files too. For example, Petz 4 can read a pet wearing a stock sweater, but an edited Petz 5 sweater needs its own Petz 4 replacement. Choose **File only** to export the compatible pet by itself.
+
 | Target | What you can export |
 | --- | --- |
 | Reframed | Pets, breed files, toys, clothes, palettes, textures, voices, Case skins, songs and custom scenes |
@@ -27,7 +29,7 @@ To edit a Petz 4 template, choose a filename from `list_asset_templates`. Send t
 
 You can change numeric appearance fields, colors, indexed bitmaps and supported animation frames. For Playpen wallpaper, give `create_wallpaper` an opaque indexed texture 128 or 256 pixels square. Petz 4 uses a different custom room format. The editor writes custom rooms for Petz 5 and Reframed.
 
-For either original game, unpack a voice ZIP into the game folder. The pet must reference that voice. Custom palettes and transparent textures may need compatible patches or tools. Test a copy with the intended game before replacing any original files.
+For either original game, unpack the ZIP into the game folder. Pet textures go under `Art/Textures`, where the pet looks for them. Reframed bundles use `Resource/Textures` so File Manager can distinguish loose textures from palettes. The pet must reference that voice. Custom palettes and transparent textures may need compatible patches or tools. Test a copy with the intended game before replacing any original files.
 
 ## Try a draft
 

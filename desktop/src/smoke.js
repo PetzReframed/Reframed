@@ -115,6 +115,7 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         (await menuButton(menubar + ' button[data-port-command="assetEditor"]')).click();
         const dialog = await waitFor(() => document.querySelector('dialog[open][aria-label="AI Asset Editor"]'),
           'Packaged editor did not open');
+        await waitFor(() => !dialog.inert, 'Packaged Test Pen did not finish opening');
         const root = dialog.firstElementChild.shadowRoot;
         const toggle = root.querySelector('[data-mcp-toggle]');
         const url = root.querySelector('input[aria-label="MCP URL"]');
@@ -125,7 +126,8 @@ if (window === window.top && ['/petz/', '/oddballz/'].includes(location.pathname
         await waitFor(() => !toggle.disabled, 'Packaged editor did not finish stopping');
         if (url.value || !root.querySelector('[role="status"]').textContent.startsWith('MCP stopped.'))
           throw Error('Packaged editor did not stop');
-        dialog.close();
+        // The Close button restores the previous room and its menu before dismissing the panel.
+        root.querySelector('button[aria-label="Close"]').click();
         await waitFor(() => !dialog.isConnected, 'Packaged editor remained open');
       }
       (await menuButton(menubar + ' button[data-ui-control="menu.file"]')).click();

@@ -20,6 +20,26 @@ export function trialToy(name){
     NATIVE_TOY_RESOURCE_INVENTORY.some(({container})=>container==='Toyz/'+file))return file.slice(0,-4);
 }
 
+// Connect the desktop-only room to input capture, the live breed inventory and
+// the same save boundary used by the pet editor.
+export function createDesktopAssetTrial(context){
+ const {world,manager,stage,clientInput,windows,fs,prepareLocalResource}=context;
+ return createBrowserAssetTrial({
+  ...context,
+  cancelInput(){
+   const captured=clientInput.hostServices.getCapture();
+   if(captured!==null)windows.sendMessage(captured,0x1f,0,0);
+  },
+  mount(trial){
+   const customBreeds=context.currentBreeds(trial.breedPath);
+   return trial.mount({world,fs,prepareLocalResource,customBreeds});
+  },
+  canStart:()=>context.running()&&!world.holdWideRoomFrame?.()&&['room','playpen'].includes(stage.snapshot().mode)&&
+   world.global66a820&&(!manager.field14.fieldc||manager.field14.fieldc===world.global66a820)&&
+   !world.global66a088?.fieldc&&!world.global66a338?.execution.field3430.field114
+ });
+}
+
 // Change the current Area and its resources at the game's normal task
 // boundary. Wait for fresh frames only after the update timer has resumed.
 export function createBrowserAssetTrial(context){

@@ -51,6 +51,7 @@ for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits fo
   const toggle = {click() { address.value = address.value ? '' : 'http://127.0.0.1:12345/mcp'; }};
   const root = {querySelector(selector) {
     if (selector === '[data-mcp-toggle]') return toggle;
+    if (selector === 'button[aria-label="Close"]') return button('Close', () => { editor.isConnected = false; });
     if (selector === '[role="status"]') return {textContent: 'MCP stopped.'};
     return address;
   }};
@@ -73,7 +74,7 @@ for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits fo
       // would discard the panel the worker is about to finish.
       if (pending) { pending = false; return []; }
       if (selector.includes('assetEditor')) return [button('Editor', () => {
-        editor = {firstElementChild: {shadowRoot: root}, isConnected: true, close() { this.isConnected = false; }};
+        editor = {firstElementChild: {shadowRoot: root}, isConnected: true};
       })];
       if (selector.includes('20003')) return [button('Exit', () => { confirmation = {}; })];
       if (selector.includes('nd-msg-buttons')) return [button('Yes'), button('No')];
@@ -82,7 +83,7 @@ for (const delayed of ['menu.tools', 'menu.file']) test('installed Petz waits fo
   };
   const {failure} = await runStartup(undefined, {menus});
   assert.equal(failure, undefined);
-  assert.deepEqual(clicks, ['Tools', 'Editor', 'File', 'Exit', 'Yes']);
+  assert.deepEqual(clicks, ['Tools', 'Editor', 'Close', 'File', 'Exit', 'Yes']);
 });
 
 test('a bootstrap failure before mount reports the game error', async () => {

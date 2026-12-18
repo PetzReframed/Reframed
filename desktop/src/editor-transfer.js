@@ -116,7 +116,7 @@ export function petDraft(bytes){
 const retailFolders={
  pet:'Adopted Petz',music:'Resource/Songz',skin:'Skinz',playscene:'Resource/Area',
  cat:'Resource/Catz',bunny:'Resource/Catz',dog:'Resource/Dogz',pig:'Resource/Dogz',
- wallpaper:'Resource/Wallpaper',toy:'Resource/Toyz',clothes:'Resource/Clothes',palette:'Resource/Palettes',texture:'Resource/Textures'
+ wallpaper:'Resource/Wallpaper',toy:'Resource/Toyz',clothes:'Resource/Clothes',palette:'Resource/Palettes',texture:'Art/Textures'
 };
 
 export async function bundle(context,ids){
@@ -138,7 +138,8 @@ export async function bundle(context,ids){
   const {name,bytes,lost:omitted=[]}=await targetFile(asset,context.target);
   for(const code of omitted)lost.push({code,name});
   if(name.includes('/'))throw Error('Choose a filename without directories.');
-  const folder=context.target==='reframed'&&asset.kind!=='texture'?'':retailFolders[asset.kind]+'/';
+  // File Manager identifies loose textures by folder. Retail games follow the LNZ path.
+  const folder=context.target==='reframed'?(asset.kind==='texture'?'Resource/Textures/':''):retailFolders[asset.kind]+'/';
   add(folder+name,bytes);
  }
  return {name:context.target+'-assets.zip',lost,bytes:new Uint8Array(await new Blob(writer.finish()).arrayBuffer())};

@@ -75,7 +75,7 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(app,/editor:\(\)=>onOptionsRequest\('editor'\)/);assert.match(app,/allowed:\(\)=>browserPetEditorState\(cheatPolicy\)\.allowed/);
  assert.match(app,/const editorTool=createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\)/);
  assert.match(app,/const editorEnabled=uiConfiguration\?\.desktopBuild===true&&uiConfiguration\.desktopAssetEditor===true/);
- assert.match(app,/if\(editorEnabled\)\{\s*const \{createBrowserAssetTrial\}=await import\('\.\/browser-asset-trial\.js'\);\s*assetTrial=createBrowserAssetTrial\(/);
+ assert.match(app,/if\(editorEnabled\)\{\s*const \{createDesktopAssetTrial\}=await import\('\.\/browser-asset-trial\.js'\);\s*assetTrial=createDesktopAssetTrial\(/);
  assert.match(app,/tool:editorTool,makeDraft:assetTrial\?\.makeTemplate,pets:\(\)=>localFilePets\('list'\),preview:createBrowserPetEditorPreview\(\{breeds,registry\}\)/);
  assert.match(app,/petEditor:petEditorOptions,/);
  assert.match(worker,/petEditorSnapshot:\(\)=>application\.petEditor\.snapshot\(\)/);assert.match(worker,/petEditorTemplate:value=>application\.petEditor\.template\(value\)/);

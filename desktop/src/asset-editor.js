@@ -252,7 +252,7 @@ function openEditor(env,templates,installer){
  });
  const keep=button(bottom,'Install…',async()=>{
   const asset=workspace.get(list.value);
-  const {dependencies}=await workspace.validate(asset);
+  const {dependencies}=await workspace.validate(asset,'reframed');
   if(!win.open||!end.hidden||list.value!==asset.assetId)return;
   const prompt=element(root,'dialog');
   element(prompt,'b','Install '+asset.name+'?');

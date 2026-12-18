@@ -1,4 +1,5 @@
 // Lines stay long in this module. CodeQL's JavaScript extractor leaves out a file whose average line is longer than 200 characters, and two of CodeQL's default security queries do not finish when this module is analysed (docs setup/ci.md, "Code scanning"). tests/petz/browser-native-application-line-length.test.mjs checks the average.
+import {createApplicationSnapshots,sceneName} from './browser-application-snapshot.js';
 import {createBrowserBallzDraws} from './browser-ballz-draws.js';import {createNativeSandstorm} from './native-sandstorm.js';import {createNativeBackyardAnts} from './native-backyard-ants.js';import {createNativeSceneOptions} from './native-scene-options.js';
 import {reserveInactiveRoomObjects} from './native-restored-host-rows.js';
 import {createNativeWideRoom} from './native-wide-room.js';
@@ -635,24 +636,8 @@ function closeReady(request=null){
  });
  closingOperation=operation.finally(()=>{if(request)messages.retireCloseContinuation(request);closingRequest=null;closingOperation=null;});return closingOperation;
 }
-// The requested (else current) scene name lets the page say what the first update builds.
-const sceneName=scene=>{const v=scene?.field32a;return typeof v==='string'?v.split(' ',1)[0]:v instanceof Uint8Array?String.fromCharCode(...v.subarray(0,v.indexOf(0)<0?v.length:v.indexOf(0))):null;};
-// True while a Red Toy Car is in the current area (taken out of the Case, in the player's hand or not): the page then offers
-// the touch arrow keys that drive it (browser-mobile-controls.js).
-const redToyCarOut=()=>{
- const area=world.global66a820;
- if(!area)return false;
- const count=manager.actorCount;
- if(!count)return false;
- const actors=manager.actors;
- for(let i=0;i<count;i++){
-  const s=actors[i]?.execution;
-  if(s?.field0?.module?.container==='Toyz/Red Toy Car.toy'&&s.field3b64===area)return true;
- }
- return false;
-};
-const collectSnapshot=reportOnly=>['closed','closing','failed'].includes(state)?({state,...(state==='failed'?{loop:loop?.diagnostics()??null}:{}),stack:heap.stackDiagnostics(),heap:heap.diagnostics(),audio:audio.diagnostics(),mixers:mixerGlobals.field662060,watchers:watchPlatform.diagnostics(),windows:windows.diagnostics(),display:surface.displayDiagnostics(),graphics:surface.diagnostics(),messages:messages.diagnostics(),input:clientInput.diagnostics()}):({state,assetTrial:assetTrial?.ready===true,autosave:reportOnly?undefined:petAutosaveController?.snapshot()??null,phase:app.fieldc,tick:world.getShlGlobals()?.field368??null,scenes:manager.field38,scene:sceneName(manager.field14?.fieldc)??sceneName(manager.field4?.fieldc),actors:manager.actorCount,redToyCar:reportOnly?undefined:redToyCarOut(),caseNull:caseNullWatch.last,mixers:mixerGlobals.field662060,audio:audio.diagnostics(),watchers:watchPlatform.diagnostics(),intro:reportOnly?undefined:introDialogs.diagnostics(),stack:heap.stackDiagnostics(),display:surface.displayDiagnostics(),messages:messages.diagnostics(),input:clientInput.diagnostics(),loop:loop?.diagnostics()??null});
-const snapshot=()=>collectSnapshot(false),reportSnapshot=()=>collectSnapshot(true);
+const {snapshot,reportSnapshot,redToyCarOut}=createApplicationSnapshots({world,manager,app,caseNullWatch,mixerGlobals,audio,watchPlatform,windows,surface,messages,clientInput,heap,introDialogs,
+ get state(){return state;},get loop(){return loop;},get assetTrial(){return assetTrial;},get petAutosaveController(){return petAutosaveController;}});
 const debugPause=createBrowserDebugPauseBoundary({messages,input:clientInput,start,stop,canHold:()=>state==='initialized'&&!saveBoundary.saving&&!messages.pendingCloseContinuation()&&!messages.diagnostics().faulted});
 const debugBusy=()=>saveBoundary.saving||debugPause.active||closingOperation!==null||messages.pendingCloseContinuation()!==null||((world.getShlGlobals()?.field550??0)!==0);
 const debugOptions=createBrowserDebugOptions({snapshot,isBusy:debugBusy,geometry:{shown:debugGeometry.shown,set:value=>nativeTasks.runWhenIdle(()=>debugGeometry.set(value))},start:()=>nativeTasks.runWhenIdle(()=>debugPause.resume()),stop:()=>nativeTasks.runWhenIdle(()=>debugPause.pause()),step:()=>nativeTasks.runWhenIdle(()=>debugPause.run(async()=>{
@@ -689,23 +674,11 @@ const breedOptions=createBrowserBreedOptions({runtimeSnapshot:snapshot,isBusy:de
 // reads copies of the breeds' resources from the providers above (createBrowserPetEditorPreview).
 const editorTool=createBrowserPetEditorTool(world,{drive:cheatDrive});
 if(editorEnabled){
- const {createBrowserAssetTrial}=await import('./browser-asset-trial.js');
- assetTrial=createBrowserAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,
-  drive:cheatDrive,openPet:editorTool.openTrial,
-  cancelInput(){
-   const captured=clientInput.hostServices.getCapture();
-   if(captured!==null)windows.sendMessage(captured,0x1f,0,0);
-  },
-  mount:trial=>{
-   if(trial.breedPath&&(damagedLocalBreeds||!customBreeds&&uiConfiguration.customBreedsActive))throw Error('Local breed inventory unavailable');
-   return trial.mount({world,fs,prepareLocalResource,customBreeds});
-  },
+ const {createDesktopAssetTrial}=await import('./browser-asset-trial.js');
+ assetTrial=createDesktopAssetTrial({world,heap,manager,stage,snapshot,trialOverrides,drive:cheatDrive,openPet:editorTool.openTrial,clientInput,windows,fs,prepareLocalResource,
+  currentBreeds(path){if(path&&(damagedLocalBreeds||!customBreeds&&uiConfiguration.customBreedsActive))throw Error('Local breed inventory unavailable');return customBreeds;},
   atRest:operation=>afterAutosave(()=>debugPause.run(()=>saveBoundary.run(operation))),
-  canStart:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2&&
-   !world.holdWideRoomFrame?.()&&['room','playpen'].includes(stage.snapshot().mode)&&
-   world.global66a820&&(!manager.field14.fieldc||manager.field14.fieldc===world.global66a820)&&
-   !world.global66a088?.fieldc&&!world.global66a338?.execution.field3430.field114
- });
+  running:()=>readyToSwitchRooms()&&!debugPause.paused&&!debugBusy()&&loop?.diagnostics().running&&app.fieldc===2});
 }
 const petEditorOptions=createBrowserPetEditorOptions({runtimeSnapshot:snapshot,isBusy:debugBusy,allowed:()=>browserPetEditorState(cheatPolicy).allowed,run:operation=>nativeTasks.runWhenIdle(()=>debugPause.run(()=>saveBoundary.run(()=>runBrowserCheatOperation(operation,{stackDiagnostics:()=>heap.stackDiagnostics(),onFailure:applicationFailure})))),tool:editorTool,makeDraft:assetTrial?.makeTemplate,pets:()=>localFilePets('list'),preview:createBrowserPetEditorPreview({breeds,registry})});
 // Port addition: Rehome a Pet at the Adoption Center (native-adoption-rehome.js; the page's dialogs, browser-rehoming.js).

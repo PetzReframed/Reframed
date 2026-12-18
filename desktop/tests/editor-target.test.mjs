@@ -66,12 +66,18 @@ test('linked files survive discard attempts and export together until the depend
  assert.deepEqual(workspace.list().map(row=>row.assetId),[assetId]);
 });
 
-test('a Reframed bundle identifies loose textures by folder while keeping single files flat',async()=>{
+test('loose textures follow the File Manager folder in Reframed and the LNZ path in retail bundles',async()=>{
  const {workspace,call}=fixture();
  const texture=await call('create_texture',{name:'Tile',rows:['a.','.a'],colors:{a:'#218565'},transparent:'.'});
  const zip=await workspace.exportBundle(texture.assetId);
  assert.ok(Buffer.from(zip.bytes).includes(Buffer.from('Resource/Textures/Tile.bmp')));
- assert.equal((await workspace.exportFile(texture.assetId)).name,'Tile.bmp');
+ for(const game of ['petz4','petz5']){
+  workspace.setTarget(game);
+  const archive=Buffer.from((await workspace.exportBundle(texture.assetId)).bytes);
+  assert.ok(archive.includes(Buffer.from('Art/Textures/Tile.bmp')),game);
+  assert.ok(!archive.includes(Buffer.from('Resource/Textures/')),game);
+  assert.equal((await workspace.exportFile(texture.assetId)).name,'Tile.bmp');
+ }
 });
 
 test('exported retail sound lists use exactly the folders and clips in the bundle',async()=>{

@@ -4,7 +4,7 @@ import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
-import {breedsForTarget,checkKind,forTarget,petOutput,profile,targetFile} from './editor-target.js';
+import {breedsForTarget,checkKind,forTarget,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
 import {appearanceDraft,bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
@@ -19,7 +19,7 @@ const tool=(name,description,properties={},required=[])=>({
 });
 const penTools=[
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
- tool('validate_asset','Recheck the staged bytes with Petz readers. Returns file size, format and SHA-256.',{assetId},['assetId']),
+ tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
@@ -101,7 +101,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   target=value;
  }
  const list=()=>[...drafts.values()].map(asset=>({...describe(asset),position:positions.get(asset.assetId)}));
- async function validate(asset){
+ async function validate(asset,game=target){
   if(asset.kind==='pet')readLocalSavedPet(asset.bytes);
   else if(asset.kind==='sound')readBrowserPetSoundFolder(asset.bytes);
   else if(isExtraKind(asset.kind))inspectExtra(asset);
@@ -109,9 +109,14 @@ export function createWorkspace({application,templates,pen,trial,change}){
    inspectAsset(asset);
    if(!asset.petz4&&overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
   }
-  const file=await targetFile(asset,target);
-  const dependencies=supportFor(asset).map(describe);
-  return {...describe(asset),target,dependencies,name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
+  const file=await targetFile(asset,game),linked=supportFor(asset);
+  for(const item of linked){
+   try{
+    if(item.kind==='sound'&&game!=='reframed')retailVoiceEntries(item);
+    else await targetFile(item,game);
+   }catch(error){throw Error(item.name+': '+error.message+' Export the main file alone or change the target.');}
+  }
+  return {...describe(asset),target:game,dependencies:linked.map(describe),name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
  async function place(args,signal=idle){
   const asset=get(args.assetId);
@@ -187,10 +192,12 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(name==='discard_draft')drop(id);
   if(name==='pen_clear'){if(id!==undefined)get(id);clear(id);}
   if(name==='validate_asset'||name==='request_install'){
-   const details=await validate(get(id));
+   const item=get(id),install=name==='request_install';
+   if(install&&(item.petz4||item.kind==='wallpaper'))throw Error('Petz 4 templates are for export only.');
+   const details=await validate(item,install?'reframed':target);
    abortIfClosed(signal);
-   if(name==='request_install'){
-    if(get(id).petz4||get(id).kind==='wallpaper')throw Error('Petz 4 templates are for export only.');
+   if(install){
+    get(id);
     change('review',id);
     details.status='Awaiting player approval';
    }

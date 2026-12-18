@@ -165,7 +165,7 @@ test('a pet can wear edited flat and added clothing, glasses and one sock, then 
   templates:()=>ids.map(id=>({id,name:id.slice(8)})),
   template:async(kind,id)=>{assert.equal(kind,'clothes');return files[ids.indexOf(id)].slice();}
  };
- const workspace=createWorkspace({templates,change(){}}),original=visitor(),before=original.slice();
+ const workspace=createWorkspace({templates,change(){},trial:{async stop(){}}}),original=visitor(),before=original.slice();
  const call=async(tool,args)=>JSON.parse((await workspace.invoke(tool,args)).content[0].text);
  let {assetId}=workspace.importPet(readLocalSavedPet(original).name+'.pet',original);
  for(const [index,[name,slot,from]] of garments.entries()){
@@ -186,6 +186,14 @@ test('a pet can wear edited flat and added clothing, glasses and one sock, then 
  assert.deepEqual([...trial.assetOverrides.keys()],ids.slice(0,2));
  // These four garments share the file, CLZ and slot identities checked by the older export format.
  assert.deepEqual(savedPetForPetz4(pet.bytes).ignored,[]);
+ workspace.setTarget('petz4');
+ await assert.rejects(call('validate_asset',{assetId}),/Black Sweater\.clo.*Petz 4/);
+ await assert.rejects(workspace.exportBundle(assetId),/Petz 4/);
+ assert.deepEqual((await workspace.exportFile(assetId)).bytes,savedPetForPetz4(pet.bytes).bytes);
+ assert.equal((await call('request_install',{assetId})).target,'reframed');
+ workspace.setTarget('petz5');
+ assert.equal((await call('validate_asset',{assetId})).dependencies.length,2);
+ workspace.setTarget('reframed');
  for(const [,slot] of garments){
   ({assetId}=await call('pet_dress',{assetId,slot,remove:true}));
  }
