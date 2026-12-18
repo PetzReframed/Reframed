@@ -116,7 +116,11 @@ def kitchen_layers(game_dir: Path, room: PeFile, colors: list[str], width: int, 
         chair = frames[named_frame(frames, "HIGHCHAIR_X1", "RestingA")]
         layer = frame_layer("High Chair", chair, *centering_offset(chair, HIGH_CHAIR))
         trays = toy_filmstrip(game_dir, "High Chair", "HIGHCHAIR_TRAY_X1")
-        tray = trays[named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingA")]
+        resting = named_frame(trays, "HIGHCHAIR_TRAY_X1", "RestingA")
+        tray = trays[resting]
+        # DrawExtraHackedStacked takes twelve consecutive frames from Banging, including RestingA at the end.
+        if resting >= 11 and trays[resting - 11]["name"] == "Banging":
+            layer["tray"] = trays[resting - 11:resting + 1]
         left, top = layer["rect"][:2]
         layer["draws"].append((draw_frame, (tray, left - tray["left"], top + TRAY_DROP - tray["top"])))
         layers.append(layer)

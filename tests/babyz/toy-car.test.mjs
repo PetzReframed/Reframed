@@ -154,11 +154,13 @@ test("under the arrow keys the car stays against the edge without a crash", () =
 
 test("a car runs into a small toy and pushes it in its heading", () => {
   const pushes = [];
-  const others = [];
+  const others = [], toy = level => ({ownerSVGElement: {style: {zIndex: String(level)}}});
   const car = carBody({draws: [2, 0, 50], others});
   car.tick(5);
-  others.push({toy: {}, rect: [600, 200, 700, 260], size: 41, free: true, push: (dx, dy) => pushes.push([dx, dy])},
-              {toy: {}, rect: [600, 200, 700, 260], size: 100, free: true, push: () => assert.fail("too large")});
+  // It meets the one that the room draws first.
+  others.push({toy: toy(10), rect: [600, 200, 700, 260], size: 100, free: true, push: () => assert.fail("too large")},
+              {toy: toy(9), rect: [600, 200, 700, 260], size: 41, free: true,
+               push: (dx, dy) => pushes.push([dx, dy])});
   car.tick();
   // Twice the speed of 2 at the angle of SW, 3 pi / 4, and a draw of 50 adds nothing.
   assert.equal(pushes.length, 1);

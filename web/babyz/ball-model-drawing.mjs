@@ -2,23 +2,70 @@
 // doll from tools/babyz/doll_model.py, or a frame of the baby from tools/babyz/baby_model.py. The form holds one
 // frame's ball records after the pose routines and the added balls' attachment, the LNZ fields the renderer reads, the
 // textures and the palette. The module scales and turns the balls as GetCartesianCoordinates does, orders them as
-// XBallz::ZOrder does and draws the balls, their paint balls, the irises, the faces and the lines between them as
-// XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the shared rasterizers. The pages show the
-// drawing through web/babyz/live-models.mjs.
+// XBallz::ZOrder does and draws the balls, their paint balls, the irises, the faces, the lines between them and the
+// lashes of an appearance that has them as XBallz::DisplayBallzFrame does (Babyz.exe VA 0x48c419), each through the
+// shared rasterizers. The pages show the drawing through web/babyz/live-models.mjs.
 import {NativeRandom} from "../shared/native-random.js";
+import {normalizePetzAngle} from "../shared/native-arithmetic.js";
 import {nativeBallSize, rasterNativeBall, rasterNativeClippedCircle, rgbColor} from "../shared/ball-surface.js";
 import {NativeSurfaceLookups, rasterNativeLine, rasterNativeQuad} from "../shared/line-surface.js";
 import {nativePaintballGeometry} from "../shared/paintball-geometry.js";
 import {createNativeDepthOrder, modelDrawSequence, stepNativeDepthOrder, stepNativeDepthOrderState}
   from "../shared/renderer.js";
-import {nativeActorTilt, rawOrientationTrace, transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {nativeActorTilt, nativeAngleTrig, rawOrientationTrace, rotateHeadPoint, rotationBasis,
+        transformNativeActorPoint} from "../shared/texture-orientation.js";
+import {upperLid} from "./eyes.mjs";
 
 // GetCartesianCoordinates parks an added ball of an inactive group at this point (VA 0x487a00-0x487a1f).
 const PARKED = 0x5000;
 // The game builds its fuzzy circle tables from rand() seeded by the system timer. The port seeds it with 1, as the
 // prepared pictures do (tools/babyz/ball_raster.py FUZZ_SEED).
 const FUZZ_SEED = 1;
+// XDrawPort::XCopyBitsWithOutline writes this palette index on the pixels of the outline (VA 0x47921d).
+const OUTLINE = 0xf4;
 const short = value => (value << 16) >> 16;
+
+// ToySprite3D::AlignToPoints measures the projected separation of two balls twice, adjusting the Z scale
+// after each pass (0x67ca40-0x67cd19). The hand alone allows only shrinkage. With the baby holding
+// the Spoon or Milk Bottle at the mouth, the toy can also stretch (0x67b146-0x67b14a, 0x67b236).
+export function alignToyDepth(frame, first, second, distance, stretch) {
+  const base = frame.scales.points;
+  let scale = base;
+  for (let pass = 0; pass < 2; pass++) {
+    const {points} = projectBallModel(frame);
+    const [x, y] = points[first];
+    const length = Math.round(Math.hypot(x - points[second][0], y - points[second][1]));
+    if (!length) break;
+    scale = Math.trunc(scale * distance / length);
+    if (!stretch) scale = Math.min(base, scale);
+    if (scale === base && !pass) break;
+    frame.pointTransform ??= {auxiliaryRotation: {yaw: 0, pitch: 0, roll: 0, tilt: 0}};
+    frame.pointTransform.scaleOffsets = [0, 0, scale - base];
+  }
+}
+
+// The iris and the lids DrawEyeball draws on an eye of half-width `half` (VA 0x48e3ba), as the RGBA pixels of the
+// square about the eye's center, with alpha 0 beside them. The iris is filled as a ball is and kept inside the eye's
+// circle: a circle of half-width `radius` at (x, y) from the center, with `ring` pixels of its edge in `ringColor`.
+// `lids` holds each lid as [color, runs], a run [x, y, width] from the center, in the order they are drawn.
+export function drawEye(half, {x, y, radius, color, ring, ringColor}, lids) {
+  const size = 2 * half, bounds = {left: x - radius, top: y - radius, right: x + radius, bottom: y + radius};
+  const data = rasterNativeClippedCircle({parent: {radius: half, fuzz: 0, outline: -1},
+    geometry: {extent: 2 * radius, bounds}, lookup: surfaceLookups().fur,
+    material: {color, outlineColor: ringColor, fuzz: 0, outline: ring ? ring + 1 : -1}})?.data ??
+    new Uint8ClampedArray(size * size * 4);
+  for (const [fill, runs] of lids) {
+    const pixel = [...rgbColor(fill), 255];
+    for (const [left, top, width] of runs) {
+      for (let column = 0; column < width; column++) data.set(pixel, ((top + half) * size + left + half + column) * 4);
+    }
+  }
+  return {width: size, height: size, data};
+}
+
+function projectActorPoint(model, position, actor) {
+  return transformNativeActorPoint(position, model.scales.points, model.pointTransform, actor).map(short);
+}
 let lookups = null;
 // The surfaces of untextured balls, which depend only on a ball's size and material: a frame draws most of its balls
 // as the frame before drew them.
@@ -41,18 +88,57 @@ function ballSurface(options) {
 }
 
 // A texture as the shared renderer reads it: top-down RGBA, each pixel value through the palette index it takes on
-// the ball's color. A transparent pixel keeps alpha 0.
-function textureSource(texture, palette) {
+// the ball's color. A transparent pixel keeps alpha 0, which leaves it out of a ball. It takes the color `clear`,
+// which the palette does not hold: the shared rasterizers of lines and paint balls draw every texture pixel they copy,
+// and withoutClear takes the pixels of that color out of their surfaces.
+function textureSource(texture, palette, clear) {
   const pixels = Uint8Array.from(atob(texture.pixels), character => character.charCodeAt(0));
   if (pixels.length !== texture.width * texture.height || texture.colors.length !== 256) {
     throw new Error("A model texture needs one pixel value per pixel and a palette index for each value.");
   }
   const data = new Uint8ClampedArray(pixels.length * 4);
+  let transparent = false;
   pixels.forEach((value, pixel) => {
     const index = texture.colors[value];
     if (index >= 0) data.set([...rgbColor(palette[index]), 255], pixel * 4);
+    else {
+      data.set(clear, pixel * 4);
+      transparent = true;
+    }
   });
-  return {width: texture.width, height: texture.height, data};
+  return {width: texture.width, height: texture.height, data, transparent};
+}
+
+// The sources of a form's textures with the color of their transparent pixels, kept by the form's texture list: every
+// frame of a form reads the same textures in the same palette.
+const textureSources = new WeakMap();
+
+function modelSources(model) {
+  const {textures, palette} = model;
+  if (!textures.length) return {sources: [], clear: null};
+  let held = textureSources.get(textures);
+  if (held?.palette !== palette) {
+    const colors = new Set(palette.map(color => color.toLowerCase()));
+    let value = 0;
+    while (colors.has(`#${value.toString(16).padStart(6, "0")}`)) value++;
+    const clear = [value >> 16, value >> 8 & 255, value & 255];
+    held = {palette, clear, sources: textures.map(texture => textureSource(texture, palette, clear))};
+    textureSources.set(textures, held);
+  }
+  return held;
+}
+
+// A line's or a paint ball's surface without the pixels it copied from the transparent pixels of its texture. The
+// textured branches of XDrawPort::XDrawLine and XDrawClipCircle pass over a texture pixel of index 253 (VA 0x4a6d68,
+// 0x4a4891), as the prepared pictures do (tools/babyz/ball_raster.py quad_pixels, paint_pixels).
+function withoutClear(surface, source, clear) {
+  if (surface && source?.transparent) {
+    const {data} = surface;
+    for (let at = 0; at < data.length; at += 4) {
+      if (data[at] === clear[0] && data[at + 1] === clear[1] && data[at + 2] === clear[2]) data[at + 3] = 0;
+    }
+  }
+  return surface;
 }
 
 // The after-tilt of a model at its turn, `model.yaw`: XBallz::CalcAfterTilt lowers the form's base by a tenth of the
@@ -63,18 +149,56 @@ export function afterTilt(model) {
   return nativeActorTilt(base, model.yaw ?? 0, referenceBall >= 0 ? model.frame[referenceBall].slice(3) : null);
 }
 
+// DrawEyeball keeps an iris within half the radius of its eye's center, truncating each part (VA 0x48e671-0x48e739):
+// where it draws an iris at (x, y) from the center of an eye of half-width `half`.
+export function keptIris([x, y], half) {
+  const limit = half >> 1, apart = x * x + y * y;
+  if (apart <= limit * limit) return [x, y];
+  const factor = half / (2 * Math.sqrt(apart));
+  return [Math.trunc(x * factor), Math.trunc(y * factor)];
+}
+
+// How a model's head is turned, `model.headTurn`, as its yaw, its nod and its tilt to the side in 256ths of a turn: a
+// function that answers it for a ball of `model.head.balls` and null for any other ball. The game turns such a ball's
+// frame angles with the head before the sprite's own turn (XBallz::RotateBallPoint, VA 0x4871c2).
+export function headTurns({head, headTurn}) {
+  const balls = new Set(head && headTurn?.some(Boolean) ? head.balls : []);
+  return index => balls.has(index) ? headTurn : null;
+}
+
+// The way the two eyes of a model look, which the eyelids and the lashes follow: the rows of the eyes' average basis
+// that give the up and the across direction, each component truncated as DrawEyeball truncates it (XBallz::CalcEyeDir,
+// VA 0x48e2a7), for the model's actor rotation `actor` (projectBallModel). Null for a model without two eyes.
+export function eyeBasis(model, actor) {
+  if (model.eyes?.length !== 2) return null;
+  const turnOf = headTurns(model);
+  const bases = model.eyes.map(({eye}) => rotationBasis(model.frame[eye].slice(3), turnOf(eye), actor));
+  const average = row => bases[0][row].map((value, axis) => Math.trunc((value + bases[1][row][axis]) / 2) || 0);
+  return [average(1), average(0)];
+}
+
 // The model's balls placed as GetCartesianCoordinates places them: each ball's point, scaled, turned by the sprite's
 // yaw, `model.yaw` in 256ths of a turn, then by its roll and its after-tilt, and stored as signed shorts, each ball's
 // half-width, and the frame rectangle relative to the model origin. UpdateFudgers keeps the rotation fudger, the turn
 // about the upright axis, at BallState offset 0x40, which sRotatePoint takes first and turns x and z with
 // (VA 0x4e5b89, 0x486c2a); the roll is its angle in x and y. GetCartesianCoordinates keeps the after-tilt at offset
 // 0x4c and sRotatePoint turns y and z by it last (VA 0x4883fa-0x488402, 0x4885d6-0x48860d). A model given a `tilt`
-// keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3).
+// keeps it, as byte 0x50 of the ball state keeps GetCartesianCoordinates from working it out (VA 0x4883d3). Before all
+// that the balls of the head turn about the ball `model.head.neck`, as the layers and the attachment leave it, and
+// keep their places as signed shorts (DoBodypartRotation, VA 0x486dc0).
 export function projectBallModel(model) {
   const {balls, frame} = model;
-  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: 0, tilt: model.tilt ?? afterTilt(model)};
-  const points = frame.map(record => record === null ? [PARKED, PARKED, PARKED]
-    : transformNativeActorPoint(record.slice(0, 3), model.scales.points, null, actor).map(short));
+  // The Spoon also aims the YZ rotation at +0x44, separate from XY (+0x48) and the final after-tilt.
+  const actor = {yaw: model.yaw ?? 0, pitch: model.roll, roll: model.rotationYZ ?? 0,
+                 tilt: model.tilt ?? afterTilt(model)};
+  const turnOf = headTurns(model);
+  const points = frame.map((record, index) => {
+    if (record === null) return [PARKED, PARKED, PARKED];
+    const turn = turnOf(index);
+    let position = record.slice(0, 3);
+    if (turn) position = rotateHeadPoint(position, turn, frame[model.head.neck].slice(0, 3)).map(short);
+    return projectActorPoint(model, position, actor);
+  });
   // DoDynamicBallSizeMods gives each ball half its diameter at the ball scale, one pixel for a small ball when the
   // model asks for it, clamped to 0..64 (VA 0x488dec-0x488e72).
   const halves = balls.map(ball => {
@@ -95,21 +219,154 @@ export function projectBallModel(model) {
   return {actor, points, halves, bounds: [left - 5, top - 5, right + 5, bottom + 5].map(short)};
 }
 
+// The pixels of a drawing that take the outline's color when XDrawPort::XCopyBitsWithOutline copies the drawing out of
+// its own port (VA 0x478f62, babyz/live-drawing.md#the-outline-around-the-baby), as tools/babyz/pose_lines.py
+// outline_pixels marks them. `drawn` is a mask of the drawing's pixels in the frame rectangle, `width` by `height`.
+// The routine walks the rows from the bottom one, each from the left, then the columns from the left one, each from
+// the bottom, and marks the first and the last pixel of every run of drawn pixels it passes. A walk does not start
+// again where a row or a column ends: a run at the left edge starts only if the row below does not end drawn, a run at
+// the bottom edge only if the column to its left does not, and a run that reaches the right or the top edge has no
+// end. With `under`, a mask of the part of a parted drawing that was copied before this one, a run's start that lies
+// on it and a run's end that one of its pixels follows are not marked (XCopyBitsWithOutlineAndMask, VA 0x4794d4).
+export function outlineEdges(drawn, width, height, under = null) {
+  const edges = new Uint8Array(width * height), free = at => !under?.[at];
+  for (let y = 0, at = 0; y < height; y++) {
+    for (let x = 0; x < width; x++, at++) {
+      if (!drawn[at]) continue;
+      const row = x ? !drawn[at - 1] : y === height - 1 || !drawn[at + 2 * width - 1];
+      const column = y < height - 1 ? !drawn[at + width] : !x || !drawn[x - 1];
+      if ((row || column) && free(at) || x + 1 < width && !drawn[at + 1] && free(at + 1) ||
+          y && !drawn[at - width] && free(at - width)) edges[at] = 1;
+    }
+  }
+  return edges;
+}
+
+// XDrawPort::XDrawLine (VA 0x4a5f7e): the pixels of a line one pixel wide, from its start to its end, both included.
+// It steps along the longer side, and along the rows when both are equal, and moves one pixel across whenever the
+// error, which starts at minus the longer side and grows by twice the shorter one, is 0 or more. The Cuckoo Clock's
+// module keeps the same walk for its hands (web/babyz/cuckoo-clock.mjs linePixels), as a page holds that module whole.
+function linePixels([x, y], [endX, endY]) {
+  const dx = Math.abs(endX - x), dy = Math.abs(endY - y);
+  const stepX = endX < x ? -1 : 1, stepY = endY < y ? -1 : 1;
+  const pixels = [];
+  if (dy < dx) {
+    for (let error = -dx; ; x += stepX) {
+      error += 2 * dy;
+      pixels.push([x, y]);
+      if (x === endX) break;
+      if (error >= 0) {
+        y += stepY;
+        error -= 2 * dx;
+      }
+    }
+  } else {
+    for (let error = -dy; ; y += stepY) {
+      error += 2 * dx;
+      pixels.push([x, y]);
+      if (y === endY) break;
+      if (error >= 0) {
+        x += stepX;
+        error -= 2 * dy;
+      }
+    }
+  }
+  return pixels;
+}
+
+// A point of a lash as XBallz::DrawEyelashes rounds it (VA 0x48fafa-0x48fb8d): to the nearer integer, a half toward
+// zero.
+function nearest(value) {
+  const whole = Math.trunc(value);
+  if (value > 0) return value - whole > 0.5 ? whole + 1 : whole;
+  return (whole - value > 0.5 ? whole - 1 : whole) || 0;
+}
+
+const sine = angle => nativeAngleTrig(angle)[1], cosine = angle => nativeAngleTrig(angle)[0];
+
+// The lashes XBallz::DrawEyelashes draws on an eye (VA 0x48fa56), as lines [[x, y], [endX, endY]] in the model's
+// coordinates. The first argument is the form's [Eyelash Info] (tools/babyz/baby_appearance.py baby_eyelashes) and
+// `left` whether the eye is the second ball of [Eyes], whose lashes take the lengths from the last. (x, y) is the eye's
+// center and `half` its half-width: the routine reads the eye's square, x ± half and y ± half, from what DrawEyeball
+// keeps of the upper lid, with the lid's angle a and height h (web/babyz/eyes.mjs upperLid). XDrawPort::XFillCircleEx
+// turns the angle of a lid it fills round to 128 - a in the block itself (VA 0x4a5ef4-0x4a5f08), and DrawEyeball keeps
+// the block after that fill (VA 0x48f5e3-0x48f6a1), so the routine reads 128 - a. `facing` is the turn of the baby
+// and of its head together. A point divided by 256 is truncated toward zero, and the products and quotients of the
+// floating-point steps are taken in the routine's order.
+export function eyelashLines({lengths, angle, spacing}, left, [x, y], half, {edge: lid, height}, facing) {
+  // The turn, brought within half a turn either way, hides the left lashes outside -45 through 60 and the right ones
+  // outside -60 through 45 (VA 0x48fcd4-0x48fd45).
+  let turn = facing;
+  if (turn > 128) turn -= 256;
+  if (turn < -128) turn += 256;
+  if (left ? turn < -45 || turn > 60 : turn < -60 || turn > 45) return [];
+  // The lashes start on a line across the point `reach` from the square's middle, taken one pixel to the left, toward
+  // (sin a, -cos a) (VA 0x48fa80-0x48fcd1), the side where DrawEyeball has the lid's edge, half - h from the middle
+  // (VA 0x48f04b-0x48f3bc): 3 pixels past that edge, on the lid.
+  const edge = normalizePetzAngle(128 - lid);
+  const size = 2 * half, count = lengths.length, apart = Math.trunc(size * spacing / 200);
+  const reach = Math.trunc(size / 2) - height + 3;
+  const startX = x - 1 + Math.trunc(reach * sine(edge) / 256), startY = y + Math.trunc(reach * cosine(edge) / 256);
+  const along = normalizePetzAngle(edge + 64), back = normalizePetzAngle(edge - 127);
+  // A lash shortens toward a point beside its start as the lid closes, and turns over past it once the lid is about
+  // two thirds closed: to k percent, 128 - trunc(200 h / size) within -100 through 100 (VA 0x4900d5-0x490122).
+  const shown = Math.max(-100, Math.min(100, 100 - (Math.trunc(height * 200 / size) - 28)));
+  const lines = [];
+  for (let lash = 0; lash < count; lash++) {
+    // Even steps from one end of the line to the other, of the spread angle from -angle to angle and of the place
+    // from -apart to apart (VA 0x48fd6a-0x48fdc2).
+    const spread = Math.trunc(2 * angle * lash / (count - 1)) - angle;
+    const offset = -apart + 2 * apart * lash / (count - 1);
+    const fromX = startX - nearest(sine(along) * offset / 256), fromY = startY - nearest(cosine(along) * offset / 256);
+    const length = lengths[left ? count - 1 - lash : lash], turned = normalizePetzAngle(64 - edge + spread);
+    const toX = fromX + Math.trunc(length * cosine(turned) / 256);
+    const toY = fromY + Math.trunc(length * sine(turned) / 256);
+    // The routine reads the cosine table 64 entries on for the spread (VA 0x490050), an angle the form keeps within
+    // 64 either way.
+    const pull = length * cosine(spread + 64) / 256;
+    const pivotX = fromX - cosine(back) * pull / 256, pivotY = sine(back) * pull / 256 + fromY;
+    lines.push([[fromX, fromY], [nearest((toX - pivotX) * shown / 100 + pivotX),
+                                 nearest((toY - pivotY) * shown / 100 + pivotY)]]);
+  }
+  return lines;
+}
+
 // The model's picture: its frame rectangle relative to the model origin, its RGBA pixels with alpha 0 where nothing
 // is drawn, its drawn balls deepest first as [ball, x, y, half-width], and each iris as the prepared pictures draw it:
-// a circle laid over the pixels, shown only on the pixels of its `clip` mask. Given `depthOrder`, a depth-order state
+// a circle laid over the pixels, shown only on the pixels of its `clip` mask, with a `ring` of that many pixels in
+// `ringColor` inside its edge when the iris ball's outline gives it one, and `from`, where the iris ball lies from the
+// eye's center before DrawEyeball keeps it near. Given `depthOrder`, a depth-order state
 // of the shared renderer (createNativeDepthOrderState), the balls are sorted from the order it holds and the picture
 // carries the next state as `depthOrder`. Without one they are sorted from ball order, as the prepared pictures are.
-export function drawBallModel(model, depthOrder = null) {
+// Given `overBall`, a ball the picture draws that is no iris, the picture carries as `over` what it draws after that
+// ball, its paint balls, its iris and the faces it completes: `pixels`, a mask of the pixels last drawn then, and
+// `eyes`, the eyes drawn then. XBallz::DisplayBallzFrame draws the sprite a ball state names for a ball at that point,
+// before the lines drawn after the ball (VA 0x48dbf4-0x48dc37): the high chair of a seated baby, which draws its tray
+// (babyz/kitchen.md#high-chairs). Without such a ball `over` is null. With `inPlace` a ball that the picture leaves out
+// parts it too: the sprite held at an omitted ball comes where that ball lies in the draw order (VA 0x48d4bd-0x48d4fe),
+// before everything that belongs to the next drawn ball. A ball the model lacks parts nothing. A model with `outline`
+// set, the form of a sprite whose ball state asks for an outline, is drawn with it: the pixels outlineEdges marks take
+// palette color 244, and no iris shows on them. A model that carries `eyelashes`, its form's [Eyelash Info]
+// (eyelashLines), and `lids`, the lids' channels, is drawn with the lashes where DisplayBallzFrame draws them, in their
+// color: what is drawn after them covers them, the outline goes round them, and no iris shows on them, so they lie
+// over the lids that a page draws on an iris's pixels (web/babyz/live-models.mjs).
+export function drawBallModel(model, depthOrder = null, overBall = null, inPlace = false) {
   const {palette, balls, frame} = model;
   const {fur, lineFur} = surfaceLookups();
-  const {actor, points, halves, bounds} = projectBallModel(model);
+  const {actor, points, halves, bounds} = projectBallModel(model), turnOf = headTurns(model);
   const drawn = index => balls[index].shown && halves[index] > 0;
   const width = bounds[2] - bounds[0], height = bounds[3] - bounds[1];
   const data = new Uint8ClampedArray(width * height * 4);
   // The drawing that last covered each pixel, so that an iris shows only where nothing drawn after it covers its eye.
   const owner = new Int32Array(width * height).fill(-1);
   let drawing = 0;
+  // The number of drawings made when `overBall` and what comes with it were drawn, and a mask of the pixels drawn by
+  // then: null until then.
+  let split = null, under = null;
+  const part = () => {
+    split = drawing;
+    under = owner.map(last => last >= 0);
+  };
   // Lays a surface placed relative to (x, y) on the picture, adding the pixels it covers to `covered` when given one.
   const put = (surface, x, y, covered = null) => {
     const source = surface.data;
@@ -131,7 +388,7 @@ export function drawBallModel(model, depthOrder = null) {
     }
     drawing++;
   };
-  const sources = model.textures.map(texture => textureSource(texture, palette));
+  const {sources, clear} = modelSources(model);
   const paints = balls.map(() => []);
   // DrawPaintBallz walks a ball's paint list from its last row (VA 0x48b8a0-0x48b8f6).
   for (const paint of model.paintBalls) paints[paint.ball].unshift(paint);
@@ -151,37 +408,122 @@ export function drawBallModel(model, depthOrder = null) {
   const keys = {depths: points.map(point => point[2]), headBall: -1, eyeBalls: [-1, -1], mouthBalls: [-1, -1, -1, -1]};
   const next = depthOrder === null ? null : stepNativeDepthOrderState(depthOrder, {...keys, forceReset: true});
   const order = next?.order ?? stepNativeDepthOrder(createNativeDepthOrder(balls.length), {...keys, threshold: 0});
-  // A line's draw mode puts it before the first of its balls (0) or after the last (1), and -1 takes the model's
-  // [Draw Linez Before Ballz]. A line to an iris is left out, as the prepared pictures leave it out.
-  const lines = model.lines.filter(line => !irises.has(line.start) && !irises.has(line.end))
-    .map(line => ({...line, drawAfter: (line.mode ?? -1) === -1 ? !model.drawLinesBeforeBalls : line.mode === 1}));
+  // A line's draw mode puts it before the first of its balls (0), after the last (1), right after its first ball (2)
+  // or right after its second (3), and -1 takes the model's [Draw Linez Before Ballz]: XBallz::DrawAllLines walks a
+  // ball's lines from the last row, before the ball for mode 0 and after it for the others (VA 0x48bbe4). A line to
+  // an iris is left out, as the prepared pictures leave it out. The shared sequence places the lines of modes 0 and
+  // 1. A line of mode 2 or 3 between two drawn balls is `pinned` to its ball and drawn among the lines the sequence
+  // draws after that ball, as the prepared pictures draw it (tools/babyz/pose_lines.py room_primitives). `row` is a
+  // line's place in the model's rows.
+  const lines = [], pinned = balls.map(() => []);
+  model.lines.forEach((line, row) => {
+    if (irises.has(line.start) || irises.has(line.end)) return;
+    const mode = (line.mode ?? -1) === -1 ? Number(!model.drawLinesBeforeBalls) : line.mode;
+    if (mode < 2) lines.push({...line, row, drawAfter: mode === 1});
+    else if (drawn(line.start) && drawn(line.end)) pinned[mode === 2 ? line.start : line.end].unshift({...line, row});
+  });
   const sequence = modelDrawSequence(
     {balls: balls.map((ball, index) => ({visible: ball.shown, radius: halves[index]})), lines},
     points.map(([x, y, depth], index) => ({index, x, y, depth})), {ballOrder: order, irises});
+  const drawLine = line => {
+    const [ax, ay] = points[line.start], [bx, by] = points[line.end];
+    // A line of color -1 or -2 takes the color and texture of its first or second ball.
+    const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
+    const texture = inherited === null ? null : balls[inherited].texture;
+    const source = texture === null ? null : sources[texture];
+    const surface = withoutClear(rasterNativeLine({
+      color: palette[inherited === null ? line.fill : balls[inherited].fill],
+      leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
+      outline: line.outline, lookup: lineFur, source,
+      a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
+      startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz}), source, clear);
+    if (surface) put(surface, ax, ay);
+  };
+  // The pinned lines of the ball drawn last that are still to draw, from the last row. Those of a row after `row` are
+  // drawn before the sequence's line of that row, and all of them before anything else.
+  let pending = [];
+  const drawPinned = (row = -1) => {
+    while (pending.length && pending[0].row > row) drawLine(pending.shift());
+  };
   const shownIrises = [];
+  // The drawn balls that come before an omitted ball in whose place the picture parts.
+  const before = inPlace && balls[overBall] && !drawn(overBall)
+    ? new Set(order.slice(0, order.indexOf(overBall)).filter(index => drawn(index) && !irises.has(index))) : null;
+  // The lashes of a form with [Eyelash Info], drawn when the model carries the lids' channels, `model.lids`
+  // (web/babyz/eyes.mjs createEyes), whose upper lids they follow: the left eye's, of the second ball of [Eyes], then
+  // the right eye's, each side with the balls its brow list marks, the number of balls the list names and how many of
+  // the marked ones the draw order has passed. XBallz::DisplayBallzFrame counts each marked ball it passes, drawn or
+  // not (VA 0x48d17c-0x48d1f4). It draws a side's lashes after the block of the drawn ball at which the count equals
+  // the list's, once the lines drawn after that ball are drawn (VA 0x48dcd2-0x48de1d), and a side not drawn by then
+  // after the last ball (VA 0x48de29-0x48dee1), all before the outline. A side whose eye is not drawn draws nothing.
+  const lashes = [];
+  if (model.eyelashes && model.lids && model.eyes?.length === 2) {
+    const [up, across] = eyeBasis(model, actor), facing = (model.yaw ?? 0) + (model.headTurn?.[0] ?? 0);
+    for (const left of [true, false]) {
+      const {eye} = model.eyes[left ? 1 : 0], brows = model.eyelashes.brows[left ? 0 : 1];
+      const lid = upperLid({half: halves[eye], left, up, across}, model.lids);
+      const lines = drawn(eye) ? eyelashLines(model.eyelashes, left, points[eye], halves[eye], lid, facing) : [];
+      lashes.push({marks: new Set(brows), named: brows.length, seen: 0, done: false, lines});
+    }
+  }
+  // XDrawPort::XDrawLine draws nothing of a line with an end outside its port (VA 0x4a5f9a-0x4a6035). The sprite's
+  // port begins at the frame's top-left corner, and DisplayBallzFrame makes it at least 300 pixels wide and high once
+  // a frame is larger than the first one it drew there (VA 0x48cc5b, 0x48cca7, 0x48cf09). The picture shows the
+  // frame's part of it.
+  const portWidth = Math.max(300, width), portHeight = Math.max(300, height);
+  const inPort = ([px, py]) => px >= bounds[0] && py >= bounds[1] && px < bounds[0] + portWidth &&
+    py < bounds[1] + portHeight;
+  const drawLashes = side => {
+    const color = [...rgbColor(palette[model.eyelashes.color]), 255];
+    side.done = true;
+    for (const line of side.lines) {
+      if (!line.every(inPort)) continue;
+      for (const [px, py] of linePixels(...line)) {
+        const column = px - bounds[0], row = py - bounds[1];
+        if (column >= width || row >= height) continue;
+        data.set(color, (row * width + column) * 4);
+        owner[row * width + column] = drawing;
+      }
+    }
+    drawing++;
+  };
+  // Passes the draw order on to the drawn ball `index`, counting the marked balls, and draws each side whose count is
+  // reached.
+  let slot = 0;
+  const passLashes = index => {
+    while (slot < order.length) {
+      const passed = order[slot++];
+      for (const side of lashes) if (side.marks.has(passed)) side.seen++;
+      if (passed === index) break;
+    }
+    for (const side of lashes) if (!side.done && side.seen === side.named) drawLashes(side);
+  };
+  // The drawn ball whose block is still open: the lines drawn after it and its pinned lines, and then the lashes'
+  // check, close it.
+  let open = null;
+  const close = () => {
+    drawPinned();
+    if (open !== null && lashes.length) passLashes(open);
+    open = null;
+  };
   for (const shape of sequence) {
+    const opens = !(shape.kind === "line" && shape.line.drawAfter);
+    if (opens) close();
+    if (before?.size === 0 && split === null && opens) part();
     if (shape.kind === "line") {
-      const {line} = shape, [ax, ay] = points[line.start], [bx, by] = points[line.end];
-      // A line of color -1 or -2 takes the color and texture of its first or second ball.
-      const inherited = line.fill === -1 ? line.start : line.fill === -2 ? line.end : null;
-      const texture = inherited === null ? null : balls[inherited].texture;
-      const surface = rasterNativeLine({color: palette[inherited === null ? line.fill : balls[inherited].fill],
-        leftColor: line.left < 0 ? null : palette[line.left], rightColor: line.right < 0 ? null : palette[line.right],
-        outline: line.outline, lookup: lineFur, source: texture === null ? null : sources[texture],
-        a: {x: ax, y: ay}, b: {x: bx, y: by}, startRadius: halves[line.start], endRadius: halves[line.end],
-        startWidth: line.startWidth / 100, endWidth: line.endWidth / 100, fuzz: line.fuzz});
-      if (surface) put(surface, ax, ay);
+      drawPinned(shape.line.drawAfter ? shape.line.row : -1);
+      drawLine(shape.line);
       continue;
     }
     const index = shape.point.index, ball = balls[index], [x, y] = points[index], half = halves[index];
     const source = ball.texture === null ? null : sources[ball.texture];
     let turn = [0, 0];
     if (source) {
-      // SetBallTextureInfo turns the ball's basis by its frame angles and the sprite's turn and after-tilt
-      // (VA 0x48b33a).
-      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline);
+      // SetBallTextureInfo turns the ball's basis by its frame angles, its head's turn and the sprite's turn and
+      // after-tilt (VA 0x48b33a).
+      const {size, fuzz} = nativeBallSize(half, ball.fuzz, ball.outline), head = turnOf(index);
       const [first] = rawOrientationTrace([frame[index].slice(3)], source.width, source.height, size + fuzz,
-                                          null, null, [actor]);
+                                          head && [head], null, [actor]);
       turn = [first.horizontal, first.vertical];
     }
     const iris = eyes.get(index), covered = iris !== undefined && drawn(iris) ? [] : null;
@@ -194,26 +536,27 @@ export function drawBallModel(model, depthOrder = null) {
     const parentExtent = nativeBallSize(half, ball.fuzz, ball.outline).extent;
     for (const paint of paints[index]) {
       const geometry = nativePaintballGeometry({parentExtent, sizePercent: paint.size, direction: paint.direction,
-        project: paint.project, rotation: frame[index].slice(3), actorRotation: actor});
+        project: paint.project, rotation: frame[index].slice(3), headRotation: turnOf(index), actorRotation: actor});
       if (!geometry) continue;
-      const surface = rasterNativeClippedCircle({parent, geometry, lookup: fur,
+      const painted = paint.texture === null ? null : sources[paint.texture];
+      const surface = withoutClear(rasterNativeClippedCircle({parent, geometry, lookup: fur,
         material: {color: palette[paint.fill], outlineColor: null, fuzz: paint.fuzz, outline: -1},
-        source: paint.texture === null ? null : sources[paint.texture], horizontal: turn[0], vertical: turn[1]});
+        source: painted, horizontal: turn[0], vertical: turn[1]}), painted, clear);
       if (surface) put(surface, x, y);
     }
-    // An eye's iris follows its paint balls. DrawEyeball keeps the iris within half the eye's radius of the eye's
-    // center, truncating each part (VA 0x48da55-0x48da96, 0x48e671-0x48e739). The prepared pictures draw it as a
+    // An eye's iris follows its paint balls (DrawEyeball, VA 0x48da55-0x48da96). The prepared pictures draw it as a
     // circle of the iris's radius on the eye's pixels, which the lines and balls drawn after it cover.
     if (covered) {
-      const [ix, iy] = points[iris], limit = half >> 1;
-      let dx = ix - x, dy = iy - y;
-      if (dx * dx + dy * dy > limit * limit) {
-        const factor = half / (2 * Math.sqrt(dx * dx + dy * dy));
-        dx = Math.trunc(dx * factor);
-        dy = Math.trunc(dy * factor);
-      }
-      shownIrises.push({eye: index, iris, eyeX: x, eyeY: y, x: x + dx, y: y + dy, radius: halves[iris],
-                        color: palette[balls[iris].fill], after: drawing, covered});
+      const from = [points[iris][0] - x, points[iris][1] - y], [dx, dy] = keptIris(from, half);
+      // DrawEyeball draws the iris with the iris ball's outline mode and outline color (VA 0x48e3ba): a mode of 2 or
+      // more is a ring of mode - 1 pixels inside the circle, and a ring as thick as the circle fills it. The picture
+      // carries the ring's width and color as the prepared pictures draw them, as the circle's stroke
+      // (tools/babyz/pose_lines.py room_primitives).
+      const {fill, outline, outlineColor} = balls[iris];
+      const ring = outline >= 2 && outlineColor >= 0 ? outline - 1 : 0, whole = 2 * ring >= 2 * halves[iris] - 1;
+      shownIrises.push({eye: index, iris, half, eyeX: x, eyeY: y, x: x + dx, y: y + dy, from, radius: halves[iris],
+                        color: palette[ring && whole ? outlineColor : fill],
+                        ...(ring && !whole ? {ring, ringColor: palette[outlineColor]} : {}), after: drawing, covered});
     }
     for (const face of faces[index].slice().reverse()) {
       visits[face]++;
@@ -224,12 +567,42 @@ export function drawBallModel(model, depthOrder = null) {
         y: points[vertex][1] - 1})), color: palette[polygons[face].fill], outline: -1, lookup: lineFur});
       if (surface) put(surface, 0, 0);
     }
+    if (index === overBall) part();
+    before?.delete(index);
+    pending = pinned[index];
+    open = index;
+  }
+  close();
+  if (before && split === null) part();
+  for (const side of lashes) if (!side.done) drawLashes(side);
+  let over = null;
+  if (split !== null) {
+    const pixels = new Uint8Array(width * height);
+    for (let pixel = 0; pixel < pixels.length; pixel++) if (owner[pixel] >= split) pixels[pixel] = 1;
+    // An eye's iris is noted after the eye and its paint balls, so the eyes drawn later were noted after the split.
+    over = {pixels, eyes: shownIrises.filter(iris => iris.after > split).map(iris => iris.eye)};
+  }
+  // A sprite whose ball state asks for an outline is drawn in a port of its own, which XBallz::HandleOutlineDraw copies
+  // to the screen with the outline's color on the pixels outlineEdges marks (VA 0x48c1db). It copies a drawing parted
+  // at `overBall` in two: what was drawn before with an outline of its own, then the rest with its outline where the
+  // first part is not. A palette without the outline's color, as an authored one of a few colors, gives no outline.
+  const edges = new Uint8Array(width * height);
+  if (model.outline && palette.length > OUTLINE) {
+    const first = outlineEdges(under ?? owner.map(last => last >= 0), width, height);
+    const second = over && outlineEdges(over.pixels, width, height, under);
+    const color = rgbColor(palette[OUTLINE]);
+    for (let pixel = 0; pixel < edges.length; pixel++) {
+      if (over?.pixels[pixel] ? second[pixel] : first[pixel]) {
+        edges[pixel] = 1;
+        data.set(color, pixel * 4);
+      }
+    }
   }
   return {bounds, width, height, data,
     balls: order.filter(drawn).map(index => [index, points[index][0], points[index][1], halves[index]]),
     irises: shownIrises.map(({after, covered, ...iris}) => {
       const clip = new Uint8Array(width * height);
-      for (const at of covered) if (owner[at] < after) clip[at] = 1;
+      for (const at of covered) if (owner[at] < after && !edges[at]) clip[at] = 1;
       return {...iris, clip};
-    }), depthOrder: next};
+    }), depthOrder: next, over};
 }

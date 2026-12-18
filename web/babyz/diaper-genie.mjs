@@ -44,8 +44,8 @@ export function bindDiaperGenie(genie, getStorage) {
   }
   // DiaperGenie::GetDropTest answers for a sprite whose draw point lies in the genie's draw rectangle, widened by 5
   // pixels on each side and by 90 below: 2 for a dirty diaper and 1 for any other sprite, which stays where the hand
-  // let it go (Clothes Closet RVA 0x16a0-0x1767). The page asks only for a dirty diaper: no closet of the Clothes
-  // Closet's page takes a toy back, so any other sprite stays there anyway.
+  // let it go (Clothes Closet RVA 0x16a0-0x1767). The page asks only for a dirty diaper
+  // (babyz/clothing.md#the-diaper-genie-on-the-pages).
   function takes([x, y]) {
     const [left, top, right, bottom] = bounds(state ? open : shut);
     return x >= left - 5 && x < right + 5 && y >= top && y < bottom + 90;
@@ -54,7 +54,7 @@ export function bindDiaperGenie(genie, getStorage) {
   // (XSprite::GetDrawPoint, VA 0x42c6f7-0x42c718).
   function heldDiaperPoint() {
     const toy = doc.getElementById(scene.dataset.heldToy ?? "");
-    if (toy?.dataset.toyKind !== "dirty-diaper") return null;
+    if (!/^dirty-.*diaper$/.test(toy?.dataset.toyKind)) return null;
     const frame = Array.from(toy.querySelectorAll("[data-toy-frame]")).find(image => image.getAttribute("display") !== "none");
     const [, x, y] = /^translate\((\S+) (\S+)\)$/.exec(toy.getAttribute("transform")).map(Number);
     const [left, top, right, bottom] = bounds(frame);

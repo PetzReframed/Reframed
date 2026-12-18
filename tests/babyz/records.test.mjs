@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, rarestColor} from "../../web/babyz/records.mjs";
+import {bindToyMotion} from "../../web/babyz/intercom.mjs";
+import {COLORS_KEY, TAKEN_UPDATES, bindRecords, colorTable, musicStyle, rarestColor} from "../../web/babyz/records.mjs";
 
 test("a new song takes the rarest colour, and a draw picks among equally rare ones", () => {
   assert.equal(rarestColor([], 3, 0), 0);
@@ -95,7 +96,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
                                {textContent: JSON.stringify(data)});
   const doc = new FakeNode("document", {children: [scene, source]});
   doc.getElementById = id => doc.descendants().find(node => node.id === id) ?? null;
-  const pending = new Set(), audios = [], saves = [], events = [];
+  const pending = new Set(), audios = [], saves = [], events = [], pushes = [], sprites = [];
   class Audio {
     constructor(src) { Object.assign(this, {src, paused: true, ended: false}); audios.push(this); }
     play() { this.paused = false; return Promise.resolve(); }
@@ -117,7 +118,13 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
   for (const type of ["pickup", "drop", "scratch", "cabinet"]) {
     doc.addEventListener(`babyz-record-${type}`, () => events.push(type));
   }
+  doc.addEventListener("babyz-event-to-all", event => {
+    pushes.push([event.detail.event, event.detail.at]);
+    sprites.push(event.detail.sprite);
+  });
   bindRecords(doc, clock);
+  // The page's module of the movable toys runs the fall that a record asks for with babyz-toy-motion.
+  bindToyMotion(doc, clock);
   const pointer = (type, [clientX, clientY], timeStamp, {button = 0, target = scene} = {}) => {
     const event = {type, clientX, clientY, timeStamp, button, target, pointerId: 1, isPrimary: true, bubbles: true,
                    prevented: false, preventDefault() { event.prevented = true; }};
@@ -125,7 +132,7 @@ function familyRoom({stored = null, storage = null, random = 0, firstNeedle = 11
     return event;
   };
   return {
-    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events,
+    files, songs, slots, records, needle, scene, carried, audios, memory, saves, events, pushes, sprites,
     press: (point, time) => pointer("pointerdown", point, time),
     pressOn: (target, point) => pointer("pointerdown", point, 0, {target}),
     rightPress: (point, time = 0) => pointer("pointerdown", point, time, {button: 2}),
@@ -176,11 +183,11 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
   assert.deepEqual([record.dataset.held, room.scene.dataset.heldToy, room.scene.captured], ["true", "record", 1]);
   assert.deepEqual([room.shown(room.slots[1]), room.title(record)], [false, ""]);
   assert.deepEqual(room.events, ["pickup"]);
-  // Released gently away from the player and the cabinet, it lands with its resting bottom, 304, at y 251, plays
-  // DroppedS, rests and names its song.
+  // Released gently away from the player and the cabinet, it plays DroppedS, rests and names its song, and it falls
+  // from where the hand let it go.
   room.move([150, 100], 1100);
   room.release([150, 100], 1200);
-  assert.equal(record.getAttribute("transform"), "translate(-150 -53)");
+  assert.equal(record.getAttribute("transform"), "translate(-150 -200)");
   assert.deepEqual([record.dataset.held, room.scene.dataset.heldToy], [undefined, undefined]);
   assert.equal(room.title(record), room.songs[1].banner);
   assert.deepEqual(room.events, ["pickup", "drop"]);
@@ -193,12 +200,15 @@ test("a press on a slot puts its record in the hand, and the slot stays empty wh
   // sound. The slot stays empty while its record is out.
   room.update(TAKEN_UPDATES - 3);
   assert.deepEqual(room.events, ["pickup", "drop"]);
+  // By then it lies on the floor, its resting bottom, 304, at y 251, drawn 18 lower for the seven updates that brought
+  // it forward.
+  assert.equal(record.getAttribute("transform"), "translate(-150 -35)");
   room.update();
   assert.deepEqual(room.events, ["pickup", "drop", "cabinet"]);
   assert.equal(room.pending(), 0);
   assert.equal(room.shown(room.slots[1]), false);
   // Taken from the floor and released gently with its draw point over the cabinet, it goes back into its slot.
-  room.press([150, 247], 3000);
+  room.press([150, 265], 3000);
   assert.equal(room.href(record), "#record-1-0");
   room.move([260, 50], 3100);
   room.release([260, 50], 3200);
@@ -266,28 +276,121 @@ test("a record released gently on the player plays its song, and a press on the 
   assert.deepEqual([room.contextMenu([100, 200]).prevented, room.contextMenu([130, 200]).prevented], [true, false]);
 });
 
-test("a player that holds a record takes no other, and a fast release sets a record down without the drop", () => {
+test("the player sends event 17 as a song starts and event 13 every 98th update while it plays", () => {
   const room = familyRoom();
   room.press([220, 20], 1000);
   room.move([55, 163], 1100);
   room.release([55, 163], 1200);
-  // The second song's record released gently over the busy player lands on the floor in front of it.
+  // The player's draw point is the middle of (40, 150)-(120, 210).
+  assert.deepEqual(room.pushes.splice(0), [[17, [80, 180]]]);
+  room.update(97);
+  assert.deepEqual(room.pushes, []);
+  room.update();
+  assert.deepEqual(room.pushes.splice(0), [[13, [80, 180]]]);
+  room.update(98);
+  assert.deepEqual(room.pushes.splice(0), [[13, [80, 180]]]);
+  // A room that the house page hides sends nothing, and an ended song nothing more.
+  room.scene.attributes.hidden = "";
+  room.scene.matches = selector => selector === "[hidden]" || FakeNode.prototype.matches.call(room.scene, selector);
+  room.update(98);
+  assert.deepEqual(room.pushes, []);
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  room.update(98);
+  assert.deepEqual(room.pushes, []);
+  // A right press plays the song again, with event 17, and counts from its start again.
+  delete room.scene.matches;
+  room.rightPress([100, 200]);
+  room.update(98);
+  assert.deepEqual(room.pushes, [[17, [80, 180]], [13, [80, 180]]]);
+});
+
+test("the player sends itself with its events: toy type 47, its rectangle, its song and the record's style", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  room.update(98);
+  // Events 17 and 13 carry the same player, which the baby's music goal keeps as its sprite.
+  const [started, playing] = room.sprites;
+  assert.equal(started, playing);
+  assert.deepEqual([started.type, started.rect, started.playing(), started.style()],
+                   [47, [40, 150, 120, 210], true, 0]);
+  // GetPlaying answers false once the song has ended, and a player without a record has no style.
+  Object.assign(room.audios[0], {ended: true, paused: true});
+  assert.equal(started.playing(), false);
+  room.press([55, 163], 5000);
+  assert.deepEqual([started.playing(), started.style()], [false, null]);
+});
+
+test("a song's music style is 1 for a song to sing along to, 2 for a lullaby and 0 for any other", () => {
+  // GetMusicStyle compares the file names with strcmp, so another case is another song.
+  assert.deepEqual(["Row Row.mid", "Good Fellow.mid", "Brahms.mid", "Twinkle.mid", "Bingo.mid", "brahms.mid"]
+    .map(musicStyle), [1, 1, 2, 2, 0, 0]);
+});
+
+test("a player that holds a record takes no other, and a fast release throws a record without the drop", () => {
+  const room = familyRoom();
+  room.press([220, 20], 1000);
+  room.move([55, 163], 1100);
+  room.release([55, 163], 1200);
+  // The second song's record released gently over the busy player falls to the floor in front of it.
   const second = room.records[1];
   room.press([260, 20], 2000);
   room.move([80, 180], 2100);
   room.release([80, 180], 2200);
   assert.deepEqual([second.getAttribute("transform"), room.title(second)],
-                   ["translate(-220 -53)", room.songs[1].banner]);
+                   ["translate(-220 -120)", room.songs[1].banner]);
+  // Its five updates bring it forward, 13 lower and 2 to the left, away from the room's middle.
+  room.update(5);
+  assert.equal(second.getAttribute("transform"), "translate(-222 -40)");
   assert.equal(room.audios.length, 1);
   assert.deepEqual(room.events, ["pickup", "scratch", "pickup", "drop"]);
   // Taken from the floor and released over the cabinet in the same update, the hand about 290 pixels from where it
-  // took the record, it is set down below the hand without the drop sound.
-  room.press([80, 247], 3000);
+  // took the record, it is thrown from there without the drop sound.
+  room.press([80, 260], 3000);
   room.move([260, 20], 3001);
   room.release([260, 20], 3002);
-  assert.deepEqual([room.shown(second), second.getAttribute("transform")], [true, "translate(-40 -53)"]);
+  assert.deepEqual([room.shown(second), second.getAttribute("transform")], [true, "translate(-40 -280)"]);
   assert.deepEqual(room.events, ["pickup", "scratch", "pickup", "drop", "pickup"]);
   assert.equal(room.shown(room.slots[1]), false);
+  // At the hand's speed, 200 at most, it flies out of the room's top and the right wall turns it back. It comes down
+  // in the right bottom corner, which ClipToPlaypen keeps it in.
+  room.update(80);
+  assert.deepEqual([second.getAttribute("transform"), second.dataset.fall], ["translate(90 -4)", undefined]);
+});
+
+test("a record falls with the bounce and friction of its own and plays the plastic drop at each floor contact", () => {
+  const room = familyRoom();
+  room.scene.children[0].dataset.roomMaterials = "0000,0000,0000";
+  const record = room.records[1];
+  room.press([260, 20], 1000);
+  room.move([150, 100], 1100);
+  room.release([150, 100], 1200);
+  const path = [];
+  for (let update = 0; update < 12; update++) {
+    room.update();
+    path.push(record.getAttribute("transform").slice(10, -1));
+  }
+  // Seven updates bring it to the floor, drawn 18 lower for the updates that brought it forward. The floor turns its
+  // fall of 41.6 back up by 10 percent, (-41.6 * 0.97 + 6.5) * 0.1 = -3.4, and the next contact, slower than 15,
+  // starts its slide, which friction 50 ends within four updates. Each contact plays the plastic drop.
+  assert.deepEqual(path, ["-150 -192", "-150 -177", "-150 -156", "-150 -130", "-150 -97", "-150 -58", "-150 -35",
+                          "-150 -35", "-152 -29", "-152 -28", "-152 -27", "-152 -26"]);
+  assert.deepEqual([room.events, record.dataset.fall], [["pickup", "drop", "drop", "drop"], undefined]);
+  // The hand catches it in the air, and a cancelled catch lets it fall on from there.
+  room.press([142, 270], 2000);
+  room.move([150, 100], 2100);
+  room.release([150, 100], 2200);
+  room.update(3);
+  // Three updates later it is at y -156, its resting frame from y 140 to 148. In the hand nothing moves it.
+  room.press([150, 144], 3000);
+  assert.equal(room.events.filter(event => event === "pickup").length, 3);
+  room.update(3);
+  assert.equal(record.getAttribute("transform"), "translate(-150 -156)");
+  room.cancel(3010);
+  assert.equal(record.getAttribute("transform"), "translate(-150 -156)");
+  room.update(20);
+  assert.deepEqual([record.getAttribute("transform"), record.dataset.fall], ["translate(-152 -26)", undefined]);
 });
 
 test("a cancelled hold puts the record back where the hand took it", () => {

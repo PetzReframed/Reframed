@@ -2,12 +2,18 @@
 // browser as last saved with the room it is in, and the Back Up and Restore buttons of the page's text.
 // - On load the page takes its baby from this browser when it keeps one for the page (storage.mjs), or keeps the one it
 //   was prepared with, and records that the baby is in this page's room.
-// - A babyz-care-fields event, detail {energy, fullness, fatness, lastMealTime} (each optional), keeps the baby with
-//   those care fields (care-fields.mjs): the feeding loop's way to save what a meal changes, and sleep's to save the
-//   energy.
+// - A babyz-care-fields event, detail {energy, fullness, fatness, lastMealTime} and brain values 3 to 6 by their names
+//   in care-fields.mjs (each optional), keeps the baby with those care fields: the feeding loop's way to save what a
+//   meal changes, sleep's to save the energy and the illness's to save its values.
 // - A babyz-room-enter event, detail {room}, keeps the baby in that room: the house page's way to carry it along.
 // - A babyz-diaper event, detail {status}, keeps whether the baby's diaper is dirty under babyz:diaper:<id>, which the
 //   next load puts on #held-audio.
+// - A babyz-clothes event, detail the state of the baby's wardrobe (clothing.mjs), keeps what the baby wears under
+//   babyz:clothes:<id>, which the next load puts on #baby-live for live-models.mjs. It runs after this module.
+// - A babyz-illness event, detail {sick, spots}, keeps the baby's illness under babyz:illness:<id>, which the next load
+//   puts on the line of the brain values (babyz/illness.md#on-the-pages). A load after more than 180 minutes away runs
+//   the original's rules for the illness and the chicken pox (restedIllness).
+// - Download .baby saves the current copy of the page's baby, including care changes made during this visit.
 // - Back Up downloads the ZIP of backup.mjs, which is loaded at the first press. Restore checks a chosen ZIP, replaces
 //   what this browser keeps of Babyz and loads the page again; the page that starts next says what was restored.
 // - A page the game's server serves (http or https) with IndexedDB keeps photos (photos.mjs): Back Up and Restore carry
@@ -20,7 +26,7 @@ import {editCareFields, readCareFields} from "./care-fields.mjs";
 import {bindBabyzLocalFiles} from "./local-files.mjs";
 import {babyzPhotoStore, bindBabyzPhotoLibrary} from "./photos.mjs";
 import {readBabySaveParts} from "./save-copy.mjs";
-import {babyzDiaperKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
+import {babyzClothesKey, babyzDiaperKey, babyzIllnessKey, decodeBabySave, keepBaby, readKeptBaby} from "./storage.mjs";
 
 // What a restore did, kept for this tab alone across its reload.
 const NOTICE = "babyz:restore-notice";
@@ -47,6 +53,54 @@ function restored({babies, settings, photos}) {
   return "Restored " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts.at(-1) : parts[0]) + ".";
 }
 
+// Which of the baby's seventeen spots show, "1" for a spot that shows (entry-playback.mjs chickenPoxSpots).
+const SPOTS = /^[01]{17}$/;
+
+// The illness kept for a baby, {sick, spots}, or null when there is none or it cannot be read.
+function readIllness(storage, id) {
+  try {
+    const kept = JSON.parse(storage.getItem(babyzIllnessKey(id)));
+    if (typeof kept?.sick === "boolean" && (kept.spots === null || SPOTS.test(kept.spots))) {
+      return {sick: kept.sick, spots: kept.spots};
+    }
+  } catch {
+    // A record that cannot be read is left out.
+  }
+  return null;
+}
+
+// LoadBabyBiorhythms (VA 0x58bf8d) after more than 180 minutes away, beside the energy (babyz/illness.md#loading):
+// the brain values it changes, from the save's fullness and brain values, the illness kept, {sick, spots}, and whether
+// the diaper is dirty, and the illness after it. `random` gives rand().
+export function restedIllness({fullness, brains}, {sick, spots}, dirty, random) {
+  const chance = percent => (random() >> 2) % 100 < percent;
+  // The medicine wears off (0x58c554-0x58c57d). Fullness below 10 and then a dirty diaper, the byte at
+  // PetzInfo + 0x9545c, each catch the illness at percentChance(25) (0x58c6e1-0x58c778).
+  const changes = {medicine: 0};
+  const caught = (fullness < 10 && chance(25)) || (dirty && chance(25));
+  // A well baby, value 5 at 0, falls ill at percentChance(1) or when it has caught the illness: value 5 becomes 1 and
+  // the byte at PetzInfo + 0x95480 is set (0x58c781-0x58c810). An ill baby whose byte is clear is well again, one whose
+  // byte is set clears it at percentChance(95), and either has its fullness set to 50 (0x58c81c-0x58c909).
+  if (brains[5] === 0) {
+    if (chance(1) || caught) [changes.illness, sick] = [1, true];
+  } else if (brains[5] > 0) {
+    if (!sick) changes.illness = 0;
+    else if (chance(95)) sick = false;
+    changes.fullness = 50;
+  }
+  // The chicken pox, value 6: a baby whose spots are set up catches it at percentChance(1), at level 1. A level below
+  // 50 goes to 50, a level of 50 to 51 at percentChance(95), and a higher level to 100 at percentChance(75), else 25
+  // higher (0x58c948-0x58cb8d).
+  const pox = brains[6];
+  if (pox === 0) {
+    if (spots && chance(1)) changes.chickenPox = 1;
+  } else if (pox < 50) changes.chickenPox = 50;
+  else if (pox === 50) {
+    if (chance(95)) changes.chickenPox = 51;
+  } else changes.chickenPox = chance(75) ? 100 : Math.min(pox + 25, 100);
+  return {changes, illness: {sick, spots}};
+}
+
 function sameBaby(kept, own) {
   const a = readBabySaveParts(kept), b = readBabySaveParts(own);
   return a.name === b.name && a.loadType === b.loadType;
@@ -55,12 +109,13 @@ function sameBaby(kept, own) {
 // getIndexedDB answers the browser's IndexedDB; loadShared(name), a module of the game's server's /shared/ (photos.mjs).
 export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = () => null, loadShared,
   loadBackup = () => import("./backup.mjs"), reload = () => doc.location.reload(), download = file => downloadFile(doc, file),
-  now = () => Math.floor(Date.now() / 1000)}) {
+  now = () => Math.floor(Date.now() / 1000), random = () => Math.floor(Math.random() * 32768)}) {
   const section = doc.getElementById("babyz-storage");
   if (!section) return;
   let room = section.dataset.room;
   const status = doc.getElementById("babyz-storage-status");
   const backUp = doc.getElementById("babyz-back-up"), restore = doc.getElementById("babyz-restore");
+  const downloadBaby = doc.getElementById("babyz-download-baby");
   const chooser = doc.getElementById("babyz-restore-file");
   const block = doc.getElementById("babyz-saved-baby");
   let storage = null;
@@ -89,11 +144,28 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
     // Without session storage the reload after a restore says nothing.
   }
   let baby = null, kept = false, said = storage ? "" : UNAVAILABLE;
-  let hasCare = false;
+  let hasCare = false, illness = null;
   function saveBaby(changes, savedTime = now()) {
     const save = hasCare || changes ? editCareFields(baby.save, {...changes, savedTime}) : baby.save;
-    if (kept) keepBaby(storage, baby.id, {room, save});
+    // Keep a downloadable copy even if the browser has run out of storage.
     baby.save = save;
+    if (kept) keepBaby(storage, baby.id, {room, save});
+  }
+  // Whether the baby's diaper is dirty, as this browser keeps it or as the page was prepared (#held-audio below).
+  function dirty() {
+    try {
+      const status = storage.getItem(babyzDiaperKey(baby.id));
+      return (status ?? doc.getElementById("held-audio")?.dataset.diaperStatus) === "1";
+    } catch {
+      return false;
+    }
+  }
+  function keepIllness(record) {
+    try {
+      storage.setItem(babyzIllnessKey(baby.id), JSON.stringify(record));
+    } catch {
+      // A refused write keeps the illness for this visit alone.
+    }
   }
   const keptLine = () => readBabySaveParts(baby.save).name + " is kept in this browser, in the " + room + ".";
   if (block) {
@@ -118,11 +190,16 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
         } catch {
           // A framed save with a shorter body can still be kept and backed up.
         }
+        illness = readIllness(storage, baby.id);
         try {
           const savedTime = now();
           // LoadBabyBiorhythms restores energy after more than 180 minutes since SavePetzInfo.
           const rested = fields && savedTime - fields.savedTime > 180 * 60;
-          if (!found || found.room !== room || rested) saveBaby(rested ? {energy: 100} : null, savedTime);
+          const before = illness ?? {sick: false, spots: null};
+          let changes = null;
+          if (rested) ({changes, illness} = restedIllness(fields, before, dirty(), random));
+          if (!found || found.room !== room || rested) saveBaby(rested ? {...changes, energy: 100} : null, savedTime);
+          if (illness && illness.sick !== before.sick) keepIllness(illness);
           said = keptLine();
         } catch (error) {
           said = "This browser could not keep the baby: " + error.message;
@@ -130,22 +207,23 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       }
     }
   }
-  // The Kitchen's care line (meals.mjs) and the Nursery's energy line (entry-playback.mjs) start from the baby this
-  // browser keeps rather than the save the page was prepared with, so that the next meal or sleep adds to what the last
-  // one left.
+  // The Kitchen shows fullness and the Nursery shows energy. In a standalone room without either line, carry
+  // its values on the storage panel for the same updates in entry-playback.mjs.
   const care = doc.getElementById("baby-care"), rest = doc.getElementById("baby-energy");
-  if ((care || rest) && kept && baby) {
+  if (baby) {
     try {
       const fields = readCareFields(baby.save);
       if (care) {
         Object.assign(care.dataset, {fullness: String(fields.fullness), fatness: String(fields.fatness),
           lastMealTime: String(fields.lastMealTime)});
         care.textContent = "Fullness: " + fields.fullness;
-      }
-      if (rest) {
-        Object.assign(rest.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
-        rest.textContent = "Energy: " + fields.energy;
-      }
+      } else section.dataset.fullness = String(fields.fullness);
+      Object.assign(rest?.dataset ?? section.dataset, {energy: String(fields.energy), brain3: String(fields.brains[3])});
+      if (rest) rest.textContent = "Energy: " + fields.energy;
+      // The illness's brain values go with brain value 3, and with them the illness kept (entry-playback.mjs).
+      const values = rest?.dataset ?? section.dataset;
+      for (const number of [4, 5, 6]) values["brain" + number] = String(fields.brains[number]);
+      if (illness) Object.assign(values, {sick: illness.sick ? "1" : "0", ...illness.spots && {spots: illness.spots}});
     } catch {
       // A kept save whose fields cannot be read leaves the lines as the page was prepared.
     }
@@ -170,10 +248,46 @@ export function bindBabyzStorage(doc, {getStorage, getSession, getIndexedDB = ()
       // A refused write keeps the status for this visit alone.
     }
   });
+  // What the baby wears (babyz/clothing.md#in-the-browser) is kept in the same way.
+  const live = doc.getElementById("baby-live");
+  if (live && kept && baby) {
+    try {
+      const clothes = JSON.parse(storage.getItem(babyzClothesKey(baby.id)));
+      if (clothes) live.dataset.clothes = JSON.stringify(clothes);
+    } catch {
+      // Without a readable state the baby wears what the page was prepared with.
+    }
+  }
+  doc.addEventListener("babyz-clothes", event => {
+    if (!kept || !baby) return;
+    try {
+      storage.setItem(babyzClothesKey(baby.id), JSON.stringify(event.detail));
+    } catch {
+      // A refused write keeps the clothes for this visit alone.
+    }
+  });
+  doc.addEventListener("babyz-illness", event => {
+    const {sick, spots} = event.detail ?? {};
+    if (kept && baby && typeof sick === "boolean" && (spots === null || SPOTS.test(spots))) keepIllness({sick, spots});
+  });
   const show = text => { status.textContent = text; };
-  const busy = value => { backUp.disabled = restore.disabled = value || !storage; };
+  const busy = value => {
+    backUp.disabled = restore.disabled = value || !storage;
+    if (downloadBaby) downloadBaby.disabled = value || !baby;
+  };
   show([notice, said].filter(Boolean).join(" "));
   busy(false);
+  downloadBaby?.addEventListener("click", () => {
+    try {
+      const {name} = readBabySaveParts(baby.save);
+      // A saved name can include path separators and up to 255 Windows-1252 bytes.
+      const filename = "Babyz-" + name.replace(/[\\/:*?"<>|\x00-\x1f]/g, "_").slice(0, 80) + ".baby";
+      download(new File([baby.save], filename, {type: "application/octet-stream"}));
+      show("Started downloading " + filename + ".");
+    } catch (error) {
+      show(error.message);
+    }
+  });
   if (photos) {
     bindBabyzPhotoLibrary(doc, {storage, indexedDB, say: show, load: loadShared});
     // The Baby Book of the page's baby is kept under the baby's name.

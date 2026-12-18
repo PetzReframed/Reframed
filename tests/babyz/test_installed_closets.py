@@ -186,10 +186,10 @@ class InstalledClosetTests(unittest.TestCase):
                 self.assertEqual(self.code(module, rva, len(expected) // 2).hex(), expected)
         # The Playroom's closet keeps every toy the pages carry from it, over its EntireArea frame, the food closet the
         # Spoon and the Attic's closet the two pillows, the three picture frames, the Watering Can, the three seed
-        # boxes and the Cuckoo Clock (babyz/toys.md#the-white-and-blue-pillow,
+        # boxes, the Cuckoo Clock and the Flowers (babyz/toys.md#the-white-and-blue-pillow,
         # babyz/toys.md#the-yellow-red-and-blue-picture-frame, babyz/toys.md#the-watering-can,
-        # babyz/toys.md#the-seed-boxes-and-their-seeds, babyz/toys.md#the-cuckoo-clock). The Nursery's bookshelf keeps
-        # none of them.
+        # babyz/toys.md#the-seed-boxes-and-their-seeds, babyz/toys.md#the-cuckoo-clock,
+        # babyz/toys.md#the-flowers-and-the-butterflies). The Nursery's bookshelf keeps none of them.
         for key, takes, expected in (
                 ("playroom-closet", TOY_KINDS,
                  ' data-keeps="block-bucket,bubble-machine,catz-plush,dogz-plush,drum,duo-ball,firetruck,floor-piano,'
@@ -198,8 +198,8 @@ class InstalledClosetTests(unittest.TestCase):
                 ("kitchen-closet", {"Spoon": "spoon"}, ' data-keeps="spoon" data-drop="681,210,923,358"'),
                 ("nursery-bookshelf", TOY_KINDS, ""),
                 ("attic-closet", TOY_KINDS,
-                 ' data-keeps="blue-picture-frame,blue-pillow,cuckoo-clock,daisy-seeds,red-picture-frame,rose-seeds,'
-                 'tulip-seeds,'
+                 ' data-keeps="blue-picture-frame,blue-pillow,cuckoo-clock,daisy-seeds,flowers,red-picture-frame,'
+                 'rose-seeds,tulip-seeds,'
                  'watering-can,white-pillow,yellow-picture-frame" '
                  'data-drop="166,147,321,391"')):
             with self.subTest(closet=key):

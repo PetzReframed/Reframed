@@ -1,0 +1,190 @@
+"""Compare the baby's search of context 0 for the events of a plush, the Back Yard's DistantDog and a bubble with a
+supplied Babyz installation (babyz/autonomous-play.md#other-events).
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_event_search`. Each case decodes the
+instructions at the addresses that `searchEventGoals` in `web/babyz/entry-playback.mjs`, `web/babyz/bubbles.mjs` and the
+section cite in `Babyz.exe`, `Bubble Machine.toy` and `Flowers.toy`, so a different build fails instead of passing
+silently.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+MODULE_BASE = 0x10000000
+MACHINE = "Resource/Toyz/Bubble Machine.toy"
+FLOWERS = "Resource/Toyz/Flowers.toy"
+BABY_VTABLE = 0x6ce744
+BUBBLE_VTABLE = 0x6dc134
+BUTTERFLY_VTABLE = 0x10005684
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the search of the events.")
+class InstalledEventSearchTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import capstone
+        import pefile
+        game = Path(GAME_DIR)
+        cls.exe = PeFile(game / "Babyz.exe")
+        cls.machine = PeFile(game / MACHINE)
+        cls.flowers = PeFile(game / FLOWERS)
+        cls.decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        module = pefile.PE(str(game / MACHINE))
+        cls.machine_imports = {item.address: item.name.decode() for entry in module.DIRECTORY_ENTRY_IMPORT
+                               for item in entry.imports if item.name}
+        exe = pefile.PE(str(game / "Babyz.exe"), fast_load=True)
+        exe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_EXPORT"]])
+        cls.exports = {}
+        for symbol in exe.DIRECTORY_ENTRY_EXPORT.symbols:
+            if symbol.name:
+                cls.exports.setdefault(IMAGE_BASE + symbol.address, []).append(symbol.name.decode())
+
+    def read(self, address, size, pe=None, base=IMAGE_BASE):
+        pe = pe or self.exe
+        offset = pe.rva_offset(address - base, size)
+        return pe.data[offset:offset + size]
+
+    def same(self, rows, pe=None, base=IMAGE_BASE):
+        """Each (address, mnemonic, operands) row decodes as written."""
+        found = []
+        for address, *_ in rows:
+            instruction = next(self.decoder.disasm(self.read(address, 15, pe, base), address))
+            found.append((address, instruction.mnemonic, instruction.op_str))
+        self.assertEqual(found, [tuple(row) for row in rows])
+
+    def slot(self, table, offset):
+        return struct.unpack("<I", self.read(table + offset, 4))[0]
+
+    def test_goal_4_chases_a_flying_sprite_at_priority_98(self):
+        # BabyGoalChaseSprite::Filter refuses a sprite whose adjective 0 is 4 or 5 before AmIOKToDoStuff, and after it a
+        # baby whose energy, GetBabyBiorhythm2(0), lies below 25. It answers a sprite of toy type 12, of Mouselike,
+        # adjective 37, above 50 or of Flies, adjective 35, above 0 at priority 98 with 500 times 1.0.
+        self.same([(0x543867, "mov", "dword ptr [ebp - 0x18], 0x3ff00000"), (0x5438f1, "cmp", "eax, 4"),
+                   (0x543921, "cmp", "eax, 5"), (0x543953, "call", "dword ptr [edx + 0x8c8]"),
+                   (0x543977, "call", "dword ptr [edx + 0x84c]"), (0x54397d, "cmp", "eax, 0x19"),
+                   (0x5439df, "push", "2"), (0x5439f5, "cmp", "eax, 0xc"), (0x543a0f, "push", "0x25"),
+                   (0x543a25, "cmp", "eax, 0x32"), (0x543a3f, "push", "0x23"), (0x543a57, "jg", "0x543a60"),
+                   (0x543c3b, "mov", "dword ptr [eax], 0x62"), (0x543c41, "mov", "dword ptr [ebp - 0x14], 0x1f4")])
+        # Its Execute selects plan 4 for a baby below development stage 1 in skill 0 (GetDevelopmentStageForSkill,
+        # slot +0x624), and for any other plan 29 at a draw below 50 for a flying sprite.
+        self.same([(0x543d34, "push", "0"), (0x543d3e, "call", "dword ptr [edx + 0x624]"),
+                   (0x543d47, "cmp", "dword ptr [ebp - 8], 1"), (0x543d4d, "call", "dword ptr [0x6c842c]"),
+                   (0x543d60, "cmp", "edx, 0x32"), (0x543d7e, "push", "0x23"),
+                   (0x543d92, "mov", "dword ptr [ebp - 0x1c], 0x1d"), (0x543d9b, "mov", "dword ptr [ebp - 0x1c], 4"),
+                   (0x543da8, "mov", "dword ptr [eax + 0x44], ecx")])
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x8c8, 0x84c, 0x624)],
+                         [0x560933, 0x52dc30, 0x44a03c])
+
+    def test_handle_events_takes_neither_the_distant_dog_nor_a_bubble_for_a_toy_a_mouse_or_a_baby(self):
+        # A sprite of adjective 0 of 6 goes the way of an unfamiliar sprite, and any other only when IsThisAMouse, slot
+        # +0x344, answers yes, which asks the sprite's GetIsMice, slot +0x2c. XSprite's answers no, and the bubble keeps
+        # it. A second sprite whose GetIsBaby, slot +0x1c, answers yes calls EventBaby, slot +0x8ac.
+        self.same([(0x530dd9, "cmp", "eax, 6"), (0x530df0, "call", "dword ptr [edx + 0x344]"),
+                   (0x530ecf, "call", "dword ptr [edx + 0x8c0]"), (0x530f84, "call", "dword ptr [edx + 0x1c]"),
+                   (0x530fb5, "call", "dword ptr [edx + 0x8ac]"), (0x4110f7, "call", "dword ptr [edx + 0x2c]")])
+        self.assertEqual(self.slot(BABY_VTABLE, 0x344), 0x4110e0)
+        self.assertEqual(self.slot(BUBBLE_VTABLE, 0x2c), 0x419810)
+        self.assertIn("?GetIsMice@XSprite@@UBE_NXZ", self.exports[0x419810])
+
+    def test_goal_7_refuses_a_fixture_a_sprite_in_a_strong_container_and_one_that_is_not_food(self):
+        # BabyGoalEat::Filter asks FilterCryingForIt first and refuses a sprite whose adjective 0 is 4 or 5, one in a
+        # strong container and one whose Edible, adjective 12, lies below 99, without a draw.
+        self.same([(0x544587, "call", "dword ptr [eax + 0x588]"), (0x544635, "cmp", "eax, 4"),
+                   (0x544668, "cmp", "eax, 5"), (0x5447af, "call", "dword ptr [edx + 0x464]"),
+                   (0x5447d6, "push", "0xc"), (0x5447ec, "cmp", "eax, 0x63")])
+
+    def test_goals_20_21_23_27_and_32_refuse_a_fixture_and_a_sprite_in_a_strong_container(self):
+        # Goals 20, 21, 27 and 23 refuse a sprite whose adjective 0 is 4 or 5, goal 23 after AmIOKToDoStuff, and goal 23
+        # then one in a strong container (IsSpriteInStrongContainer1, slot +0x464).
+        self.same([(0x547d54, "cmp", "eax, 4"), (0x547d78, "cmp", "eax, 5"), (0x5482c2, "cmp", "eax, 4"),
+                   (0x5482f5, "cmp", "eax, 5"), (0x54c71f, "cmp", "eax, 4"), (0x54c743, "cmp", "eax, 5"),
+                   (0x54a191, "call", "dword ptr [edx + 0x8c8]"), (0x54a1f7, "cmp", "eax, 4"),
+                   (0x54a22a, "cmp", "eax, 5"), (0x54a3b5, "call", "dword ptr [edx + 0x464]")])
+        # IsSpriteInStrongContainer1 answers yes for a sprite that the hand cannot take (GetGrabable, slot +0x294) and
+        # whose GetNonGrabbableFlyingSprite, slot +0x338, answers no. AlpoSprite's answers no, and the butterfly's yes.
+        self.assertEqual(self.slot(BABY_VTABLE, 0x464), 0x5d6646)
+        self.same([(0x5d66ce, "call", "dword ptr [edx + 0x294]"), (0x5d66e5, "call", "dword ptr [edx + 0x338]"),
+                   (0x5d66f2, "je", "0x5d6868"), (0x5d6868, "mov", "dword ptr [ebp - 0x3c], 1")])
+        self.assertIn("?GetNonGrabbableFlyingSprite@AlpoSprite@@UAE_NXZ", self.exports[0x419810])
+        butterfly, = struct.unpack("<I", self.read(BUTTERFLY_VTABLE + 0x338, 4, self.flowers, MODULE_BASE))
+        self.assertEqual(self.read(butterfly, 3, self.flowers, MODULE_BASE).hex(), "b001c3")
+        # Goal 32 refuses a sprite whose adjective 0 is 4 or 5, one in a strong container and one whose Soft,
+        # adjective 23, lies below 75.
+        self.same([(0x54cf2d, "cmp", "eax, 4"), (0x54cf60, "cmp", "eax, 5"),
+                   (0x54d093, "call", "dword ptr [eax + 0x464]"), (0x54d324, "push", "0x17"),
+                   (0x54d33a, "cmp", "eax, 0x4b")])
+
+    def test_goal_35_draws_for_event_19_and_refuses_a_baby_below_stage_1(self):
+        # BabyGoalTalkAboutSprite::Filter refuses a crying baby, lets event 20 on, draws (rand() >> 2) % 100 for event
+        # 19 and refuses it below 90, and then refuses a baby below development stage 1 in skill 1.
+        self.same([(0x54e40f, "cmp", "dword ptr [ecx + 0x5490], -1"),
+                   (0x54e41f, "cmp", "dword ptr [ebp + 0x10], 0x14"),
+                   (0x54e425, "cmp", "dword ptr [ebp + 0x10], 0x13"), (0x54e42b, "call", "dword ptr [0x6c842c]"),
+                   (0x54e43e, "cmp", "edx, 0x5a"), (0x54e57a, "push", "1"),
+                   (0x54e584, "call", "dword ptr [edx + 0x624]"), (0x54e58d, "cmp", "dword ptr [ebp - 0x58], 1"),
+                   (0x54e591, "jge", "0x54e59a"), (0x54e593, "xor", "eax, eax")])
+
+    def test_the_comfort_test_that_the_pages_leave_out(self):
+        # FilterCryingForIt asks a crying baby's IsThisSpriteComforting, which draws percentChance of the sprite's
+        # Comforting, adjective 29, and for a baby whose fullness, GetBabyBiorhythm2(1), lies below 30
+        # percentChance(10).
+        self.assertEqual([self.slot(BABY_VTABLE, offset) for offset in (0x588, 0x9d0, 0x9cc, 0x5e8)],
+                         [0x551748, 0x52fc6e, 0x590866, 0x52fa05])
+        self.same([(0x551754, "cmp", "dword ptr [eax + 0x5490], -1"), (0x5518c5, "call", "dword ptr [edx + 0x9d0]"),
+                   (0x5518fa, "call", "dword ptr [edx + 0x5e8]")])
+        # Goals 21, 22, 23 and 34 ask it as well.
+        self.same([(0x548383, "call", "dword ptr [eax + 0x588]"), (0x549364, "call", "dword ptr [eax + 0x588]"),
+                   (0x549fb6, "call", "dword ptr [eax + 0x588]"), (0x54d90c, "call", "dword ptr [edx + 0x588]")])
+        self.same([(0x52fc90, "call", "dword ptr [edx + 0x9cc]"), (0x52fc99, "push", "0x1d"),
+                   (0x52fcdd, "call", "dword ptr [edx + 0x394]"), (0x52fce6, "push", "1"),
+                   (0x52fcf4, "call", "dword ptr [edx + 0x84c]"), (0x52fcfd, "push", "0xc"),
+                   (0x52fd11, "cmp", "dword ptr [ebp - 8], 0xa"), (0x52fd17, "cmp", "dword ptr [ebp - 8], 0x1e"),
+                   (0x52fd1d, "push", "0xa"), (0x52fd27, "call", "dword ptr [edx + 0x394]")])
+
+    def test_an_event_is_listed_only_for_a_character_whose_host_is_an_area(self):
+        # EventList::PushEvent casts the character's host, field 0x43f0, to an Area (its type descriptor at 0x77b8d0)
+        # and lists nothing when the cast fails.
+        self.same([(0x5a39ac, "mov", "ecx, dword ptr [eax + 0x43f0]"), (0x5a39c9, "push", "0x77b8d0"),
+                   (0x5a39d9, "call", "0x6b4fde"), (0x5a39f1, "je", "0x5a3c1d")])
+
+    def test_a_bubble_s_adjectives_and_its_event_19(self):
+        # The constructor clears byte 0x3ddd, which GetGrabable answers.
+        self.same([(0x659e34, "mov", "byte ptr [edx + 0x3ddd], 0"), (0x40fe4a, "mov", "al, byte ptr [eax + 0x3ddd]")])
+        # InitBubble sets adjective 2, the toy type, to 10, Mouselike, 37, to 20, Flies, 35, to 10 and Comforting, 29,
+        # to 100 (SetAdjValue(index, value), slot +0x23c).
+        self.same([(0x65a072, "push", "0xa"), (0x65a074, "push", "2"), (0x65a084, "call", "dword ptr [eax + 0x23c]"),
+                   (0x65a22c, "push", "0x14"), (0x65a22e, "push", "0x25"), (0x65a244, "push", "0xa"),
+                   (0x65a246, "push", "0x23"), (0x65a25c, "push", "0x64"), (0x65a25e, "push", "0x1d")])
+        # percentChance, GetGrabable, GetNonGrabbableFlyingSprite and GetDrawRect of the bubble. The third is
+        # AlpoSprite's, which answers no.
+        self.assertEqual([self.slot(BUBBLE_VTABLE, offset) for offset in (0x394, 0x294, 0x338, 0x38)],
+                         [0x4113d0, 0x40fe40, 0x419810, 0x42c660])
+        self.same([(0x419817, "xor", "al, al")])
+        # Sprite_Bubble::RunUpdate: in an update whose shell count, g_ShlGlobals + 0x67c, is a multiple of 42, a
+        # percentChance(10) and a draw rectangle that overlaps the shell's rectangle at g_ShlGlobals + 0x5c0 push
+        # event 19 about the bubble with the empty sprite, before the first draw of its walk.
+        self.same([(0x65a335, "mov", "eax, dword ptr [eax + 0x67c]"), (0x65a33c, "mov", "ecx, 0x2a"),
+                   (0x65a34b, "push", "0xa"), (0x65a35f, "call", "dword ptr [eax + 0x394]"),
+                   (0x65a378, "add", "ecx, 0x5c0"), (0x65a393, "call", "dword ptr [eax + 0x38]"),
+                   (0x65a3a1, "cmp", "eax, dword ptr [edx + 8]"), (0x65a3a4, "jge", "0x65a3d8"),
+                   (0x65a3bf, "jle", "0x65a3d8"), (0x65a3cd, "jle", "0x65a3d8"),
+                   (0x65a3f4, "mov", "edx, dword ptr [0x7c8c10]"), (0x65a404, "push", "0x13"),
+                   (0x65a406, "call", "0x5f4c66"), (0x65a40e, "call", "dword ptr [0x6c842c]")])
+
+    def test_the_bubble_machine_sends_event_5_about_its_new_bubble(self):
+        # After the bubble's draws and its place, the machine's percentChance(20) pushes event 5 about the bubble with
+        # the machine as the second sprite.
+        rows = [(0x100015fb, "push", "0x14"), (0x100015ff, "call", "dword ptr [eax + 0x394]"),
+                (0x10001609, "push", "0"), (0x1000160b, "push", "edi"), (0x1000160c, "push", "esi"),
+                (0x1000160d, "push", "5"), (0x1000160f, "call", "dword ptr [0x100034d4]")]
+        self.same(rows, self.machine, MODULE_BASE)
+        self.assertEqual(self.machine_imports[0x100034d4], "?PushEventToAllChrz@@YAXW4EventName@@PAVAlpoSprite@@11@Z")
+
+
+if __name__ == "__main__":
+    unittest.main()

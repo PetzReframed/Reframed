@@ -154,6 +154,27 @@ test("a ball let go without a roll keeps its dropped frame, and a reload shows t
   assert.deepEqual([reopened.toy.transform, reopened.shown], ["translate(78 154)", []]);
 });
 
+test("a page that closes while a ball still rolls keeps the place where the ball comes to rest", () => {
+  const kept = () => {
+    const records = new Map();
+    const storage = {getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, value)};
+    return {records, storage};
+  };
+  const whole = kept(), early = kept();
+  const ran = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, whole.storage);
+  roll(ran.toy, -8);
+  ran.updates();
+  ran.pagehide();
+  const closed = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS, early.storage);
+  roll(closed.toy, -8);
+  closed.advance();
+  closed.pagehide();
+  // The motion ran to its end at once, so no update is left, and both records name the same place.
+  assert.equal(closed.updates().length, 0);
+  assert.deepEqual(early.records, whole.records);
+  assert.equal(whole.records.size, 1);
+});
+
 // A ball that has rolled to rest, which the baby then holds 134 rows above the floor line of its columns, 130.
 function heldBall() {
   const made = ball("playroom-star-ball", {toyKind: "star-ball", room: "Playroom"}, DRAWS);

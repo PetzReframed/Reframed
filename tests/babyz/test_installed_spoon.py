@@ -4,26 +4,34 @@
 Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_spoon`. Each case compares the bytes at
 the addresses the pages cite, so a different build fails instead of passing silently. Nothing is written.
 """
+import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import unittest
+import xml.etree.ElementTree as ET
 
 from server.petz.assets import PeFile, lnz_sections, numbers
-from server.petz.scp import Expression, ScpFile, command_table, motion_frames
+from server.petz.scp import ScpFile, command_table, motion_frames
 from server.petz.textures import indexed_bitmap
-from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions
+from tests.babyz.test_doll_drawing import NODE, ROOT, prepared_picture
+from tools.babyz.entry_animation import SPOON_GROUPS, chair_frames, layered_actions, metascripts
 from tools.babyz.kitchen_closet import AWAY_OFFSET, CLOSET, DOOR, SLOT_EDGES, catalogue_order, door_regions
-from tools.babyz.kitchen_feeding import SPOON_BITTEN_BALLS, SPOON_DIP_BALL, SPOON_FOOD_BALLS
+from tools.babyz.kitchen_feeding import SPOON_BITTEN_BALLS, SPOON_DIP_BALL, SPOON_FOOD_BALLS, spoon_view
 from tools.babyz.kitchen_fridge import CAPACITY, FOOD_COLORS, FOOD_DIP_SOUNDS, bounds, frames_of
 from tools.babyz.kitchen_preview import KITCHEN_MODULE
 from tools.babyz.nursery_preview import named_frame, resting_3d_toy
+from tools.babyz.pose_tears import after_tilt, rotate_pair, rotation_coefficients
 from tools.babyz.room_inventory import catalogue, sound_paths
 
 GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
 IMAGE_BASE = 0x400000
 # Babyz.exe code by virtual address.
 EXE_CODE = (
+    # A new Spoon starts with a dip time of zero. Only the Spoon in the hand goes on to the time test.
+    (0x63c729, "c7827445000000000000"),
+    (0x63c833, "8b0d74857c00898d1cffffff8b9584feffff81ea503b000039951cffffff0f85f2070000"),
     # Sprite_Spoon::RunUpdate dips once the shell counter at 0x67c is at least 28 past the spoon's dip time at 0x4574.
     (0x63c857, "a158487c008b8d84feffff8b907c0600002b91240a000083fa1c0f8cd2070000"),
     # It measures from the spoon's ball 18, asks each bowl's slot +0x3fc (IsThisAFoodContainer) and +0x3f8
@@ -60,10 +68,16 @@ EXE_CODE = (
     # PossiblyChompDownOnFood bites below 10, pushes 279 or 443 and then 346 or 464, ...
     (0x5a001a, "837d100a0f8d250b0000"),
     (0x5a003d, "81e1a400000081c117010000518b55088b028b4d08ff90e8080000"),
-    (0x5a0058, "8b4df0f7d91bc983e17681c15a010000"),
+    (0x5a0058, "8b4df0f7d91bc983e17681c15a010000518b55088b028b4d08ff90e8080000"),
     # ... empties the spoon with ClearFood, draws rand2(3, 7) + 1 chews, pushes layered action 343 and gives the Food
     # Blob the spoon's flavor read after ClearFood, ...
-    (0x5a0130, "ff9044040000"), (0x5a017f, "6a076a03e8dd8ff5ff83c40883c001"), (0x5a01e2, "6857010000"),
+    (0x5a0130, "ff9044040000"), (0x5a017f, "6a076a03e8dd8ff5ff83c40883c001"),
+    # The bites push actions 343 and 344 once on layer 4. PushLayeredScript passes script -1, so
+    # PushLayeredAction draws from ScriptRand, as PushAction does for 464.
+    (0x5a01de, "6a046a0168570100008b4d088b118b4d08ff92ec080000"),
+    (0x5a030d, "6a046a0168580100008b45088b108b4d08ff92ec080000"),
+    (0x58bb9f, "6aff8b4510508b4d0c516aff8b5508528b45fc8b108b4dfcff92d0000000"),
+    (0x4d89e4, "837d0cff750d8b4dc8e83497ffff"), (0x4d8cbe, "837d0cff750d8b4db8e85a94ffff"),
     (0x5a02b7, "6a07"),
     # ... while a food held out by the hand keeps its own flavor.
     (0x5a0445, "6a07"),
@@ -76,7 +90,9 @@ EXE_CODE = (
                "007e196a006a0168550100008b4dd88b" "118b4dd8ff92ec080000eb556a006a01" "68560100008b45d88b108b4dd8ff92ec"
                "0800006a0b8b45d88b108b4dd8ff928c" "0500008b45d88b8850750000894de48b" "55e4528b45d88b108b4dd8ff925c0600"
                "006a008b45d88b108b4dd8ff"),
-    # The closet keeps 14 in a taken slot's count, and the food closet's away frame offset is 2.
+    # A take calls XDownload::DLLNew, then SetGrabbing and the new toy's foley. The closet keeps 14
+    # in a taken slot's count, and the food closet's away frame offset is 2.
+    (0x661045, "e858ede3ff"), (0x6610a5, "ff9290020000"), (0x6610b7, "ff9284030000"),
     (0x661154, "c704820e000000"), (0x67f70e, "558bec51894dfcb8020000008be55dc20400"),
     # SortAndCheckLists sorts the toy list with the comparator below, which orders LoadInfo's first short (the ID,
     # which IsClothingSpec reads) from the highest.
@@ -196,6 +212,22 @@ class InstalledSpoonTests(unittest.TestCase):
                 self.assertEqual((store[:6].hex(), struct.unpack_from("<I", store, 6)[0]),
                                  ("c783a43d0000", FOOD_COLORS[toy]))
 
+    def test_loaded_and_new_spoons_clear_the_food_before_the_new_toy_test(self):
+        # ToySprite::InitToy passes the new-toy flag to slot +0x3e8 in either case.
+        self.assertEqual(self.code(self.exe, 0x679148 - IMAGE_BASE, 22).hex(),
+                         "8b450c508a4d08518b55fc8b028b4dfcff90e8030000")
+        spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
+        # The module installs the table at 0x10002600. InitToyExtraCode calls slot +0x444 before testing
+        # the flag. Its imported ClearFood clears the food byte at 0x4570 and sets adjective 12 to zero.
+        self.assertEqual(self.code(spoon, 0x137f, 6).hex(), "c70600260010")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x3e8, 4).hex(), "20110010")
+        self.assertEqual(self.code(spoon, 0x1149, 18).hex(), "ff92440400008a44240884c00f840c010000")
+        self.assertEqual(self.code(spoon, 0x2600 + 0x444, 4).hex(), "90170010")
+        self.assertEqual(self.code(spoon, 0x1790, 6).hex(), "ff2580200010")
+        name = int.from_bytes(self.code(spoon, 0x2080, 4), "little") + 2
+        self.assertEqual(self.code(spoon, name, 64).partition(b"@@")[0], b"?ClearFood@Sprite_Spoon")
+        self.assertEqual(self.code(self.exe, 0x63e1d8 - IMAGE_BASE, 11).hex(), "c68070450000006a006a0c")
+
     def test_spoon_module_and_model(self):
         spoon = PeFile(self.game / "Resource/Toyz/Spoon.toy")
         for rva, expected in SPOON_CODE:
@@ -213,6 +245,53 @@ class InstalledSpoonTests(unittest.TestCase):
         self.assertEqual(len(empty["points"]), 23)
         self.assertNotEqual(full["shapes"], empty["shapes"])
 
+    @unittest.skipUnless(NODE, "Node.js draws the converted Spoon")
+    def test_the_held_spoon_projects_the_same_balls_as_its_prepared_poses(self):
+        _, _, _, colors = indexed_bitmap(self.room.get("BMP", "KITCHEN"))
+        view = spoon_view(self.game, colors, 400, 300, (200, 150),
+                          {"banana-food-jar": FOOD_COLORS["Banana Food Jar"]}, live=True)
+        spoon = ET.fromstring(view).find("./g")
+        encoded = spoon.find("./g[@id='spoon-live']").get("data-model")
+        script = """
+import {spoonFrame} from %s;
+let text = "";
+for await (const chunk of process.stdin) text += chunk;
+const model = JSON.parse(text), rest = {yaw: 0, rotationYZ: 0};
+process.stdout.write(JSON.stringify({
+  empty: spoonFrame(model, rest, null, false),
+  bitten: spoonFrame(model, rest, null, true),
+  "full-banana-food-jar": spoonFrame(model, rest, "banana-food-jar", false),
+  turned: spoonFrame(model, {yaw: 30, rotationYZ: 6}, null, false).data,
+  near: spoonFrame(model, {yaw: 30, rotationYZ: 6, distance: 16}, null, false).data
+}));
+"""
+        module = json.dumps((ROOT / "web/babyz/spoon.mjs").as_uri())
+        done = subprocess.run([NODE, "--input-type=module", "-e", script % module], input=encoded, cwd=ROOT,
+                              capture_output=True, text=True, check=True, timeout=30)
+        live = json.loads(done.stdout)
+        for node in spoon.findall("./g[@data-spoon-pose]"):
+            with self.subTest(pose=node.get("data-spoon-pose")):
+                prepared = prepared_picture(ET.tostring(node, encoding="unicode"))
+                self.assertEqual(prepared_picture(live[node.get("data-spoon-pose")]["markup"]), prepared)
+        self.assertEqual(live["empty"]["data"]["drawRect"], spoon.get("data-draw-rect"))
+        model = json.loads(encoded)
+
+        def turned(index, depth):
+            x, y, z = model["frame"][index][:3]
+            x, y, z = x * 100 >> 8, y * 100 >> 8, z * depth >> 8
+            x, z = rotate_pair(x, z, rotation_coefficients(30))
+            y, z = rotate_pair(y, z, rotation_coefficients(6))
+            y, _ = rotate_pair(y, z, rotation_coefficients(after_tilt(30)))
+            return f"{x},{y}"
+
+        # The projected length rounds to 26 at both 100 and 61. A hand 16 away therefore takes the Z
+        # scale to 61 on the first pass and 37 on the second, leaving the other two axes at 100.
+        self.assertEqual(model["scales"]["points"], 100)
+        for name, index in (("hold", 2), ("mouth", 4), ("dip", 18)):
+            self.assertEqual(live["empty"]["data"][name + "Ball"], spoon.get(f"data-{name}-ball"))
+            self.assertEqual(live["turned"][name + "Ball"], turned(index, 100))
+            self.assertEqual(live["near"][name + "Ball"], turned(index, 37))
+
     def test_scripts_hold_the_bite_and_the_layered_eating_actions(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")
         specs = command_table((self.game / "Babyz.exe").read_bytes())
@@ -221,16 +300,21 @@ class InstalledSpoonTests(unittest.TestCase):
         (prefix, start, end, frames), = chair_frames(sources, master, SPOON_GROUPS)
         self.assertEqual((prefix, start, end), ("spoon-bite-", 42, 42))
         self.assertEqual([frame for frame, *_ in frames], list(range(2563, 2582)))
-        # Action 464's first variant plays action 433 rand2(1, 3) times.
-        script = master.scripts[master.actions[464].scripts[0]]
-        self.assertEqual([(op.command, op.arguments) for op in script.instructions],
-                         [("startPos", ()), ("playAction2", (433, Expression("rand2", (1, 3)))), ("endPos", ())])
+        self.assertEqual(metascripts(sources, (464,)), {"464": [
+            [["playAction2", 433, ["rand2", 1, 3]]],
+            [["startBlockLoop1", ["rand2", 1, 2]], ["lookAtUserEarCock0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]],
+            [["playAction2", 433, 1], ["startBlockLoop1", ["rand2", 1, 2]], ["lookAtRandomPt0"],
+             ["playAction2", 433, ["rand2", 1, 2]], ["endBlock0"]]]})
         self.assertEqual(motion_frames(master.scripts[master.actions[433].scripts[0]]), list(range(2940, 2956)))
         # A bite from the hand plays action 344, the chomp alone (babyz/feeding.md#a-treat-from-the-hand).
+        chomp = (0, (2420, 2421, 2422, 2423))
+        chews = [(12, 2400), (12, 2405), (11, 2410), (11, 2400), (11, 2405), (11, 2410),
+                 (8, 2405), (8, 2400), (8, 2410)]
         self.assertEqual(layered_actions(sources), {
-            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
-            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)),
-            "swallow": (13, ((2, (2440,)),)), "hand-bite": (0, ((0, (2420, 2421, 2422, 2423)),))})
+            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), chomp)), (0, ((0, (2434, 2435, 2436)), chomp))],
+            "chew": [(count, ((1 if count == 8 else 2, tuple(range(slot, slot + 5))),)) for count, slot in chews],
+            "swallow": [(13, ((2, (2440,)),))] * 2, "hand-bite": [(0, (chomp,))]})
 
     def test_eating_slots_name_recordings_of_the_baby_sound_library(self):
         module = PeFile(self.game / "Resource/BabyzRez.dll")

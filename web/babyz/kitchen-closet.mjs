@@ -1,5 +1,6 @@
 // The Kitchen's food closet (babyz/kitchen.md#the-food-closet). A press anywhere on the shut right cabinet door opens it
-// and a press on one of three strips of the open door shuts it (Area_Right_Cabinet::RunClicks, Kitchen RVA 0x1510).
+// and a press on one of three strips of the open door shuts it (Area_Right_Cabinet::RunClicks, Kitchen RVA 0x1510),
+// each with the door's sound, which the page plays from the Kitchen's cabinet list (tools/babyz/closet.py door_sounds).
 // Open, the closet shows its catalogue from its scroll position on, and its buttons scroll it, as every category closet
 // does (closet.mjs). A press on a slot makes a new toy of that slot in the hand
 // (SpriteCloset::check_run_clicks_on_rect, Babyz.exe VA 0x660ec8): the page lets the hand take the Spoon, which
@@ -28,6 +29,8 @@ export function bindKitchenCloset(doc, clock = globalThis) {
     }
     contents.refresh();
     contents.resume();
+    // The door plays its foley type 0 as it opens and type 1 as it shuts (Kitchen RVA 0x1840-0x1846, 0x1761-0x1767).
+    closet.dispatchEvent(new Event(open ? "babyz-closet-door-open" : "babyz-closet-door-close", {bubbles: true}));
   }
   scene.addEventListener("pointerdown", event => {
     // The baby's own listener, bound before this one, takes a press on the baby first, as the baby stands in front.

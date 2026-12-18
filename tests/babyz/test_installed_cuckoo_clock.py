@@ -168,7 +168,7 @@ class InstalledCuckooClockTests(unittest.TestCase):
         self.assertEqual((record["name"], record["id"], record["flags"]), ("Sprite_Cloc_C1", 10015, 0x40003))
         self.assertEqual(record["flags"] & CLOSETS["attic-closet"].category, 0x40000)
         self.assertIn("Cuckoo Clock", [entry.path.stem for entry in closet_entries(game, CLOSETS["attic-closet"])])
-        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[-1], "Cuckoo Clock")
+        self.assertEqual(closet_toys(game, "Attic", room_module(game, "Attic"))[-2:], ["Cuckoo Clock", "Flowers"])
         frames = decode_legacy_filmstrip(toy.get("FLH", FILM), toy.get("FLM", FILM))["frames"]
         self.assertEqual(len(frames), 68)
         self.assertEqual({group: (named_frame(frames, FILM, group),
@@ -269,7 +269,8 @@ class InstalledCuckooClockTests(unittest.TestCase):
         self.assertRegex(attic, r' data-keeps="[^"]*\bcuckoo-clock\b')
         self.assertRegex(attic, r'<div class="scene" data-room="Attic"(?![^>]*data-wall)')
         self.assertIn(CLOCK_INSTRUCTIONS + NO_WALL_INSTRUCTIONS, attic)
-        self.assertIn("the box of rose seeds or the cuckoo clock out of the closet to take one.", attic)
+        self.assertIn("the box of rose seeds, the cuckoo clock or the bowl of flowers out of the closet to take one.",
+                      attic)
 
 
 if __name__ == "__main__":
