@@ -162,7 +162,7 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
  // before that scan so a saved room can resolve them on its first frame.
  async function prepareItem(name,bytes){
   const [{items},{nativeItemTemplateResources}]=await Promise.all([loadLocalBreedTools(),import('./native-texture-resources.js')]);
-  const info=items.inspectItemFile(name,bytes),fallback=[];
+  const info=items.inspectItemFile(name,bytes,true),fallback=[];
   const resources=items.itemResources(info,bytes,nativeItemTemplateResources(registry,info.templateId),row=>fallback.push(row.name));
   return {info,resources,fallback};
  }

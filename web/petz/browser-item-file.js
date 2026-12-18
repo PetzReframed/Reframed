@@ -45,7 +45,12 @@ function moduleData(bytes){
  return {sha256,rows};
 }
 
-function identify(filename,bytes){
+export function itemNameWithId(name,id){
+ const suffix=' ('+id+')',extension=name.slice(-4);
+ return name.slice(0,-4).slice(0,(extension==='.toy'?96:34)-suffix.length).trimEnd()+suffix+extension;
+}
+
+function identify(filename,bytes,stored=false){
  const extension=typeof filename==='string'&&/\.(toy|clo)$/i.exec(filename)?.[0].toLowerCase();
  check(extension,'file','Choose a .toy or .clo file.');
  const toy=extension==='.toy',kind=toy?'toy':'clothes',directory=toy?'Toyz':'Clothes';
@@ -86,10 +91,11 @@ function identify(filename,bytes){
   // download name. Give otherwise identical names a stable ID suffix.
   const taken=name=>stock.some(row=>same(row.templateId,directory+'/'+name))||
    NATIVE_LEGACY_TOY_LOAD_INFO.some(row=>same(row.container,directory+'/'+name));
-  if(taken(name)){
+  // Once installed, the catalog path is used by saved games. An update
+  // to the same custom ID can change its internal name without moving it.
+  if(stored||taken(name)){
    const supplied=filename.slice(0,-4)+extension;
-   const suffix=' ('+id+')';
-   name=stem.slice(0,(toy?96:34)-suffix.length).trimEnd()+suffix+extension;
+   name=itemNameWithId(name,id);
    if((toy||supplied.length<=38)&&/^[\x20-\x7e]+$/.test(supplied)&&!/[\\/]/.test(supplied)&&!taken(supplied)){
     try{name=localFileNameWith(supplied,extension,{reserved:/^mod_/i});}catch{}
    }
@@ -104,8 +110,8 @@ function identify(filename,bytes){
  return {info,sourceKey,rows,parent};
 }
 
-export function inspectItemFile(name,bytes){
- return identify(name,bytes).info;
+export function inspectItemFile(name,bytes,stored=false){
+ return identify(name,bytes,stored).info;
 }
 
 // Replay simple appearance edits against the original definitions. Retain
@@ -201,7 +207,7 @@ function upgradePants(original,bytes){
 // A renamed item can rename its inner resource identifiers too. Nothing
 // outside known visual rows crosses into the stock provider.
 export function itemResources(info,bytes,originalModuleBytes,onFallback){
- const candidate=identify(info.name,bytes);
+ const candidate=identify(info.name,bytes,true);
  const stockRow=stock.find(row=>row.templateId===info.templateId);
  check(stockRow&&candidate.info.templateId===info.templateId&&candidate.info.kind===info.kind&&
   candidate.info.id===info.id&&candidate.info.name===info.name,'identity','The item or its original template changed.');

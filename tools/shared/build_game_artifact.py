@@ -23,7 +23,7 @@ MOD_VALIDATOR_FILES = {MOD_VALIDATOR, 'web/petz/browser-mod-pack.js', 'web/petz/
                        'web/petz/browser-mod-music-storage.js', 'web/petz/browser-mod-music-profile.js',
                        'web/petz/browser-mod-content-types.js', 'web/petz/browser-mod-engine.js',
                        'web/shared/browser-file-backup.js', 'web/petz/browser-playscene-file.js', 'web/vendor/fflate.js',
-                       'web/petz/custom-breed-file.js', 'web/petz/native-breed-code-evidence.js', 'web/petz/native-resource-inspection.js'}
+                       'web/petz/custom-breed-file.js', 'web/petz/species.js', 'web/petz/native-breed-code-evidence.js', 'web/petz/native-resource-inspection.js'}
 
 def allowed(name):
     p = PurePosixPath(name)

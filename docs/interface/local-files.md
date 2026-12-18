@@ -380,6 +380,8 @@ item ID. Reload the game to rebuild the closets after adding or deleting files.
   replacing a file. Delete the imported copy and reload to restore the original.
 - Give a single closet item an unused ID to keep both versions. If the internal
   name is unchanged, File Manager uses the new filename or adds the ID to the name.
+  An update with the same custom ID asks before replacing the installed item
+  and keeps its path so that saved outfits and rooms can still find it.
 - Unticking a row hides it from the shelves. The item stays available to rooms
   and saved pets that use it. Put a new toy away or take a new garment off before
   deleting its file.

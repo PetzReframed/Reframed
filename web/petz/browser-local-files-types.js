@@ -155,10 +155,10 @@ function breed(name,ending,bytes,exact){
  }
  return{kind:description.animal,name:description.fileName,bytes,info:description,renamed:renamed||description.fileName!==fileName};
 }
-function item(name,bytes){
+function item(name,bytes,exact){
  const {inspectItemFile,ItemFileError}=tools().items;
  try{
-  const info=inspectItemFile(name,bytes);
+  const info=inspectItemFile(name,bytes,exact);
   return{kind:info.kind,name:info.name,bytes,info,renamed:info.name!==name};
  }catch(error){
   if(error instanceof ItemFileError)reject('item',error.message);
@@ -251,7 +251,7 @@ export function identifyLocalFile(name,bytes,{exact=false,folder=null}={}){
  else if(localWaveFile(bytes)){kind='music';result=wave(bytes);}
  else if(ascii(bytes,0,'MZ')){
   if(PETZ_SPECIES.some(s=>s.extension===ending))result=breed(name,ending,bytes,exact);
-  else if(ending==='.toy'||ending==='.clo')result=item(name,bytes);
+  else if(ending==='.toy'||ending==='.clo')result=item(name,bytes,exact);
   else if(ending==='.env')reject('playscene-unsupported','area');
   else reject('program');
   kind=result.kind;

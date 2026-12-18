@@ -17,7 +17,6 @@ from playwright.async_api import async_playwright
 from server.petz.import_assets import load_project_assets
 from server.shared.server import PetzHTTPServer, handler_for
 from tests.petz.built_pets import names
-from tests.petz.check_browser_native_goto import BUTTON
 from tests.petz.native_application_context import WORKER_SCRIPT
 
 
@@ -149,19 +148,38 @@ async def check_imported_items(page, manager, workers, errors, out):
     await manager.get_by_role('button', name='Close', exact=True).click()
     await manager.wait_for(state='detached')
     # Both closets are available together in the restored room set.
-    await page.evaluate("localStorage.setItem('petz-port.room-set', 'restored')")
+    await page.set_viewport_size({'width': 1280, 'height': 920})
+    await page.add_init_script("if (self === top) localStorage.setItem('petz-port.room-set', 'restored')")
     await page.reload(wait_until='domcontentloaded', timeout=60000)
     await wait_for_game(page, errors)
+    assert await page.evaluate("entryModule.applicationSession.snapshot().roomSet") == 'restored'
     worker = workers()[-1]
     for room, path, name, identifier in items:
-        point = await worker.evaluate(f"args => ({BUTTON})(self.nativeApplicationRuntime, null, self, args)",
-                                      ['global66ab54', 0x3ca4, None])
-        await page.mouse.move(point['x'], point['y'])
+        # The worker knows the button rectangle in game coordinates.
+        # The page owns the actual canvas offset, including the menu bar.
+        current = await worker.evaluate(ROOM)
+        point = await worker.evaluate("""adoption => {
+            const {world, heap} = self.nativeApplicationRuntime.owners, shell = world.getShlGlobals();
+            const b = adoption ? heap.bytes(world.global66aacc, 0x3c90, 16) : heap.bytes(world.global66ab54, 0x3ca4, 16);
+            const d = new DataView(b.buffer, b.byteOffset, 16);
+            const [l, t, r, btm] = [0, 4, 8, 12].map(i => d.getInt32(i, true));
+            return [(l + r) / 2 + shell.field2bc, (t + btm) / 2 + shell.field2c0];
+        }""", current['area'] == 'Adoption Center')
+        x, y = await page.locator('[data-petz-main-window] [data-desktop-client]').first.evaluate(
+            """(c, [x,y]) => {
+                const r = c.getBoundingClientRect();
+                return [r.left + x*r.width/c.clientWidth, r.top + y*r.height/c.clientHeight];
+            }""", point)
+        await page.mouse.move(x, y)
         await page.mouse.down()
         tick = await worker.evaluate('self.nativeApplicationRuntime.currentTick()')
         await page.wait_for_function("t=>entryModule.applicationSession.snapshot().application.tick >= t", arg=tick+2)
         await page.mouse.up()
-        await page.locator('[data-native-track-popup=true]').get_by_role('menuitem', name=room, exact=True).click()
+        popup = page.locator('[data-native-track-popup=true]')
+        await popup.wait_for(timeout=10000)
+        labels = await popup.get_by_role('menuitem').all_text_contents()
+        assert room in labels, (room, labels)
+        await popup.get_by_role('menuitem', name=room, exact=True).click()
         label = 'Find a toy in the closet' if room == 'Toy Closet' else 'Find clothes in the closet'
         await page.get_by_role('textbox', name=label).fill(name[:-4])
         async with asyncio.timeout(10):

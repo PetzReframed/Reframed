@@ -160,7 +160,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
      try{
       const file=await p.store.read(row.key);
       if(!file||file.id!==row.id)continue;
-      const {source,id}=(await loadLocalBreedTools()).items.inspectItemFile(file.name,file.bytes);
+      const {source,id}=(await loadLocalBreedTools()).items.inspectItemFile(file.name,file.bytes,true);
       identities.set(row.key,{digest:row.id,source,id});
      }catch{} // A failed file must still be listed for removal.
     }
@@ -536,7 +536,17 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
    if(alive())await addFound(found,conflicts);
   }
   async function addFound(found,conflicts){
-   const key=localFileKey(found.folder,found.name),rows=external(found.folder)?p.rows:await p.store.list(),mine=rows.some(r=>r.key===key),theirs=original(found.folder,found.name);
+   const rows=external(found.folder)?p.rows:await p.store.list();
+   if(localFileFolder(found.folder)?.item&&!found.info.replaces){
+    await itemIdentities(rows);
+    const existing=rows.find(row=>row.folder===found.folder&&identities.get(row.key)?.id===found.info.id);
+    if(existing)found.name=existing.name;
+    else if(identities.has(localFileKey(found.folder,found.name))){
+     found.name=(await loadLocalBreedTools()).items.itemNameWithId(found.name,found.info.id);
+     if(identities.has(localFileKey(found.folder,found.name))||original(found.folder,found.name))throw new LocalFileError('exists');
+    }
+   }
+   const key=localFileKey(found.folder,found.name),mine=rows.some(r=>r.key===key),theirs=original(found.folder,found.name);
    if(theirs&&external(found.folder))throw new LocalFileError('scene-original');
    if(mine||theirs||conflicts.some(c=>c.key===key)){conflicts.push({found,key,mine,game:theirs});return;}
    await keep(found,false);

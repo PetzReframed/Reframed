@@ -15,13 +15,13 @@ function changeText(bytes,kind,from,to){
  assert.equal(from.length,to.length);
  bytes.set(new TextEncoder().encode(to),resource.offset+start);
 }
-function alias(original,id){
+function alias(original,id,initial='Z'){
  const bytes=original.slice(),d=new DataView(bytes.buffer);
  const block=row(bytes,'6','63'),record=row(bytes,'10','1003');
  let offset=block.offset;
  for(let index=992;index<1001;index++)offset+=2+2*d.getUint16(offset,true);
  // Keep the length of the name so offsets stay the same in this fixture.
- d.setUint16(offset+2,'Z'.charCodeAt(0),true);
+ d.setUint16(offset+2,initial.charCodeAt(0),true);
  d.setInt32(record.offset+68,id,true);
  return bytes;
 }
@@ -168,6 +168,24 @@ test('item imports use the original behavior with validated visual resources',{s
    view.row(name).click();
    assert.match(view.status().textContent,/Petz 5 · ID /);
   }
+  // An updated download can have a different filename. Keep the installed
+  // path for saved toys and outfits, and ask before replacing either one.
+  const names=[...rows.values()].map(r=>r.name);
+  const updated=[new File([alias(original,14998,'Y')],'Update.toy'),new File([alias(garment,30001,'Y')],'Update.clo')];
+  view.upload(updated);
+  await localFilesIdle(view);
+  assert.equal(view.question()?.kind,'replace');
+  view.question().buttons[0].click();
+  await localFilesIdle(view);
+  assert.deepEqual(view.results().map(row=>[row.name,row.kind]),names.map(name=>[name,'replaced']));
+  assert.equal(rows.size,2);
+  // A different ID using the same download name must leave both copies.
+  view.upload([new File([alias(original,14997)],'Alternate.toy')]);
+  await localFilesIdle(view);
+  assert.equal(view.question(),null);
+  assert.equal(rows.size,3);
+  const {checkLocalFile}=await import('../../web/petz/browser-local-files-types.js');
+  assert.deepEqual([...rows.values()].map(file=>checkLocalFile(file.folder,file.name,file.bytes).info.id),[14998,30001,14997]);
   panel.close();
  });
 
