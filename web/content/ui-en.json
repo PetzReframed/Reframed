@@ -425,7 +425,7 @@
     "other": "{count} other files"
   },
   "exportTarget.petz5.left.pet": "{name}: {reason}",
-  "exportTarget.petz5.pet.hosted": "it is a pig or a bunny, which only this game lets you adopt.",
+  "exportTarget.petz5.pet.hosted": "its breed path could not be converted to a Petz 5 breed.",
   "exportTarget.petz5.left.photos": {
     "one": "{count} photo that could not be read.",
     "other": "{count} photos that could not be read."
@@ -1515,6 +1515,8 @@
   "photo.nameTags": "Name Tags",
   "photo.gallery": "Gallery",
   "photo.kept": "This photo is in your Picture Gallery.\n  Open the gallery to download or delete it.",
+  "caseOptions.hideSearch": "Hide Search Button",
+  "caseOptions.hideMenu": "Hide Menu Bar Button",
   "caseSearch.find": "Find a toy in the Case",
   "menuBar.show": "Show menu bar",
   "menuBar.hide": "Hide menu bar",
@@ -2260,6 +2262,7 @@
   "localFiles.refused.petz4-dressed": "This pet is wearing clothes that Petz 4 does not have or wears differently ({detail}), so no Petz 4 file was made. Take them off, save, and try again, or tick Ignore errors to have the file made without them.",
   "localFiles.refused.petz4-litter": "This pet is carrying more than one baby, and a Petz 4 file holds one, so no Petz 4 file was made. Tick Ignore errors to have the file made with one baby.",
   "localFiles.refused.petz4-newborn": "A mother's newborns are kept in her file in a way only Petz 5 reads, so no Petz 4 file was made. Tick Ignore errors to have the file made without the newborns.",
+  "localFiles.refused.petz5-hosted": "This pet's breed path could not be converted for Petz 5. Choose Reframed to download the saved file.",
   "localFiles.refused.petz4-unreadable": "This pet's file could not be read, so no Petz 4 file was made.",
   "localFiles.refused.pet-not-loaded": "The game did not load this file as one of your pets, so it cannot be deleted here.",
   "localFiles.refused.pet-window": "Close the game's open window first.",

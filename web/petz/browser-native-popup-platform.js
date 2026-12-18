@@ -37,14 +37,14 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
  // menu holding the row), as the Windows menu loop does (the Editor's 16c5f opens its sliders from it).
  // https://learn.microsoft.com/en-us/windows/win32/menurc/wm-menuselect
  const highlighted=(element,index,mouse)=>{const entry=active;
-  if(!entry||entry.closing)return;
+  if(!entry||entry.closing||entry.checks)return;
   if(!entry.track){if(element===entry.panel&&entry.rows[index]?.children)entry.openChoices(index);return;}
   const r=look.state(element)?.rows[index],m=r&&r.kind!=='separator'?entry.meta.get(r.el):null;if(!m)return;
   const flags=0x80|(mouse?0x8000:0)|(m.row.state&0xb)|(m.row.type&0x104)|(m.row.children?0x10:0);send(entry.hwnd,0x11f,((flags&0xffff)<<16)|((m.row.children?m.index:m.row.id)&0xffff),entry.handles.get(element));};
  const look=createBrowserNativePopupLook({doc,readBitmap,readPetPortraitCoverage,pendingPetPortraitCoverage:world.pendingPetPortraitCoverage,runawayBitmap:()=>world.global658868?.field14??null,selected:highlighted});
  // The open TrackPopupMenu windows (#32768: no text, no parent, the game's thread), innermost first as their Z order
  // is; menuWindow.bind(rect) gives each a window handle while EnumWindows looks at it.
- function menuWindows(){const entry=active;if(!entry?.track||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
+ function menuWindows(){const entry=active;if(!entry?.track||entry.checks||entry.closing||!menuWindow)return[];releaseMenuWindows(entry);const panels=[];for(let level=entry.panel;level;level=look.state(level)?.sub)panels.unshift(level);
   entry.windows=panels.map(p=>{const s=look.state(p);return menuWindow.bind({left:s.x,top:s.y,right:s.x+p.offsetWidth,bottom:s.y+p.offsetHeight});});return entry.windows.slice();}
  function releaseMenuWindows(entry){for(const hwnd of entry.windows??[])menuWindow.unbind(hwnd);entry.windows=[];}
  const isMenuWindow=hwnd=>Boolean(active?.windows?.includes(hwnd));
@@ -78,6 +78,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   if(row&&(row.state&3||row.type&0x800||row.children))return;
   entry.closing=true;if(menuWindow)releaseMenuWindows(entry);look.closeSubmenu(entry.panel);entry.panel.remove();doc.removeEventListener('pointerdown',entry.outside,true);doc.removeEventListener('keydown',entry.key,true);
   active=null;
+  if(entry.checks){row?.toggle();return;}
   send(entry.hwnd,0x11f,0xffff0000,0);
   if(entry.exitLoop)send(entry.hwnd,0x212,1,0);
   if(row){if(typeof world.postMessageA!=='function')throw Error('Browser native popup requires postMessageA.');world.postMessageA(entry.hwnd,0x111,row.id,0);}
@@ -172,6 +173,15 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   send(hwnd,0x117,menu,0);
   const rows=resources.menuItems(menu);
   if(rows.length===0){send(hwnd,0x11f,0xffff0000,0);return 0;}
+  return trackRows(menu,hwnd,x,y,rows,false);
+ }
+ // Port checkboxes share menu placement and keyboard navigation. They have
+ // no underlying Windows menu handle or commands to send to the game.
+ function checks(x,y,items){
+  if(active||!items.length)return 0;
+  return trackRows(null,null,x,y,items.map(item=>({...item,type:0,state:item.checked?8:0})),true);
+ }
+ function trackRows(menu,hwnd,x,y,rows,checks){
   const panel=panelAt(x,y,'track');panel.dataset.nativePopup='true';panel.dataset.nativeTrackPopup='true';
   // The press that ends the menu is down while the closing WM_MENUSELECT runs (GetAsyncKeyState, GetCursorPos).
   const outside=e=>{if(!look.contains(panel,e.target)){observePress?.(e);finish();}};
@@ -216,7 +226,7 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
   // dialogs (the Editor clears Shell +554 there); the main windows' handling
   // of it is not recovered, so they keep the previous sequence.
   const shell=world.getShlGlobals?.(),exitLoop=Boolean(shell)&&hwnd!==shell.field540&&hwnd!==shell.field544;
-  const entry={track:true,panel,hwnd,outside,key,exitLoop,meta,handles,windows:[]};active=entry;let shown=0;
+  const entry={track:true,checks,panel,hwnd,outside,key,exitLoop,meta,handles,windows:[]};active=entry;let shown=0;
   function fill(parent,items,path){
    let separators=0,emptied=0,groupHidden=false,groupShown=false;
    // Port presentation override: the Go To popup shows each run of consecutive
@@ -234,17 +244,21 @@ export function createBrowserNativePopupPlatform(world,{resources,container,uiCo
     meta.set(button,{row,index,control,disabled});
     if(row.children){button.setAttribute('aria-haspopup','menu');button.dataset.nativeSubmenu=label(row.text);
      button.addEventListener('click',()=>openSubmenu(parent,button));}
-    else{button.dataset.commandId=String(row.id);button.addEventListener('click',()=>{if(active===entry&&!disabled)finish(row);});}
+    else{
+     if(checks){button.dataset.caseOption=row.key;button.setAttribute('role','menuitemcheckbox');button.setAttribute('aria-checked',String(row.checked));}
+     else button.dataset.commandId=String(row.id);
+     button.addEventListener('click',()=>{if(active===entry&&!disabled)finish(row);});
+    }
     parent.appendChild(button);
    });
    if(groupHidden&&!groupShown)emptied++;separate();
   }
-  const path=menu===world.global658868?.field5c?'goto':null;fill(panel,rows,path);
+  const path=!checks&&menu===world.global658868?.field5c?'goto':null;fill(panel,rows,path);
   if(path&&!shown){active=null;send(hwnd,0x11f,0xffff0000,0);return 0;}
   doc.addEventListener('pointerdown',outside,true);doc.addEventListener('keydown',key,true);container.appendChild(panel);look.layout(panel);fit(panel,x,y);look.reveal(panel);hold(panel);return 1;
  }
  // GetWindowTextA and GetParent are recovered only for the menu windows (the Editor's 100158f0 asks them).
  const menuOnly=(name,hwnd)=>{if(!isMenuWindow(hwnd))throw Error(`Browser native popup recovers ${name} only for an open menu window.`);};
  const getWindowTextA=(hwnd,out,count)=>{menuOnly('GetWindowTextA',hwnd);if(count>0)out[0]=0;return 0;},getParent=hwnd=>{menuOnly('GetParent',hwnd);return null;};
- return{cancel:()=>finish(),diagnostics:()=>({open:active!==null}),menuWindows,isMenuWindow,hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu,getWindowTextA,getParent}};
+ return{checks,cancel:()=>finish(),diagnostics:()=>({open:active!==null}),menuWindows,isMenuWindow,hostServices:{showNativeBrowserPopup407cc0:(_owner,...args)=>show(...args),trackPopupMenu,getWindowTextA,getParent}};
 }

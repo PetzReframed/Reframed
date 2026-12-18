@@ -39,6 +39,14 @@
     {
       "type": "fix",
       "message": "Rotate View in the desktop AI Asset Editor opens at game size and keeps the pet the same size when you resize the window. Use the zoom buttons or mouse wheel to see details."
+    },
+    {
+      "type": "fix",
+      "message": "File Manager and Backup now export pigs and bunnies with the Pig.dog and Bunny.cat breed paths used by Petz 4 and Petz 5."
+    },
+    {
+      "type": "add",
+      "message": "Right-click the Toy Case to hide or bring back its Search and Menu Bar buttons separately."
     }
   ]
 }

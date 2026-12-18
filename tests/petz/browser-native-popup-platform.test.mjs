@@ -7,6 +7,27 @@ test('actual menu command identity survives DOM selection and cleanup precedes s
 // WinMenu::EndMenu 407ee0 ends with its SendMessageA and returns: the owner's final-message path receives it.
 test('EndMenu final WM_COMMAND and cancellation go to the final-message owner after cleanup',()=>{for(const cancel of [false,true]){const finals=[];let f;f=fixture({sendFinalMessage:(...a)=>{assert.equal(f.container.children.length,0);assert.equal(f.world.getShlGlobals().flag554,0);assert.equal(f.world.capture,null);assert.equal(f.api.diagnostics().open,false);finals.push(a);return 0;}});f.api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,0,0,0,'dialog',0);if(cancel)f.api.cancel();else f.container.children[0].children[0].events.click();assert.deepEqual(finals,[cancel?['dialog',0x861,0x84a50000,0]:['dialog',0x111,3004,0]]);assert.deepEqual(f.events,[]);}});
 test('Escape and outside cancellation send original custom cancellation once',()=>{for(const outside of [false,true]){const f=fixture();f.api.hostServices.showNativeBrowserPopup407cc0({},'menu',0,0,0,0,'window',0);if(outside)f.doc.events.pointerdown({target:{}});else{let stopped=0;f.doc.events.keydown({key:'Escape',preventDefault(){},stopPropagation(){stopped++;}});assert.equal(stopped,1);}f.api.cancel();assert.deepEqual(f.events,[['window',0x861,0x84a50000,0]]);assert.deepEqual(f.doc.events,{});}});
+test('Case checkboxes fit the viewport and handle keys, clicks and dismissal without native commands',()=>{
+ const f=trackFixture(),chosen=[];
+ function open(){
+  f.api.checks(1010,764,[false,true].map((checked,i)=>({key:String(i),text:'Option '+i,checked,toggle:()=>chosen.push(i)})));
+  return f.container.children[0];
+ }
+ const key=key=>f.doc.events.keydown({key,preventDefault(){},stopPropagation(){}});
+ const p=open();
+ assert.ok(parseFloat(p.style.left)+p.offsetWidth<=1024&&parseFloat(p.style.top)+p.offsetHeight<=768);
+ assert.deepEqual(p.children.map(b=>[b.role,b['aria-checked']]),[['menuitemcheckbox','false'],['menuitemcheckbox','true']]);
+ p.children[1].events.click();
+ assert.equal(f.api.diagnostics().open,false);
+ open();key('ArrowDown');key('Enter');
+ open();key('Escape');
+ open();f.doc.events.pointerdown({target:{}});
+ assert.deepEqual(chosen,[1,0]);
+ assert.deepEqual(f.sent,[]);
+ assert.deepEqual(f.posted,[]);
+ assert.equal(f.container.children.length,0);
+});
+
 function trackFixture({rows:gotoRows=null,uiConfiguration={},goto=false}={}){class Element{constructor(tag){this.tag=tag;this.children=[];this.style={};this.dataset={};this.events={};}get offsetWidth(){return Math.min(180,parseFloat(this.style.maxWidth)||Infinity);}get offsetHeight(){return Math.min(8+this.children.length*28,parseFloat(this.style.maxHeight)||Infinity);}setAttribute(n,v){this[n]=v;}appendChild(x){this.children.push(x);x.parent=this;}remove(){this.parent.children=this.parent.children.filter(x=>x!==this);}replaceWith(x){const c=this.parent.children;c[c.indexOf(this)]=x;x.parent=this.parent;}addEventListener(n,f){this.events[n]=f;}removeEventListener(n){delete this.events[n];}contains(x){return x===this||this.children.some(c=>c.contains?.(x));}querySelector(){return null;}focus(){}get textContent(){return this.text??this.children.map(c=>c.textContent??'').join('');}set textContent(v){this.text=v;}getBoundingClientRect(){return{width:6*(this.text??'').length};}}
  const doc=new Element('document');doc.createElement=t=>new Element(t);const container=new Element('container');container.ownerDocument=doc;container.clientWidth=1024;container.clientHeight=768;const shell={flag554:1,field540:'window'},sent=[],posted=[],child=[{id:0x4e94,text:'No custom scenes',type:0,state:3,children:null}];
  const rows=[{id:11000,text:'Adoption Center',type:0x100,state:3,children:null},{id:0x2afc,text:'',type:0x800,state:0,children:null},{id:0x2b5d,text:'Family Room',type:0x100,state:0,children:null},{id:0x2b00,text:'Custom Scenes',type:0x100,state:0,children:'custom'}];
