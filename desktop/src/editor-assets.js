@@ -2,6 +2,7 @@
 // resource offset nor executable bytes are an input to these tools.
 import {inspectCustomBreedFile,matchBreedProgram,readBreedModule} from '../../web/petz/custom-breed-file.js';
 import {replaceBreedLnz} from '../../web/petz/breed-file.js';
+import {importLegacyBreed,legacyBreedEdit,verifyLegacyBreed} from './editor-legacy.js';
 import {editToySprite,inspectToySprite,validateToySprite} from './editor-sprites.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {nativeDefinitionColor} from '../../web/petz/color-state.js';
@@ -9,6 +10,7 @@ import {decodeLnzText,encodeLnzText} from '../../web/petz/editor/lnz-text.js';
 import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {checkLocalFile,localFileName} from '../../web/petz/browser-local-files-types.js';
 import {paletteFileName,readPaletteFile} from '../../web/shared/browser-palette-file.js';
+import {rgb,makePalette,inspectPalette,makeTexture,inspectTexture,textureData,bitmapDetails,extractBitmap,replayBitmap,replaceBitmap} from './editor-bitmaps.js';
 
 const modules=['cat','dog','pig','bunny','toy','clothes'];
 const kinds=[...modules,'palette','texture'];
@@ -19,75 +21,61 @@ function integer(value,min,max){
  requireValue(Number.isInteger(value)&&value>=min&&value<=max,'Expected an integer from '+min+' to '+max+'.');
  return value;
 }
-function rgb(color){
- requireValue(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color),'Use #RRGGBB colors.');
- return [1,3,5].map(start=>parseInt(color.slice(start,start+2),16));
-}
 const fileName=(stem,kind)=>{
  requireValue(typeof stem==='string'&&/^[a-z0-9][a-z0-9 _-]{0,62}$/i.test(stem)&&stem.trim()===stem,'Use a short file stem without a path or extension.');
  return localFileName(stem+'.'+(['palette','texture'].includes(kind)?'bmp':kind),kind);
 };
 
-// Palette charts and player-supplied pixel grids use the 8-bit BMP accepted
-// by File Manager. Rows supplied to the tool start at the top of the image.
-function bitmap(colors,rows){
- const height=rows.length,width=rows[0].length,stride=(width+3)&~3;
- const bytes=new Uint8Array(1078+height*stride),d=view(bytes);
- bytes.set([66,77]);d.setUint32(2,bytes.length,true);d.setUint32(10,1078,true);d.setUint32(14,40,true);
- d.setInt32(18,width,true);d.setInt32(22,height,true);d.setUint16(26,1,true);d.setUint16(28,8,true);
- d.setUint32(34,height*stride,true);d.setUint32(46,256,true);
- colors.forEach((color,index)=>{const [r,g,b]=rgb(color);bytes.set([b,g,r,0],54+index*4);});
- rows.forEach((row,index)=>bytes.set(row,1078+(height-index-1)*stride));
- return bytes;
-}
-function chart(colors){
- requireValue(Array.isArray(colors)&&colors.length===256,'Supply exactly 256 palette colors.');
- return bitmap(colors,Array.from({length:16},(_,y)=>Uint8Array.from({length:16},(_,x)=>16*y+x)));
-}
-function texture(colors,rows){
- requireValue(colors&&typeof colors==='object'&&!Array.isArray(colors),'Supply a color for each symbol.');
- const keys=Object.keys(colors);
- requireValue(keys.length&&keys.length<=94&&keys.every(key=>/^[!-~]$/.test(key)),'Use one visible ASCII character per color.');
- requireValue(Array.isArray(rows)&&rows.length>0&&rows.length<=256&&typeof rows[0]==='string'&&rows[0].length>0&&rows[0].length<=256,'Supply a grid up to 256 by 256.');
- const indices=new Map(keys.map((key,index)=>[key,index]));
- return bitmap(keys.map(key=>colors[key]),rows.map(row=>{
-  requireValue(typeof row==='string'&&row.length===rows[0].length,'Texture rows must be the same width.');
-  return Uint8Array.from(row,key=>{
-   requireValue(indices.has(key),'A texture symbol has no color.');
-   return indices.get(key);
-  });
- }));
-}
-
 // Only appearance fields are writable. Ball references, scripts, sounds,
-// filenames and the control flow of variation blocks stay in the template.
+// and variation control flow stay fixed. Only staged texture names can be linked.
 const columns={
- 'ballz info':{color:0,outline:1,size:5},
- 'add ball':{x:1,y:2,z:3,color:4,outline:5,size:10},
- 'paint ballz':{color:5,outline:6},
+ 'texture list':{mode:1},
+ 'ballz info':{color:0,outline:1,size:5,texture:7},
+ 'add ball':{x:1,y:2,z:3,color:4,outline:5,size:10,texture:13},
+ 'paint ballz':{color:5,outline:6,texture:10},
  'color info override':{color:1},
  'linez':{color:3,leftColor:4,rightColor:5},
  'move':{x:1,y:2,z:3},
  'default scales':{scale:0},
  '256 eyelid color':{color:0},
- 'flat clothing':{color:1,outline:2,size:5},
- 'add clothing':{x:1,y:2,z:3,color:4,outline:5,size:9},
+ 'flat clothing':{color:1,outline:2,size:5,texture:7},
+ 'add clothing':{x:1,y:2,z:3,color:4,outline:5,size:9,texture:10},
 };
 // LNZ and CLZ readers translate four reserved color codes at load time.
 // Expose palette indices while keeping the original spelling of untouched rows.
 const isColor=field=>field==='outline'||field.toLowerCase().endsWith('color');
 function definition(bytes,type){
  const text=decodeLnzText(bytes),sections=new Map();
- let section='',part=0;
+ // A breed uses one texture vector. CLZ starts a new vector with
+ // each clothing category. Never assign indices across conditional lists.
+ let section='',part=0,group=type==='LNZ'?{count:0}:null;
  for(const line of text.matchAll(/[^\r\n]+/g)){
   const content=line[0].split(/;|\/\//,1)[0],trimmed=content.trim();
-  if(!trimmed||trimmed[0]==='#')continue;
+  if(!trimmed)continue;
   const heading=/^\[([^\]]+)\]/.exec(trimmed);
-  if(heading){section=heading[1].trim().toLowerCase();part=0;continue;}
+  if(heading){
+   section=heading[1].trim().toLowerCase();part=0;
+   if(type==='CLZ')group=null;
+   else if(section==='texture list'&&group.count)group.conditional=true;
+   continue;
+  }
   if(!Object.hasOwn(columns,section))continue;
+  if(group&&(section==='texture list'||type==='CLZ'&&!part)){
+   if(trimmed[0]==='#')group.conditional=true;
+   const row=/^\s*(?:[^\s]*[\\/])?([a-z0-9_-]+\.bmp)([ \t]+)([-+]?\d+)(?=\s|$)/i.exec(content);
+   if(row){
+    const start=line.index+row[0].length-row[1].length-row[2].length-row[3].length;
+    const token={start,length:line.index+row[0].length-start,value:Number(row[3]),file:row[1],index:group.count++};
+    if(!sections.has('texture list'))sections.set('texture list',[]);
+    sections.get('texture list').push({mode:token});
+    continue;
+   }
+   if(!/^end$/i.test(trimmed))group.conditional=true;
+  }
+  if(trimmed[0]==='#'||section==='texture list')continue;
   if(type==='CLZ'){
    if(/^end$/i.test(trimmed)){part++;continue;}
-   if(/^[a-z]/i.test(trimmed)){part=0;continue;}
+   if(/^[a-z]/i.test(trimmed)){part=0;group={count:0};continue;}
    if(part!==1)continue;
   }
   const prefix=content.match(/^[\t ,\d.+-]+/)?.[0]??'';
@@ -100,28 +88,43 @@ function definition(bytes,type){
    if(!token||!Number.isInteger(Number(token[0])))continue;
    const raw=Number(token[0]),color=isColor(field);
    fields[field]={value:color?nativeDefinitionColor(raw):raw,color,start:line.index+token.index,length:token[0].length};
+   if(field==='texture')fields[field].group=group;
   }
   sections.get(section).push(fields);
  }
+ for(const entries of sections.values())for(const fields of entries){
+  const group=fields.texture?.group;
+  if(!group?.count||group.conditional)delete fields.texture;
+ }
  return {text,sections};
 }
-function editDefinition(source,resource,colors,changes,fixed){
- const {text,sections}=definition(source,resource.type),edits=new Map();
+function editDefinition(source,resource,colors,changes,fixed,bindings=[]){
+ const {text,sections}=definition(source,resource.type),edits=new Map(),links=new Map();
  for(const rows of sections.values())for(const fields of rows)for(const token of Object.values(fields)){
   if(token.color&&colors.has(token.value))edits.set(token,colors.get(token.value));
  }
  for(const {section,row,field,value} of changes){
   const token=sections.get(section)?.[integer(row,0,4095)]?.[field];
   requireValue(token&&Object.hasOwn(token,'start'),'Unknown editable field. Use inspect_asset to list rows.');
-  const limits=field==='scale'?[30,200]:field==='size'?(section.startsWith('add ')?[1,200]:[-40,100]):
+  const limits=field==='texture'?[-1,Math.min(255,token.group.count-1)]:field==='scale'?[30,200]:field==='size'?(section.startsWith('add ')?[1,200]:[-40,100]):
    ['x','y','z'].includes(field)?[-250,250]:[0,255];
   edits.set(token,integer(value,...limits));
  }
+ for(const {row,file,mode} of bindings){
+  const token=sections.get('texture list')?.[integer(row,0,4095)]?.mode;
+  requireValue(token&&!edits.has(token)&&!links.has(token),'Choose each texture list row once.');
+  requireValue(typeof file==='string'&&/^[a-z0-9_-]{1,96}\.bmp$/i.test(file),'Use a simple BMP filename without spaces.');
+  links.set(token,file);
+  edits.set(token,integer(mode,0,149));
+ }
  const chunks=[];let at=0;
  for(const [token,value] of [...edits].sort(([a],[b])=>a.start-b.start)){
-  if(value===token.value)continue;
+  const file=links.get(token)??token.file;
+  if(value===token.value&&file===token.file)continue;
+  if(file)requireValue(value===0||value===1||value>=10&&value<150,'Texture modes are 0, 1 or 10 to 149.');
   requireValue(!token.color||nativeDefinitionColor(value)===value,'This palette index is reserved in definition colors.');
-  const next=String(value).padStart(token.length,' ');
+  const next=file?file+' '+String(value).padStart(token.length-file.length-1,' '):String(value).padStart(token.length,' ');
+  if(file&&fixed)requireValue(next.length<=token.length,'Use a shorter texture filename or mode for this template slot.');
   let start=token.start;
   if(fixed&&next.length>token.length){
    start-=next.length-token.length;
@@ -186,10 +189,11 @@ function sprite(bytes,{colors,copyFrom,frame,original}={}){
  return {preview,frames,colors:[...used],changed};
 }
 
-function moduleRows({bytes,kind}){
+function moduleRows({bytes,kind,petz4=false}){
  const module=readBreedModule(bytes);
  if(['cat','dog','pig','bunny'].includes(kind)){
-  const {parent}=matchBreedProgram(module,bytes);
+  const {parent,petz4:legacy}=matchBreedProgram(module,bytes);
+  requireValue(legacy===petz4,'Choose a breed module from the selected game.');
   requireValue(kind==='bunny'?parent.name==='Bunny.cat':kind==='pig'?parent.name==='Pig.dog':
    !(parent.flags&8)&&parent.name.toLowerCase().endsWith('.'+kind),'Wrong breed template.');
  }
@@ -197,7 +201,7 @@ function moduleRows({bytes,kind}){
  let total=0;
  for(const row of rows){
   total+=row.size;
-  requireValue(total<=bytes.length&&module.sections.some(section=>!(section.flags&0x20000000)&&
+  requireValue(total<=bytes.length&&module.sections.some(section=>!(section.flags&0x20000000)&&(!petz4||section.name==='.rsrc')&&
    section.offset<=row.offset&&row.offset+row.size<=section.offset+section.rawSize),'Invalid resource range.');
  }
  return rows;
@@ -228,22 +232,61 @@ function newBreed(bytes,rows,name,id){
  block.set(replacement);view(record).setInt32(68,integer(id,1,32767),true);
 }
 
-function editModule(template,{colors=[],changes=[],breedName,breedId}){
+function bitmapResource(rows,name){
+ const found=rows.filter(row=>row.type==='BMP'&&row.name===name);
+ requireValue(found.length===1,'Choose a unique bitmap resource.');
+ return found[0];
+}
+
+const textureKey=name=>name.slice(0,-4).toUpperCase();
+async function editModule(context,template,{colors=[],changes=[],bitmaps=[],textures=[],breedName,breedId}){
  requireValue(Array.isArray(colors)&&colors.length<=256&&Array.isArray(changes)&&changes.length<=512,'Too many changes.');
  const map=new Map();
  for(const {from,to} of colors){
   requireValue(!map.has(from),'Only one replacement per color.');
   map.set(integer(from,0,255),integer(to,0,255));
  }
- const {kind}=template,breed=kind==='cat'||kind==='dog';
+ const {kind,petz4}=template,breed=!petz4&&(kind==='cat'||kind==='dog');
  let {name}=template,bytes=new Uint8Array(template.bytes);
- const rows=moduleRows({kind,bytes});
+ const rows=moduleRows({kind,bytes,petz4});
+ requireValue(Array.isArray(bitmaps)&&bitmaps.length<=32,'Supply up to 32 embedded bitmaps.');
+ const seen=new Set();
+ for(const {resource,textureId,matchColors} of bitmaps){
+  const row=bitmapResource(rows,resource);
+  requireValue(!seen.has(row),'Supply each embedded bitmap once.');
+  seen.add(row);
+  const draft=await context.get(textureId);
+  requireValue(draft?.kind==='texture','Choose a staged texture.');
+  replaceBitmap(slice(bytes,row),draft,matchColors);
+ }
  const definitions=rows.filter(row=>row.type===(kind==='clothes'?'CLZ':'LNZ'));
- for(const change of changes)requireValue(definitions.some(row=>row.name===change.resource),'Unknown definition resource.');
+ requireValue(Array.isArray(textures)&&textures.length<=256,'Supply up to 256 texture links.');
+ for(const change of [...changes,...textures])requireValue(definitions.some(row=>row.name===change.resource),'Unknown definition resource.');
+ const bindings=[],linked=new Map(),textureDrafts={};
+ for(const {resource,row,textureId,mode=0} of textures){
+  const draft=await context.get(textureId);
+  requireValue(draft?.kind==='texture','Choose a staged texture.');
+  const key=textureKey(draft.name);
+  requireValue(!rows.some(r=>r.type==='BMP'&&r.name.toUpperCase()===key),'This bitmap is embedded. Replace its pixels or use a new filename.');
+  requireValue(!linked.has(key)||linked.get(key)===textureId,'Use distinct filenames for different linked textures.');
+  linked.set(key,textureId);
+  bindings.push({resource,row,file:draft.name,mode});
+ }
  const replacements=[];
  for(const row of definitions){
   const source=slice(bytes,row);
-  const edited=editDefinition(source,row,map,changes.filter(change=>change.resource===row.name),!breed);
+  const applies=change=>change.resource===row.name;
+  const edited=editDefinition(source,row,map,changes.filter(applies),!breed,bindings.filter(applies));
+  if(bindings.length||template.textureDrafts){
+   for(const {mode} of definition(edited??source,row.type).sections.get('texture list')??[]){
+    const key=textureKey(mode.file),id=linked.get(key)??template.textureDrafts?.[key];
+    if(id===undefined)continue;
+    const draft=await context.get(id);
+    requireValue(draft?.kind==='texture'&&textureKey(draft.name)===key,'Relink the missing texture '+mode.file+'.');
+    requireValue(mode.value!==1||draft.transparentIndex!==253,'Transparent textures require mode 0 or 10 to 149.');
+    textureDrafts[key]=id;
+   }
+  }
   if(!edited)continue;
   if(edited.length===source.length)source.set(edited);
   else replacements.push({name:row.name,language:Number(row.language),before:source,after:edited});
@@ -257,22 +300,24 @@ function editModule(template,{colors=[],changes=[],breedName,breedId}){
   newBreed(bytes,rows,breedName,breedId);
  }
  if(replacements.length)bytes=replaceBreedLnz(bytes,replacements);
- requireValue(bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value),'No editable value changed. Inspect the template for colors and fields.');
+ const relinked=Object.entries(textureDrafts).some(([key,id])=>template.textureDrafts?.[key]&&template.textureDrafts[key]!==id);
+ requireValue(relinked||bytes.length!==template.bytes.length||bytes.some((value,index)=>template.bytes[index]!==value),'No editable value changed. Inspect the template for colors and fields.');
  if(breed)inspectCustomBreedFile(name,bytes);
- return {kind,name,bytes};
+ return {kind,name,bytes,...(Object.keys(textureDrafts).length?{textureDrafts}:{})};
 }
 
 export function inspectAsset(asset,{resource,section:requested,start=0}={}){
  const {kind,name,bytes}=asset;
  requireValue(kinds.includes(kind),'Unknown asset kind.');
  const fileManager=['cat','dog','texture','palette'].includes(kind);
- const summary={kind,name,size:bytes.length,installation:fileManager?'File Manager':'Desktop appearance'};
- if(kind==='texture')return {...summary,...checkLocalFile('textures',name,bytes).info};
+ const summary={kind,name,size:bytes.length,installation:asset.petz4?'Petz 4 export only':fileManager?'File Manager':'Desktop appearance'};
+ if(kind==='texture')return {...summary,...checkLocalFile('textures',name,bytes).info,
+  ...(asset.transparentIndex===253?{transparentIndex:253}:{})};
  if(kind==='palette'){
   paletteFileName(name);readPaletteFile(bytes);
   return {...summary,colors:256};
  }
- const definitions=[],sprites=[];
+ const definitions=[],sprites=[],bitmaps=[];
  if(resource!==undefined||requested!==undefined){
   requireValue(typeof resource==='string'&&Object.hasOwn(columns,requested),'Supply both a definition resource and section.');
   const item=moduleRows(asset).find(row=>row.name===resource&&(row.type==='LNZ'||row.type==='CLZ'));
@@ -280,7 +325,8 @@ export function inspectAsset(asset,{resource,section:requested,start=0}={}){
   requireValue(rows,'Unknown definition or section.');
   integer(start,0,rows.length-1);
   return {...summary,resource,section:requested,total:rows.length,rows:rows.slice(start,start+64).map((fields,index)=>({
-   row:start+index,...Object.fromEntries(Object.entries(fields).map(([key,token])=>[key,token.value]))
+   row:start+index,...Object.fromEntries(Object.entries(fields).map(([key,token])=>[key,token.value])),
+   ...(fields.mode?{file:fields.mode.file,index:fields.mode.index,textureId:asset.textureDrafts?.[textureKey(fields.mode.file)]}:{})
   }))};
  }
  for(const row of moduleRows(asset)){
@@ -292,24 +338,35 @@ export function inspectAsset(asset,{resource,section:requested,start=0}={}){
     definitions.push({resource:row.name,section,rows:entries.length,fields:Object.keys(entries[0]),colors:[...colors]});
    }
   }
+  if(row.type==='BMP'){
+   let details;
+   try{details=bitmapDetails(slice(bytes,row));}
+   catch{details={editable:false};}
+   bitmaps.push({resource:row.name,...details});
+  }
   if(row.type==='SPR'){
    const {frames,colors}=sprite(slice(bytes,row));
    if(frames)sprites.push({resource:row.name,frames,colors});
   }
  }
- return {...summary,definitions,sprites};
+ return {...summary,definitions,sprites,bitmaps};
 }
 
 const equal=(a,b)=>a.length===b.length&&a.every((value,index)=>value===b[index]);
 // Use only the installed resource directory. Validate repacked toy frames
 // and compare the entire file, including the program and other resources.
 export function changedResources(asset,templateBytes){
- const {kind,bytes}=asset;
- requireValue(['pig','bunny','toy','clothes'].includes(kind)&&templateBytes.length===bytes.length,'This template requires fixed-size resources.');
+ requireValue(!asset.petz4&&['pig','bunny','toy','clothes'].includes(asset.kind),'Choose an installed appearance template.');
+ return replayResources(asset,templateBytes);
+}
+function replayResources(asset,templateBytes){
+ const {kind,bytes,petz4}=asset;
+ requireValue(templateBytes.length===bytes.length,'This template requires fixed-size resources.');
  const clean=new Uint8Array(templateBytes),result=[];
- for(const row of moduleRows({kind,bytes:templateBytes})){
+ for(const row of moduleRows({kind,bytes:templateBytes,petz4})){
   const dest=slice(clean,row),candidate=slice(bytes,row),{type,name,language}=row;
   if(equal(dest,candidate))continue;
+  if(petz4)requireValue(type==='BMP'||type==='LNZ','Only Petz 4 breed appearance data can change.');
   if(type==='SPR'){
    sprite(dest,{copyFrom:candidate});
    if(kind==='toy'&&!equal(dest,candidate)){
@@ -317,33 +374,38 @@ export function changedResources(asset,templateBytes){
     dest.set(candidate);
    }
   }
+  else if(type==='BMP')replayBitmap(dest,candidate);
   else if(type===(kind==='clothes'?'CLZ':'LNZ')){
-   const after=definition(candidate,type),changes=[];
+   const after=definition(candidate,type),changes=[],bindings=[];
    for(const [section,entries] of definition(dest,type).sections){
     entries.forEach((fields,index)=>{
      for(const [field,token] of Object.entries(fields)){
-      const value=after.sections.get(section)?.[index]?.[field]?.value;
-      if(value!==token.value)changes.push({section,row:index,field,value});
+      const next=after.sections.get(section)?.[index]?.[field],value=next?.value;
+      if(token.file&&token.file!==next?.file){
+       requireValue(!petz4,'Keep the Petz 4 texture paths unchanged.');
+       bindings.push({row:index,file:next?.file,mode:value});
+      }
+      else if(value!==token.value)changes.push({section,row:index,field,value});
      }
     });
    }
-   const edited=editDefinition(dest,row,new Map(),changes,true);
+   const edited=editDefinition(dest,row,new Map(),changes,true,bindings);
    if(edited)dest.set(edited);
   }
-  requireValue(equal(dest,candidate),'Only supported appearance fields and sprite pixels can change.');
+  requireValue(equal(dest,candidate),'Only supported appearance fields, bitmap and sprite pixels can change.');
   result.push({type,name,language,bytes:dest.slice()});
  }
  requireValue(result.length&&equal(clean,bytes),'The original template and all other resources must be intact.');
  return result;
 }
 
-function renderIndexed({width,height,indices,colors},palette){
+function renderIndexed({width,height,indices,colors},palette,transparentIndex){
  const rgba=new Uint8ClampedArray(width*height*4);
  const table=colors?.map(rgb);
  if(!table)requireValue(palette?.length===1024,'This preview needs the game palette.');
  for(let i=0;i<indices.length;i++){
   const index=indices[i];
-  if(index<0)continue;
+  if(index<0||index===transparentIndex)continue;
   if(table)rgba.set(table[index],4*i);
   else{rgba[4*i]=palette[4*index+2];rgba[4*i+1]=palette[4*index+1];rgba[4*i+2]=palette[4*index];}
   rgba[4*i+3]=255;
@@ -381,14 +443,10 @@ export function renderAsset(asset,{palette,frame=0,templateBytes,resource,sequen
  };
  if(kind==='palette')return bitmap(renderIndexed({width:16,height:16,indices:Uint8Array.from({length:256},(_,i)=>i)},readPaletteFile(bytes)));
  if(kind==='texture'){
-  const {width,height,bits}=checkLocalFile('textures',asset.name,bytes).info;
-  if(bits===8)return bitmap(renderIndexed(indexedBitmap(bytes)));
-  const rgba=new Uint8ClampedArray(width*height*4),stride=(width*3+3)&~3;
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-   const i=54+(height-1-y)*stride+x*3;
-   rgba.set([bytes[i+2],bytes[i+1],bytes[i],255],(y*width+x)*4);
-  }
-  return bitmap({width,height,rgba});
+  const image=textureData(asset);
+  if(image.rgba)return bitmap(image);
+  if(palette)delete image.colors;
+  return bitmap(renderIndexed(image,palette,asset.transparentIndex));
  }
  const rows=moduleRows(asset),originals=templateBytes?moduleRows({kind,bytes:templateBytes}):[];
  const colors=new Map(),record=(index,changed)=>colors.set(index,changed||colors.get(index)||false);
@@ -437,24 +495,38 @@ const coordinate={type:'integer',minimum:-1024,maximum:1024};
 const dimension={type:'integer',minimum:1,maximum:256};
 const toyFrame=object({resource:string,sequence:string,frame:frameIndex,x:coordinate,y:coordinate,
  width:dimension,height:dimension,pixels:{type:'string',minLength:4,maxLength:349528}});
+const fullTable={type:'array',minItems:256,maxItems:256,items:colorSchema};
+const symbol={type:'string',pattern:'^[ -~]$'};
+const pixels={
+ colors:{type:'object',maxProperties:95,propertyNames:symbol,additionalProperties:{anyOf:[colorSchema,indexSchema,{const:'transparent'}]}},
+ transparent:symbol,rows:{type:'array',minItems:1,maxItems:256,items:{type:'string',minLength:1,maxLength:256}},
+ width:dimension,height:dimension,format:{type:'string',enum:['indices','indexAlpha','rgba']},
+ pixels:{type:'string',minLength:4,maxLength:349528},paletteId:string
+};
+const pixelHelp='Use equal-width rows and colors mapping symbols to #RRGGBB, game indices or "transparent". Or send width, height, format and top-down base64 pixels (indices, indexAlpha pairs or RGBA, alpha 0 or 255). A paletteId matches RGB to staged palette indices. Use texture mode 0 and Enable Transparency for key 253. Original games require a compatible patch for transparency.';
 export const assetEditorTools=[
+ {name:'import_breed_template',description:'Stage an unmodified Petz 4 breed from upload_chunk. The exact file identifies its name and kind. Use the returned assetId for inspect_asset, edit_asset and extract_bitmap. These drafts export for Petz 4 only.',inputSchema:object({uploadId:string})},
  {name:'inspect_toy_sprites',description:'Choose templateId or assetId. List toy sprite resources, then pass resource to see named sequences and frame bounds. Add sequence and zero-based frame for top-down base64 pixels. indexAlpha uses pairs of palette index and alpha (0 or 255), with a base64 BGRA palette. rgba uses RGBA bytes with alpha 0, 85, 170 or 255.',inputSchema:object({...toySelector,resource:string,sequence:string,frame:frameIndex},[])},
  {name:'edit_toy_sprites',description:'Stage a toy appearance from templateId or assetId. Replace named frames including their transparent outline. Supply x,y (top left), width,height and top-down base64 pixels in the format returned by inspect_toy_sprites. Keep each resource within its original compressed capacity. Behavior and animation names stay unchanged.',inputSchema:object({...toySelector,frames:{type:'array',minItems:1,maxItems:512,items:toyFrame}},['frames'])},
  {name:'list_asset_templates',description:'List built-in Petz templates of one kind. Clothing uses .clo. Only toys marked liveTrial can be used with pen_run. An edit always starts from a template or its staged copy.',inputSchema:object({kind:kindSchema})},
- {name:'inspect_asset',description:'List editable sections and palette indices for a templateId or assetId. Supply resource, section and optional zero-based start for up to 64 rows, including variation branches.',inputSchema:object({...selector,kind:{type:'string',enum:kinds},resource:string,section:{type:'string',enum:Object.keys(columns)},start:{type:'integer',minimum:0,maximum:4095}},['kind'])},
- {name:'edit_asset',description:'Stage a copy of a built-in template or a previous edit. Map palette indices in definitions and indexed item sprites, or change individual numeric fields. Cat and dog edits replace the breed unless you supply both a new breedName no longer than the original and an unused breedId.',inputSchema:object({
+ {name:'extract_bitmap',description:'Stage an embedded indexed bitmap as a texture. Use an editable resource from inspect_asset.bitmaps. Name the new file without an extension. Edit the copy with edit_texture and replace the original pixels with edit_asset.bitmaps.',inputSchema:object({...selector,resource:string,name:string},['kind','resource','name'])},
+ {name:'inspect_asset',description:'List embedded bitmaps, editable sections and palette indices for a templateId or assetId. Supply resource, section and optional zero-based start for up to 64 rows, including variation branches. The texture list section shows BMP names, local indices and remap modes.',inputSchema:object({...selector,kind:{type:'string',enum:kinds},resource:string,section:{type:'string',enum:Object.keys(columns)},start:{type:'integer',minimum:0,maximum:4095}},['kind'])},
+ {name:'edit_asset',description:'Stage a copy of a built-in template or a previous edit. Map palette indices in definitions and indexed item sprites, or change individual numeric fields. Replace embedded bitmaps with same-size indexed texture drafts. The original palette is preserved. Set matchColors to approximate unavailable colors. Link a staged BMP with textures by texture list row and unique short filename without spaces. Use mode 0 (default), 1 (opaque only) or 10 to 149. Assign its local index to field texture, or -1 to detach. Cat and dog edits replace the breed unless you supply both a new breedName no longer than the original and an unused breedId.',inputSchema:object({
   ...selector,colors:{type:'array',maxItems:256,items:object({from:indexSchema,to:indexSchema})},
   changes:{type:'array',maxItems:512,items:object({resource:string,section:{type:'string',enum:Object.keys(columns)},row:{type:'integer',minimum:0,maximum:4095},field:{type:'string',enum:[...new Set(Object.values(columns).flatMap(Object.keys))]},value:{type:'integer',minimum:-250,maximum:255}})},
+  textures:{type:'array',maxItems:256,items:object({resource:string,row:{type:'integer',minimum:0,maximum:4095},textureId:string,mode:{type:'integer',minimum:0,maximum:149}},['resource','row','textureId'])},
+  bitmaps:{type:'array',maxItems:32,items:object({resource:string,textureId:string,matchColors:{type:'boolean'}},['resource','textureId'])},
   breedName:string,breedId:{type:'integer',minimum:1,maximum:32767},
  },['kind'])},
- {name:'create_palette',description:'Stage a Petz palette BMP. Supply a filename without extension. Either provide all 256 colors in index order or changes to individual game palette entries.',inputSchema:object({
-  name:string,colors:{type:'array',minItems:256,maxItems:256,items:colorSchema},
-  changes:{type:'array',minItems:1,maxItems:256,items:object({index:indexSchema,color:colorSchema})}
+ {name:'inspect_palette',description:'Read all 256 #RRGGBB entries of a staged palette or the built-in palette when paletteId is omitted.',inputSchema:object({paletteId:string},[])},
+ {name:'create_palette',description:'Stage a 256-color BMP. Name it without an extension. Start with colors in index order, an existing paletteId, or the game palette. Edit entries and/or fill inclusive linear RGB ramps. Use each index once.',inputSchema:object({
+  name:string,colors:fullTable,paletteId:string,
+  changes:{type:'array',minItems:1,maxItems:256,items:object({index:indexSchema,color:colorSchema})},
+  ramps:{type:'array',minItems:1,maxItems:128,items:object({start:indexSchema,end:indexSchema,from:colorSchema,to:colorSchema})}
  },['name'])},
- {name:'create_texture',description:'Stage a texture bitmap from equally wide rows of pixel symbols, top first. Supply a filename without extension and one #RRGGBB color per symbol.',inputSchema:object({
-  name:string,colors:{type:'object',minProperties:1,maxProperties:94,propertyNames:{pattern:'^[!-~]$'},additionalProperties:colorSchema},
-  rows:{type:'array',minItems:1,maxItems:256,items:{type:'string',minLength:1,maxLength:256}},
- })},
+ {name:'inspect_texture',description:'Read a texture draft as top-down base64 indices with colorTable or RGBA bytes. The transparentIndex appears for keyed designs.',inputSchema:object({assetId:string})},
+ {name:'create_texture',description:'Stage an indexed BMP up to 256 by 256. Name it without an extension. A separate transparent symbol can mark holes. Supply colorTable only to copy raw indices. '+pixelHelp,inputSchema:object({name:string,...pixels,colorTable:fullTable},['name'])},
+ {name:'edit_texture',description:'Stage a copy of an indexed texture with a patch at x,y from the top left (default 0,0). Choose a new name without extension to save it separately. '+pixelHelp,inputSchema:object({assetId:string,name:string,x:indexSchema,y:indexSchema,...pixels},['assetId'])},
 ];
 
 function editToy(input,frames){
@@ -472,33 +544,22 @@ function editToy(input,frames){
  }
  const bytes=new Uint8Array(input.bytes);
  for(const [row,edits] of groups)editToySprite(slice(bytes,row),edits);
- return {kind:input.kind,name:input.name,bytes};
+ return {kind:input.kind,name:input.name,bytes,...(input.textureDrafts?{textureDrafts:input.textureDrafts}:{})};
 }
 
 export function createAssetTools(context){
  const tools=assetEditorTools;
- async function palette({colors,changes}){
-  if(changes===undefined)return chart(colors);
-  requireValue(colors===undefined&&Array.isArray(changes)&&changes.length>0&&changes.length<=256,'Choose palette changes or a complete color table.');
-  const base=await context.palette(),seen=new Set();
-  requireValue(base instanceof Uint8Array&&base.length===1024,'Missing game palette.');
-  const changed=base.slice();
-  for(const {index,color} of changes){
-   requireValue(!seen.has(index),'Choose one color for each index.');
-   const [r,g,b]=rgb(color);
-   changed.set([b,g,r,0],4*integer(index,0,255));
-   seen.add(index);
-  }
-  const bytes=chart(Array(256).fill('#000000'));
-  bytes.set(changed,54);
-  return bytes;
- }
  async function stage(asset){
   const {id,assetId}=await context.stage(asset);
   const result={kind:asset.kind,name:asset.name,size:asset.bytes.length};
   if(typeof id==='string')result.id=id;
   if(typeof assetId==='string')result.assetId=assetId;
   if(typeof asset.templateId==='string')result.templateId=asset.templateId;
+  if(asset.petz4)result.petz4=true;
+  if(asset.transparentIndex===253){
+   result.transparentIndex=253;
+   result.transparency='Use texture mode 0 and enable transparency for the pet. Original games require a compatible patch.';
+  }
   return result;
  }
  async function builtIn(kind,id){
@@ -509,21 +570,46 @@ export function createAssetTools(context){
  async function call(name,args){
   const tool=tools.find(item=>item.name===name);
   requireValue(tool&&args&&typeof args==='object'&&Object.keys(args).every(key=>Object.hasOwn(tool.inputSchema.properties,key)),'Unknown asset tool or argument.');
-  if(name==='create_palette'||name==='create_texture'){
-   const kind=name==='create_palette'?'palette':'texture';
-   const asset={kind,name:fileName(args.name,kind),bytes:kind==='palette'?await palette(args):texture(args.colors,args.rows)};
+  if(name==='import_breed_template'){
+   requireValue(context.target==='petz4'&&typeof args.uploadId==='string','Select Petz 4 and provide a complete upload.');
+   const asset=importLegacyBreed(context.upload(args.uploadId));
+   inspectAsset(asset);
+   return stage(asset);
+  }
+  if(name==='inspect_palette')return inspectPalette(context,args);
+  if(name==='create_palette')return stage({kind:'palette',name:fileName(args.name,'palette'),bytes:await makePalette(context,args)});
+  if(name==='inspect_texture'||name==='create_texture'||name==='edit_texture'){
+   const source=name==='create_texture'?undefined:await context.get(args.assetId);
+   requireValue(name==='create_texture'||source?.kind==='texture','Choose a staged texture.');
+   if(name==='inspect_texture')return inspectTexture(source);
+   const file=source&&args.name===undefined?source.name:fileName(args.name,'texture');
+   const asset={kind:'texture',name:file,...await makeTexture(context,args,source)};
    inspectAsset(asset);
    return stage(asset);
   }
   const sprites=name==='inspect_toy_sprites'||name==='edit_toy_sprites';
   const {kind=sprites?'toy':undefined,assetId,templateId}=args;
   requireValue(modules.includes(kind)||name==='inspect_asset'&&kinds.includes(kind),'Unsupported asset kind.');
+  const legacy=context.target==='petz4'&&modules.includes(kind);
+  if(legacy)requireValue(assetId&&templateId===undefined,'Use import_breed_template and select its assetId.');
   if(name==='list_asset_templates')return {kind,templates:(await context.templates(kind)).map(({id,name})=>
    kind==='toy'?{id,name,liveTrial:Boolean(trialToy(id))}:{id,name})};
   requireValue((assetId===undefined)!==(templateId===undefined),'Choose exactly one templateId or assetId.');
   const input=assetId===undefined?await builtIn(kind,templateId):await context.get(assetId);
   requireValue(input?.kind===kind,'This asset is not in the selected category.');
+  requireValue(Boolean(input.petz4)===legacy,'This breed is for a different game target.');
+  if(legacy)verifyLegacyBreed(input);
   if(name==='inspect_asset')return inspectAsset(input,args);
+  if(name==='extract_bitmap'){
+   const row=bitmapResource(moduleRows(input),args.resource);
+   return stage({kind:'texture',name:fileName(args.name,'texture'),...extractBitmap(slice(input.bytes,row))});
+  }
+  if(legacy){
+   requireValue(name==='edit_asset'&&args.breedName===undefined&&args.breedId===undefined&&args.textures===undefined,
+    'Petz 4 templates support numeric appearance fields and embedded bitmap pixels only.');
+   const edited=await editModule(context,input,args);
+   return stage(legacyBreedEdit(input,edited,replayResources));
+  }
   if(name==='inspect_toy_sprites'){
    const rows=moduleRows(input).filter(row=>row.type==='SPR');
    if(args.resource===undefined){
@@ -538,7 +624,7 @@ export function createAssetTools(context){
    if(breed)requireValue(inspectCustomBreedFile(input.name,input.bytes).parent===original.name,'Wrong breed parent.');
    else changedResources(input,original.bytes);
   }
-  const edited=name==='edit_toy_sprites'?editToy(input,args.frames):editModule(input,args);
+  const edited=name==='edit_toy_sprites'?editToy(input,args.frames):await editModule(context,input,args);
   if(!breed)changedResources(edited,original.bytes);
   return stage({...edited,templateId:original.templateId});
  }

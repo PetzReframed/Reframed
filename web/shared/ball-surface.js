@@ -188,8 +188,8 @@ export function rasterNativeClippedCircle({ parent, geometry, material, lookup, 
         data.set(nativeTexturePixel(source, placement, x - left, row), at);
       } else {
         data.set(x - left >= middle.start && x - left < middle.end ? fill : edge, at);
+        data[at + 3] = 255;
       }
-      data[at + 3] = 255;
       paintedPixels++;
     }
   }

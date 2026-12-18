@@ -31,6 +31,21 @@ test('sound packs round-trip through File Manager in the original action order',
  }
 });
 
+test('uploaded recordings and composed songs can share a voice larger than an inline request',async()=>{
+ const assets=new Map();
+ const {call}=createSoundTools({
+  upload:id=>{assert.equal(id,'upload-1');return new Uint8Array(Buffer.from(recording(700000),'base64'));},
+  get:id=>assets.get(id),stage:asset=>{assets.set('draft-2',asset);return {assetId:'draft-2'};}
+ });
+ assets.set('draft-1',{kind:'music',bytes:new Uint8Array(Buffer.from(recording(),'base64'))});
+ const clips=[{name:'long.wav',uploadId:'upload-1'},{name:'ring.wav',musicId:'draft-1'},{name:'ring.wav'}];
+ const {assetId}=await call('create_sound_pack',{species:'cat',name:'Voice',clips});
+ const info=await call('inspect_sound_pack',{assetId});
+ assert.deepEqual(info.actions,clips.map(c=>c.name));
+ assert.deepEqual(info.clips.map(c=>c.size),[700044,48]);
+ await assert.rejects(call('create_sound_pack',{species:'cat',name:'Voice',clips:[{...clips[0],musicId:'draft-1'}]}),/one source/);
+});
+
 test('invalid sound inputs leave staging empty',async()=>{
  const {call}=createSoundTools({stage:async()=>assert.fail('A rejected folder reached staging.')});
  const clip={name:'Call.wav',wavBase64:recording()};

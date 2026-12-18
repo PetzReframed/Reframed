@@ -4,6 +4,7 @@ import {penInput} from './editor-pen-input.js';
 import {editorConnection} from './editor-connection.js';
 import {createEditorTemplates} from './editor-templates.js';
 import {createWorkspace} from './editor-workspace.js';
+import {targets,targetNames} from './editor-target.js';
 import {editorInstaller,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 
@@ -107,6 +108,13 @@ function openEditor(env,templates,installer){
  };
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
  button(title,'×',close).setAttribute('aria-label','Close');
+ const build=element(root,'label','Build for','bar');
+ const target=element(build,'select');
+ target.style.flex='1';
+ for(const game of targets)target.add(new Option(targetNames[game],game));
+ const preference='petz.editor.target',previous=env.storage.getItem(preference);
+ if(targets.includes(previous))target.value=previous;
+ target.title='Choose the game before starting MCP. Stop MCP to switch targets.';
  const toolbar=bar(root);
  toolbar.classList.add('connection');
  const toggle=button(toolbar,'Start MCP',toggleMcp);
@@ -161,7 +169,8 @@ function openEditor(env,templates,installer){
  const reset=button(actions,'Reset View',()=>input.reset());
  async function playPet(){
   input.cancel();
-  await trial.run(workspace.get(list.value,'pet'),null,new AbortController().signal);
+  const asset=workspace.get(list.value,'pet');
+  await trial.run(asset,null,new AbortController().signal,workspace.supportFor(asset));
  }
  const run=button(actions,'Run in Game',playPet);
  const rotate=button(actions,'Rotate View',()=>select(true));
@@ -193,7 +202,8 @@ function openEditor(env,templates,installer){
   rotate.hidden=end.hidden=!live;
   view.hidden=live;
   background.disabled=live;
-  keep.disabled=save.disabled=live||!list.value;
+  save.disabled=live||!list.value;
+  keep.disabled=save.disabled||workspace.get(list.value).petz4===true;
   discard.disabled=!list.value;
  }
  const trial=createTrial({container:live,application:env.application,templates,report,getBackground:()=>pen.background,active(on){
@@ -211,12 +221,16 @@ function openEditor(env,templates,installer){
   report('Restart Petz to restore the original appearance.');
  });
  const help=element(root,'div',
-  'Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Open a pet or pick one from Drafts to play for up to five minutes. Choose Rotate View to inspect a pose. Run in Game resumes live play with a fresh copy. Your regular rooms and the Case stay separate. Choose End Trial to discard trial changes. Close returns to your previous room. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
+  'Choose Build for before starting MCP. Stop MCP to switch targets. Export saves a copy for that game. The Test Pen and Install use Reframed. Start MCP, then configure a local Streamable HTTP client with the URL and Authorization header Bearer followed by a space and the token. Keep the token private. Choose a draft to preview it. Drag a pet to turn and tilt it. Shift + drag or right-drag to spin it. Click to move a flat item. Choose Background before a live trial. The client can inspect drafts you open here. Breed icons show the original portrait. Open a pet or pick one from Drafts to play for up to five minutes. Choose Rotate View to inspect a pose. Run in Game resumes live play with a fresh copy. Your regular rooms and the Case stay separate. Choose End Trial to discard trial changes. Close returns to your previous room. Close stops the server and discards drafts. Install keeps a file in Petz or applies a reversible appearance after restart.','help');
  help.hidden=true;
- const status=element(root,'div','Start MCP to connect a local client. Only install work you trust.','status');
+ const status=element(root,'div','Choose a game, then start MCP. Only install work you trust.','status');
  status.setAttribute('role','status');
  const bottom=bar(root);
- const save=button(bottom,'Export…',()=>env.download(workspace.get(list.value)));
+ const save=button(bottom,'Export…',async()=>{
+  const file=await workspace.exportFile(list.value);
+  if(file.lost?.length&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
+  env.download(file);
+ });
  const keep=button(bottom,'Install…',async()=>{
   const asset=workspace.get(list.value);
   await workspace.validate(asset);
@@ -259,6 +273,12 @@ function openEditor(env,templates,installer){
   else if(event==='added')report('Selected '+workspace.get(id).name+'.');
   else if(event==='placed'&&changed)report('Showing '+workspace.get(id).name+' in the test pen.');
  }});
+ workspace.setTarget(target.value);
+ target.onchange=()=>{
+  workspace.setTarget(target.value);
+  env.storage.setItem(preference,target.value);
+  report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
+ };
  const input=penInput(canvas,{
   selected:()=>workspace.list().find(item=>item.assetId===list.value),
   place:workspace.place,fail
@@ -281,12 +301,14 @@ function openEditor(env,templates,installer){
  function connected(info){
   hideCopy();
   credentials=info;
+  if(!info)workspace.clearUploads();
+  target.disabled=!!info;
   toggle.textContent=info?'Stop MCP':'Start MCP';
   address.value=info?.url??'';
   url.disabled=auth.disabled=config.disabled=!info;
  }
  async function toggleMcp(){
-  toggle.disabled=true;
+  toggle.disabled=target.disabled=true;
   try{
    if(credentials){
     connected(null);
@@ -296,7 +318,7 @@ function openEditor(env,templates,installer){
     const info=await server.start();
     if(info){connected(info);report('MCP listening on this computer. Copy the URL and token into your client.');}
    }
-  }finally{toggle.disabled=false;}
+  }finally{toggle.disabled=false;target.disabled=!!credentials;}
  }
  function refresh(){
   active.replaceChildren();
@@ -313,7 +335,7 @@ function openEditor(env,templates,installer){
  let selection=0,importingPet=false;
  function select(preview=false,live=false){
   silence();
-  const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound';
+  const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound'||asset?.kind==='music';
   const next=++selection;
   controls(!end.hidden);
   canvas.classList.toggle('turn',asset?.kind==='pet');
@@ -328,11 +350,14 @@ function openEditor(env,templates,installer){
   }
   play.hidden=tracks.hidden=!sound;
   tracks.replaceChildren();
-  if(sound)for(const clip of readBrowserPetSoundFolder(asset.bytes))tracks.add(new Option(clip.name));
+  if(sound)for(const clip of recordings(asset))tracks.add(new Option(clip.name));
+ }
+ function recordings(asset){
+  return asset.kind==='music'?[asset]:readBrowserPetSoundFolder(asset.bytes);
  }
  function playSound(){
   silence();
-  const clip=readBrowserPetSoundFolder(workspace.get(list.value).bytes)[tracks.selectedIndex];
+  const clip=recordings(workspace.get(list.value))[tracks.selectedIndex];
   audioURL=URL.createObjectURL(new Blob([clip.bytes],{type:'audio/wav'}));
   playing=new Audio(audioURL);
   return playing.play();

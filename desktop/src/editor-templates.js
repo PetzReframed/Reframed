@@ -76,5 +76,12 @@ export async function createEditorTemplates({fetchImpl=globalThis.fetch,pictureK
   }
   return colors.slice();
  }
- return {templates,template,palette};
+ async function skin(){
+  const entry=manifest.entries.find(item=>item.key==='suitcase');
+  const data=JSON.parse(new TextDecoder().decode(await packet(entry,'.json')));
+  const row=data.files?.find(item=>item.path==='Skinz/Default.bmp'),ref=row?.encoded?.$nativeBytes;
+  if(data.scope!=='case-startup-resources'||!ref||ref[2]!==row.size)throw Error('Invalid installed Case skin.');
+  return range(ref,row.sha256);
+ }
+ return {templates,template,palette,skin};
 }

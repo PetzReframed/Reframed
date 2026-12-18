@@ -1,5 +1,8 @@
 import {browserStorageName} from '../shared/browser-storage-filename.js';
-import {localFileKey} from '../shared/browser-local-files-store-core.js';
+import {browserHexPetKey} from './browser-hex-pets.js';
+import {createBrowserPetSounds,readBrowserPetSoundFolder} from './browser-pet-sounds.js';
+import {isolateTrialTextureCache} from './native-texture-sources.js';
+import {localFileDigest,localFileKey} from '../shared/browser-local-files-store-core.js';
 import {caseTextRgb} from './browser-case-text-color.js';
 import {checkLocalFile,loadLocalBreedTools,localFileFolder} from './browser-local-files-types.js';
 import {readLocalSavedPet} from './browser-rehoming-pet-file.js';
@@ -13,19 +16,22 @@ async function prepareTrialFiles(files=[]){
  if(files.length)await loadLocalBreedTools();
  for(const file of files){
   const {folder,name,bytes}=file??{};
-  if(!['catz','dogz','palettes','textures'].includes(folder)||typeof name!=='string'||
+  if(!['catz','dogz','palettes','textures','sounds'].includes(folder)||typeof name!=='string'||
      !(bytes instanceof Uint8Array)||(total+=bytes.length)>32*1024*1024)throw Error('Invalid Playpen support file.');
   const key=localFileKey(folder,name);
   if(seen.has(key))throw Error('Duplicate Playpen file: '+name);
   seen.add(key);
-  checked.push(checkLocalFile(folder,name,new Uint8Array(bytes)));
+  if((folder==='palettes'||folder==='sounds')&&checked.some(entry=>entry.folder===folder))throw Error('Choose one palette and one voice per trial.');
+  const entry=checkLocalFile(folder,name,new Uint8Array(bytes));
+  if(folder==='textures'&&file.transparentIndex===253)entry.transparent=true;
+  checked.push(entry);
  }
  return checked;
 }
 
 // The worker holds its save boundary during installation and removal. Only the
 // in-memory loaders run here, without publishing changes to File Manager.
-async function mountFiles(files,{world,fs,prepareLocalResource,customBreeds}){
+async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds}){
  const undo=[],textures=new Map();
  async function cleanup(){
   let failure;
@@ -34,6 +40,7 @@ async function mountFiles(files,{world,fs,prepareLocalResource,customBreeds}){
  }
  const conflict=name=>{throw Error('The Test Pen cannot replace an installed file: '+name);};
  try{
+  if(typeof world?.getNativeTextureCache==='function')undo.push(isolateTrialTextureCache(world));
   for(const {folder,name,bytes} of files)if(folder==='textures'){
    const directory=localFileFolder(folder).path,path=directory+'\\'+name;
    if(!fs.directoryExists(directory))fs.createDirectory(directory);
@@ -73,6 +80,31 @@ async function mountFiles(files,{world,fs,prepareLocalResource,customBreeds}){
    undo.push(()=>prepareLocalResource(folder,name,null));
    await prepareLocalResource(folder,name,file);
   }
+  const palette=files.find(file=>file.folder==='palettes')?.info.palette;
+  const transparent=files.some(file=>file.transparent);
+  if(palette||transparent){
+   const previous=world.nativeHexForPet;
+   world.nativeHexForPet=actor=>({
+    ...(previous?.(actor)??world.nativeHexOptions),
+    ...(palette?{enablePaletteSwaps:true,petPalette:palette}:{}),
+    ...(transparent?{enableTransparency:true}:{})
+   });
+   undo.push(()=>{if(previous===undefined)delete world.nativeHexForPet;else world.nativeHexForPet=previous;});
+  }
+  const voice=files.find(file=>file.folder==='sounds');
+  if(voice){
+   const id=voice.name,key=browserHexPetKey(pet.subarray(0x320,0x330));
+   if(!key)throw Error('The staged pet needs a saved identity for its voice.');
+   const clips=readBrowserPetSoundFolder(voice.bytes);
+   for(const clip of clips)clip.sha256=await localFileDigest(clip.bytes);
+   const draft=createBrowserPetSounds({folders:[{id,clips}],pets:{[key]:id}});
+   const previous=world.nativePetSounds;
+   world.nativePetSounds={
+    list:name=>draft.list?.(name)??previous?.list?.(name),
+    resolve:(...args)=>draft.resolve(...args)??previous?.resolve(...args)??null
+   };
+   undo.push(()=>{if(previous===undefined)delete world.nativePetSounds;else world.nativePetSounds=previous;});
+  }
   return cleanup;
  }catch(error){await cleanup();throw error;}
 }
@@ -86,5 +118,5 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  const background=caseTextRgb(assetTrial.background);
  if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
  const files=await prepareTrialFiles(assetTrial.files);
- return {pet:{name,bytes},toy:assetTrial.toy,background,assetOverrides,mount:context=>mountFiles(files,context)};
+ return {pet:{name,bytes},toy:assetTrial.toy,background,assetOverrides,mount:context=>mountFiles(files,bytes,context)};
 }

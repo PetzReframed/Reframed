@@ -64,7 +64,7 @@ export const createBrowserExportTargetSelect=(doc,{t,storage,onChange=null})=>cr
 export class ExportTargetError extends Error{constructor(code,detail=''){super('Not a file for Petz 4: '+code+(detail?' ('+detail+')':''));this.name='ExportTargetError';this.code=code;this.detail=String(detail);}}
 const refuse=(code,detail)=>{throw new ExportTargetError(code,detail);};
 // The breed files Petz 4 has (its Resource\Catz and Resource\Dogz, 11 each); Petz 5 has five more of each.
-const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','calico','chinchilla persian','maine coon','orange shorthair','persian','russian blue','siamese','tabby'],
+export const PETZ4_BREEDS=Object.freeze({catz:['alley cat','b+w shorthair','bunny','calico','chinchilla persian','maine coon','orange shorthair','persian','russian blue','siamese','tabby'],
  dogz:['bulldog','chihuahua','dachshund','dalmatian','great dane','labrador','mutt','pig','poodle','scottie','sheepdog']});
 // The garments of Petz 4 (its Resource\Clothes, 168 files): [file name without ".clo", the module's string 1002 (the
 // name of its CLZ resource), the slot numbers of that text's clothing rows]. Made from a Petz 4 installation read as
@@ -244,6 +244,28 @@ export function savedPetForPetz4(data,{force=false}={}){
  view.setUint32(0x318,PETZ4,true);view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end-cuts.reduce((n,[from,to])=>from<found.end?n+to-from:n,0))),true);
  view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum16(out.subarray(0,HEADER)),true);
  return{bytes:out,lost,ignored};
+}
+// For editing, restore the empty long-pants slot, litter count and results
+// block absent from a Petz 4 save. A single unborn pet has a litter of one.
+// Keep the original file and its picture intact.
+export function editablePetForPetz5(data){
+ const found=readSavedPetSections(data);
+ if(found.version===PETZ5)return data;
+ const additions=[...found.slots.map(at=>[at+SLOTS4,SLOTS5-SLOTS4]),
+  ...found.litters.map(([at,litter])=>[at,4,litter]),...found.results.map(at=>[at,RESULTS])].sort((a,b)=>a[0]-b[0]);
+ const extra=additions.reduce((n,[,length])=>n+length,0);
+ const out=new Uint8Array(data.length+extra),view=new DataView(out.buffer);
+ let from=0,to=0;
+ for(const [start,length,litter] of additions){
+  out.set(data.subarray(from,start),to);to+=start-from;
+  if(litter)view.setUint32(to,litter,true);
+  from=start;to+=length;
+ }
+ out.set(data.subarray(from),to);
+ view.setUint32(0x318,PETZ5,true);
+ view.setUint16(0x31e,sum16(out.subarray(HEADER,found.end+extra)),true);
+ view.setUint16(0x31c,0,true);view.setUint16(0x31c,sum16(out.subarray(0,HEADER)),true);
+ return out;
 }
 // File > Local Files...' Download for the chosen game. folder: the window's folder ('petz', 'songz', ...). force: the
 // window's "Ignore errors". A pet is then written although Petz 4 could not hold it as it is (savedPetForPetz4), and a

@@ -140,7 +140,7 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
   // Port addition (native-asset-store.js, shadow mode only): told of each row a native call reads.
   let observer = null;
   function appearance(rows,resource,source){
-    if(!rows||!['SPR','CLZ','LNZ'].includes(resource.type))return;
+    if(!rows||!['SPR','CLZ','LNZ','BMP'].includes(resource.type))return;
     const edit=rows.find(row=>row.type===resource.type&&row.name===resource.name&&String(row.language)===String(resource.language));
     if(edit?.bytes instanceof Uint8Array&&edit.bytes.length===source.length)return edit.bytes;
   }

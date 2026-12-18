@@ -1,6 +1,11 @@
 import {createAssetTools,inspectAsset,renderAsset,changedResources} from './editor-assets.js';
+import {createOutfitTools} from './editor-outfit.js';
 import {createPetTools} from './editor-pets.js';
 import {createSoundTools} from './editor-sounds.js';
+import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
+import {breedsForTarget,checkKind,forTarget,petOutput,profile,targetFile} from './editor-target.js';
+import {createTransfers,petDraft,transferTools} from './editor-transfer.js';
+import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
@@ -16,9 +21,9 @@ const penTools=[
  tool('validate_asset','Recheck the staged bytes with Petz readers. Returns file size, format and SHA-256.',{assetId},['assetId']),
  tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
-  assetId,x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
+  assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional edited starter toy or seed packet in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Pass any required staged cat, dog, palette, texture, pig, bunny or already-worn clothing drafts in supportIds. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+ tool('pen_run','Show a staged .pet and an optional edited starter toy or seed packet in a private Test Pen. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked textures and clothing are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. Use pen_watch to view the trial and pen_end to remove the live pet.',{
   assetId,toyId:assetId,supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
  tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
@@ -34,7 +39,8 @@ const idle=new AbortController().signal;
 const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session ended.');};
 
 export function createWorkspace({application,templates,pen,trial,change}){
- const drafts=new Map(),positions=new Map();
+ const drafts=new Map(),positions=new Map(),transfers=createTransfers();
+ let target='reframed';
  let serial=0;
  function get(id,kind){
   const asset=drafts.get(id);
@@ -45,8 +51,15 @@ export function createWorkspace({application,templates,pen,trial,change}){
   get(id);
   drafts.delete(id);
   clear(id);
-  for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id)clear(other);
+  for(const [other,position] of positions)if(position.paletteId===id||position.textureId===id||Object.values(get(other).textureDrafts??{}).includes(id))clear(other);
   change('removed',id);
+ }
+ function supportFor(asset,ids=[],toy){
+  const support=new Set([...ids,...Object.values(asset.clothingDrafts??{})]);
+  for(const draft of [asset,toy,...[...support].map(id=>get(id))]){
+   for(const id of Object.values(draft?.textureDrafts??{}))support.add(id);
+  }
+  return [...support].map(id=>get(id));
  }
  function clear(id){
   pet.clearPreview(id);
@@ -57,29 +70,39 @@ export function createWorkspace({application,templates,pen,trial,change}){
  function stage(asset){
   const bytes=[...drafts.values()].reduce((n,item)=>n+item.bytes.length,0);
   if(!(asset.bytes instanceof Uint8Array)||!asset.bytes.length)throw Error('No asset data.');
+  checkKind(target,asset.kind);
+  if(asset.kind==='pet')petOutput(asset.bytes,target);
   if(drafts.size>=32||bytes+asset.bytes.length>32*1024*1024)throw Error('Draft storage is full. Discard an unused draft.');
   const item={...asset,assetId:'draft-'+(++serial)};
   drafts.set(item.assetId,item);
   change('added',item.assetId);
   return describe(item);
  }
- const context={...templates,application,stage,get};
+ const context={...templates,application,stage,get,supportFor,upload:transfers.upload,get target(){return target;}};
  const pet=createPetTools(context);
- const groups=[createPetTools,createAssetTools,createSoundTools].map(create=>({create,tools:create(context).tools}));
- const tools=[...groups.flatMap(group=>group.tools),...penTools];
+ const groups=[createPetTools,createAssetTools,createSoundTools,createExtraTools,createOutfitTools].map(create=>({create,tools:create(context).tools}));
+ const catalog=[tool('editor_target','Read the selected game and compatibility limits.'),...groups.flatMap(group=>group.tools),...portraitTools,...transferTools,...penTools];
+ const tools=forTarget(catalog,target);
+ function setTarget(value){
+  const next=forTarget(catalog,value);
+  tools.splice(0,tools.length,...next);
+  target=value;
+ }
  const list=()=>[...drafts.values()].map(asset=>({...describe(asset),position:positions.get(asset.assetId)}));
  async function validate(asset){
   if(asset.kind==='pet')readLocalSavedPet(asset.bytes);
   else if(asset.kind==='sound')readBrowserPetSoundFolder(asset.bytes);
+  else if(isExtraKind(asset.kind))inspectExtra(asset);
   else{
    inspectAsset(asset);
-   if(overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
+   if(!asset.petz4&&overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
   }
-  return {...describe(asset),sha256:await assetHash(asset.bytes)};
+  const file=await targetFile(asset,target);
+  return {...describe(asset),target,name:file.name,size:file.bytes.length,lost:file.lost,sha256:await assetHash(file.bytes)};
  }
  async function place(args,signal=idle){
   const asset=get(args.assetId);
-  if(asset.kind==='sound')throw Error('Select this sound pack in the workbench and press Play.');
+  if(asset.kind==='sound'||asset.kind==='music')throw Error('Select this sound pack in the workbench and press Play.');
   await trial.stop();
   abortIfClosed(signal);
   const previous=positions.get(args.assetId);
@@ -96,8 +119,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const palette=paletteId===undefined?undefined:get(paletteId,'palette');
   const texture=textureId===undefined?undefined:get(textureId,'texture');
   const image=asset.kind==='pet'
-   ?await pet.renderPet(asset,{width:size,height:size,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
-   :renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId?await templates.palette():undefined,
+   ?await pet.renderPet(asset,{width:size,height:size,stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
+   :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId?await templates.palette():undefined,
       templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);
@@ -113,19 +136,24 @@ export function createWorkspace({application,templates,pen,trial,change}){
   for(const [key,value] of Object.entries(args)){
    if(!Object.hasOwn(definition.properties,key))throw Error('Unexpected argument '+key+'.');
    const prop=definition.properties[key];
+   if(prop.enum&&!prop.enum.includes(value))throw Error('Unsupported '+key+' for '+profile(target).game+'.');
    if(prop.type==='integer'&&(!Number.isSafeInteger(value)||value<prop.minimum||value>prop.maximum))throw Error('Out of range: '+key);
    if(prop.type==='string'&&typeof value!=='string')throw Error('Expected text for '+key+'.');
   }
-  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds'].includes(name)){
+  if(name==='editor_target')return {content:[text(profile(target))]};
+  if(['pen_end','pen_clear','discard_draft','request_install','pet_create','pet_breeds','pet_portrait','pet_views','pet_poses'].includes(name)){
    await trial.stop();
    abortIfClosed(signal);
   }
   const group=groups.find(group=>group.tools.some(tool=>tool.name===name));
+  // A late response from a stopped client must not publish a new draft.
+  const session={...context,stage:asset=>{abortIfClosed(signal);return stage(asset);}};
+  if(transferTools.some(tool=>tool.name===name))return {content:[text(await transfers.call(name,args,session))]};
+  if(portraitTools.some(tool=>tool.name===name))return petPictures(name,args,session,pet,signal);
   if(group){
-   // A late response from a stopped client must not publish a new draft.
-   const session={...context,stage:asset=>{abortIfClosed(signal);return stage(asset);}};
-   const actions=group.create(session);
-   return {content:[text(await actions.call(name,args))]};
+   const result=await group.create(session).call(name,args);
+   if(name==='pet_breeds')result.breeds=breedsForTarget(result.breeds,target);
+   return {content:[text(result)]};
   }
   const {assetId:id}=args;
   if(name==='pen_run'){
@@ -133,7 +161,8 @@ export function createWorkspace({application,templates,pen,trial,change}){
    if(!Array.isArray(supportIds)||supportIds.length>16||new Set(supportIds).size!==supportIds.length||supportIds.includes(toyId))
     throw Error('Choose up to 16 distinct supporting drafts.');
    const toy=toyId===undefined?undefined:get(toyId,'toy');
-   return {content:[text(await trial.run(get(id,'pet'),toy,signal,supportIds.map(value=>get(value))))]};
+   const asset=get(id,'pet');
+   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy)))]};
   }
   if(name==='pen_watch'){
    const {tick,data}=trial.view();
@@ -145,17 +174,22 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(name==='validate_asset'||name==='request_install'){
    const details=await validate(get(id));
    abortIfClosed(signal);
-   if(name==='request_install'){get(id);change('review',id);details.status='Awaiting player approval';}
+   if(name==='request_install'){
+    if(get(id).petz4)throw Error('Petz 4 breed templates are for export only.');
+    change('review',id);
+    details.status='Awaiting player approval';
+   }
    return {content:[text(details)]};
   }
   const content=[text(list())];
   if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:pen.image()});
   return {content};
  }
- return {tools,invoke,get,drop,place,clear,list,validate,importPet(name,bytes){
+ return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,clearUploads:transfers.clear,
+  exportFile:id=>targetFile(get(id),target),importPet(name,bytes){
   if(!/^[^\\/:*?"<>|\x00-\x1f]+\.pet$/i.test(name))throw Error('Choose a Petz save.');
   // A browser download can have a suffix or a different name. Petz uses the
   // name in the save for both its roster and the Test Pen.
-  return stage({kind:'pet',name:readLocalSavedPet(bytes).name+'.pet',bytes});
+  return stage(petDraft(bytes));
  }};
 }

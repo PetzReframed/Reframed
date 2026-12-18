@@ -47,7 +47,7 @@ const numbers = line => {
 };
 const MAX_DEFINITION = 262144;
 // Body categories 1 to 20 (the original's DAT_005aaaa0 order); category 16 has no named section.
-const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
+export const BODY_GROUPS = Object.freeze(["body balls", "right leg balls", "left leg balls", "right hand balls",
   "left hand balls", "right foot balls", "left foot balls", "head balls", "right arm balls", "left arm balls",
   "right ear balls", "left ear balls", "tail balls", "whisker balls", "jowlz balls", null, "right brow balls",
   "left brow balls", "extra balls", "extra head balls"]);

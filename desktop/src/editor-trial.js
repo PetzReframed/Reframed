@@ -6,6 +6,7 @@ export const PEN_SIZE=Object.freeze({width:640,height:400});
 export async function trialConfiguration(pet,toy,templates,support=[]){
  const files=[],names=new Set(),assetOverrides=new Map();
  for(const asset of toy?[toy,...support]:support){
+  if(asset.petz4)throw Error('Petz 4 breed templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
   if(overrideKind(kind)){
    if((kind==='toy'&&asset!==toy)||assetOverrides.has(templateId))throw Error('Select one appearance per item. Pass a toy using toyId.');
@@ -13,9 +14,10 @@ export async function trialConfiguration(pet,toy,templates,support=[]){
    assetOverrides.set(templateId,changedResources(asset,original));
   }else{
    const folder=folders[kind],key=folder+'/'+name.toLowerCase();
-   if(!folder||kind==='sound'||names.has(key))throw Error('Use distinct breeds, textures, palettes or appearances as trial support files.');
+   if(!['cat','dog','palette','texture','sound'].includes(kind)||names.has(key))throw Error('Use distinct breeds, textures, palettes, voices or appearances as trial support files.');
+   if((kind==='palette'||kind==='sound')&&files.some(file=>file.folder===folder))throw Error('Choose one palette and one voice per trial.');
    names.add(key);
-   files.push({folder,name,bytes:bytes.slice()});
+   files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});
   }
  }
  return {

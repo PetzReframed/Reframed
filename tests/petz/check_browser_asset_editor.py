@@ -114,6 +114,7 @@ async def check(page, origin, bundle, out):
         data = request.post_data_json
         answer = {}
         if endpoint == 'start':
+            tools.clear()
             tools.update(tool['name'] for tool in data['tools'])
             answer = {'session': session, 'token': 'test-token', 'url': origin + '/mcp'}
         elif data.get('session') != session:
@@ -133,7 +134,7 @@ async def check(page, origin, bundle, out):
             return
         await route.fulfill(json=answer)
 
-    async def call(tool, *, picture=None, **arguments):
+    async def call(tool, *, picture=None, images=1, label=None, **arguments):
         assert tool in tools, (tool, tools)
         calls.put_nowait({'id': tool, 'name': tool, 'arguments': arguments})
         try:
@@ -145,12 +146,15 @@ async def check(page, origin, bundle, out):
         assert not result.get('isError'), (tool, result['content'][0]['text'])
         content = result['content']
         if picture:
-            image = next(part for part in content if part['type'] == 'image')
-            png = base64.b64decode(image['data'], validate=True)
-            assert image['mimeType'] == 'image/png' and png.startswith(b'\x89PNG\r\n\x1a\n')
-            assert struct.unpack_from('>II', png, 16) == picture
-            if out:
-                (out / (tool + '.png')).write_bytes(png)
+            frames = [part for part in content if part['type'] == 'image']
+            assert len(frames) == images
+            for i, image in enumerate(frames):
+                png = base64.b64decode(image['data'], validate=True)
+                assert image['mimeType'] == 'image/png' and png.startswith(b'\x89PNG\r\n\x1a\n')
+                assert struct.unpack_from('>II', png, 16) == picture
+                if out:
+                    suffix = f'-{i}' if images > 1 else ''
+                    (out / ((label or tool) + suffix + '.png')).write_bytes(png)
         return json.loads(content[0]['text'])
 
     started = []
@@ -210,9 +214,14 @@ async def check(page, origin, bundle, out):
     if out:
         await page.screenshot(path=out / 'empty.png')
     blank = await pen.evaluate('canvas => canvas.toDataURL()')
-    await dialog.get_by_role('button', name='Start MCP', exact=True).click()
+    target = dialog.get_by_role('combobox', name='Build for')
+    assert await target.input_value() == 'reframed'
+    start = dialog.get_by_role('button', name='Start MCP', exact=True)
+    await start.click()
     stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
     await stop.wait_for()
+    assert await target.is_disabled()
+    assert (await call('editor_target'))['target'] == 'reframed'
     config = await dialog.get_by_role('button', name='Copy Config').bounding_box()
     url = await dialog.get_by_role('button', name='Copy URL').bounding_box()
     assert config['y'] == (await stop.bounding_box())['y'] < url['y']
@@ -254,6 +263,70 @@ async def check(page, origin, bundle, out):
     closed = await pen.evaluate('canvas => canvas.toDataURL()')
     await call('pen_place', assetId=draft, eyeClosure=0, picture=(640, 400))
     assert await pen.evaluate('canvas => canvas.toDataURL()') != closed
+    assert await page.evaluate(SAVED) == 0
+
+    # Build both life stages using the active editor connection. Group membership
+    # comes from the staged definition, so the attachment points follow that pet.
+    texture = await call('create_texture', name='Fin', colors={'a': 143}, rows=['.aa.', 'aaaa'], transparent='.')
+    assert texture['transparentIndex'] == 253
+    palette = await call('create_palette', name='Ocean', ramps=[
+        {'start': 140, 'end': 149, 'from': '#82edea', 'to': '#144768'}])
+    table = await call('inspect_palette', paletteId=palette['assetId'])
+    assert len(table['colors']) == 256 and table['colors'][140].lower() == '#82edea'
+    source = await call('validate_asset', assetId=draft)
+    current = draft
+    for stage in ('adult', 'juvenile'):
+        info = await call('pet_inspect', assetId=current, stage=stage, section='anatomy')
+        coat = await call('pet_inspect', assetId=current, stage=stage, section='colors')
+        groups = info['anatomy']
+        spec = {'stage': stage, 'irises': {'left': 142, 'right': 142},
+                'remap': [{'from': c, 'to': 140 + c % 10} for c in coat['colors'] if 0 <= c <= 255],
+                'textures': [{'assetId': texture['assetId'], 'mode': 0}],
+                'addBalls': [], 'lines': []}
+        for group, x, y in (('body', 0, -26), ('right arm', 19, -4),
+                            ('left arm', -19, -4), ('tail', 0, -14)):
+            parent = groups[group][-1 if group == 'tail' else 0]
+            tip = info['total'] + len(spec['addBalls'])
+            spec['addBalls'].append({'parent': parent, 'x': x, 'y': y, 'size': 13, 'color': 143,
+                                     'texture': len(info['textures'])})
+            spec['lines'].append({'start': parent, 'end': tip, 'color': 143})
+        current = (await call('pet_edit', assetId=current, appearance=spec))['assetId']
+        edited = await call('pet_inspect', assetId=current, stage=stage, section='colors')
+        assert edited['total'] == info['total'] + 4
+        assert edited['eyes']['right']['color'] == edited['eyes']['left']['color'] == 142
+        await call('pet_views', assetId=current, angles=[0, 45, 90], stage=stage,
+                   paletteId=palette['assetId'], picture=(256, 256), images=3, label=stage)
+    poses = await call('pet_poses', assetId=current)
+    assert poses['poses'] and poses['total'] >= len(poses['poses'])
+    portrait = await call('pet_portrait', assetId=current, regenerate=True, yaw=45,
+                          paletteId=palette['assetId'], picture=(108, 80))
+    current = portrait['assetId']
+    data = await call('export_asset', assetId=current)
+    assert data['nextOffset'] is None
+    copy = await call('import_asset', kind='pet', data=data['data'])
+    assert (await call('validate_asset', assetId=copy['assetId']))['sha256'] == data['sha256']
+    assert (await call('validate_asset', assetId=draft))['sha256'] == source['sha256']
+    assert (await call('request_install', assetId=current))['status'] == 'Awaiting player approval'
+    skin = await call('inspect_skin')
+    changed_skin = await call('create_skin', name='Ocean', colors=[
+        {'from': skin['colors'][0]['color'], 'to': '#036d85'}])
+    assert changed_skin['info']['width'] == 800
+    song = await call('create_music', name='Chime', notes=[{'pitch': 69, 'beats': 0.25}])
+    voice = await call('create_sound_pack', name='Call', species='cat',
+                       clips=[{'name': 'chirp.wav', 'musicId': song['assetId']}])
+    scene = await call('create_playscene', name='Lagoon', backdrop={'textureId': texture['assetId']},
+                       floor={'growable': True}, ambience=[{'sounds': [song['assetId']], 'rate': 40}])
+    assert (await call('validate_asset', assetId=scene['assetId']))['kind'] == 'playscene'
+    wardrobe = (await call('list_asset_templates', kind='clothes'))['templates']
+    sweater = next(row for row in wardrobe if row['name'] == 'Black Sweater.clo')
+    garment = await call('edit_asset', kind='clothes', templateId=sweater['id'], colors=[{'from': 35, 'to': 145}])
+    slots = (await call('pet_outfit', assetId=current, clothesId=garment['assetId']))['slots']
+    dressed = await call('pet_dress', assetId=current, slot=slots[0], clothesId=garment['assetId'])
+    assert (await call('export_bundle', assetIds=[dressed['assetId']]))['size'] > data['size']
+    await call('pen_run', assetId=dressed['assetId'], supportIds=[palette['assetId'], voice['assetId']])
+    await call('pen_watch', picture=(640, 400), label='outfit')
+    await call('pen_end')
+    assert await primary.evaluate(ROOM) == empty
     assert await page.evaluate(SAVED) == 0
 
     toys = (await call('list_asset_templates', kind='toy'))['templates']
@@ -343,6 +416,16 @@ async def check(page, origin, bundle, out):
     assert workers() == [primary]
     await stop.click()
     await asyncio.wait_for(stopped.wait(), timeout=10)
+    for game in ('petz4', 'petz5'):
+        stopped.clear()
+        await target.select_option(game)
+        await start.click()
+        await stop.wait_for()
+        assert (await call('editor_target'))['target'] == game
+        assert ('create_skin' in tools) == (game == 'petz5')
+        assert (await call('export_asset', assetId=pet['assetId']))['target'] == game
+        await stop.click()
+        await asyncio.wait_for(stopped.wait(), timeout=10)
     await dialog.get_by_role('button', name='Close', exact=True).last.click()
     await dialog.wait_for(state='detached')
     await menu.wait_for(state='visible')

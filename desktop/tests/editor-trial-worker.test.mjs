@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createSoundTools} from '../src/editor-sounds.js';
+import {buildMusic} from '../src/editor-extras-music.js';
 import {visitor} from '../../tests/petz/rehoming-install-fixture.mjs';
 import {makeHexedBreed,paletteBitmap,CHECK_PALETTE} from '../../tests/petz/custom-breed-fixture.mjs';
 import {gameFile,gameFilesAvailable} from '../../tests/petz/game-files.mjs';
@@ -94,6 +96,28 @@ test('a failed installation rolls back earlier files and leaves installed resour
   assert.deepEqual(fs.fileBytes(path),bytes);
   assert.equal(customBreeds.palette('Coat'),existing);
  }
+});
+
+test('the live pet uses its trial palette, voice and keyed texture only until the trial ends',async()=>{
+ const settings=config(),context=await resources(),{world}=context;
+ const normal=world.nativeHexForPet=()=>({texturedIrises:true,enablePaletteSwaps:false});
+ const sounds=world.nativePetSounds={resolve:()=>null};
+ const bytes=paletteBitmap(CHECK_PALETTE);
+ const files=settings.assetTrial.files=[{folder:'palettes',name:'Coat.bmp',bytes},
+  {folder:'textures',name:'Pattern.bmp',bytes,transparentIndex:253}];
+ const music=buildMusic({notes:[{pitch:69,beats:0.25}]});
+ await createSoundTools({get:()=>({bytes:music}),stage:file=>{files.push({...file,folder:'sounds'});return {};}})
+  .call('create_sound_pack',{name:'Voice',species:'cat',clips:[{name:'call.wav',musicId:'draft-1'}]});
+ const trial=await prepareDesktopAssetTrial(settings);
+ const release=await trial.mount(context);
+ const guid=settings.assetTrial.pet.bytes.slice(0x320,0x330);
+ const actor={execution:{field0:{address:0x5b7e28},field4b64:{field5bbb4:{field1c:guid}}}};
+ assert.deepEqual(world.nativeHexForPet(actor),{texturedIrises:true,enablePaletteSwaps:true,petPalette:'Coat',enableTransparency:true});
+ assert.deepEqual(world.nativePetSounds.resolve(actor,'',0).bytes,music);
+ assert.equal(world.nativePetSounds.resolve(actor,'',1),null);
+ await release();
+ assert.equal(world.nativeHexForPet,normal);
+ assert.equal(world.nativePetSounds,sounds);
 });
 
 test('a failed palette binding also undoes the in-memory palette change',async()=>{

@@ -1,18 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createAssetTools,changedResources,renderAsset} from '../src/editor-assets.js';
+import {isolateTrialTextureCache} from '../../web/petz/native-texture-sources.js';
 import {createNativeResourceModuleRegistry,registerNativeResourceModules} from '../../web/petz/native-texture-resources.js';
 import {editorInstaller} from '../src/editor-install.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 
 function session(template,palette){
  const staged=new Map();
+ let serial=0;
  const editor=createAssetTools({
   palette,
   templates:async kind=>template?.kind===kind?[{id:'base',name:template.name,bytes:template.bytes}]:[],
   template:async()=>template.bytes,
   async stage(asset){
-   const id='draft-'+staged.size;
+   const id='draft-'+serial++;
    staged.set(id,asset);
    return {id,name:asset.name,bytes:asset.bytes};
   },
@@ -78,6 +80,114 @@ function moduleFixture(type,data){
  bytes.set(data,640);
  return bytes;
 }
+
+test('embedded bitmap edits retain DIB orientation, stride padding, palette and module layout',async()=>{
+ const game=new Uint8Array(1024);
+ for(let i=0;i<256;i++)game[4*i]=i;
+ const maker=session(undefined,()=>game);
+ const image=await maker.call('create_texture',{name:'Original',rows:['aba','bab'],colors:{a:30,b:35}});
+ for(const dib of [true,false]){
+  const data=maker.staged.get(image.id).bytes.slice(dib?14:0),start=dib?1064:1078;
+  if(dib)new DataView(data.buffer).setInt32(8,-2,true);
+  data[start+3]=99;
+  const bytes=moduleFixture('BMP',data),kind='clothes',resource='1',templateId='base';
+  const {call,staged}=session({kind,name:'Vest.clo',bytes},()=>game);
+  const overview=await call('inspect_asset',{kind,templateId});
+  assert.deepEqual(overview.bitmaps,[{resource,width:3,height:2,colorCount:256,editable:true}]);
+  const copy=await call('extract_bitmap',{kind,templateId,resource,name:'Tile'});
+  const patch=await call('edit_texture',{assetId:copy.id,x:1,y:0,rows:['.'],transparent:'.'});
+  const result=await call('edit_asset',{kind,templateId,bitmaps:[{resource,textureId:patch.id}]});
+  const edited=staged.get(result.id),[entry]=changedResources(edited,bytes);
+  const expected=data.slice();
+  expected[start+(dib?1:5)]=253;
+  assert.deepEqual(entry.bytes,expected);
+  assert.deepEqual(bytes.slice(640),data);
+  const overrides=new Map([[templateId,[entry]]]),trial=new Map();
+  const registry=createNativeResourceModuleRegistry(overrides,trial),host=registry.hostServices;
+  const module={container:templateId,size:bytes.length,sha256:'test'};
+  const metadata={container:templateId,type:'BMP',name:entry.name,language:String(entry.language),size:data.length,offset:640,sha256:'original'};
+  registerNativeResourceModules(registry,[{module,resources:[{metadata,bytes:data}]}]);
+  function read(){
+   const handle=host.loadResource(module,host.findResource(module,entry.name,'BMP'));
+   try{return host.lockResource(handle);}finally{host.freeResource(handle);}
+  }
+  assert.deepEqual(read(),expected);
+  trial.set(templateId,[{...entry,bytes:data}]);
+  assert.deepEqual(read(),data);
+  trial.clear();
+  assert.deepEqual(read(),expected);
+  for(const offset of [0,40,start+3]){
+   const bad=edited.bytes.slice();bad[640+offset]^=1;
+   assert.throws(()=>changedResources({...edited,bytes:bad},bytes));
+  }
+  const wrong=await call('create_texture',{name:'Small',rows:['a'],colors:{a:40}});
+  await assert.rejects(call('edit_asset',{kind,templateId,bitmaps:[{resource,textureId:wrong.id}]}),/dimensions/);
+  const tint=await call('edit_texture',{assetId:copy.id,rows:['x'],colors:{x:'#ff00fc'}});
+  const request={kind,templateId,bitmaps:[{resource,textureId:tint.id}]};
+  await assert.rejects(call('edit_asset',request),/matchColors/);
+  request.bitmaps[0].matchColors=true;
+  assert.ok((await call('edit_asset',request)).id);
+ }
+});
+
+test('Test Pen texture lookups are isolated from the current room and release trial references',()=>{
+ const original={field0:[{}],field4:1,field8:1},released=[];
+ const world={getNativeTextureCache:()=>original,destroyRetainedReference:row=>released.push(row),freeNativePetConstruction:bytes=>released.push(bytes)};
+ const close=isolateTrialTextureCache(world),trial=world.getNativeTextureCache();
+ assert.equal(trial.field4,0);
+ trial.field0=[{field0:{}}];trial.field4=1;
+ close();
+ assert.equal(world.getNativeTextureCache(),original);
+ assert.deepEqual(released,[trial.field0[0],trial.field0]);
+});
+
+test('clothing texture slots stay local to each group and accept only safe staged filenames and modes',async()=>{
+ const text='[Flat Clothing]\r\nShirt\r\n\\art\\textures\\hair10.bmp 1\r\n\\art\\textures\\tartan.bmp   1 256 256\r\nend\r\n18 35 -1 1 -1 1 0 0\r\nend\r\n'+
+  '[Add Clothing]\r\nHat\r\n\\art\\textures\\hair10.bmp 1\r\nend\r\n90 103 65\r\n-52 0 -80 -13 71 35 1 0 -1 0 0\r\nend\r\n';
+ const kind='clothes',templateId='base',resource='1',bytes=moduleFixture('CLZ',new TextEncoder().encode(text));
+ const {call,staged}=session({kind,name:'Vest.clo',bytes},()=>new Uint8Array(1024));
+ const list={kind,resource,section:'texture list'};
+ const rows=(await call('inspect_asset',{...list,templateId})).rows;
+ assert.deepEqual(rows.map(row=>row.index),[0,1,0]);
+ const texture=await call('create_texture',{name:'Wet',rows:['.'],transparent:'.'});
+ const link={resource,row:1,textureId:texture.id};
+ const change={resource,section:'flat clothing',row:0,field:'texture',value:1};
+ const first=await call('edit_asset',{kind,templateId,textures:[link],changes:[change]});
+ const linked=staged.get(first.id);
+ assert.deepEqual(linked.textureDrafts,{WET:texture.id});
+ const slot=(await call('inspect_asset',{...list,assetId:first.id})).rows[1];
+ assert.deepEqual(slot,{row:1,index:1,mode:0,file:'Wet.bmp',textureId:texture.id});
+ const [entry]=changedResources(linked,bytes);
+ const updated=new TextDecoder().decode(entry.bytes);
+ assert.match(updated,/Wet\.bmp +0 256 256/);
+ assert.match(updated,/18 35 -1 1 -1 1 0 1/);
+ const corrupt=linked.bytes.slice();
+ corrupt.set(new TextEncoder().encode('../.bmp'),640+updated.indexOf('Wet.bmp'));
+ assert.throws(()=>changedResources({...linked,bytes:corrupt},bytes));
+ const newer=await call('edit_texture',{assetId:texture.id,rows:['x'],colors:{x:34}});
+ const second=await call('edit_asset',{kind,assetId:first.id,textures:[{...link,textureId:newer.id}]});
+ assert.deepEqual(staged.get(second.id).textureDrafts,{WET:newer.id});
+ staged.delete(newer.id);
+ await assert.rejects(call('edit_asset',{kind,assetId:second.id,colors:[{from:35,to:55}]}),/missing texture/);
+ const other=await call('create_texture',{name:'Blue',rows:['x'],colors:{x:27}});
+ const replaced=await call('edit_asset',{kind,assetId:second.id,textures:[{...link,textureId:other.id}]});
+ assert.deepEqual(staged.get(replaced.id).textureDrafts,{BLUE:other.id});
+ for(const mode of [1,2,150])await assert.rejects(call('edit_asset',{kind,templateId,textures:[{...link,mode}]}));
+ await assert.rejects(call('edit_asset',{kind,templateId,changes:[{...change,section:'add clothing'}]}));
+});
+
+test('LNZ slots can be assigned to base, added and paint balls with one remap mode',async()=>{
+ const text='[Texture List]\r\n\\art\\textures\\coat.bmp   1\r\n\r\n[Ballz Info]\r\n35 -1 0 0 0 8 0 -1\r\n'+
+  '[Add Ball]\r\n1 2 3 4 35 -1 0 0 0 0 10 0 0 -1\r\n[Paint Ballz]\r\n1 10 1 0 0 35 -1 0 0 0 -1\r\n';
+ const kind='toy',resource='1',bytes=moduleFixture('LNZ',new TextEncoder().encode(text));
+ const {call,staged}=session({kind,name:'Ball.toy',bytes});
+ const changes=['ballz info','add ball','paint ballz'].map(section=>({resource,section,row:0,field:'texture',value:0}));
+ changes.push({resource,section:'texture list',row:0,field:'mode',value:10});
+ const {id}=await call('edit_asset',{kind,templateId:'base',changes});
+ const [entry]=changedResources(staged.get(id),bytes);
+ assert.match(new TextDecoder().decode(entry.bytes),/coat\.bmp +10/);
+ for(const {section,field,value} of changes)assert.equal((await call('inspect_asset',{kind,assetId:id,resource,section})).rows[0][field],value);
+});
 
 function clothingFixture(){
  const text='[Flat Clothing]\r\nShirt\r\nend\r\n#2.A\r\n18 35 -1 1 -1 1 0 0\r\n#1\r\n38 35 -1 1 -1 1 0 0\r\n##\r\nend\r\n';

@@ -2,7 +2,7 @@ import {nativeUnixTime} from '../../web/shared/browser-system-time.js';
 import {checkLocalFile,loadLocalBreedTools} from '../../web/petz/browser-local-files-types.js';
 import {changedResources} from './editor-assets.js';
 
-export const folders={palette:'palettes',texture:'textures',cat:'catz',dog:'dogz',sound:'sounds'};
+export const folders={palette:'palettes',texture:'textures',skin:'skinz',music:'songz',cat:'catz',dog:'dogz',sound:'sounds'};
 export const overrideKind=kind=>['toy','clothes','pig','bunny'].includes(kind);
 const key='petz.editor.overlays';
 
@@ -60,6 +60,7 @@ export function editorInstaller({storage,files,configuration,application},templa
   return result;
  }
  async function install(asset){
+  if(asset.petz4)throw Error('Petz 4 breed templates are for export only.');
   const {kind,name,bytes,templateId}=asset;
   const game=application()?.localFiles;
   if(!game)throw Error('Return to a running Petz room to install.');
@@ -75,6 +76,11 @@ export function editorInstaller({storage,files,configuration,application},templa
    const result=await game.pets('import5',{name,bytes:bytes.slice()});
    if(!result.ok)throw Error('Pet could not be added. Check for a duplicate name and the required breed.');
    return result.ready?'Added to Petz.':'Pet saved. Check the required breed in File Manager.';
+  }
+  if(kind==='playscene'){
+   const result=await game.playscene('add',{name,bytes:bytes.slice(),replace:false});
+   if(!result.ok)throw Error('Playscene could not be added. Check for a duplicate name.');
+   return 'Playscene added to File Manager.';
   }
   const folder=folders[kind];
   if(!folder)throw Error('No installer for this kind.');
