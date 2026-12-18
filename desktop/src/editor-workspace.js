@@ -43,7 +43,9 @@ const penTools=[
    required:['templateId'],anyOf:[{required:['paletteId']},{required:['addballzId']}]}
   },supportIds:{type:'array',items:assetId,maxItems:16,uniqueItems:true}
  },['assetId']),
- tool('pen_watch','Get the current game tick and a PNG of the running trial.'),
+ tool('pen_watch','Get the current tick and a 640 by 400 PNG from the latest game frame, even in a background tab. For a close-up use zoom (2 to 16) around x,y in the unzoomed image. Defaults to the center.',{
+  zoom:integer(1,16),x:integer(0,639),y:integer(0,399)
+ }),
  tool('pen_end','Remove the live pet and toy, discard trial changes and keep the Test Pen open.'),
  tool('pen_view','See the test pen as a PNG and list its contents. Only the test area is captured.'),
  tool('pen_clear','Take one draft or every draft out of the pen. Keep their files.',{assetId}),
@@ -380,7 +382,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    return {content};
   }
   if(name==='pen_watch'){
-   const {tick,data}=trial.view();
+   const {tick,data}=trial.view(args);
    return {content:[text({tick}),{type:'image',mimeType:'image/png',data}]};
   }
   if(name==='pen_place')await place(args,signal);

@@ -80,7 +80,8 @@ export function createTrial({container:canvas,application,templates,report,activ
  function client(trial){
   const {game}=trial;
   if(application()!==game||game.snapshot()?.assetTrial!==true)throw Error('The live Playpen is no longer available.');
-  const source=canvas.ownerDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas:not([data-name-tags])');
+  const visible=canvas.ownerDocument.querySelector('[data-petz-main-window] [data-desktop-client] > canvas:not([data-name-tags])');
+  const source=visible&&game.assetTrial.frameSource(visible);
   if(!source?.width||!source.height)throw Error('The Playpen frame is not ready.');
   return source;
  }
@@ -128,13 +129,17 @@ export function createTrial({container:canvas,application,templates,report,activ
    throw error;
   }
  }
- function view(){
+ function view({zoom=1,x=canvas.width/2,y=canvas.height/2}={}){
   if(!current||!canvas.dataset.trialReady)throw Error('Start a live trial first.');
   const source=client(current),scale=Math.min(canvas.width/source.width,canvas.height/source.height);
   const width=Math.round(source.width*scale),height=Math.round(source.height*scale);
   ctx.fillStyle=current.background;
   ctx.fillRect(0,0,canvas.width,canvas.height);
-  ctx.drawImage(source,Math.floor((canvas.width-width)/2),Math.floor((canvas.height-height)/2),width,height);
+  const left=Math.floor((canvas.width-width)/2),top=Math.floor((canvas.height-height)/2);
+  ctx.imageSmoothingEnabled=zoom===1;
+  const dx=zoom===1?left:canvas.width/2+(left-x)*zoom;
+  const dy=zoom===1?top:canvas.height/2+(top-y)*zoom;
+  ctx.drawImage(source,dx,dy,width*zoom,height*zoom);
   return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
  return {run,stop,view,get running(){return !!canvas.dataset.trialReady;}};

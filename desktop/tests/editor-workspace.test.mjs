@@ -118,16 +118,17 @@ test('a stock trial toy takes an optional palette without requiring a dummy appe
 
 test('the live pen fits the game client only on request and waits for the room to return',async t=>{
  t.mock.timers.enable({apis:['setTimeout']});
- const source={width:1200,height:600},frames=[],activity=[],readiness=[];
+ const visible={width:300,height:150},source={width:1200,height:600},frames=[],activity=[],readiness=[];
  const ctx={drawImage(...args){frames.push(args);},clearRect(){},fillRect(){assert.equal(this.fillStyle,'#314b63');}};
  const page={requestAnimationFrame:()=>1,cancelAnimationFrame(){}};
  const canvas={dataset:{},getContext:()=>ctx,toDataURL:()=>'data:image/png;base64,/w==',
-  ownerDocument:{defaultView:page,querySelector:()=>source}};
+  ownerDocument:{defaultView:page,visibilityState:'hidden',querySelector:()=>visible}};
  const stopping=Promise.withResolvers(),restored=Promise.withResolvers();
  let configuration,ready=false;
  const game={
   snapshot:()=>({assetTrial:ready}),currentTick:()=>27,
   assetTrial:{
+   frameSource(client){assert.equal(client,visible);return source;},
    async run(value){configuration=value;ready=true;},
    async stop(){stopping.resolve();await restored.promise;ready=false;}
   }
@@ -143,9 +144,14 @@ test('the live pen fits the game client only on request and waits for the room t
  assert.deepEqual(frames,[]);
  assert.deepEqual(await call('pen_watch'),{tick:27});
  assert.deepEqual(frames,[[source,0,40,640,320]]);
+ await call('pen_watch',{zoom:4,x:240,y:160});
+ assert.deepEqual(frames.pop(),[source,-640,-280,2560,1280]);
+ assert.equal(ctx.imageSmoothingEnabled,false);
+ await assert.rejects(call('pen_watch',{zoom:17}),/range/);
  source.width=600;source.height=800;
  await call('pen_watch');
  assert.deepEqual(frames[1],[source,170,0,300,400]);
+ assert.equal(ctx.imageSmoothingEnabled,true);
  ready=false;
  await assert.rejects(call('pen_watch'),/no longer available/);
  assert.equal(frames.length,2);

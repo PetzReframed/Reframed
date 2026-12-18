@@ -198,7 +198,9 @@ Inspect poses with `pet_poses` and compare up to six angles with `pet_views`. Us
 
 Inspect the adult and juvenile stages with `pet_inspect`. The `eyelids` entry reports the definition color, dye group, any saved color that takes precedence and the effective palette index. Recoloring the irises alone leaves the lids unchanged. For example, pass `"eyelids":{"adult":{"color":224},"juvenile":{"color":224}}` to `pet_edit` to give both stages navy lids. A change to one stage preserves the other stage's visible color. Use `colorGroup: -1` to detach the lids from a dye group.
 
-Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and `pen_watch` both return 640 × 400 images. The latter fits the entire room inside the picture and fills any margins with the pen color.
+Use `pen_place` with `eyeClosure` at 0, 50 and 100 to check a blink. The `yaw`, `pitch` and `roll` arguments turn, tilt and spin the pet in degrees. Preview orientation leaves the save unchanged. The preview and `pen_watch` both return 640 × 400 images. By default `pen_watch` fits the entire room inside the picture and fills any margins with the pen color. It reads the latest available game frame even when the tab is hidden.
+
+For a close-up, call `pen_watch` with `{"zoom":8,"x":320,"y":200}`. Choose a magnification from 2 to 16 and a center in the original 640 × 400 picture. Omit both coordinates to zoom in on the middle of the room. The crop uses the game frame directly and leaves the toy's size and position unchanged.
 
 ## Implementation and checks
 
@@ -211,6 +213,7 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 ## Bugs
 
 - [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
+- [The Test Pen repeated an old image in the background](bugs/port/asset-editor-hidden-frames.md)
 - [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
 - [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
 

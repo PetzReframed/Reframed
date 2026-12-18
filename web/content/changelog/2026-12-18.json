@@ -71,6 +71,10 @@
     {
       "type": "fix",
       "message": "Closing the AI Asset Editor keeps the room and its furniture aligned even if the lighting changes while the Test Pen is open."
+    },
+    {
+      "type": "fix",
+      "message": "The AI Asset Editor can share fresh Test Pen pictures while the tab is in the background. Connected clients can zoom in on a toy or pet without changing its size in the game."
     }
   ]
 }

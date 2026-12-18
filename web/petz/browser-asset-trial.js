@@ -175,7 +175,9 @@ export function createBrowserAssetTrial(context){
   catch(error){await stop();throw error;}
   if(!s.ready){await stop();throw Error('The Test Pen trial was interrupted.');}
  }
- return {open,close,run,stop,setPaused,makeTemplate,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
+ // In a main-thread game the window owns the latest drawing directly.
+ function frameSource(){return context.windows.canvas(world.getShlGlobals().field540);}
+ return {open,close,run,stop,setPaused,makeTemplate,frameSource,get active(){return !!pen;},get ready(){return session?.ready===true&&session.scene.area===world.global66a820;}};
 }
 
 export function prepareTrialPlaypen(context,{actor,toy},background){
