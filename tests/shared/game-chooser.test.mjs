@@ -20,17 +20,19 @@ function page(){
 const releases='https://github.com/PetzReframed/Reframed/releases/latest/download/';
 const platforms=[['Windows','windows-x64.exe'],['macOS','macos-universal.dmg'],['Linux','linux-x64.deb']];
 const games=[['petz5','/petz/','Petz Reframed','Petz-Reframed','/icons/icon-192.png'],
- ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png']];
+ ['oddballz','/oddballz/','Oddballz Reframed','Oddballz-Reframed','/oddballz/icons/icon-192.png'],
+ ['online','/online/','Petz Online','Petz-Online','/icons/icon-192.png']];
 // The greyed card: [id, name, icon].
 const soon=['babyz','Babyz Reframed','/babyz/icons/icon-192.png'];
-const downloadUrls=game=>platforms.map(([,file])=>releases+game+'-'+file);
+const platformsFor=id=>id==='online'?platforms.slice(0,1):platforms;
+const downloadUrls=(id,game)=>platformsFor(id).map(([,file])=>releases+game+'-'+file);
 
-test('each game has a playable tile and three static installer links',()=>{
+test('each game has a playable tile and links to its published desktop downloads',()=>{
  const cards=[...html.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match=>match[1]);
  assert.equal(cards.length,games.length+1);
  for(const [i,[id,href,name,file,icon]] of games.entries()){
   const elements=tags(cards[i]),anchors=elements.filter(e=>e.tag==='a');
-  assert.deepEqual(anchors.map(e=>e.attributes.href),[href,...downloadUrls(file)]);
+  assert.deepEqual(anchors.map(e=>e.attributes.href),[href,...downloadUrls(id,file)]);
   assert.equal(anchors[0].attributes['data-game'],id);
   const tile=tags(cards[i].split('</a>')[0]);
   assert.ok(tile.some(e=>e.attributes.class==='tile'));
@@ -58,7 +60,8 @@ test('the game not yet open to players has a greyed card: its icon and name, a l
  assert.equal(elements.find(e=>e.attributes.id===id+'-name').text,name);
  assert.deepEqual(elements.find(e=>e.attributes.id===id+'-soon').attributes,{class:'soon-label',id:id+'-soon','data-i18n':'chooser.soon'});
  const css=read('games/chooser.css');
- assert.match(css,/ul \{[^}]*grid-template-columns: repeat\(3, minmax\(0,1fr\)\)/);
+ assert.match(css,/ul \{[^}]*grid-template-columns: repeat\(4, minmax\(0,1fr\)\)/);
+ assert.match(css,/ul \{[^}]*grid-template-columns: repeat\(2, minmax\(0,1fr\)\)/);
  assert.match(css,/\.soon \.tile \{ filter: grayscale\(1\); opacity: \.6; \}/);
  assert.match(css,/\[data-game="babyz"\] \.tile \{ background-color:/);
 });
@@ -67,7 +70,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
  const elements=tags(html);
  assert.match(html,/^<!doctype html>\r?\n<html lang="en">/);assert.match(html,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.deepEqual(elements.filter(e=>e.tag!=='a').flatMap(e=>[e.attributes.href,e.attributes.src]).filter(Boolean),
-  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/babyz/icons/icon-192.png']);
+  ['/favicon.ico','/icons/favicon-32.png','/icons/favicon-16.png','/icons/icon-192.png','/games/chooser.css','/games/chooser.js','/icons/icon-192.png','/oddballz/icons/icon-192.png','/icons/icon-192.png','/babyz/icons/icon-192.png']);
  assert.doesNotMatch(html,/<style|style=|\son\w+=/);
  assert.deepEqual(elements.filter(e=>e.tag==='script').map(e=>e.attributes),[{type:'module',src:'/games/chooser.js'}]);
  const css=read('games/chooser.css');
@@ -77,7 +80,7 @@ test('the chooser loads only local resources and has no inline scripts or styles
 
 test('a link preview of the chooser is the site\'s: its own title and description, the picture, card and colour of Petz 5\'s',()=>{
  const preview=source=>source.split(/\r?\n/).filter(line=>/<meta (?:name="(?:description|twitter:card|theme-color)"|property="og:)/.test(line)).map(line=>line.trim());
- const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed and Oddballz Reframed in your browser or download them for your desktop.';
+ const own=preview(html),petz=preview(read('petz/index.html')),description='Play Petz Reframed, Oddballz Reframed or Petz Online in your browser, or choose a desktop download.';
  assert.equal(own.length,12);
  assert.deepEqual(own.filter(line=>!petz.includes(line)),[`<meta name="description" content="${description}">`,'<meta property="og:title" content="Reframed">',`<meta property="og:description" content="${description}">`]);
  assert.ok(own.includes('<meta property="og:site_name" content="Reframed">'));
@@ -86,7 +89,7 @@ test('a link preview of the chooser is the site\'s: its own title and descriptio
 test('the texts come from the catalogue, and the page already carries the same English',()=>{
  const doc=page(),before=doc.querySelectorAll('[data-i18n]').map(e=>[e.dataset.i18n,e.textContent]);
  assert.deepEqual(before.filter(([key])=>key==='chooser.title'),[['chooser.title','Choose a game']]);
- assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(2).fill(['chooser.download','Download']));
+ assert.deepEqual(before.filter(([key])=>key==='chooser.download'),Array(games.length).fill(['chooser.download','Download']));
  assert.deepEqual(before.filter(([key])=>key==='chooser.soon'),[['chooser.soon','Coming soon']]);
  for(const [key,text] of before)assert.equal(english[key],text,key);
  mountGameChooser(doc,{t:key=>'<'+key+'>'});
@@ -101,7 +104,7 @@ test('a cached catalogue cannot rename the game cards or their download labels',
  for(const [id,,name] of games){
   const heading=doc.elements.find(e=>e.attributes.id===id+'-name');
   assert.equal(heading.textContent,name);
-  for(const [platform] of platforms){
+  for(const [platform] of platformsFor(id)){
    const link=doc.elements.find(e=>e.attributes.id===id+'-'+platform.toLowerCase());
    const label=link.attributes['aria-labelledby'].split(/\s+/).map(ref=>doc.elements.find(e=>e.attributes.id===ref).textContent);
    assert.equal(label.join(' '),'Download '+name+' '+platform);
@@ -113,6 +116,6 @@ test('a query given to the chooser goes on to Petz 5 and to nothing else',()=>{
  const hrefs=doc=>doc.elements.filter(e=>e.tag==='a').map(e=>e.attributes.href);
  for(const search of [undefined,'','?runtime=main&assets=all']){
   const doc=page();mountGameChooser(doc,{t:key=>key,search});
-  assert.deepEqual(hrefs(doc),['/petz/'+(search??''),...downloadUrls(games[0][3]),'/oddballz/',...downloadUrls(games[1][3])]);
+  assert.deepEqual(hrefs(doc),games.flatMap(([id,href,,file])=>[id==='petz5'?href+(search??''):href,...downloadUrls(id,file)]));
  }
 });

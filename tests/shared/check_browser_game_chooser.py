@@ -1,10 +1,10 @@
 """The game chooser, Petz 5 from the chooser and the Oddballz page, in a browser at a desktop and a phone size.
 
-Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows two game cards and the greyed card of
-Babyz, which is not open to players yet, the three in one row on desktop and stacked on a phone, without sideways
+Chooser on (PETZ_GAME_CHOOSER=true, given to the server here): /games/ shows three game cards and the greyed card of
+Babyz, which is not open to players yet, the four in one row on desktop and stacked on a phone, without sideways
 scrolling and with every name inside its card. The greyed card is no link, has no downloads and cannot be focused.
 The chooser is isolated like the game page
-and without a console error. The keyboard reaches both tiles and opens one; on the phone they are tapped. The
+and without a console error. The keyboard reaches all links and opens one. On the phone the check taps the tiles. The
 Oddballz tile opens /oddballz/: the page shows no development status, writes its version record to
 its own database (read back here from the browser's IndexedDB), and its link goes back to the chooser. With the
 asset tree (resources/oddballz/; the check writes the Oddballz bundle from it into a folder of its own) the page draws
@@ -154,20 +154,22 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
             # Navigate to each real landing document, leaving its game runtime unloaded.
             for game in ('petz', 'oddballz'):
                 page.route(f'**/{game}/app.js*', lambda route: route.fulfill(content_type='text/javascript',body=''))
-        response = page.goto(origin + '/games/'); page.wait_for_function("()=>document.querySelectorAll('a[data-game] img').length===2&&[...document.images].every(i=>i.complete)")
+        response = page.goto(origin + '/games/'); page.wait_for_function("()=>document.querySelectorAll('a[data-game] img').length===3&&[...document.images].every(i=>i.complete)")
         headers = response.headers
         assert (headers['cross-origin-opener-policy'], headers['cross-origin-embedder-policy']) == ('same-origin', 'require-corp'), headers
         assert "script-src 'self' 'wasm-unsafe-eval'; style-src 'self'" in headers['content-security-policy'], headers
         look = page.evaluate(CHOOSER); width = look['view'][0]
         assert look['title'] == 'Reframed' and look['heading'] == 'Choose a game' and look['lang'] == 'en' and look['isolated'] is True, look
-        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz Reframed')], look
+        assert [(t['game'], t['href'], t['name']) for t in look['tiles']] == [
+            ('petz5', '/petz/', 'Petz Reframed'), ('oddballz', '/oddballz/', 'Oddballz Reframed'),
+            ('online', '/online/', 'Petz Online')], look
         assert look['scroll'][0] == width, look
         soon = page.evaluate(SOON)
         assert (soon['game'], soon['disabled'], soon['focusable'], soon['tabIndex'], soon['name'], soon['label'], soon['downloads'], soon['filter'], soon['picture']) == (
             'babyz', 'true', 0, -1, 'Babyz Reframed', 'Coming soon', 0, 'grayscale(1)', [192, 192, True]), soon
-        assert soon['names'] == [['Petz Reframed', True], ['Oddballz Reframed', True], ['Babyz Reframed', True]], soon
+        assert soon['names'] == [['Petz Reframed', True], ['Oddballz Reframed', True], ['Petz Online', True], ['Babyz Reframed', True]], soon
         assert page.get_by_role('group', name='Babyz Reframed Coming soon', exact=True).is_visible()
-        assert look['tiles'][0]['background'] != look['tiles'][1]['background'], look
+        assert len({tile['background'] for tile in look['tiles']}) == len(look['tiles']), look
         for t in look['tiles']:
             x, y, w, h = t['tile']
             cx, cy, cw, ch = t['card']
@@ -185,7 +187,8 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
             play = card.get_by_role('link', name=f"{tile['name']} Play in browser", exact=True)
             assert play.is_visible() and play.get_attribute('href') == tile['href'], tile
             hrefs.append(tile['href'])
-            for platform, file in zip(('Windows', 'macOS', 'Linux'), ASSETS[i * 3:i * 3 + 3], strict=True):
+            platforms = ('Windows',) if tile['game'] == 'online' else ('Windows', 'macOS', 'Linux')
+            for platform, file in zip(platforms, ASSETS[i * 3:i * 3 + 3], strict=True):
                 link = card.get_by_role('link', name=f"Download {tile['name']} {platform}", exact=True)
                 assert link.is_visible() and link.get_attribute('href') == release + file, file
                 box = link.bounding_box()
@@ -193,12 +196,13 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
                 assert box['height'] >= 44 and 0 <= box['x'] and box['x'] + box['width'] <= width, box
                 hrefs.append(release + file)
         assert page.locator('nav a').count() == len(hrefs)
-        first, second, third = (*(t['card'] for t in look['tiles']), soon['card'])
-        if touch:
-            assert first[1] + first[3] < second[1] and second[1] + second[3] < third[1] and first[0] == second[0] == third[0] and first[2] == second[2] == third[2], (look, soon)
-        else:
-            assert first[0] + first[2] < second[0] and second[0] + second[2] < third[0] and first[1] == second[1] == third[1], (look, soon)
-            assert abs(first[2] - second[2]) <= 1 and abs(second[2] - third[2]) <= 1 and 0 <= first[0] and third[0] + third[2] <= width, (look, soon)
+        cards = [t['card'] for t in look['tiles']] + [soon['card']]
+        for left, right in zip(cards, cards[1:]):
+            assert abs(left[2] - right[2]) <= 1 and right[0] + right[2] <= width, (look, soon)
+            if touch:
+                assert left[1] + left[3] < right[1] and left[0] == right[0], (look, soon)
+            else:
+                assert left[0] + left[2] < right[0] and left[1] == right[1], (look, soon)
         if out: page.screenshot(path=str(out / f'chooser-{size}.png'), full_page=True)
         tiles = page.locator('a[data-game]')
         result = {'chooser': look, 'soon': soon}
@@ -214,7 +218,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
             page.keyboard.press('Tab')
             assert page.evaluate("()=>document.activeElement?.closest('li.soon')??null") is None
             page.locator('#oddballz-linux').focus()
-            # Return from the last installer to Oddballz and launch it with Enter.
+            # Return from the Oddballz Linux installer to its tile and launch it with Enter.
             for _ in range(3):
                 page.keyboard.press('Shift+Tab')
             with page.expect_navigation(): page.keyboard.press('Enter')
@@ -224,7 +228,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert page.url == origin + '/oddballz/', page.url
         linked, more = watched(context); linked.goto(origin + '/games/?runtime=main&assets=all')
         linked.wait_for_function("()=>document.querySelector('a[data-game=petz5]').getAttribute('href')==='/petz/?runtime=main&assets=all'")
-        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/']
+        assert [a.get_attribute('href') for a in linked.locator('a[data-game]').all()] == ['/petz/?runtime=main&assets=all', '/oddballz/', '/online/']
         assert linked.locator('nav a[href^=https]').evaluate_all('(links)=>links.map(a=>a.href)') == [release + file for file in ASSETS]
         linked.close(); assert not more, more
         if chooser_only:
@@ -273,7 +277,7 @@ def chooser_on(browser, origin, runtime, size, out, folder, chooser_only=False):
         assert page.locator('#oddballz-menubar [data-ui-command="109"]').count() == 0, 'no File > Exit in the browser'
         page.keyboard.press('Escape')
         with page.expect_navigation(): page.go_back()
-        assert page.url == origin + '/games/' and page.locator('a[data-game]').count() == 2, page.url
+        assert page.url == origin + '/games/' and page.locator('a[data-game]').count() == 3, page.url
         result['oddballz'] = shell
         assert not problems, problems
         if HAS_TREE:

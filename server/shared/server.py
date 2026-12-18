@@ -319,7 +319,7 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 crash_report_config=None, prepared_runtime=None, rehoming_config=None, mods_config=None,
                 public_url: str | None = None, kept_voice_root: Path | None = None,
                 game_chooser: bool | None = None, oddballz_bundle_root: Path | None = None,
-                oddballz_max_creatures: int | None = None) -> type[BaseHTTPRequestHandler]:
+                oddballz_max_creatures: int | None = None, online=None) -> type[BaseHTTPRequestHandler]:
     # web_root serves the STATIC game modules: web/ (checked source, the default
     # here and in tests) or the release build of tools/shared/build_release.py.
     # kept_voice_root: the folder of the voice files a browser keeps (server/petz/voice_engine.py); without one it is
@@ -593,6 +593,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
 
         def do_POST(self) -> None:
             self.close_connection = True
+            if online is not None and online.handle(self):
+                return
             parsed = urlsplit(self.path)
             if parsed.path == '/api/crash-reports':
                 self.crash_report(parsed)
@@ -810,6 +812,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_json(503, {'error': 'Rehomed pet storage is unavailable'})
 
         def do_GET(self) -> None:
+            if online is not None and online.handle(self):
+                return
             parsed = urlsplit(self.path)
             oddballz_file, oddballz_help = ODDBALLZ_BUNDLE.fullmatch(parsed.path), ODDBALLZ_HELP_PAGE.fullmatch(parsed.path)
             if parsed.path == '/' or parsed.path in PETZ_REDIRECTS or (chooser and parsed.path + '/' in (GAMES_PAGE, ODDBALLZ_PAGE)):
@@ -1313,6 +1317,8 @@ def handler_for(store: AssetStore | None = None, audio_root: Path = AUDIO_ROOT,
                 self.send_json(500, {"error": "Could not read a required local file; see server log"})
 
         def log_message(self, format: str, *args: object) -> None:
+            if getattr(self, "path", "").startswith("/api/online/"):
+                return  # OAuth callbacks contain a temporary code and state.
             LOG.info("%s %s", self.client_address[0], format % args)
 
     return Handler
@@ -1347,8 +1353,11 @@ def main() -> None:
         audio_root = AUDIO_ROOT if args.game_dir else args.assets_dir / "audio"
         texture_root = TEXTURE_ROOT if args.game_dir else args.assets_dir / "textures"
         font_packet_path = (ASSET_ROOT if args.game_dir else args.assets_dir) / "native-fonts.json"
+        from server.online.lobby import Lobby
+        online = Lobby(font_packet_path.parent / "native-application", WEB_ROOT.parent / "local" / "online")
         server = PetzHTTPServer(("127.0.0.1", args.port), handler_for(store, audio_root, texture_root,
-                                                                 font_packet_path=font_packet_path, web_root=web_root))
+                                                                 font_packet_path=font_packet_path, web_root=web_root,
+                                                                 online=online))
     except (OSError, AssetError, ValueError) as exc:
         parser.exit(1, f"Cannot start Petz server: {exc}\n")
     LOG.info("Assets: %s (%s)", store.root, "original-install research mode" if args.game_dir else "project-local")
@@ -1361,6 +1370,7 @@ def main() -> None:
         LOG.info("Stopping server")
     finally:
         server.server_close()
+        online.close()
 
 
 if __name__ == "__main__":

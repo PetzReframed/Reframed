@@ -1,0 +1,1 @@
+"""Petz Online multiplayer service."""

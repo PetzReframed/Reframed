@@ -3,6 +3,9 @@ FROM node:26-bookworm-slim AS node-tools
 WORKDIR /build
 
 FROM node-tools AS web-build
+# Node links against libatomic, absent from the Python base. Dereference
+# Debian's versioned library here so the runtime gets the actual binary.
+RUN cp -L /usr/lib/*-linux-gnu/libatomic.so.1 /build/libatomic.so.1
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
 COPY wasm/ wasm/
@@ -13,6 +16,9 @@ COPY web/ web/
 COPY tools/shared/build_web_release.mjs tools/shared/http_brotli.mjs tools/shared/
 ARG PETZ_BUILD_COMMIT
 RUN npm run build:web -- --out /build/web-release
+# The lobby runs outside the versioned engine and needs the Local Files readers as one browser module.
+RUN ./node_modules/.bin/esbuild web/online/upload.js --bundle --format=esm --platform=browser \
+    --target=es2022 --external:node:fs/promises --outfile=/build/online/upload.js
 # Brotli comes from Node (Python has none): made and decoded back here, listed by the compression stage.
 RUN node tools/shared/http_brotli.mjs --root /build/web-release --out /build/web-brotli
 
@@ -28,15 +34,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app
 WORKDIR /app
 RUN groupadd --gid 10001 petz && useradd --uid 10001 --gid petz --no-create-home petz \
     && mkdir -p /data/reports /app/assets /var/log/petz && chown -R petz:petz /data /var/log/petz
+COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
+COPY --from=web-build /build/libatomic.so.1 /usr/lib/libatomic.so.1
 COPY server/ server/
 COPY web/ web/
+COPY --from=web-build /build/online/upload.js web/online/upload.js
+COPY tools/petz/online/render.mjs tools/petz/online/room.mjs tools/petz/online/
+COPY tools/petz/pet_picture/attachments.mjs tools/petz/pet_picture/bundle.mjs tools/petz/pet_picture/canvas.mjs \
+    tools/petz/pet_picture/gif.mjs tools/petz/pet_picture/render.mjs tools/petz/pet_picture/set.mjs tools/petz/pet_picture/
 COPY deploy/server.py deploy/healthcheck.py deploy/compression.py deploy/web_releases.py deploy/
 COPY LICENSE ./
 COPY --from=web-build /build/web/petz/*.wasm web/petz/
 COPY --from=web-build /build/web-release/ web-release/
 COPY --from=web-compression /build/web-compression/ web-compression/
 USER 10001:10001
-# Verify generated files as the serving user, not the root build user.
+# Check the renderer and generated files with the serving user's permissions.
+RUN node --input-type=module -e "await import('/app/tools/petz/online/render.mjs')" && node --check tools/petz/online/room.mjs
 RUN python -c "from pathlib import Path; from deploy.web_releases import WebReleases; from deploy.compression import CompressionIndex; WebReleases(Path('/app/web-release')); CompressionIndex(Path('/app/web-release'), Path('/app/web-compression'), 'engine')"
 EXPOSE 8081
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \

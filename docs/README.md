@@ -14,6 +14,12 @@ Commands in these guides run from the root of the repository.
 
 ## All pages
 
+### [Petz Online](online/README.md)
+
+- [Discord sign-in](online/discord.md)
+- [Uploading a pet and custom files](online/pets.md)
+- [Windows launcher](online/desktop.md)
+
 ### Petz Reframed
 
 #### [Engine](petz/engine/README.md)

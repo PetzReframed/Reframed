@@ -83,8 +83,14 @@ class DesktopReleaseTests(unittest.TestCase):
         publisher.publish(self.directory, TAG, SHA)
         self.assertEqual(set(self.assets), {
             f'{game}-Reframed-{suffix}' for game in ('Petz', 'Oddballz')
-            for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb')})
+            for suffix in ('windows-x64.exe', 'macos-universal.dmg', 'linux-x64.deb')} | {'Petz-Online-windows-x64.exe'})
         self.assertEqual({path.name for path in self.directory.iterdir()}, set(self.assets))
+
+    def test_online_launcher_is_required_before_any_release_upload(self):
+        (self.directory / 'Petz-Online-windows-x64.exe').unlink()
+        with self.assertRaisesRegex(ValueError, 'Online launcher'):
+            publisher.publish(self.directory, TAG, SHA)
+        self.assertFalse(self.uploads)
 
     def test_legacy_named_extra_installer_blocks_publication(self):
         (self.directory / 'Petz-5-Reframed-windows-x64.exe').write_bytes(b'old installer')
