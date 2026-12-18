@@ -718,6 +718,18 @@ async def check(page, origin, bundle_path, out):
     await check_layout(960, 640)
     if out:
         await page.screenshot(path=out / 'resized.png')
+    # The highlight must leave all three labels in place, including their neighbors.
+    actions = dialog.locator('[data-file-tools] button')
+    positions = """buttons => buttons.map(button => {
+        const text = document.createRange();
+        text.selectNodeContents(button);
+        return [button.offsetLeft, button.offsetWidth, text.getBoundingClientRect().x];
+    })"""
+    before_hover = await actions.evaluate_all(positions)
+    assert len(before_hover) == 3
+    for action in await actions.all():
+        await action.hover()
+        assert await actions.evaluate_all(positions) == before_hover
     assert await page.evaluate(SAVED) == 0
     await pause.click()
     await resume.wait_for()

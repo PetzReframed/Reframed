@@ -103,7 +103,9 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 .draft-title{justify-content:space-between}
 .draft-title span{font-size:11px;color:#444}
 .file-actions{gap:2px;flex-wrap:nowrap}
-.file-actions button{flex:auto}
+/* Keep the classic toolbar's hover padding at rest too. Flex sizes all
+   three buttons from their text and padding. */
+.file-actions button.nd-push{flex:auto;padding-inline:1px}
 .panel [data-file-sidebar]{padding:4px;font-size:11px}
 .panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
 .panel [data-file-sidebar]>button::after{content:'▴'}
@@ -120,8 +122,7 @@ section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
 @media(max-width:754px){
  .panel [data-local-files-folders]{grid-template-columns:1fr}
  .drafts [data-column=size]{display:none}
- .panel .file-actions{padding-inline:0}
- .panel .file-actions button.nd-push{padding-inline:1px;font-size:11px}
+ .panel .file-actions{padding-inline:0;font-size:11px}
  .footer{display:grid;grid-template-columns:1fr 1fr}
  .footer .space{display:none}
  .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
