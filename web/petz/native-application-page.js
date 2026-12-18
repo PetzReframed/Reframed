@@ -296,6 +296,11 @@ export function mountNativeApplicationPage(root,{uiConfiguration={},helpMenu=nul
  function breadcrumb(action,fields={}){breadcrumbs.push({action,ms:Date.now()-mountedAt,...fields});if(breadcrumbs.length>24)breadcrumbs.shift();sampleErrorContext();}
  workspace.addEventListener('pointerdown',event=>{const rect=workspace.getBoundingClientRect?.();if(rect&&Number.isFinite(event.clientX)&&Number.isFinite(event.clientY))breadcrumb('pointer',{x:Math.round(event.clientX-rect.left),y:Math.round(event.clientY-rect.top)});},{capture:true});
  workspace.addEventListener('click',event=>{const value=event.target?.closest?.('[data-command-id]')?.dataset?.commandId;if(value!==undefined&&/^\d+$/.test(value))breadcrumb('command',{command:Number(value)});},{capture:true});
+ // Windows can send contextmenu on release over the popup opened on press.
+ // Cancel it on the page even when the game worker is busy opening the menu.
+ workspace.addEventListener('contextmenu',event=>{
+  if(event.target?.closest?.('[data-desktop-client], [data-native-popup]'))event.preventDefault();
+ },{capture:true});
  // Tools > Editor (port addition, browser-pet-editor-session.js): the one window of the port that pauses the game. The
  // game is paused and saved, and the editor (editor/pet-editor.js, loaded at the first opening) covers the whole browser
  // window over this page, which stays in memory, inert and unscrolled until Back to the game.

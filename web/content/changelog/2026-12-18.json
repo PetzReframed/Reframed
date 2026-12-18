@@ -46,7 +46,7 @@
     },
     {
       "type": "add",
-      "message": "Right-click the Toy Case to hide or bring back its Search and Menu Bar buttons separately."
+      "message": "Right-click the Toy Case to hide or restore its Search and Menu Bar buttons separately. The browser menu no longer opens over it."
     },
     {
       "type": "fix",

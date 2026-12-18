@@ -25,6 +25,7 @@ These pages describe the controls players use to manage pets, take pictures and 
 
 ## Bugs
 
+- [The browser menu opened over the Toy Case menu](bugs/port/toy-case-context-menu.md)
 - [File Manager changed size in the Editor folder](bugs/port/editor-folder-window-size.md)
 
 - [A saved eyelid color masked a new coat during blinks](bugs/port/asset-editor-eyelids.md)
