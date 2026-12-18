@@ -2530,6 +2530,27 @@ def walret_ready_for_grub(data):
     return bool(data['creature']) and state not in ('7', '14', '27', '28', '41') and local != '92'
 
 
+def approach_walret_jar(move, jar, until):
+    # A returning Walret can still be following the hand (14,25). It
+    # cannot reach a hand parked over the shelf. Wait over the hatch spot
+    # and recheck readiness after moving to the Jar, before pressing it.
+    entered = None
+
+    def ready(data):
+        nonlocal entered
+        if not walret_ready_for_grub(data):
+            if entered is not None:
+                move(500, 360)
+                entered = None
+            return False
+        if entered is None:
+            move(*jar)
+            entered = int(data['updates'])
+        return int(data['updates']) >= entered + 2
+
+    return until(ready, 'Walret ready for a new Grub offer')
+
+
 def walret_offer_point(data, after_update, width, height):
     """Find a point near the visible Cat while the hand holds an object."""
     if int(data['updates']) <= after_update or data['cursor'] != '1004' or not data.get('frame'):
@@ -2697,8 +2718,7 @@ def durable_walret(browser, origin, out, *, jar_middle, info_middle):
                 # pickup attempts saw it (verify_walret_grub_reward: a second reward of the trick).
                 seen_from, pickup_states = len(history), []
                 if day == 19:
-                    move(sx + jar_middle[0], sy + jar_middle[1]); page.clock.run_for(80)
-                    before_jar = until(walret_ready_for_grub, 'Walret ready for a new Grub offer')
+                    before_jar = approach_walret_jar(move, (sx + jar_middle[0], sy + jar_middle[1]), until)
                     assert before_jar['cursor'] != '1004', ('already holding something before pressing the Jar', before_jar)
                     pressed_at = int(before_jar['updates'])
                     page.mouse.down()

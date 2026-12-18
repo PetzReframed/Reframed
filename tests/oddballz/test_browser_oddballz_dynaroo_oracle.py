@@ -416,6 +416,23 @@ class WalretGrubRewardTests(unittest.TestCase):
         self.assertFalse(walret_ready_for_grub(dict(paint, creature='')))
         self.assertTrue(walret_ready_for_grub(paint))
 
+    def test_jar_waits_on_the_floor_if_walret_follows_the_hand(self):
+        jar, moves = (1184, 695), []
+
+        def until(predicate, description):
+            states = ['14,24', '14,25', '5,14', '14,25', '7,23', '5,14', '5,14', '5,14']
+            for tick, state in enumerate(states):
+                data = dict(creature='820,594,921,731', states=state, updates=str(tick))
+                if predicate(data):
+                    return data
+                if tick < 2:
+                    self.assertFalse(moves)
+            self.fail(description)
+
+        result = checker.approach_walret_jar(lambda x, y: moves.append((x, y)), jar, until)
+        self.assertEqual(result['updates'], '7')
+        self.assertEqual(moves, [jar, (500, 360), jar])
+
     def test_walret_can_switch_to_a_favorite_during_the_approach(self):
         def settled(state, cursor='1004'):
             paint = dict(updates='19', cursor=cursor, states=state, creature='120,30,200,70', frame='0')
