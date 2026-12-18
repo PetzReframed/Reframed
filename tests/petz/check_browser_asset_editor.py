@@ -161,6 +161,9 @@ async def check(page, origin, bundle, out):
     await dialog.get_by_role('button', name='Start MCP', exact=True).click()
     stop = dialog.get_by_role('button', name='Stop MCP', exact=True)
     await stop.wait_for()
+    config = await dialog.get_by_role('button', name='Copy Config').bounding_box()
+    url = await dialog.get_by_role('button', name='Copy URL').bounding_box()
+    assert config['y'] == (await stop.bounding_box())['y'] < url['y']
     breeds = (await call('pet_breeds'))['breeds']
     breed = next(row for row in breeds if row['name'] == 'Calico')
     name = names()['adopted']

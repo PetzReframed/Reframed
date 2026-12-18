@@ -129,9 +129,9 @@ function openEditor(env,templates,installer){
    report('Copy the selected text, then click outside the box to hide it.');
   }
  };
+ const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
  const url=button(toolbar,'Copy URL',()=>copy(address.value));
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
- const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
  const body=element(root,'main');
  const sidebar=element(body,'section');
  element(sidebar,'b','Drafts');
