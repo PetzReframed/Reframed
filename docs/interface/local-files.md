@@ -477,7 +477,7 @@ texts. The file keeps them. How the game treats such values is recorded with the
 [original-game fixes](../petz/engine/bugs/original/age-or-fatness-outside-0-to-100-shapes-the-pet.md).
 Everything else in the file is checked as for any pet file.
 
-**Returned Petz.** Select a returned file and choose **Move to Petz** on
+**Petz > Returned.** Select a returned file and choose **Move to Petz** on
 the toolbar or right-click menu. The pet goes back into the main **Petz**
 folder and the Case with neglect reset. If the same pet is already in
 Petz, including in a disabled folder, the returned copy stays where it is.

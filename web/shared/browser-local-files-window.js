@@ -614,12 +614,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
    const nested=p.root?[]:hooks.baseFolders?.(p.folder)??[];
    const link=linked(),destination=p.root?null:links.get('link/'+p.folder);
    catalog=link?[{id:p.subfolder,parent:'',name:folderName(p.folder)}]:contents?.list()??[];
-   for(const [id,child] of children)if(!p.root&&child.parent===p.folder)
-    catalog.push({id,parent:'',name:folderName(child.id)});
-   if(destination){
-    const name=folderName(destination.to),duplicate=catalog.some(item=>!item.parent&&item.name.toLowerCase()===name.toLowerCase());
-    catalog.unshift({id:'link/'+p.folder,parent:'',name:duplicate?name+' ('+folderName(p.folder)+')':name});
+   function shortcut(id,to){
+    const name=folderName(to),duplicate=catalog.some(item=>!item.parent&&item.name.toLowerCase()===name.toLowerCase());
+    return {id,parent:'',name:duplicate?name+' ('+folderName(p.folder)+')':name};
    }
+   for(const [id,child] of children)if(!p.root&&child.parent===p.folder)
+    catalog.push(shortcut(id,child.id));
+   if(destination)catalog.unshift(shortcut('link/'+p.folder,destination.to));
    if(nested.length||files.some(original))catalog=[{id:'base',parent:'',name:caption('baseGame')},...nested,...catalog];
    // A packed sound folder has a breadcrumb and children, but its parent
    // keeps one movable, downloadable file with the original storage key.

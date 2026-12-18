@@ -139,6 +139,24 @@ test('Only matching desktop categories offer an Editor link, even before a first
  panel.close();
 });
 
+test('Petz keeps a personal Returned folder separate from returned pets and editor drafts',async()=>{
+ const values=new Map(),storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)};
+ const category=createFileManagerFolders({storage,game:'petz'}).category('petz');
+ const personal=category.create('','Returned');
+ const {panel,view}=fixture({allowed:()=>true,list:async()=>[]},storage);
+ await panel.open();
+ assert.deepEqual(view.names(),['Editor','Returned','Returned (Petz)']);
+ view.row('Returned').click();
+ assert.equal(view.row('Returned').dataset.fileDirectory,personal);
+ assert.equal(view.button('Rename').disabled,false);
+ view.row('Returned (Petz)').click();
+ assert.equal(view.button('Rename').disabled,true);
+ view.row('Returned (Petz)').click();
+ assert.deepEqual(view.all('[data-file-crumb]').map(el=>el.textContent),['My Files','Petz','Returned']);
+ assert.equal(category.list()[0].name,'Returned');
+ panel.close();
+});
+
 test('Breeds opens the four species and preserves the category under Editor and Back',async()=>{
  const cat={...draft,kind:'cat',name:'Spotted.cat'};
  const {panel,view,errors}=fixture({allowed:()=>true,list:async()=>[cat]});

@@ -490,7 +490,7 @@ def run(browser, origin, runtime, out, fixtures, served):
 
         g.open()
         folders = [t.strip() for t in panel.locator('[data-local-files-folder]').all_inner_texts()]
-        assert folders == ['Petz', 'Returned Petz', 'Skinz', 'Songz', 'Sounds', 'Breeds', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Wallpapers', 'Hosts', 'Voice Commands Engine'], folders
+        assert folders == ['Petz', 'Returned', 'Skinz', 'Songz', 'Sounds', 'Breeds', 'Palettes', 'Textures', 'Toyz', 'Clothes', 'Playscenes', 'Wallpapers', 'Hosts', 'Voice Commands Engine'], folders
         g.close()
         page.get_by_role('menubar').get_by_role('menuitem', name='File', exact=True).click()
         file_rows = [t.strip() for t in page.get_by_role('menubar').get_by_role('menu').get_by_role('menuitem').all_inner_texts()]
