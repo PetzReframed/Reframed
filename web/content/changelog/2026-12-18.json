@@ -22,7 +22,7 @@
     },
     {
       "type": "fix",
-      "message": "Open File in the desktop AI Asset Editor now shows supported files for the selected game. With Petz 4 selected, you can open original toys, clothes and breeds, and preview custom toy and clothing sprites."
+      "message": "Open File in the desktop AI Asset Editor now shows supported files for the selected game. With Petz 4 selected, you can open original toys, clothes and breeds, and preview custom toy and clothing sprites. Play with a supported toy on its own in the Test Pen. Switch between Case Picture and Run in Game to compare the two views."
     },
     {
       "type": "add",

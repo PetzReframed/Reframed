@@ -207,7 +207,8 @@ test('ordered uploads and chunked downloads isolate staged bytes and enforce ses
  await assert.rejects(call('export_bundle',{assetIds:[assetId,assetId]}),/distinct/);
  await assert.rejects(call('export_asset',{assetId,offset:bytes.length}),/outside/);
  await assert.rejects(call('upload_chunk',{size:16*1024*1024+1,data:'AAAA'}),/range/);
- await assert.rejects(call('import_asset',{kind:'toy',data:part(0,30)}),/Unsupported/);
+ await assert.rejects(call('import_asset',{kind:'toy',data:part(0,30)}),/filename/);
+ await assert.rejects(call('import_asset',{kind:'toy',name:'Invalid.toy',data:part(0,30)}),/damaged/);
  await assert.rejects(call('import_asset',{kind:'pet',data:'AAAA'}));
  workspace.clearUploads();
  await assert.rejects(call('import_asset',{kind:'pet',uploadId}),/complete/);

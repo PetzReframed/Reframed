@@ -71,7 +71,7 @@ export function profile(target){
  if(target==='petz4'){
   files.wallpaper='Playpen wallpaper (Resource/Wallpaper/*.bmp)';
   for(const kind of ['playscene','skin'])delete files[kind];
-  notes.push('Use list_asset_templates to check original filenames. For .toy or .clo use import_item_template and inspect_filmstrip. The Test Pen can preview original filmstrip frames but cannot run Petz 4 programs.');
+  notes.push('Use list_asset_templates to check original filenames. For .toy or .clo use import_item_template and inspect_filmstrip. Use pen_run with the toy draft as assetId to see the game render. Supported toys use Reframed behavior and the draft’s visuals. Use pen_place for still frames.');
   notes.push('To edit a breed, upload an unmodified original Petz 4 .cat or .dog with upload_chunk and use import_breed_template. Verified appearance replacements are export only.');
   notes[1]='Only compatible pets can be exported. Unsupported breeds, clothing and litters are refused. Petz 5 modules, Case skins and playscenes cannot be used in Petz 4.';
  }
@@ -107,15 +107,14 @@ export function forTarget(tools,target){
   }
   if(target==='petz4'&&tool.name==='pen_run'){
    const copy=structuredClone(tool);
-   delete copy.inputSchema.properties.toyId;
    delete copy.inputSchema.properties.toyTemplateId;
    delete copy.inputSchema.properties.itemPalettes;
-   copy.description='Try a compatible pet in the Reframed Test Pen. Linked palettes, voices and textures follow it. Use hexOptions for temporary display switches. Original Petz 4 breed and item programs cannot run here.';
+   copy.description='Pass a compatible toy draft as assetId to play with the toy by itself and get a game PNG. Or pass a pet as assetId and optionally a toy draft as toyId. Use pen_watch for later frames. Linked palettes, voices and textures follow the pet. Use hexOptions for temporary display switches. The Test Pen uses Reframed behavior and never executes uploaded programs.';
    return copy;
   }
-  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Only pets have an embedded filename.',
+  if(target==='petz4'&&tool.name==='import_asset')return {...tool,description:'Stage a checked pet, palette, texture, voice or song. Supply data or uploadId. Use kind toy with a .toy filename for a read-only pen_run trial. Only pets have an embedded filename.',
    inputSchema:{...tool.inputSchema,properties:{...tool.inputSchema.properties,kind:{type:'string',enum:tool.inputSchema.properties.kind.enum.filter(k=>Object.hasOwn(files,k))}}}};
-  if(target==='petz4'&&tool.name==='pen_place')return {...tool,description:'Arrange staged drafts in the Reframed still preview. For Petz 4 filmstrips supply resource and frame from inspect_filmstrip, without sequence.'};
+  if(target==='petz4'&&tool.name==='pen_place')return {...tool,description:'Arrange staged drafts in the Reframed still preview. Use pen_run for the in-game toy. For Petz 4 filmstrips supply resource and frame from inspect_filmstrip, without sequence.'};
   const kind=tool.inputSchema.properties?.kind;
   if(!kind?.enum)return tool;
   const copy=structuredClone(tool);
@@ -126,7 +125,7 @@ export function forTarget(tools,target){
    copy.description={
     inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
     inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 template. Use inspect_filmstrip for the animation frames.',
-    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Keep its filename and identity. Use edit_filmstrip for animation pixels. Export only.',
+    edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Keep its filename and identity. Use edit_filmstrip for animation pixels. Use pen_run to try a toy before export.',
     extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'
    }[tool.name];
   }
@@ -170,6 +169,7 @@ async function voiceFiles(asset){
 
 export async function targetFile(asset,target){
  checkKind(target,asset.kind);
+ if(asset.previewOnly)throw Error('Custom items are for preview only.');
  const output={name:asset.name,bytes:asset.bytes};
  if(asset.petz4||target==='petz4'&&modules.includes(asset.kind)){
   if(target!=='petz4')throw Error('Switch to Petz 4 to export this template.');

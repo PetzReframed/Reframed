@@ -7,7 +7,8 @@ export const PEN_SIZE=Object.freeze({width:640,height:400});
 
 export async function trialConfiguration(pet,toy,templates,support=[],items=[],hexOptions){
  const files=[],names=new Set(),assetOverrides=new Map();
- for(const asset of toy&&!toy.stock?[toy,...support]:support){
+ const toyFile=toy&&(toy.petz4||toy.previewOnly)?{name:toy.name,bytes:toy.bytes.slice()}:undefined;
+ for(const asset of toy&&!toy.stock&&!toyFile?[toy,...support]:support){
   if(asset.petz4)throw Error('Petz 4 templates are for export only.');
   const {kind,name,templateId,bytes}=asset;
   if(overrideKind(kind)){
@@ -22,7 +23,10 @@ export async function trialConfiguration(pet,toy,templates,support=[],items=[],h
    files.push({folder,name,bytes:bytes.slice(),...(asset.transparentIndex===253?{transparentIndex:253}:{})});
   }
  }
- const assetTrial={files,pet:{name:pet.name,bytes:pet.bytes.slice()},toy:toy?.templateId};
+ const assetTrial={files};
+ if(pet)assetTrial.pet={name:pet.name,bytes:pet.bytes.slice()};
+ if(toyFile)assetTrial.toyFile=toyFile;
+ else if(toy)assetTrial.toy=toy.templateId;
  // A palette staged only for a garment or toy never enables pet swaps.
  const overrides=copyTrialHexOptions(hexOptions,files);
  if(Object.keys(overrides).length)assetTrial.hexOptions=overrides;
@@ -116,9 +120,9 @@ export function createTrial({container:canvas,application,templates,report,activ
    trial.frame=page.requestAnimationFrame(draw);
    clearTimeout(trial.timeout);
    trial.timeout=setTimeout(()=>ended('Five-minute trial finished.'),300000);
-   report('Watching '+pet.name+' in the Test Pen. Changes here are discarded.');
+   report('Watching '+(pet??toy).name+' in the Test Pen. Changes here are discarded.');
    const {hexOptions:overrides}=configuration.assetTrial;
-   return {ready:true,pet:pet.assetId,toy:toy?.assetId??toy?.templateId,...(overrides?{hexOptions:overrides}:{})};
+   return {ready:true,pet:pet?.assetId,toy:toy?.assetId??toy?.templateId,...(overrides?{hexOptions:overrides}:{})};
   }catch(error){
    if(current===trial)await stop();
    throw error;
@@ -133,5 +137,5 @@ export function createTrial({container:canvas,application,templates,report,activ
   ctx.drawImage(source,Math.floor((canvas.width-width)/2),Math.floor((canvas.height-height)/2),width,height);
   return {tick:current.game.currentTick(),data:canvas.toDataURL('image/png').split(',')[1]};
  }
- return {run,stop,view};
+ return {run,stop,view,get running(){return !!canvas.dataset.trialReady;}};
 }

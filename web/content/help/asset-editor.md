@@ -2,7 +2,7 @@
 
 Choose **Build for**, then click **Open File** to see the file types for that game. Open a .pet file to play with a copy of your pet.
 
-For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). Custom Petz 4 toys and clothes with readable filmstrips open for preview only.
+For Petz 4, you can also open original toys (.toy), clothes (.clo) and breeds (.cat or .dog). You can try supported custom toys without installing them. Some older items have only a picture available.
 
 For a .bmp file, select **Palettes**, **Skinz** or **Wallpaper** first if available. In other folders the editor opens it as a texture.
 
@@ -33,12 +33,13 @@ Keep the token private.
 
 Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
 
-- Choose a pet under **Drafts** to play with a copy for up to five minutes.
+- Choose a pet or toy under **Drafts** to play with a copy for up to five minutes. You can play with a toy on its own.
+- Choose **Case Picture** to compare a toy’s icon with how it looks in the room. Choose **Run in Game** to play with it again.
 - Click the pause icon beside **Test Pen** to freeze the action. Click the play icon to resume. The five-minute limit still applies.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.
 - Choose **Rotate View** to see the pet at game size. Drag to turn or tilt it. Hold Shift to spin it.
 - Use **+**, **−** or the mouse wheel to zoom. Click the percentage to return to **100%**.
-- Click **Run in Game** to play again. **End Trial** stops play and keeps the draft.
+- **End Trial** stops play and keeps the draft.
 
 ## Try custom colors and textures
 

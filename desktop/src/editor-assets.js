@@ -612,7 +612,7 @@ const pixels={
 const pixelHelp='Use a PNG uploadId from upload_chunk up to 256 by 256, equal-width rows and colors mapping symbols to #RRGGBB, game indices or "transparent", or width, height, format and top-down base64 pixels (indices, indexAlpha pairs or RGBA). Alpha must be 0 or 255 unless you set alphaThreshold (1–255). Pixels below it become transparent. A paletteId matches RGB to staged palette indices. Use texture mode 0 and Enable Transparency for key 253. Original games require a compatible patch for transparency.';
 export const assetEditorTools=[
  ...filmstripTools,
- {name:'import_item_template',description:'Stage an original Petz 4 toy or garment using a completed upload. Use inspect_asset for definitions or inspect_filmstrip for animation frames. Export only.',inputSchema:object({uploadId:string})},
+ {name:'import_item_template',description:'Stage an original Petz 4 toy or garment using a completed upload. Use inspect_asset for definitions or inspect_filmstrip for animation frames. Try supported toys with pen_run. To try an existing custom toy use import_asset with kind toy.',inputSchema:object({uploadId:string})},
  {name:'import_breed_template',description:'Stage an unmodified Petz 4 breed from upload_chunk. The exact file identifies its name and kind. Use the returned assetId for inspect_asset, edit_asset and extract_bitmap. These drafts export for Petz 4 only.',inputSchema:object({uploadId:string})},
  {name:'inspect_toy_sprites',description:'Choose templateId or assetId and kind toy (default) or clothes. List sprite resources, then pass resource to see named sequences and frame bounds. Add sequence and zero-based frame for top-down base64 pixels. indexAlpha uses pairs of palette index and alpha (0 or 255), with a base64 BGRA palette. rgba uses RGBA bytes. Encoding 2 takes alpha 0 or 255. Encoding 3 also takes 85 and 170.',inputSchema:object({...toySelector,resource:string,sequence:string,frame:frameIndex},[])},
  {name:'edit_toy_sprites',description:'Stage a sprite edit from templateId or assetId for kind toy (default) or clothes. Replace named frames including their transparent outline. Editing an _AWAY image leaves the worn clothing definition unchanged. Supply x,y (top left), width,height and top-down base64 pixels in the format returned by inspect_toy_sprites. Use frames up to 512 by 512 with at most 900000 base64 characters per call. Keep each resource within its original compressed capacity. Behavior and animation names stay unchanged.',inputSchema:object({...toySelector,frames:{type:'array',minItems:1,maxItems:512,items:toyFrame}},['frames'])},
@@ -658,12 +658,13 @@ function editToy(input,frames){
 export function createAssetTools(context){
  const tools=assetEditorTools;
  async function stage(asset){
-  const {id,assetId}=await context.stage(asset);
+  const {id,assetId,liveTrial}=await context.stage(asset);
   const result={kind:asset.kind,name:asset.name,size:asset.bytes.length};
   if(typeof id==='string')result.id=id;
   if(typeof assetId==='string')result.assetId=assetId;
   if(typeof asset.templateId==='string')result.templateId=asset.templateId;
   if(asset.petz4)result.petz4=true;
+  if(liveTrial!==undefined)result.liveTrial=liveTrial;
   if(asset.transparentIndex===253){
    result.transparentIndex=253;
    result.transparency='Use mode 0 or 10–149. Check editor_target.hexOptions for target support and test with pen_run.hexOptions.enableTransparency.';
@@ -690,6 +691,7 @@ export function createAssetTools(context){
    if(legacy)requireValue(args.assetId,'Import an original Petz 4 item first.');
    const input=args.assetId?await context.get(args.assetId):await builtIn(args.kind??'toy',args.templateId);
    requireValue(spriteKinds.includes(input.kind)&&(!args.kind||args.kind===input.kind)&&Boolean(input.petz4)===legacy,'Choose a toy or garment for the selected game.');
+   requireValue(!input.previewOnly,'Custom items are for preview only.');
    if(legacy)verifyLegacyTemplate(input);
    if(name==='inspect_filmstrip')return inspectFilmstrip(input,args,args.frame===undefined?null:await context.palette());
    const edited={...input,bytes:editFilmstrip(input,args)};
@@ -721,6 +723,7 @@ export function createAssetTools(context){
   const input=assetId===undefined?await builtIn(kind,templateId):await context.get(assetId);
   requireValue(input?.kind===kind,'This asset is not in the selected category.');
   requireValue(Boolean(input.petz4)===legacy,'This template is for a different game target.');
+  requireValue(!input.previewOnly,'Custom items are for preview only.');
   if(legacy)verifyLegacyTemplate(input);
   if(name==='inspect_asset')return inspectAsset(input,args);
   if(name==='extract_bitmap'){

@@ -339,12 +339,12 @@ function openEditor(env,templates,installer,library,snapshot){
   event.preventDefault();
   setZoom(pen.zoom-Math.sign(event.deltaY));
  };
- async function playPet(){
+ async function playDraft(){
   input.cancel();
-  const asset=workspace.get(list.value,'pet');
-  await trial.run(asset,null,new AbortController().signal,workspace.supportFor(asset));
+  const asset=workspace.get(list.value),toy=asset.kind==='toy';
+  await trial.run(toy?null:asset,toy?asset:null,new AbortController().signal,workspace.supportFor(asset));
  }
- const run=button(actions,'Run in Game',playPet);
+ const run=button(actions,'Run in Game',playDraft);
  const rotate=button(actions,'Rotate View',()=>select(true));
  const end=button(actions,'End Trial',async()=>{
   await trial.stop();
@@ -372,8 +372,10 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  function controls(live){
   const asset=list.value&&workspace.get(list.value),pet=asset?.kind==='pet';
-  run.hidden=reset.hidden=hint.hidden=live||!pet;
+  run.hidden=live||!(pet||asset?.liveTrial);
+  reset.hidden=hint.hidden=live||!pet;
   rotate.hidden=end.hidden=!live;
+  rotate.textContent=pet?'Rotate View':'Case Picture';
   view.hidden=live;
   showZoom();
   background.disabled=live;
@@ -500,9 +502,9 @@ function openEditor(env,templates,installer,library,snapshot){
   }
   const changed=list.value!==id;
   list.select(id);
-  if(event==='added'||changed)select(event!=='placed',importingPet);
+  if(event==='added'||changed)select(event!=='placed',openingFile);
   const asset=workspace.get(id);
-  if(asset.previewOnly)report(asset.name+' is open for preview only. Choose an original Petz 4 file to edit or export.');
+  if(asset.previewOnly&&event!=='placed')report(asset.name+' is open for preview only. Choose an original template to edit or export.');
   else if(event==='review')report('Review '+asset.name+' and choose Install to keep it.');
   else if(event==='added')report('Selected '+asset.name+'.');
   else if(event==='placed'&&changed)report('Showing '+asset.name+' in the test pen.');
@@ -522,7 +524,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const server=editorConnection({tools:workspace.tools,invoke:async(...args)=>{
   if(closing)throw Error('The editor is closing.');
   if(['pen_place','pen_run','pen_clear'].includes(args[0]))input.cancel();
-  if(args[0]==='pen_run'&&workspace.list().some(item=>item.kind==='pet'&&item.assetId===args[1]?.assetId)){
+  if(args[0]==='pen_run'&&workspace.list().some(item=>(item.kind==='pet'||item.liveTrial)&&item.assetId===args[1]?.assetId)){
    list.select(args[1].assetId);
    select();
   }
@@ -622,7 +624,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(audioURL)URL.revokeObjectURL(audioURL);
   playing=audioURL=null;
  }
- let selection=0,importingPet=false;
+ let selection=0,openingFile=false;
  function select(preview=false,live=false){
   silence();
   const asset=list.value&&workspace.get(list.value),sound=asset?.kind==='sound'||asset?.kind==='music';
@@ -635,7 +637,12 @@ function openEditor(env,templates,installer,library,snapshot){
    showZoom();
    void trial.stop().then(()=>{
     if(closing||selection!==next||!asset||sound)return;
-    if(live&&asset.kind==='pet')return playPet();
+    if(live&&asset.kind==='pet')return playDraft();
+    if(live&&asset.liveTrial)return playDraft().catch(error=>{
+     if(closing||selection!==next)return;
+     input.show({assetId:asset.assetId});
+     report('Showing a still preview. '+error.message);
+    });
     input.show({assetId:asset.assetId});
    }).catch(fail);
   }
@@ -664,9 +671,9 @@ function openEditor(env,templates,installer,library,snapshot){
    const bytes=new Uint8Array(await file.arrayBuffer());
    if(closing)return;
    if(game!==target.value)throw Error('The game target changed. Open the file again.');
-   importingPet=pet;
+   openingFile=true;
    await workspace.openFile(file.name,bytes,folder);
-  }catch(error){fail(error);}finally{importingPet=false;}
+  }catch(error){fail(error);}finally{openingFile=false;}
  };
  const dispose=()=>{
   win.onclose=null;
@@ -699,7 +706,7 @@ function openEditor(env,templates,installer,library,snapshot){
  win.ready=game.assetTrial.open(pen.background).then(async()=>{
   if(snapshot){
    try{
-    importingPet=true;
+    openingFile=true;
     await workspace.restore(snapshot);
     target.value=snapshot.target;
     list.setTarget(target.value);
@@ -707,7 +714,7 @@ function openEditor(env,templates,installer,library,snapshot){
    }catch(error){
     await close();
     throw error;
-   }finally{importingPet=false;}
+   }finally{openingFile=false;}
   }
   win.inert=false;
   list.focus();

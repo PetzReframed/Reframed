@@ -35,6 +35,30 @@ test('a trial requires both desktop flags and a matching staged pet file',async(
  await assert.rejects(prepareDesktopAssetTrial(settings),/pet file/i);
 });
 
+test('a toy can enter alone, with only the visual resources checked by the item importer',async()=>{
+ const settings=config(),{toy:templateId}=settings.assetTrial;
+ settings.assetTrial={toy:templateId};
+ const alone=await prepareDesktopAssetTrial(settings);
+ assert.equal(alone.pet,undefined);
+ assert.equal(alone.toy,templateId);
+ const toyFile={name:'Edited.toy',bytes:Uint8Array.of(1,2,3)};
+ const row={type:'LNZ',name:'Ball',bytes:Uint8Array.of(4,5,6,7)};
+ settings.assetTrial={toyFile};
+ const imported=await prepareDesktopAssetTrial(settings,async(name,bytes)=>{
+  assert.equal(name,toyFile.name);
+  assert.deepEqual(bytes,toyFile.bytes);
+  return {info:{kind:'toy',templateId},resources:[row]};
+ });
+ assert.equal(imported.toy,templateId);
+ assert.deepEqual(imported.assetOverrides.get(templateId).get('LNZ:BALL'),row.bytes);
+ await assert.rejects(prepareDesktopAssetTrial({...settings,assetOverrides:imported.assetOverrides}),/Invalid trial appearance/);
+ await assert.rejects(prepareDesktopAssetTrial(settings,async()=>({info:{kind:'clothes'}})),/toy file/);
+ for(const assetTrial of [{},{toyFile,toy:templateId},{toy:templateId,pet:null},
+  {toy:templateId,itemPalettes:[{templateId:'Clothes/Antlers.clo',palette:''}]}]){
+  await assert.rejects(prepareDesktopAssetTrial({...settings,assetTrial}),/pet|toy/);
+ }
+});
+
 test('the pen takes a private copy of the pet and only the selected trial inputs',async()=>{
  const settings={...config(),assetOverrides:new Map(),desktopResources:true,localFilesActive:true,
   customBreedsActive:true,modsActive:true,mods:{enabled:true},desktopSaverMode:'showcase'};

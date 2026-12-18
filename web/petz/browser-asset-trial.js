@@ -1,3 +1,4 @@
+import {nativeRuntimeOptionalOwner} from '../shared/native-runtime-memory.js';
 import {createNativeReferenceLink} from './native-reference-link.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
@@ -91,7 +92,7 @@ export function createBrowserAssetTrial(context){
   })();
  }
  async function enter(s,configuration){
-  const draft=await prepareDesktopAssetTrial(configuration),toy=trialToy(draft.toy);
+  const draft=await prepareDesktopAssetTrial(configuration,context.prepareItem),toy=trialToy(draft.toy);
   if(draft.toy!==undefined&&!toy)throw Error('Choose a toy that supports live trials in the Test Pen.');
   if(s.stopping)return;
   await atRest(async()=>{
@@ -100,13 +101,15 @@ export function createBrowserAssetTrial(context){
    for(const [name,rows] of draft.assetOverrides??[])trialOverrides.set(name,rows);
    s.unmount=await mount(draft);
    if(s.stopping)return;
-   s.pet=await openPet(draft.pet.bytes,draft.breedPaths);
-   if(s.stopping)return;
-   const {actor}=s.pet;
-   createNativeWorldAdmissionRealization(world).restore(actor);
-   // A lone draft needs no staggered admission. Draw its first pose immediately.
-   actor.execution.field4928=0;
-   s.toy=prepareTrialPlaypen(context,{actor,toy},draft.background);
+   if(draft.pet){
+    s.pet=await openPet(draft.pet.bytes,draft.breedPaths);
+    if(s.stopping)return;
+    const {actor}=s.pet;
+    createNativeWorldAdmissionRealization(world).restore(actor);
+    // A lone draft needs no staggered admission. Draw its first pose immediately.
+    actor.execution.field4928=0;
+   }
+   s.toy=prepareTrialPlaypen(context,{actor:s.pet?.actor,toy},draft.background);
   });
   const tick=snapshot().tick,deadline=performance.now()+10000;
   while(!s.stopping&&performance.now()<deadline){
@@ -114,8 +117,9 @@ export function createBrowserAssetTrial(context){
    const state=snapshot();
    if(state.state!=='initialized'||state.loop?.faulted||state.messages?.faulted||world.global66a820!==s.scene.area)break;
    if(s.stopping)return;
-   const pet=s.pet.actor.execution;
-   if(state.tick>=tick+4&&pet.field148>pet.field140&&pet.field14c>pet.field144){s.ready=true;return;}
+   if(!s.pet&&!nativeRuntimeOptionalOwner(context.heap,s.toy))break;
+   const sprite=(s.pet?.actor??s.toy).execution;
+   if(state.tick>=tick+4&&sprite.field148>sprite.field140&&sprite.field14c>sprite.field144){s.ready=true;return;}
   }
  }
  async function setPaused(value){
@@ -180,9 +184,10 @@ export function prepareTrialPlaypen(context,{actor,toy},background){
  // step so sprites stay inside the client instead of the 200px outer margin.
  world.nativePlaypenResize=true;
  const {left,top,right,bottom}=world.getShlGlobals().field2ac;
- createNativeAlpoDrawPoint(actor,world).setDrawPoint({},Math.trunc((left+right)/2),Math.trunc((top+bottom)/2));
+ const x=Math.trunc((left+right)/2),y=Math.trunc((top+bottom)/2);
+ if(actor)createNativeAlpoDrawPoint(actor,world).setDrawPoint({},x,y);
  if(background)paintBackground(context,background);
- if(toy)return spawnTrialToy(world,toy,{field0:actor.execution.field148+44,field4:actor.execution.field14c-5});
+ if(toy)return spawnTrialToy(world,toy,actor?{field0:actor.execution.field148+44,field4:actor.execution.field14c-5}:{field0:x,field4:y});
 }
 
 // Both the empty room and the live draft use the Playpen's private 24-bit tile.

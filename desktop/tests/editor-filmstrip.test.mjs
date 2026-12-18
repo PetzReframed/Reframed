@@ -53,6 +53,10 @@ test('Open File can preview custom Petz 4 filmstrips without trusting the module
   const {name,bytes}=fixture(kind);
   const {assetId}=await workspace.openFile(name,bytes);
   assert.equal(workspace.get(assetId).previewOnly,true);
+  if(kind==='toy'){
+   assert.equal(workspace.get(assetId).liveTrial,false);
+   await assert.rejects(workspace.invoke('pen_run',{assetId}),/still preview/);
+  }
   await workspace.place({assetId});
   assert.deepEqual(picture,renderFilmstrip(fixture(kind),{},palette));
   assert.throws(()=>workspace.snapshot(assetId),/preview only/);

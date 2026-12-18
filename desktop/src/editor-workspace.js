@@ -10,9 +10,10 @@ import {indexedBitmap} from '../../web/petz/editor/preview-model.js';
 import {createSoundTools} from './editor-sounds.js';
 import {createExtraTools,isExtraKind,inspectExtra,renderExtra} from './editor-extras.js';
 import {breedsForTarget,checkKind,forTarget,hexSetup,petOutput,profile,retailVoiceEntries,targetFile} from './editor-target.js';
-import {appearanceDraft,bundle,createTransfers,petDraft,transferTools} from './editor-transfer.js';
+import {appearanceDraft,bundle,createTransfers,petDraft,previewToy,transferTools} from './editor-transfer.js';
 import {petPictures,portraitTools} from './editor-portrait.js';
 import {assetHash,overrideKind} from './editor-install.js';
+import {inspectItemFile,ItemFileError} from '../../web/petz/browser-item-file.js';
 import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {copyTrialHexOptions} from '../../web/petz/browser-asset-trial-files.js';
 import {readBrowserPetSoundFolder} from '../../web/petz/browser-pet-sounds.js';
@@ -28,11 +29,11 @@ const tool=(name,description,properties={},required=[])=>({
 const penTools=[
  tool('list_drafts','List editable copies in this workbench and their positions. Installed files and player saves are private.'),
  tool('validate_asset','Check the draft and linked files for the selected game. Returns the main file size, format and SHA-256.',{assetId},['assetId']),
- tool('pen_place','Place or move a draft in a 640 by 400 test pen. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
+ tool('pen_place','Place or move a still preview in a 640 by 400 test pen. For a live toy use pen_run with its assetId. x,y are bottom center. For a pet choose a pose, optional palette or texture and texture slot. Rotate pets in degrees with yaw (turn), pitch (tip) and roll (spin). Preview blinks with eyeClosure from 0 (open) to 100 (closed), default 20. For a toy or clothing sprite, supply resource and sequence from inspect_toy_sprites to select a frame within that sequence. For filmstrips pass resource from inspect_filmstrip and frame without a sequence. Breed icons are static. Returns the resulting PNG.',{
   resource:{type:'string',minLength:1,maxLength:128},sequence:{type:'string',minLength:1,maxLength:128},
   assetId,stage:{type:'string',enum:['adult','juvenile']},x:integer(0,640),y:integer(0,400),size:integer(32,320),animation:integer(0,65535),frame:integer(0,65535),eyeClosure:integer(0,100),yaw:integer(-360,360),pitch:integer(-360,360),roll:integer(-360,360),paletteId:assetId,textureId:assetId,textureIndex:integer(0,255)
  },['assetId']),
- tool('pen_run','Show a staged .pet and an optional toy marked liveTrial by list_asset_templates in a private Test Pen. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live pet.',{
+ tool('pen_run','Pass a toy draft as assetId to play with it alone and get a PNG from the game renderer. Or pass a pet draft as assetId and optionally a toy marked liveTrial. Use toyId for an edited draft or toyTemplateId to try a stock toy with a palette. Drag seeds out to plant them anywhere in the pen. The trial ends after five minutes. Linked breeds, textures, clothing, palettes and voices are included automatically. Pass one palette and one voice to try them without changing settings. Other supportIds may include cat, dog, texture, pig, bunny or already-worn clothing drafts. In itemPalettes use a selected toy or worn clothing templateId. Pass paletteId for the item and optionally addballzId for its extra balls. Each takes a palette draft ID or "original". Omitted extra balls follow the item. Use hexOptions to try transparency, textured irises and pet palette swaps. Explicit false overrides automatic choices. These settings apply only to the trial. Use pen_watch to view the trial and pen_end to remove the live drafts.',{
   assetId,hexOptions:{type:'object',additionalProperties:false,description:'Temporary Reframed rendering options for this trial only.',
    properties:{enableTransparency:{type:'boolean',description:'Leave palette index 253 transparent.'},
     texturedIrises:{type:'boolean',description:'Apply the iris ball texture behind the eyelid.'},
@@ -50,7 +51,20 @@ const penTools=[
  tool('request_install','Select a verified draft for player review. Only the player can click Install. Review linked files separately. No files are written by this call.',{assetId},['assetId'])
 ];
 const text=value=>({type:'text',text:JSON.stringify(value)});
-const describe=({assetId,kind,name,bytes,templateId,transparentIndex})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex});
+const describe=({assetId,kind,name,bytes,templateId,transparentIndex,liveTrial})=>({assetId,kind,name,size:bytes.length,templateId,transparentIndex,liveTrial});
+
+// A readable Case picture alone does not identify a playable toy.
+function registerDraft(drafts,item){
+ if(item.kind==='toy'){
+  let template=item.templateId;
+  if(!template){
+   try{template=inspectItemFile(item.name,item.bytes,true).templateId;}
+   catch(error){if(!(error instanceof ItemFileError))throw error;}
+  }
+  item.liveTrial=!!trialToy(template);
+ }
+ drafts.set(item.assetId,item);
+}
 const idle=new AbortController().signal;
 const abortIfClosed=signal=>{if(signal.aborted)throw Error('The editor session ended.');};
 
@@ -155,7 +169,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   if(asset.kind==='pet')petOutput(asset.bytes,target);
   if(drafts.size>=limits.drafts||draftSize([...drafts.values(),asset])>limits.draftBytes)throw Error('Draft storage is full. Discard an unused draft.');
   const item={...asset,assetId:'draft-'+(++serial)};
-  drafts.set(item.assetId,item);
+  registerDraft(drafts,item);
   change('added',item.assetId);
   return describe(item);
  }
@@ -165,6 +179,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   const selected=new Set([get(id)]);
   for(const item of selected){
    checkKind(target,item.kind);
+   if(item.previewOnly)throw Error('Custom items are for preview only.');
    if(item.petz4)verifyLegacyTemplate(item);
    if(moduleKind(item.kind)&&!!item.petz4!==(target==='petz4'))throw Error('Choose the correct game for this template.');
    if(item.kind==='pet')petOutput(item.bytes,target);
@@ -242,7 +257,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   checkTextureNames([...pending.values()]);
   if(serial!==start||drafts.size||target!==previous)throw Error('The editor changed. Open the saved draft again.');
   setTarget(game);
-  for(const item of pending.values())drafts.set(item.assetId,item);
+  for(const item of pending.values())registerDraft(drafts,item);
   serial+=pending.size;
   for(const id of drafts.keys())change('added',id);
   return 'draft-'+serial;
@@ -263,6 +278,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
   else if(asset.kind==='sound')readBrowserPetSoundFolder(asset.bytes);
   else if(isExtraKind(asset.kind))inspectExtra(asset);
   else{
+   if(asset.previewOnly)throw Error('Custom items are for preview only.');
    inspectAsset(asset);
    if(!asset.petz4&&overrideKind(asset.kind))changedResources(asset,await templates.template(asset.kind,asset.templateId));
   }
@@ -299,7 +315,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    ?await pet.renderPet(asset,{width:size,height:size,nativeView:options.x===centeredPet.x&&options.y===centeredPet.y&&size===centeredPet.size,
      stage:options.stage,palette,texture,textureIndex,frame,animation,eyeClosure,yaw,pitch,roll})
    :isExtraKind(asset.kind)?renderExtra(asset,{frame:frame??0}):renderAsset(asset,{frame:frame??0,resource:options.resource,sequence:options.sequence,palette:palette?readPaletteFile(palette.bytes):asset.templateId||asset.petz4?await templates.palette():undefined,
-      templateBytes:asset.templateId?await templates.template(asset.kind,asset.templateId):undefined});
+      templateBytes:asset.templateId&&!asset.previewOnly?await templates.template(asset.kind,asset.templateId):undefined});
   abortIfClosed(signal);
   get(args.assetId);
   pen.place(options,image);
@@ -342,8 +358,11 @@ export function createWorkspace({application,templates,pen,trial,change}){
    if(toyTemplateId!==undefined&&toyId!==undefined)throw Error('Use either toyId or toyTemplateId.');
    if(toyTemplateId!==undefined&&(!trialToy(toyTemplateId)||!(await templates.templates('toy')).some(row=>row.id===toyTemplateId)))
     throw Error('Choose a stock toy marked liveTrial.');
-   const toy=toyTemplateId!==undefined?{kind:'toy',templateId:toyTemplateId,stock:true}:toyId===undefined?undefined:get(toyId,'toy');
-   const asset=get(id,'pet');
+   const asset=get(id),alone=asset.kind==='toy';
+   if(!alone&&asset.kind!=='pet')throw Error('Choose a pet or toy draft.');
+   if(alone&&(toyId!==undefined||toyTemplateId!==undefined))throw Error('Choose one toy per trial.');
+   const toy=alone?asset:toyTemplateId!==undefined?{kind:'toy',templateId:toyTemplateId,stock:true}:toyId===undefined?undefined:get(toyId,'toy');
+   if(toy&&!toy.stock&&!toy.liveTrial)throw Error('This toy only supports a still preview.');
    const {itemPalettes=[]}=args;
    if(!Array.isArray(itemPalettes)||itemPalettes.length>18)throw Error('Choose up to 18 item palettes.');
    const resolve=id=>id===undefined?undefined:id==='original'?'':get(id,'palette');
@@ -353,7 +372,12 @@ export function createWorkspace({application,templates,pen,trial,change}){
        Object.keys(row).some(key=>!['templateId','paletteId','addballzId'].includes(key)))throw Error('Choose an item template and palette.');
     return {templateId,palette:resolve(paletteId),addballz:resolve(addballzId)};
    });
-   return {content:[text(await trial.run(asset,toy,signal,supportFor(asset,supportIds,toy),items,hexOptions))]};
+   const support=supportFor(asset,supportIds,toy);
+   if(alone&&support.some(file=>file.kind!=='texture'))throw Error('Only textures can support a toy on its own. Use itemPalettes for colors.');
+   const result=await trial.run(alone?null:asset,toy,signal,support,items,hexOptions);
+   const content=[text(result)];
+   if(alone)content.push({type:'image',mimeType:'image/png',data:trial.view().data});
+   return {content};
   }
   if(name==='pen_watch'){
    const {tick,data}=trial.view();
@@ -375,7 +399,7 @@ export function createWorkspace({application,templates,pen,trial,change}){
    return {content:[text(details)]};
   }
   const content=[text(list())];
-  if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:pen.image()});
+  if(name==='pen_place'||name==='pen_view')content.push({type:'image',mimeType:'image/png',data:trial.running?trial.view().data:pen.image()});
   return {content};
  }
  return {tools,invoke,get,drop,place,clear,list,validate,setTarget,supportFor,snapshot,restore,clearUploads:transfers.clear,
@@ -384,8 +408,12 @@ export function createWorkspace({application,templates,pen,trial,change}){
    const selected=target,kind=openTypes(target,folder)[name.slice(name.lastIndexOf('.')).toLowerCase()];
    if(!kind)throw Error('Choose a supported file for the selected game.');
    if(kind==='pet')return this.importPet(name,bytes);
-   const asset=selected==='petz4'&&(kind==='toy'||kind==='clothes')
-    ?openLegacyItem(kind,name,bytes):await reopen({kind,name,bytes},selected,templates);
+   let asset;
+   if(selected==='petz4'&&(kind==='toy'||kind==='clothes'))asset=openLegacyItem(kind,name,bytes);
+   else if(kind==='toy'){
+    try{asset=await appearanceDraft({...templates,target:selected},name,bytes);}
+    catch{asset=previewToy(name,bytes);}
+   }else asset=await reopen({kind,name,bytes},selected,templates);
    if(selected!==target)throw Error('The game target changed. Open the file again.');
    return stage(asset);
   },

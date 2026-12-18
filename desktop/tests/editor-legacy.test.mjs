@@ -91,6 +91,18 @@ test('a verified original toy and garment stay exportable after a one-pixel film
    const result=await call('upload_chunk',{data,offset,...(offset?{uploadId}:{size:bytes.length})});
    uploadId=result.uploadId;
   }
+  if(dir==='Toyz'){
+   const preview=await call('import_asset',{kind:'toy',name,uploadId});
+   assert.equal(preview.liveTrial,true);
+   const {assetId}=preview;
+   assert.throws(()=>workspace.snapshot(assetId),/preview only/);
+   await assert.rejects(call('export_asset',{assetId}),/preview only/);
+   await assert.rejects(call('export_bundle',{assetIds:[assetId]}),/preview only/);
+   await assert.rejects(call('request_install',{assetId}),/export only/);
+   await assert.rejects(call('edit_asset',{kind:'toy',assetId,colors:[{from:35,to:81}]}),/preview only/);
+   await assert.rejects(call('pen_run',{assetId,toyId:assetId}),/one toy/);
+   await call('discard_draft',{assetId});
+  }
   const source=await call('import_item_template',{uploadId});
   assert.equal(source.name,name);
   const {assetId}=source;

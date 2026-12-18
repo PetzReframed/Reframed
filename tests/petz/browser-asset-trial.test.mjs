@@ -394,6 +394,8 @@ test('the trial centers its pet and keeps later steps and toy moves inside the v
  assert.equal(world.global668e30.flag10,1);
  assert.deepEqual(bounds(actor),[256,128,384,272]);
  assert.deepEqual(bounds(toy),[412,251,444,283]);
+ assert.equal(prepareTrialPlaypen({world,heap},{toy:'Daisy Seeds'}),toy);
+ assert.deepEqual(bounds(toy),[304,184,336,216]);
  const petMove=createNativeAlpoDrawPoint(actor,world);
  petMove.setDrawPoint({},-50,-50);
  assert.deepEqual(bounds(actor),[0,0,128,144]);

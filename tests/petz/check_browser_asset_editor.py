@@ -644,6 +644,25 @@ async def check(page, origin, bundle_path, out):
     color = original['sprites'][0]['colors'][0]
     toy = await call('edit_asset', kind='toy', templateId=template,
                      colors=[{'from': color, 'to': 86 if color == 85 else 85}])
+    # A trial of the actual room actor must not require a placeholder pet.
+    trial = await call('pen_run', assetId=toy['assetId'], picture=(640, 400), label='toy-only')
+    assert trial == {'ready': True, 'toy': toy['assetId']}
+    assert await primary.evaluate(ROOM) == empty
+    assert await primary.evaluate("""template => {
+        const {world, manager} = self.nativeApplicationRuntime.owners;
+        return manager.actors.slice(0, manager.actorCount).some(actor => {
+            const s = actor?.execution;
+            return s?.field0?.module?.container === template && s.field3b64 === world.global66a820 &&
+                s.field148 > s.field140 && s.field14c > s.field144;
+        });
+    }""", template)
+    await dialog.get_by_role('button', name='Case Picture').click()
+    await pen.wait_for()
+    await dialog.get_by_role('button', name='Run in Game', exact=True).click()
+    await dialog.locator('canvas[data-trial-ready=true]').wait_for(state='attached')
+    await call('pen_watch', picture=(640, 400), label='toy-replay')
+    await call('pen_end')
+    assert await primary.evaluate(ROOM) == empty
     await call('pen_place', assetId=toy['assetId'], x=140, picture=(640, 400))
     pattern = await call('create_texture', name='Stripe', colors={'a': '#dd3322', 'b': '#ffffff'}, rows=['ab', 'ba'])
     trial = await call('pen_run', assetId=draft, toyId=toy['assetId'], supportIds=[pattern['assetId']])

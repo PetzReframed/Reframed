@@ -256,5 +256,5 @@ export function createBrowserLocalFilesRuntime({filesystem,registry,world={},sto
   for(const key of changed)if(next.has(key))unticked.add(key);else unticked.delete(key);
  }
  const skins=()=>[...mounted.values()].filter(row=>row.folder==='skinz').map(row=>({label:row.name.replace(/\.bmp$/i,''),path:localFileFolder('skinz').path+'\\'+row.name})).sort((a,b)=>a.label.localeCompare(b.label,'en',{sensitivity:'base'}));
- return Object.freeze({start,snapshot,sync,switchFiles,skins,petSounds,setPetSounds,previewSound:(id,name)=>banks.get(id)?.preview(name)});
+ return Object.freeze({start,snapshot,sync,switchFiles,prepareItem,skins,petSounds,setPetSounds,previewSound:(id,name)=>banks.get(id)?.preview(name)});
 }

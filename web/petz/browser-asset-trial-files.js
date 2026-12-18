@@ -68,6 +68,7 @@ function copyItemPalettes(rows=[],bytes,toy){
   const key=templateId.toLowerCase();
   if(items.has(key))throw Error('Duplicate Test Pen item palette.');
   if(templateId.startsWith('Clothes/')){
+   if(!bytes)throw Error('Choose a pet to test a garment.');
    worn??=wornGarments(bytes);
    if(!worn.has(key)||!NATIVE_GARMENT_RESOURCE_INVENTORY.some(({container})=>container===templateId))
     throw Error('Choose a garment worn by the staged pet.');
@@ -194,17 +195,38 @@ async function mountFiles(files,pet,{world,fs,prepareLocalResource,customBreeds,
  }catch(error){await cleanup();throw error;}
 }
 
-export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,assetTrial,assetOverrides}){
+export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,assetTrial,assetOverrides},prepareItem){
  const pet=assetTrial?.pet;
- if(desktopBuild!==true||desktopAssetEditor!==true||!(pet?.bytes instanceof Uint8Array)||pet.bytes.length>PET_INSPECTION_MAX_BYTES)
-  throw Error('An editor trial requires a staged desktop pet.');
- const bytes=new Uint8Array(pet.bytes),name=readLocalSavedPet(bytes).name+'.pet';
- if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
+ const missing=pet===undefined&&!assetTrial?.toy&&!assetTrial?.toyFile;
+ const invalid=pet!==undefined&&(!(pet?.bytes instanceof Uint8Array)||pet.bytes.length>PET_INSPECTION_MAX_BYTES);
+ if(desktopBuild!==true||desktopAssetEditor!==true||missing||invalid)
+  throw Error('An editor trial requires a staged desktop pet or toy.');
+ let bytes,name;
+ if(pet){
+  bytes=new Uint8Array(pet.bytes);
+  name=readLocalSavedPet(bytes).name+'.pet';
+  if(pet.name!==name&&pet.name!==browserStorageName(name))throw Error('The staged filename does not match the pet.');
+ }
  const background=caseTextRgb(assetTrial.background);
  if(assetTrial.background!==undefined&&!background)throw Error('Expected a six-digit Test Pen background color.');
- const {toy,petPalette}=assetTrial,items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
+ let {toy}=assetTrial;
+ const {toyFile,petPalette}=assetTrial;
+ // Only the worker's item reader may supply resized resources. Ordinary
+ // editor overrides are fixed-length arrays of patches to the stock file.
+ for(const [,rows] of assetOverrides??[])if(!Array.isArray(rows))throw Error('Invalid trial appearance.');
+ if(toyFile!==undefined){
+  if(toy!==undefined||!(toyFile?.bytes instanceof Uint8Array))throw Error('Choose one trial toy.');
+  const {info,resources}=await prepareItem(toyFile.name,toyFile.bytes);
+  if(info.kind!=='toy')throw Error('Choose a toy file.');
+  toy=info.templateId;
+  assetOverrides=new Map(assetOverrides);
+  assetOverrides.set(toy,new Map(resources.map(row=>[row.type+':'+row.name.toUpperCase(),row.bytes])));
+ }
+ const items=copyItemPalettes(assetTrial.itemPalettes,bytes,toy);
  const hexOptions=copyTrialHexOptions(assetTrial.hexOptions);
  const files=await prepareTrialFiles(copyTrialFiles(assetTrial.files,petPalette));
+ if(!pet&&(petPalette||files.some(file=>file.folder!=='textures'&&(file.folder!=='palettes'||!items.size))))
+  throw Error('A toy on its own can use textures and item palettes only.');
  const palettes=files.filter(file=>file.folder==='palettes');
  if(petPalette!==undefined&&petPalette!==''&&!palettes.some(file=>file.info.palette===petPalette))
   throw Error('Choose a pet palette supplied with the trial.');
@@ -227,5 +249,5 @@ export async function prepareDesktopAssetTrial({desktopBuild,desktopAssetEditor,
  const mounted=petPalette===undefined?files:files.filter(file=>file.folder!=='palettes'||file.info.palette===petPalette);
  const breedPaths=mounted.filter(file=>file.folder==='catz'||file.folder==='dogz')
   .map(({info})=>('\\Resource\\'+info.folder+'\\'+info.fileName).toLowerCase());
- return {pet:{name,bytes},toy,background,assetOverrides,breedPaths,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
+ return {pet:pet&&{name,bytes},toy,background,assetOverrides,breedPaths,mount:context=>mountFiles(mounted,bytes,context,items,hexOptions)};
 }

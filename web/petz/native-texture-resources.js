@@ -153,7 +153,11 @@ export function createNativeResourceModuleRegistry(appearanceOverrides,trialOver
     // A staged appearance is a delta against the original. Even unchanged
     // resources must not pick up a player's installed edits to this module.
     if(trialOverrides?.has(module.container)){
-      return appearance(trialOverrides.get(module.container),value.resource,source)??source;
+      const rows=trialOverrides.get(module.container);
+      // The item reader converts older filmstrips and validates remodeled
+      // toys against the stock module. Their resource sizes can change.
+      if(rows instanceof Map)return rows.get(value.resource.type+':'+value.resource.name.toUpperCase())??source;
+      return appearance(rows,value.resource,source)??source;
     }
     if(value.itemBytes)return value.itemBytes;
     if(value.appearanceBytes)return value.appearanceBytes;

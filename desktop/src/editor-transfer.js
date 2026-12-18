@@ -1,4 +1,6 @@
 import {changedResources,reopenBreed} from './editor-assets.js';
+import {inspectItemFile} from '../../web/petz/browser-item-file.js';
+import {trialToy} from '../../web/petz/browser-asset-trial.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
 import {checkKind,hexSetup,retailVoiceEntries,targetFile} from './editor-target.js';
@@ -19,8 +21,8 @@ export const transferTools=[
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
  tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig or .bunny appearance by its original filename and uploadId. Pig.dog and Bunny.cat are accepted too. Only appearance differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
- tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension.',{
-  kind:{type:'string',enum:['pet','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
+ tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension. For a .toy use kind toy to stage a read-only copy for pen_run. Use import_appearance for editable appearance files.',{
+  kind:{type:'string',enum:['pet','toy','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
  tool('export_asset','Read a shared draft in the selected game format. Returns base64, total byte size and SHA-256. Continue at nextOffset until null. No file paths or installed library access.',{assetId:id,...read},['assetId']),
  tool('export_bundle','Read a ZIP of selected drafts in the target formats. Linked breeds, textures, garments, palettes and voices are included. Add other dependencies by ID. Retail bundles use game-relative paths. Pass the same ordered assetIds with nextOffset for each chunk.',{assetIds:{type:'array',minItems:1,maxItems:32,uniqueItems:true,items:id},...read},['assetIds'])
@@ -72,6 +74,7 @@ export function createTransfers(){
    if((data===undefined)===(uploadId===undefined))throw Error('Choose either data or uploadId.');
    const bytes=data===undefined?upload(uploadId):decode(data);
    if(kind==='pet')return context.stage(petDraft(bytes));
+   if(kind==='toy')return context.stage(previewToy(name,bytes));
    if(!['palette','texture','sound','skin','music','playscene'].includes(kind)||!name)throw Error('Choose a supported data file and give its filename.');
    const asset={kind,name,bytes};
    if(kind==='playscene')inspectExtra(asset);
@@ -91,6 +94,15 @@ export function createTransfers(){
    offset,nextOffset:end===file.bytes.length?null:end,data:encode(file.bytes.subarray(offset,end))};
  }
  return {call,upload,clear:()=>uploads.clear()};
+}
+
+// Only the worker mounts the visuals, after comparison with the installed
+// original. A recognized behavior never grants permission to export code.
+export function previewToy(name,bytes){
+ if(!/^[^\\/:*?"<>|\x00-\x1f]+\.toy$/i.test(name))throw Error('Supply a .toy filename.');
+ const {templateId,petz4}=inspectItemFile(name,bytes,true);
+ if(!trialToy(templateId))throw Error('Choose a toy that supports live trials.');
+ return {kind:'toy',name,bytes,petz4,templateId,previewOnly:true};
 }
 
 export async function appearanceDraft(context,name,bytes){
