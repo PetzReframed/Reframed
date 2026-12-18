@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {bindBabyPicking, createBabyState} from "../../web/babyz/entry-playback.mjs";
+import {unfeeling, unmindful} from "./looks-fixture.mjs";
 
 const GROUPS = {
   "chair-drop-": [3, "6,42", "chair-lift-"], "chair-sit-": [2, "42,42", "chair-lift-"],
@@ -15,16 +16,17 @@ const GROUPS = {
 // A Kitchen 320 by 160 whose high chair seats the baby with ball 70 at (150, 100), the Milk Bottle and the baby's
 // voice: babble action 27 and vocal action 112, one script of two frames that says "112a" after its first frame. The
 // test keeps the baby's state (createBabyState) and sets its talk wait to 1000, so that the baby says nothing of its
-// own. Each draw of the page takes the next word.
-function chairBaby({words = [], fullness} = {}) {
+// own. Each draw of the page takes the next word. The page draws the baby's eyelids, as asks() tells. With `feels` the
+// baby keeps its emotions, and a draw past the last word takes word 0.
+function chairBaby({words = [], fullness, feels = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
-  const nodes = {"baby-touch": {}, "baby-voice": {dataset: {babble: "27"}},
+  const nodes = {"baby-touch": {}, "baby-eyes": {}, "baby-voice": {dataset: {babble: "27"}},
                  "layered-112": {dataset: {frames: "2", voice: ""},
                                  children: [{dataset: {layerFrame: "1", sound: "112a", script: "0"}}]}};
-  const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12]]", grabCenter: "0,0", holdCenter: "0,0",
-                                     landingBall: "0,5", frameHeight: "24", ...extra}});
+  const frame = extra => ({dataset: {hitBalls: "[[81,0,0,12],[35,8,-30,9],[36,-8,-30,9]]", grabCenter: "0,0",
+                                     holdCenter: "0,0", landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
     for (let i = 0; i < count; i++) {
@@ -52,10 +54,25 @@ function chairBaby({words = [], fullness} = {}) {
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
-    Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
+    Math: {random() {
+      assert.ok(words.length || feels, "unexpected random draw");
+      return (words.shift() ?? 0) / 32768;
+    }},
   };
-  const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {}};
-  const state = createBabyState(doc, () => 0, () => null);
+  const asked = [];
+  // The drawing of a falling tear's first frame and the sprites the page puts beside the baby's place.
+  nodes["tear-left-0"] = {dataset: {rect: "0,0,4,2"}};
+  const drawn = new Set();
+  room.after = use => drawn.add(use);
+  const doc = {getElementById: id => nodes[id] ?? null, addEventListener() {},
+               createElementNS() {
+                 const given = new Map();
+                 return {given, setAttribute: (name, value) => given.set(name, value),
+                         removeAttribute: name => given.delete(name)};
+               },
+               dispatchEvent({type, detail}) { if (type === "babyz-baby-eyes") asked.push(detail.expression); }};
+  const state = unmindful(createBabyState(doc, () => 0, () => null));
+  if (!feels) unfeeling(state);
   state.voice.wait = 1000;
   const events = [];
   bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, () => {},
@@ -80,6 +97,10 @@ function chairBaby({words = [], fullness} = {}) {
       }
     },
     press: (x, y) => handlers.pointerdown(event(x, y)),
+    // The expressions the page asked of the eyelids since the last look.
+    asks: () => asked.splice(0),
+    // Whether each falling tear shows.
+    tears: () => Array.from(drawn, ({given}) => given.get("display") !== "none"),
     stages: () => events.filter(([type]) => type === "crying-stage").map(([, detail]) => detail.stage),
     voices: () => events.filter(([type]) => type === "baby-voice").map(([, sound]) => sound),
   };
@@ -141,6 +162,63 @@ test("from fullness 10 to 29 the suckle state's end cries at a percentChance(30)
     assert.deepEqual(baby.stages(), stages, String(words));
     assert.deepEqual(baby.words, [], String(words));
   }
+});
+
+test("a crying baby's eyes turn sad or close by the sound's last draw, and open when the cry ends", () => {
+  const baby = chairBaby({fullness: 5, feels: true});
+  baby.seat();
+  assert.deepEqual(baby.asks(), ["normal"]);
+  // The cry's first update comes before its first sound's draw, 25 percent here, which word 80 (20) passes.
+  baby.words.push(80, 80, 80, 80);
+  baby.hold([300, 150]);
+  baby.tick();
+  assert.deepEqual(baby.asks(), ["sad"]);
+  // The next update's first two draws are those of the cry's own expression, whose eyes are sad too.
+  assert.deepEqual(baby.state.emotions.map(({emotion, strength}) => [emotion, strength]), [[1, 50]]);
+  baby.words.push(0, 0, 80, 80, 100);
+  baby.hold([146, 110]);
+  baby.tick();
+  // Word 100 (25) fails it, so the eyes open to a sad look in the update after.
+  assert.deepEqual(baby.asks(), ["closed"]);
+  baby.words.push(80, 80, 80);
+  baby.tick();
+  assert.deepEqual(baby.asks(), ["sad"]);
+  // The suckle state ends the cry and takes its emotion away, so that the next update's expression opens the eyes.
+  baby.tick();
+  assert.deepEqual(baby.stages(), [0, -1]);
+  assert.deepEqual(baby.state.emotions, []);
+  baby.tick();
+  assert.deepEqual(baby.asks().at(-1), "normal");
+});
+
+test("the high chair covers the tears its baby sheds", () => {
+  const baby = chairBaby({words: [0], fullness: 5});
+  baby.seat();
+  baby.words.push(80, 80, 80, 80);
+  baby.hold([300, 150]);
+  baby.tick();
+  // The next update draws for both eyes' tears, words 0 and 100, and then for the cry as above. The left eye's falls.
+  baby.state.voice.cry.shed = true;
+  baby.words.push(0, 100, 80, 80, 80);
+  baby.tick();
+  assert.deepEqual(baby.words, []);
+  assert.deepEqual(baby.tears(), [false]);
+});
+
+test("a baby shuts its eyes at a fifth of its completed suckle actions", () => {
+  // Each completed action of state 46 from the second on draws the full chance's word where the baby is full, its eyes
+  // and the next action. Word 76 (19) closes the eyes and word 80 (20) opens them.
+  const baby = chairBaby({words: [0], fullness: 50});
+  baby.seat();
+  baby.asks();
+  const seen = [];
+  for (const word of [76, 80]) {
+    // The next action's draw follows the eyes'.
+    baby.words.push(word, 0);
+    while (baby.words.length) baby.tick();
+    seen.push(...baby.asks());
+  }
+  assert.deepEqual(seen, ["closed", "normal"]);
 });
 
 test("a hungry baby lifted out of the suckle state runs the same exit and starts the cry", () => {

@@ -261,8 +261,10 @@ class NurseryPropTests(unittest.TestCase):
         # The -64 roll maps (x, y) to (-y, x): ball 1 at (0, -20) rests at (20, 0).
         self.assertEqual((toy["rect"], toy["origin"]), ((741, 559, 781, 581), (750, 570)))
         shapes = drawn(toy["shapes"])
-        self.assertEqual([name for name, _ in shapes], ["ball 0", "line 2 1", "ball 1", "ball 2"])
-        knob, line, _, handle = (pixels for _, pixels in shapes)
+        # The Rattle's module asks for the outline around the model, drawn after the balls in color 244.
+        self.assertEqual([name for name, _ in shapes], ["ball 0", "line 2 1", "ball 1", "ball 2", "outline "])
+        knob, line, _, handle, outline = (pixels for _, pixels in shapes)
+        self.assertEqual(set(outline.values()), {244})
         letters = {244: "#", 20: "a", 22: "c", 115: "e"}
         # Outline mode 1 puts one outline pixel at both ends of each row, so the top and bottom rows keep fill.
         self.assertEqual(picture(knob, letters), ["..#a#..", ".#aaa#.", "#aaaaa#", "#aaaaa#", "#aaaaa#", ".#aaa#.",
@@ -291,7 +293,7 @@ class NurseryPropTests(unittest.TestCase):
         eye = {(x, y): COLORS[5] for x in range(4) for y in range(4)}
         shapes = (svg_runs(eye, 'data-ball="0"') + svg_runs({(0, 3): COLORS[7], (1, 3): COLORS[7]}, 'data-ball="1"')
                   + f'<clipPath id="c"><path d="{run_path(eye)}"/></clipPath>'
-                  + f'<circle cx="4" cy="2" r="2" fill="{COLORS[9]}" clip-path="url(#c)"/>')
+                  + f'<g clip-path="url(#c)"><circle cx="4" cy="2" r="2" fill="{COLORS[9]}"/></g>')
         draw_shapes(indices, 8, 6, shapes, COLORS, (1, 1))
         # Runs fill their own pixels. The iris fills pixel centers inside its circle that lie in the eye's pixels.
         self.assertEqual([list(indices[row * 8:row * 8 + 8]) for row in range(6)], [
@@ -483,8 +485,8 @@ class NurseryPropTests(unittest.TestCase):
         # Milk bottom 250 precedes the ball's 301, so the ball covers the milk's lowest ball. The milk's line, its
         # left edge and ball 1's fill show above it.
         self.assertEqual((at(249, 223), at(246, 238), at(245, 239), at(249, 243)), (11, 244, 10, 30))
-        # The Intercom and the clipped Rattle both end at 275. Creation order draws the Rattle last.
-        self.assertEqual((at(379, 268), at(366, 269), at(359, 264)), (21, 40, 20))
+        # The Intercom and the clipped Rattle both end at 275. Creation order draws the Rattle last, its outline too.
+        self.assertEqual((at(379, 267), at(379, 268), at(366, 269), at(359, 264)), (21, 244, 40, 20))
 
     def test_playable_nursery_hands_the_pose_view_s_script_sounds_to_the_baby_s_sounds(self):
         # The baby's voice and the other soundPlay commands of the pose view play from the script bank
@@ -584,9 +586,15 @@ class NurseryPropTests(unittest.TestCase):
         shapes = drawn(toy["shapes"])
         # The head's paint follows it from the last row. Color 23 lies wholly under the larger color 21 drawn after
         # it and keeps no pixels. The hand's line precedes added ball 4, the first of its endpoints drawn, and the
-        # nearer balls follow.
+        # nearer balls follow. The outline comes last.
         self.assertEqual([name for name, _ in shapes], ["ball 0", "ball 1", "paint 1", "paint 1", "paint 1",
-                                                        "line 2 4", "ball 4", "ball 2", "ball 5"])
+                                                        "line 2 4", "ball 4", "ball 2", "ball 5", "outline "])
+        # A doll's ball state asks for the outline (babyz/live-drawing.md#the-outline-around-the-baby): palette color
+        # 244 on every pixel of the doll's shape that has none of the shape to one of its sides.
+        whole = set().union(*(pixels for _, pixels in shapes[:-1]))
+        self.assertEqual(set(shapes[-1][1].values()), {244})
+        self.assertEqual(set(shapes[-1][1]), {(x, y) for x, y in whole
+                                              if {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} - whole})
         paints = [pixels for name, pixels in shapes if name == "paint 1"]
         self.assertEqual([set(pixels.values()) for pixels in paints], [{22}, {21}, {20}])
         # XDrawClipCircle keeps each paint ball inside the head's rows; the one moved out to the rim keeps two columns.

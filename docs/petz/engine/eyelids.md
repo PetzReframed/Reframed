@@ -220,7 +220,8 @@ flags; the original look opcodes remain unsupported rather than being reduced
 to this one operation. `CalcEyeDir` rotates and averages eye-basis vectors;
 its name alone does not establish world-target conversion.
 
-`eyelidPose` in `web/petz/eyelids.js` implements the independently recovered
+`eyelidPose` in `web/petz/eyelids.js`, over the rules that Babyz shares
+in `web/shared/eyelids.js`, implements the independently recovered
 pose portion (`0x459df3..0x45a2df`) for explicit raw eye rotations, optional
 head rotation and neutral global actor rotation:
 
@@ -273,7 +274,7 @@ that single stored value to both eyes and starts with
 `(rawRandom >> 2) % 100 + 30`. Positive countdowns only decrement and return;
 the next zero-count call changes state. Reopening also has additional
 shell/actor/brain-dependent branches, implemented by `stepBlink` in
-`web/petz/eyelids.js`:
+`web/shared/eyelids.js`, which Babyz also uses:
 
 - The primary PetSprite vtable is `0x5b7e28`, confirmed by its constructor
   at `0x4cfb23`. Slots +0x2b8, +0x310, +0x4f0 and +0x820 resolve to
@@ -427,7 +428,7 @@ Verified controller details:
   from the preview's selected expression and explicit starting values.
 - Linear aim uses direct target-minus-current at `0x469e89`, without angular
   normalization at `0x46a16a..0x46a188`. The shared `advanceAim` kernel in
-  `web/petz/motion.js` retains the existing yaw/head solver's stopping-distance,
+  `web/shared/fudger-aim.js` retains the existing yaw/head solver's stopping-distance,
   capture, acceleration, signed half-away rounding and damping arithmetic.
   Yaw/head callers still apply their original difference and normalization rules.
 - `eyelidAimTrace` in `web/petz/eyelids.js` accepts explicit initial/target values

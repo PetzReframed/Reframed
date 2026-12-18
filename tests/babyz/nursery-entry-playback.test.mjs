@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bindBabyPicking, bindEntryPlayback, bindGazeControl, descentPositions, drawGoal, dropFrameIds, highDropPosition, playDiaperCue, sampleEntryPoint, searchGoals } from "../../web/babyz/entry-playback.mjs";
 import { restoreNurseryWindows } from "../../web/babyz/window-state.mjs";
+import { lookList } from "./looks-fixture.mjs";
 
 test("Nursery gaze control centers every frame and restores its own initial eye offsets", () => {
   const control = {checked: true, addEventListener(type, listener) { this[type] = listener; }};
@@ -165,7 +166,9 @@ test("Nursery picking uses the current pose, frontmost strict ball bounds and tr
   };
   let cues = 0;
   const scuffles = [];
-  const words = [196, 200];
+  // The two scuffles' percents, 49 and 50, behind what each drop draws, the turn it lands at and whether the baby
+  // looks at a block.
+  const drop = [40, 0], words = [...drop, ...drop, 196, ...drop, 200, ...drop];
   clock.Math = {random: () => words.shift() / 32768};
   bindBabyPicking({getElementById: id => nodes[id]}, room, () => { holds++; }, clock,
                   () => { cues++; }, group => scuffles.push(group));
@@ -370,8 +373,10 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, timers, resumes: 0, goals: [], words};
-  baby.binding = bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => {}, () => {}, goal => {
+  const {hear: hearLook, looks} = lookList();
+  const baby = {room, timers, resumes: 0, goals: [], words, looks};
+  const doc = {getElementById: id => nodes[id], dispatchEvent: hearLook};
+  baby.binding = bindBabyPicking(doc, room, () => {}, clock, () => {}, () => {}, goal => {
     baby.resumes++;
     baby.goals.push(goal);
   });
@@ -379,7 +384,11 @@ function heldBaby(frames, {width = 320, height = 160, words = [0], reduced = fal
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
   baby.move = (x, y) => handlers.pointermove(event(x, y));
-  baby.release = (x, y) => handlers.pointerup(event(x, y));
+  // The drop draws the turn it lands at, 0 for word 40, and whether the baby looks at a block (word 0).
+  baby.release = (x, y) => {
+    words.unshift(40, 0);
+    handlers.pointerup(event(x, y));
+  };
   baby.tick = () => {
     assert.equal(timers.length, 1);
     timers.shift()();
@@ -412,12 +421,21 @@ test("a completed landing resumes the planner one update after its final frame u
 test("a baby the player carries to another room before its landing ends draws its goals there", () => {
   // The lift turned the goals off, and leaving cancels the landing whose end would have turned them on again
   // (babyz/bugs/port/a-baby-carried-away-mid-landing-stopped-playing.md). Word 8 hides the arriving baby for five
-  // updates, words 4 and 400 place it, and word 0 draws its next goal.
-  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"], {words: [8, 4, 400, 0]});
+  // updates, words 4, 0 and 400 place it, and word 0 draws its next goal.
+  const baby = heldBaby(["entry-reference-0", "held-reference-0", "landing-0", "landing-1"],
+                        {words: [8, 4, 0, 400, 0]});
   baby.press(60, 110);
+  // The hand has the baby look at the player as it takes it and in each update until the baby has turned away, and so
+  // do the fall and the landing in each of theirs.
+  assert.deepEqual(baby.looks(), [["user"], ["user"]]);
   baby.release(60, 110);
   assert.equal(baby.room.href, "#landing-0");
+  assert.deepEqual(baby.looks(), [["user"]]);
+  baby.tick();
+  assert.deepEqual(baby.looks(), [["user"]]);
   baby.binding.stop();
+  // A baby that leaves holds its head straight.
+  assert.deepEqual(baby.looks(), [["fresh"]]);
   assert.deepEqual(baby.timers, []);
   baby.binding.arrive("Kitchen");
   assert.deepEqual(baby.words, [0]);

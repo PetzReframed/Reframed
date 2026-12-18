@@ -1,0 +1,212 @@
+// The butterflies at the Attic's window (web/babyz/butterflies.mjs, babyz/toys.md#the-flowers-and-the-butterflies):
+// the room looks on every 14th update once 840 have passed since the page started, and sends for a butterfly with
+// its draws. A new butterfly starts on the window's edge, shows its first frame about its draw point and is kept
+// inside the window. It flutters with the wind toward its point on the sill, keeps still once its wait is spent, waits
+// while the house page hides its room, and is a copy of its kind's model in the room's layer.
+import assert from "node:assert/strict";
+import test from "node:test";
+import {bindButterflies, butterflyWind, flyButterflies} from "../../web/babyz/butterflies.mjs";
+
+// The Attic's window and the points of its sill (Attic RVA 0x1737-0x18aa).
+const WINDOW = [395, 18, 631, 180], SILL = [[465, 176], [512, 176], [565, 176]];
+// A kind's groups: 20 FlyA frames, every second one a pixel smaller on each side, and 20 FlyB frames.
+const groups = () => [
+  Array.from({length: 20}, (_, index) => ({name: `FlyA ${index}`,
+                                           rect: index % 2 ? [-4, 1, 24, 29] : [-5, 0, 25, 30]})),
+  Array.from({length: 20}, (_, index) => ({name: `FlyB ${index}`, rect: [-10, 5, 30, 25]})),
+];
+
+// An Attic under an injected clock, with a still wind. `pick` answers each draw from its range, 0 unless given. Each
+// butterfly's view keeps the frames it drew with their offsets.
+function room({pick = () => 0, width = 1024, sill = SILL} = {}) {
+  Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
+  const timers = new Set(), asked = [], views = [], state = {hidden: false};
+  const clock = {setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); return fn; }};
+  const butterflies = flyButterflies({
+    width, window: WINDOW, sill, hidden: () => state.hidden,
+    draw(range) {
+      const value = pick(range);
+      assert.ok(Number.isInteger(value) && value >= 0 && value < range, `a draw of ${value} from ${range}`);
+      asked.push(range);
+      return value;
+    },
+    butterfly(variety) {
+      const view = {variety, groups: groups(), drawn: [],
+                    draw: (frame, offset) => view.drawn.push([frame.name, ...offset])};
+      views.push(view);
+      return view;
+    },
+  }, clock);
+  // One update of the page, which answers the ranges of the draws it asked for.
+  const update = () => {
+    const start = asked.length;
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+    return asked.slice(start);
+  };
+  const run = updates => Array.from({length: updates}, update).flat();
+  return {butterflies, views, state, update, run};
+}
+
+test("the room looks on every 14th update from the 840th after the start and lets in 2 or 3 butterflies", () => {
+  const {butterflies, views, update, run} = room();
+  // The page's start stands for the game's, whose loading of the room chooses the 840th update for the first look:
+  // the 854th update is the first 14th one after it.
+  assert.deepEqual(run(853), []);
+  // The look draws the next look, 30 times 14 updates later, its 5 in a hundred and the 2 or 3 butterflies the room
+  // lets in. The new butterfly draws its kind, its wait, FlyA, its point, the window's left edge and its height.
+  assert.deepEqual(update(), [171, 100, 2, 2, 210, 2, 3, 2, 163]);
+  const [fly] = butterflies;
+  assert.deepEqual([butterflies.length, views[0].variety, fly.rect, fly.wait, fly.point, fly.queue.length],
+                   [1, 0, [395, 18, 395, 18], 210, 0, 20]);
+  // It is drawn from its first update.
+  assert.deepEqual(views[0].drawn, []);
+  // Until the next look only the butterfly draws: the wind, its flutter, its waits and its groups. The look chose the
+  // 1274th update, a 14th one, but the room looks only once the chosen update has passed (0x689d0f).
+  assert.ok(!run(433).includes(171));
+  // On the 1288th update the butterfly updates first, and the room, with one butterfly, lets in a second one.
+  assert.deepEqual(update(), [2, 2, 2, 2, 171, 100, 2, 2, 210, 2, 3, 2, 163]);
+  assert.equal(butterflies.length, 2);
+  // With two in it, the next look, on the 1722nd update, lets in none.
+  run(433);
+  assert.deepEqual(update().slice(-3), [171, 100, 2]);
+  assert.equal(butterflies.length, 2);
+});
+
+test("a new butterfly shows FlyA from its first update with its middle on its draw point, inside the window", () => {
+  const {butterflies, views, update, run} = room();
+  run(854);
+  // The first update turns the wind 0.1 slower and lower, and its speed stays at least 0.5. The butterfly's own speed
+  // and angle go 0.2 lower, it moves by them and by the wind's, and the pull of 0.1 takes it toward (465, 176). Its
+  // draw point ends at (396, 17), where the middle of FlyA's first frame, (10, 15), goes.
+  assert.deepEqual(update(), [2, 2, 2, 2]);
+  assert.deepEqual(views[0].drawn, [["FlyA 0", 386, 2]]);
+  assert.deepEqual(butterflyWind, {speed: 0.5, angle: -0.1, tick: 855});
+  const [fly] = butterflies;
+  assert.deepEqual([fly.speed, fly.angle, fly.pull, fly.wait, fly.rect], [0.5, -0.2, 0.1, 209, [381, 2, 411, 32]]);
+  // That frame reaches 14 columns left of the window and 16 rows above it, which the next update puts right first.
+  // The butterfly then flies one column right, and the next frame keeps the place of the one before it.
+  update();
+  assert.deepEqual(views[0].drawn[1], ["FlyA 1", 401, 18]);
+  assert.deepEqual(fly.rect, [397, 19, 425, 47]);
+});
+
+test("the other draws give the other kind, FlyB, the second point and the window's right edge", () => {
+  const {butterflies, views, update, run} = room({pick: () => 1});
+  run(853);
+  assert.deepEqual(update(), [171, 100, 2, 2, 210, 2, 3, 2, 163]);
+  const [fly] = butterflies;
+  assert.deepEqual([views[0].variety, fly.rect, fly.wait, fly.point, fly.queue[0].name],
+                   [1, [631, 19, 631, 19], 211, 1, "FlyB 0"]);
+  update();
+  assert.deepEqual(views[0].drawn, [["FlyB 0", 621, 4]]);
+  assert.deepEqual(butterflyWind, {speed: 0.5, angle: 0.1, tick: 855});
+  // FlyB's first frame reaches 20 columns right of the window and 9 rows above it.
+  update();
+  assert.deepEqual(views[0].drawn[1], ["FlyB 1", 603, 13]);
+});
+
+test("a butterfly whose wait is spent keeps still for an update, waits 70 to 139 updates and loses its pull", () => {
+  // A point in the middle of the window keeps the butterfly clear of the window's edges.
+  const {butterflies, views, update, run} = room({sill: [[513, 99]]});
+  run(854 + 210);
+  const [fly] = butterflies;
+  assert.deepEqual([fly.wait, fly.pull > 4, views[0].drawn.at(-1)], [0, true, ["FlyA 9", 501, 85]]);
+  // It draws the wind and its new wait, and only its frame changes.
+  assert.deepEqual(update(), [2, 2, 70]);
+  assert.deepEqual([fly.wait, fly.pull, views[0].drawn.at(-1)], [70, 0, ["FlyA 10", 501, 85]]);
+  // Then it flutters again, pulled by 0.1.
+  assert.deepEqual(update(), [2, 2, 2, 2]);
+  assert.deepEqual([fly.wait, fly.pull], [69, 0.1]);
+});
+
+test("a hidden room keeps its butterflies as they are and makes no look, and a look due meanwhile comes later", () => {
+  const {views, state, update, run} = room();
+  state.hidden = true;
+  assert.deepEqual(run(900), []);
+  // Entered on the 901st update, the room looks on the 910th, the first 14th update since its look came due.
+  state.hidden = false;
+  assert.deepEqual(run(9), []);
+  assert.deepEqual(update(), [171, 100, 2, 2, 210, 2, 3, 2, 163]);
+  update();
+  assert.equal(views[0].drawn.length, 1);
+  state.hidden = true;
+  assert.deepEqual(run(30), []);
+  assert.equal(views[0].drawn.length, 1);
+  // Entered again on the 942nd update, the butterfly goes on and the room keeps the look it chose for after the 1330th
+  // update: it looks on the 1344th.
+  state.hidden = false;
+  assert.deepEqual(update(), [2, 2, 2, 2]);
+  assert.equal(views[0].drawn.length, 2);
+  assert.ok(!run(1343 - 942).includes(171));
+  assert.ok(update().includes(171));
+});
+
+test("an indoor room no wider than 950 pixels lets in no butterfly", () => {
+  const {butterflies, run} = room({width: 950});
+  assert.deepEqual(run(854), [171]);
+  assert.deepEqual(run(434), [171]);
+  assert.equal(butterflies.length, 0);
+});
+
+// A butterfly layer as the preparer writes it in a room 1024 pixels wide: the window, the points of its sill and a
+// hidden model of each kind, whose two FlyA frames and one FlyB frame are hidden too.
+function layerDocument() {
+  const element = attributes => ({
+    attributes, getAttribute: key => attributes[key] ?? null,
+    setAttribute(key, value) { attributes[key] = String(value); },
+    removeAttribute(key) { delete attributes[key]; },
+  });
+  const images = () => [["FlyA", -5, 0, 30, 30], ["FlyA", -4, 1, 28, 28], ["FlyB", -10, 5, 40, 20]].map(
+    ([group, x, y, width, height]) => element({"data-butterfly-frame": group, x: String(x), y: String(y),
+                                               width: String(width), height: String(height), display: "none"}));
+  const copies = [0, 0];
+  function model(variety, attributes) {
+    const frames = images();
+    const node = {
+      ...element({...attributes}), frames,
+      querySelectorAll: selector => frames.filter(
+        frame => `[data-butterfly-frame="${frame.attributes["data-butterfly-frame"]}"]` === selector),
+      cloneNode(deep) {
+        assert.equal(deep, true);
+        copies[variety]++;
+        return model(variety, node.attributes);
+      },
+    };
+    return node;
+  }
+  const models = [0, 1].map(variety => model(variety, {"data-butterfly-variety": String(variety), display: "none"}));
+  const layer = {
+    ...element({"data-butterfly-layer": "", "data-window": WINDOW.join(","),
+                "data-sill": SILL.map(point => point.join(",")).join(" ")}),
+    children: [...models], ownerSVGElement: {viewBox: {baseVal: {width: 1024}}},
+    querySelector: selector => models.find(
+      node => `[data-butterfly-variety="${node.attributes["data-butterfly-variety"]}"]` === selector) ?? null,
+    append(node) { layer.children.push(node); },
+    closest: () => null,
+  };
+  const doc = {querySelectorAll: selector => (selector === "[data-butterfly-layer]" ? [layer] : [])};
+  return {doc, layer, models, copies};
+}
+
+test("a butterfly of the page is a copy of its kind's model in the room's layer, shown from its first update", () => {
+  Object.assign(butterflyWind, {speed: 0, angle: 0, tick: 0});
+  const {doc, layer, models, copies} = layerDocument();
+  const timers = new Set();
+  // Every draw of the page is 0, as in the first cases.
+  bindButterflies(doc, {Math: {random: () => 0}, setTimeout(fn, ms) { assert.equal(ms, 30); timers.add(fn); }});
+  const update = () => {
+    for (const fn of [...timers]) { timers.delete(fn); fn(); }
+  };
+  for (let count = 0; count < 854; count++) update();
+  assert.deepEqual([copies, layer.children.length], [[1, 0], 3]);
+  const copy = layer.children[2];
+  assert.deepEqual([copy.attributes["data-butterfly"], copy.attributes.display,
+                    "data-butterfly-variety" in copy.attributes], ["", "none", false]);
+  update();
+  assert.deepEqual([copy.attributes.display, copy.attributes.transform], [undefined, "translate(386 2)"]);
+  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), [undefined, "none", "none"]);
+  update();
+  assert.equal(copy.attributes.transform, "translate(401 18)");
+  assert.deepEqual(copy.frames.map(frame => frame.attributes.display), ["none", undefined, "none"]);
+  assert.deepEqual(models.map(node => node.attributes.display), ["none", "none"]);
+});

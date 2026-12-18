@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {bindKitchenFridge, gentle, inside, settledTranslation} from "../../web/babyz/kitchen-fridge.mjs";
+import {bindToyMotion} from "../../web/babyz/intercom.mjs";
+import {bindKitchenFridge, gentle, inside} from "../../web/babyz/kitchen-fridge.mjs";
 
 test("rectangles take their left and top edges, and a release is gentle below 30", () => {
   for (const [point, expected] of [[[10, 20], true], [[29, 39], true], [[30, 25], false], [[15, 40], false],
@@ -11,10 +12,6 @@ test("rectangles take their left and top edges, and a release is gentle below 30
   assert.equal(gentle([18, 23], [0, 0]), true);
   assert.equal(gentle([18, 24], [0, 0]), false);
   assert.equal(gentle([0, 30], [0, 1]), true);
-  // The rectangle spans y -10 to 20 in the food's own coordinates.
-  assert.deepEqual(settledTranslation([10, 50], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(settledTranslation([10, 71], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(settledTranslation([10, 120], [-5, -10, 5, 20], 90), [10, 120]);
 });
 
 class FakeNode {
@@ -59,8 +56,10 @@ const image = (dataset, [x, y, width, height], display) =>
 
 // An authored refrigerator: the door's rectangle (10, 20)-(80, 120), six slots in two rows, a bottle in slot 0 and a
 // jar in slot 2 that a slot of the first row shows in its away frame 1 and of the second in frame 2. localStorage is
-// the browser's storage the page keeps its foods in, if any.
-function kitchen(localStorage = undefined) {
+// the browser's storage the page keeps its foods in, if any. `materials` gives the room the rows of materials of its
+// surface map, which the real page has and with which a toy rebounds and rolls. `words` are the random words a food
+// draws its friction and bounce from.
+function kitchen(localStorage = undefined, {materials, words} = {}) {
   const places = [[1, -100, -40], [1, -85, -40], [1, -70, -40], [2, -100, 0], [2, -85, 0], [2, -70, 0]];
   const awayOne = image({awayFrame: "1"}, [170, 60, 10, 10]), awayTwo = image({awayFrame: "2"}, [170, 90, 12, 10], "none");
   const jarStored = new FakeNode("g", {dataset: {stored: "banana-food-jar", slot: "2", food: "banana-food-jar",
@@ -80,7 +79,8 @@ function kitchen(localStorage = undefined) {
   opened.hidden = true;
   const magnets = new FakeNode("img", {dataset: {fridgeShown: "shut"}});
   // The floor lies at y 200 under every column.
-  const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {roomFloors: "200,200,200,200", floorCell: "100"}});
+  const pose = new FakeNode("use", {id: "room-entry-pose", dataset: {
+    roomFloors: "200,200,200,200", floorCell: "100", ...(materials ? {roomMaterials: materials} : {})}});
   // The jar's frames in its own coordinates: two grabbed, two dropped and the resting frame (267, 289)-(310, 337).
   const frames = [image({foodFrame: "grabbed"}, [267, 276, 43, 48], "none"), image({foodFrame: "grabbed"}, [266, 276, 43, 48], "none"),
                   image({foodFrame: "dropped"}, [267, 276, 43, 48], "none"), image({foodFrame: "dropped"}, [266, 281, 43, 48], "none"),
@@ -98,11 +98,17 @@ function kitchen(localStorage = undefined) {
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     localStorage,
   };
+  if (words) {
+    clock.Math = {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }};
+  }
   const events = [];
-  for (const type of ["babyz-fridge-door", "babyz-fridge-food-pickup", "babyz-fridge-food-drop"]) {
+  for (const type of ["babyz-fridge-door", "babyz-fridge-food-pickup", "babyz-fridge-food-drop",
+                      "babyz-fridge-food-contact"]) {
     doc.addEventListener(type, event => events.push([type.replace("babyz-fridge-", ""), event.detail]));
   }
   bindKitchenFridge(doc, clock);
+  // The page's module of the movable toys runs the motion that a food asks for with babyz-toy-motion.
+  bindToyMotion(doc, clock);
   const pointer = (type, [clientX, clientY], timeStamp, target) =>
     ({type, clientX, clientY, timeStamp, target, pointerId: 1, isPrimary: true, button: 0, bubbles: true});
   const at = (node, type, point, timeStamp) => node.dispatchEvent(pointer(type, point, timeStamp, node));
@@ -146,7 +152,7 @@ test("a press on the shut door's opening region opens it and one on a strip of t
   assert.equal(k.events.length, 2);
 });
 
-test("the hand takes a food out of its slot, carries it at its hold magic and sets it down on the floor", () => {
+test("the hand takes a food out of its slot, carries it at its hold magic and lets it fall to the floor", () => {
   const k = kitchen();
   k.press([40, 50]);
   // Slot 2 lies at (61, 30)-(75, 60). The hand holds the jar's point (300, 300).
@@ -169,23 +175,34 @@ test("the hand takes a food out of its slot, carries it at its hold magic and se
   // A press on the door while the food is held does nothing.
   k.press([79, 50], 1010);
   assert.equal(k.fridge.dataset.open, "true");
-  // Released gently far from the refrigerator, the food falls to the floor at y 200: its resting bottom, 337, goes
-  // to 201.
+  // Released gently far from the refrigerator, the food plays its drop and falls from where the hand let it go.
   k.move([150, 100], 1100);
   assert.equal(k.jar.getAttribute("transform"), "translate(-150 -200)");
   k.release([150, 100], 1200);
-  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -136)");
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -200)");
   assert.equal(k.jar.dataset.held, undefined);
   assert.equal(k.scene.dataset.heldToy, undefined);
   assert.deepEqual(k.events.at(-1), ["food-drop", {food: "banana-food-jar"}]);
-  // Dropped0, then Resting0.
+  // Dropped0, then Resting0, one frame each update, while each update of the motion moves the food: the fall gains
+  // 6.5 an update, and the food is drawn 2.7 lower for each update it has come forward.
   assert.equal(k.frames[2].getAttribute("display"), null);
   k.tick();
   assert.deepEqual(k.visibleFrames(), ["dropped"]);
   assert.equal(k.frames[3].getAttribute("display"), null);
   k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -192)");
+  k.tick();
   assert.deepEqual(k.visibleFrames(), ["resting"]);
-  assert.deepEqual(k.timers, []);
+  const path = [];
+  while (k.timers.length) {
+    k.tick();
+    path.push(k.jar.getAttribute("transform"));
+  }
+  // This room has no map of materials, so the food stops where it meets the floor at y 200, on the fifth update: its
+  // resting bottom, 337, comes to 201 and is drawn 13 lower.
+  assert.deepEqual(path, ["translate(-150 -177)", "translate(-150 -156)", "translate(-150 -130)",
+                          "translate(-150 -123)"]);
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
   // The slot stays empty: a press there now acts on nothing.
   k.press([62, 40], 1300);
   assert.equal(k.jar.dataset.held, undefined);
@@ -199,7 +216,7 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   k.release([150, 100], 1200);
   k.tick();
   k.tick();
-  // A fast release over an empty slot sets the food down instead, without the drop sound: the hand moved from
+  // A fast release over an empty slot lets the food fly instead, without the drop sound: the hand moved from
   // (140, 180) at the previous update to (50, 80).
   k.pressJar([140, 180], 3000);
   assert.equal(k.jar.getAttribute("transform"), "translate(-160 -120)");
@@ -211,7 +228,7 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   assert.equal(k.events.filter(([type]) => type === "food-drop").length, 1);
   k.tick();
   k.tick();
-  // A gentle release with the hand over the filled slot 0 sets it down too, with the drop sound.
+  // A gentle release with the hand over the filled slot 0 lets it fall too, with the drop sound.
   k.pressJar([30, 180], 4000);
   k.move([35, 40], 4100);
   k.release([35, 41], 4110);
@@ -236,10 +253,10 @@ test("a gentle release over an empty slot of the open refrigerator puts the food
   assert.equal(k.jar.dataset.held, "true");
 });
 
-test("a cancelled hold returns the food to its slot, and the stored bottle stays in its own", () => {
+test("a cancelled hold returns the food to its slot while a bottle without a carry model stays in its own", () => {
   const k = kitchen();
   k.press([40, 50]);
-  // Slot 0 holds the Milk Bottle, which the page does not let the hand take: the press does nothing.
+  // This fixture has a shelf image alone. kitchen-spoon.test.mjs provides the Milk Bottle the hand can take.
   k.press([31, 31], 900);
   assert.equal(k.bottleStored.getAttribute("display"), null);
   assert.equal(k.scene.dataset.heldToy, undefined);
@@ -256,7 +273,7 @@ test("a cancelled hold returns the food to its slot, and the stored bottle stays
 // A model of the browser's storage over the records of `records`, a Map.
 const storage = records => ({getItem: key => records.get(key) ?? null, setItem: (key, value) => records.set(key, String(value))});
 
-test("a reload puts the food back where the hand left it, in a slot or on the floor, or keeps it in the closet", () => {
+test("a reload puts the food back in its slot or where it came to rest, or keeps it in the closet", () => {
   const records = new Map();
   let k = kitchen(storage(records));
   k.press([40, 50]);
@@ -264,22 +281,29 @@ test("a reload puts the food back where the hand left it, in a slot or on the fl
   k.press([62, 40], 1000);
   k.cancel(1050);
   assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 2}]);
-  // Set down at translate(-150 -136), its resting rectangle (267, 289)-(310, 337) lies at (117, 153)-(160, 201).
+  // Let go at translate(-150 -200), its resting rectangle (267, 289)-(310, 337) lies at (117, 89)-(160, 137). The
+  // Kitchen keeps that place at once, for a reload during the fall.
   k.press([62, 40], 1100);
   k.move([150, 100], 1200);
   k.release([150, 100], 1300);
-  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", rect: [117, 153, 160, 201]}]);
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")),
+                   [{id: "banana-food-jar", rect: [117, 89, 160, 137]}]);
+  // It comes to rest at translate(-150 -123), and the Kitchen keeps the place again.
+  while (k.timers.length) k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -123)");
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")),
+                   [{id: "banana-food-jar", rect: [117, 166, 160, 214]}]);
   // After a reload it rests there, its slot is empty and the bottle stays in slot 0.
   k = kitchen(storage(records));
   assert.deepEqual([k.jar.getAttribute("display"), k.jar.getAttribute("transform"), k.visibleFrames()],
-                   [null, "translate(-150 -136)", ["resting"]]);
+                   [null, "translate(-150 -123)", ["resting"]]);
   assert.deepEqual([k.jarStored.getAttribute("display"), k.bottleStored.getAttribute("display")], ["none", null]);
   assert.deepEqual(k.timers, []);
   k.press([40, 50]);
   k.press([62, 40], 2000);
   assert.equal(k.jar.dataset.held, undefined);
   // From the floor into slot 4, which a reload shows in the second row's frame at that slot's offset.
-  k.pressJar([150, 164], 5000);
+  k.pressJar([150, 177], 5000);
   k.move([50, 80], 5100);
   k.release([51, 81], 5130);
   assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")), [{id: "banana-food-jar", slot: 4}]);
@@ -305,4 +329,88 @@ test("a reload puts the food back where the hand left it, in a slot or on the fl
     assert.deepEqual([k.jarStored.dataset.slot, k.jarStored.getAttribute("display"), k.jar.dataset.putAway],
                      ["2", null, undefined], String(kept));
   }
+});
+
+// A room with its rows of materials, as the real page's, and a jar that draws friction 28 + 4 and bounce 15 + 10 from
+// the words 16 and 40: (word >> 2) % 5 and (word >> 2) % 11.
+const floored = () => ({materials: "0000,0000,0000", words: [16, 40]});
+
+test("on a floor with materials a food bounces, slides to rest and plays each floor contact", () => {
+  const records = new Map();
+  let k = kitchen(storage(records), floored());
+  const sounds = () => k.events.map(([type]) => type).filter(type => type === "food-drop" || type === "food-contact");
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([150, 100], 1100);
+  k.release([150, 100], 1200);
+  // A gentle release plays the drop at once. The floor contacts follow from the motion.
+  assert.deepEqual(sounds(), ["food-drop"]);
+  // The filmstrip's second frame, the motion's first update and the resting frame, as on a floor without materials.
+  for (let i = 0; i < 3; i++) k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -192)");
+  const path = [];
+  while (k.timers.length) {
+    k.tick();
+    path.push([k.jar.getAttribute("transform"), sounds().length - 1]);
+  }
+  assert.deepEqual(path, [
+    ["translate(-150 -177)", 0], ["translate(-150 -156)", 0], ["translate(-150 -130)", 0],
+    // The fifth update meets the floor at a fall of 30.6. The sixth turns it back up by the bounce,
+    // (-30.6 * 0.97 + 6.5) * 0.25 = -5.8, and the seventh plays that contact.
+    ["translate(-150 -123)", 0], ["translate(-150 -125)", 0], ["translate(-150 -123)", 1],
+    // Back on the floor at a fall below 15, the food plays the contact at once and slides to rest by its friction.
+    ["translate(-152 -115)", 1], ["translate(-152 -114)", 2], ["translate(-152 -112)", 2],
+    ["translate(-152 -111)", 2],
+  ]);
+  assert.deepEqual(sounds(), ["food-drop", "food-contact", "food-contact"]);
+  assert.deepEqual(k.events.at(-1), ["food-contact", {food: "banana-food-jar"}]);
+  // The Kitchen keeps the place where the food came to rest, and a reload shows it there.
+  assert.deepEqual(JSON.parse(records.get("babyz:Kitchen:foods")),
+                   [{id: "banana-food-jar", rect: [115, 178, 158, 226]}]);
+  k = kitchen(storage(records), floored());
+  assert.deepEqual([k.jar.getAttribute("transform"), k.visibleFrames(), k.timers],
+                   ["translate(-152 -111)", ["resting"], []]);
+});
+
+test("the hand stops a falling food, a cancelled hold lets it fall on, and a thrown food flies with the hand", () => {
+  const k = kitchen(undefined, floored());
+  const count = name => k.events.filter(([type]) => type === name).length;
+  k.press([40, 50]);
+  k.press([62, 40], 1000);
+  k.move([150, 100], 1100);
+  k.release([150, 100], 1200);
+  for (let i = 0; i < 5; i++) k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -156)");
+  assert.equal(k.timers.length, 1);
+  // The hand takes the food out of the air. Its motion stops, and only the Grabbed0 frames go on.
+  k.pressJar([170, 150], 2000);
+  assert.equal(k.jar.getAttribute("transform"), "translate(-130 -150)");
+  k.tick();
+  k.tick();
+  assert.deepEqual(k.timers, []);
+  assert.equal(k.jar.getAttribute("transform"), "translate(-130 -150)");
+  // A cancelled hold puts it back where the hand took it, and it falls on to where an unbroken fall ends.
+  k.cancel(2100);
+  assert.equal(k.jar.getAttribute("transform"), "translate(-150 -156)");
+  assert.deepEqual(k.visibleFrames(), ["resting"]);
+  assert.equal(k.timers.length, 1);
+  while (k.timers.length) k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-152 -111)");
+  assert.deepEqual([count("food-drop"), count("food-contact")], [1, 2]);
+  // Thrown with the jar's draw point inside the open refrigerator and the hand over its empty slot 5,
+  // (61, 70)-(75, 100): the hand moved 30 in one update, which is not below 30. The refrigerator is not asked, no drop
+  // plays and the food flies on with that move.
+  k.pressJar([148, 189], 3000);
+  k.move([40, 90], 3100);
+  k.release([70, 90], 3130);
+  assert.deepEqual([k.jar.getAttribute("display"), k.jar.getAttribute("transform")], [null, "translate(-260 -210)"]);
+  assert.equal(count("food-drop"), 1);
+  for (let i = 0; i < 3; i++) k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-230 -202)");
+  k.tick();
+  assert.equal(k.jar.getAttribute("transform"), "translate(-200 -187)");
+  while (k.timers.length) k.tick();
+  // It slid on along the floor from where it landed and plays the two contacts of its own.
+  assert.equal(k.jar.getAttribute("transform"), "translate(51 -104)");
+  assert.deepEqual([count("food-drop"), count("food-contact")], [1, 4]);
 });

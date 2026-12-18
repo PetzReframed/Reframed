@@ -18,7 +18,10 @@ import pefile
 from server.petz.assets import PeFile
 from server.petz.scp import Expression, ScpFile, command_table
 from tools.babyz.changing_table import CHANGING_TABLE, TABLE_ACTION, TABLE_GOAL, TABLE_TURN
-from tools.babyz.entry_animation import table_groups, transition_action
+from tools.babyz.clothing import saved_clothes
+from tools.babyz.entry_animation import (CLOTHES_GROUPS, CLOTHES_METASCRIPTS, chair_frames, metascripts, table_groups,
+                                         transition_action)
+from tools.babyz.nursery_browser import matching_saved_appearance, saved_body_and_portraits
 from tools.babyz.room_inventory import catalogue
 from tools.petz.assets.kinds import strings
 
@@ -66,6 +69,9 @@ HIT_CLOTHES = "?HitTestForClothes@XBallz@@QAEHABU?$XTRect@HJ@@AAVBallState@@ABU?
 HIT = "?HitTest@XBallz@@QAEHABU?$XTRect@HJ@@AAVBallState@@ABU?$XTPoint@H@@@Z"
 JUMP_CUT = "?JumpCutToCursor@XCursor@@QAEXW4CursorType@@_N@Z"
 TO_NEUTRAL = "?PushTransitionToNeutral@XCursor@@QAEXW4CursorType@@@Z"
+UPDATE_SWING = "?UpdateSwing@ScriptSprite@@UAEXXZ"
+SET_SWING = "?SetSwingTarget@Fudger@@QAEXJ_NHN@Z"
+RESTING_ROLL = "?GetRestingZ@ToySprite3D@@UAEH_N@Z"
 TAKEN_OFF = "?CreateClothingTakenOffBaby@BabySprite@@UAEXVClothingSpec@@_NH1@Z"
 DLL_NEW = "?DLLNew@XDownload@@SAPAV1@W4ELoadType@@PBDH@Z"
 RAND2 = "?rand2@@YAHHH@Z"
@@ -119,6 +125,13 @@ EXPORTS = {
     "?InitToyResources@ToySprite3D@@UAEXXZ": 0x67a635,
     "?InitToy@Sprite_Clot_More@@UAEX_NPAVHost@@@Z": 0x699f27,
     "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z": 0x67a820,
+    "?FixupAddBalls@Linez@@QAEXABVBallAttachInfo@@ABV?$pfvector@UBallAdd@@PBD@@H@Z": 0x4c063b,
+    "?DoDrawLine@XBallz@@QAEXPAVXDrawPort@@PBVBallState@@PBVBallFrameEx@@HABU?$XTPoint@H@@@Z": 0x4906fb,
+    "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ": 0x642140,
+    "?GetHoldPoint@ScriptSprite@@UBE?AU?$XTPoint@H@@XZ": 0x4d5df6,
+    UPDATE_SWING: 0x4dd238,
+    SET_SWING: 0x4ae77c,
+    RESTING_ROLL: 0x58b890,
     ADD_TO: 0x44071e,
     PUT_ON_ALL: 0x44023e,
     XSOUND_INIT: 0x4f20e1,
@@ -256,6 +269,9 @@ VTABLES = {
         0x3e4: "?InitToyResources@ToySprite3D@@UAEXXZ",
         0x348: SPRITE_IS_DIAPER,
         0x424: "?InitToyLnzAndScp@ToySprite3D@@UAEXPBDI0@Z",
+        0x19c: UPDATE_SWING,
+        0x48: "?GetHoldPoint@AlpoSprite@@UBE?AU?$XTPoint@H@@XZ",
+        0x43c: RESTING_ROLL,
     },
     "??_7Sprite_Clot_Diaper@@6BXSound@@@": {
         0x250: "?RunClicksGrabbed@Sprite_Clot_Diaper@@UAEXPBD@Z",
@@ -298,6 +314,12 @@ CODE = (
     (0x67a68e, "68000100008d85f4fdffff5068ea0300008b8ddcfdffff8b1152ff15c8866c00"),
     # ... and builds only the _Away filmstrip's path.
     (0x67a6b4, "8d85f4fdffff508d8df4fdffff516870a57a006884a57a008d95f4feffff52ff15e0836c00"),
+    # Sprite_Clot_More::InitToy sets adjective 0 to 1 and adjective 21, the gravity, to 15 ...
+    (0x699f71, "6a016a008b8decfeffff8b85ecfeffff8b10ff923c0200006a0f6a158b8decfeffff8b85ecfeffff8b10ff923c020000"),
+    # ... ScriptSprite::UpdateSwing swings the roll by the hand's x with the sign turned, and ToySprite3D::GetRestingZ
+    # draws the resting roll from -8 to 8.
+    (0x4dd310, "8b4df8f7d951ba0100000069d2b80000008b45cc8d8c10d0010000e84c14fdff"),
+    (0x58b890, "558bec51894dfcff152c846c00c1f80299b911000000f7f98bc283e8088be55dc20400"),
     # Sprite_Clot_More::InitToy loads the Clothes model through slot +0x424 and, when the species 2 reading has a part,
     # dresses the model with Clothing::AddTo and Clothing::PutOnAll.
     (0x69a04d, "6a00682c4600006870257b008b8decfeffff8b85ecfeffff8b10ff92240400008b85ecfeffffc68081390000018b8decfeff"
@@ -498,6 +520,9 @@ CODE = (
     # ... and adds goal 25 at priority 99.
     (0x5323ea, "6a636a198d8d90feffffc745fcffffffffe8577b070089854cfeffff8b854cfeffff898548feffffc745fc010000008b8d48"
                "feffff518b9560feffff8b8afc4500008b8560feffff8b90fc4500008b02ff5010"),
+    # InitDramaManager gives drama variable 6 a period of 30 and an urgency draw of rand2(1, 2).
+    (0x453acb, "c74402141e000000b806000000c1e0058b4db48b91c8750000c744021801000000b806000000c1e0058b4db48b91c8750000"
+               "c744021c02000000"),
     # BabyGoalReactToClothing::Execute starts plan 30 and ends when the plan ends.
     (0x54c03e, "558bec83ec08894dfc8b450c8b4834894df8837df800740e837df8027e28837df8047e18eb208b550cc6825c010000018b45"
                "0cc740441e000000eb0a8b4d0cc74134050000008be55dc20800"),
@@ -521,9 +546,47 @@ CODE = (
                "4a8b450c8b4870898d70feffff8b9570feffff528b45ec8b108b4decff921c0400003d840300007f22ff152c846c00c1f802"
                "99b964000000f7f933c083fa320f9cc025ff00000085c074226a108b4d0c518b55ec8b8afc4500008b45ec8b90fc4500008b"
                "02ff5068e9680600008b4d0c8b5150528b45ec8b88004600008b55ec8b82004600008b10ff5218e9cb050000"),
+    # Step 4 puts the baby's location sprite on the floor's horizon (slot +0x78 of g_Oberon) 400 left of the mirror,
+    # or 200 right of the shell's left edge, resets the locomotion variables, makes the mirror the sprite the baby
+    # watches on the way (field 0x4690) and starts LocomoteToSprite1.
+    (0x57435c, "8b450c8b4870898d6cfeffff8b956cfeffff528d8540ffffff508b4dec8b118b4decff92200400008b088b5004894dd48955"
+               "d8a158487c008b88c005000081c1c8000000898d3cffffff8b55d481ea90010000899538ffffff8b8538ffffff3b853cffff"
+               "ff7e0e8d8d38ffffff898dfcfdffffeb0c8d953cffffff8995fcfdffff8b85fcfdffff898568feffff8b8d68feffff8b1189"
+               "55d4a120747c00898564feffff8d4dd4518b9564feffff8995f8fdffff8b85f8fdffff8b108b8df8fdffffff52788945d88b"
+               "8560feffff8985f4fdffff8b4dec8b91dc5300008995f4fdffff8b45d8508b4dd4518d9530ffffff528b85f4fdffff8b108b"
+               "8df4fdffffff52448b45ec8b108b4decff92580800008b45ec0584460000898554feffff8b4d0c8b5170899558feffff8b85"
+               "54feffff8b8d58feffff3b480c747b8b9554feffff8b420433c93b8554feffff0f95c181e1ff00000085c9740b8b8d54feff"
+               "ffe8f00de9ff8b9554feffff8b8558feffff89420c83bd58feffff00743a8b8d58feffff8b91300100008b42048b8d58feff"
+               "ff8d94013001000089955cfeffff8b855cfeffff508b8d54feffff8b118b8d54feffffff52048b45ec8b88dc530000898d50"
+               "feffff8b9550feffff528b45ec8b108b4decff92ec070000"),
+    # Step 8 goes on to the horizon under the mirror with a reach of 200 and an angle tolerance of 32.
+    (0x57453b, "8b450c8b4870898d4cfeffff8b954cfeffff528d8528ffffff508b4dec8b118b4decff92200400008b088b5004894dcc8955"
+               "d0a120747c00898548feffff8d4dcc518b9548feffff8995f0fdffff8b85f0fdffff8b108b8df0fdffffff52788945d08b85"
+               "44feffff8985ecfdffff8b4dec8b91dc5300008995ecfdffff8b45d0508b4dcc518d9520ffffff528b85ecfdffff8b108b8d"
+               "ecfdffffff52448b45ec8b108b4decff92580800008b45ecc78014460000200000008b4decc78108460000c80000008b55ec"
+               "8b82dc530000898540feffff8b8d40feffff518b55ec8b028b4decff90ec070000e9fe020000"),
+    # Step 12 gives the emotion of step 0 again ...
+    (0x574629, "6a016a026a016a646a14"),
+    (0x57468d, "6a048d8de0feffff"),
+    # ... and plays action 480 with the location sprite as its interactor, at the mirror's x and 30 below the top of
+    # the baby's draw rectangle in script state 2 and 5 below it in any other.
+    (0x57476d, "8b4d0c8b5170899534feffff8b8534feffff508d8dd0feffff518b55ec8b028b4decff90200400008b088b5004894dc48955"
+               "c88b45ec8b88c4360000898d30feffff8b55ec8b028b4decff50388b8d30feffff83e902f7d91bc983e1e783c11e8b500403"
+               "d18955c88b852cfeffff8985d4fdffff8b4dec8b91dc5300008995d4fdffff8b45c8508b4dc4518d95c8feffff528b85d4fd"
+               "ffff8b108b8dd4fdffffff52446a016a126a056a0be87d47f8ff83c40c508b45ec8b108b4decff92b80500008b450c8b4824"
+               "898d28feffff8b55ec8b82dc530000898524feffff8b8d28feffff518b9524feffff5268e00100008b45ec8b108b4decff92"
+               "14080000e9b7000000"),
     # Step 14 goes back to step 12 for 5 time units, and after that on a 75 percent draw.
     (0x574870, "8b450c837840057c22ff152c846c00c1f80299b964000000f7f933c083fa4b0f9cc025ff00000085c074226a0c8b4d0c518b"
                "55ec8b8afc4500008b45ec8b90fc4500008b02ff5068e9e4000000eb68"),
+    # Vocalization type 11 asks slot +0x5d8, GetALaugh, for the action it plays.
+    (0x434e1f, "8b55fc8b028b4dfcff90d80500008b4dfc898118750000"),
+    # BabySprite::GetALaugh picks action 26 three times in four and action 24 otherwise.
+    (0x435884, "558bec51894dfc6a186a1a6a1a6a1ae844370c0083c4108be55dc3"),
+    # BabySprite::DoLocomoteHeadTracking looks at the sprite of field 0x4690 while there is one.
+    (0x564656, "8b45e88b889046000033d23b4dfc0f95c281e2ff00000085d274718b45e88b8890460000894df88b55f8528b45e88b108b4d"
+               "e8ff925004000025ff00000085c07409c745e400000000eb0c8b45e88b884c460000894de48b55e88b82904600008945f46a"
+               "008b4de88b91c8330000528b45e4508b4df4516a018b55e88b028b4de8ff903c010000e917010000"),
     # GoalManager::UpdatePlan measures the plan's and the group's age in units of 14 update counts ...
     (0x5adef6, "8b1558487c008b45088b8a7c0600002b48448bc199b90e000000f7f98b550889423ca158487c008b4d088b807c0600002b41"
                "4899b90e000000f7f98b5508894240"),
@@ -742,6 +805,7 @@ CODE = (
 # The calls the cited code makes to exported routines, by call instruction. PetModule::CreateBaby takes every garment
 # off the new baby at 0x6103dc, and XSound::XSoundInit loads the sound list at 0x4f23d4.
 CALLS = {
+    0x4dd32b: SET_SWING,
     0x440179: REMOVE_BALLS, 0x698ec6: INIT_FROM_FILE, 0x698ef1: INIT_FROM_FILE, 0x698f1c: INIT_FROM_FILE,
     0x69a0cb: ADD_TO, 0x69a0fd: PUT_ON_ALL, 0x6793fa: XSOUND_INIT, 0x67a7b6: XSOUND_INIT,
     0x699ceb: TOY_DROPPED, 0x69a19b: TOY3D_DROPPED, 0x6abf07: FLAT_DROPPED, 0x589ab1: DROP_ON,
@@ -791,6 +855,7 @@ THUNK_CALLS = {
 IMPORT_CALLS = {
     0x698ea0: "sprintf", 0x67921f: "LoadStringA", 0x67924a: "sprintf", 0x679317: "sprintf", 0x67a6a8: "LoadStringA",
     0x67a6d3: "sprintf", 0x6793e4: "sprintf", 0x67a7a0: "sprintf", 0x44239f: "memmove", 0x442650: "memmove",
+    0x58b897: "rand",
     0x5742f5: "rand", 0x574879: "rand", 0x590bbe: "time", 0x572ab7: "rand", 0x572b04: "rand", 0x5c4a8e: "rand",
     0x5c4abf: "rand", 0x5978a9: "sprintf", 0x5e8a2e: WRITE, 0x5e8a4c: WRITE, 0x5e8a6a: WRITE, 0x5e8aa4: WRITE,
     0x5e8acd: WRITE, 0x5e8ae0: WRITE, 0x6013e7: WRITE, 0x6013fc: WRITE, 0x601410: WRITE, 0x6017c2: WRITE,
@@ -1217,6 +1282,30 @@ class InstalledClothingTests(unittest.TestCase):
                 self.assertEqual([[(op.command, *op.arguments) for op in master.scripts[offset].instructions]
                                   for offset in action.scripts], scripts)
 
+    def test_the_reaction_on_the_pages(self):
+        # BabySprite's slot +0x5d8 is GetALaugh, which has no exported name.
+        table = self.exports["??_7BabySprite@@6BXSound@@@"]
+        self.assertEqual(struct.unpack("<I", self.code(table + 0x5d8, 4))[0], 0x435884)
+        # The pages play metascripts 479 and 480 as they are, and actions 525, 417 and 413 between the transitions that
+        # BuildTransition finds for them.
+        master = ScpFile(PeFile(GAME / LIBRARY).get("SCP", "BABY"), command_table((GAME / EXE).read_bytes()))
+        sources = [("BABY", master)]
+        scripts = metascripts(sources, CLOTHES_METASCRIPTS)
+        plain = lambda value: [value.command, *value.arguments] if isinstance(value, Expression) else value
+        self.assertEqual(scripts, {str(number): [[[command, *map(plain, arguments)] for command, *arguments in script
+                                                  if command not in ("startPos", "endPos")]
+                                                 for script in ACTIONS[number][2]] for number in CLOTHES_METASCRIPTS})
+        self.assertEqual([(prefix, start, end, [frames[0][0], frames[-1][0]], len(frames))
+                          for prefix, start, end, frames in chair_frames(sources, master, CLOTHES_GROUPS)],
+                         [("clothes-3-52-", 3, 52, [5490, 5493], 4), ("clothes-525-", 52, 52, [5728, 5742], 15),
+                          ("clothes-52-3-", 52, 3, [5723, 5727], 5), ("clothes-2-39-", 2, 39, [3357, 3368], 12),
+                          ("clothes-417-", 39, 39, [3884, 3902], 19), ("clothes-39-2-", 39, 2, [3869, 3883], 15),
+                          ("clothes-2-38-", 2, 38, [3369, 3376], 8), ("clothes-413-", 38, 38, [3930, 3944], 15),
+                          ("clothes-38-2-", 38, 2, [3918, 3929], 12)])
+        self.assertEqual([transition_action(master, start, end)
+                          for _, action, start, end in CLOTHES_GROUPS if action is None],
+                         [524, 526, 416, 419, 412, 415])
+
     def test_outfits(self):
         found = outfit_sections((GAME / OUTFITS).read_bytes().decode("cp1252"))
         mapping = {}
@@ -1271,6 +1360,8 @@ class InstalledClothingTests(unittest.TestCase):
                 marker = data.index(NAMES_MARKER, end)
                 self.assertEqual(data[marker - 256:marker],
                                  b"".join(name.encode("cp1252").ljust(128, b"\0") for name in SAVED_NAMES))
+                body = saved_body_and_portraits(data)[0]
+                self.assertEqual(saved_clothes(body, matching_saved_appearance(body)), list(WORN.values()))
 
 
 if __name__ == "__main__":

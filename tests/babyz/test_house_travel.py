@@ -169,11 +169,12 @@ class HousePageTests(unittest.TestCase):
         # Only the Kitchen builds the pose view, and every other room shows that one. It holds the Nursery's crib,
         # the reach for an offered toy (babyz/toys.md#the-offer-and-the-reach-on-the-pages) and the Clothes Closet's
         # changing table (babyz/clothing.md#the-changing-table-on-the-pages), and the page draws its frames live
-        # (babyz/live-drawing.md#on-the-pages).
+        # (babyz/live-drawing.md#on-the-pages). It also holds the crawl, and with it the walk toward a toy and the
+        # play with it, so the baby moves in every room (babyz/autonomous-play.md#the-crawl).
         self.assertEqual(pose_view.call_count, 1)
         self.assertEqual((room_pose_view.call_count, nursery_pose_view.call_count), (0, 0))
-        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live")],
-                         [True, True, True, True])
+        self.assertEqual([pose_view.call_args.kwargs[name] for name in ("crib", "reach", "table", "live", "crawl")],
+                         [True, True, True, True, True])
 
     def test_page_holds_the_seven_rooms_with_one_baby_and_one_set_of_storage_controls(self):
         output = self.root / "house.html"
@@ -186,6 +187,16 @@ class HousePageTests(unittest.TestCase):
         sections = [(attrs["data-room"], "hidden" in attrs) for tag, attrs in page.tags if tag == "section" and
                     attrs.get("class") == "house-room"]
         self.assertEqual(sections, [(room, room != "Playroom") for room in ROOM_NAMES])
+        # A room's text says what the player can do there. The line on how a room's own page was prepared, which
+        # names the window layout, stays on that page.
+        self.assertNotIn("window layout", html)
+        for room, hidden in (("Playroom", ""), ("Kitchen", " hidden"), ("Attic", " hidden")):
+            self.assertIn(f'<section class="house-room" data-room="{room}"{hidden}><p>Press the baby near the neck',
+                          html)
+        # The pose view, a tool that steps through the baby's frames, stays closed below the rooms.
+        self.assertIn("<details id=\"baby-pose-view\"><summary>Look at the baby's poses one by one</summary>"
+                      '<section id="pose">', html)
+        self.assertLess(html.index('data-room="Back Yard"'), html.index('<details id="baby-pose-view">'))
         # No id twice: the Nursery's resting Milk Bottle gives the Kitchen's carried one its id.
         ids = Counter(attrs["id"] for _, attrs in page.having("id"))
         self.assertEqual([name for name, count in ids.items() if count > 1], [])

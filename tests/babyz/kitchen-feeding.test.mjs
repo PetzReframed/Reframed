@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindBabyPicking, chairNearby, descentPositions, drawPoint, fullChance, nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
+import { bindBabyPicking, chairNearby, createBabyState, descentPositions, drawPoint, fullChance,
+         nextSuckleAction } from "../../web/babyz/entry-playback.mjs";
+import { bindToyMotion } from "../../web/babyz/intercom.mjs";
 import { babyJustAteSomething, bindMeals } from "../../web/babyz/meals.mjs";
-import { holdTranslation, restingTranslation } from "../../web/babyz/milk-bottle.mjs";
+import { holdTranslation } from "../../web/babyz/milk-bottle.mjs";
+import { lookList } from "./looks-fixture.mjs";
 
 test("a meal adds 4 to fullness and 3 to fatness, or for flavor 5 one at a 50 percent chance", () => {
   const care = {fullness: 47, fatness: 50, lastMealTime: 0};
@@ -58,13 +61,44 @@ test("the suckle state's draws: the next action and the full chance", () => {
   assert.equal(fullChance(96, 29, () => 20), false);
 });
 
-test("the hand holds the bottle at its hold ball and a release above the floor sets it down there", () => {
+test("the hand holds the bottle at its hold ball", () => {
   assert.deepEqual(holdTranslation([100, 80], [3, -4]), [97, 84]);
-  // The rectangle spans y -10 to 20 in the bottle's own coordinates.
-  assert.deepEqual(restingTranslation([10, 50], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 70], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 71], [-5, -10, 5, 20], 90), [10, 71]);
-  assert.deepEqual(restingTranslation([10, 120], [-5, -10, 5, 20], 90), [10, 120]);
+});
+
+// The places of a 3D toy, which names no friction of its own, on each update of its motion: from `from` with the hand's
+// last move (dx, dy), in a room 1000 wide whose floor lies at y 200. The toy reaches 10 to each side of its place.
+function moved(from, dx, dy) {
+  const timers = [], listeners = {}, path = [];
+  const doc = {addEventListener: (type, listener) => { listeners[type] = listener; }};
+  bindToyMotion(doc, {setTimeout: callback => timers.push(callback), clearTimeout() {}});
+  const toy = {transform: `translate(${from.join(" ")})`, getAttribute() { return this.transform; },
+               setAttribute(name, value) { this.transform = value; }};
+  const scene = {querySelector: selector => selector === "[data-room-floors]" ?
+    {dataset: {roomFloors: "200,200,200,200,200", floorCell: "200", roomMaterials: "00000,00000"}} : null};
+  listeners["babyz-toy-motion"]({detail: {
+    toy, scene, width: 1000, height: 300, dx, dy, elasticity: 80, contact() {}, rest() {},
+    bounds: () => ({left: -10, top: -10, right: 10, bottom: 10})}});
+  while (timers.length) {
+    timers.shift()();
+    path.push(/^translate\((\S+) (\S+)\)$/.exec(toy.transform).slice(1).map(Number));
+  }
+  return path;
+}
+
+test("a 3D toy slides with friction 40, or 3 while it moves faster than 30 from a throw or after a bounce", () => {
+  const columns = (...motion) => moved(...motion).map(([x]) => x);
+  // ToySprite3D::RunClicksDropped rests a toy that the hand moved by 30 or less. On the floor it loses 40 percent of
+  // its speed with each update: 30, 18, 10.8 and so on.
+  assert.deepEqual(columns([100, 191], 30, 0), [130, 148, 158, 165, 169, 171, 172, 173]);
+  // It tosses a faster one, which loses 3 percent until ToySprite3D::RunUpdate finds it at 30 or less.
+  assert.deepEqual(columns([100, 191], 40, 0), [140, 178, 216, 252, 288, 322, 356, 388, 419, 450, 479, 497, 507, 514,
+                                                518, 520, 521, 522]);
+  // A toy that the fall speeds up past 30 keeps its friction of 40 until it has bounced. This one lands before that:
+  // its slide starts with 18 and goes on with 12.
+  assert.deepEqual(columns([100, 180], 28, 5), [128, 146, 158, 164, 168, 171, 172, 173]);
+  // From ten pixels higher it bounces on the third update. Its slide starts with 21 twice, then goes on with 13.
+  assert.deepEqual(columns([100, 170], 28, 5), [128, 154, 179, 207, 235, 260, 281, 302, 315, 323, 327, 330, 332, 333,
+                                                333]);
 });
 
 const GROUPS = {
@@ -74,7 +108,7 @@ const GROUPS = {
   "chair-lift-": [2, "42,6", "held-reference-"],
 };
 
-function kitchenBaby({words = [], fullness} = {}) {
+function kitchenBaby({words = [], fullness, stored, state, chair = false, live = false, tray = false} = {}) {
   const handlers = {};
   const scene = {dataset: {chairSit: "150,100"}, addEventListener: (type, handler) => { handlers[type] = handler; },
                  querySelectorAll: () => [], setPointerCapture() {}};
@@ -83,8 +117,36 @@ function kitchenBaby({words = [], fullness} = {}) {
                                      landingBall: "0,5", frameHeight: "24", ...extra}});
   for (const id of ["entry-reference-0", "held-reference-0", "landing-0", "landing-1"]) nodes[id] = frame({});
   for (const [prefix, [count, states, pickupSequence]] of Object.entries(GROUPS)) {
-    for (let i = 0; i < count; i++) {
-      nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states})});
+    const length = live && prefix === "chair-drop-" ? 26 : count;
+    for (let i = 0; i < length; i++) {
+      nodes[prefix + i] = frame({suckleBall: "0,-10", pickupSequence, ...(i ? {} : {states}),
+                                 ...(live ? {liveFrame: String(i)} : {})});
+    }
+  }
+  if (chair) {
+    const variants = {433: ["chair-sit-"], 436: ["chair-436-0-", "chair-436-1-", "chair-436-2-"],
+                      438: ["chair-438-0-", "chair-438-1-"]};
+    const actions = {
+      630: [112, 113].map(id => [["playLayeredVocalAction3", id, 1, 0]]),
+      631: [0, 1, 2, 3].map(i => [[i % 2 ? "lookAtRandomPt0" : "lookAtUser0"], ["playAction2", 630, 1],
+                                  i < 2 ? ["playAction2", 433, ["rand2", 2, 4]] : ["playAction2", 632, 1]]),
+      632: [438, 436].map(id => [["playAction2", id, 1]]),
+    };
+    nodes["chair-scripts"] = {dataset: {scripts: JSON.stringify({variants, actions})}};
+    const pose = states => frame({states, suckleBall: "0,-10", pickupSequence: "chair-lift-"});
+    nodes["chair-42-43-0"] = pose("42,43");
+    nodes["chair-43-42-0"] = pose("43,42");
+    for (const prefix of variants[436]) nodes[prefix + 0] = pose("42,42");
+    for (const prefix of variants[438]) {
+      nodes[prefix + 0] = pose("43,43");
+      nodes[prefix + 0].dataset.cueMask = String(1 << 24);
+      nodes[prefix + 1] = pose();
+      nodes[prefix + 1].dataset.cueMask = String(1 << 6);
+    }
+    for (const id of [112, 113]) {
+      nodes["layered-" + id] = {dataset: {frames: "2", voice: ""}, children: [
+        {dataset: {layerFrame: "1", sound: "voice-" + id}},
+      ]};
     }
   }
   nodes["suckle-a-1"].dataset.sound = "2395,2396";
@@ -92,11 +154,16 @@ function kitchenBaby({words = [], fullness} = {}) {
   const bottle = {dataset: {nippleBall: "4,-6", holdBall: "0,0", flavor: "5", medicine: "-1"}};
   nodes["milk-bottle"] = bottle;
   if (fullness !== undefined) nodes["baby-care"] = {dataset: {fullness: String(fullness)}};
+  if (stored) nodes["babyz-storage"] = {dataset: stored};
   const screen = (left, top) => () => ({inverse: () => ({left, top})});
   const room = {
     href: "#entry-reference-0", transform: "translate(60 90)", dataset: {floorCell: "320", roomFloors: "100"},
     closest: () => scene, getAttribute(name) { return name === "href" ? this.href : this.transform; },
-    setAttribute(name, value) { if (name === "href") this.href = value; else this.transform = value; },
+    setAttribute(name, value) {
+      if (name === "data-turn") this.dataset.turn = value;
+      else if (name === "href") this.href = value;
+      else this.transform = value;
+    },
     getScreenCTM: screen(0, 0),
     ownerSVGElement: {getScreenCTM: screen(0, 0), viewBox: {baseVal: {x: 0, y: 0, width: 320, height: 160}},
                       createSVGPoint: () => ({matrixTransform({left, top}) { return {x: this.x - left, y: this.y - top}; }})},
@@ -107,21 +174,57 @@ function kitchenBaby({words = [], fullness} = {}) {
     return {left: x, top: y};
   }});
   const timers = [];
+  let elapsed = 0;
   const clock = {
+    performance: {now: () => elapsed},
     matchMedia: () => ({matches: false}),
     setTimeout(callback, delay) { assert.equal(delay, 30); timers.push(callback); return callback; },
     clearTimeout(callback) { if (timers.includes(callback)) timers.splice(timers.indexOf(callback), 1); },
     Math: {random() { assert.ok(words.length, "unexpected random draw"); return words.shift() / 32768; }},
   };
-  const baby = {room, scene, bottle, timers, words, events: [], cues: 0};
-  bindBabyPicking({getElementById: id => nodes[id]}, room, () => {}, clock, () => { baby.cues++; }, () => {},
-                  goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]));
+  const {hear: hearLook, looks} = lookList();
+  const baby = {room, scene, bottle, nodes, timers, words, looks, events: [], cues: 0};
+  const doc = {getElementById: id => nodes[id], dispatchEvent(event) {
+    hearLook(event);
+    if (!live || event.type !== "babyz-baby-frame") return;
+    // The live drawing updates both points synchronously, here moving the mouth twice as far as ball 70.
+    const turn = Number(room.dataset.turn ?? 0), pose = nodes[room.href.slice(1)];
+    pose.dataset.landingBall = `${turn},5`;
+    pose.dataset.suckleBall = `${turn * 2},-10`;
+  }};
+  if (tray) {
+    // The Kitchen's tray frames, and for each frame of the chair's groups but the last of the drop the part it draws
+    // after the ball the tray follows (babyz/kitchen.md#the-prepared-kitchen). The playback puts its two <use> after
+    // the baby's.
+    nodes["chair-tray-frames"] = {};
+    const chairFrames = Object.keys(nodes).filter(name => Object.keys(GROUPS).some(prefix => name.startsWith(prefix)));
+    for (const id of chairFrames) if (id !== "chair-drop-2") nodes[`${id}-over-tray`] = {id: `${id}-over-tray`};
+    room.namespaceURI = "http://www.w3.org/2000/svg";
+    room.after = (...uses) => {
+      assert.equal(baby.overlays, undefined);
+      baby.overlays = uses;
+    };
+    doc.createElementNS = (namespace, name) => {
+      assert.deepEqual([namespace, name], [room.namespaceURI, "use"]);
+      return {attributes: {}, setAttribute(key, value) { this.attributes[key] = value; },
+              removeAttribute(key) { delete this.attributes[key]; }};
+    };
+  }
+  bindBabyPicking(doc, room, () => {}, clock, () => { baby.cues++; }, () => {},
+                  goal => baby.events.push(["resume", goal]), (type, detail) => baby.events.push([type, detail]), state);
   const event = (clientX, clientY) => ({type: "pointerup", clientX, clientY, pointerId: 1, isPrimary: true, button: 0,
                                         target: {closest: () => null}});
   baby.press = (x, y) => handlers.pointerdown(event(x, y));
   baby.release = (x, y) => handlers.pointerup(event(x, y));
+  // What the baby answers the room's draw order (web/babyz/draw-order.mjs).
+  baby.drawn = () => {
+    const detail = {};
+    handlers["babyz-draw-order"]({detail});
+    return detail;
+  };
   baby.carry = (x, y) => { baby.press(60, 90); handlers.pointermove(event(x, y)); baby.release(x, y); };
-  baby.tick = () => {
+  baby.tick = (time = elapsed) => {
+    elapsed = time;
     assert.equal(timers.length, 1);
     timers.shift()();
     return room.href.slice(1);
@@ -137,6 +240,67 @@ function kitchenBaby({words = [], fullness} = {}) {
   };
   return baby;
 }
+
+test("energy and fullness drift together only after the deadline, once even after a long delay", () => {
+  const baby = kitchenBaby({words: [0], fullness: 3, stored: {energy: "2"}});
+  const changes = () => baby.events.filter(([type]) => type === "care-fields").map(([, detail]) => detail);
+  baby.carry(150, 60);
+  baby.tick(16);
+  assert.deepEqual(changes(), []);
+  baby.tick(17);
+  assert.deepEqual(changes(), [{energy: 1, fullness: 2}]);
+  assert.equal(baby.nodes["baby-care"].textContent, "Fullness: 2");
+  assert.equal(baby.nodes["babyz-storage"].dataset.energy, "1");
+  // The first deadline is unit 1 + 1800. Even its last millisecond is too early.
+  baby.tick(1802 * 17 - 1);
+  assert.equal(changes().length, 1);
+  baby.tick(1802 * 17);
+  assert.deepEqual(changes().at(-1), {energy: 0, fullness: 1});
+  // A meal changes what the next update reads. A delayed update starts a fresh interval.
+  baby.nodes["baby-care"].dataset.fullness = "5";
+  baby.tick(9000 * 17);
+  assert.deepEqual(changes().at(-1), {fullness: 4});
+  baby.tick(10800 * 17);
+  assert.equal(changes().length, 3);
+  baby.tick(10801 * 17);
+  assert.deepEqual(changes().at(-1), {fullness: 3});
+  baby.nodes["baby-care"].dataset.fullness = "0";
+  baby.tick(13000 * 17);
+  assert.equal(changes().length, 4);
+  baby.nodes["baby-care"].dataset.fullness = "4";
+  baby.tick(13001 * 17);
+  assert.equal(changes().length, 4);
+});
+
+// The medicine, brain value 4, is a type 2 brain with the same centre, rate and first deadline (babyz/illness.md).
+test("the medicine wears off by 1 at the deadlines of energy and fullness, and the storage keeps it", () => {
+  const baby = kitchenBaby({words: [0], fullness: 3, stored: {energy: "2", brain4: "1"}});
+  const changes = () => baby.events.filter(([type]) => type === "care-fields").map(([, detail]) => detail);
+  baby.carry(150, 60);
+  baby.tick(16);
+  assert.deepEqual(changes(), []);
+  baby.tick(17);
+  assert.deepEqual(changes(), [{energy: 1, fullness: 2, medicine: 0}]);
+  assert.equal(baby.nodes["babyz-storage"].dataset.brain4, "0");
+  baby.tick(1802 * 17);
+  assert.deepEqual(changes().at(-1), {energy: 0, fullness: 1});
+});
+
+test("the baby's deadline follows it to another place in the house", () => {
+  const state = createBabyState({getElementById: () => null}, () => 0, () => null);
+  const stored = {energy: "36", fullness: "50"};
+  const first = kitchenBaby({state, stored});
+  first.carry(150, 60);
+  first.tick(34);
+  assert.deepEqual(first.events, [["care-fields", {energy: 35, fullness: 49}]]);
+  const next = kitchenBaby({state, stored});
+  next.carry(150, 60);
+  next.tick(51);
+  assert.deepEqual(next.events, []);
+  next.tick(1803 * 17);
+  assert.deepEqual(next.events, [["care-fields", {energy: 34, fullness: 48}]]);
+  assert.deepEqual(stored, {energy: "34", fullness: "48"});
+});
 
 test("a baby released near the high chair glides onto the seat during action 435, then sits", () => {
   const baby = kitchenBaby({words: [0]});
@@ -156,24 +320,219 @@ test("a baby released near the high chair glides onto the seat during action 435
   assert.deepEqual(baby.events, [["resume", "highchair"]]);
   assert.equal(baby.room.transform, "translate(150 95)");
   assert.equal(baby.tick(), "chair-sit-1");
-  // After action 433 the page plays no other chair action, and its last pose stays on the seat.
+  // Without the optional later chair groups the last pose stays on the seat.
   assert.equal(baby.tick(), "chair-sit-1");
   assert.deepEqual(baby.words, []);
 });
 
-test("a baby released away from the chair lands on the floor", () => {
-  const baby = kitchenBaby();
-  baby.carry(30, 95);
-  assert.equal(baby.room.href, "#landing-0");
+test("a live baby turns during the drop and measures the bottle from the turned mouth until lifted", () => {
+  const baby = kitchenBaby({words: [0], live: true});
+  baby.carry(150, 60);
+  const turns = [Number(baby.room.dataset.turn)];
+  for (let frame = 1; frame < 26; frame++) {
+    assert.equal(baby.tick(), "chair-drop-" + frame);
+    turns.push(Number(baby.room.dataset.turn));
+  }
+  assert.deepEqual(turns.slice(0, 5), [-2, -2, -1, 1, 4]);
+  assert.equal(turns.at(-1), 30);
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.equal(baby.room.transform, "translate(120 95)");
+  baby.hold([146, 91]);
+  for (let update = 0; update < 3; update++) assert.equal(baby.tick(), "chair-sit-1");
+  // The old mouth was (150, 85). With the seat fixed the turned mouth is now at (180, 85).
+  baby.hold([176, 91]);
+  assert.equal(baby.tick(), "suckle-start-0");
+  assert.equal(baby.tick(), "suckle-a-0");
+  assert.deepEqual(baby.events.at(-1), ["suckle-mouth", [180, 85]]);
+  assert.equal(baby.room.dataset.turn, "30");
+  baby.hold(null);
+  baby.press(120, 95);
+  assert.equal(baby.room.dataset.turn, "0");
 });
 
-function seated(words = []) {
-  const baby = kitchenBaby({words: [0, ...words]});
+test("a baby released away from the chair lands on the floor", () => {
+  // The drop draws the turn it lands at and whether the baby looks at a block.
+  const baby = kitchenBaby({words: [40, 0]});
+  baby.carry(30, 95);
+  assert.equal(baby.room.href, "#landing-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("the tray is drawn again after a baby the chair holds, under the part of each frame drawn after it", () => {
+  const baby = kitchenBaby({words: [0], tray: true});
+  const hidden = () => baby.overlays.map(use => use.attributes.display);
+  // The chair takes the baby as the drop starts, so its first frame is already drawn around the tray: the tray's
+  // frames after the baby, then the frame's part at the baby's place.
+  baby.carry(150, 60);
+  const [again, over] = baby.overlays;
+  assert.deepEqual(again.attributes, {"data-baby-tray": "", href: "#chair-tray-frames"});
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-drop-0-over-tray",
+                                     transform: "translate(150 60)"});
+  // Each update shows the part of the frame it shows.
+  assert.equal(baby.tick(), "chair-drop-1");
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-drop-1-over-tray",
+                                     transform: baby.room.transform});
+  // A frame without that part is drawn whole over the tray below the baby.
+  assert.equal(baby.tick(), "chair-drop-2");
+  assert.deepEqual(hidden(), ["none", "none"]);
+  // The part lies where the update moved the baby: on the seat.
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(hidden(), [undefined, undefined]);
+  assert.deepEqual(over.attributes, {"data-baby-over-tray": "", href: "#chair-sit-0-over-tray",
+                                     transform: "translate(150 95)"});
+  assert.equal(baby.tick(), "chair-sit-1");
+  assert.equal(over.attributes.href, "#chair-sit-1-over-tray");
+  // The hand lifts the baby out of the chair, which no longer draws its tray inside the baby: the frames of the lift
+  // have such a part and are drawn whole.
+  baby.press(150, 95);
+  assert.equal(baby.room.href, "#chair-lift-0");
+  assert.deepEqual(hidden(), ["none", "none"]);
+  assert.equal(baby.tick(), "chair-lift-1");
+  assert.deepEqual(hidden(), ["none", "none"]);
+});
+
+test("the baby answers the room's draw order with its rectangle and offset, and in the high chair with neither", () => {
+  const baby = kitchenBaby({words: [0]});
+  // The baby's ball has a radius of 12 about its place, and the rectangle is five pixels larger. A baby that nobody
+  // has lifted has the offset 50.
+  const drawn = (offset, x, y) => ({rect: [x - 17, y - 17, x + 17, y + 17], offset, holds: null});
+  assert.deepEqual(baby.drawn(), drawn(50, 60, 90));
+  baby.press(60, 90);
+  assert.deepEqual(baby.drawn(), drawn(20000, 60, 90));
+  baby.release(60, 90);
+  // The chair draws the baby it holds.
+  const seated = kitchenBaby({words: [0]});
+  seated.carry(150, 60);
+  assert.deepEqual(seated.drawn(), {});
+});
+
+test("a page without the tray's frames draws no tray after the baby", () => {
+  // The other rooms' pages, and a Kitchen whose scene has no chair, have no #chair-tray-frames.
+  const baby = kitchenBaby({words: [0]});
+  baby.nodes["chair-drop-0-over-tray"] = {id: "chair-drop-0-over-tray"};
+  baby.carry(150, 60);
+  assert.equal(baby.room.href, "#chair-drop-0");
+  assert.equal(baby.overlays, undefined);
+});
+
+function seated(words = [], chair = false) {
+  const baby = kitchenBaby({words: [0, ...words], chair});
   baby.carry(150, 60);
   for (let i = 0; i < 4; i++) baby.tick();
   assert.equal(baby.room.href, "#chair-sit-1");
   return baby;
 }
+
+test("an empty chair tray allows all three actions, their transitions, cues and pickup in state 43", () => {
+  // Draws after shifting the random word. A random look takes two draws, a look at the user none.
+  const baby = seated([
+    49, 70, 0, 0, 30, 89, 75,  // 433 at the lower edge of its range
+    49, 69, 30, 90, 74, 0, 2,  // 436, emotion and third script
+    50, 29, 75, 1,              // 438, second script
+    50, 30, 90, 75, 0,          // back to 436
+    50, 0, 75, 0,               // 438, first script
+  ].map(draw => draw * 4), true);
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-436-2-0", "chair-42-43-0", "chair-438-1-0",
+                    "chair-438-1-1", "chair-43-42-0", "chair-436-0-0", "chair-42-43-0", "chair-438-0-0"]) {
+    assert.equal(baby.tick(), id);
+    assert.equal(baby.room.transform, "translate(150 95)");
+  }
+  assert.equal(baby.cues, 3);
+  assert.deepEqual(baby.events.slice(1), [["chair-tray", undefined]]);
+  baby.press(150, 95);
+  assert.equal(baby.room.href, "#chair-lift-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("the seated baby looks at occupied places and taps each toy in tray order, skipping the hand", () => {
+  const baby = seated([
+    10, 9, 30, 89, 75,             // middle wins the look, then 433
+    10, 10, 10, 89, 70, 0, 0,      // miss all three, look away from the tray to a random point
+    29, 75, 1,                      // 438
+    74, 75,                         // tap left, miss right while the hand holds the middle toy
+    10, 10, 50, 30, 89, 75,        // miss both, ordinary 50 percent look again, then 433
+  ].map(draw => draw * 4), true);
+  const toys = [0, 1, 2].map(slot => {
+    const toy = new EventTarget();
+    toy.dataset = {chairSlot: String(slot), drawRect: "-5,-5,5,5"};
+    toy.getAttribute = () => `translate(${120 + 30 * slot} 60)`;
+    toy.addEventListener("babyz-chair-tap", () => baby.events.push(["tap", slot]));
+    return toy;
+  });
+  baby.scene.dataset.chairTray = "0,0,190,60";
+  baby.scene.querySelectorAll = selector => selector === "[data-chair-slot]" ? [toys[2], toys[0], toys[1]] : [];
+  // The hand, twice in its first update, the drop into the chair and the seat each have the baby look at the player.
+  assert.deepEqual(baby.looks(), Array(4).fill(["user"]));
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-42-43-0", "chair-438-1-0"]) assert.equal(baby.tick(), id);
+  // The middle toy's draw point, then the corner of the baby's rectangle for the draws of 0.
+  const [[kind, at], ...others] = baby.looks();
+  assert.deepEqual([kind, at, others], ["follow", [150, 60], [["point", [133, 78]]]]);
+  toys[1].dataset.held = "true";
+  assert.equal(baby.tick(), "chair-438-1-1");
+  assert.deepEqual(baby.events.slice(1), [["tap", 0], ["chair-tray", undefined]]);
+  assert.equal(baby.tick(), "chair-43-42-0");
+  assert.equal(baby.tick(), "chair-sit-0");
+  assert.deepEqual(baby.words, []);
+});
+
+test("a bottle during or just after 438 keeps its remaining frames and returns through states 42 and 16", () => {
+  for (const last of [false, true]) {
+    const baby = seated([200, 0, 300, 0], true);
+    assert.equal(baby.tick(), "chair-42-43-0");
+    assert.equal(baby.tick(), "chair-438-0-0");
+    if (last) assert.equal(baby.tick(), "chair-438-0-1");
+    baby.hold([146, 91]);
+    if (!last) assert.equal(baby.tick(), "chair-438-0-1");
+    assert.equal(baby.tick(), "chair-43-42-0");
+    assert.equal(baby.tick(), "suckle-start-0");
+    assert.equal(baby.tick(), "suckle-a-0");
+    // The second frame taps the tray only if state 25 still plays it.
+    const actions = baby.events.slice(1).map(([type]) => type).filter(type => type !== "suckle-mouth");
+    assert.deepEqual(actions, last ? ["chair-tray", "suckle-start"] : ["suckle-start"]);
+    assert.deepEqual(baby.words, []);
+  }
+});
+
+test("after the chair wait, 631 can replace a choice with a vocal and repeated sits or a 632 action", () => {
+  // One-frame actions through update 420. The strict 30 * 14 wait first passes on update 421.
+  const baby = seated([
+    ...Array(418).fill([50, 30, 90, 75, 1]).flat(),
+    50, 49, 89, 74, 0, 0, 1, 0, 0, 1, 0, // pre-wait chance, cry, random look, 113 and two sits
+    50, 49, 74, 0, 0, 2, 0, 1, 2,        // raised chance, cry, 112 and 632's second action
+    50, 49, 75, 75, 0,                    // keep 438 at the 75 percent boundary
+  ].map(draw => draw * 4), true);
+  for (let i = 3; i <= 420; i++) assert.equal(baby.tick(), "chair-436-1-0");
+  for (const id of ["chair-sit-0", "chair-sit-1", "chair-sit-0", "chair-sit-1", "chair-436-2-0",
+                    "chair-42-43-0", "chair-438-0-0"]) assert.equal(baby.tick(), id);
+  assert.deepEqual(baby.events.slice(1), [["baby-voice", "voice-113"], ["baby-voice", "voice-112"]]);
+  assert.deepEqual(baby.words, []);
+});
+
+test("the held Milk Bottle turns from the mouth to the hand while its auxiliary angles approach 64 and 12", () => {
+  const baby = seated();
+  baby.nodes["bottle-live"] = {};
+  const turns = () => baby.events.filter(([type]) => type === "bottle-turn").map(([, detail]) => detail);
+  baby.hold([200, 85]);
+  baby.tick();
+  baby.hold([150, 125]);
+  baby.tick();
+  assert.deepEqual(turns(), [
+    {roll: 64, preRoll: 0, preTilt: 0, distance: 50},
+    {roll: 0, preRoll: 3, preTilt: 3, distance: 40},
+  ]);
+  // The hand is on the mouth. The first point stays on the mouth as state 46 begins, keeping the last angle.
+  baby.hold([150, 85]);
+  baby.tick();
+  assert.deepEqual(baby.events.slice(-3), [["suckle-start", undefined], ["suckle-mouth", [150, 85]],
+    ["bottle-turn", {roll: 0, preRoll: 9, preTilt: 9, distance: 0}]]);
+  baby.hold([130, 85]);
+  baby.tick();
+  assert.equal(turns().at(-1).roll, -64);
+  assert.equal(turns().at(-1).preTilt, 11);
+  baby.tick();
+  assert.equal(turns().at(-1).preTilt, 12);
+  assert.deepEqual(baby.words, []);
+});
 
 test("the bottle held at the seated baby's mouth starts the suckle actions and feeds every other action", () => {
   // The eyes and the next action at the first completed action, then the same at the second.
@@ -185,14 +544,17 @@ test("the bottle held at the seated baby's mouth starts the suckle actions and f
   // At 19 the state 25 update ends it, and state 46 starts action 62 behind the transition from state 42.
   baby.hold([146, 110]);
   assert.equal(baby.tick(), "suckle-start-0");
-  assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined]]);
+  assert.deepEqual(baby.events.slice(1), [["suckle-start", undefined], ["suckle-mouth", [150, 85]]]);
+  // The hand, twice in its first update, the drop, the seat and the bottle each have the baby look at the player.
+  assert.deepEqual(baby.looks(), Array(5).fill(["user"]));
+  baby.nodes["suckle-a-1"].dataset.suckleBall = "4,-13";
   assert.equal(baby.room.transform, "translate(150 95)");
   assert.equal(baby.tick(), "suckle-a-0");
   assert.equal(baby.tick(), "suckle-a-1");
-  assert.deepEqual(baby.events.at(-1), ["script-sound", "2395,2396"]);
+  assert.deepEqual(baby.events.slice(-2), [["script-sound", "2395,2396"], ["suckle-mouth", [154, 82]]]);
   // The first completed action is a meal, and word 0 keeps action 62.
   assert.equal(baby.tick(), "suckle-a-0");
-  assert.deepEqual(baby.events.at(-1), ["meal", {flavor: 5}]);
+  assert.deepEqual(baby.events.slice(-2), [["meal", {flavor: 5}], ["suckle-mouth", [150, 85]]]);
   assert.equal(baby.tick(), "suckle-a-1");
   // The second is not, and word 384 draws 96, which picks action 651.
   assert.equal(baby.tick(), "suckle-b-0");

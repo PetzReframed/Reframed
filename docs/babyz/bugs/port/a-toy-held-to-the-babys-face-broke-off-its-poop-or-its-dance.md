@@ -1,0 +1,13 @@
+# A toy held to the baby's face broke off its poop or its dance
+
+[Documentation](../../../README.md) | [Babyz](../../README.md) | [Bugs](../../README.md#bugs)
+
+A toy held in front of the face of a baby on the floor could end what the baby was doing at priority 99, its poop, its dance to a song or its walk to the mirror in new clothes, and make it reach for the toy instead. The original never tests the offer while such a goal is active. This page gives the failure, its cause, the fix and the check that verifies it.
+
+From the 14th update after the hand brought a toy near the baby, every 7th update tested the offer, and at each test a draw of 75 or more out of 100 deleted every goal and added the reach, goal 26 ([the offer test](../../toys.md#the-offer-test)). On the house page a baby that danced to the Record Player, or used its diaper, so stopped and reached for a ball or a Rubber Ducky held before it about once in four tests.
+
+**Cause.** `BabySprite::HandleMiscEnvironment` (VA `0x5564a8`) goes on with the test only while the active goal is not goal 26 (`0x556713`) and its priority, field `0x38` of the goal's token, lies below 99 (`cmp dword ptr [eax + 0x38], 0x63` and `jge` at `0x55673a–0x55673e`). The [playback module](../../../../web/babyz/entry-playback.mjs) tested the goal's number alone (`testOffer`). The poop, goal 24, the reaction to music, goal 27, and the reaction to clothes, goal 25, run at priority 99, and so do the drop and the throw of a toy the baby holds, goals 6 and 37. The cry, goal 5, runs at 99 too, but a crying baby kept the offer by the page's crying test.
+
+**Fix.** `testOffer` returns for an active goal of priority 99 or more before it draws, as the original does. The suckle goal, 34, which runs at priority 99 while the baby walks to the Medicine Dropper in the hand and suckles it, so keeps its goal as well ([the medicine on the pages](../../illness.md#the-medicine-on-the-pages)).
+
+**Check.** A test in [`idle-goal.test.mjs`](../../../../tests/babyz/idle-goal.test.mjs) holds a ball 30 pixels below the head of a baby whose poop is drawn, for 99 updates of the poop's plan, and finds the plan's draws alone, where the earlier page made a draw at every test of the offer. Run it with `node --test tests/babyz/idle-goal.test.mjs`. With `BABYZ_GAME_DIR` set, the [comparison of the illness](../../../../tests/babyz/test_installed_sickness.py) decodes the two tests of the active goal (`python -m unittest tests.babyz.test_installed_sickness`). No check holds a toy before a dancing baby, and the behaviour was not compared with the running original game.

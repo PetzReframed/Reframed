@@ -1,8 +1,8 @@
 """The idle goal's crawl as the preparer reads it, on authored scripts and frames (babyz/autonomous-play.md#the-crawl):
 the groups of the transitions to state 5 and back and of action 15's scripts, the fudgers' aim that draws nothing, the
-frames of a frame list, the frames a baby turned back into the room idles with, which the page draws live with the
-crawl's (babyz/autonomous-play.md#turning-back-into-the-room), the Nursery page's option that leaves the crawl out and
-the pose views that leave it out because they keep the prepared frames.
+frames of a frame list, the poses of all the frames a pose view shows, which the page draws live
+(babyz/live-drawing.md#on-the-pages), the Nursery page's option that leaves the crawl out and the pose views that leave
+it out because they keep the prepared frames.
 Run with `python -m unittest tests.babyz.test_crawl`; no installation is read."""
 from pathlib import Path
 import struct
@@ -16,11 +16,10 @@ from server.petz.scp import Action, Instruction, Script
 from tests.babyz.test_goal_planner import baby_frames
 from tests.babyz.test_nursery_inventory import backdrop
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.baby_model import live_frames
 from tools.babyz.entry_animation import (DROP_ACTIONS, DROP_STATES, HOLD_ACTIONS, HOLD_STATES, HOLD_TRANSITIONS,
-                                        PICK_ACTIONS, TURNED_GROUPS, chair_frames, crawl_groups, frame_poses,
-                                        held_motion_prefix, hold_groups, pick_groups, spin_groups, swat_groups,
-                                        tickle_groups, walk_groups)
+                                        PICK_ACTIONS, candidate_poses, crawl_groups, frame_poses, held_motion_prefix,
+                                        hold_groups, pick_groups, spin_groups, swat_groups, tickle_groups,
+                                        walk_groups)
 from tools.babyz.nursery_browser import main as nursery_page, write_browser_preview
 from tools.babyz.pose_preview import entry_pose_view
 
@@ -82,59 +81,15 @@ class CrawlGroupTests(unittest.TestCase):
         self.assertEqual(crawl_groups([("BABY", master), ("CU", crawl_master())], master), ([], {}))
 
 
-def turned_master():
-    """A master script with the idle goal's sitting actions 2, 1 and 3 in states 24, 2 and 4, the lifts out of states 2
-    and 4, actions 54 and 18, and the transitions between states 2, 3, 4 and 24 that the idle goal and action 2 take,
-    each action showing one frame, its ID times 10."""
-    rows = {2: (24, 24, 0), 1: (2, 2, 0), 3: (4, 4, 0), 54: (2, 6, 0), 18: (4, 6, 0), 357: (3, 2, 1), 7: (2, 3, 1),
-            8: (3, 4, 1), 6: (4, 3, 1), 5: (2, 4, 1), 4: (4, 2, 1), 286: (3, 24, 1), 287: (24, 3, 1)}
-    scripts = {index: script(index, ("frame", (action_id * 10,))) for index, action_id in enumerate(rows)}
-    return SimpleNamespace(scripts=scripts, actions={
-        action_id: Action(action_id, start, end, (0, 0, transition), (index,))
-        for index, (action_id, (start, end, transition)) in enumerate(rows.items())})
-
-
-class TurnedFrameTests(unittest.TestCase):
-    def test_the_turned_baby_idles_with_the_sitting_actions_and_their_transitions_but_the_lifts(self):
-        master = turned_master()
-        frames = [[frame for frame, *_ in group_frames]
-                  for *_, group_frames in chair_frames([("BABY", master)], master, TURNED_GROUPS)]
-        self.assertEqual(frames, [[20], [3570], [10], [70], [80], [30], [60], [50], [40], [2860], [2870]])
-        # A transition the scripts lack stops the list.
-        del master.actions[287]
-        self.assertEqual(chair_frames([("BABY", master)], master, TURNED_GROUPS), [])
-
-    def test_a_page_with_the_crawl_draws_the_turned_baby_s_frames_live_too(self):
-        # The entry's frames come first, then the crawl's, the turned baby's, the spins', the walk's and those of the
-        # pick-up and the swat and of the play with a held toy that are not among them, each once.
-        with (patch("tools.babyz.baby_model.entry_animation",
-                    return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
-              patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]) as crawl,
-              patch("tools.babyz.baby_model.turned_frames", return_value=[2, 6, 3]),
-              patch("tools.babyz.baby_model.spin_frames", return_value=[7, 3, 8]) as spins,
-              patch("tools.babyz.baby_model.walk_frames", return_value=[8, 9, 1]) as walk,
-              patch("tools.babyz.baby_model.play_frames", return_value=[9, 4, 10]) as play,
-              patch("tools.babyz.baby_model.hold_frames", return_value=[10, 4, 11]),
-              patch("tools.babyz.baby_model.frame_poses",
-                    side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
-              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
-            self.assertEqual(live_frames(None, b"", [], crawl=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 1, 2, 3, 7, 8, 9, 4, 10, 11)})
-            self.assertEqual(list(live_frames(None, b"", [])["frames"]), ["5", "6"])
-            # The play with a held toy joins the pick-up, which puts the toy in the baby's hands.
-            play.return_value = []
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]),
-                             ["5", "6", "1", "2", "3", "7", "8", "9"])
-            # The pick-up and the swat join the walk, which takes the baby to the toy.
-            walk.return_value = []
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]),
-                             ["5", "6", "1", "2", "3", "7", "8"])
-            # The walk joins the spins, which turn the baby back afterwards.
-            spins.return_value = []
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6", "1", "2", "3"])
-            # Without the crawl a baby is never turned.
-            crawl.return_value = []
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6"])
+class CandidatePoseTests(unittest.TestCase):
+    def test_a_candidate_gives_the_pose_of_every_frame_it_shows_once(self):
+        # The entry's frames, one of which it shows twice, and the frames of the groups the page holds besides.
+        candidate = {"frames": [5, 6, 5], "poses": ["pose 5", "pose 6", "pose 5"],
+                     "heldFrames": [(1, "pose 1"), (6, "pose 6"), (2, "pose 2")]}
+        self.assertEqual(candidate_poses(candidate), {5: "pose 5", 6: "pose 6", 1: "pose 1", 2: "pose 2"})
+        # An entry that holds no other group.
+        del candidate["heldFrames"]
+        self.assertEqual(candidate_poses(candidate), {5: "pose 5", 6: "pose 6"})
 
 
 def tickle_master():
@@ -169,25 +124,6 @@ class TickleGroupTests(unittest.TestCase):
         # A transition the scripts lack leaves the tickle out.
         del master.actions[690]
         self.assertEqual(tickle_groups([("BABY", master)], master), ([], {}))
-
-    def test_a_page_with_the_tickle_draws_its_frames_live_after_the_others(self):
-        with (patch("tools.babyz.baby_model.entry_animation",
-                    return_value={"candidates": [{"frames": [5, 6], "poses": ["pose 5", "pose 6"]}]}),
-              patch("tools.babyz.baby_model.crawl_frames", return_value=[1, 2]),
-              patch("tools.babyz.baby_model.turned_frames", return_value=[]),
-              patch("tools.babyz.baby_model.spin_frames", return_value=[]),
-              patch("tools.babyz.baby_model.tickle_frames", return_value=[9, 6, 2, 8]) as tickle,
-              patch("tools.babyz.baby_model.frame_poses",
-                    side_effect=lambda module, numbers: [f"pose {number}" for number in numbers]),
-              patch("tools.babyz.baby_model.baby_form", side_effect=lambda module, colors, poses: ({}, poses))):
-            self.assertEqual(live_frames(None, b"", [], tickle=True)["frames"],
-                             {str(number): f"pose {number}" for number in (5, 6, 9, 2, 8)})
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True, tickle=True)["frames"]),
-                             ["5", "6", "1", "2", "9", "8"])
-            # A page that does not ask for the tickle does not read its frames.
-            tickle.reset_mock()
-            self.assertEqual(list(live_frames(None, b"", [], crawl=True)["frames"]), ["5", "6", "1", "2"])
-            tickle.assert_not_called()
 
 
 def spin_master():
@@ -391,9 +327,9 @@ class PlayGroupTests(unittest.TestCase):
 def hold_master():
     """A master script with the pick-up (pick_master) and the play with a held toy as the original's holds it: the
     transition from each end state of the pick-up to state 7 and those between the states of the held toy's actions,
-    one frame each, the six actions the metascripts play, each showing two frames, action 602 with cue 3 between them,
-    and the five drops, which show a frame, cue 2, a frame, cue 6, a frame, cue 3 and their last frame. Transition
-    59 to 7 aims two fudgers first, and action 56 plays a layered action."""
+    one frame each, the six actions the metascripts play and the throw's action 392, each showing two frames, actions
+    602 and 392 with cue 3 between them, and the five drops, which show a frame, cue 2, a frame, cue 6, a frame, cue 3
+    and their last frame. Transition 59 to 7 aims two fudgers first, and actions 56 and 392 play a layered action."""
     master = pick_master()
     index, frame = len(master.scripts), 9000
 
@@ -408,8 +344,8 @@ def hold_master():
         add(700 + number, start, end, 1, *aims, ("frame", (frame + number,)))
     for action_id, (start, end) in HOLD_STATES.items():
         first = action_id * 10
-        layer = (("playLayeredAction3", (109, 1, 0)),) if action_id == 56 else ()
-        cue = (("cueCode1", (3,)),) if action_id == 602 else ()
+        layer = (("playLayeredAction3", (109, 1, 0)),) if action_id in (56, 392) else ()
+        cue = (("cueCode1", (3,)),) if action_id in (602, 392) else ()
         add(action_id, start, end, 0, ("frame", (first,)), *layer, *cue, ("frame", (first + 1,)))
     for action_id, (start, end) in DROP_STATES.items():
         first = action_id * 10
@@ -436,9 +372,9 @@ class HoldGroupTests(unittest.TestCase):
         # BabyStateDropSprite draws from the five drops in this order.
         self.assertEqual(drop, {"actions": [69, 37, 263, 588, 589],
                                 "groups": {str(action_id): prefix for action_id, prefix in DROP_ACTIONS.items()}})
-        # Cue 3 sets its bit on the last frame of action 602, and cues 2, 6 and 3 theirs on a drop's frames.
+        # Cue 3 sets its bit on the last frame of actions 602 and 392, and cues 2, 6 and 3 theirs on a drop's frames.
         masks = {prefix: [mask for _, mask, *_ in frames] for prefix, *_, frames in groups}
-        self.assertEqual(masks["hold-602-"], [0, 1 << 3])
+        self.assertEqual([masks["hold-602-"], masks["hold-392-"]], [[0, 1 << 3]] * 2)
         self.assertEqual(masks["hold-56-"], [0, 0])
         self.assertEqual([masks[prefix] for prefix in DROP_ACTIONS.values()], [[0, 1 << 2, 1 << 6, 1 << 3]] * 5)
 
@@ -455,8 +391,9 @@ class HoldGroupTests(unittest.TestCase):
         master = hold_master()
         master.actions[36] = Action(36, 4, 4, (0, 0, 0), master.actions[36].scripts)
         self.assertEqual(hold_groups([("BABY", master)], master, pick_scripts), ([], {}, {}))
-        # Action 602 or a drop lacks cue 3, or an action holds a command the page does not play.
-        for action_id, ops in ((602, (("sequence2", (1, 2)),)), (588, (("sequence2", (1, 2)),)),
+        # Action 602, the throw's action 392 or a drop lacks cue 3, or an action holds a command the page does not play.
+        for action_id, ops in ((602, (("sequence2", (1, 2)),)), (392, (("sequence2", (1, 2)),)),
+                               (588, (("sequence2", (1, 2)),)),
                                (262, (("frame", (1,)), ("lookForward0", ()), ("frame", (2,))))):
             master = hold_master()
             offset = master.actions[action_id].scripts[0]
@@ -510,22 +447,36 @@ class NurseryPageTests(unittest.TestCase):
             self.assertIs(write.call_args.kwargs["crawl"], crawl)
 
     def test_a_pose_view_that_draws_live_holds_the_crawl_only_for_a_baby_it_draws_live(self):
-        # The crawl turns the baby, and the prepared frames exist at turn 0 only. A saved appearance, a turned entry,
-        # drawn tears and a gaze keep the prepared frames, so the pose view leaves the crawl out for them, and a view
-        # prepared without the live drawing keeps it (babyz/autonomous-play.md#turning-back-into-the-room).
+        # The crawl turns the baby, and the prepared frames exist at turn 0 only. A turned entry, drawn tears and a
+        # gaze keep the prepared frames, and so does a saved appearance that the live frames do not convert, so the
+        # pose view leaves the crawl out for them. A saved appearance that converts is drawn live as the stock one is,
+        # and a view prepared without the live drawing keeps the crawl
+        # (babyz/autonomous-play.md#turning-back-into-the-room).
         page = {"room_pose": True, "interactive": True, "crib": True, "reach": True, "live": True, "crawl": True}
-        cases = (({}, True), ({"saved_appearance": b"[Ballz Info]"}, False), ({"entry_rotation": 8}, False),
-                 ({"tear_level": 50}, False), ({"look_at_user": True}, False), ({"gaze_target": (10, 20)}, False),
-                 ({"live": False}, True), ({"crawl": False}, False))
+        saved = {"saved_appearance": b"[Ballz Info]"}
+        cases = (({}, None, True), (saved, None, True), (saved, AssetError("not converted"), False),
+                 ({"entry_rotation": 8}, None, False), ({"tear_level": 50}, None, False),
+                 ({"look_at_user": True}, None, False), ({"gaze_target": (10, 20)}, None, False),
+                 ({"live": False}, None, True), ({"crawl": False}, None, False))
         with TemporaryDirectory() as temp:
             root = Path(temp)
             (root / "Babyz.exe").write_bytes(b"authored executable")
-            with (patch("tools.babyz.pose_preview.PeFile"),
+            with (patch("tools.babyz.pose_preview.PeFile") as module,
+                  patch("tools.babyz.pose_preview.baby_sections") as sections,
+                  patch("tools.babyz.baby_model.baby_form") as form,
                   patch("tools.babyz.pose_preview.entry_animation", side_effect=AssetError("read no further")) as read):
-                for options, crawl in cases:
-                    with self.subTest(options=options), self.assertRaises(AssetError):
+                for options, refusal, crawl in cases:
+                    form.reset_mock()
+                    form.side_effect = refusal
+                    with self.subTest(options=options, refusal=refusal), self.assertRaises(AssetError):
                         entry_pose_view(root, [], 0, 0, 0, **{**page, **options})
                     self.assertIs(read.call_args.kwargs["include_crawl"], crawl)
+                    # The converter is asked about a saved appearance only, with the sections the baby is drawn from
+                    # and no pose.
+                    if "saved_appearance" in options:
+                        form.assert_called_once_with(module.return_value, [], [], sections.return_value)
+                    else:
+                        form.assert_not_called()
 
 
 if __name__ == "__main__":

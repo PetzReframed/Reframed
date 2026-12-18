@@ -1,0 +1,154 @@
+"""Compare what a Babyz page's baby notices by itself with a supplied Babyz installation.
+
+Run with `BABYZ_GAME_DIR` set: `python -m unittest tests.babyz.test_installed_glance`. Each case reads the bytes at the
+addresses that `attend` and `divert` of `web/babyz/entry-playback.mjs` and the section The glance of
+`babyz/live-drawing.md` cite, so a different build fails instead of passing silently.
+"""
+import os
+from pathlib import Path
+import struct
+import unittest
+
+from server.petz.assets import PeFile
+
+GAME_DIR = os.environ.get("BABYZ_GAME_DIR")
+IMAGE_BASE = 0x400000
+BABY_VTABLE = 0x6ce744
+RAND2 = 0x4f9165
+
+
+@unittest.skipUnless(GAME_DIR, "Set BABYZ_GAME_DIR to the Babyz installation to compare the glance.")
+class InstalledGlanceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.exe = PeFile(Path(GAME_DIR) / "Babyz.exe")
+
+    def read(self, address, size):
+        offset = self.exe.rva_offset(address - IMAGE_BASE, size)
+        return self.exe.data[offset:offset + size]
+
+    def same(self, address, code):
+        self.assertEqual(self.read(address, len(code) // 2).hex(), code, hex(address))
+
+    def calls(self, address, slot):
+        # `call dword ptr [reg + slot]`, whichever register holds the table.
+        code = self.read(address, 6)
+        self.assertEqual((code[0], code[1] & 0xf8, code[2:]), (0xff, 0x90, struct.pack("<I", slot)), hex(address))
+
+    def draws(self, address, low, high):
+        # `push high; push low; call rand2`.
+        self.same(address, struct.pack("<BbBb", 0x6a, high, 0x6a, low).hex())
+        target = address + 9 + struct.unpack("<xi", self.read(address + 4, 5))[0]
+        self.assertEqual(target, RAND2, hex(address))
+
+    def test_the_slots_and_the_place_in_every_update(self):
+        # SetDivertedAttentionToSprite, HasDiversionBeenOverriden and HandleSocialAwareness, and the looks they ask for:
+        # LookForward, LookAtUserEarCock, SetHeadTracking and LookAtSprite1.
+        for offset, target in ((0x788, 0x57ed8f), (0x78c, 0x57f3ca), (0x790, 0x57f421), (0x7f4, 0x52c47d)):
+            found = struct.unpack("<I", self.read(BABY_VTABLE + offset, 4))[0]
+            self.assertEqual(found, target, hex(offset))
+        # RunUpdate calls HandleSocialAwareness after HandleMiscEnvironment and before HandleTickling.
+        self.calls(0x588098, 0x688)
+        self.calls(0x5880f2, 0x790)
+        self.calls(0x58812e, 0x69c)
+
+    def test_the_distances_and_the_first_wait(self):
+        # SocialAwareness::Init keeps 300 for the player, 150 for a toy and 70 for the wait, which is also the first
+        # wait, and no span.
+        self.same(0x5c0ec4, "c700" "2c010000")
+        self.same(0x5c0ecd, "c74104" "96000000")
+        self.same(0x5c0ed7, "c74208" "46000000")
+        self.same(0x5c0ee4, "8b510889500c")
+        self.same(0x5c0eed, "c74010" "00000000")
+
+    def test_a_glance_ends_after_its_span_or_once_overridden(self):
+        self.calls(0x57f5d7, 0x78c)
+        self.calls(0x57f5f8, 0x788)
+        # The updates since the notice stay at or below the span while the glance goes on.
+        self.same(0x57f65b, "3b5010" "7e1a")
+        self.calls(0x57f672, 0x788)
+        # HasDiversionBeenOverriden: a sprite followed by the look, 0x3a74, that is not the one diverted to, 0x5170.
+        self.same(0x57f3e1, "8b91743a0000")
+        self.same(0x57f3f0, "837dfc00" "741d")
+        self.same(0x57f3f9, "8b9194090000")
+        self.same(0x57f402, "8b45fc" "3b45f0" "7409")
+
+    def test_the_player_is_noticed_at_ten_percent_or_near_the_baby(self):
+        self.same(0x57f6d9, "3b500c" "7e2e")
+        self.same(0x57f6de, "6a0a")
+        self.calls(0x57f6ee, 0x394)
+
+    def test_when_the_toys_are_looked_through(self):
+        # All toys in every 42nd update, and the sprite in the hand in every 5th.
+        self.same(0x57f9b8, "b92a000000" "f7f9")
+        self.calls(0x57f9dd, 0x488)
+        self.same(0x57fa10, "b905000000" "f7f9")
+        # A toy on a shelf or in a container is passed over, and the place asked for is the sprite's location.
+        self.calls(0x57fba8, 0x450)
+        self.calls(0x57fbdf, 0x464)
+        self.calls(0x57fc5e, 0x420)
+        # An adjective 37 above 50 gives a toy the player's distance.
+        self.same(0x57fcc5, "6a25")
+        self.same(0x57fcdb, "83f832")
+        # The wait holds for the toys of the 42nd update alone, whose kind of search is neither 0x14 nor 0x15.
+        self.same(0x57fdc5, "3b500c" "7f10" "837d9814" "740a" "837d9815" "0f85bc000000")
+        self.same(0x57fa1f, "c74598" "14000000")
+
+    def test_the_first_toy_is_kept(self):
+        # A later toy replaces the one found only when the baby cries about its word or wants it.
+        self.same(0x57fdda, "837d9400" "0f84a2000000")
+        self.calls(0x57fe26, 0x5e8)
+        self.calls(0x57fe77, 0x60c)
+        self.same(0x57fe84, "7410")
+
+    def test_the_glance_needs_mode_2(self):
+        self.calls(0x58003d, 0x510)
+        self.same(0x580043, "83f802" "0f85d5000000")
+        self.same(0x580107, "6a00")
+        self.calls(0x58011b, 0x788)
+
+    def test_the_span_and_the_wait_drawn_for_a_glance(self):
+        # rand2(28, 70) for another character and rand2(28, 56) for anything else.
+        self.draws(0x57ee67, 28, 70)
+        self.draws(0x57ee7b, 28, 56)
+        # The wait is 70 + rand2(-1, 4) x 14.
+        self.draws(0x57f0f0, -1, 4)
+        self.same(0x57f0fc, "6bc00e" "8b4df0" "8b5108" "03d0" "8b45f0" "89500c")
+
+    def test_what_a_glance_asks_the_look_for(self):
+        self.same(0x57eee3, "8b91743a0000")
+        self.calls(0x57efe2, 0xf8)
+        self.calls(0x57f001, 0x7f4)
+        # A word about it needs a concept the baby is sure of and percentChance(30).
+        self.calls(0x57f024, 0x3d4)
+        self.same(0x57f031, "0f85b9000000" "6a1e")
+        self.calls(0x57f047, 0x394)
+
+    def test_the_end_clears_the_diverted_sprite_before_it_asks_about_it(self):
+        # The end stores 0 for the diverted sprite, asks for mode 2 and HasDiversionBeenOverriden, and leaves the look
+        # as it is when that answers yes. A baby that still follows the toy it glanced at therefore goes on doing so
+        # (babyz/bugs/original/a-glance-at-a-toy-does-not-end.md).
+        self.same(0x57f137, "c7857cffffff" "00000000")
+        self.same(0x57f1c0, "8b957cffffff" "89510c")
+        self.calls(0x57f20e, 0x510)
+        self.same(0x57f214, "83f802" "0f859a000000")
+        self.calls(0x57f22b, 0x78c)
+        self.same(0x57f231, "25ff000000" "85c0" "7402" "eb7b")
+        self.calls(0x57f29b, 0x13c)
+        self.calls(0x57f2b1, 0xf0)
+
+    def test_who_turns_the_automatic_look_on_and_off(self):
+        # SetFreeToAutoLook, slot +0x514, with the mode pushed before it: held, let go, put in the high chair, the
+        # bottle, the hand-feeding, the ledge, the changing table, the crib awake and asleep, sleep on the floor and the
+        # look round at the toys.
+        for address, mode in ((0x539ece, 0), (0x53be40, 2), (0x56dcd8, 0), (0x58aeca, 0), (0x58afce, 2), (0x59e957, 0),
+                              (0x59eb06, 2), (0x5c33ca, 1), (0x5c35bb, 2), (0x5c3db7, 2), (0x5c4a75, 0), (0x5c4bb0, 2),
+                              (0x5c84cf, 2), (0x5c8482, 1), (0x564cde, 2), (0x564c91, 0), (0x53d2d6, 1)):
+            near = self.read(address - 24, 48)
+            at = near.find(struct.pack("<I", 0x514), 24)
+            self.assertNotEqual(at, -1, hex(address))
+            self.assertIn(bytes([0x6a, mode]), near[:at], hex(address))
+
+
+if __name__ == "__main__":
+    unittest.main()

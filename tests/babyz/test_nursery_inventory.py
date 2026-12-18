@@ -28,7 +28,7 @@ from tools.babyz.rename_save import rename_saved_baby
 from tools.babyz.pose_preview import (SCRIPT_SOUND_LISTENER, added_ball, entry_center_overlay, entry_point, entry_pose_view,
                                       entry_trig, gaze_target_offset, moved_pose_balls)
 from tools.babyz.ball_raster import run_pixels
-from tools.babyz.pose_lines import PoseLine, base_polygons, room_overlay, room_primitives, room_shapes
+from tools.babyz.pose_lines import PoseLine, base_polygons, outline_pixels, room_primitives, room_shapes
 from tools.babyz.pose_tears import after_tilt, attached_position, rotation_coefficients
 
 
@@ -1051,17 +1051,17 @@ class NurseryInventoryTests(unittest.TestCase):
         # Action 443 plays from state 42 back to it.
         self.assertEqual(chair_frames(sources, source, SPOON_GROUPS),
                          [("spoon-bite-", 42, 42, [(frame, 0, False, ()) for frame in range(2563, 2582)])])
-        # A layered action's first variant: its frame count and each soundPlay command after the frames before it.
+        # Each script's frame count and each soundPlay command after the frames before it.
         self.assertEqual(layered_actions(sources), {
-            "bite": (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))),
-            "chew": (12, ((2, (2400, 2401, 2402, 2403, 2404)),)), "swallow": (13, ((2, (2440,)),))})
+            "bite": [(0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))), (1, ())],
+            "chew": [(12, ((2, (2400, 2401, 2402, 2403, 2404)),))], "swallow": [(13, ((2, (2440,)),))]})
         # The bite from the hand, action 344, comes with them when the scripts hold it.
         actions[344] = Action(344, 1, 1, (), (1,))
         self.assertEqual(layered_actions(sources)["hand-bite"],
-                         (0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423)))))
+                         [(0, ((0, (2430, 2431, 2432, 2433)), (0, (2420, 2421, 2422, 2423))))])
         del actions[344]
         # Another command, or a missing action, leaves all of them out.
-        actions[341] = Action(341, 1, 1, (), (5,))
+        actions[341] = Action(341, 1, 1, (), (2, 5))
         self.assertEqual(layered_actions(sources), {})
         del actions[341]
         self.assertEqual(layered_actions(sources), {})
@@ -1215,12 +1215,13 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 3, "green")}
         shapes = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2,
                                                   eyes={0: 1, 2: 3}, frame=7) + "</g>")
-        self.assertEqual([node.tag for node in shapes], ["path", "clipPath", "circle"] * 2)
-        for start, expected in ((0, ("1", "7", "21", "blue")), (3, ("3", "41", "47", "green"))):
-            eye, clip, iris = shapes[start:start+3]
-            # The iris is clipped to the eye's drawn pixels.
+        self.assertEqual([node.tag for node in shapes], ["path", "clipPath", "g"] * 2)
+        for start, half, expected in ((0, "0 9", ("1", "7", "21", "blue")), (3, "2 7", ("3", "41", "47", "green"))):
+            eye, clip, group = shapes[start:start+3]
+            # The iris lies in a group that names the eye's ball and its half-width, clipped to the eye's drawn pixels.
             self.assertEqual(set(run_pixels(clip[0].get("d"))), set(raster(eye)))
-            self.assertEqual(iris.get("clip-path"), f"url(#{clip.get('id')})")
+            self.assertEqual((group.get("data-eye"), group.get("clip-path")), (half, f"url(#{clip.get('id')})"))
+            (iris,) = group
             self.assertEqual(tuple(iris.get(key) for key in ("data-iris", "cx", "cy", "fill")), expected)
         self.assertNotEqual(shapes[1].get("id"), shapes[4].get("id"))
 
@@ -1232,8 +1233,9 @@ class NurseryInventoryTests(unittest.TestCase):
             html = entry_pose_view(self.root, colors, 1, 2, 0, room_pose=True, interactive=True,
                                    gaze_target=(0, 0), saved_appearance=cache)
             defs = ET.fromstring(html[html.index("<defs>"):html.index("</defs>") + 7])
-            return {frame.get("id"): {int(node.get("data-iris")): (node.get("clip-path"), node.get("cx"), node.get("cy"))
-                                      for node in frame.findall("circle[@data-iris]")} for frame in defs}
+            return {frame.get("id"): {int(eye[0].get("data-iris")):
+                                      (eye.get("clip-path"), eye[0].get("cx"), eye[0].get("cy"))
+                                      for eye in frame.findall("g[@data-eye]")} for frame in defs}
         poses = irises(saved)
         self.assertIn("held-reference-0", poses)
         self.assertTrue(all(pair[2][0].endswith("-1)") and pair[3][0].endswith("-0)") for pair in poses.values()))
@@ -1245,7 +1247,7 @@ class NurseryInventoryTests(unittest.TestCase):
                  2: (2, 40, 50, 7, "white"), 3: (7, 42, 49, 2, "green")}
         svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 1, 2, eyes={0: 1, 2: 3},
                                                 look_at_user=True) + "</g>")
-        irises = svg.findall("circle[@data-iris]")
+        irises = svg.findall("g/circle[@data-iris]")
         self.assertEqual([(c.get("cx"), c.get("cy"), c.get("r")) for c in irises],
                          [("9", "18", "3"), ("39", "48", "2")])
         with self.assertRaisesRegex(AssetError, "--room-pose"):
@@ -1258,7 +1260,7 @@ class NurseryInventoryTests(unittest.TestCase):
         balls = {0: (1, 4, 5, 6, "white"), 1: (0, 8, 6, 2, "blue")}
         svg = ET.fromstring("<g>" + room_shapes(balls, [], False, [], 0, 0, eyes={0: 1},
                                                 gaze_offset=offset) + "</g>")
-        iris = svg.find("circle[@data-iris]")
+        iris = svg.find("g/circle[@data-iris]")
         self.assertEqual((iris.get("cx"), iris.get("cy")), ("6", "5"))
         with self.assertRaisesRegex(AssetError, "single gaze mode"):
             write_browser_preview(self.root, self.root / "preview.html", entry_index=0, room_pose=True,
@@ -1480,26 +1482,170 @@ class NurseryInventoryTests(unittest.TestCase):
             primitives = room_primitives(balls, lines, before, fills, 0, 0)
             self.assertEqual([next(iter(pixels.values())) for _, pixels in primitives], expected)
 
-    def test_an_overlay_on_the_image_without_its_balls_gives_the_image_with_them(self):
-        # Ball 0 lies at the back, ball 1 before it and ball 2 in front of both. Ball 1's overlay holds only its pixels
-        # that ball 2 leaves, and laid on the image of balls 0 and 2 it gives the image of all three, as the tears of a
-        # crying baby lie on its frame (babyz/autonomous-play.md#crying-on-the-pages).
-        balls = {0: (0, 0, 0, 6, "#111111"), 1: (2, 4, 0, 4, "#222222"), 2: (4, 8, 0, 3, "#333333")}
-        image = lambda shown: raster(ET.fromstring("<g>" + room_shapes(shown, [], False, [], 0, 0) + "</g>"))
-        overlay = ET.fromstring(room_overlay(balls, {1}, [], False, [], 0, 0))
-        self.assertEqual(overlay.get("data-overlay"), "")
-        self.assertEqual(set(raster(overlay).values()), {"#222222"})
-        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)}, image(balls))
-        # A line that joins two of the balls, as the tears' lines do, belongs to the overlay too.
-        joined = {**balls, 3: (3, 8, 4, 2, "#444444")}
-        line = [PoseLine(1, 3, -2, 100, 100)]
-        overlay = ET.fromstring(room_overlay(joined, {1, 3}, line, False, [], 0, 0))
-        self.assertIn("#444444", set(raster(overlay).values()))
-        self.assertEqual({**image({0: balls[0], 2: balls[2]}), **raster(overlay)},
-                         raster(ET.fromstring("<g>" + room_shapes(joined, line, False, [], 0, 0) + "</g>")))
-        # A ball that a later one covers whole gives no overlay.
-        self.assertEqual(room_overlay({0: (4, 0, 0, 6, "#111111"), 1: (2, 0, 0, 2, "#222222")}, {1}, [], False, [], 0, 0),
-                         "")
+    def test_what_is_drawn_after_a_ball_lies_in_a_group_that_drawn_again_gives_the_original_order(self):
+        # Balls 0 to 3 are the corners of a face, drawn in that order, and ball 4 is an eye in front of them with its
+        # iris, ball 5. The face is complete at ball 3. One line of ball 3 is drawn before the ball and the other after
+        # it. The high chair's tray is drawn after a ball and the faces it completes and before the lines that follow
+        # that ball (babyz/kitchen.md#high-chairs).
+        colors = ["#aa0000", "#00bb00", "#0000cc"]
+        balls = {0: (0, 0, 0, 3, "#111111"), 1: (1, 20, 0, 3, "#222222"), 2: (2, 20, 20, 3, "#333333"),
+                 3: (3, 0, 20, 3, "#444444"), 4: (4, 0, 40, 4, "white"), 5: (5, 1, 41, 1, "blue")}
+        lines = [PoseLine(3, 4, 0, 100, 100, 0), PoseLine(0, 3, 1, 100, 100, 1)]
+        polygons = base_polygons({"polygons": ["0,1,2,3,2,-1,-1,0,-1"]}, 6, colors)
+        drawn = lambda **options: room_shapes(balls, lines, False, colors, 0, 0, polygons, eyes={4: 5}, **options)
+        plain, split = drawn(), drawn(over=(3, "front"))
+        # The group adds its two tags and nothing else.
+        self.assertTrue(split.endswith("</g>"))
+        self.assertEqual(split.replace('<g id="front">', "")[:-len("</g>")], plain)
+
+        def name(node):
+            return next((f"{key} {node.get('data-' + key)}" for key in ("ball", "line", "face", "eye")
+                         if node.get("data-" + key) is not None), node.tag)
+
+        *below, front = ET.fromstring("<g>" + split + "</g>")
+        self.assertEqual(front.get("id"), "front")
+        self.assertEqual([name(node) for node in below], ["ball 0", "ball 1", "ball 2", "line 3 4", "ball 3", "face 0"])
+        self.assertEqual([name(node) for node in front], ["line 0 3", "ball 4", "clipPath", "eye 4 4"])
+
+        def picture(nodes):
+            return {point: color for node in nodes if node.tag != "clipPath" for point, color in raster(node).items()}
+
+        # Something drawn at that point of the order covers what was drawn before it and lies under the rest. A page
+        # that draws the whole picture, that thing and then the group again shows the same pixels.
+        tray = {(x, y): "tray" for x in range(-6, 26) for y in range(10, 30)}
+        items = room_primitives(balls, lines, False, colors, 0, 0, polygons, eyes={4: 5}, split=3)
+        at = items.index(None)
+        original = {}
+        for item in items[:at]:
+            original.update(item[1])
+        original.update(tray)
+        for item in items[at + 1:]:
+            if isinstance(item, tuple):
+                original.update(item[1])
+        self.assertEqual({**picture([*below, *front]), **tray, **picture(front)}, original)
+        # The line drawn after ball 3 crosses that thing and the line drawn before the ball does not.
+        self.assertEqual({original[-1, y] for y in (15, 25)}, {colors[1], "tray"})
+        # The last ball drawn is followed by nothing. An iris and a ball that is not drawn are followed by no group.
+        self.assertEqual(drawn(over=(4, "front")), plain + '<g id="front"></g>')
+        self.assertEqual([drawn(over=(5, "front")), drawn(over=(9, "front"))], [plain, plain])
+
+    def test_the_outline_marks_the_first_and_the_last_pixel_of_every_run_of_rows_and_columns(self):
+        # Each drawing shows the pixels the outline takes as # and its other pixels as o.
+        # XDrawPort::XCopyBitsWithOutline walks the rows from the bottom one, each from the left, and then the columns
+        # from the left one, each from the bottom, and does not start again where a row or a column ends (Babyz.exe VA
+        # 0x478f62, babyz/live-drawing.md#the-outline-around-the-baby). So a run at the left edge starts only if the row
+        # below does not end drawn, a run at the bottom edge only if the column to its left does not, and a run that
+        # reaches the right or the top edge has no end.
+        def cells(drawing, kinds, dx=0, dy=0):
+            return {(x + dx, y + dy) for y, row in enumerate(drawing.split()) for x, cell in enumerate(row)
+                    if cell in kinds}
+
+        for name, drawing in {
+            "a shape with a hole": ".......  .#####.  .#o#o#.  .##.##.  .#o#o#.  .#####.  .......",
+            "runs of one pixel": ".........  ...#...#.  ..#o#....  .#ooo#...  ..#o#....  ...#.....  .........",
+            "two separate shapes": ".........  .###.###.  .#o#.#o#.  .###.###.  .........",
+            "a drawing that fills its rectangle": "ooo  ooo  #oo",
+            "runs that touch every edge": "o##.#  #...#  #.##o  ....#  ##..#",
+            "runs that reach the right and the top edge": "o#..  ####  ..##",
+            "runs that start at the left edge": "##.  o#.  #o#  ##.",
+        }.items():
+            rows = drawing.split()
+            # The frame rectangle lies anywhere about the model origin.
+            for dx, dy in ((0, 0), (-7, 5)):
+                with self.subTest(drawing=name, moved=(dx, dy)):
+                    rectangle = (dx, dy, dx + len(rows[0]), dy + len(rows))
+                    self.assertEqual(outline_pixels(cells(drawing, "#o", dx, dy), rectangle),
+                                     cells(drawing, "#", dx, dy))
+        # XDrawPort::XCopyBitsWithOutlineAndMask leaves a run's start unmarked on a pixel of the part copied before, and
+        # a run's end unmarked when a pixel of that part follows it (VA 0x4794d4). Each pair is the first part and the
+        # second, which shows the pixels its outline takes as #.
+        for name, (first, second) in {
+            "a second part that overlaps the first": (
+                "..........  .ooooo....  .ooooo....  .ooooo....  .ooooo....  ..........  ..........",
+                "..........  ..........  ..........  ...ooo###.  ...ooooo#.  ...######.  .........."),
+            "a second part that touches the first": (
+                "........  .ooo....  .ooo....  .ooo....  ........",
+                "........  ....###.  ....#o#.  ....###.  ........"),
+            "a second part inside the first": (
+                ".......  .ooooo.  .ooooo.  .ooooo.  .ooooo.  .ooooo.  .......",
+                ".......  .......  ..ooo..  ..ooo..  ..ooo..  .......  ......."),
+            "a second part that ends where the first does": (
+                ".....  .ooo.  .ooo.  .ooo.  .....",
+                ".....  .....  ..o#.  .....  ....."),
+        }.items():
+            with self.subTest(drawing=name):
+                rows = second.split()
+                rectangle = (0, 0, len(rows[0]), len(rows))
+                self.assertEqual(outline_pixels(cells(second, "#o"), rectangle, cells(first, "o")),
+                                 cells(second, "#"))
+
+    def test_room_shapes_end_with_the_outline_of_their_whole_shape_over_its_irises(self):
+        colors = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
+        # Two balls that overlap, a third apart from them and an eye below them. The eye's iris lies 8 pixels to its
+        # right and is held at 3, half the eye's half-width, where its circle of radius 4 reaches over the eye's right
+        # edge. A ball of half-width h spans the 2h - 1 columns and rows from h before its center.
+        balls = {0: (0, 0, 0, 10, colors[40]), 1: (1, 12, 0, 10, colors[50]), 2: (2, 60, 0, 5, colors[60]),
+                 3: (3, 0, 40, 6, colors[70]), 4: (4, 8, 40, 4, colors[200])}
+        plain = room_shapes(balls, [], False, colors, 0, 0, eyes={3: 4})
+        drawn = room_shapes(balls, [], False, colors, 0, 0, eyes={3: 4}, outline=True)
+        # The outline is one more primitive in palette color 244. It follows the others, which stay as they are, so it
+        # also covers the iris.
+        self.assertTrue(drawn.startswith(plain))
+        outline = ET.fromstring(drawn[len(plain):])
+        self.assertEqual((outline.tag, outline.get("data-outline"), outline.get("fill")), ("path", "", colors[244]))
+        shapes = ET.fromstring("<g>" + drawn + "</g>")
+        self.assertEqual([node.tag for node in shapes][-3:], ["clipPath", "g", "path"])
+        # It holds every pixel of the shape that has none of the shape to one of its sides: the ends of the joined
+        # balls' middle row and of the third ball's, and not where one of the joined balls ends inside the other.
+        whole, marked = set(raster(ET.fromstring("<g>" + plain + "</g>"))), set(raster(outline))
+        self.assertEqual(marked, {(x, y) for x, y in whole
+                                  if {(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)} - whole})
+        self.assertLessEqual({(-10, -1), (20, -1), (55, -1), (63, -1), (59, -5), (59, 3)}, marked)
+        self.assertFalse({(8, -1), (2, -1), (-1, -1), (59, -1)} & marked)
+        self.assertFalse({(21, -1), (54, -1)} & whole)
+        # The iris's circle, of radius 4 about (3, 40), covers the right end of the eye's middle row, which the outline
+        # takes.
+        iris = shapes.find("g/circle[@data-iris]")
+        self.assertEqual((iris.get("cx"), iris.get("cy"), iris.get("r")), ("3", "40", "4"))
+        eye = set(run_pixels(shapes.find("clipPath/path").get("d")))
+        self.assertIn((4, 39), eye & marked)
+        # A palette without the outline's color, as an authored one of a few colors, gives no outline.
+        self.assertEqual(room_shapes(balls, [], False, colors[:244], 0, 0, eyes={3: 4}, outline=True), plain)
+
+    def test_a_parted_drawing_is_outlined_in_two_the_first_part_alone_and_the_second_where_the_first_is_not(self):
+        colors = [f"#{index:02x}{index:02x}{index:02x}" for index in range(256)]
+        # Ball 0 is drawn first and the drawing is parted after it, as the high chair's tray parts the seated baby's
+        # (XBallz::HandleOutlineDraw, Babyz.exe VA 0x48c1db). Ball 1 touches ball 0 without covering any of it, and
+        # ball 2 lies over ball 0's lower edge.
+        balls = {0: (0, 0, 0, 10, colors[40]), 1: (1, 19, 0, 10, colors[50]), 2: (2, -4, 12, 10, colors[60])}
+        drawn = lambda **options: ET.fromstring(
+            "<g>" + room_shapes(balls, [], False, colors, 0, 0, outline=True, **options) + "</g>")
+        name = lambda node: node.get("id") or next(f"{key[5:]} {value}".strip() for key, value in node.attrib.items()
+                                                   if key.startswith("data-"))
+        whole, parted = drawn(), drawn(over=(0, "front"))
+        # Each part ends with its outline. The group stays the last shape, so a page can draw it again on top.
+        self.assertEqual([name(node) for node in whole], ["ball 0", "ball 1", "ball 2", "outline"])
+        self.assertEqual([name(node) for node in parted], ["ball 0", "outline", "front"])
+        self.assertEqual([name(node) for node in parted[-1]], ["ball 1", "ball 2", "outline"])
+        # The first part is all of ball 0, with what ball 2 covers of it, and the frame rectangle is the balls' squares
+        # widened by five pixels.
+        ball, _, *rest = room_primitives(balls, [], False, colors, 0, 0, split=0)
+        first, second = set(ball[1]), {point for _, pixels in rest for point in pixels}
+        marks = [set(raster(parted[1])), set(raster(parted[-1][-1]))]
+        rectangle = (-19, -15, 34, 27)
+        self.assertEqual(marks, [outline_pixels(first, rectangle), outline_pixels(second, rectangle, first)])
+        # Where balls 0 and 1 touch, each part ends in the outline's color. Drawn in one piece they have none between
+        # them.
+        self.assertIn((8, -1), marks[0])
+        self.assertIn((9, -1), marks[1])
+        self.assertFalse({(8, -1), (9, -1)} & set(raster(whole[-1])))
+        # The top of ball 2 lies on the first part and takes no outline. Its bottom, below the first part, takes one.
+        self.assertIn((-5, 2), second - marks[1])
+        self.assertIn((-5, 20), marks[1])
+        # The second part lies over the first part's outline, as the original copies one part after the other.
+        picture = {**raster(parted[0]), **raster(parted[1]), **raster(parted[-1])}
+        self.assertEqual({point for point, color in picture.items() if color == colors[244]},
+                         (marks[0] - second) | marks[1])
 
     def test_baby_alignment_uses_raw_xz_direction_and_native_distance_threshold(self):
         header, _ = self.two_ball_pose()

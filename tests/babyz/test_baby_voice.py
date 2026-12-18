@@ -9,7 +9,7 @@ import unittest
 from server.petz.assets import PeFile
 from server.petz.scp import Action, Instruction, Script
 from tests.petz.fixtures.resource_pe import resource_pe
-from tools.babyz.entry_animation import VOCAL_ACTIONS, follow_up_groups, metascripts, vocal_actions
+from tools.babyz.entry_animation import VOCAL_ACTIONS, follow_up_groups, frame_events, metascripts, vocal_actions
 from tools.babyz.nursery_browser import held_audio
 
 
@@ -53,6 +53,23 @@ class BabyVoiceTests(unittest.TestCase):
             "66": [[["playLayeredVocalAction3", 23, 1, 0]], [["playLayeredVocalAction3", 24, 1, 0]]],
             "73": [[["lookAtUser0"], ["playAction2", 2, 1], ["playVocalAction2", 66, 1], ["playAction2", 2, 1]]]})
         self.assertEqual(metascripts([("BABY", master)], (66, 696)), {})
+
+    def test_the_commands_between_an_action_s_frames_come_before_the_frame_that_follows_them(self):
+        # As action 691 does, the script looks forward, shuts the lids with fudgers 16 and 15 and plays its frames.
+        shut = ("setFudgerTarget2", (16, 100)), ("setFudgerTarget2", (15, 100))
+        sources = [("BABY", SimpleNamespace(
+            actions={691: Action(691, 3, 71, (), (0, 1))},
+            scripts={0: script(0, ("lookForward0", ()), *shut, ("sequence2", (10, 11)), ("soundPlay1", (7,)),
+                               ("lookForward0", ()), ("cueCode1", (24,)), ("frame", (12,)), shut[0]),
+                     1: script(1, ("lookAtUser0", ()), ("frame", (10,)))}))]
+        self.assertEqual(frame_events(691, sources, 3, 71, aims=True),
+                         ([(10, 0, False, ()), (11, 0, False, ()), (12, 1 << 24, False, ())],
+                          [(0, "look"), (0, "aim", 16, 100), (0, "aim", 15, 100), (2, "sound", (7,)), (2, "look"),
+                           (3, "aim", 16, 100)]))
+        # Without `aims`, between other states or with a command the page does not play there, the action is left out.
+        self.assertIsNone(frame_events(691, sources, 3, 71))
+        self.assertIsNone(frame_events(691, sources, 3, 3, aims=True))
+        self.assertIsNone(frame_events(691, sources, 3, 71, 1, aims=True))
 
     def test_a_follow_up_s_actions_take_a_group_for_each_script_and_their_transitions(self):
         # Follow-up 73's second and third scripts play action 46 in state 13 and action 390 in state 3, two scripts

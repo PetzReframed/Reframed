@@ -88,8 +88,8 @@ export function driveCar(body, keys) {
   function hit(rect) {
     const hits = [];
     body.scene.dispatchEvent(new CustomEvent("babyz-toy-bump", {detail: {toy: body.toy, rect, hits}}));
-    const order = hits.length ? Array.from(body.scene.querySelectorAll(".movable-toy [role=button]")) : [];
-    const [first] = hits.sort((a, b) => order.indexOf(a.toy) - order.indexOf(b.toy));
+    const level = ({toy}) => Number(toy.ownerSVGElement.style.zIndex);
+    const [first] = hits.sort((a, b) => level(a) - level(b));
     if (first) return first;
     const baby = body.babyRect();
     return baby && overlaps(rect, baby) ? {} : null;

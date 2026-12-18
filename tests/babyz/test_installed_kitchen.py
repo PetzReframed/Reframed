@@ -31,6 +31,15 @@ FINGERPRINTS = {
 CODE = (
     # The right cabinet, freezer, refrigerator, middle and left cabinet doors' Draw routines return at once.
     *((KITCHEN_MODULE, address, "c21000") for address in (0x10001500, 0x10001c00, 0x10002180, 0x100026e0, 0x10002b10)),
+    # Area_Right_Cabinet::RunClicks plays the door's foley type 1 as it shuts and type 0 as it opens (slot +0x384).
+    (KITCHEN_MODULE, 0x1000175f, "8b066aff6a018bceff9084030000"),
+    (KITCHEN_MODULE, 0x1000183e, "8b066aff6a008bceff9084030000"),
+    # InitTempAlpo initializes the right cabinet door with Kitchen_R_Cab.flm and the cabinet sound list, and binds it to
+    # the list.
+    (KITCHEN_MODULE, 0x10006218, "68003a0110684c3901105168e8030000ffd78b8d700a000083c40450ff96c80300008b8d700a0000"
+                                 "68003a0110ff15d4940010"),
+    (KITCHEN_MODULE, 0x10013a00, "5c4172745c537072697465735c417265615c4b69746368656e5c536f756e64735f417265615f4b6974"
+                                 "6368656e5f436162696e65742e74787400"),
     # Kitchen_Microwave's constructor shuts the door: ebx is 0.
     (KITCHEN_MODULE, 0x10002ede, "33db"), (KITCHEN_MODULE, 0x10002fc6, "889e38470000"),
     # Init gives the depth offset -50,000, then jumps to MWave_Entire and takes its bounds as the draw rectangle.
@@ -104,10 +113,10 @@ CODE = (
     (EXE, 0x62bfcb, "68d0047a008b8dccfdffff8b89b4440000e892f0e7ff668985d8fdffff8b95ccfdffff8b82b44400008985dcfdff"
                     "ff8b8ddcfdffff668b95d8fdffff6689511e"),
     (EXE, 0x62c017, "68f0047a00"),
-    # The chair's Draw calls DrawExtraHackedStacked through slot +0x88 when no sprite it holds was drawn.
+    # The chair's Draw calls DrawExtraHackedStacked through slot +0x88 when it drew no baby that it holds.
     (EXE, 0x62e53e, "8b45e025ff00000085c075128b4d10518b55a88b028b4da8ff9088000000"),
-    # DrawExtraHackedStacked: the chair must show RestingA. The tray goes 0x2f below the chair's rectangle, 7 further
-    # right for a reversed chair, in its RestingA frame.
+    # DrawExtraHackedStacked: the chair must show RestingA, and the tray's filmstrip must be done. The tray goes 0x2f
+    # below the chair's rectangle, 7 further right for a reversed chair, in its RestingA frame.
     (EXE, 0x62e65e, "8d8d00ffffff518b9594feffff8b8ab4440000e8fdc9e7ff0fbff068e0057a008b8594feffff8b88b4440000e8e4c9"
                     "e7ff0fbfc83bf10f85da0300008b9594feffff8b825c4500008b4818898da0feffff8b95a0feffff8b85a0feffff"
                     "8b8a9000000033d23b88980000000f9ec281e2ff00000085d20f849a0300008b8594feffff8b108b8d94feffffff"
@@ -116,6 +125,10 @@ CODE = (
                     "c107898df8feffff8b95fcfeffff83c22f8995fcfeffffeb368b85f0feffff8985f0feffff8b8df4feffff83c12f"
                     "898df4feffff8b95f8feffff8995f8feffff8b85fcfeffff83c02f8985fcfeffff"),
     (EXE, 0x62e8a2, "680c067a008b8594feffff8b885c450000e8bbc7e7ff"),
+    # Filmstrip::GetDone and Stack::IsStackEmpty: a filmstrip is done while the stack at its 0x18 is empty, which is
+    # 0x90 of the stack not above its 0x98. DrawExtraHackedStacked compares the same fields of the tray's filmstrip.
+    (EXE, 0x426250, "558bec83ec08894df88b45f88b4818894dfc8b55fc8b45fc8b8a9000000033d23b88980000000f9ec28ac28be55dc3"),
+    (EXE, 0x425d50, "558bec51894dfc8b45fc8b4dfc8b909000000033c03b91980000000f9ec08be55dc3"),
     # SpriteCabinet::initialize_container hands its number to load_contained_sprites (slot +0x3f8). Without a saved
     # record, that calls initfill_contained_sprites (slot +0x3fc), which dispatches on 0, 1 and 2.
     (EXE, 0x65be2b, "8b5510528b45fc8b108b4dfcff92f8030000"),
@@ -161,6 +174,8 @@ EXPORTS = {
     "?InitToyResources@Sprite_HighChair_X1@@UAEXXZ": 0x62be73,
     "?Draw@Sprite_HighChair_X1@@UAEXPAU?$XTRect@HJ@@0PAVXDrawPort@@W4EStackDraw@@@Z": 0x62e41d,
     "?DrawExtraHackedStacked@Sprite_HighChair_X1@@UAEXPAVXDrawPort@@@Z": 0x62e623,
+    "?GetDone@Filmstrip@@QBE_NXZ": 0x426250,
+    "?IsStackEmpty@Stack@@QAE_NXZ": 0x425d50,
     "?initialize_container@SpriteCabinet@@UAEXFPBVXLibraryList@@H@Z": 0x65be13,
     "?load_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c0a8,
     "?initfill_contained_sprites@SpriteCabinet@@UAEXH@Z": 0x65c44c,
@@ -189,7 +204,8 @@ EXE_VTABLES = {
 KITCHEN_VTABLES = {
     0x1000b5f0: {0x78: "?GetHorizonAt@DownloadArea@@UBEHABU?$XTPoint@H@@@Z"},
     0x10009814: {0x84: DRAW.format("Sprite_Window"), 0x3c8: "?Init@Sprite_Bi_State_Alpo@@UAEXFPBVXLibraryList@@PBD1@Z"},
-    0x10009c58: {0x84: 0x10001500}, 0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
+    0x10009c58: {0x84: 0x10001500, 0x384: "?PlayFoleySound@Sprite_Bi_State_Alpo@@UAEXW4EFoleySound@@W4EFlavor@@@Z"},
+    0x1000a09c: {0x84: 0x10001c00}, 0x1000a4e0: {0x84: 0x10002180},
     0x1000a924: {0x84: 0x100026e0}, 0x1000ad68: {0x84: 0x10002b10},
     0x1000b1ac: {0x84: 0x10003b10, 0x3c8: 0x10003380},
 }
@@ -315,30 +331,46 @@ class InstalledKitchenTests(unittest.TestCase):
         horizon = decode_surface_map(self.room.get("SRF", "KITCHEN"))["horizon"]
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], ",".join(map(str, horizon)))
         # The high chair's seat lies 50 above its draw point (583, 421), and the page holds the chair's actions,
-        # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md).
-        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
+        # the Milk Bottle the hand carries and the fullness the meals start from (babyz/feeding.md). A toy that falls
+        # over the chair's RestingA falls in front of the chair.
+        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
+                      'data-chair-tray="471,304,666,364" data-chair-rect="501,284,666,559">', html)
+        # The room's floor names the short ledges that Area_Kitchen::RealInitArea appends (test_installed_rooms).
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
+                         "712,54,832,74;641,164,704,184;295,170,437,190")
+        self.assertEqual(html.count("<image data-chair-frame="), 12)
+        self.assertIn('data-chair-frame="11" transform="translate(314 47)" x="187" y="284"', html)
         groups = {"chair-drop-": "6,42", "chair-sit-": "42,42", "suckle-start-": "42,16", "suckle-a-": "16,16",
                   "suckle-b-": "16,16", "suckle-end-": "16,42", "chair-lift-": "42,6"}
+        # The page makes these groups from the live frames' list and works out the points of the balls the form names
+        # for every frame it shows, the suckle ball and the head's ball among them (babyz/live-drawing.md#on-the-pages).
+        live = json.loads(re.search(r'<script type="application/json" id="baby-live">(.*?)</script>', html)[1])
+        frames = {name: data for name, _, data in live["groups"]}
+        self.assertEqual((live["ballPoints"]["data-suckle-ball"], live["ballPoints"]["data-head-ball"]), (123, 63))
+
+        def frame_count(prefix: str) -> int:
+            return sum(name.startswith(prefix) and name[len(prefix):].isdigit() for name in frames)
+
         for prefix, states in groups.items():
             with self.subTest(prefix=prefix):
-                self.assertIsNotNone(re.search(rf'<g id="{prefix}0"[^>]* data-states="{states}" '
-                                               r'data-suckle-ball="-?\d+,-?\d+"', html))
+                self.assertEqual(frames[f"{prefix}0"]["data-states"], states)
         # Action 435 has 26 frames, 433 16, 466 and 467 9 each, 62 13, 651 16 and 442 26.
-        counts = {prefix: len(re.findall(rf'<g id="{prefix}\d+"', html)) for prefix in groups}
+        counts = {prefix: frame_count(prefix) for prefix in groups}
         self.assertEqual(counts, {"chair-drop-": 26, "chair-sit-": 16, "suckle-start-": 9, "suckle-a-": 13,
                                   "suckle-b-": 16, "suckle-end-": 9, "chair-lift-": 26})
         # Action 62 plays one of the five suckle sounds after its third frame.
-        self.assertIsNotNone(re.search(r'<g id="suckle-a-3"[^>]* data-sound="2395,2396,2397,2398,2399"', html))
+        self.assertEqual(frames["suckle-a-3"]["data-sound"], "2395,2396,2397,2398,2399")
         self.assertIn('<g id="milk-bottle" role="img" aria-label="Milk Bottle" data-hold-ball=', html)
         self.assertIn('data-fullness="50" data-fatness="50" data-last-meal-time="0"', html)
         # The spoon feeding: action 443's 19 frames, the layered chew, the Spoon with a full pose for each food of the
         # refrigerator and the food closet that gives it (babyz/feeding.md#the-spoon-in-the-browser).
-        self.assertIsNotNone(re.search(r'<g id="spoon-bite-0"[^>]* data-states="42,42" data-suckle-ball="-?\d+,-?\d+"',
-                                       html))
-        self.assertEqual(len(re.findall(r'<g id="spoon-bite-\d+"', html)), 19)
-        self.assertIn('<g id="layered-chew" data-frames="12"><g data-layer-frame="2" '
-                      'data-sound="2400,2401,2402,2403,2404"></g></g>', html)
+        self.assertEqual((frames["spoon-bite-0"]["data-states"], frame_count("spoon-bite-")), ("42,42", 19))
+        self.assertEqual([frame_count(f"chair-444-{script}-") for script in range(5)], [24, 24, 16, 16, 24])
+        self.assertIn('<g id="layered-chew" data-frames="12,12,11,11,11,11,8,8,8"><g data-layer-frame="2" '
+                      'data-sound="2400,2401,2402,2403,2404" data-script="0"></g>', html)
+        self.assertIn('<g data-layer-frame="1" data-sound="2410,2411,2412,2413,2414" data-script="8"></g>', html)
         self.assertIn('<g id="spoon" role="img" aria-label="Spoon" display="none"', html)
+        self.assertIn('<g id="spoon-live" data-model=', html)
         self.assertEqual(re.findall(r'data-spoon-pose="([\w-]+)"', html),
                          ["empty", "bitten", "full-veggies-food-bowl", "full-banana-food-jar", "full-carrot-food-jar",
                           "full-peas-food-jar", "full-bowl-of-meat-with-gravy", "full-oatmeal-food-bowl"])
@@ -355,16 +387,20 @@ class InstalledKitchenTests(unittest.TestCase):
                          [(6, "banana-food-jar"), (7, "veggies-food-bowl"), (8, "bowl-of-meat-with-gravy"),
                           (9, "oatmeal-food-bowl"), (10, "cracker-box"), (11, "cookie-jar")])
         self.assertEqual(len(items), 18)
-        # The Spoon's, the Sponge's, the Rag's, the two treat boxes' and the six foods' flags hold the closet's
+        # The right cabinet door opens with one of env_cabintetopen00, 01, 08 and 09 and shuts with one of
+        # env_cabinetclose00, 02 and 13.
+        door = json.loads(re.search(r'id="kitchen-door-audio">(.*?)</script>', html)[1])
+        self.assertEqual((len(door["clips"]), door["open"], door["close"]), (7, [0, 1, 2, 3], [4, 5, 6]))
+        # The Spoon's, Milk Bottle's, Sponge's, Rag's, the two treat boxes' and the six foods' flags hold the closet's
         # category: a gentle release over EntireArea puts them back. The slots give them, and the foods the refrigerator
         # does not hold, the Sponge, the Rag and the Cookie Jar come as hidden models.
         self.assertIn('data-columns="3" data-limit="3" data-keeps="banana-food-jar,bowl-of-meat-with-gravy,'
-                      'carrot-food-jar,cookie-jar,cracker-box,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
+                      'carrot-food-jar,cookie-jar,cracker-box,milk-bottle,oatmeal-food-bowl,peas-food-jar,rag,sponge,spoon,'
                       'veggies-food-bowl" data-drop="681,210,923,358">', html)
         self.assertEqual(sorted(set(re.findall(r'<use data-closet-item="[\w-]+" data-slot="\d" '
                                                 r'data-entry="\d+" data-takes="([\w-]+)"', html))),
                          ["banana-food-jar", "bowl-of-meat-with-gravy", "carrot-food-jar", "cookie-jar", "cracker-box",
-                          "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
+                          "milk-bottle", "oatmeal-food-bowl", "peas-food-jar", "rag", "sponge", "spoon", "veggies-food-bowl"])
         # The first fill's Cracker Box is carried at its saved rectangle, (805, 376)-(892, 438), with RestingA,
         # GrabbedA and the 15 frames of DroppedA, and a new box's size. Its four crackers come as hidden models, each
         # with RestingA, GrabbedA and the 11 frames of DroppedA and edible at 100

@@ -18,7 +18,7 @@ from tests.petz.fixtures.resource_pe import resource_pe
 from tools.babyz.kitchen_browser import write_kitchen_page
 from tools.babyz.kitchen_closet import catalogue_order, closet_view
 from tools.babyz.kitchen_closet import door_regions as closet_door_regions, slot_rects as closet_slot_rects
-from tools.babyz.kitchen_feeding import care_output, spoon_view
+from tools.babyz.kitchen_feeding import bottle_view, care_output, feeding_scripts, spoon_view
 from tools.babyz.kitchen_fridge import away_place, door_regions, slot_rects
 from tools.babyz.kitchen_preview import MAGNET_FILMSTRIPS, draw_layers, first_fill_points, kitchen_layers, larger_layout
 from tools.babyz.nursery_preview import resting_3d_toy
@@ -87,8 +87,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.toys.mkdir(parents=True)
         (self.root / "Resource/Area").mkdir()
 
-    def write_toys(self):
-        # A decoy frame comes first, so each toy has to pick its named frame.
+    def write_toys(self, library=None):
+        # A decoy frame comes first, so each toy has to pick its named frame. `library` adds entries to BabyzRez.dll.
         module(self.toys / "Cracker Box.toy",
                {"CRACKER_BOX_X1": (("DroppedA", (0, 0, 4, 4), 20), ("RestingA", (0, 0, 10, 6), 21))})
         module(self.toys / "Yellow Flowers Plant.toy", {"PLANT_X2": (("RestingA", (0, 0, 6, 20), 22),)})
@@ -98,9 +98,10 @@ class KitchenSceneTests(unittest.TestCase):
             for letter, name in enumerate(MAGNET_FILMSTRIPS)})
         module(self.toys / "High Chair.toy", {
             "HIGHCHAIR_X1": (("GrabbedA", (0, 0, 4, 4), 50), ("RestingA", (10, 10, 30, 50), 51)),
-            "HIGHCHAIR_TRAY_X1": (("Banging", (0, 0, 4, 4), 52), ("RestingA", (12, 5, 28, 9), 53))})
+            "HIGHCHAIR_TRAY_X1": (("Banging", (12, 5, 28, 9), 52), *(("", (10, 3, 30, 11), 52),) * 10,
+                                    ("RestingA", (12, 5, 28, 9), 53))})
         # The Milk Bottle's model comes from BabyzRez.dll. Its module only has to exist. The Pink Rag Doll's does not.
-        entries = {("LNZ", "MILK"): MILK}
+        entries = {("LNZ", "MILK"): MILK, **(library or {})}
         entries["BHD", "MILK"], entries["BDT", "MILK0"] = single_pose(
             (4, 6, 3, 2), ((0, 0, 0), (-10, 0, 0), (8, 0, -2), (4, 0, -2)))
         (self.root / "Resource/BabyzRez.dll").write_bytes(resource_pe(entries)[0])
@@ -195,6 +196,13 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual(re.search(r'data-room-floors="([^"]+)"', html)[1], "3,5")
         self.assertIn('<script type="application/json" id="held-audio" data-diaper-status="0">{}</script>', html)
         self.assertIn('console.warn("Kitchen audio:", error)', html)
+        # A press in the room starts no selection, so the browser paints no selection over the room while the hand
+        # carries a toy (babyz/bugs/port/dragging-a-toy-out-of-the-food-closet-selected-the-room.md).
+        self.assertRegex(html, r"\.scene \{[^}]*user-select:none; -webkit-user-select:none \}")
+        # A toy that a press focused shows no ring. The keyboard's focus keeps the page's ring
+        # (babyz/bugs/port/a-toy-carried-with-the-mouse-kept-a-focus-ring.md).
+        self.assertIn(".scene :focus-visible { outline:3px solid #235adb; outline-offset:-3px; z-index:1 }\n"
+                      ".scene :focus:not(:focus-visible) { outline:none }\n", html)
         hosted = (site / "index.html").read_text(encoding="utf-8")
         backdrop = re.search(r'<img class="backdrop"[^>]*src="\./assets/([0-9a-f]{64})\.png"', hosted)
         self.assertIsNotNone(backdrop)
@@ -203,6 +211,42 @@ class KitchenSceneTests(unittest.TestCase):
         # Without the chair's frames the page has no seat, care fields or bottle to carry.
         self.assertNotIn("data-chair-sit", html)
         self.assertNotIn('id="baby-care"', html)
+
+    def test_chair_tray_lists_only_the_six_type_five_recordings(self):
+        self.write_toys()
+        path = self.toys / "High Chair.toy"
+        rows = ["Sounds root path=.", *(f"c{slot}.wav" for slot in range(13))]
+        path.write_bytes(resource_pe({
+            ("TXT", "SOUNDS_HIGHCHAIR_X1"): "\r\n".join(rows).encode(),
+            **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 9])) for slot in range(7, 13)}})[0])
+        html = feeding_scripts(self.root, PeFile(path).resources[0].language)
+        sounds = json.loads(re.search(r'<script type="application/json" id="chair-audio">(.*?)</script>', html)[1])
+        self.assertEqual(sounds["tray"], list(range(6)))
+        self.assertEqual(len(sounds["clips"]), 6)
+        self.assertIn('document.addEventListener("babyz-chair-tray", () => playFoley(chairSounds, "tray"));', html)
+
+    def test_spoon_sounds_come_from_the_global_list_for_empty_and_loaded_spoons(self):
+        self.write_toys()
+        root = self.root / "Resource"
+        waves = root / "BabyzSnd.dll"
+        rows = ["Sounds root path=.", *(f"s{slot}.wav" for slot in range(42))]
+        (root / "BabyzRez.dll").write_bytes(resource_pe({("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})[0])
+        waves.write_bytes(resource_pe({("WAV", f"S{slot}"): pcm_clip(bytes([slot, 9]))
+                                       for slot in (23, 24, 25, 26, 27, 39, 40, 41)})[0])
+        html = feeding_scripts(self.root, PeFile(waves).resources[0].language, spoon=True)
+        sounds = json.loads(re.search(r'<script type="application/json" id="spoon-audio">(.*?)</script>', html)[1])
+        self.assertEqual(len(sounds.pop("clips")), 8)
+        self.assertEqual(sounds, {"pickup": [0, 1, 2], "drop": [3, 4, 5], "food": [6, 7]})
+        self.assertIn('document.addEventListener("babyz-spoon-sound", event => playFoley(spoonSounds, event.detail));', html)
+
+    def test_the_live_bottle_keeps_its_grip_alignment_and_nipple_points(self):
+        self.write_toys()
+        view = bottle_view(self.root, COLORS, 400, 410, (364, 383), live=True)
+        model = json.loads(re.search(r"""<g id="bottle-live" data-model='([^']+)' display="none">""", view)[1])
+        self.assertEqual(model["roll"], 64)
+        self.assertEqual([model["frame"][i][:3] for i in (0, 1, 3)], [[0, 0, 0], [-10, 0, 0], [4, 0, -2]])
+        self.assertTrue(model["balls"][3]["shown"])
+        self.assertEqual(view.count('id="bottle-live"'), 1)
 
     def test_page_hands_the_bottle_and_the_seat_to_the_feeding_modules(self):
         self.write_toys()
@@ -223,13 +267,34 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertTrue(pose_view.call_args.kwargs["chair"])
         # The page draws the baby's frames live where they convert (babyz/live-drawing.md#on-the-pages).
         self.assertTrue(pose_view.call_args.kwargs["live"])
+        # A Kitchen page on its own holds no crawl. The house page's does (tests/babyz/test_house_travel.py).
+        self.assertFalse(pose_view.call_args.kwargs["crawl"])
         self.assertEqual(held.call_args.kwargs["script_sounds"], [(2395, 2396)])
         # The bottle leaves the props' image, and the chair stays in it.
         names = [layer["name"] for layer in drawn.call_args.args[3]]
         self.assertIn("High Chair", names)
         self.assertNotIn("Milk Bottle", names)
         # The chair's RestingA lies at (573, 401)-(593, 441), so its draw point is (583, 421) and the seat 50 above it.
-        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371">', html)
+        # A toy that falls over that rectangle falls in front of the chair.
+        self.assertIn('<div class="scene" data-room="Kitchen" data-chair-sit="583,371" '
+                      'data-chair-tray="543,421,593,481" data-chair-rect="573,401,593,441">', html)
+        # The room's floor names the Kitchen's three short ledges in the order the room appends them.
+        self.assertEqual(re.search(r'data-room-ledges="([^"]+)"', html)[1],
+                         "712,54,832,74;641,164,704,184;295,170,437,190")
+        # The moving tray draws just once, separately from the static chair. Its lower right stays at (589, 452).
+        chair = next(layer for layer in drawn.call_args.args[3] if layer["name"] == "High Chair")
+        self.assertEqual(len(chair["draws"]), 1)
+        self.assertEqual(html.count("<image data-chair-frame="), 12)
+        self.assertIn('data-chair-frame="1" transform="translate(559 441)" display="none" x="10" y="3"', html)
+        self.assertIn('data-chair-frame="11" transform="translate(561 443)" x="12" y="5"', html)
+        # The frames are defined once and drawn through a <use> in the layer just below the baby's place, which has
+        # the layer's coordinates: the playback draws them again after a baby the chair holds
+        # (babyz/kitchen.md#the-prepared-kitchen). In <defs> the group is no sprite of the layer for the camera.
+        tray = re.search(r'<svg class="nursery-prop" aria-hidden="true" viewBox="0 0 400 410"><defs>'
+                         r'<g id="chair-tray-frames" style="image-rendering:pixelated">(.+?)</g></defs>'
+                         r'<use href="#chair-tray-frames"/></svg>\n<svg class="entry-centers" viewBox="0 0 400 410"',
+                         html)
+        self.assertEqual(tray[1].count("<image data-chair-frame="), 12)
         # The authored bottle at (364, 383) in the smaller layout: its tilted frame spans (-10, -15)-(10, 19) about the
         # origin. Rolled a quarter turn, ball 0 lies on the origin and ball 3 at (0, -4).
         bottle = re.search(r'<g id="milk-bottle" ([^>]*)>', html)[1]
@@ -243,12 +308,17 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<output id="baby-care" aria-live="polite" data-fullness="50" data-fatness="50" '
                       'data-last-meal-time="0"></output>', html)
         self.assertIn("bindMilkBottle(document)", html)
+        self.assertNotIn('id="bottle-live"', html)
+        self.assertNotIn('from "./ball-model-drawing.mjs"', html)
         self.assertIn("bindMeals(document)", html)
         sounds = json.loads(re.search(r'<script type="application/json" id="bottle-audio">(.*?)</script>', html)[1])
         self.assertEqual({key: sounds[key] for key in ("pickup", "drop", "popout")},
                          {"pickup": [0, 1, 2], "drop": [3, 4, 5], "popout": [6]})
         self.assertEqual(len(sounds["clips"]), 7)
         self.assertIn('document.addEventListener("babyz-suckle-end", () => playFoley(bottleSounds, "popout", 0));', html)
+        # A floor contact of the falling bottle plays the recordings of its drop.
+        self.assertIn('document.addEventListener("babyz-milk-bottle-contact", () => playFoley(bottleSounds, "drop"));',
+                      html)
         # The feeding's script sounds play through the pose view's one listener (pose_preview.py), which this pose
         # view leaves out: the feeding adds none of its own, so the Kitchen and the house page play each sound once.
         self.assertNotIn('document.addEventListener("babyz-script-sound"', html)
@@ -286,7 +356,10 @@ class KitchenSceneTests(unittest.TestCase):
             **{("WAV", f"J{slot}"): pcm_clip(bytes([slot, 7])) for slot in range(13)}})[0])
 
     def test_page_shows_the_fridge_contents_and_the_food_the_hand_takes_out(self):
-        self.write_toys()
+        rows = ["Sounds root path=.", *(f"g{slot}.wav" for slot in range(28))]
+        self.write_toys({("TXT", "SOUNDS_GLOBAL"): "\r\n".join(rows).encode()})
+        (self.root / "Resource/BabyzSnd.dll").write_bytes(resource_pe({
+            ("WAV", f"G{slot}"): pcm_clip(bytes([slot, 8])) for slot in (26, 27)})[0])
         self.write_jar()
         # The refrigerator's list repeats its third opening sound, as the installed list does.
         rows = ["Sounds root path=.", *(f"f{slot}.wav" for slot in (0, 1, 2, 2, 4, 5, 6, 7, 8))]
@@ -333,11 +406,14 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('data-open="false" data-container="20,22,30,31" data-opening="23,22,30,31" '
                       'data-closing="20,22,21,31;29,22,30,31" data-slots="96,42,156,114;157,42,226,113;', fridge)
         self.assertIn('<clipPath id="fridge-clip"><rect x="20" y="22" width="10" height="9"/></clipPath>', scene)
-        # The stored bottle shows only the frame of its own slot. The jar can go back into any slot, so it carries
-        # frames 1 and 2 and its place in each slot.
+        # Both the stored bottle and the jar can go back into any slot. Each carries both row frames.
         self.assertRegex(scene, r'<g data-fridge-shown="open" display="none" clip-path="url\(#fridge-clip\)">'
-                                r'<g data-stored="milk-bottle" data-slot="0" transform="translate\(123 107\)">'
+                                r'<g data-stored="milk-bottle" data-slot="0" data-places="\[\[1,123,107\],'
+                                r'\[1,188,106\],\[1,254,105\],\[2,125,197\],\[2,190,195\],\[2,256,193\],'
+                                r'\[2,130,289\],\[2,195,285\],\[2,262,281\]\]" transform="translate\(123 107\)">'
                                 r'<image data-away-frame="1" x="1" y="0" width="4" height="7" href="data:image/png;'
+                                r'base64,[^"]+"/><image data-away-frame="2" display="none" x="2" y="0" width="4" '
+                                r'height="8" href="data:image/png;'
                                 r'base64,[^"]+"/></g><g data-stored="banana-food-jar"')
         self.assertIn('<g data-stored="banana-food-jar" data-slot="4" data-food="banana-food-jar" data-places="'
                       '[[1,122,107],[1,187,106],[1,253,105],[2,124,197],[2,189,195],[2,255,193],[2,129,289],'
@@ -361,6 +437,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
                          ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], [10, 11, 12], 13))
         self.assertEqual(list(sounds["foods"]), ["banana-food-jar"])
+        # Every food's floor contact plays slot 26 or 27 of the global list, and this Kitchen, which carries none of the
+        # movable toys, holds their module for the fall (babyz/kitchen.md#the-fall-of-the-kitchens-toys).
+        self.assertEqual((sounds["contact"]["contact"], len(sounds["contact"]["clips"])), ([0, 1], 2))
+        self.assertIn('document.addEventListener("babyz-fridge-food-contact", () => playFoley(fridgeSounds.contact, '
+                      '"contact"));', html)
+        self.assertEqual(html.count("bindMovableToys(document)"), 1)
         self.assertIn("bindKitchenFridge(document)", html)
         self.assertIn('document.addEventListener("babyz-fridge-door", event => playFoley(fridgeSounds.door, '
                       'event.detail.open ? "open" : "close"));', html)
@@ -397,14 +479,15 @@ class KitchenSceneTests(unittest.TestCase):
         # it.
         sponge = {(10, 1003): catalogue(("Sprite_Sponge_X1", 10070, 0x8003)), (6, 63): string_block("Sponge_X1"),
                   **filmstrip("SPONGE_X1_AWAY", (("AwayA", (0, 0, 4, 6), 83), ("", (1, 0, 5, 7), 84)))}
-        for toy, entries in (("Spoon", SPOON), ("Sponge", sponge),
+        bottle = {(10, 1003): catalogue(("Sprite_Milk_X1", 10043, 0x8003)), (6, 63): string_block("MILK_X1"), **MILK_AWAY}
+        for toy, entries in (("Spoon", SPOON), ("Sponge", sponge), ("Milk Bottle", bottle),
                              ("Cookie Jar", {(10, 1003): catalogue(("Sprite_Cookie_Jar_X1", 10016, 0x8083),
                                                                    ("Sprite_Cookie_X1", 10017, 1))}),
                              ("Block", {(10, 1003): catalogue(("Sprite_Block", 10080, 0x1008001))}),
                              ("Ball", {(10, 1003): catalogue(("Sprite_Ball", 10090, 0x1001))}),
                              ("Bib", {(10, 1003): catalogue(("Sprite_Clot_Bib", 15020, 0x8001))})):
             (self.toys / f"{toy}.toy").write_bytes(resource_pe(entries)[0])
-        self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Cookie Jar"])
+        self.assertEqual(catalogue_order(self.root), ["Spoon", "Sponge", "Milk Bottle", "Cookie Jar"])
         room = self.room(RIGHT_CABINET)
         closet = next(layer for layer in kitchen_layers(self.root, room, COLORS, 400, 300, False)
                       if layer["name"] == "KITCHEN_CLOSET")
@@ -414,20 +497,23 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<svg class="closet-contents" id="kitchen-closet" viewBox="0 0 400 300" data-open="false" '
                       'data-opening="0,20,140,120" data-closing="0,20,15,120;98,20,105,120;130,20,140,120" '
                       'data-slots="17,30,70,74;70,27,123,71;123,24,176,68;15,94,68,139;68,91,121,136;121,88,174,133" '
-                      'data-columns="3" data-limit="0" data-keeps="cookie-jar,sponge,spoon" data-drop="0,20,10,30">', view)
+                      'data-columns="3" data-limit="1" data-keeps="cookie-jar,milk-bottle,sponge,spoon" '
+                      'data-drop="0,20,10,30">', view)
         self.assertIn('<clipPath id="closet-clip"><rect x="0" y="20" width="10" height="10"/></clipPath>', view)
         self.assertTrue(view.startswith('<img data-closet-shown="shut" style='))
         self.assertIn('<img data-closet-shown="open" hidden style=', view)
         # Each toy shows AwayA plus 2, at most its last frame, standing on its slot's bottom with the middles halved
-        # toward zero: the Spoon's third frame in slot 0 and the Sponge's second in slot 1. The hand takes both.
-        # Three toys fill one row, so no position but the first brings a toy to another slot.
+        # toward zero. The Spoon, Sponge and Milk Bottle fill the first row. The Cookie Jar counts toward
+        # the scroll limit even though its missing string table leaves the second row blank.
         self.assertRegex(view, r'<g id="kitchen-closet-0-2"><image\s+x="2" y="0" width="4" height="8" href=')
         self.assertRegex(view, r'<g id="kitchen-closet-1-1"><image\s+x="1" y="0" width="4" height="7" href=')
         self.assertIn('<use data-closet-item="spoon" data-slot="0" data-entry="0" data-takes="spoon" '
                       'href="#kitchen-closet-0-2" transform="translate(39 66)"/>', view)
         self.assertIn('<use data-closet-item="sponge" data-slot="1" data-entry="1" data-takes="sponge" '
                       'href="#kitchen-closet-1-1" transform="translate(93 64)"/>', view)
-        self.assertEqual(view.count("data-closet-item="), 2)
+        self.assertIn('<use data-closet-item="milk-bottle" data-slot="2" data-entry="2" data-takes="milk-bottle" '
+                      'href="#kitchen-closet-2-2" transform="translate(145 60)"/>', view)
+        self.assertEqual(view.count("data-closet-item="), 3)
         # The authored Kitchen has no closet buttons.
         self.assertNotIn("data-closet-button=", view)
         # Without the right cabinet door, or without a Spoon to take, there is no closet to open.
@@ -465,8 +551,12 @@ class KitchenSceneTests(unittest.TestCase):
         self.write_toys()
         (self.toys / "Spoon.toy").write_bytes(resource_pe(SPOON)[0])
         surface = surface_map({"cellSize": 8, "materials": ["0" * 50], "horizon": [300] * 50, "lowest": [0] * 50})
+        # The right cabinet door's list holds four recordings for opening and three for shutting, then two rows
+        # without one, as the installed list does.
+        rows = ["Sounds root path=.", *(f"c{slot}.wav" for slot in range(7)), "none.wav", "none.wav"]
         self.room({("BMP", "KITCHEN"): bitmap(400, 410, [bytes(400)] * 410), ("SRF", "KITCHEN"): surface,
-                   **RIGHT_CABINET})
+                   **RIGHT_CABINET, ("TXT", "SOUNDS_AREA_KITCHEN_CABINET"): "\r\n".join(rows).encode(),
+                   **{("WAV", f"C{slot}"): pcm_clip(bytes([slot, 8])) for slot in range(7)}})
         page = self.root / "kitchen.html"
         pose = '<section><g id="chair-drop-0"></g><g id="layered-bite" data-frames="0"></g></section>'
         carried = '<svg class="movable-toy" id="spoon-view"></svg>'
@@ -496,7 +586,19 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertIn('<script type="application/json" id="closet-audio">{}</script>', html)
         self.assertIn('document.addEventListener("babyz-closet-refill", () => playFoley(closetSounds, "refill", 0));',
                       html)
-        self.assertIn("bindSpoon(document)", html)
+        # The door plays a sound of the first four slots of its list as it opens and of the next three as it shuts.
+        door = json.loads(re.search(r'id="kitchen-door-audio">(.*?)</script>', html)[1])
+        self.assertEqual((len(door["clips"]), door["open"], door["close"]), (7, [0, 1, 2, 3], [4, 5, 6]))
+        self.assertIn('doorScene.addEventListener("babyz-closet-door-open", () => playFoley(doorSounds, "open"));',
+                      html)
+        self.assertIn('doorScene.addEventListener("babyz-closet-door-close", () => playFoley(doorSounds, "close"));',
+                      html)
+        # The refrigerator restores all copies on startup. Both listeners must already be bound.
+        restore = html.index("bindKitchenFridge(document)")
+        self.assertLess(html.index("bindSpoon(document)"), restore)
+        self.assertLess(html.index("bindMilkBottle(document)"), restore)
+        self.assertIn('from "babyz-module/babyz/ball-model-drawing.mjs"', html)
+        self.assertIn('from "babyz-module/babyz/live-models.mjs"', html)
         self.assertIn("Open the food closet under the microwave", html)
 
     def test_page_gives_the_closet_foods_from_hidden_models(self):
@@ -546,8 +648,8 @@ class KitchenSceneTests(unittest.TestCase):
         self.assertEqual((jar["pickup"], jar["drop"], jar["dip"], len(jar["clips"])),
                          ([0, 1, 2, 3], [4, 5, 6, 7, 8, 9], [10, 11, 12], 13))
         self.assertEqual(spoon.call_args.args[5], {"peas-food-jar": 152})
-        self.assertIn("drag the Spoon or a jar or bowl of food out of it. Release a food slowly over the open closet "
-                      "to put it away.", html)
+        self.assertIn("drag out a Milk Bottle, the Spoon or a jar or bowl of food. Release it slowly over the open "
+                      "closet to put it away.", html)
 
 
     def test_page_gives_the_sponge_from_a_hidden_model_with_its_sounds(self):

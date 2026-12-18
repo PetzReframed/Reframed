@@ -1,0 +1,142 @@
+// Where the baby looks (babyz/live-drawing.md#the-turn-of-the-head): how its head is turned and how far its irises lie
+// from where the frame puts them. ScriptSprite keeps each as a fudger that moves toward an aim once in every update.
+// The playback asks for the looks (web/babyz/entry-playback.mjs look), and web/babyz/live-models.mjs steps them and
+// draws the frame with them. The point-to-angle arithmetic is the one Petz 5 has too (web/shared/look-targets.js).
+import {advanceAim} from "../shared/fudger-aim.js";
+import {headTargetFromScreen, irisTargetFromScreen} from "../shared/look-targets.js";
+import {normalizePetzAngle} from "../shared/native-arithmetic.js";
+
+// Pixels from the neck for each six units of a look at a point (field 0x36d8, InitScriptSprite, VA 0x4d0cea).
+const DIVISOR = 24;
+// The speeds of a fudger: the one it has by itself, which Fudger::Reset brings back (VA 0x4ae49d), and the one that
+// SetAimRate(700) gives the head while the baby follows a sprite (VA 0x4ae5f2, field 0x33c8).
+const PLAIN = {rate: 10, acceleration: 10 / 3}, FOLLOWING = {rate: 7, acceleration: 7 / 3};
+const point = ([x, y]) => ({x, y});
+
+// The look of one baby. `head` gives how far its head turns and nods, as a form does (tools/babyz/baby_model.py), or is
+// null for a baby whose head the pages leave as the frames have it, whose eyes look all the same. A look at a point
+// takes the baby's `sight`: where its neck lies in the scene, null for a baby without one, and its turn in the last
+// update. Turns are in 256ths of a turn, and a head turned by less than 0 looks toward the right of the scene.
+export function createLook(head = null) {
+  const fudger = (speed, limits = null) => ({value: 0, velocity: 0, target: null, ...speed, limits});
+  const yaw = fudger(PLAIN, head?.yaw), pitch = fudger(PLAIN, head?.pitch), roll = fudger(PLAIN);
+  const eyes = [0, 1].map(() => fudger({rate: 10, acceleration: 10}));
+  // Whether the irises lie on their eyes' centers, toward the player (field 0x3928 at 2), and the sprite the baby
+  // follows with its look, as a function that answers the middle of its draw rectangle or null.
+  let centered = false, followed = null;
+
+  function aimEyes({x, y}) {
+    eyes[0].target = x;
+    eyes[1].target = y;
+    centered = false;
+  }
+  // ResetHeadEyes (VA 0x4d4921).
+  function resetEyes() {
+    aimEyes({x: 0, y: 0});
+    followed = null;
+  }
+  // SetHeadTracking without a sprite (VA 0x4dae26): the aims of the irises and of the tilt go back to 0, and the turn
+  // and the nod stop where they are, with their own speeds again, until the routine that called it aims them.
+  function stop() {
+    resetEyes();
+    Object.assign(yaw, PLAIN, {target: null});
+    Object.assign(pitch, PLAIN, {target: null});
+    roll.target = 0;
+  }
+  function aimHead(turn, nod) {
+    yaw.target = normalizePetzAngle(turn);
+    pitch.target = nod;
+  }
+  // SetHeadTarget (VA 0x4d9237), which does nothing for a baby without a neck.
+  function aimAt(at, {neck, turn}) {
+    if (!neck) return;
+    const [min, max] = head?.yaw ?? [0, 0];
+    const targets = headTargetFromScreen(point(at), {neck: point(neck), reverse: false, distanceDivisor: DIVISOR,
+      bodyAlignment: turn, trackingMode: 0, facing: 0, yawLimits: {min, max}});
+    aimHead(targets.head.yaw, targets.head.pitch);
+    aimEyes(targets.iris);
+  }
+
+  return {
+    // A fresh baby's look: the head straight, the irises where the frames put them and no aim.
+    fresh() {
+      for (const each of [yaw, pitch, roll, ...eyes]) Object.assign(each, {value: 0, velocity: 0, target: null});
+      Object.assign(yaw, PLAIN);
+      Object.assign(pitch, PLAIN);
+      centered = false;
+      followed = null;
+    },
+    // LookForward (VA 0x4db72f).
+    forward() {
+      stop();
+      aimHead(0, 0);
+    },
+    // LookAtUser (VA 0x4db7c6): the head turns back by the baby's turn, `turn`.
+    user({turn}) {
+      stop();
+      aimHead(-turn, 0);
+      centered = true;
+    },
+    // LookAtUserEarCock (VA 0x4db896) with the turn, the nod and the tilt it drew.
+    earCock({turn, aims: [aside, nod, tilt]}) {
+      stop();
+      aimHead(aside - turn, nod);
+      roll.target = tilt;
+      centered = true;
+    },
+    // LookAtRandomPoint (VA 0x4db9f2) with the point it drew.
+    point({at}, sight) {
+      stop();
+      aimAt(at, sight);
+    },
+    // SetHeadTracking with a sprite (VA 0x4dae26), as LookAtSprite1 calls it (VA 0x52c47d). Each update aims the head
+    // and the eyes at the sprite again.
+    follow({at}) {
+      resetEyes();
+      Object.assign(yaw, FOLLOWING);
+      Object.assign(pitch, FOLLOWING);
+      roll.target = 0;
+      followed = at;
+    },
+    // The looks of a script, which PopScript runs itself (VA 0x4e1acf-0x4e23cd). They leave the speeds and the tilt as
+    // they are: lookAtUser0, lookForward0, lookAtRandomPt0, and lookAtRandomPtEyes0, which turns only the eyes.
+    scriptUser({turn}) {
+      resetEyes();
+      aimHead(-turn, 0);
+      centered = true;
+    },
+    scriptForward() {
+      resetEyes();
+      aimHead(0, 0);
+    },
+    scriptPoint({at}, sight) {
+      resetEyes();
+      aimAt(at, sight);
+    },
+    scriptEyes({at}, {neck}) {
+      followed = null;
+      if (neck) aimEyes(irisTargetFromScreen(point(at), {neck: point(neck), reverse: false}));
+    },
+    // setFudgerTarget2 of a script aims the turn, the nod or the tilt by itself: fudger types 3, 4 and 5
+    // (UpdateRequestedFudgerList, VA 0x4da20f).
+    aim({fudger: type, target}) {
+      ({3: yaw, 4: pitch, 5: roll})[type].target = target;
+    },
+    // One update (PopScript, VA 0x4e3dee-0x4e3f26, and UpdateFudgers, VA 0x4e5b6b): the aim at the sprite the baby
+    // follows, then a step of each fudger. The turn and the nod stop at their limits.
+    step(sight) {
+      const at = followed?.();
+      if (at) aimAt(at, sight);
+      for (const each of [yaw, pitch, roll, ...eyes]) {
+        if (each.target !== null) Object.assign(each, advanceAim({...each, damping: .9, braking: 0}));
+        if (!each.limits) continue;
+        const [low, high] = each.limits, kept = Math.max(low, Math.min(high, each.value));
+        if (each.value <= low || each.value >= high) Object.assign(each, {value: kept, velocity: 0});
+      }
+    },
+    // The head's turn as web/babyz/live-models.mjs draws it, its yaw, its nod and its tilt, or null.
+    head: () => head && [yaw.value, pitch.value, roll.value],
+    // Where an iris lies from its eye's center, given where the frame puts it.
+    iris: ([x, y]) => centered ? [0, 0] : [x + eyes[0].value, y + eyes[1].value],
+  };
+}

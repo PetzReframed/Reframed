@@ -50,16 +50,17 @@ test("Nursery reload restores the free toy rectangle and its physics without rep
   toy.pointerdown({...hand, clientX: 216, clientY: 244});
   toy.pointerup({...hand, clientX: 208, clientY: 250});
   advance();
+  // The page is left while the ball still rolls, so the roll runs to its end first and the record keeps its rest.
   pagehide();
-  assert.deepEqual(JSON.parse(records.get(key)), {rect: [72, 166, 108, 202], elasticity: 92, friction: 33});
+  assert.deepEqual(JSON.parse(records.get(key)), {rect: [58, 177, 94, 213], elasticity: 92, friction: 33});
   const reopened = starBallScene("5", () => assert.fail("restored toy rerolled its physics"), storage);
-  assert.equal(reopened.toy.transform, "translate(72 166)");
+  assert.equal(reopened.toy.transform, "translate(58 177)");
   assert.deepEqual(reopened.sounds, []);
   reopened.toy.pointerdown(hand);
   reopened.pagehide();
   reopened.toy.pointercancel(hand);
-  assert.equal(reopened.toy.transform, "translate(72 166)");
-  assert.deepEqual(JSON.parse(records.get(key)).rect, [72, 166, 108, 202]);
+  assert.equal(reopened.toy.transform, "translate(58 177)");
+  assert.deepEqual(JSON.parse(records.get(key)).rect, [58, 177, 94, 213]);
   for (const corrupt of ["{", '{"rect":[-1,0,35,36]}', '{"rect":[0,0,1,1]}']) {
     records.set(key, corrupt);
     assert.equal(starBallScene("5", () => 0, storage).toy.transform, undefined);
@@ -175,6 +176,22 @@ test("gentle and stationary releases above the Nursery floor retain their drop s
     advance();
     assert.equal(toy.transform, `translate(${50 + dx * 2} 43)`);
   }
+});
+
+test("a toy in the air names its height above the floor below it, and one at rest none", () => {
+  // The floor lies at row 130 under the toy, whose frame ends 36 rows below its place. The hand lets it go at row 20,
+  // and gravity adds 6.5 pixels an update to its fall, before the projection that brings it nearer. The room's draw
+  // order adds the height to the toy's bottom edge (web/babyz/draw-order.mjs).
+  const {toy, hand, advance, timers} = starBallScene("5");
+  toy.pointerdown({...hand, clientY: 110});
+  toy.pointerup({...hand, clientY: 110});
+  const heights = [];
+  while (timers.size) {
+    advance();
+    heights.push(toy.dataset.fall);
+  }
+  assert.deepEqual(heights.slice(0, 3), ["68", "56", "38"]);
+  assert.equal(heights.at(-1), undefined);
 });
 
 test("canceling a second Nursery grab resumes the interrupted throw and its contact sound", () => {
