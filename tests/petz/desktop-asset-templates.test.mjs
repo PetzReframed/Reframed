@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {gameFilesAvailable,gameFiles} from './game-files.mjs';
 import {visitor} from './rehoming-install-fixture.mjs';
 import {createWorkspace} from '../../desktop/src/editor-workspace.js';
+import {appearanceDraft} from '../../desktop/src/editor-transfer.js';
+import {createSoundTools} from '../../desktop/src/editor-sounds.js';
 import {trialConfiguration} from '../../desktop/src/editor-trial.js';
 import {readLocalSavedPet} from '../../web/petz/browser-rehoming-pet-file.js';
 import {savedPetForPetz4} from '../../web/petz/browser-export-target.js';
@@ -29,6 +31,16 @@ test('desktop template edits retain the stock program and pass the intended impo
   const {call}=createAssetTools({
    templates:async()=>[{id,name}],template:async()=>template,stage:async asset=>{output=asset;return {id:'draft'};}
   });
+  if(['cat','dog','pig','bunny'].includes(kind)){
+   const sounds=createSoundTools({template:async()=>template});
+   const query={kind,templateId:id};
+   const page=await sounds.call('inspect_voice_template',query);
+   assert.equal(page.species,['cat','bunny'].includes(kind)?'cat':'dog');
+   assert.equal(page.nextRow,64);
+   assert.ok(page.actionCount>400);
+   const search=await sounds.call('inspect_voice_template',{...query,search:page.actions[0].file.toUpperCase()});
+   assert.deepEqual(search.actions[0],page.actions[0]);
+  }
   const additional=kind==='cat'?{breedName:'Dapple',breedId:22010}:{};
   await call('edit_asset',{kind,templateId:id,colors:[{from,to}],...additional});
   assert.equal(output.templateId,id);
@@ -41,6 +53,12 @@ test('desktop template edits retain the stock program and pass the intended impo
    assert.equal(breed.parent,name);
    assert.equal(breed.replaces,kind==='cat'?null:name);
    assert.equal(checkLocalFile(kind+'z',output.name,output.bytes).info.id,breed.id);
+   const context={target:'petz5',templates:()=>[{id,name}],template:()=>template};
+   const opened=await appearanceDraft(context,output.name,output.bytes);
+   assert.equal(opened.templateId,id);
+   const invalid=output.bytes.slice();
+   invalid[2]^=1;
+   await assert.rejects(appearanceDraft(context,output.name,invalid));
   }else{
    const resources=changedResources(output,template);
    const expected=kind==='clothes'?'CLZ':color===null?'SPR':'LNZ';
@@ -92,12 +110,37 @@ test('new cat and dog breed rows keep the original program and every variation b
    return {rows:lnzSections(data),branches:new TextDecoder().decode(data).match(/^[ \t]*#[^\r\n]*/gm)};
   };
   const before=tables(template),after=tables(output.bytes);
+  let previous=assetId;
+  for(let i=0;i<6;i++){
+   const step=await call('edit_asset',{kind,assetId:previous,appearance:{resource,moves:[{ball:2,x:i+4}]}});
+   previous=step.assetId;
+  }
+  const final=staged.get(previous);
+  const long=await call('edit_asset',{kind,assetId:previous,breedName:'Midnight Dapple',breedId:22010});
+  const renamed=staged.get(long.assetId);
+  assert.equal(inspectCustomBreedFile(renamed.name,renamed.bytes).breedName,'Midnight Dapple');
+  assert.equal(readBreedModule(renamed.bytes).sections.length,readBreedModule(template).sections.length+1);
+  assert.deepEqual(tables(renamed.bytes).rows.get('move'),tables(final.bytes).rows.get('move'));
+  const restore={target,templates:()=>[{id:templateId,name}],template:()=>template};
+  assert.deepEqual((await appearanceDraft(restore,renamed.name,renamed.bytes)).bytes,renamed.bytes);
+  assert.equal(readBreedModule(final.bytes).sections.length,readBreedModule(template).sections.length+1);
+  assert.equal(tables(final.bytes).rows.get('move').length,after.rows.get('move').length+6);
+  const reopened=await appearanceDraft(restore,name,final.bytes);
+  const stale=final.bytes.slice();
+  const old=readBreedModule(template).resources.find(row=>row.type==='LNZ'&&row.name===resource);
+  stale[old.offset]^=1;
+  await assert.rejects(appearanceDraft(restore,name,stale),/Only supported/);
+  assert.deepEqual(reopened.bytes,final.bytes);
   assert.deepEqual(after.branches,before.branches);
   assert.equal(after.rows.get('move').at(-1),'2 3 0 0 2');
   assert.equal(after.rows.get('project ball').at(-1),'0 1 91');
   assert.equal(after.rows.get('paint ballz').at(-1),appearance.paint[0].ball+' 20 1 0 0 85 -1 0 -1 -1 -1 1');
   if(kind==='cat'){
    assert.equal(output.textureDrafts.NEWFUR,'fur');
+   staged.set('reopened',reopened);
+   const linked=await call('edit_asset',{kind,assetId:'reopened',textures:[{resource,row:textureCount,textureId:'fur',mode:0}]});
+   assert.equal(staged.get(linked.assetId).textureDrafts.NEWFUR,'fur');
+   assert.deepEqual(staged.get(linked.assetId).bytes,reopened.bytes);
    assert.equal(after.rows.get('texture list')[textureCount],'\\art\\textures\\NewFur.bmp 0 256 256');
    assert.equal(after.rows.get('add ball')[total-baseCount],'2 0 0 30 85 -1 0 0 -1 -1 10 0 0 '+textureCount+' -1');
    const again=await call('inspect_asset',{kind,assetId});

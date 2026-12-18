@@ -73,7 +73,11 @@ test('the Editor is wired: the page\'s gate and services, the game\'s service, t
  assert.match(page,/createBrowserPetEditorSession\(\{application:\(\)=>application,save:\(\)=>savePets\(\),/);
  assert.match(page,/import\('\.\/editor\/pet-editor\.js'\)/,'the editor window loads at its first opening');
  assert.match(app,/editor:\(\)=>onOptionsRequest\('editor'\)/);assert.match(app,/allowed:\(\)=>browserPetEditorState\(cheatPolicy\)\.allowed/);
- assert.match(app,/tool:createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\),pets:\(\)=>localFilePets\('list'\),preview:createBrowserPetEditorPreview\(\{breeds,registry\}\)/);assert.match(app,/petEditor:petEditorOptions,/);
+ assert.match(app,/const editorTool=createBrowserPetEditorTool\(world,\{drive:cheatDrive\}\)/);
+ assert.match(app,/const editorEnabled=uiConfiguration\?\.desktopBuild===true&&uiConfiguration\.desktopAssetEditor===true/);
+ assert.match(app,/if\(editorEnabled\)\{\s*const \{createBrowserAssetTrial\}=await import\('\.\/browser-asset-trial\.js'\);\s*assetTrial=createBrowserAssetTrial\(/);
+ assert.match(app,/tool:editorTool,makeDraft:assetTrial\?\.makeTemplate,pets:\(\)=>localFilePets\('list'\),preview:createBrowserPetEditorPreview\(\{breeds,registry\}\)/);
+ assert.match(app,/petEditor:petEditorOptions,/);
  assert.match(worker,/petEditorSnapshot:\(\)=>application\.petEditor\.snapshot\(\)/);assert.match(worker,/petEditorTemplate:value=>application\.petEditor\.template\(value\)/);
  assert.match(worker,/petEditorPreview:value=>application\.petEditor\.preview\(value\)/);
  assert.match(worker,/petEditorAdopt:value=>application\.petEditor\.adopt\(value\)/);assert.match(worker,/petEditorReplace:value=>application\.petEditor\.replace\(value\)/);

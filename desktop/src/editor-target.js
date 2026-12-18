@@ -72,10 +72,11 @@ export function forTarget(tools,target){
   if(!kind?.enum)return tool;
   const copy=structuredClone(tool);
   copy.inputSchema.properties.kind.enum=kind.enum.filter(k=>Object.hasOwn(files,k));
-  if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap'].includes(tool.name)){
+  if(target==='petz4'&&['inspect_asset','edit_asset','extract_bitmap','inspect_voice_template'].includes(tool.name)){
    for(const key of ['templateId','textures','breedName','breedId','appearance'])delete copy.inputSchema.properties[key];
    copy.inputSchema.required=[...new Set([...copy.inputSchema.required,'assetId'])];
    copy.description={
+    inspect_voice_template:'Read the sound order of a verified Petz 4 breed draft. Use search to find a sound name or start to page through zero-based rows.',
     inspect_asset:'Inspect definitions and embedded bitmaps of a verified Petz 4 template. Use inspect_filmstrip for the animation frames.',
     edit_asset:'Change colors, numeric appearance fields or same-sized indexed bitmaps of a verified Petz 4 template. Keep its filename and identity. Use edit_filmstrip for animation pixels. Export only.',
     extract_bitmap:'Copy a bitmap from a verified Petz 4 template into a texture.'

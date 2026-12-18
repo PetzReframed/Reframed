@@ -55,7 +55,7 @@ Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pe
 | Palette or texture (`.bmp`), sounds (`.pzsound`) | Adds the file to its File Manager category. Assign it there. |
 | Pigz (`.pig`), Bunnyz (`.bunny`), toy (`.toy`), clothing (`.clo`) | Saves appearance changes against an existing template. Restart Petz to see them. Choose the appearance and **Restore Original**, then restart, to undo it. |
 
-To reopen an exported toy or garment from a Reframed bundle, extract its file and choose **Open File** in the editor. Keep the original filename. Pig and Bunny appearances work the same way. The editor checks all changes against the installed template. Reopen loose textures separately and link them again before a trial. File Manager handles the other files in a bundle.
+To reopen a breed, toy or garment exported for Petz 5 or Reframed, extract its file and choose **Open File** in the editor. Keep the original filename. Pig and Bunny appearances work the same way. The editor checks all changes against the installed template. Supply loose textures separately through `import_asset` and link them again before a trial. File Manager handles the other files in a bundle.
 
 Toy and clothing changes reuse the original behavior. The editor supports changes to recognized data fields and indexed sprite colors. It does not author new executable behavior. Use `pet_portrait` with `regenerate` to replace a saved portrait on a new draft.
 
@@ -76,7 +76,7 @@ Use `tools/list` for the argument schemas. Use the returned `assetId` for a draf
 | Read or replace named toy and clothing frames | `inspect_toy_sprites`, `edit_toy_sprites` |
 | Inspect or make a palette | `inspect_palette`, `create_palette` |
 | Extract, draw or edit a bitmap texture | `extract_bitmap`, `inspect_texture`, `create_texture`, `edit_texture` |
-| Make a song or assemble a voice | `create_music`, `create_sound_pack`, `inspect_sound_pack` |
+| Make a song or assemble a voice | `inspect_voice_template`, `create_music`, `create_sound_pack`, `inspect_sound_pack` |
 | Edit a Case skin or build a custom room | `inspect_skin`, `create_skin`, `create_playscene`, `inspect_playscene` |
 | Inspect drafts, check their bytes and request player review | `list_drafts`, `validate_asset`, `request_install`, `discard_draft` |
 | Arrange previews and read the pen image | `pen_place`, `pen_view`, `pen_clear` |
@@ -102,6 +102,12 @@ To replace a built-in bitmap, use `inspect_asset` and `extract_bitmap`, edit the
 
 For Petz 5 and Reframed cat and dog breeds, check `inspect_asset.appearances` for the sections you can extend. Choose the resource in `edit_asset.appearance`. Its `append` list tells you which of `textures`, `addBalls`, `moves`, `projections` and `paint` you can add. If breed variations give different ball counts, use base body numbers for shared markings and projections.
 
+### Assigning sounds
+
+Use `inspect_voice_template` with a breed template or draft to see how that breed orders its recordings. For Petz 4, supply the verified breed draft. Search for part of a recording name such as `greet` or page through the list with `start`. The numbers start at zero.
+
+Give `create_sound_pack` the returned `actionCount` and use the first clip as the default sound. Give each later clip a `rows` array containing the actions that should play it. For a silent default, make a short rest with `create_music` using pitch −1. To supply a complete list in order, omit `actionCount` and `rows`. Use `inspect_sound_pack` to check the finished list.
+
 ### Drawing a toy or clothing frame
 
 For Petz 4, use `inspect_filmstrip` on a verified toy or garment. Pass a resource and frame number to get its dimensions and palette indices. Use `edit_filmstrip` to remap colors or replace a frame with the same number of pixels. Frames that share storage change together. Preview with `pen_place` using the resource and frame.
@@ -124,6 +130,8 @@ Use `pen_place` with the returned `assetId`, `resource`, `sequence` and `frame` 
 Read `pet_inspect` with the `anatomy` and `colors` sections for each stage. The `appearance` argument to `pet_edit` can remap a coat, paint, outlines, lines and eyelids together. Set `irises.left` and `irises.right` separately. To make a fin, attach an Add Ball to a body group, give it an offset and connect it to the parent with a line. Use the returned ball numbers to adjust attachments, add markings, move a joint or hide an unused part.
 
 Call `pet_traits` to check head, ears, feet, legs and body scales. Use `pet_set_traits` to change juvenile and adult proportions independently or set numeric personality traits. This preserves inherited genes and existing modifiers. Use `soundId` for a matching voice and `paletteId` for a palette at both ages.
+
+For a new breed, set both `breedName` and an unused `breedId` in `edit_asset`. The name can be longer than the original. Without both fields, editing a stock breed keeps its identity.
 
 For Reframed and Petz 5, give `pet_create` a `breedAssetId` instead of a breed index to try a cat or dog breed draft. The editor uses the breed only while generating the pet and during live trials. Keep both drafts if you want to use the new breed again. Export the pet with its linked breed or install the breed first.
 

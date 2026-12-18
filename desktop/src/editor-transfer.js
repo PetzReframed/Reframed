@@ -1,4 +1,4 @@
-import {changedResources} from './editor-assets.js';
+import {changedResources,reopenBreed} from './editor-assets.js';
 import {PETZ_HOSTED_SPECIES} from '../../web/petz/species.js';
 import {assetHash,folders} from './editor-install.js';
 import {checkKind,retailVoiceEntries,targetFile} from './editor-target.js';
@@ -18,7 +18,7 @@ const tool=(name,description,properties,required)=>({name,description,inputSchem
 export const transferTools=[
  tool('upload_chunk','Stage input bytes in memory only. First call includes size in bytes. Continue with the returned uploadId and next offset. Use import_asset or an authoring tool when complete, then discard_upload.',{uploadId,size:integer(1,max),offset:integer(0,max),data},['data']),
  tool('discard_upload','Release a temporary upload. Completed drafts stay available.',{uploadId},['uploadId']),
- tool('import_appearance','Reopen an exported Petz 5 or Reframed .toy, .clo, .pig or .bunny appearance by its original filename and uploadId. Pig.dog and Bunny.cat are accepted too. Only appearance differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
+ tool('import_appearance','Reopen an exported Petz 5 or Reframed .cat, .dog, .toy, .clo, .pig or .bunny appearance by its original filename and uploadId. Pig.dog and Bunny.cat are accepted too. Only appearance differences against the installed template are allowed. Supply any loose textures separately.',{name:{type:'string',minLength:1,maxLength:128},uploadId},['name','uploadId']),
  tool('import_asset','Stage a checked Petz 4 or 5 pet, palette, texture, voice, Case skin, custom playscene or song. Supply one of data or uploadId. Pet names come from the file. Other files require a filename including extension.',{
   kind:{type:'string',enum:['pet','palette','texture','sound','skin','music','playscene']},name:{type:'string',maxLength:128},data,uploadId
  },['kind']),
@@ -96,8 +96,9 @@ export async function appearanceDraft(context,name,bytes){
  if(context.target==='petz4')throw Error('Choose Reframed or Petz 5 to reopen a saved appearance.');
  const leaf=name.toLowerCase();
  const hosted=PETZ_HOSTED_SPECIES.find(row=>[row.original,row.breed+row.extension].some(file=>file.toLowerCase()===leaf));
+ if(!hosted&&/\.(cat|dog)$/.test(leaf))return reopenBreed(context,name,bytes);
  const kind=hosted?.animal??(leaf.endsWith('.clo')?'clothes':leaf.endsWith('.toy')?'toy':null);
- if(!kind)throw Error('Choose a toy, clothing, Pig or Bunny appearance exported by the editor.');
+ if(!kind)throw Error('Choose a toy, clothing or breed appearance exported by the editor.');
  const file=hosted?hosted.breed+hosted.extension:name;
  const template=(await context.templates(kind)).find(row=>row.name.toLowerCase()===file.toLowerCase());
  if(!template)throw Error('Use the original template filename.');

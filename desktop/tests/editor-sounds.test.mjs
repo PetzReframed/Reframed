@@ -31,6 +31,21 @@ test('sound packs round-trip through File Manager in the original action order',
  }
 });
 
+test('a short list of sound overrides fills the native action slots without shifting later calls',async()=>{
+ let draft;
+ const {call}=createSoundTools({stage:item=>{draft=item;return {assetId:'draft-1'};}});
+ const quiet={name:'Quiet.wav',wavBase64:recording()},reply={name:'Reply.wav',wavBase64:recording(12)};
+ const make=(actionCount,clips)=>call('create_sound_pack',{name:'Voice',species:'cat',actionCount,clips});
+ const result=await make(623,[quiet,{...reply,rows:[0,19,622]}]);
+ assert.equal(result.actions,623);
+ const rows=readBrowserPetSoundFolder(draft.bytes).list.rows;
+ assert.deepEqual(rows,Array.from({length:623},(_,i)=>[0,19,622].includes(i)?reply.name:quiet.name));
+ await assert.rejects(make(3,[quiet,{...reply,rows:[3]}]),/within/);
+ await assert.rejects(make(3,[quiet,{...reply,rows:[1,1]}]),/once/);
+ await assert.rejects(make(3,[quiet,reply]),/Choose sound rows/);
+ await assert.rejects(make(undefined,[quiet,{...reply,rows:[1]}]),/actionCount/);
+});
+
 test('uploaded recordings and composed songs can share a voice larger than an inline request',async()=>{
  const assets=new Map();
  const {call}=createSoundTools({

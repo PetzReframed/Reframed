@@ -322,8 +322,17 @@ async def check(page, origin, bundle, out):
         {'from': skin['colors'][0]['color'], 'to': '#036d85'}])
     assert changed_skin['info']['width'] == 800
     song = await call('create_music', name='Chime', notes=[{'pitch': 69, 'beats': 0.25}])
-    voice = await call('create_sound_pack', name='Call', species='cat',
-                       clips=[{'name': 'chirp.wav', 'musicId': song['assetId']}])
+    rest = await call('create_music', name='Quiet', notes=[{'pitch': -1, 'beats': 0.125}])
+    catalog = (await call('list_asset_templates', kind='cat'))['templates']
+    base = next(item['id'] for item in catalog if item['name'] == 'Calico.cat')
+    layout = await call('inspect_voice_template', kind='cat', templateId=base, search='greet')
+    greetings = [entry['row'] for entry in layout['actions']]
+    assert greetings
+    voice = await call('create_sound_pack', name='Call', species='cat', actionCount=layout['actionCount'],
+                       clips=[{'name': 'rest.wav', 'musicId': rest['assetId']},
+                              {'name': 'chirp.wav', 'musicId': song['assetId'], 'rows': greetings}])
+    actions = (await call('inspect_sound_pack', assetId=voice['assetId']))['actions']
+    assert len(actions) == layout['actionCount'] and actions[greetings[0]] == 'chirp.wav'
     scene = await call('create_playscene', name='Lagoon', backdrop={'textureId': texture['assetId']},
                        floor={'growable': True}, ambience=[{'sounds': [song['assetId']], 'rate': 40}])
     assert (await call('validate_asset', assetId=scene['assetId']))['kind'] == 'playscene'
@@ -361,13 +370,11 @@ async def check(page, origin, bundle, out):
 
     # Generate a pet from a new breed and verify that neither its template
     # nor the live trial leaves a breed in the regular adoption catalog.
-    catalog = (await call('list_asset_templates', kind='cat'))['templates']
-    base = next(item['id'] for item in catalog if item['name'] == 'Calico.cat')
-    custom = await call('edit_asset', kind='cat', templateId=base, breedName='Dapple', breedId=22010,
+    custom = await call('edit_asset', kind='cat', templateId=base, breedName='Midnight Dapple', breedId=22010,
                         colors=[{'from': 15, 'to': 145}])
     generated = await call('pet_create', breedAssetId=custom['assetId'], age=30, sex='female', name=name)
     generated_id = generated['assetId']
-    assert (await call('pet_inspect', assetId=generated_id))['breed'] == 'Dapple'
+    assert (await call('pet_inspect', assetId=generated_id))['breed'] == 'Midnight Dapple'
     assert (await call('pet_breeds'))['breeds'] == breeds
     await call('pet_views', assetId=generated_id, angles=[45], picture=(256, 256), label='custom')
     changed_pet = await call('pet_edit', assetId=generated_id, eyelids=edits)

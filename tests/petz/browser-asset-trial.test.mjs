@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createBrowserAssetTrial,prepareTrialPlaypen,trialToy} from '../../web/petz/browser-asset-trial.js';
+import {createBrowserPetEditorOptions} from '../../web/petz/browser-pet-editor-options.js';
+import {gameFile,gameFilesAvailable} from './game-files.mjs';
+import {makeHexedBreed,recolourBallz,paletteBitmap,CHECK_PALETTE} from './custom-breed-fixture.mjs';
 import {spawnTrialToy} from '../../web/petz/browser-asset-trial-scene.js';
 import {nativeFamilyRoomToyKind,nativeFamilyRoomToyTables} from '../../web/petz/native-family-room-toy-construction.js';
 import {NATIVE_FAMILY_ROOM_TOY_RESOURCE_INVENTORY} from '../../web/petz/native-family-room-toy-resource-inventory.js';
@@ -55,6 +58,89 @@ function fixture(){
   openPet:async()=>{throw Error('Draft load failed');}};
  return {configuration,context,shell,events,area};
 }
+
+function draftOptions(trial,context,make){
+ return createBrowserPetEditorOptions({
+  runtimeSnapshot:context.snapshot,run:context.atRest,makeDraft:trial.makeTemplate,pets:assert.fail,
+  preview:{breeds:assert.fail,read:assert.fail},tool:{make,breeds:assert.fail,adopt:assert.fail,replace:assert.fail}
+ });
+}
+
+test('breed generation needs an empty Test Pen, a single breed and no voice files',async()=>{
+ const {context}=fixture(),trial=createBrowserAssetTrial(context),editor=draftOptions(trial,context,assert.fail);
+ const file={folder:'catz',name:'Calico.cat',bytes:new Uint8Array(64)};
+ const request={age:20,sex:'female',draftFiles:[file]};
+ await assert.rejects(editor.template(request),/empty Test Pen/);
+ await trial.open('#314B63');
+ assert.throws(()=>editor.template({...request,breed:0}),/Unsupported Editor argument/);
+ await assert.rejects(editor.template({...request,draftFiles:[]}),/one cat or dog/);
+ await assert.rejects(editor.template({...request,draftFiles:[file,{...file,name:'Other.cat'}]}),/one cat or dog/);
+ await assert.rejects(editor.template({...request,draftFiles:[file,{...file,folder:'sounds'}]}),/one cat or dog/);
+ await assert.rejects(editor.template(request));
+ await trial.close();
+});
+
+test('a temporary breed and its textures leave the catalog before the original room returns',{
+ skip:!gameFilesAvailable&&'Requires converted Petz assets and PETZ_TEST_PYTHON.'
+},async()=>{
+ const {context,events,area,configuration}=fixture(),{world}=context;
+ const parent=gameFile('Resource/Catz/Calico.cat');
+ const added={folder:'catz',name:'Hexcat.cat',bytes:makeHexedBreed(parent,{parentName:'Calico',name:'Hexcat',id:21001})};
+ const replacement={folder:'catz',name:'Calico.cat',bytes:makeHexedBreed(parent,{lnz:{CA:text=>recolourBallz(text,85)}})};
+ const fur={folder:'textures',name:'Fur.bmp',bytes:paletteBitmap(CHECK_PALETTE),transparentIndex:253};
+ let mounted=null,texture=false,conflict=false,busy=false;
+ context.mount=draft=>draft.mount({
+  world,fs:{
+   directoryExists:()=>true,fileExists:path=>path.endsWith('\\Calico.cat'),fileMatches:()=>false,
+   mountReadOnlyFile(){texture=true;return ()=>{texture=false;};}
+  },
+  customBreeds:{snapshot:()=>({mounted:conflict?[{fileName:replacement.name}]:[],failed:[]})},
+  prepareLocalResource(folder,name,file){assert.equal(folder,'catz');mounted=file?.name??null;events.push([name,!!file]);}
+ });
+ const atRest=context.atRest;
+ context.atRest=async operation=>{
+  assert.equal(busy,false);
+  busy=true;
+  try{return await atRest(operation);}finally{busy=false;}
+ };
+ const trial=createBrowserAssetTrial(context),{pet}=configuration.assetTrial;
+ const started=Promise.withResolvers(),finish=Promise.withResolvers();
+ const editor=draftOptions(trial,context,async command=>{
+  assert.equal(busy,true);
+  assert.deepEqual(command,{age:20,sex:'male',breedPath:'\\Resource\\Catz\\'+mounted});
+  assert.equal(texture,true);
+  assert.equal(world.nativeHexForPet({}).enableTransparency,true);
+  if(mounted===replacement.name)throw Error('Template load failed');
+  started.resolve();
+  await finish.promise;
+  return pet;
+ });
+ const request=file=>({age:20,sex:'male',draftFiles:[file,fur]});
+ await trial.open('#314B63');
+ conflict=true;
+ await assert.rejects(editor.template(request(replacement)),/cannot replace an installed file/);
+ assert.deepEqual(events,['resize']);
+ assert.equal(texture,false);
+ conflict=false;
+ await assert.rejects(editor.template(request(replacement)),/Template load failed/);
+ assert.equal(mounted,null);
+ assert.equal(texture,false);
+ assert.equal(world.localTexturePath,undefined);
+ assert.equal(world.nativeHexForPet,undefined);
+ const running=editor.template(request(added));
+ added.bytes.fill(0);
+ await Promise.race([started.promise,running]);
+ assert.equal(mounted,added.name);
+ await assert.rejects(trial.run(configuration),/already running/);
+ const closing=trial.close();
+ assert.notEqual(world.global66a820,area);
+ finish.resolve();
+ assert.deepEqual(await running,{ready:true,made:pet});
+ await closing;
+ assert.equal(world.global66a820,area);
+ assert.equal(texture,false);
+ assert.deepEqual(events,['resize',[replacement.name,true],[replacement.name,false],[added.name,true],[added.name,false],'restore']);
+});
 
 test('the Test Pen selects the primary actor of portable floor toys and seed packets',()=>{
  const {context:{world}}=fixture();

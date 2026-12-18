@@ -6,7 +6,7 @@
     },
     {
       "type": "add",
-      "message": "Make a pet from a breed draft and export it with its breed, palette, custom voice, clothes and textures in one ZIP. Reopen exported toys and clothes in the editor to keep working on them. For Petz 4, you can edit original breed files, toy and clothing frames, and make Playpen wallpaper."
+      "message": "Make a pet from a breed draft and export it with its breed, palette, custom voice, clothes and textures in one ZIP. Reopen exported breeds, toys and clothes in the editor. Search a breed’s sound list to assign recordings to specific actions. For Petz 4, you can edit original breed files, toy and clothing frames, and make Playpen wallpaper."
     },
     {
       "type": "fix",
