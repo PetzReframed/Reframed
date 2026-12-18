@@ -210,6 +210,7 @@ The [desktop tests](../../../desktop/tests/editor-workspace.test.mjs) cover stag
 
 ## Bugs
 
+- [MCP warning lost its title bar](bugs/port/asset-editor-warning-layout.md)
 - [Toys only showed a Case picture in the Test Pen](bugs/port/asset-editor-toy-trials.md)
 - [Installed breeds appeared in the MCP catalog](bugs/port/mcp-installed-breeds.md)
 

@@ -38,7 +38,7 @@
     },
     {
       "type": "add",
-      "message": "Petz Help now explains how to connect an AI app and save drafts. Before starting MCP, agree to get the creator’s permission for generative AI use. Installed custom breeds stay out of the AI app’s breed list. Open a breed as a draft to share it."
+      "message": "Petz Help now explains how to connect an AI app and save drafts. The MCP warning now keeps its close button in the title bar and its agreement controls in view on smaller screens. Before starting MCP, agree to get the creator’s permission for generative AI use. Installed custom breeds stay out of the AI app’s breed list. Open a breed as a draft to share it."
     },
     {
       "type": "add",

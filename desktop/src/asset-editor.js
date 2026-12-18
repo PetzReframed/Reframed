@@ -75,10 +75,12 @@ const styles=`
 :host{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-.panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px;font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel,dialog.terms{font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px}
 .nd-window.panel{overflow:auto}
 .panel>*{flex:none}
-header{position:relative;margin:0 -4px!important}
+header.nd-caption{position:relative;flex:none}
+.panel>header.nd-caption{margin:0 -4px}
 .bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
 button,input,select{font:inherit}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
@@ -138,13 +140,15 @@ canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .status{padding:5px;min-height:42px;max-height:72px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
-dialog.terms{width:450px;max-width:94vw;max-height:94vh;padding:3px;color:inherit}
-.terms>div{padding:12px 12px 9px;line-height:1.4}
+dialog.terms{width:min(450px,94vw);max-width:none;max-height:94vh;padding:3px;border:0;overflow:auto;line-height:1.45}
+dialog.terms[open]{display:flex;flex-direction:column}
+.terms .nd-scroll{min-height:6em;overflow:auto;overflow-wrap:anywhere;padding:12px 12px 0}
 .terms p{margin:3px 0 11px}
+.terms .choices{flex:none;border-top:2px groove #eee;padding:6px 12px 9px}
 .terms label{display:flex;align-items:flex-start;gap:6px;padding:3px 0}
 .terms input{flex:none;margin:3px 0 0}
-.terms .bar{border-top:2px groove #eee;margin-top:10px;padding-top:10px}
-.terms .bar button{min-width:82px}
+.terms .bar{margin-top:8px}
+.terms .bar button{min-width:82px;height:23px}
 `;
 function openEditor(env,templates,installer,library,snapshot){
  const win=document.createElement('dialog');
@@ -171,12 +175,19 @@ function openEditor(env,templates,installer,library,snapshot){
  function button(parent,label,action){
   const button=element(parent,'button',label);
   button.type='button';
-  if(panel.contains(parent))button.className='nd-push';
+  if(parent.closest('.nd-window'))button.className='nd-push';
   button.onclick=async()=>{try{await action();}catch(error){fail(error);}};
   return button;
  }
  const bar=parent=>element(parent,'div',undefined,'bar');
- const title=element(panel,'header','AI Asset Editor','nd-caption nd-has-close');
+ function caption(parent,title,close){
+  const heading=element(parent,'header',undefined,'nd-caption nd-has-close');
+  const label=element(heading,'span',title);
+  const exit=button(heading,undefined,close);
+  exit.className='nd-close';
+  exit.setAttribute('aria-label','Close');
+  return label;
+ }
  let closing=false;
  const close=async()=>{
   if(closing)return;
@@ -189,9 +200,7 @@ function openEditor(env,templates,installer,library,snapshot){
   }finally{win.close();}
  };
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
- const exit=button(title,undefined,close);
- exit.className='nd-close';
- exit.setAttribute('aria-label','Close');
+ caption(panel,'AI Asset Editor',close);
  const build=element(panel,'label','Build for','bar');
  const target=element(build,'select',undefined,'nd-combo');
  for(const game of targets)target.add(new Option(targetNames[game],game));
@@ -553,12 +562,10 @@ function openEditor(env,templates,installer,library,snapshot){
   url.disabled=auth.disabled=config.disabled=!info;
  }
  function askMcpTerms(){
-  const prompt=element(root,'dialog',undefined,'terms');
-  const heading=element(prompt,'header');
-  element(heading,'span','Before you start MCP').id='mcp-terms-title';
+  const prompt=element(root,'dialog',undefined,'nd-window nd-frame3 terms');
+  caption(prompt,'Before you start MCP',()=>prompt.close()).id='mcp-terms-title';
   prompt.setAttribute('aria-labelledby','mcp-terms-title');
-  button(heading,'×',()=>prompt.close()).setAttribute('aria-label','Close');
-  const body=element(prompt,'div');
+  const body=element(prompt,'div',undefined,'nd-scroll');
   element(body,'b','Ask the creator first');
   element(body,'p',"Use your own work or the built-in game assets. Before using someone else's pet, breed, artwork, sound or other creation with generative AI, get their explicit permission for that use.");
   element(body,'p',"A public download or a credit isn't permission. If you're unsure, leave the file out.");
@@ -566,8 +573,9 @@ function openEditor(env,templates,installer,library,snapshot){
   element(body,'p','Your AI app can read open drafts and may send files and previews to its provider. Check your draft list before connecting.');
   element(body,'b','What affects the results');
   element(body,'p','The editor uses Petz game data. It has no built-in AI model and does not train on your files. Results depend on the AI model you connect.');
+  const choices=element(prompt,'div',undefined,'choices');
   function checkbox(text){
-   const label=element(body,'label');
+   const label=element(choices,'label');
    const box=element(label,'input');
    box.type='checkbox';
    label.append(text);
@@ -577,7 +585,7 @@ function openEditor(env,templates,installer,library,snapshot){
   agree.required=true;
   agree.autofocus=true;
   const remember=checkbox("Don't show this again on this device");
-  const buttons=bar(body);
+  const buttons=bar(choices);
   const start=button(buttons,'Start MCP',()=>{
    if(agree.checked)prompt.close(remember.checked?'remember':'once');
   });

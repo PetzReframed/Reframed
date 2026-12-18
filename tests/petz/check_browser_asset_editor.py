@@ -404,6 +404,15 @@ async def check(page, origin, bundle_path, out):
     await start.click()
     await terms.wait_for()
     assert 'explicit permission' in await terms.inner_text()
+    assert await terms.evaluate("""dialog => {
+        const caption = dialog.querySelector('header');
+        const close = caption.querySelector('button').getBoundingClientRect();
+        const bar = caption.getBoundingClientRect();
+        return getComputedStyle(caption).backgroundImage !== 'none' &&
+            bar.right - close.right >= 0 && bar.right - close.right <= 4 &&
+            close.top >= bar.top && close.bottom <= bar.bottom &&
+            dialog.scrollWidth === dialog.clientWidth;
+    }""")
     assert not await agree.is_checked() and await confirm.is_disabled()
     assert await remember.is_disabled() and not tools
     if out:
