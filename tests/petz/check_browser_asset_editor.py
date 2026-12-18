@@ -748,22 +748,33 @@ async def check(page, origin, bundle_path, out):
     packet = next(t['id'] for t in toys if t['name'] == 'Daisy Seeds.toy' and t['liveTrial'])
     await check_planting(page, primary, client, call, draft, packet, out)
     assert await primary.evaluate(ROOM) == empty
-    await dialog.get_by_role('listbox', name='Drafts').select_option(pet['assetId'])
+    folders = dialog.get_by_role('listbox', name='Folders')
+    await folders.locator('[data-local-files-folder=petz]').click()
+    selection = dialog.get_by_role('listbox', name='Drafts')
+    rows = selection.get_by_role('option')
+    selected = selection.locator('[aria-selected=true]')
+    assert await selection.locator('[data-local-files-header] [data-column]').all_text_contents() == ['Name', 'Type', 'Size']
+    await selection.locator(f'[data-asset-id="{pet["assetId"]}"]').click()
+    assert await selected.locator('[data-column=type]').inner_text() == 'Pet'
+    assert await selected.locator('[data-column=size]').inner_text()
+    assert await selected.get_attribute('data-asset-id') == pet['assetId']
+    assert set(await rows.locator('[data-column=type]').all_inner_texts()) == {'Pet'}
+    await folders.locator('[data-file-home]').click()
+    assert await selected.get_attribute('data-asset-id') == pet['assetId']
     await frame.wait_for(state='attached')
     await check_layout(960, 640)
     assert (await primary.evaluate(ROOM))['pets'] == room['pets']
     if out:
         await page.screenshot(path=out / 'selected.png')
     # Escape in Help must leave the pet and the connection alone.
-    selection = dialog.get_by_role('listbox', name='Drafts')
-    before = await selection.input_value()
+    before = await selected.get_attribute('data-asset-id')
     await help_button.click()
     await help_text.wait_for()
     if out:
         await page.screenshot(path=out / 'editor-help-live.png')
     await page.keyboard.press('Escape')
     await viewer.wait_for(state='hidden')
-    assert await selection.input_value() == before and await stop.is_visible()
+    assert await selected.get_attribute('data-asset-id') == before and await stop.is_visible()
     assert await help_button.evaluate("el => el.matches(':focus')")
     assert (await primary.evaluate(ROOM))['pets'] == room['pets']
     await page.keyboard.press('Escape')
@@ -799,7 +810,8 @@ async def check(page, origin, bundle_path, out):
         await stop.click()
         await asyncio.wait_for(stopped.wait(), timeout=10)
     await target.select_option('reframed')
-    await selection.select_option(garment['assetId'])
+    await selection.locator(f'[data-asset-id="{garment["assetId"]}"]').click()
+    assert await selected.locator('[data-column=type]').inner_text() == 'Clothes'
     await dialog.get_by_role('button', name='Install…', exact=True).click()
     await dialog.get_by_role('button', name='Install', exact=True).click()
     await dialog.get_by_role('status').filter(has_text='Appearance saved').wait_for()
@@ -846,8 +858,8 @@ async def check(page, origin, bundle_path, out):
     await manager.wait_for(state='detached')
     await start.wait_for()
     assert await target.input_value() == 'reframed'
-    assert await selection.locator('option').count() == 1 + len(deps)
-    assert name + '.pet' in await selection.locator('option:checked').inner_text()
+    assert await rows.count() == 1 + len(deps)
+    assert name + '.pet' in await selected.inner_text()
     await frame.wait_for(state='attached')
     if out:
         await page.screenshot(path=out / 'reopened.png')
@@ -866,8 +878,8 @@ async def check(page, origin, bundle_path, out):
     await installed.dblclick()
     await manager.wait_for(state='detached')
     await start.wait_for()
-    assert await selection.locator('option').count() == 1
-    assert garment['name'] in await selection.locator('option:checked').inner_text()
+    assert await rows.count() == 1
+    assert garment['name'] in await selected.inner_text()
     await dialog.get_by_role('button', name='Restore Original').click()
     await close_editor.click()
     await dialog.wait_for(state='detached')

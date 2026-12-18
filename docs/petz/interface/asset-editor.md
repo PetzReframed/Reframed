@@ -47,6 +47,8 @@ Select a pet to play with it. Choose **Rotate View** to see the current pose at 
 
 ### Run a live trial
 
+The [draft list](../../../desktop/src/editor-drafts.js) uses File Manager’s folders, file types and sizes. Choose a folder to filter open drafts or **All Drafts** to see them together. **Build for** determines the available folders. Changing targets keeps open drafts and their links. A number after each filename identifies the draft in the current session.
+
 Choose **Open File** and select a pet or pick a pet in **Drafts** to play with a temporary copy in the Test Pen. From a still preview, choose **Run in Game**. Resize the window to change the size of the pen. Cats skip hairballs during trials. This leaves their normal behavior settings unchanged. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
 Use the pause icon beside **Test Pen** to hold the live pose while inspecting it. Click play to resume. The five-minute trial limit keeps counting while paused. Ending the trial releases the pause. The speaker icon mutes game audio and recording previews across drafts until you turn sound back on or close the editor. Your saved volume settings stay the same.

@@ -27,6 +27,8 @@ Keep the token private.
 
 ## Check the result
 
+Choose a folder under **Drafts** to see one kind of file. **All Drafts** shows every open file. The number after a filename tells you which draft it is, even if several have the same name. Click **Folders** to give the list more room.
+
 - Choose a pet under **Drafts** to play with a copy for up to five minutes.
 - Click the pause icon beside **Test Pen** to freeze the action. Click the play icon to resume. The five-minute limit still applies.
 - Click the speaker to mute the game and recording previews. Click again to unmute. Closing the editor restores your usual sound settings.

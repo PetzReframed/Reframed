@@ -70,6 +70,10 @@ export const LOCAL_FILE_FOLDERS=Object.freeze([
  {id:'area',path:'C:\\Petz\\Resource\\Area',accepts:'playscene',external:true,offer:true},
  {id:'hostz',path:'C:\\Petz\\Resource\\Area',unsupported:'host',offer:true,hosts:true},
 ].map(Object.freeze));
+export function editorFileType(t,kind){
+ const type=kind==='wallpaper'?kind:LOCAL_FILE_FOLDERS.find(folder=>folder.accepts===kind)?.id;
+ return type?t('localFiles.type.'+type):kind;
+}
 export const localFileFolder=id=>LOCAL_FILE_FOLDERS.find(folder=>folder.id===id)??null;
 // Content the player switched off (a folder with switch: its files, the game's own included, each have a check box in
 // the window). The choice is a list of "folder\name" in lower case; a starting game leaves those files out of the

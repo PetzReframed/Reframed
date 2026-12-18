@@ -13,7 +13,6 @@ export function penColorButton(parent,initialColor,onChange){
  button.type='button';
  button.textContent='Background…';
  button.setAttribute('aria-haspopup','dialog');
- chip.style.cssText='display:inline-block;width:14px;height:14px;border:2px inset #eee;vertical-align:middle;margin-right:5px';
  button.prepend(chip);
  let color=initialColor;
  chip.style.backgroundColor=color;

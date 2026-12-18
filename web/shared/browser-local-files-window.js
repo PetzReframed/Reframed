@@ -70,11 +70,10 @@ import {BROWSER_GAME_TOP} from './browser-game-area.js';
 import {createBrowserI18n} from './browser-i18n.js';
 import {archive,droppedFiles,prepareFileImport,importGroups} from './browser-file-import.js';
 import {LocalFileError} from './browser-local-files-core.js';
-const MiB=1024*1024,GiB=1024*MiB;
+import {createFileList,fileOption,selectFileOption,fileListDestination,localFilesSize} from './browser-file-list.js';
+export {localFilesSize};
+const MiB=1024*1024;
 export const LOCAL_FILES_AT_ONCE=32,LOCAL_FILES_RESULTS_KEPT=16;
-// A size as the window says it: KB below 1 MiB (at least 1 for a file, which is never empty), MB with one decimal below
-// 1 GiB, and GB with one decimal from there, which no file comes near and a browser's quota does.
-export const localFilesSize=(t,n)=>n<MiB?t('localFiles.size.kb',{size:n>0?Math.max(1,Math.round(n/1024)):0}):n<GiB?t('localFiles.size.mb',{size:(n/MiB).toFixed(1)}):t('localFiles.size.gb',{size:(n/GiB).toFixed(1)});
 export function createLocalFilesWindow({container,tree=null,folders:listed=[],bounds,openStore,download=null,tool=null,folderActions=[],topTool=null,summary=null,reload:reloads=true,restart=null,running=()=>true,place:reopened=()=>null,refusal,session,introKey='localFiles.intro',i18n=createBrowserI18n(),onError=()=>{}}={}){
  if(!container?.ownerDocument)throw TypeError('File Manager requires a DOM container.');
  const {t}=i18n,doc=container.ownerDocument,view=doc.defaultView;let active=null;
@@ -230,12 +229,13 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   for(const b of [uploadButton,downloadButton,renameButton,deleteButton])b.style.minWidth='0';
   const banner=node('div'),bannerText=node('span',t('localFiles.pending'));banner.dataset.localFilesBanner='true';banner.setAttribute('role','status');Object.assign(banner.style,{display:'flex',alignItems:'center',gap:'6px',padding:'2px 6px',background:'#ffffe1',border:'1px solid #000'});bannerText.style.flex='1 1 auto';banner.append(bannerText);
   // The two panes: list boxes whose rows are buttons.
-  const panes=node('div'),folders=node('div'),right=node('div'),header=node('div'),list=node('div');
+  const panes=node('div'),folders=node('div'),right=node('div');
+  const CHECK='0 0 17px';
+  const {list,header,appendCells}=createFileList(node,t,[['name','1 1 190px'],['type','0 1 62px'],['size','0 0 50px'],['status','0 1 215px']],CHECK);
   Object.assign(panes.style,{position:'relative',display:'flex',flexWrap:'wrap',gap:'6px',alignItems:'stretch'});Object.assign(right.style,{flex:'1000 1 300px',minWidth:'0',display:'flex',flexDirection:'column'});
   folders.className='nd-list nd-sunken nd-scroll';folders.setAttribute('role','listbox');folders.setAttribute('aria-label',t('localFiles.folders'));folders.dataset.localFilesFolders='true';Object.assign(folders.style,{flex:'1 0 140px',minWidth:'0',height:'201px',overflowY:'auto',display:'flex',flexDirection:'column',boxSizing:'border-box'});
-  list.className='nd-list nd-sunken nd-scroll';list.setAttribute('role','listbox');list.dataset.localFilesList='true';Object.assign(list.style,{position:'relative',height:'224px',overflowY:'auto',display:'flex',flexDirection:'column',boxSizing:'border-box'});
+  list.dataset.localFilesList='true';list.style.height='224px';
   for(const box of [folders,list])for(const type of ['pointerdown','wheel','keydown','touchstart'])box.addEventListener(type,()=>{p.scrollTo=null;},{passive:true}); //the player moves a list: a reopened window stops putting it back
-  const COLUMNS=[['name','1 1 190px'],['type','0 1 62px'],['size','0 0 50px'],['status','0 1 215px']],CHECK='0 0 17px',cell=(text,basis,name)=>{const c=node('span',text);c.dataset.column=name;Object.assign(c.style,{flex:basis,minWidth:'0',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis',textAlign:name==='size'?'right':'left'});return c;};
   // The check box column, as wide in every folder; a click on a box selects its row and ticks it (the row's own click
   // runs next).
   const checked=entry=>entry.directory?hooks.folderCheck?.(entry.directory,entry.files):hooks.check?.(entry);
@@ -244,7 +244,6 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   const box=entry=>{const c=node('span');c.dataset.column='check';Object.assign(c.style,{flex:CHECK,display:'flex',alignItems:'center',minWidth:'0'});const on=checked(entry);if(on==null)return c;
    if(entry.directory)c.title=caption(on?'disableFolder':'enableFolder');
    const mark=node('span');mark.className='nd-box';mark.style.margin='0';c.className='nd-check';c.setAttribute('aria-checked',String(on));c.dataset.localFilesCheck=String(on);c.append(mark);c.addEventListener('click',()=>{p.ticking=entry.id;});return c;};
-  header.setAttribute('aria-hidden','true');header.dataset.localFilesHeader='true';Object.assign(header.style,{flex:'none',position:'sticky',top:'-2px',zIndex:'1',display:'flex',gap:'0 6px',padding:'1px 3px',background:'#d4d0c8',color:'#000',boxShadow:'inset -1px -1px #808080,inset 1px 1px #fff'});header.append(cell('',CHECK,'check'));for(const [name,basis]of COLUMNS)header.append(cell(t('localFiles.column.'+name),basis,name));
   const sidebar=node('div'),heading=node('div',caption('folders'));sidebar.dataset.fileSidebar='true';sidebar.append(heading,folders);
   Object.assign(sidebar.style,{flex:'1 1 164px',minWidth:'0',display:'flex',flexDirection:'column'});
   folders.style.flex='1 1 auto';right.append(list);panes.append(sidebar,right);
@@ -252,7 +251,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   // takes files ends its note with a short "What files work?" line; the full rules are in the refusal sentences.
   const notes=new Map(listed.map(f=>{const n=node('p',f.accepts?t('localFiles.note.'+f.id):t('localFiles.unsupported.'+f.unsupported));Object.assign(n.style,{margin:'0',whiteSpace:'normal'});n.dataset.supported=String(Boolean(f.accepts));
    if(f.accepts){const works=node('span'),label=node('b',t('localFiles.works'));works.dataset.localFilesWorks='true';Object.assign(works.style,{display:'block',marginTop:'2px',color:'#404040'});label.style.color='#000';works.append(label,' '+t('localFiles.works.'+f.id));n.append(works);}return[f.id,n];})),noteArea=stack(...notes.values());noteArea.style.margin='4px 0 0';
-  const option=(label,selected,choose,disclosure=false)=>{const b=node('button',label);b.type='button';if(!disclosure)b.setAttribute('role','option');b.setAttribute(disclosure?'aria-pressed':'aria-selected',String(selected));b.tabIndex=selected?0:-1;Object.assign(b.style,{flex:'none',font:'inherit',letterSpacing:'inherit',textAlign:'left',border:'0',borderRadius:'0',margin:'0',padding:'1px 3px',minHeight:'15px',background:selected?'#0a246a':'#fff',color:selected?'#fff':'#000',cursor:'default',whiteSpace:'nowrap',overflow:'hidden',textOverflow:'ellipsis'});b.addEventListener('click',event=>{if(alive())choose(event);});return b;};
+  const option=(label,selected,choose,disclosure)=>fileOption(node,label,selected,event=>{if(alive())choose(event);},disclosure);
   function selectRow(target){
    p.clicked=null;target.focus();
    if(target.getAttribute('aria-selected')!=='true'&&target.getAttribute('aria-pressed')!=='true'){
@@ -261,9 +260,7 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
   }
   const move=(box,e)=>{
    const rows=[...box.querySelectorAll(box===list?'[data-local-files-row]':'[role=option]')],at=rows.indexOf(doc.activeElement);
-   if(!rows.length)return false;
-   const page=Math.max(1,Math.floor((box.clientHeight-header.offsetHeight)/rows[0].offsetHeight)||1);
-   const to=e.key==='ArrowDown'?Math.min(rows.length-1,at+1):e.key==='ArrowUp'?Math.max(0,at-1):e.key==='Home'?0:e.key==='End'?rows.length-1:e.key==='PageDown'?Math.min(rows.length-1,at+page):e.key==='PageUp'?Math.max(0,at-page):-1;
+   const to=fileListDestination(e.key,box,header,rows,at);
    if(to<0)return false;
    e.preventDefault();
    if(box===list&&e.shiftKey)extend(visibleRows[to].id,e);
@@ -660,11 +657,8 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
       hideMenu();
       for(const row of list.querySelectorAll('[data-local-files-row]')){
        const active=row===b;
-       row.tabIndex=active?0:-1;
        if(active)row.dataset.fileCursor='true';else delete row.dataset.fileCursor;
-       row.setAttribute(groupedRows?'aria-pressed':'aria-selected',String(active));
-       row.style.background=active?'#0a246a':'#fff';
-       row.style.color=active?'#fff':row.dataset.off==='true'?'#808080':'#000';
+       selectFileOption(row,active,groupedRows);
       }
       enable();return;
      }
@@ -673,9 +667,9 @@ export function createLocalFilesWindow({container,tree=null,folders:listed=[],bo
      if(p.question?.kind==='delete')p.question=null;p.renaming=null;
      render();const boxed=p.ticking===entry.id;p.ticking=null;
      if(!p.busy&&!destination)hooks.pressed?.(entry,{boxed,twice});
-    },groupedRows);b.style.display='flex';b.style.gap='0 6px';b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
+    },groupedRows);b.title=name;b.setAttribute('aria-label',t('localFiles.row',{name:texts[0],type:texts[1],size:texts[2],status:texts[3]}));
     if(entry.id===(cursor??p.chosen)){b.dataset.fileCursor='true';b.tabIndex=0;}else b.tabIndex=-1;
-    b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;if(!entry.preview)b.append(box(entry));COLUMNS.forEach(([column,basis],i)=>b.append(cell(texts[i],basis,column)));
+    b.dataset.localFilesRow=name;b.dataset.status=entry.status;b.dataset.waiting=String(entry.waiting);b.dataset.current=String(entry.current===true);b.dataset.off=String(entry.off===true);if(!entry.directory)hooks.decorate?.(b,entry);if(entry.off&&!selected)b.style.color='#808080';if(entry.failed)b.dataset.failed=entry.failed;if(!entry.preview)b.append(box(entry));appendCells(b,texts);
     if(entry.preview){
      const line=node('div');Object.assign(line.style,{display:'flex',flex:'none',gap:'1px'});
      b.style.flex='1';b.style.minWidth='0';

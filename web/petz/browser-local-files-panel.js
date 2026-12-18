@@ -78,11 +78,10 @@ import {nativeUnixTime} from '../shared/browser-system-time.js';
 import {createFileManagerFolders,folderSwitchAction} from '../shared/browser-file-manager-folders.js';
 import {createLocalFilesWindow,LOCAL_FILES_RESULTS_KEPT,localFilesSize} from '../shared/browser-local-files-window.js';
 import {createBrowserStorageSummary} from './browser-saved-data.js';
-import {LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,localFilesOff,loadLocalBreedTools,localFileNeedsBreedTools,preparePetFolders} from './browser-local-files-types.js';
+import {editorFileType,LOCAL_FILE_FOLDERS,LOCAL_FILE_KINDS,LOCAL_FILE_LIMITS,localFileLimits,LocalFileError,identifyLocalFile,localFileName,localFileFolder,localFileOffKey,localFileKept,localFilesOff,loadLocalBreedTools,localFileNeedsBreedTools,preparePetFolders} from './browser-local-files-types.js';
 import {openBrowserLocalFilesStore,setBrowserLocalFilesActive,setBrowserLocalBreedsActive,localFileKey,readBrowserLocalFilesOff,writeBrowserLocalFilesOff} from './browser-local-files-store.js';
 import {readBrowserExportTarget,createBrowserExportTargetSelect,createBrowserExportForceCheck,exportTargetFile,ExportTargetError} from './browser-export-target.js';
 const MiB=1024*1024,RESULTS_KEPT=LOCAL_FILES_RESULTS_KEPT,VOICE='voice',EDITOR='editor';
-const EDITOR_TYPES={pet:'petz',skin:'skinz',music:'songz',sound:'sounds',cat:'catz',dog:'dogz',pig:'pigz',bunny:'bunnyz',palette:'palettes',texture:'textures',toy:'toyz',clothes:'clothes',playscene:'area',wallpaper:'wallpaper'};
 // Where the game keeps the pig and the bunny while each is off (native-pigs-bunnies.js): the window lists them in
 // Breeds: Pigz and Breeds: Bunnyz all the same, and not in these folders; and the animal whose choice the box is.
 const PIG_BUNNY_OFF=Object.freeze(Object.fromEntries(PETZ_HOSTED_SPECIES.map(s=>[s.key,[s.host,s.original.toLowerCase(),s.animal]])));
@@ -716,8 +715,7 @@ export function createBrowserLocalFilesPanel({container,game=()=>null,running=()
   // off (and, in Skinz, the skin the Case wears) is the box's to show.
   function texts(entry){
    if(entry.editor){
-    const type=EDITOR_TYPES[entry.editor.kind];
-    return[entry.name,type?t('localFiles.type.'+type):entry.editor.kind,Number.isFinite(entry.size)?size(entry.size):'',t('localFiles.status.'+entry.status,{target:entry.editor.target})];
+    return[entry.name,editorFileType(t,entry.editor.kind),Number.isFinite(entry.size)?size(entry.size):'',t('localFiles.status.'+entry.status,{target:entry.editor.target})];
    }
    const pet=petsFolder(p.folder),whose=t((pet?'localFiles.status.pet.':'localFiles.status.')+entry.status),state=entry.failed?t('localFiles.status.failed',{status:whose,code:entry.failed}):entry.waiting?t('localFiles.status.waiting',{status:whose}):entry.breed?.failed?t('localFiles.status.breedFailed',{status:whose}):entry.breed?.mounted?.palette?t(entry.breed.mounted.paletteFound?'localFiles.status.palette':'localFiles.status.paletteMissing',{status:whose,palette:entry.breed.mounted.palette}):whose;
    return[entry.label??entry.name,t(entry.readList?'localFiles.type.soundList':entry.preview?'localFiles.type.wav':pet?'localFiles.type.pet.'+entry.kind:'localFiles.type.'+p.folder),entry.size?size(entry.size):'',entry.item?entry.item.source+' · '+state:state];

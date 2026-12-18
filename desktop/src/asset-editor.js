@@ -1,3 +1,5 @@
+import {classicDialogSheet} from '../../web/shared/browser-classic-dialog-style.js';
+import {editorDrafts} from './editor-drafts.js';
 import {createTrial,PEN_SIZE} from './editor-trial.js';
 import {penColorButton} from './editor-pen-color.js';
 import {penInput} from './editor-pen-input.js';
@@ -70,36 +72,69 @@ function testPen(canvas){
 }
 
 const styles=`
-:host{display:flex;flex-direction:column;box-sizing:border-box;width:100%;height:100%;overflow:auto;padding:5px;gap:8px;border:3px outset #eee;background:#d4d0c8;color:#101010;font:13px Tahoma,Arial,sans-serif}
+:host{display:block;width:100%;height:100%}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-:host>*{flex:none}
-header,.bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
-header{background:linear-gradient(90deg,#092563,#a3c2e2);color:white;font-weight:bold;justify-content:space-between;padding:3px 5px}
-button,input,select{font:inherit;padding:4px}
+.panel{display:flex;flex-direction:column;height:100%;padding:4px 8px 8px;gap:7px;font:12px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.nd-window.panel{overflow:auto}
+.panel>*{flex:none}
+header{position:relative;margin:0 -4px!important}
+.bar,.details{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+button,input,select{font:inherit}
 button{background:#d4d0c8;border:2px outset #eee;padding:5px 7px}
-button:active{border-style:inset}header button{padding:0 5px;font-weight:bold}
+button:active{border-style:inset}
+.panel button.nd-push{height:25px;padding:0 6px}
+.panel select.nd-combo{flex:1}
 .space{flex:1}
-.pen-toggle{display:grid;place-items:center;width:31px;height:28px;padding:0;color:#142d55}
-.pen-toggle:disabled{color:#929087}
-.pen-toggle[aria-pressed=true]{border-style:inset;background:#eeeae2}
+.pen-toggle{display:grid;place-items:center;width:28px}
+.panel button.pen-toggle{padding:0;color:#142d55}
+.panel button.pen-toggle:disabled{color:#929087}
+.panel button.pen-toggle[aria-pressed=true]{box-shadow:inset 1px 1px #404040,inset -1px -1px white;background:#eeeae2}
 .pen-toggle svg{width:16px;height:16px;fill:currentColor}
-.connection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.connection input{grid-column:1/-1;grid-row:1;font:13px monospace}
-main,section{display:flex;flex-direction:column;gap:6px}
-:host>main{flex:1 0 auto}
+.connection,.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.connection input{grid-column:1/-1;grid-row:1;font:12px monospace;border:0;padding:5px}
+.actions select{grid-column:1/-1}
+.actions [aria-haspopup] span{display:inline-block;width:14px;height:14px;margin-right:5px;border:2px inset #eee;vertical-align:middle}
+main,section{display:flex;flex-direction:column;gap:5px}
+.panel>main{flex:1 0 auto}
 section:first-child{flex:1}
-section>select{flex:1;min-height:90px;height:90px}
-option{padding:3px}
-section:last-child{order:-1;border-bottom:2px groove #eee;padding-bottom:8px}
-.actions>button,.actions select,.details select{flex:auto}
+section:last-child{order:-1;border-block:2px groove #eee;padding:5px 0}
+.hint{width:100%}
+.draft-title{justify-content:space-between}
+.draft-title span{font-size:11px;color:#444}
+.file-actions{gap:2px;flex-wrap:nowrap}
+.file-actions button{flex:auto}
+.panel [data-file-sidebar]{padding:4px;font-size:11px}
+.panel [data-file-sidebar]>button{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;font-family:inherit;text-align:left}
+.panel [data-file-sidebar]>button::after{content:'▴'}
+.panel [data-file-sidebar]>button[aria-expanded=false]::after{content:'▾'}
+.panel [data-local-files-folders]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-height:clamp(65px,100vh - 590px,166px);overflow:auto}
+.panel [data-local-files-folder]{padding-left:5px!important}
+.drafts{flex:1 0 64px;height:0;scroll-padding-top:25px;outline-offset:-3px;font:11px Tahoma,"Microsoft Sans Serif",Arial,sans-serif}
+.drafts [data-column=name]{display:flex;gap:3px}
+.drafts [data-column=name] span{overflow:hidden;text-overflow:ellipsis}
+.drafts button{align-items:center}
+.drafts:focus-visible,.drafts button:focus-visible{outline:1px dotted currentColor;outline-offset:-2px}
+.empty{padding:8px 5px;color:#555}
+.footer button{flex:1}
+@media(max-width:754px){
+ .panel [data-local-files-folders]{grid-template-columns:1fr}
+ .drafts [data-column=size]{display:none}
+ .panel .file-actions{padding-inline:0}
+ .panel .file-actions button.nd-push{padding-inline:1px;font-size:11px}
+ .footer{display:grid;grid-template-columns:1fr 1fr}
+ .footer .space{display:none}
+ .panel .actions button.nd-push{font-size:11px;padding-inline:1px}
+ .actions [aria-haspopup] span{width:10px;height:10px;margin-right:2px}
+ .panel{padding-inline:6px;gap:5px}
+}
 .view{position:fixed;inset:0 var(--asset-trial-sidebar) 0 0;display:grid;place-items:center;container-type:size}
 canvas{width:min(100cqw,160cqh);aspect-ratio:8/5;image-rendering:pixelated;cursor:crosshair;touch-action:none}
 canvas.native{width:100%;height:100%;max-width:4096px;max-height:4096px}
 .zoom button{flex:1}
 canvas.turn{cursor:grab}canvas.turn:active{cursor:grabbing}
 .hint{font-size:12px}
-.status{padding:6px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
+.status{padding:5px;min-height:42px;max-height:72px;overflow:auto;line-height:15px;border:1px inset #eee;background:#fffce5;overflow-wrap:anywhere}
 dialog{font:inherit;max-width:min(420px,90vw);background:#d4d0c8;border:3px outset white}
 dialog .bar{justify-content:flex-end}
 dialog.terms{width:450px;max-width:94vw;max-height:94vh;padding:3px;color:inherit}
@@ -128,17 +163,19 @@ function openEditor(env,templates,installer,library,snapshot){
  }
  const sheet=new CSSStyleSheet();
  sheet.replaceSync(styles);
- root.adoptedStyleSheets=[sheet];
+ root.adoptedStyleSheets=[classicDialogSheet(document),sheet];
+ const panel=element(root,'div',undefined,'nd-window nd-frame3 nd-scroll panel');
  const report=message=>{status.textContent=message;};
  const fail=error=>report(error?.message||'Could not finish the operation.');
  function button(parent,label,action){
   const button=element(parent,'button',label);
   button.type='button';
+  if(panel.contains(parent))button.className='nd-push';
   button.onclick=async()=>{try{await action();}catch(error){fail(error);}};
   return button;
  }
  const bar=parent=>element(parent,'div',undefined,'bar');
- const title=element(root,'header','AI Asset Editor');
+ const title=element(panel,'header','AI Asset Editor','nd-caption nd-has-close');
  let closing=false;
  const close=async()=>{
   if(closing)return;
@@ -151,21 +188,22 @@ function openEditor(env,templates,installer,library,snapshot){
   }finally{win.close();}
  };
  win.oncancel=event=>{event.preventDefault();void close().catch(fail);};
- button(title,'×',close).setAttribute('aria-label','Close');
- const build=element(root,'label','Build for','bar');
- const target=element(build,'select');
- target.style.flex='1';
+ const exit=button(title,undefined,close);
+ exit.className='nd-close';
+ exit.setAttribute('aria-label','Close');
+ const build=element(panel,'label','Build for','bar');
+ const target=element(build,'select',undefined,'nd-combo');
  for(const game of targets)target.add(new Option(targetNames[game],game));
  const preference='petz.editor.target',previous=env.storage?.getItem(preference);
  if(targets.includes(previous))target.value=previous;
  target.title='Choose the game before starting MCP. Stop MCP to switch targets.';
- const toolbar=bar(root);
+ const toolbar=bar(panel);
  toolbar.classList.add('connection');
  const toggle=button(toolbar,'Start MCP',toggleMcp);
  toggle.dataset.mcpToggle='';
- const address=element(toolbar,'input');
+ const address=element(toolbar,'input',undefined,'nd-sunken');
  address.readOnly=true;address.placeholder='Server stopped';address.setAttribute('aria-label','MCP URL');
- const manual=element(root,'textarea');
+ const manual=element(panel,'textarea');
  manual.readOnly=true;manual.hidden=true;manual.style.width='100%';
  manual.setAttribute('aria-label','Copy connection details');
  const hideCopy=()=>{manual.hidden=true;manual.value='';};
@@ -184,12 +222,22 @@ function openEditor(env,templates,installer,library,snapshot){
  const config=button(toolbar,'Copy Config',()=>copy(JSON.stringify({mcpServers:{petz:{type:'http',url:address.value,headers:{Authorization:'Bearer '+credentials.token}}}},null,2)));
  const url=button(toolbar,'Copy URL',()=>copy(address.value));
  const auth=button(toolbar,'Copy Token',()=>copy(credentials.token));
- const body=element(root,'main');
+ const body=element(panel,'main');
  const sidebar=element(body,'section');
- element(sidebar,'b','Drafts');
- const list=element(sidebar,'select');
- list.size=8;list.setAttribute('aria-label','Drafts');
+ const heading=bar(sidebar);
+ heading.classList.add('draft-title');
+ element(heading,'b','Drafts');
+ const count=element(heading,'span');
  const files=bar(sidebar);
+ files.classList.add('file-actions');
+ files.dataset.fileTools='true';
+ const list=editorDrafts(sidebar,count,()=>{
+  select(true,true);
+  if(!list.value)report('Select a draft or open a file to preview it.');
+ });
+ const layout=new ResizeObserver(list.resize);
+ layout.observe(list.element);
+ layout.observe(host);
  const choose=element(files,'input');
  choose.type='file';choose.hidden=true;
  button(files,'Open File…',()=>{
@@ -211,7 +259,7 @@ function openEditor(env,templates,installer,library,snapshot){
  element(penTitle,'span',undefined,'space');
  function toggleIcon(label,alternate,off,on,action){
   const control=button(penTitle,undefined,action);
-  control.className='pen-toggle';
+  control.classList.add('pen-toggle');
   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
   const path=document.createElementNS(svg.namespaceURI,'path');
   svg.setAttribute('viewBox','0 0 16 16');
@@ -264,6 +312,7 @@ function openEditor(env,templates,installer,library,snapshot){
  const actions=bar(scene);
  actions.classList.add('actions');
  const background=penColorButton(actions,pen.background,color=>{pen.background=color;view.style.background=color;});
+ background.classList.add('nd-push');
  const reset=button(actions,'Reset View',()=>{setZoom(1);input.reset();});
  const zoomBar=bar(scene);
  zoomBar.classList.add('zoom');
@@ -341,18 +390,19 @@ function openEditor(env,templates,installer,library,snapshot){
   pause.update(false);
  }});
  const play=button(actions,'Play Sound',playSound);
- const tracks=element(actions,'select');tracks.setAttribute('aria-label','Recording');
- button(actions,'Clear Pen',()=>{list.selectedIndex=-1;select(true);});
- const details=element(root,'div',undefined,'details');
- const active=element(details,'select');active.setAttribute('aria-label','Installed appearance');
+ const tracks=element(actions,'select',undefined,'nd-combo');tracks.setAttribute('aria-label','Recording');
+ button(actions,'Clear Pen',()=>{list.select('');select(true);report('Test Pen cleared. Your drafts are still available.');});
+ const details=element(panel,'div',undefined,'details');
+ const active=element(details,'select',undefined,'nd-combo');active.setAttribute('aria-label','Installed appearance');
  button(details,'Restore Original',()=>{
   installer.remove(active.value||null);
   refresh();
   report('Restart Petz to restore the original appearance.');
  });
- const status=element(root,'div','Choose a game, then start MCP. Only install work you trust.','status');
+ const status=element(panel,'div','Choose a game, then start MCP. Only install work you trust.','status');
  status.setAttribute('role','status');
- const bottom=bar(root);
+ const bottom=bar(panel);
+ bottom.classList.add('footer');
  async function exportDraft(asset,pack){
   const file=await (pack?workspace.exportBundle(asset.assetId):workspace.exportFile(asset.assetId));
   if(file.lost?.length&&!window.confirm('Petz 4 cannot store mini-game scores. Export a copy without them?'))return;
@@ -439,23 +489,25 @@ function openEditor(env,templates,installer,library,snapshot){
  let credentials,playing,audioURL;
  const workspace=createWorkspace({templates,pen,trial,application:env.application,change(event,id){
   showZoom();
-  if(event==='added')list.add(new Option(workspace.get(id).name+' ('+id.slice(6)+')',id));
+  if(event==='added')list.add(workspace.get(id));
   if(event==='removed'){
    const selected=list.value===id;
-   list.querySelector('option[value="'+id+'"]')?.remove();
-   if(selected)select(true);
+   list.remove(id);
+   if(selected){select(true);report('Draft discarded.');}
    return;
   }
   const changed=list.value!==id;
-  list.value=id;
+  list.select(id);
   if(event==='added'||changed)select(event!=='placed',importingPet);
   if(event==='review')report('Review '+workspace.get(id).name+' and choose Install to keep it.');
   else if(event==='added')report('Selected '+workspace.get(id).name+'.');
   else if(event==='placed'&&changed)report('Showing '+workspace.get(id).name+' in the test pen.');
  }});
  workspace.setTarget(target.value);
+ list.setTarget(target.value);
  target.onchange=()=>{
   workspace.setTarget(target.value);
+  list.setTarget(target.value);
   env.storage?.setItem(preference,target.value);
   report('Exports use '+targetNames[target.value]+'. Install adds a copy to Reframed.');
  };
@@ -467,7 +519,7 @@ function openEditor(env,templates,installer,library,snapshot){
   if(closing)throw Error('The editor is closing.');
   if(['pen_place','pen_run','pen_clear'].includes(args[0]))input.cancel();
   if(args[0]==='pen_run'&&workspace.list().some(item=>item.kind==='pet'&&item.assetId===args[1]?.assetId)){
-   list.value=args[1].assetId;
+   list.select(args[1].assetId);
    select();
   }
   report('Client requested '+args[0]+'.');
@@ -598,7 +650,6 @@ function openEditor(env,templates,installer,library,snapshot){
   playing.muted=muted;
   return playing.play();
  }
- list.onchange=()=>select(true,true);
  choose.onchange=async()=>{
   const file=choose.files[0];choose.value='';
   if(!file)return;
@@ -620,6 +671,7 @@ function openEditor(env,templates,installer,library,snapshot){
   window.removeEventListener('keydown',trialKeys,true);
   window.removeEventListener('keyup',trialKeys,true);
   input.cancel();
+  layout.disconnect();
   pen.dispose();
   workspace.clear();
   connected(null);
@@ -646,6 +698,7 @@ function openEditor(env,templates,installer,library,snapshot){
     importingPet=true;
     await workspace.restore(snapshot);
     target.value=snapshot.target;
+    list.setTarget(target.value);
     report('Opened a copy. Use Save Draft to keep changes.');
    }catch(error){
     await close();
