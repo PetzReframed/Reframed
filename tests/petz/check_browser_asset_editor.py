@@ -627,6 +627,8 @@ async def check(page, origin, bundle, out):
         await manager.locator('[data-local-files-folder=editor]').click()
         await manager.locator('[data-local-files-row][data-status=savedDraft]').wait_for()
         assert await window.bounding_box() == before
+        for axis, size in [('x', 'width'), ('y', 'height')]:
+            assert 0 <= before[axis] and before[axis] + before[size] <= page.viewport_size[size], before
         assert await manager.locator('[data-file-upload]').is_disabled()
         assert not await page.locator('[data-recovered-error=true]').count()
 

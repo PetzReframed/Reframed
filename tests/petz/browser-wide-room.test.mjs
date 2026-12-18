@@ -684,7 +684,8 @@ for(const key of ['p4-beachn','p4-wildwestn'])test(`invalid ${key} lighting look
 
 for(const desktop of [false,true])test(`cropped room presentation reports the visible physical area in ${desktop?'desktop':'browser'} windows`,()=>{
  const menu={offsetHeight:22,style:{}},client={clientWidth:1020,clientHeight:718,parentElement:{querySelector:()=>menu},getBoundingClientRect:()=>({left:2,top:48})};
- const workspace={...roomWorkspace(),querySelector:()=>client,getBoundingClientRect:()=>({left:0,top:0})};
+ const files={style:{}};
+ const workspace={...roomWorkspace(),querySelector:selector=>selector.includes('local-files')?files:client,getBoundingClientRect:()=>({left:0,top:0})};
  let notices=0;
  const view={__REFRAMED_DESKTOP_PETZ__:desktop},page={ownerDocument:{defaultView:view},style:{}},viewport={style:{}};
  const owner=createBrowserWideRoom({page,viewport,workspace,setting:{enabled:false,subscribe(){}},refresh(){},onViewport:()=>notices++});
@@ -692,12 +693,17 @@ for(const desktop of [false,true])test(`cropped room presentation reports the vi
  arrange(800,522);
  assert.deepEqual(owner.viewport(),{left:110,top:0,right:910,bottom:500,wide:false});
  assert.equal(workspace.style.left,'-112px');assert.equal(workspace.style.top,'-26px');
+ assert.deepEqual(files.style,{left:'112px',top:'26px',right:'auto',bottom:'auto',width:'800px',height:'522px'});
  assert.equal(menu.style.marginLeft,'110px');assert.equal(menu.style.width,'800px');
  assert.equal(viewport.style.margin,desktop?'0':'0 0 0 0px','a full-height crop must not add page overflow');
  assert.equal(notices,1);arrange(800,522);assert.equal(notices,1);
  menu.offsetHeight=0;arrange(800,522);assert.equal(owner.viewport().bottom,522);assert.equal(notices,2);
  assert.equal(arrange(1400,900),null);assert.equal(owner.viewport(),null);assert.equal(notices,3);
- arrange(390,600);
+ const fit=arrange(390,600);
+ for(const [offset,size] of [['left','width'],['top','height']]){
+  assert.ok(Math.abs(parseFloat(files.style[offset])*fit.scale+parseFloat(workspace.style[offset]))<1e-6);
+  assert.ok(Math.abs(parseFloat(files.style[size])*fit.scale-fit[size])<1e-6);
+ }
  assert.notEqual(menu.style.transform,'none');
  assert.equal(menu.style.zIndex,'1','the scaled menu stacking context stays above the canvas so dropdowns receive taps');
 });

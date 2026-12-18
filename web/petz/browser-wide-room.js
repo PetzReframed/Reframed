@@ -136,9 +136,15 @@ export function createBrowserWideRoom({page,viewport,workspace,setting,refresh,i
   style(viewport,{width:fit.width+'px',height:fit.height+'px',overflow:'hidden',margin:desktop?'0':`0 0 0 ${left}px`,background:'ButtonFace'});
   if(desktop)style(viewport,{position:'absolute',left:left+'px',top:Math.floor((availableHeight-fit.height)/2)+'px',right:'auto',bottom:'auto'});
   const box=workspace.getBoundingClientRect(),c=client?.clientWidth&&client.clientHeight?client.getBoundingClientRect():null;
+  const x=((c?box.left-c.left:-2)-fit.cropLeft)*fit.scale,y=(c?box.top-c.top:-26-menuHeight)*fit.scale+menuHeight;
   style(workspace,{width:(roomWidth+4)+'px',height:(roomHeight+50)+'px',position:'absolute',
-   left:((c?box.left-c.left:-2)-fit.cropLeft)*fit.scale+'px',top:((c?box.top-c.top:-26-menuHeight)*fit.scale+menuHeight)+'px',marginTop:'0',
+   left:x+'px',top:y+'px',marginTop:'0',
    transformOrigin:'0 0',transform:fit.scale===1?'none':'scale('+fit.scale+')'});
+  // File Manager centers and sizes its window inside its own overlay. Limit that
+  // overlay to the visible room, expressed in the workspace's unscaled coordinates.
+  const files=workspace.querySelector(':scope > [data-browser-options="local-files"]');
+  if(files)style(files,{left:-x/fit.scale+'px',top:-y/fit.scale+'px',right:'auto',bottom:'auto',
+   width:fit.width/fit.scale+'px',height:fit.height/fit.scale+'px'});
   return {mobile:availableWidth<1056,...fit};
  }};
 }

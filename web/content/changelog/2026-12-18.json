@@ -50,7 +50,7 @@
     },
     {
       "type": "fix",
-      "message": "File Manager keeps its size and position when you switch to the Editor folder."
+      "message": "File Manager stays on screen in smaller windows and keeps its size and position when you switch to the Editor folder."
     }
   ]
 }
