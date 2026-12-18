@@ -8,6 +8,7 @@ import {NATIVE_PET_CONSTRUCTION_VTABLES} from '../../web/petz/native-pet-constru
 import {NATIVE_ALPO_CONSTRUCTION_VTABLES} from '../../web/petz/native-alpo-construction.js';
 import {NATIVE_PLAYPEN_AREA_TABLES} from '../../web/petz/native-playpen-area-tables.js';
 import {createNativePlaypenArea} from '../../web/petz/native-playpen-area.js';
+import {createNativeSpriteSeed} from '../../web/petz/native-sprite-seed.js';
 import {createNativePetUtilitySprites} from '../../web/petz/native-pet-utility-sprites.js';
 import {createNativeSceneMembership} from '../../web/petz/native-scene-membership.js';
 import {visitor} from './rehoming-install-fixture.mjs';
@@ -123,6 +124,29 @@ test('closing the editor while a draft is loading waits for rollback and restore
  assert.deepEqual(events,['resize','unmounted','restore']);
 });
 
+test('seeds can root across the live Test Pen without changing the ordinary Playpen',async()=>{
+ const {context,shell,area}=fixture(),{world}=context;
+ const trial=createBrowserAssetTrial(context),seed=createNativeSpriteSeed(world);
+ const plantable=(room,x,y,custom=true)=>seed.plantable(room,{field0:x,field4:y},custom);
+ await trial.open('#314B63');
+ const pen=world.global66a820;
+ world.nativeAssetTrial=true;
+ shell.field2ac={left:8,top:12,right:1360,bottom:860};
+ for(const [x,y] of [[8,12],[1359,12],[8,859],[1359,859],[680,430]]){
+  assert.equal(plantable(pen,x,y),1);
+  assert.equal(plantable(pen,x,y,false),1);
+ }
+ for(const [x,y] of [[7,12],[8,11],[1360,12],[8,860]])assert.equal(plantable(pen,x,y),0);
+ assert.equal(plantable(area,100,100),0);
+ shell.field2ac={left:0,top:0,right:400,bottom:300};
+ assert.equal(plantable(pen,0,0),1);
+ assert.equal(plantable(pen,399,299),1);
+ assert.equal(plantable(pen,680,430),0);
+ world.nativeAssetTrial=false;
+ await trial.close();
+ assert.equal(plantable(world.global66a820,100,100),0);
+});
+
 test('the trial centers its pet and keeps later steps and toy moves inside the visible client',()=>{
  const heap=createNativeRuntimeMemory({allocateBytes:n=>new Uint8Array(n)});
  const shell={field2ac:{left:0,top:0,right:640,bottom:400}};
@@ -137,7 +161,23 @@ test('the trial centers its pet and keeps later steps and toy moves inside the v
  const bounds=({execution:s})=>[s.field140,s.field144,s.field148,s.field14c];
  const data=world.allocateNativePetConstruction(8);
  world.global668e30={field4:{field94:data,field14:1,field18:2,field1c:4}};
- prepareTrialPlaypen({world,heap},{actor,toy},[12,34,56]);
+ world.getNativeHostToyInitializationScratch=(_,n)=>new Uint8Array(n);
+ world.loadNativeHostToyDownload=(type,path,selector)=>{
+  assert.equal(type,2);
+  assert.equal(String.fromCharCode(...path.slice(0,path.indexOf(0))),'\\Resource\\Toyz\\Daisy Seeds.toy');
+  assert.equal(selector,0);
+  return toy;
+ };
+ world.castNativeHostToyDownload=value=>value;
+ world.invokeNativeHostToyVirtual=(item,table,slot,...args)=>{
+  if(slot===0x38)return createNativeAlpoDrawPoint(item,world).setDrawPoint(...args);
+  assert.equal(slot,0x2d8);
+ };
+ world.invokeNativeHostToyParentVirtual=(host,table,slot,item)=>{
+  assert.equal(host,area);
+  assert.equal(item,toy);
+ };
+ assert.equal(prepareTrialPlaypen({world,heap},{actor,toy:'Daisy Seeds'},[12,34,56]),toy);
  assert.deepEqual([...heap.bytes(data)],[56,34,12,0,56,34,12,0]);
  assert.equal(world.global668e30.flag10,1);
  assert.deepEqual(bounds(actor),[256,128,384,272]);

@@ -23,7 +23,7 @@ Select a pet to play with it. Choose **Rotate View** for a still preview. Drag t
 
 Choose **Open Pet** or pick a pet in **Drafts** to play with a temporary copy in the Test Pen. From a still preview, choose **Run in Game**. Resize the window to change the size of the pen. Your pets, toys and Case stay in their own room, even if you start from the regular Playpen. The Test Pen never appears in **Go To**.
 
-The client can include one edited starter toy marked `liveTrial` by `list_asset_templates`. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library.
+The client can include one edited starter toy or seed packet marked `liveTrial` by `list_asset_templates`. Supply its draft as `toyId` to `pen_run`. Drag a seed out of its packet and drop it anywhere in the Test Pen. The planting area resizes with the window. Seeds grow at the usual rate and plants disappear when the trial ends. It can supply up to 16 staged files through `supportIds` for a pet that uses a custom breed, texture, palette or clothing. Files must match the names the pet or breed references. The pen shows clothing the pet already wears. It cannot dress the pet or browse a player's custom library.
 
 Choose **End Trial** or press **Esc** to stop playing with the copy. The Test Pen stays open and your draft stays available. Trials end automatically after five minutes. Close the editor to return to your original room. Export or install drafts you want to keep first.
 

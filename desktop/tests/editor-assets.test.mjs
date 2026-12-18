@@ -197,10 +197,10 @@ test('a saved clothing appearance replays against the template and restores the 
 
 test('the client can find templates that work in live trials',async()=>{
  const kind='toy';
- const templates=()=>['Tennis Ball','Hermit Crab'].map(title=>({name:title+'.toy',id:'Toyz/'+title+'.toy'}));
+ const templates=()=>['Tennis Ball','Hermit Crab','Daisy Seeds','Carrot Seeds','Fake Seeds'].map(title=>({name:title+'.toy',id:'Toyz/'+title+'.toy'}));
  const {call}=createAssetTools({templates});
  const result=await call('list_asset_templates',{kind});
- assert.deepEqual(result.templates.map(t=>t.liveTrial),[true,false]);
+ assert.deepEqual(result.templates.map(t=>t.liveTrial),[true,false,true,true,false]);
 });
 
 test('recoloring a toy keeps sprite run headers, transparency and frame geometry',async()=>{

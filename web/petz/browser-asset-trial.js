@@ -2,6 +2,7 @@ import {createNativeReferenceLink} from './native-reference-link.js';
 import {setNativeAlpoHolder} from './native-toy-update-virtuals.js';
 import {createNativeAlpoDrawPoint} from './native-alpo-draw-point.js';
 import {createNativeWorldAdmissionRealization} from './native-world-admission-realization.js';
+import {isNativeSeedFileName} from './native-family-room-toy-construction.js';
 import {NATIVE_TOY_RESOURCE_INVENTORY} from './native-toy-resource-inventory.js';
 import {caseTextRgb} from './browser-case-text-color.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
@@ -9,16 +10,11 @@ import {prepareDesktopAssetTrial} from './browser-asset-trial-files.js';
 import {openTrialScene,spawnTrialToy,removeTrialToy} from './browser-asset-trial-scene.js';
 
 export function trialToy(name){
+ if(typeof name!=='string')return;
+ const file=name.startsWith('Toyz/')?name.slice(5):name;
  // The Hermit Crab has no away strip and cannot go back into the Case.
- return NATIVE_TOY_RESOURCE_INVENTORY.find(({container})=>container.startsWith('Toyz/')&&
-  container!=='Toyz/Hermit Crab.toy'&&(name===container||name===container.slice(5)));
-}
-
-function starterToy(name){
- if(name===undefined)return null;
- const row=trialToy(name);
- if(!row)throw Error('Choose a supported starter toy for the Playpen.');
- return '\\Resource\\'+row.container.replaceAll('/','\\');
+ if(isNativeSeedFileName(file)||file!=='Hermit Crab.toy'&&
+    NATIVE_TOY_RESOURCE_INVENTORY.some(({container})=>container==='Toyz/'+file))return file.slice(0,-4);
 }
 
 // Change the current Area and its resources at the game's normal task
@@ -56,7 +52,8 @@ export function createBrowserAssetTrial(context){
   })();
  }
  async function enter(s,configuration){
-  const draft=await prepareDesktopAssetTrial(configuration),path=starterToy(draft.toy);
+  const draft=await prepareDesktopAssetTrial(configuration),toy=trialToy(draft.toy);
+  if(draft.toy!==undefined&&!toy)throw Error('Choose a supported starter toy or seed packet for the Test Pen.');
   if(s.stopping)return;
   await atRest(async()=>{
    if(s.stopping)return;
@@ -70,8 +67,7 @@ export function createBrowserAssetTrial(context){
    createNativeWorldAdmissionRealization(world).restore(actor);
    // A lone draft needs no staggered admission. Draw its first pose immediately.
    actor.execution.field4928=0;
-   s.toy=spawnTrialToy(context,path);
-   prepareTrialPlaypen(context,{actor,toy:s.toy},draft.background);
+   s.toy=prepareTrialPlaypen(context,{actor,toy},draft.background);
   });
   const tick=snapshot().tick,deadline=performance.now()+10000;
   while(!s.stopping&&performance.now()<deadline){
@@ -131,8 +127,8 @@ export function prepareTrialPlaypen(context,{actor,toy},background){
  world.nativePlaypenResize=true;
  const {left,top,right,bottom}=world.getShlGlobals().field2ac;
  createNativeAlpoDrawPoint(actor,world).setDrawPoint({},Math.trunc((left+right)/2),Math.trunc((top+bottom)/2));
- if(toy)createNativeAlpoDrawPoint(toy,world).setDrawPoint({},actor.execution.field148+44,actor.execution.field14c-5);
  if(background)paintBackground(context,background);
+ if(toy)return spawnTrialToy(world,toy,{field0:actor.execution.field148+44,field4:actor.execution.field14c-5});
 }
 
 // Both the empty room and the live draft use the Playpen's private 24-bit tile.

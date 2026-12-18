@@ -4,7 +4,7 @@ import {createNativeAreaHeadDeletion} from './native-area-head-deletion.js';
 import {createNativePlaypenArea} from './native-playpen-area.js';
 import {createNativeSceneMembership} from './native-scene-membership.js';
 import {createNativeSurfaceDestruction} from './native-surface-destruction.js';
-import {createNativeToySpawn} from './native-toy-spawn.js';
+import {createNativeHostToyInitialization} from './native-host-toy-initialization.js';
 import {createNativeWorldRendererSurfaces} from './native-world-renderer-surfaces.js';
 import {drainTrialScene} from './browser-asset-trial-cleanup.js';
 
@@ -87,13 +87,11 @@ export function openTrialScene(context){
  }
 }
 
-// The caller resolves a supported starter toy before entering the Playpen.
-export function spawnTrialToy({world},path){
- if(!path)return null;
- const spawner=createNativeToySpawn(world),toy=spawner.spawn(path);
- if(!toy)throw Error('Could not load the selected toy in the Playpen.');
- spawner.toyVirtual(toy,toy.execution.field0,0x2d8,1,0);
- createNativeSceneMembership(world).addToCurrent(world.global66a810,toy,-1);
+// Use the room's toy loader so seed packets also get their first loose seed.
+export function spawnTrialToy(world,name,point){
+ const bytes=Uint8Array.from(name+'\0',c=>c.charCodeAt(0));
+ const toy=createNativeHostToyInitialization(world).initialize(world.global66a820,bytes,0,point);
+ if(!toy)throw Error('Could not load the selected toy in the Test Pen.');
  return toy;
 }
 
